@@ -2,7 +2,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.inventory import public_image_storage
-from apps.machines import services
+from apps.machines import usage_totals
 
 
 class PublicMachineTypeSerializer(serializers.Serializer):
@@ -29,5 +29,5 @@ class PublicMachineSerializer(serializers.Serializer):
     def get_usage_hours(self, machine):
         total = getattr(machine, 'usage_total', None)
         if total is None:
-            total = services.machine_usage_total(machine)
+            total = usage_totals.machine_usage_total(machine)
         return f'{total:.2f}'

@@ -10,7 +10,7 @@ from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.accounts.rbac import Action
 from apps.inventory import public_image_storage
 from apps.core.input_bounds import MaxItemsValidator
-from apps.machines import services, unit_access
+from apps.machines import unit_access, usage_totals
 from apps.makerspaces.colleague_names import staff_name
 from apps.machines.public_detail_validation import validate_public_fields
 from apps.machines.models import (
@@ -193,7 +193,7 @@ class MachineSerializer(serializers.ModelSerializer):
     def get_usage_hours(self, obj) -> Decimal:
         if hasattr(obj, 'usage_total'):
             return obj.usage_total
-        return services.machine_usage_total(obj)
+        return usage_totals.machine_usage_total(obj)
 
     def validate(self, attrs):
         # The type cannot change after creation, so an update must be validated

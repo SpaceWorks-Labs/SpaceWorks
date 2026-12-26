@@ -61,13 +61,6 @@ def log_usage(machine, actor, hours, note="", *, member=None, started_at=None):
     return entry
 
 
-def machine_usage_total(machine):
-    from apps.machines.usage_totals import annotate_machine_usage
-
-    machines = Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id)
-    return annotate_machine_usage(machines).values_list("usage_total", flat=True).get()
-
-
 @transaction.atomic
 def update_image(machine, actor, object_key):
     space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)

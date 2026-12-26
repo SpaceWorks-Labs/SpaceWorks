@@ -5,7 +5,7 @@ from decimal import Decimal
 from django.db.models import DecimalField, F, OuterRef, Q, Subquery, Sum, Value
 from django.db.models.functions import Cast, Coalesce, Round
 
-from apps.machines.models import MachineServiceRequest, MachineUsageEntry
+from apps.machines.models import Machine, MachineServiceRequest, MachineUsageEntry
 
 Status = MachineServiceRequest.Status
 COMPLETED = (Status.COMPLETED, Status.COLLECTED, Status.UNCOLLECTED)
@@ -44,3 +44,8 @@ def annotate_machine_usage(queryset, *, start=None, end=None):
     zero = Value(Decimal("0"))
     run_hours = Coalesce(Cast(Subquery(minutes), output_field=decimal), zero) / Value(Decimal("60"))
     return queryset.annotate(usage_total=Round(Coalesce(Subquery(hours), zero) + run_hours, precision=2))
+
+
+def machine_usage_total(machine):
+    machines = Machine.objects.filter(pk=machine.pk, makerspace_id=machine.makerspace_id)
+    return annotate_machine_usage(machines).values_list("usage_total", flat=True).get()

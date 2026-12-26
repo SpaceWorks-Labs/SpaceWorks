@@ -40,7 +40,9 @@ class PublicMachineDetailSerializer(PublicMachineSerializer):
         return to_local(machine.makerspace, expected_back).date()
     queue = serializers.SerializerMethodField()
 
-    @extend_schema_field(serializers.BooleanField(allow_null=True))
+    @extend_schema_field(serializers.BooleanField(allow_null=True, help_text=(
+        "True when a member must be given access before use (not open to all members, or a test is required). "
+        "Null when the space does not publish this for the machine.")))
     def get_training_required(self, machine):
         return training(machine)
 

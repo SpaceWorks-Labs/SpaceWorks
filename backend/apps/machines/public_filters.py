@@ -23,8 +23,9 @@ KIND_PARAMETER = OpenApiParameter(
 )
 TRAINING_PARAMETER = OpenApiParameter(
     "training_required", OpenApiTypes.BOOL, OpenApiParameter.QUERY, required=False,
-    description="`true`: only machines that publish their training rule and require service training; "
-                "`false`: only machines that publish it and do not. Applied before pagination.",
+    description="Among machines that publish their access rule. `true`: a member must be given access before use "
+                "(not open to all members, or a test is required); `false`: open to all members with no required "
+                "test. Applied before pagination.",
 )
 
 

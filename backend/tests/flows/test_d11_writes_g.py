@@ -5,18 +5,26 @@
 from decimal import Decimal
 
 import pytest
-from django.urls import reverse
+from django.urls import resolve, reverse
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
-from apps.events.models import EventIdCard
+from apps.events.models import EventIdCard, EventSponsor
 from apps.id_programmes.models import IdProgrammeCard
+from apps.makerspaces.models import Makerspace
+from apps.operations.models import StocktakeSchedule
 from apps.payments.price_drop import open_items
+from apps.space_controls.models import SpaceControlState
+from apps.tenant_migration.http_tenant_resolution import declaration_for
 from tests.card_designs.flow_cd_world import rich_world
 from tests.events.route_helpers_cx11a_a3 import command, model, send
 from tests.events.test_application_staff_routes_cx11a_a3 import credential_keys  # noqa: F401 - autouse fixture
 from tests.events.test_card_routes_conditions_mod2b import world as card_world
 from tests.events.test_event_state_shifts_evtgc import _move_shift, _world as shift_world
+from tests.events.test_paid_place_money_back import empty_place  # noqa: F401 - fixture
+from tests.machines.eta_helpers import world as machine_world
+from tests.machines.test_persona_fx_machines_board import failed
 from tests.payments.refund_case_helpers import member as community_member
 from tests.payments.refund_case_helpers import membership_charge, space_with_currency
 from tests.return_helpers import authenticated_client, make_member, make_space
@@ -142,3 +150,99 @@ def test_setup_areas_and_card_erasure_are_refused_to_a_plain_member():
     assert "a@example.com" not in erased.content.decode()
     assert IdProgrammeCard.objects.get(pk=w.pc.pk).email == "a@example.com"
     assert AuditLog.objects.count() == before
+
+
+def _event_world(slug):
+    w = rich_world(slug)
+    sponsor = EventSponsor.objects.create(event=w.event, makerspace=w.space, label="Sponsor")
+    schedule = StocktakeSchedule.objects.create(makerspace=w.space, name="Shelf", interval_days=30,
+                                                next_due=timezone.localdate())
+    return w, sponsor, schedule
+
+
+def _target(route, empty_place):
+    """`(client, space_id, method, url, body)` for one write, every id real."""
+    name, method = route
+    if name == "admin-event-order-seat-give-back":
+        _event, staff, order, seat = empty_place()
+        return authenticated_client(staff), order.makerspace_id, method, reverse(name, args=[order.pk, seat.pk]), {}
+    if name == "events-programme-admin-shift-signup-no-show":
+        space, client, _rows, event, signup, _shift = shift_world("published")
+        return client, space.pk, method, reverse(name, args=[event.pk, signup.pk]), command(1)
+    if name in ("admin-machine-service-request-close-failed", "admin-machine-required-quiz"):
+        w = machine_world("d11g-closed")
+        pk = failed(w, "Job", "staff_decide").pk if "close" in name else w.machines[0].pk
+        return authenticated_client(w.staff), w.space.pk, method, reverse(name, args=[pk]), {"quiz_id": None}
+    w, sponsor, schedule = _event_world("d11g-closed")
+    space = w.space.pk
+    ids, body = {
+        "admin-event-id-card-reissue": ([w.ec.pk], {}),
+        "admin-event-registration-requote": ([w.ec.registration_id], {"amount": "1.00"}),
+        "admin-event-badge-desk": ([w.event.pk], {"checkin_token": str(w.ec.registration.checkin_token)}),
+        "events-programme-admin-sponsors-list": ([w.event.pk], command(0, label="New")),
+        "events-programme-admin-sponsors-detail": ([w.event.pk, sponsor.pk], command(1, label="New")),
+        "admin-id-programme-card-erase": ([w.pc.pk], {}),
+        "admin-presence-my-screen-privacy": ([space], {"hidden_from_screens": True}),
+        "price-drop-open-item-settle": ([space], {"registration_id": 1, "payment_id": 1, "amount": "1.00"}),
+        "hardware_requests:staff-send-reminders": ([space], {"request_ids": [1]}),
+        "admin-makerspace-setup-areas": ([space], {"areas": []}),
+        "stocktake-schedules": ([space], {"name": "New", "interval_days": 7}),
+        "stocktake-schedule-detail": ([space, schedule.pk], {}),
+    }[name]
+    return authenticated_client(w.sm), space, method, reverse(name, args=ids), body
+
+
+WRITES = [(name, method) for method, name, _ids in SIGNED_OUT]
+# The switch each write sits behind. A price drop's money and the area chooser itself have none.
+SWITCH = {name: "events" for name, _ in WRITES if "event" in name}
+SWITCH.update({
+    "admin-id-programme-card-erase": "membership",
+    "admin-machine-service-request-close-failed": "machine_service",
+    "admin-machine-required-quiz": "machines",
+    "admin-presence-my-screen-privacy": "presence",
+    "hardware_requests:staff-send-reminders": "request_workflow",
+    "stocktake-schedules": "stocktake",
+    "stocktake-schedule-detail": "stocktake",
+})
+
+
+def _send(client, method, url, body):
+    headers = {"HTTP_IDEMPOTENCY_KEY": str(body["operation_id"])} if "operation_id" in body else {}
+    if method == "delete" and "operation_id" in body:
+        url += f"?expected_version={body['expected_version']}"
+    return getattr(client, method)(url, body, format="json", **headers)
+
+
+@pytest.mark.parametrize("route", [r for r in WRITES if r[0] in SWITCH], ids=lambda r: f"{r[0]}-{r[1]}")
+def test_a_switched_off_module_refuses_the_write(route, request):
+    client, space_id, method, url, body = _target(route, request.getfixturevalue("empty_place"))
+    space = Makerspace.objects.get(pk=space_id)
+    space.enabled_modules = sorted(set(space.enabled_modules or []) - {SWITCH[route[0]]})
+    space.save(update_fields=["enabled_modules"])
+    before = AuditLog.objects.count()
+    response = _send(client, method, url, body)
+    assert response.status_code == 404, (response.status_code, response.content[:300])
+    assert AuditLog.objects.count() == before
+
+
+@pytest.mark.parametrize("state", ["suspended", "read_only", "archived"])
+@pytest.mark.parametrize("route", WRITES, ids=lambda r: f"{r[0]}-{r[1]}")
+def test_a_closed_space_refuses_the_write(route, state, request):
+    client, space_id, method, url, body = _target(route, request.getfixturevalue("empty_place"))
+    if state == "read_only":
+        SpaceControlState.objects.update_or_create(makerspace_id=space_id, defaults={
+            "read_only_at": timezone.now(), "read_only_source": SpaceControlState.ReadOnlySource.MANUAL})
+    elif state == "suspended":
+        Makerspace.objects.filter(pk=space_id).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    else:
+        Makerspace.objects.filter(pk=space_id).update(archived_at=timezone.now())
+    before = AuditLog.objects.count()
+    response = _send(client, method, url, body)
+    assert response.status_code in {403, 404, 423}, (response.status_code, response.content[:300])
+    assert AuditLog.objects.count() == before
+
+
+@pytest.mark.parametrize("method,name,ids", SIGNED_OUT)
+def test_every_write_passes_the_one_gate_for_paused_read_only_and_moving_spaces(method, name, ids):
+    declared = declaration_for(resolve(reverse(name, args=[1] * ids)), method.upper())
+    assert declared is not None and declared.tenant_scoped, name

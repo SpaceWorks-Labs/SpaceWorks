@@ -12,6 +12,7 @@ from apps.payments.member_access import member_may_see_own_charges
 from apps.payments.member_scope import member_payment_queryset
 from apps.payments.models import Payment
 from tests.module_helpers import disable_module
+from tests.payments.test_borrower_charge_visibility import _loan_deposit
 from tests.return_helpers import authenticated_client, make_member, make_space, make_user
 
 pytestmark = pytest.mark.django_db
@@ -25,10 +26,7 @@ def rejoining_applicant():
         makerspace=space, user=applicant, role=MakerspaceMembership.Role.CUSTOM,
         assigned_role=MakerspaceRole.objects.get(makerspace=space, slug="member"), status="revoked",
     )
-    old_charge = Payment.objects.create(
-        makerspace=space, subject_type="loan_late_fee", subject_id=1,
-        member=applicant, amount="9", currency="usd", created_by=manager,
-    )
+    old_charge = _loan_deposit(space, applicant, amount="9")
     now = timezone.now()
     request = MembershipRequest.objects.create(
         makerspace=space, user=applicant, requested_by=applicant, kind="request",

@@ -163,11 +163,6 @@ def test_a_row_is_dated_by_itself_or_by_the_row_that_names_the_person(label, pat
     assert {name for name, _value in found.children if name.endswith("__gt")} == expected
 
 
-def test_a_row_without_any_time_counts_as_knowing_the_person(monkeypatch):
-    monkeypatch.setattr(guest_rows, "_made", lambda _model: ())
-    assert guest_rows._since(GuestPass, "holder", NOW) is None
-
-
 def test_the_purge_asks_under_the_lock_and_scrubs_nothing_when_the_record_is_kept(monkeypatch):
     asked, holder = [], _holder()
     monkeypatch.setattr(account_purge.transaction, "atomic", nullcontext)

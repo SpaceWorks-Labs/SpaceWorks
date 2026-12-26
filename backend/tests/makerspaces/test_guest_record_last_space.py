@@ -169,3 +169,18 @@ def test_a_marked_person_who_signs_in_or_joined_an_organization_stays(guest):  #
     assert account_purge.purge_deleted_accounts() == {"purged": 0, "skipped": 0, "failed": 0}
     link.delete()
     assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("later", [False, True])
+def test_a_row_without_a_time_keeps_nobody_and_a_dated_one_after_the_erasure_does(guest, later):  # noqa: F811
+    from apps.presence.models import PresencePreference, PresenceSession
+    type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
+    _pass_in(guest.foreign, guest.staff, guest.holder)
+    assert _erase_in(guest, guest.space).deletion_requested_at is None
+    PresencePreference.objects.create(makerspace=guest.space, account=guest.holder)
+    if later:
+        now = timezone.now()
+        PresenceSession.objects.create(makerspace=guest.space, member=guest.holder, account=guest.holder, started_at=now,
+                                       ended_at=now, expires_at=now + timedelta(hours=1))
+    assert bool(_erase_in(guest, guest.foreign).deletion_requested_at) is not later

@@ -1,9 +1,11 @@
 """Whether a space that erased a guest wrote something about them since (decision 2387).
 
 The erasure blanks rows and leaves them, because loans, payments and passes stay as history. Told by when a row was made and
-never by empty text: a guest who gave no name is still known. A row that carries no time of its own is judged by the row
-that names the person; when neither has one, or it is still empty, the space knows the person. A deadline or an expiry says nothing about when a
-row was made, so a model without a creation time is named in ``MADE`` (test_guest_rows_dates checks that none is missing).
+never by empty text: a guest who gave no name is still known. A row that carries no time of its own,
+or only empty ones, is judged by the next row on the way to the person. When no row there has a time, it does not count: it can
+be as old as the visit, and what is live or open is asked for by itself (passes, memberships, ``guest_record._open_business``).
+A deadline or an expiry says nothing about when a row was made, so a model without a creation time is named in ``MADE``
+(test_guest_rows_dates checks that none is missing).
 """
 
 from django.db.models import DateTimeField, Q
@@ -52,20 +54,18 @@ def _made(model):
     return tuple(field.name for field in made or [field for field in times if field.auto_now])
 
 
-def _since(model, path, when):
+def _since(model, path, when, prefix=""):
     """Q for the rows made after ``when``; ``path`` leads to the person. None when no time is known on the way."""
-    prefix, steps = "", path.split("__")
-    for step in steps:
-        if names := _made(model):
-            newer, empty = Q(), Q()
-            for name in names:
-                newer |= Q(**{f"{prefix}{name}__gt": when})
-                empty &= Q(**{f"{prefix}{name}__isnull": True})
-            return newer | empty
-        model, prefix = model._meta.get_field(step).related_model, f"{prefix}{step}__"
-        if step == steps[-1]:
-            return None
-    return None
+    names, (step, _, rest) = _made(model), path.partition("__")
+    parent = _since(model._meta.get_field(step).related_model, rest, when, f"{prefix}{step}__") if rest else None
+    if not names:
+        return parent
+    newer, empty = Q(), Q()
+    for name in names:
+        newer |= Q(**{f"{prefix}{name}__gt": when})
+        empty &= Q(**{f"{prefix}{name}__isnull": True})
+    can_be_empty = all("__" not in name and model._meta.get_field(name).null for name in names)
+    return newer | (empty & parent) if parent and can_be_empty else newer
 
 
 def knows_again(user, makerspace_id, when):
@@ -89,8 +89,7 @@ def knows_again(user, makerspace_id, when):
             for path in tenants:
                 here |= Q(**{path: makerspace_id})
             for owner in owners:
-                found = rows.filter(here, **{owner: account.pk})
                 newer = _since(model, owner, when)
-                if (found if newer is None else found.filter(newer)).exists():
+                if newer is not None and rows.filter(here, newer, **{owner: account.pk}).exists():
                     return True
     return False

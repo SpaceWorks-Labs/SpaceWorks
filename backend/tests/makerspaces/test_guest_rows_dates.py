@@ -48,12 +48,14 @@ def test_a_guardian_consent_counts_from_its_signature(path):
     assert {name for name in _columns(query) if name.endswith("__gt")} == {"signed_at__gt"}
 
 
-def test_a_row_whose_times_are_all_still_empty_counts():
-    query = guest_rows._since(apps.get_model("events.EventRoleAssignment"), "member", NOW)
-    assert query.connector == "OR"
-    empty = [child for child in query.children if hasattr(child, "children")]
-    assert [(child.connector, _columns(child)) for child in empty] == [
-        ("AND", {"submitted_at__isnull", "approved_at__isnull"})]
+def test_a_row_whose_times_are_empty_is_judged_by_the_next_row_or_does_not_count():
+    """An event role that a walk-in never submits stays for ever, so it must not keep the record by being there."""
+    role = guest_rows._since(apps.get_model("events.EventRoleAssignment"), "member", NOW)
+    assert _columns(role) == {"submitted_at__gt", "approved_at__gt"}
+    unit = guest_rows._since(apps.get_model("makerspaces.ImportedMemberUnit"), "imported__membership__user", NOW)
+    assert _columns(unit) == {"reviewed_at__gt", "reviewed_at__isnull", "imported__created_at__gt"}
+    assert (unit.connector, [getattr(child, "connector", None) for child in unit.children]) == ("OR", [None, "AND"])
+    assert guest_rows._since(apps.get_model("presence.PresencePreference"), "account", NOW) is None
 
 
 @pytest.mark.parametrize("label", ["ManualSettlement", "PaymentDocument", "Refund", "RefundCase"])

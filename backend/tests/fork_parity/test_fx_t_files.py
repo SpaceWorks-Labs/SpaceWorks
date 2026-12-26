@@ -427,14 +427,32 @@ def test_retention_past_200_provider_failures_still_reaches_healthy_media(kind, 
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", remover)
     sweep = purge_expired if kind == "artifact" else purge_recordings
     action = f"devices.adapter_{'watch_recording' if kind == 'recording' else kind}_purge_failed"
-    assert sweep(now=now, space_id=case["space"].pk) == 1
+    # One run tries 200 rows. The healthy row is reached by the next one: failed rows wait behind it.
+    assert sweep(now=now, space_id=case["space"].pk) == 0
+    later = now + timedelta(minutes=1)
+    assert sweep(now=later, space_id=case["space"].pk) == 1
     row.refresh_from_db()
-    assert (row.purged_at if kind == "artifact" else row.recording_purged_at) == now
+    assert (row.purged_at if kind == "artifact" else row.recording_purged_at) == later
     assert AuditLog.objects.filter(action=action, makerspace=case["space"]).count() == 201
-    assert sweep(now=now + timedelta(minutes=1), space_id=case["space"].pk) == 0
+    assert sweep(now=later + timedelta(seconds=1), space_id=case["space"].pk) == 0
     assert remover.call_count == 202
-    assert sweep(now=now + timedelta(hours=2), space_id=case["space"].pk) == 0
-    assert remover.call_count == 403
+    # A daily run finds every failed row due again; a new row must still not queue behind them.
+    tomorrow = now + timedelta(days=1)
+    if kind == "artifact":
+        fresh = AdapterArtifact.objects.create(
+            **common, operation_id=uuid4(), kind="timelapse", content_type="video/mp4", size_bytes=5,
+            object_key=f"adapter-artifacts/{case['space'].pk}/new/201", expires_at=now, status="ready",
+            created_at=now,
+        )
+    else:
+        fresh = AdapterWatch.objects.create(
+            **common, expires_at=now, recording_expires_at=now, record=True,
+            recording_key=f"adapter-recordings/{case['space'].pk}/new/201", recording_size_bytes=5,
+        )
+    assert sweep(now=tomorrow, space_id=case["space"].pk) == 1
+    fresh.refresh_from_db()
+    assert (fresh.purged_at if kind == "artifact" else fresh.recording_purged_at) == tomorrow
+    assert remover.call_count == 402
     assert AuditLog.objects.filter(action=action, makerspace=case["space"]).count() == 201
 
 

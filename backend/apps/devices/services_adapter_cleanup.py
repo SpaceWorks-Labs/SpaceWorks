@@ -2,7 +2,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 
 from apps.audit.services import record
 from apps.core.lock_order import lock_makerspaces
@@ -24,6 +24,11 @@ def artifact_filename(row):
 
 def eligible_retries(rows, field, now):
     return rows.filter(Q(**{f"{field}__isnull": True}) | Q(**{f"{field}__lte": now - PURGE_RETRY_DELAY}))
+
+
+def retry_order(field, expiry):
+    """Never-tried rows first, then the longest waiting: a run is bounded, so failed rows must queue behind."""
+    return (F(field).asc(nulls_first=True), expiry, "pk")
 
 
 def record_delete_failure(rows, row, *, field, action, id_field, now):

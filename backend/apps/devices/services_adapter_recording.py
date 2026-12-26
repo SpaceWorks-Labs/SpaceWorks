@@ -23,7 +23,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.devices.adapters.caps.media_stream import RECORDING
 from apps.devices.models import AdapterArtifact, AdapterWatch
-from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure
+from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure, retry_order
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check
 from apps.makerspaces import limits, storage_reservations
 from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
@@ -146,7 +146,7 @@ def purge_recordings(now=None, space_id=None):
     rows = due_recordings(now)
     if space_id is not None:
         rows = rows.filter(makerspace_id=space_id)
-    ready = eligible_retries(rows, "recording_purge_attempted_at", now).order_by("recording_expires_at", "pk")
+    ready = eligible_retries(rows, "recording_purge_attempted_at", now).order_by(*retry_order("recording_purge_attempted_at", "recording_expires_at"))
     done = 0
     for watch in ready[:200].iterator(chunk_size=200):
         try:

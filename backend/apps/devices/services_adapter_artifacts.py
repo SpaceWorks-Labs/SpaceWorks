@@ -22,7 +22,7 @@ from apps.devices.services_adapter_artifact_admission import (
     _upload_intent, _validate_links, admit_fresh_upload, upload_intent_matches, upload_receipt, validate_upload_format,
 )
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check, check_storable
-from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure
+from apps.devices.services_adapter_cleanup import eligible_retries, record_delete_failure, retry_order
 from apps.devices.services_locks import lock_tenant
 from apps.makerspaces import limits, storage_reservations as reservations
 from apps.makerspaces.storage_reservation_cleanup import purge_artifact as _purge_one
@@ -271,7 +271,7 @@ def purge_expired(now=None, space_id=None):
     rows = due_artifacts(now)
     if space_id is not None:
         rows = rows.filter(makerspace_id=space_id)
-    ready = eligible_retries(rows, "purge_attempted_at", now).order_by("expires_at", "pk")
+    ready = eligible_retries(rows, "purge_attempted_at", now).order_by(*retry_order("purge_attempted_at", "expires_at"))
     done = 0
     for row in ready[:200].iterator(chunk_size=200):
         try:

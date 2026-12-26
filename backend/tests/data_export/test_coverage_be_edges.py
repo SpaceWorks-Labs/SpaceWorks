@@ -201,14 +201,19 @@ def test_purge_skips_a_tenant_whose_write_gate_is_closed(monkeypatch):
     s = space("purge-gate")
     owner = make_staff(s, username="purge-gate-owner")
     job = _job(s, owner, expires_in=timedelta(seconds=-5), suffix="gated")
+    from apps.tenant_migration.models import SourceMigrationGate
+    SourceMigrationGate.objects.create(makerspace=s, state=SourceMigrationGate.State.MIGRATED_OUT)
 
     @contextmanager
     def closed(makerspace_id, *, operation, counts):
         counts["skipped"] = counts.get("skipped", 0) + 1
         yield False
     monkeypatch.setattr("apps.data_export.tasks.fanout_tenant_write", closed)
+    deleted = []
+    monkeypatch.setattr(storage, "delete_object", deleted.append)
     assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 1}
-    assert DataExportJob.objects.filter(pk=job.pk).exists()
+    assert DataExportJob.objects.filter(pk=job.pk).exists()  # the row waits for the space to open
+    assert deleted == [job.object_key]  # the file, with the space's keys, does not (review G2-9)
 
 
 # ------------------------------------------------------------ subject_tasks.py

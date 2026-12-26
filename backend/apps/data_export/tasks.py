@@ -66,6 +66,11 @@ def purge_expired_exports_task(self):
             attempted += 1
             if attempted == 100 and not bounded.active():
                 break
+    # A frozen or moved space is skipped above, but its file carries the space's keys (review G2-9).
+    frozen = expired.filter(makerspace__source_migration_gate__isnull=False).exclude(
+        makerspace__source_migration_gate__state="open")
+    for job in frozen[:100]:
+        _delete_expired_archive(job)
     return counts
 
 
@@ -80,6 +85,13 @@ def recover_expired_job(jobs, job_id):
         gettext("The export worker did not finish before its deadline."),
         queryset=jobs, delete_on_commit=True, cleanup=job.expires_at > timezone.now(),
     )
+
+
+def _delete_expired_archive(job):
+    """Delete the stored file only; the row is retired once the space takes changes again."""
+    with storage.export_object_lock(job.object_key, blocking=False) as acquired:
+        if acquired:
+            storage.delete_object(job.object_key)
 
 
 def _purge_expired_job(job, now):

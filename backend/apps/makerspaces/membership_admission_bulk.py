@@ -32,6 +32,16 @@ def _code(exc):
     return getattr(exc, "default_code", "refused")
 
 
+def _detail(exc):
+    """The plain sentence the refusal carries, for the person deciding."""
+    detail = getattr(exc, "detail", None)
+    if isinstance(detail, dict):
+        detail = detail.get("detail") or next(iter(detail.values()), "")
+    if isinstance(detail, list):
+        detail = detail[0] if detail else ""
+    return str(detail or "")
+
+
 def bulk_decide(actor, makerspace, request_ids, *, decision, role=None, reason=""):
     from apps.makerspaces.membership_admission import OPEN_STATES, approve_request
     from apps.makerspaces.membership_revocation import revoke_request
@@ -63,7 +73,7 @@ def bulk_decide(actor, makerspace, request_ids, *, decision, role=None, reason="
                     revoke_request(actor, row, reason)
             results.append({"id": request_id, "ok": True, "code": ""})
         except (APIException, Http404) as exc:
-            results.append({"id": request_id, "ok": False, "code": _code(exc)})
+            results.append({"id": request_id, "ok": False, "code": _code(exc), "detail": _detail(exc)})
     done = [item["id"] for item in results if item["ok"]]
     audit.record(actor, "membership.bulk_decided", makerspace=makerspace, target=makerspace,
                  meta={"decision": decision, "request_ids": done,

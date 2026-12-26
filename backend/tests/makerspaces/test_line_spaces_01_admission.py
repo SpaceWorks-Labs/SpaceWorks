@@ -151,7 +151,8 @@ def test_bulk_reject_preserves_an_already_activated_membership():
     response = client.post(reverse("admin-membership-join-requests-bulk-decide", args=[space.pk]),
                            {"request_ids": [row.pk], "decision": "reject", "reason": "Reviewed"}, format="json")
     assert pair(response) == (200, None)
-    assert response.data == [{"id": row.pk, "ok": False, "code": "membership_request_terminal"}]
+    assert response.data == [{"id": row.pk, "ok": False, "code": "membership_request_terminal",
+                              "detail": "This application is no longer open."}]
     holder.refresh_from_db()
     row.refresh_from_db()
     assert (holder.status, row.state) == ("active", "active")

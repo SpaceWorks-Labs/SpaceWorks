@@ -279,9 +279,12 @@ def test_stations_chat_texts_and_the_eraser_test_ask_for_the_whole_space(limits,
 
 
 @pytest.mark.django_db(transaction=True)
-def test_a_limited_lead_reads_stations_and_chat_texts_and_changes_none():
+def test_a_limited_lead_reads_stations_and_chat_texts_and_changes_none(settings):
+    from cryptography.fernet import Fernet
     from django.urls import reverse
     from apps.makerspaces.models_stations import Station
+    settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode("ascii")
+    settings.EVENT_STATION_PIN_PEPPER = "test-only-independent-station-pepper"
     world, lead, boss, unlimit = three("us3-kiosk", "inventory.kiosk", modules=("notifications",))
     listing = reverse("admin-kiosk-station-list-create", kwargs={"makerspace_id": world.space.pk})
     texts = world.url("admin-chat-templates")

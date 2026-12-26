@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
+from django.db import transaction
 
 from apps.accounts.account_purge_scrub import scrub_tenant
 from apps.audit.models import AuditLog
@@ -44,7 +45,8 @@ def test_the_per_space_erasure_removes_the_answers_and_audits_the_removed_keys(w
 
 def test_the_account_purge_scrub_removes_only_that_persons_answers_in_that_space(world):
     space, _, user, membership, _, other = world
-    scrub_tenant(user, space.pk, username="deleted-user")
+    with transaction.atomic():  # every caller scrubs inside one transaction
+        scrub_tenant(user, space.pk, username="deleted-user")
     assert not MemberAnswer.objects.filter(membership=membership).exists()
     assert MemberAnswer.objects.filter(membership=other).count() == 1
     assert AuditLog.objects.filter(action="membership.answers_changed", meta__via="account_purge").exists()

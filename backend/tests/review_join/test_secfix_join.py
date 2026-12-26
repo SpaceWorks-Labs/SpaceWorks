@@ -103,7 +103,7 @@ def test_a_scoped_creator_cannot_mint_a_link_for_a_unit_outside_their_scope(monk
     from apps.makerspaces.models_member_units import MemberUnit
     from tests.makerspaces.test_membership_j1 import manager, space
     makerspace = space("secfix-links")
-    makerspace.enabled_features = sorted(set(makerspace.enabled_features) | {"membership.units"})
+    makerspace.enabled_features = sorted(set(makerspace.enabled_features) | {"membership.units", "membership.admission_tools"})
     makerspace.save(update_fields=["enabled_features", "updated_at"])
     boss = manager(makerspace, "secfix-link-boss")
     unit = MemberUnit.objects.create(makerspace=makerspace, code="ZZZ", slug="zzz", name="Z", path="/ZZZ/")

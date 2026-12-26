@@ -22,7 +22,7 @@ function mount(node: ReactElement) {
 
 
 const platform = "/admin/platform/legal-pages/privacy";
-const page = (markdown: string, source: string) => ({ slug: "privacy", title: "Privacy policy", markdown, source, updated_at: null });
+const page = (markdown: string, source: string) => ({ slug: "privacy", title: "Privacy policy", markdown, source, language: "", updated_at: null as string | null });
 const writes = () => staffRequest.mock.calls.filter(([, init]) => init?.method);
 const show = () => mount(<MemoryRouter><LegalPagesEditor scope={{ kind: "platform" }} /></MemoryRouter>);
 
@@ -43,7 +43,7 @@ it("saves legal text once and refreshes both the editor and public privacy query
   const saving = await screen.findByRole("button", { name: "Saving…" });
   expect(saving).toBeDisabled();
   fireEvent.click(saving);
-  expect(writes()).toEqual([[platform, { method: "PUT", body: '{"markdown":"New privacy text","expected_updated_at":null}' }]]);
+  expect(writes()).toEqual([[platform, { method: "PUT", body: '{"markdown":"New privacy text","expected_updated_at":null,"language":""}' }]]);
   finish();
   expect(await screen.findByText("Saved. Visitors see the new text now.")).toBeVisible();
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page-editor", "platform", 0, "privacy"] });
@@ -66,7 +66,7 @@ it("discloses and cancels legal reset before any DELETE", async () => {
   fireEvent.click(open);
   fireEvent.click(dialog().getByRole("button", { name: "Use the default" }));
   await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Default privacy"));
-  expect(writes()).toEqual([[platform, { method: "DELETE" }]]);
+  expect(writes()).toEqual([[`${platform}?language=`, { method: "DELETE" }]]);
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["legal-page", "privacy"] });
 });
 
@@ -184,4 +184,57 @@ it("refuses a stale save, keeps the typed text, and saves over the newer text on
   fireEvent.click(screen.getByRole("button", { name: "Save page" }));
   await waitFor(() => expect(current.markdown).toBe("My terms"));
   expect(writes().map(([, init]) => JSON.parse(init.body).expected_updated_at)).toEqual(["2026-12-01T10:00:00Z", "2026-12-02T10:00:00Z"]);
+});
+
+it("tells the operator that the start page has no imprint while there is no text (persona-fx-setup-r3 F7)", async () => {
+  let text = "";
+  staffRequest.mockImplementation(async (path, init) => {
+    if (init?.method === "PUT") text = JSON.parse(init.body).markdown;
+    return path.endsWith("/imprint") ? { ...page(text, text ? "platform" : "default"), slug: "imprint" } : page("Privacy", "platform");
+  });
+  render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><LegalPagesEditor scope={{ kind: "platform" }} /></MemoryRouter></QueryClientProvider>);
+  const note = "Visitors see no imprint on the start page until you write one.";
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Privacy"));
+  expect(screen.queryByText(note)).toBeNull();
+  fireEvent.click(screen.getByRole("radio", { name: "Imprint" }));
+  expect(await screen.findByText(note)).toBeVisible();
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "# Host" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+  await waitFor(() => expect(screen.queryByText(note)).toBeNull());
+});
+
+it("returns to the default only over the text that was shown, and saves the language that was shown (screens-04-r5 F2)", async () => {
+  let current: ReturnType<typeof page> = { ...page("Morning terms", "platform"), language: "de", updated_at: "2026-12-01T10:00:00Z" };
+  staffRequest.mockImplementation(async (path, init) => {
+    if (init?.method === "PUT") return current;
+    if (init?.method !== "DELETE") return current;
+    const sent = new URLSearchParams(path.split("?")[1]);
+    if (sent.get("language") !== "de" || sent.get("expected_updated_at") !== current.updated_at) {
+      throw apiError(409, { code: "stale_version", detail: "Someone changed this page." });
+    }
+    current = page("Shipped", "default");
+  });
+  render(<QueryClientProvider client={createQueryClient()}><MemoryRouter><LegalPagesEditor scope={{ kind: "platform" }} /></MemoryRouter></QueryClientProvider>);
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Morning terms"));
+  current = { ...current, markdown: "Noon terms", updated_at: "2026-12-01T12:00:00Z" };
+  const open = () => fireEvent.click(screen.getByRole("button", { name: "Return to the shipped default" }));
+  const dialog = () => within(screen.getByRole("dialog", { name: "Return to the shipped default?" }));
+  open();
+  for (const attempt of [1, 2]) { // asked again in the same dialog: the newer text is still behind it, unread
+    fireEvent.click(dialog().getByRole("button", { name: "Use the default" }));
+    await waitFor(() => expect(writes()).toHaveLength(attempt));
+    expect(await dialog().findByRole("alert")).toBeVisible();
+    await waitFor(() => expect(dialog().getByRole("button", { name: "Use the default" })).toBeEnabled());
+  }
+  expect(current.markdown).toBe("Noon terms");
+  fireEvent.click(dialog().getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Noon terms"));
+  fireEvent.change(screen.getByRole("textbox"), { target: { value: "Mine" } });
+  fireEvent.click(screen.getByRole("button", { name: "Save page" }));
+  await waitFor(() => expect(writes()).toHaveLength(3));
+  expect(JSON.parse(writes()[2][1].body)).toEqual({ markdown: "Mine", expected_updated_at: "2026-12-01T12:00:00Z", language: "de" });
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Noon terms"));
+  open();
+  fireEvent.click(dialog().getByRole("button", { name: "Use the default" }));
+  await waitFor(() => expect(screen.getByRole("textbox")).toHaveValue("Shipped"));
 });

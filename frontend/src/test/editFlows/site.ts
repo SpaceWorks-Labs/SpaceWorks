@@ -26,7 +26,7 @@ export const registry: AreaRegistry = {
         "reset confirmation, cancel and cache": ["features/legal/__conditions__/LegalPagesEditor.conditions.test.tsx > discloses and cancels legal reset before any DELETE"],
         "inline markdown validation": ["features/legal/__conditions__/LegalPagesEditor.conditions.test.tsx > associates a server markdown validation message with the editor"],
         "permission, missing, module off and outage": ["features/legal/__conditions__/LegalPagesEditor.conditions.test.tsx > shows a legal page load state %s %s and enables Retry only for the outage"],
-        "version conflict": { na: "These requests carry no client-supplied version." },
+        "version conflict": ["features/legal/__conditions__/LegalPagesEditor.conditions.test.tsx > returns to the default only over the text that was shown, and saves the language that was shown (screens-04-r5 F2)"],
       },
     },
     "features/publicPages/pageApi.ts": {

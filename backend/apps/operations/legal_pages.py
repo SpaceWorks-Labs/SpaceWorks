@@ -2,7 +2,8 @@
 
 Order for a reader: the space's own text -> the platform operator's text for the reader's language -> the
 operator's language-neutral text -> the shipped, translated default. Everything is Markdown; the UI must render it
-without raw HTML. Writes are audited by the callers (`platform.legal_page_updated`, `makerspace.legal_page_updated`).
+without raw HTML. One exception: where several spaces share an installation, the imprint of a space without its own
+text names the space first and the operator below it. Writes are audited by the callers (`platform.legal_page_updated`, `makerspace.legal_page_updated`).
 """
 
 from django.db import transaction
@@ -54,6 +55,21 @@ def space_override(makerspace, slug) -> str:
     return clean_markdown(page.get("markdown") if isinstance(page, dict) else page)
 
 
+def _shares_installation(makerspace) -> bool:
+    from apps.makerspaces.servability import servable_queryset
+    return servable_queryset().exclude(pk=makerspace.pk).exists()
+
+
+def _with_space(makerspace, operator) -> str:
+    """The operator's imprint on a page run by a space: what the space entered comes first (persona-fx-setup-r3 F7)."""
+    own = DEFAULTS["imprint"](makerspace)
+    if not own or not _shares_installation(makerspace):
+        return operator
+    # The page has one title already, so the operator's own title goes below the new heading.
+    below = f"##{operator}" if operator.startswith("# ") else operator
+    return "\n\n".join([own, "## " + gettext("Operator of this installation"), below])
+
+
 def resolve(slug, *, makerspace=None, language=None) -> dict:
     language = (language or translation.get_language() or "en").split("-")[0].lower()
     if makerspace is not None:
@@ -63,7 +79,8 @@ def resolve(slug, *, makerspace=None, language=None) -> dict:
                     "updated_at": _stamp(_space_page(makerspace, slug))}
     row = _platform_row(slug, language)
     if row is not None:
-        return {"slug": slug, "markdown": row.markdown, "source": "platform", "language": row.language,
+        text = _with_space(makerspace, row.markdown) if slug == "imprint" and makerspace is not None else row.markdown
+        return {"slug": slug, "markdown": text, "source": "platform", "language": row.language,
                 "updated_at": row.updated_at}
     return {"slug": slug, "markdown": DEFAULTS[slug](makerspace), "source": "default", "language": language, "updated_at": None}
 
@@ -108,8 +125,14 @@ def set_platform_page(slug, language, markdown, read_at=NOT_CHECKED):
     return row
 
 
-def reset_platform_page(slug, language) -> bool:
+@transaction.atomic
+def reset_platform_page(slug, language, read_at=NOT_CHECKED) -> bool:
+    """Remove the operator's text. The history keeps no copy, so a text saved since `read_at` is not removed."""
     from apps.integrations.models_legal import PlatformLegalPage
+    if read_at is not NOT_CHECKED:
+        row = next((row for row in PlatformLegalPage.objects.select_for_update().filter(slug=slug)
+                    if row.language == language), None)
+        _refuse_stale(read_at, row and row.updated_at)
     return bool(PlatformLegalPage.objects.filter(slug=slug, language=language).delete()[0])
 
 

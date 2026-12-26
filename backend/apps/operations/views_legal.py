@@ -50,6 +50,9 @@ class LegalPageLanguageQuerySerializer(serializers.Serializer):
 
     language = serializers.RegexField(r"^[a-z]{2,3}(-[A-Za-z0-9]{2,8})?$|^$", required=False, allow_blank=True,
                                       default="", max_length=16)
+    expected_updated_at = serializers.DateTimeField(
+        required=False, help_text="The `updated_at` of the text that was read. It is then removed only if nobody saved "
+                                  "the page since (409 `stale_version`).")
 
 
 def _slug(value):
@@ -110,14 +113,15 @@ class PlatformLegalPageView(RecentReauthenticationMixin, APIView):
 
     @extend_schema(tags=["Platform"], summary="Return a privacy / terms page to the shipped default",
                    parameters=[LegalPageLanguageQuerySerializer],
-                   responses={204: None, **errors(400, 401, 403, 404)})
+                   responses={204: None, **errors(400, 401, 403, 404, 409)})
     def delete(self, request, slug):
         slug = _slug(slug)
         query = LegalPageLanguageQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         language = query.validated_data["language"]
         with transaction.atomic():
-            removed = legal_pages.reset_platform_page(slug, language)
+            removed = legal_pages.reset_platform_page(
+                slug, language, query.validated_data.get("expected_updated_at", legal_pages.NOT_CHECKED))
             audit.record(request.user, "platform.legal_page_updated", target=None,
                          meta={"page": slug, "language": language, "action": "reset", "length": 0})
         return Response(status=204 if removed else 404)

@@ -30,6 +30,31 @@ def test_the_footer_link_needs_something_to_show(monkeypatch):
     assert legal_pages.imprint_shown(space(email="")) and not legal_pages.imprint_shown(space(location="", email=""))
 
 
+def _operator(monkeypatch, *, several):
+    row = SimpleNamespace(markdown="# Host GmbH\n\n2 Side Street", language="", updated_at=None)
+    monkeypatch.setattr(legal_pages, "space_override", lambda makerspace, slug: "")
+    monkeypatch.setattr(legal_pages, "_platform_row", lambda slug, language: row)
+    monkeypatch.setattr(legal_pages, "_shares_installation", lambda makerspace: several)
+
+
+def test_a_space_that_shares_an_installation_is_named_above_the_operator(monkeypatch):
+    _operator(monkeypatch, several=True)
+    page = legal_pages.resolve("imprint", makerspace=space())
+    assert page["source"] == "platform"
+    assert page["markdown"] == (imprint_default(space()) + "\n\n## Operator of this installation\n\n"
+                                "### Host GmbH\n\n2 Side Street")
+
+
+def test_the_operator_stands_alone_where_there_is_no_space_to_name(monkeypatch):
+    _operator(monkeypatch, several=True)
+    alone = "# Host GmbH\n\n2 Side Street"
+    assert legal_pages.resolve("imprint")["markdown"] == alone
+    assert legal_pages.resolve("imprint", makerspace=space(location="", email=""))["markdown"] == alone
+    assert legal_pages.resolve("terms", makerspace=space())["markdown"] == alone
+    _operator(monkeypatch, several=False)
+    assert legal_pages.resolve("imprint", makerspace=space())["markdown"] == alone
+
+
 @pytest.mark.django_db
 def test_space_then_operator_then_the_spaces_own_details():
     from tests.audit_explorer_helpers import superadmin
@@ -43,6 +68,10 @@ def test_space_then_operator_then_the_spaces_own_details():
     put = client.put("/api/v1/admin/platform/legal-pages/imprint", {"markdown": "# Operator"}, format="json")
     assert put.status_code == 200
     assert APIClient().get(url).json()["source"] == "platform"
+    assert "1 Main Road" not in APIClient().get(url).json()["markdown"]
+    make_space("imprint-neighbour")
+    both = APIClient().get(url).json()["markdown"]
+    assert both.index("1 Main Road") < both.index("Operator of this installation") < both.index("### Operator")
     row.branding_config = {**row.branding_config, "legal_pages": {"imprint": {"markdown": "# Ours", "updated_at": None}}}
     row.enabled_features = sorted({*row.enabled_features, "legal.space_pages"})
     row.save(update_fields=["branding_config", "enabled_features"])

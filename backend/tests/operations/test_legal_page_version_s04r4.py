@@ -2,6 +2,7 @@
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
+from urllib.parse import urlencode
 
 import pytest
 
@@ -63,3 +64,28 @@ def test_an_old_platform_save_gets_409_and_changes_nothing():
         refused = put("# Late", read_at)
         assert (refused.status_code, refused.json()["code"]) == (409, "stale_version")
     assert PlatformLegalPage.objects.get(slug="terms").markdown == "# Second"
+    # The way back to the shipped text removes only the text that was read (screens-04-r5 F2).
+    late = client.delete(f"{url}?{urlencode({'expected_updated_at': first.json()['updated_at']})}")
+    assert (late.status_code, late.json()["code"]) == (409, "stale_version")
+    assert PlatformLegalPage.objects.get(slug="terms").markdown == "# Second"
+    now = client.delete(f"{url}?{urlencode({'expected_updated_at': second.json()['updated_at']})}")
+    assert now.status_code == 204 and not PlatformLegalPage.objects.filter(slug="terms").exists()
+
+
+@pytest.mark.parametrize("language, read_at, removed", [
+    ("de", NEW, True), ("de", OLD, False), ("", NEW, False), ("de", legal_pages.NOT_CHECKED, True)])
+def test_a_platform_text_is_removed_only_as_it_was_read(monkeypatch, language, read_at, removed):
+    from apps.integrations.models_legal import PlatformLegalPage
+
+    rows = MagicMock()
+    rows.select_for_update.return_value.filter.return_value = [SimpleNamespace(language="de", updated_at=NEW)]
+    rows.filter.return_value.delete.return_value = (1, {})
+    monkeypatch.setattr(PlatformLegalPage, "objects", rows)
+    reset = legal_pages.reset_platform_page.__wrapped__
+    if removed:
+        assert reset("terms", language, read_at) is True
+        rows.filter.assert_called_once_with(slug="terms", language=language)
+        return
+    with pytest.raises(legal_pages.LegalPageStale):
+        reset("terms", language, read_at)
+    rows.filter.assert_not_called()

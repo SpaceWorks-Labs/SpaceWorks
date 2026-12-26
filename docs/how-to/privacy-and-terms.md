@@ -9,7 +9,7 @@ summary: Edit the platform's privacy and terms text, and let a space replace it 
 
 Every installation serves a **privacy** page and a **terms** page. They start as shipped text that describes what Space Works actually does (accounts, requests, loans, evidence photos, events, email), translated into the languages the app supports. Nothing needs doing for a fresh install. The privacy page names the space and its **contact email**, so visitors know whom to ask; set the address in **Settings**, **Profile & location**.
 
-There is also an **imprint** page (in Germany, an *Impressum*). It has no shipped text: until somebody writes one, it shows the space's name, address and contact email. Public pages link to it as soon as it has something to show.
+There is also an **imprint** page (in Germany, an *Impressum*). It has no shipped text: until somebody writes one, it shows the space's name, address and contact email. Public pages link to it as soon as it has something to show. Where several spaces share an installation, a space without its own imprint shows its name, address and contact email above the text of the operator. The start page belongs to no space: it has an imprint only when the platform administrator writes one.
 
 ## Who edits what
 

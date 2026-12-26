@@ -77,6 +77,6 @@ describe("legal pages (parity A13)", () => {
     mount("/admin", <LegalPagesEditor scope={{ kind: "platform" }} />);
     fireEvent.click(await screen.findByRole("button", { name: "Return to the shipped default" }));
     fireEvent.click(await screen.findByRole("button", { name: "Use the default" }));
-    await waitFor(() => expect(staff).toHaveBeenCalledWith("/admin/platform/legal-pages/privacy", { method: "DELETE" }));
+    await waitFor(() => expect(staff).toHaveBeenCalledWith("/admin/platform/legal-pages/privacy?language=en&expected_updated_at=2026-11-01T10%3A00%3A00Z", { method: "DELETE" }));
   });
 });

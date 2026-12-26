@@ -2204,3 +2204,10 @@ def test_makerspace_lock_calls_declare_a_role():
                 if not any(kw.arg == "role" for kw in call.keywords):
                     findings.append(f"{relative}:{call.lineno}: {_tail(call.func)}")
     assert not findings, "Declare a role for every makerspace lock:\n" + "\n".join(findings)
+
+
+def test_a_lock_finding_names_both_acquisitions():
+    from tests.lock_order_tracker import describe
+
+    findings = describe(["default: a after b"] * 2, [["tests/x.py:2:test_x"]] * 2, [[]] * 2)
+    assert findings == "default: a after b\n  taken at: tests/x.py:2:test_x\n  held from: no project frame"

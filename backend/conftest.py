@@ -63,7 +63,7 @@ def _observe_write_admission(request):
 
 @pytest.fixture(autouse=True)
 def _enforce_lock_order(request):
-    from tests.lock_order_tracker import LockOrderTracker, observe_test_connections
+    from tests.lock_order_tracker import LockOrderTracker, describe, observe_test_connections
 
     exemption = request.node.get_closest_marker("allow_lock_inversion")
     if exemption is not None:
@@ -85,7 +85,8 @@ def _enforce_lock_order(request):
                 }) + "\n")
         return
     if tracker.errors:
-        pytest.fail("PostgreSQL lock hierarchy violated:\n" + "\n".join(dict.fromkeys(tracker.errors)), pytrace=False)
+        findings = describe(tracker.errors, tracker.sites, tracker.prior_sites)
+        pytest.fail(f"PostgreSQL lock hierarchy violated:\n{findings}", pytrace=False)
 
 
 def _drives_migrations(path: Path) -> bool:

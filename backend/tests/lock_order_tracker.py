@@ -235,8 +235,11 @@ class _Transaction:
                 self.remember(*item)
 
 
-def _production_site():
-    """Return the last six project frames without loading source lines."""
+def _production_site(*, tests=False):
+    """Return the last six project frames without loading source lines.
+
+    With ``tests`` a test's own frames count too, so a lock the test took itself is named.
+    """
     frames = []
     frame = sys._getframe(1)
     while frame is not None and len(frames) < 6:
@@ -244,6 +247,8 @@ def _production_site():
         if ("/apps/" in path and "site-packages" not in path
                 and not path.endswith("/apps/tenant_rls/wrapper.py")):
             frames.append(f"{path.split('/apps/', 1)[1]}:{frame.f_lineno}:{frame.f_code.co_name}")
+        elif tests and "/tests/" in path and "site-packages" not in path and "/lock_order_" not in path:
+            frames.append(f"tests/{path.rsplit('/tests/', 1)[1]}:{frame.f_lineno}:{frame.f_code.co_name}")
         frame = frame.f_back
     return frames[::-1]
 
@@ -286,7 +291,7 @@ class LockOrderTracker:
             keys = tuple(key for key in keys if state.strength(key) < strength)
             if not keys:
                 return
-        site = _production_site() if not self.focused else []
+        site = _production_site(tests=True) if not self.focused else []
         if keys:
             for key in keys:
                 if key in state.held and name in self.levels:
@@ -448,6 +453,15 @@ class LockOrderTracker:
                     keys = ()
                 self._acquire(db, state, (self.levels[table],), table,
                               tuple((table, key) for key in keys), strength, ordered_result=bool(result_keys))
+
+
+def describe(errors, sites, prior_sites):
+    """One block per finding, with the call chain of both acquisitions."""
+    return "\n".join(dict.fromkeys(
+        f"{error}\n  taken at: {' > '.join(site) or 'no project frame'}"
+        f"\n  held from: {' > '.join(prior) or 'no project frame'}"
+        for error, site, prior in zip(errors, sites, prior_sites)
+    ))
 
 
 @contextmanager

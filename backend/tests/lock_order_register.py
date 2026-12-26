@@ -16,8 +16,8 @@ REGISTER = {
         "space after it and commits at once; its audit entry comes afterwards and names no space.",
         "f2e864437c3dc200",
     ),
-    ("space_controls/onboarding.py", "approve", "makerspace lock upgrade (1 to 3)"): (
-        "KEY SHARE on the inviting space, then FOR UPDATE on the space this transaction has just created",
+    ("space_controls/onboarding.py", "approve", "makerspace lock upgrade (1 to 2)"): (
+        "KEY SHARE on the inviting space, then FOR NO KEY UPDATE on the space this transaction has just created",
         "The second row is not committed yet, so no other transaction can see it or hold a lock on it, and "
         "none can therefore hold it while waiting for the inviting space.",
         "17fe256639703492",

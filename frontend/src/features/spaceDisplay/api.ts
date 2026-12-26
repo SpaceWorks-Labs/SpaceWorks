@@ -1,5 +1,7 @@
 import { StructuredApiError, type ApiErrorBody } from "../../lib/api/errors";
 import { useQuery } from "@tanstack/react-query";
+import type { HereNow as ApiHereNow, MachinesNow as ApiMachinesNow } from "../../generated/api";
+import type { Refine } from "../../lib/wireTypes";
 import { API_V1_URL, staffRequest, tenantPublicRequest } from "../../lib/api";
 
 // Hand-typed from the SPACE-DISPLAY contract (decision 307); `generated/api.ts` is regenerated at staging.
@@ -7,10 +9,9 @@ export type PersonCard = {
   handle: string | null; display_name: string; avatar_url: string | null; headline: string;
   status: { preset: string; note: string } | null; skills: string[]; presence_status: string; since: string;
 };
-export type HereNow = { audience: "public" | "member"; people: PersonCard[]; others_count: number; total: number };
-export type MachineNowStatus = "in_use" | "free" | "out_of_service";
-export type MachinesNow = { in_use: number; free: number; out_of_service: number;
-  items: { name: string; type: string; status: MachineNowStatus }[] };
+export type HereNow = Refine<ApiHereNow, { people: PersonCard[] }>;
+export type MachinesNow = ApiMachinesNow;
+export type MachineNowStatus = MachinesNow["items"][number]["status"];
 export type DisplayEvent = { token: string; title: string; starts_at: string; ends_at: string;
   /** The event's own zone; a screen that has not reloaded since the update can still hold a row without it. */ timezone_name?: string; location: string;
   delivery_mode: string; live: boolean };

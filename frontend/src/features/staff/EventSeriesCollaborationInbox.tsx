@@ -5,21 +5,13 @@ import { formatEventDateTime } from "../events/formatEventDateTime";
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { SeriesCollaborationInbox } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { eventErrorText } from "./eventUi";
 import { organizedEventKeys } from "./organizedEventsApi";
 
-type SeriesInvitation = {
-  id: number;
-  series_id: number;
-  series_title: string;
-  host_name: string;
-  host_slug: string;
-  status: "invited" | "accepted" | "declined";
-  next_occurrence_at: string | null;
-  /** That occurrence's own zone (screens-01a-r4 F2). */
-  timezone_name?: string | null;
-};
+/** `timezone_name` is the next occurrence's own zone (screens-01a-r4 F2). No occurrence ahead: both are null. */
+type SeriesInvitation = Omit<SeriesCollaborationInbox, "next_occurrence_at"> & { next_occurrence_at: string | null };
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const inboxKey = (makerspaceId: number) => [

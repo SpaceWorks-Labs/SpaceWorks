@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 
 import { ErrorBlock, Modal } from "../../../components/ui";
 import { LogoLoader } from "../../../components/LogoLoader";
+import type { BookingPrivateAnswers, MembershipRequestPrivateAnswers, RegistrationPrivateAnswers } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 import { CustomAnswersView } from "../../forms/CustomAnswersView";
 import type { CustomAnswerSnapshotV2 } from "../../forms/customFormTypes";
@@ -21,9 +22,9 @@ export function readPrivateAnswers(answer: unknown): PrivateAnswer[] {
 }
 
 const READ = {
-  registration: (id: string) => staffRequest<unknown>(`/admin/event-registrations/${id}/private-answers/`),
-  booking: (id: string) => staffRequest<unknown>(`/admin/bookings/${id}/private-answers/`),
-  application: (id: string) => staffRequest<unknown>(`/admin/membership-requests/${id}/private-answers`),
+  registration: (id: string) => staffRequest<RegistrationPrivateAnswers>(`/admin/event-registrations/${id}/private-answers/`),
+  booking: (id: string) => staffRequest<BookingPrivateAnswers>(`/admin/bookings/${id}/private-answers/`),
+  application: (id: string) => staffRequest<MembershipRequestPrivateAnswers>(`/admin/membership-requests/${id}/private-answers`),
 };
 
 /** Decision 2329: a list only says that private answers exist. Finance staff open them here, one person at a time,

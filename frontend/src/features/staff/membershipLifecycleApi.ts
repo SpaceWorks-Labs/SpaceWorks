@@ -1,5 +1,7 @@
 import { t } from "@lingui/core/macro";
+import type { BulkDecideResult, ErasureBlocker, MemberImportPreview, StaffErasure } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
+import type { Refine } from "../../lib/wireTypes";
 
 // Hand-written mirrors of the release-2 L4 staff routes (`admin_api/urls_membership_lifecycle.py`).
 // Swap for `src/generated/api.ts` types once the schema snapshot is regenerated at merge.
@@ -35,21 +37,19 @@ export type InviteLink = {
 export type MemberRecord = { state_code: string; gstin: string; staff_notes: string; source: string; member_number: string; pii_masked?: boolean };
 export type TimelineEntry = { at: string; kind: string; text: string; plan: string; until: string | null; lifetime: boolean; reason: string };
 export type ConsentRow = { id: number; purpose: string; notice_version: string; source: string; given_at: string; withdrawn_at: string | null };
-export type ErasureRow = { id: number; membership: number; member_name: string; member_email: string; status: string;
-  member_note: string; decision_note: string; created_at: string; decided_at: string | null;
-  /** What is still open here and stops an approval (decision 2263b). */
-  blockers?: ErasureBlocker[];
-  /** Decision 2364: who recorded it for the member (null: they asked themselves), and since when they know. */
-  recorded_by?: string | null; told_at?: string | null };
-export type ErasureBlocker = { code: string; count: number };
+type LaterErasureFields = "blockers" | "recorded_by" | "told_at";
+/** `blockers`: what is still open here and stops an approval (decision 2263b).
+ *  `recorded_by`: who recorded it for the member (null: they asked themselves); `told_at`: since when they know (decision 2364). */
+export type ErasureRow = Omit<StaffErasure, LaterErasureFields> & Partial<Pick<StaffErasure, LaterErasureFields>>;
+export type { ErasureBlocker };
 export type ImportPreviewRow = { row: number; action: "create" | "update" | "skip"; reason: string; data: Record<string, unknown>; number_owner?: string;
   /** The term accepting will open (absent without a plan and a date). `ends_on` null: it never ends. */
   term?: { starts_on: string; ends_on: string | null; ended: boolean } };
-export type ImportPreview = { headers: string[]; mapping: Record<string, string>; suggested_mapping: Record<string, string>;
-  counts: { create: number; update: number; skip: number }; rows: ImportPreviewRow[]; total_rows: number;
+type ImportPreviewShape = Refine<MemberImportPreview, { mapping: Record<string, string>; suggested_mapping: Record<string, string>;
+  counts: { create: number; update: number; skip: number }; rows: ImportPreviewRow[]; source?: "google_sheet";
   /** People whose stored values this file would empty, with the field names. */
-  clears?: { row: number; email: string; fields: string[] }[];
-  source?: "google_sheet"; sheet_sha256?: string };
+  clears: { row: number; email: string; fields: string[] }[] }>;
+export type ImportPreview = Omit<ImportPreviewShape, "clears"> & Partial<Pick<ImportPreviewShape, "clears">>;
 export type ImportResultRow = { row: number; action: string; reason: string; status: string; email: string };
 export type ImportResult = { batch_id: number; counts: Record<string, number>; rows: ImportResultRow[] };
 export type FinancialYear = { financial_year_start_month: number; current_label: string; current_start: string; current_end: string;
@@ -96,7 +96,7 @@ export const lifecycleApi = {
     staffRequest<InviteLink>(`${space(id)}/membership-invite-links`, json("POST", input)),
   revokeInvite: (linkId: number) => staffRequest<InviteLink>(`/admin/membership-invite-links/${linkId}/revoke`, { method: "POST" }),
   bulkDecide: (id: number, requestIds: number[], decision: "approve" | "reject", reason = "") =>
-    staffRequest<{ id: number; ok: boolean; code: string; detail?: string }[]>(`${space(id)}/join-requests/bulk-decide`,
+    staffRequest<BulkDecideResult[]>(`${space(id)}/join-requests/bulk-decide`,
       json("POST", { request_ids: requestIds, decision, reason })),
   erasure: (id: number, page = 1) => staffRequest<{ count: number; results: ErasureRow[] }>(
     `${space(id)}/erasure-requests${page > 1 ? `?page=${page}` : ""}`),

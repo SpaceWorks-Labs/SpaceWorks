@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useContext } from "react";
 
-import type { ApiPath } from "../../generated/api";
+import type { ApiPath, BookingAdmin } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { StructuredApiError } from "../../lib/api/errors";
 import { knownZone, wallTimeToIso } from "../../lib/format";
@@ -58,7 +58,7 @@ export type BookableSpacePayload = Pick<BookableSpace,
   "custom_form" | "requester_notifications_enabled" | "payment_amount" | "machine_type" | "machine"
 >;
 
-export type Booking = {
+export type Booking = Partial<Pick<BookingAdmin, "private_answers">> & {
   id: number;
   public_token: string;
   space_id: number;
@@ -70,9 +70,8 @@ export type Booking = {
   status: BookingStatus;
   arrived_at?: string | null;
   note: string;
-  /** Version 2 answers may be `withheld`: a private answer is named without its words (decision 2329). */
+  /** Version 2 answers may be withheld: a private answer is named without its words (decision 2329, `isWithheld`). */
   custom_answers: CustomAnswerSnapshot | CustomAnswerSnapshotV2 | null;
-  private_answers?: "none" | "stored" | "readable";
   payment: PaymentSummary | null;
   cancelled_at?: string | null;
   status_before_cancel?: string;

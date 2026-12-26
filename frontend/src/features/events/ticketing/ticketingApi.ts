@@ -1,5 +1,6 @@
 import { formatPrice } from "../../../lib/money";
 import { ph, t } from "@lingui/core/macro";
+import type { Order, OrderLine as ApiOrderLine, OrderRefundState, OrderSeat as ApiOrderSeat } from "../../../generated/api";
 import { memberRequest, tenantPublicRequest } from "../../../lib/api";
 import type { VersionedCustomFormSchema } from "../../forms/customFormTypes";
 
@@ -30,25 +31,14 @@ export type OrderQuote = {
   promo_saving: string | null; seats: number; policy: RefundPolicySummary;
 };
 /** What happened to the money of an ended place, or of an order that could not be seated. */
-export type OrderRefundState = { state: "waiting" | "sent" | "paid" | "declined"; amount: string | null };
-export type OrderSeat = { id: number; event_id: number; ticket_type_id: number | null; status: "unclaimed" | "claimed" | "void";
-  attendee_email: string; registration_id: number | null; invited_at: string | null; claimed_at: string | null;
-  /** Why this paid place is still empty (decision 2265); absent or blank when nothing is wrong. */
-  seating_problem?: "" | "answers_needed" | "already_registered" | "contact_taken" | "email_missing" | "not_allowed" | "refunded" | "closed" | "try_again";
-  /** A refund for this ended place waits for the event team. */
-  refund_waiting?: boolean;
-  /** Null when no refund was ever opened for this ended place. */
-  refund?: OrderRefundState | null };
-export type OrderLine = { id: number; kind: string; label: string; quantity: number; unit_amount: string; line_total: string };
-export type TicketOrder = {
-  id: number; kind: "tickets" | "pass" | "type_change"; status: "pending" | "paid" | "cancelled" | "expired" | "unfulfilled";
-  event: number | null; series: number | null; event_title: string; currency: string; subtotal: string;
-  discount_total: string; fee_total: string; total: string; created_at: string; paid_at: string | null;
-  lines: OrderLine[]; seats: OrderSeat[]; checkout_url: string; payment_status: string | null;
-  payment_disputed: boolean; hold_expires_at: string | null;
-  /** Only on a paid order that could not be seated. */
-  refund?: OrderRefundState | null;
-};
+export type { OrderRefundState };
+type LaterSeatFields = "seating_problem" | "refund_waiting" | "refund" | "reminded_at";
+/** `seating_problem`: why this paid place is still empty (decision 2265); blank when nothing is wrong.
+ *  `refund_waiting`: a refund for this ended place waits for the event team; `refund` is null when none was ever opened. */
+export type OrderSeat = Omit<ApiOrderSeat, LaterSeatFields> & Partial<Pick<ApiOrderSeat, LaterSeatFields>>;
+export type OrderLine = Pick<ApiOrderLine, "id" | "kind" | "label" | "quantity" | "unit_amount" | "line_total">;
+/** `refund`: only on a paid order that could not be seated. */
+export type TicketOrder = Omit<Order, "lines" | "seats" | "refund" | "closed_at"> & Partial<Pick<Order, "refund" | "closed_at">> & { lines: OrderLine[]; seats: OrderSeat[] };
 export type OrderRequest = {
   tickets: { ticket_type_id: number; quantity: number; amount?: string }[];
   addons?: { addon_id: number; variant_id?: number | null; quantity: number }[];

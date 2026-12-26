@@ -1,12 +1,12 @@
 import { t } from "@lingui/core/macro";
 import type { QueryClient } from "@tanstack/react-query";
 import { invalidateRefundViews } from "../refunds/refundsApi";
+import type { Donation, Pledge } from "../../../generated/api";
 import { downloadStaffFile, staffRequest } from "../../../lib/api";
 import { keyed } from "../eventProgramme/useOperationId";
 
-// Hand-written mirrors of `apps/payments/donations/serializers_staff.py` and `serializers_sponsors.py`
-// (lane L18). Swap for the generated client once the OpenAPI snapshot is refreshed.
-export type StaffDonation = {
+/** `returned_amount`: money given back through refunds; "0" when none. */
+export type StaffDonation = Partial<Pick<Donation, "awaiting_confirmation" | "returned_amount">> & {
   id: number; campaign: number | null; campaign_name: string; pledge: number | null; period_start: string | null;
   donor: number | null; is_guest: boolean; donor_name: string; donor_email: string; donor_note: string; amount: string;
   currency: string; source: "online" | "desk" | "pledge"; status: "pending" | "paid" | "cancelled";
@@ -14,9 +14,6 @@ export type StaffDonation = {
   payment_id: number | null; payment_status: string; created_at: string; paid_at: string | null;
   cancelled_at: string | null; pii_masked?: boolean; recognize_publicly?: boolean;
   open_claim?: { id: number; reference: string; paid_on: string; status: string } | null;
-  awaiting_confirmation?: boolean;
-  /** Money given back through refunds; "0" when none. */
-  returned_amount?: string;
 };
 export type StaffCampaign = {
   id: number; kind: "campaign" | "fund"; name: string; slug: string; description: string; goal_amount: string | null;
@@ -38,12 +35,7 @@ export type StaffDonor = {
   key: string; name: string; email: string; is_guest: boolean; gift_count: number; totals: Record<string, string>;
   last_gift_at: string | null; recurring: boolean; recognize_publicly: boolean; pii_masked?: boolean;
 };
-export type StaffPledge = {
-  id: number; campaign: number | null; campaign_name: string; donor: number | null; donor_name: string;
-  donor_email: string; amount: string; currency: string; interval: "monthly" | "quarterly" | "yearly";
-  starts_on: string; next_due_on: string; ends_on: string | null; status: "active" | "paused" | "cancelled";
-  wants_tax_receipt: boolean; donor_pan_masked: string; created_at: string; cancelled_at: string | null;
-};
+export type StaffPledge = Required<Pledge>;
 export type Settlement = { method: string; reference: string; received_at: string };
 export type DeskGiftInput = {
   amount: string; donor_name: string; donor_email: string; campaign: number | null; note: string;

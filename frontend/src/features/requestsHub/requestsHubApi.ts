@@ -1,27 +1,19 @@
 import { ph, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
+import type { HubPerson, HubRow as ApiHubRow, HubType, RequestsHub as ApiRequestsHub } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
-import type { AttentionLink } from "../staff/panels/dashboardAreas/attention";
 import { actionInvalidationScope, invalidateRequestQueues } from "../staff/panels/QueuesInvalidation";
 import { toast } from "../../components/ui/toastStore";
 import { decisionLabel, typeLabel } from "./requestsHubLabels";
 
-/** Hand-typed until the integrator regenerates the OpenAPI client (operations/serializers_requests_hub.py). */
-export type HubPerson = { id: number | null; name: string }; // no id: staff of another unit
-export type HubRow = {
-  type: string; area: string; /** Text: an integer, or a UUID for event payouts. */ id: string; title: string; subtitle: string; status: string; created_at: string;
-  due_at: string | null; overdue: boolean; requester: HubPerson | null; assignee: HubPerson | null; link: AttentionLink;
-  quick_actions: string[];
-  /** Event registrations only: approving sends it, so nobody approves an entry that changed unread (decision 2359). */
-  version?: number | null;
-  /** The person filled in a form; `link` opens the page that shows it. */
-  has_answers?: boolean;
-};
-export type HubType = { key: string; area: string; pending: number; matching: number; statuses: string[];
-  has_assignee: boolean; has_due: boolean };
-export type RequestsHub = { count: number; next: string | null; previous: string | null; page: number; page_size: number;
-  results: HubRow[]; types: HubType[]; total: number; errors: string[] };
+/** `HubPerson.id` is null for staff of another unit. */
+export type { HubPerson, HubType };
+/** `id` is text: an integer, or a UUID for event payouts.
+ *  `version`: event registrations only; approving sends it, so nobody approves an entry that changed unread (decision 2359).
+ *  `has_answers`: the person filled in a form; `link` opens the page that shows it. */
+export type HubRow = Omit<ApiHubRow, "version" | "has_answers"> & Partial<Pick<ApiHubRow, "version" | "has_answers">>;
+export type RequestsHub = Omit<ApiRequestsHub, "results"> & { results: HubRow[] };
 
 /** URL list state of the page; every key is also an API query parameter. */
 export type HubFilters = { type: string; status: string; q: string; requester: string; assigned: string; overdue: string;

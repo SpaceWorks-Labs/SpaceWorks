@@ -1,8 +1,10 @@
+import type { SpaceRestore as ApiSpaceRestore, SpaceRestoreStageEnum } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
+import type { Refine } from "../../lib/wireTypes";
 import type { BackupArchive } from "./backupApi";
 
 /** One makerspace rolled back to a restore point (owner decisions #110d, #111 Q5/Q15/Q16). */
-export type SpaceRestoreStage = "requested" | "staging" | "preview_ready" | "applying" | "completed" | "failed" | "aborted";
+export type SpaceRestoreStage = SpaceRestoreStageEnum;
 export type FlaggedMoney = { model: string; pk: string; created_at: string; amount: string; currency: string; status: string };
 /** One row that stops the restore; `model_name` and `references_name` are the types in plain words. */
 export type RestoreBlock = { model: string; pk: string; field: string; references: string; model_name?: string; references_name?: string;
@@ -54,26 +56,13 @@ export type SpaceRestorePreview = {
 };
 export type Withdrawn = { label: string; name?: string; count: number };
 export type SharedDesign = { name: string; organization: string };
-export type SpaceRestore = {
-  id: string;
-  makerspace: number;
-  makerspace_slug: string;
-  makerspace_name: string;
-  archive: string | null;
-  source: "space_archive" | "deployment_archive";
-  safety_archive: string | null;
-  stage: SpaceRestoreStage;
-  snapshot_at: string | null;
+/** `preview`, `progress` and `report` are JSON the API description does not describe further. */
+export type SpaceRestore = Refine<Omit<ApiSpaceRestore, "preview_ready_at" | "applied_at">, {
   preview: Partial<SpaceRestorePreview>;
   progress: { step?: string; percent?: number };
   report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[];
     shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean };
-  error_code: string;
-  error_detail: string;
-  blocked: boolean;
-  created_at: string;
-  finished_at: string | null;
-};
+}>;
 export type BackupSchedule = {
   automatic_backups_enabled: boolean;
   platform_nightly: string;

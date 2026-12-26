@@ -140,6 +140,7 @@ def test_restore_waiting_for_purge_user_lock_refuses_the_committed_fence():
 
 def test_final_purge_and_email_confirmation_use_user_before_envelope_lock_order(monkeypatch):
     from apps.accounts import recovery_locks
+    from apps.accounts.staff_account_lifecycle import _access_notice_spaces, _lock_access_notice_spaces
     user = archive()
     address, token = user.email, email_proof(user)
     expire(user)
@@ -160,7 +161,9 @@ def test_final_purge_and_email_confirmation_use_user_before_envelope_lock_order(
             return "refused"
     with ThreadPoolExecutor(max_workers=1) as pool:
         with transaction.atomic():
-            User.objects.select_for_update(no_key=True).get(pk=user.pk)
+            # The purge's own locks in its own order: the fences and spaces, then the person in full.
+            _lock_access_notice_spaces(_access_notice_spaces(user.pk))
+            User.objects.select_for_update().get(pk=user.pk)
             future = pool.submit(connected, confirm)
             assert waiting.wait(timeout=5)
             # The old envelope-before-User order fails this NOWAIT assertion.

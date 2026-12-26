@@ -8,8 +8,10 @@
 Delivery failure never fails the move; the audit row is the durable record.
 """
 from config.locale_resolution import override_for
+from django.db import transaction
 from django.utils.translation import gettext, gettext_noop
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
 
@@ -66,10 +68,12 @@ def notify_status(move):
     with override_for(makerspace=move.makerspace):  # a makerspace-wide row has no recipient
         message = content(move)
     try:
-        Notification.objects.create(
-            makerspace=move.makerspace, event=f"tenant_migration.{EVENT}",
-            level=Notification.Level.CRITICAL if move.status == "failed" else Notification.Level.INFO,
-            title=message["subject"][:200], body=message["text"], url_path=message["link"][:300])
+        with transaction.atomic():
+            lock_makerspace(move.makerspace_id, role="write")  # no row in a space that takes no changes
+            Notification.objects.create(
+                makerspace=move.makerspace, event=f"tenant_migration.{EVENT}",
+                level=Notification.Level.CRITICAL if move.status == "failed" else Notification.Level.INFO,
+                title=message["subject"][:200], body=message["text"], url_path=message["link"][:300])
     except Exception:  # the notifications app may be tombstoned; the audit row remains
         pass
     _email(move)

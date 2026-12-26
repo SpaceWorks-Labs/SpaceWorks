@@ -5,8 +5,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog, EmptyState, ErrorText, Field, Modal, SettingsSection, StatusPill } from "../../../components/ui";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { currencyExponent, formatPrice } from "../../../lib/money";
-import { amountProblem, enteredAmount } from "../../../lib/decimalAmount";
-import { readTypedNumber } from "../../../lib/typedNumber";
+import { amountProblem, typedAmount } from "../../../lib/decimalAmount";
+import { readTypedAmount, readTypedNumber } from "../../../lib/typedNumber";
+import { useSpaceCurrency } from "../../../lib/useSpaceCurrency";
 import { guestErrorText, guestKeys, guestStaffApi, type DayPassProduct, type Entitlements } from "../api";
 import { BORROW_MODES, MACHINE_MODES, borrowModeLabel, entitlementSummary, machineModeLabel } from "../labels";
 import { LogoLoader } from "../../../components/LogoLoader";
@@ -14,7 +15,12 @@ import { BoxArt } from "../../../components/BoxSpinner";
 
 type Draft = { name: string; amount: string; currency: string; daily_cap: string; is_public: boolean; is_active: boolean; entitlements: Entitlements };
 const blank = (currency: string): Draft => ({ name: "", amount: "0", currency, daily_cap: "", is_public: true, is_active: true, entitlements: {} });
-const toDraft = (row: DayPassProduct): Draft => ({ name: row.name, amount: row.amount, currency: row.currency,
+/** The stored price as this language types it in the pass's currency (r5 F3), or as stored while that is unknown. */
+const shownPrice = (row: DayPassProduct, spaceCurrency?: string) => {
+  const currency = row.currency || spaceCurrency;
+  return currency ? typedAmount(row.amount, currencyExponent(currency)) : row.amount; // Edit waits for a blank one's currency
+};
+const toDraft = (row: DayPassProduct, spaceCurrency?: string): Draft => ({ name: row.name, amount: shownPrice(row, spaceCurrency), currency: row.currency,
   daily_cap: row.daily_cap === null ? "" : String(row.daily_cap), is_public: row.is_public, is_active: row.is_active, entitlements: row.entitlements ?? {} });
 
 /** Settings › Guest passes: the day passes a guest can buy or staff can sell (223 b). */
@@ -22,6 +28,8 @@ export function DayPassProductsSettings({ makerspaceId }: { makerspaceId: number
   const client = useQueryClient();
   const key = guestKeys.products(makerspaceId);
   const products = useQuery({ queryKey: key, queryFn: () => guestStaffApi.products(makerspaceId) });
+  // Asked only once the passes load, so a refused list makes no second request.
+  const { currency: spaceCurrency, profile } = useSpaceCurrency(makerspaceId, products.isSuccess);
   const [archiving, setArchiving] = useState<DayPassProduct | null>(null);
   const [editing, setEditing] = useState<{ id: number | null; draft: Draft } | null>(null);
   const done = () => { void client.invalidateQueries({ queryKey: guestKeys.all(makerspaceId) }); };
@@ -52,7 +60,8 @@ export function DayPassProductsSettings({ makerspaceId }: { makerspaceId: number
           {row.archived_at ? <StatusPill label={t`Archived`} /> : <>
             <StatusPill tone={row.is_active ? "success" : "neutral"} label={row.is_active ? t`On sale` : t`Paused`} />
             {row.is_public ? <StatusPill label={t`Shown publicly`} /> : null}
-            <button type="button" className="desk-button min-h-11" onClick={() => { save.reset(); setEditing({ id: row.id, draft: toDraft(row) }); }}>{t`Edit`}</button>
+            <button type="button" className="desk-button min-h-11" disabled={!row.currency && !spaceCurrency && !profile.isError}
+              onClick={() => { save.reset(); setEditing({ id: row.id, draft: toDraft(row, spaceCurrency) }); }}>{t`Edit`}</button>
             <button type="button" className="desk-button-ghost min-h-11" disabled={archive.isPending} onClick={() => { archive.reset(); setArchiving(row); }}>{t`Archive`}</button>
           </>}
         </div>
@@ -63,22 +72,29 @@ export function DayPassProductsSettings({ makerspaceId }: { makerspaceId: number
       pending={archive.isPending} error={archive.error} onCancel={() => setArchiving(null)} onConfirm={() => archive.mutate(archiving.id)} /> : null}
     {products.isSuccess ? <button type="button" className="desk-button min-h-11" onClick={() => { save.reset(); setEditing({ id: null, draft: blank("") }); }}>{t`Add a day pass`}</button> : null}
     {editing && !products.isError ? <DayPassEditor editing={editing} pending={save.isPending} error={save.error}
-      stored={rows.find(row => row.id === editing.id)} fallbackCurrency={rows[0]?.currency ?? "USD"}
+      stored={rows.find(row => row.id === editing.id)} spaceCurrency={spaceCurrency}
       onChange={(draft) => setEditing({ ...editing, draft })} onClose={() => setEditing(null)}
       onSave={(amount) => save.mutate({ ...editing, draft: { ...editing.draft, amount } })} /> : null}
   </SettingsSection>;
 }
 
-function DayPassEditor({ editing, pending, error, stored, fallbackCurrency, onChange, onClose, onSave }: {
-  editing: { id: number | null; draft: Draft }; pending: boolean; error: unknown; stored?: DayPassProduct; fallbackCurrency: string;
+function DayPassEditor({ editing, pending, error, stored, spaceCurrency, onChange, onClose, onSave }: {
+  editing: { id: number | null; draft: Draft }; pending: boolean; error: unknown; stored?: DayPassProduct; spaceCurrency?: string;
   onChange: (draft: Draft) => void; onClose: () => void; onSave: (amount: string) => void;
 }) {
   const { draft } = editing;
   // r4 F1 (decision 2326): the price keeps its typed text and is read in the pass's currency; "12,50" is 12.50,
   // an emptied price is refused (a free pass is a typed 0), and a cap that is not a whole number is refused.
-  const currency = draft.currency.trim() || stored?.currency || fallbackCurrency;
-  const amount = enteredAmount(draft.amount, stored?.amount, currencyExponent(currency));
-  const priceProblem = !draft.amount.trim() ? t`Enter a price. Use 0 for a free pass.` : amount === null ? amountProblem(currency) : undefined;
+  // r5 F4: a blank currency is the space's own, never the first pass's or the dollar. The untouched price is the stored
+  // one only while the currency is the one it was stored in: 12.50 dollars is not 12.50 yen. Until the space's currency
+  // is known only a whole amount is read, which means the same in every currency.
+  const currency = draft.currency.trim() || spaceCurrency;
+  const storedCurrency = stored ? stored.currency || spaceCurrency : undefined;
+  const keep = stored && currency && storedCurrency?.toUpperCase() === currency.toUpperCase() ? stored.amount : null;
+  const read = currency ? readTypedAmount(draft.amount, currency, keep) : readTypedNumber(draft.amount);
+  const amount = read.state === "number" && read.value >= 0 ? read.exact : null;
+  const priceProblem = !draft.amount.trim() ? t`Enter a price. Use 0 for a free pass.` : amount !== null ? undefined
+    : currency ? amountProblem(currency) : t`Enter a whole amount, or the currency, until the space's currency has loaded.`;
   const cap = readTypedNumber(draft.daily_cap);
   const capProblem = cap.state === "unreadable" || (cap.state === "number" && cap.value < 1) ? t`Enter a whole number of 1 or more, or leave it blank.` : undefined;
   const ready = !pending && Boolean(draft.name.trim()) && amount !== null && !priceProblem && !capProblem;

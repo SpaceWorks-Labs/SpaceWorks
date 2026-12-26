@@ -6,6 +6,9 @@ import { downloadExport, exportStatus, requestExport, saveBlob } from "./api";
 import type { ExportJob } from "./types";
 
 vi.mock("./api", () => ({ downloadExport: vi.fn(), exportStatus: vi.fn(), requestExport: vi.fn(), saveBlob: vi.fn() }));
+// The operator's contact below the archive is its own request (decision 2365): here there is none.
+vi.mock("../legal/legalApi", async original => ({ ...await original<typeof import("../legal/legalApi")>(),
+  useLegalPage: () => ({ data: undefined, error: null, refetch: () => undefined }) }));
 vi.mock("../../lib/api/sessionTokens", () => ({ getSessionGeneration: () => 1 }));
 function deferred<T>() { let resolve!: (value: T) => void; const promise = new Promise<T>(done => { resolve = done; }); return { promise, resolve }; }
 function fixture() {

@@ -1,6 +1,6 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter, MemoryRouter, RouterProvider } from "react-router-dom";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { localeSource, setExplicitLocale } from "../../lib/i18n";
 import { LeaveGuard } from "../../lib/LeaveGuard";
 import { registerUnsavedWork } from "../../lib/unsavedWork";
@@ -16,6 +16,8 @@ const choose = (value: string) => fireEvent.change(screen.getByLabelText("Langua
 const nextPage = (saveLanguage: (code: string | null) => Promise<unknown>) =>
   render(<MemoryRouter><UserMenu user={{ name: "Asha", menu: [], saveLanguage }} /><ToastHost /></MemoryRouter>);
 
+// The German texts take seconds to load here the first time; the tests are about saving, not about that download.
+beforeAll(async () => { await import("../../locales/de/messages.po"); }, 60_000);
 beforeEach(() => { sessionStorage.clear(); clearToasts(); });
 afterEach(() => { vi.useRealTimers(); setExplicitLocale(null); });
 

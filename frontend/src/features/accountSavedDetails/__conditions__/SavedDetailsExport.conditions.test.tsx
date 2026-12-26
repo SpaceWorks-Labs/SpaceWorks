@@ -10,6 +10,9 @@ vi.mock("../../../lib/api", async original => ({
   ...await original<typeof import("../../../lib/api")>(), memberRequest: request, memberRequestBlob: blob,
 }));
 
+// The operator's contact below the archive is its own request (decision 2365): here it is loaded.
+vi.mock("../../legal/legalApi", async original => ({ ...await original<typeof import("../../legal/legalApi")>(),
+  useLegalPage: () => ({ data: { source: "platform", markdown: "# Imprint\n\nAsk the front office." }, error: null, refetch: vi.fn() }) }));
 vi.mock("../api", async original => ({ ...await original<typeof import("../api")>(), saveBlob }));
 
 const actorId = 42;
@@ -109,4 +112,5 @@ it("downloads the ready archive only once and passes the exact blob to the brows
   complete(archive);
   await waitFor(() => expect(saveBlob).toHaveBeenCalledExactlyOnceWith(archive, "saved-details.zip"));
   expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.getByText("Ask the front office.")).toBeInTheDocument();
 });

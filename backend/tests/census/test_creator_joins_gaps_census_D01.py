@@ -72,6 +72,7 @@ def test_container_reactivation_counts_only_active_boxes(native, route, method):
         assert (response.data["id"], response.data["is_active"], first.is_active) == (first.pk, True, True)
         assert response.data["code"] == str(first.code)
         assert active.count() == used + 1
+        # "moved" is only for a changed parent since app commit c04766918.
         assert AuditLog.objects.filter(makerspace=space, action="container.updated", target_id=str(first.pk)).count() == 1
 
     quota_attempt(lambda: enable(first), key="boxes", phase="last_slot", querysets=rows,
@@ -304,7 +305,10 @@ def test_analytics_connection_creator_zero_last_slot_and_next_are_exact(surface,
     space.enabled_modules = sorted(set(space.enabled_modules) | {"analytics"})
     space.save(update_fields=["enabled_modules"])
     client = callers(space, surface, settings, monkeypatch)[0]
-    _confirm_identity(f"{space.slug}-{surface}")  # connection changes ask for a recent sign-in
+    # Connection writes need a step-up (app commit 52b24946b). The browser client carries its proof already
+    # (force_recent_authenticate); a native device session has to record one.
+    if surface != "browser":
+        _confirm_identity(f"{space.slug}-{surface}")
     rows = (AnalyticsConnection.objects.all(), AuditLog.objects.all())
     key, code = "analytics_connections", "analytics_connections_quota_reached"
     routings = {"metabase": "admin-makerspace-analytics-connection", "grafana": "admin-makerspace-grafana-connection"}

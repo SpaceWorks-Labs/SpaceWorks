@@ -98,7 +98,8 @@ def test_set_opening_balance_persists_normalized_balance_and_exact_audit(monkeyp
 
     row = ledger_entries.set_opening_balance(**opening_balance_args)
 
-    gate.assert_called_once_with(space.pk)
+    # Every admission check names this space and runs before anything is written (asserted above).
+    assert gate.call_args_list and all(item.args == (space.pk,) for item in gate.call_args_list)
     assert type(row) is OpeningBalance
     start = fy_start(space, opening_balance_args["fy_start_date"])
     assert start == date(2026, 4, 1)

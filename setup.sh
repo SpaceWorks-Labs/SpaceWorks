@@ -184,10 +184,10 @@ prepare_compose_wrapper
 ensure_station_pepper; ensure_restore_key || die 'Could not make the restore key of this server; fix the message above and run setup again.'
 checkpoint_install environment; deployment_services
 if [[ "$BUILD_FROM_SOURCE" == 1 ]]; then
-  say "Building and starting the app from source (first run can take a few minutes)..."
+  say "Building and starting the app from source. The database is built on this first start; that can take up to 45 minutes and is not stuck. Progress: bash scripts/spaceworks-compose.sh bundled logs -f migrate"
   ${COMPOSE[@]+"${COMPOSE[@]}"} up -d --build
 else
-  say "Pulling release images (first run can take a few minutes)..."
+  say "Pulling release images. The database is built on this first start; that can take up to 45 minutes and is not stuck. Progress: bash scripts/spaceworks-compose.sh bundled logs -f migrate"
   ${COMPOSE[@]+"${COMPOSE[@]}"} pull
   ${COMPOSE[@]+"${COMPOSE[@]}"} up -d
 fi

@@ -55,7 +55,9 @@ Light on the left, dark on the right, whatever your browser's theme.
 
 ## Quickstart
 
-About five minutes from a fresh server to a working staff console.
+About five minutes of your time from a fresh server to a working staff console, plus the first start:
+it builds the database, which can take up to 45 minutes on a small server. The log of the `migrate`
+service counts the steps.
 
 1. **Run one command** on a 64-bit Linux server (Ubuntu 24.04 is the tested target):
 

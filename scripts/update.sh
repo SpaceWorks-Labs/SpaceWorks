@@ -179,7 +179,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
       provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
         || die 'Could not provision protected recovery tools for the installed release.'
     fi
-    finish_verified_release retry
+    finish_verified_release retry; cleanup_run_once_jobs report-migration-repairs || true
     say "$version is already installed and verified."; recompute_storage_once retry
     if [[ "$MODULE_REQUESTED" == 1 ]]; then change_modules; fi
     exit 0
@@ -248,7 +248,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   write_update_journal stopped || die 'Could not record the progress of the update.'
 fi
 if [[ -z "${PRE_H1_BACKUP:-}" ]]; then
-  say "Running migrations and replacing application containers."
+  say "Running migrations and replacing application containers. This can take up to 45 minutes and is not stuck. Progress: bash scripts/spaceworks-compose.sh bundled logs -f migrate"
   # Always exclude every local writer before the migrate dependency can start.
   # This also covers irreversible data migrations; external writers must be fenced by the operator.
   deployment_started=1

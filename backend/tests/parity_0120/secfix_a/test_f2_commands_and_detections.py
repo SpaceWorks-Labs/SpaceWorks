@@ -96,17 +96,22 @@ def test_an_ack_in_time_still_succeeds():
     assert ok.status_code == 200 and ok.data["status"] == "succeeded"
 
 
-def test_late_reasons_cover_a_rotated_key_before_time():
+def test_late_reasons_cover_the_command_and_its_lease():
     from apps.devices.services_adapter_commands import _late
     now = timezone.now()
     future = now + timedelta(minutes=5)
-    live = SimpleNamespace(device_key_version=1, expires_at=future, lease_expires_at=future)
-    assert _late(live, SimpleNamespace(key_version=1), now) == ""
-    assert _late(live, SimpleNamespace(key_version=2), now) == "key_rotated"
-    expired = SimpleNamespace(device_key_version=1, expires_at=now, lease_expires_at=future)
-    assert _late(expired, SimpleNamespace(key_version=1), now) == "command_expired"
-    lapsed = SimpleNamespace(device_key_version=1, expires_at=future, lease_expires_at=now)
-    assert _late(lapsed, SimpleNamespace(key_version=1), now) == "lease_lapsed"
+    assert _late(SimpleNamespace(expires_at=future, lease_expires_at=future), now) == ""
+    assert _late(SimpleNamespace(expires_at=now, lease_expires_at=future), now) == "command_expired"
+    assert _late(SimpleNamespace(expires_at=future, lease_expires_at=now), now) == "lease_lapsed"
+
+
+def test_a_command_leased_before_a_key_rotation_is_gone_for_the_new_key():
+    case = adapter_case("f2-cmd-rotated")
+    _send(case)
+    leased = case["sim"].post("commands/lease").data["command"]
+    AdapterCommand.objects.filter(pk=leased["command_id"]).update(device_key_version=case["device"].key_version + 1)
+    assert _ack(case, leased).status_code == 404
+    assert AdapterCommand.objects.get(pk=leased["command_id"]).status == "leased"
 
 
 # --- L-A6: another tenant's binding is the same 404 as a missing one --------------------------------------------
@@ -160,4 +165,5 @@ def test_a_job_that_never_started_has_no_detection_window():
     started = timezone.now().replace(microsecond=500)
     ended = started + timedelta(minutes=5)
     window = run_window(SimpleNamespace(started_at=started, completed_at=None, failed_at=ended, cancelled_at=None))
-    assert window == (started.replace(microsecond=0), ended.replace(microsecond=0) + timedelta(seconds=1))
+    # Whole seconds inside the run only: a shared boundary second could belong to the job before or after.
+    assert window == (started.replace(microsecond=0) + timedelta(seconds=1), ended.replace(microsecond=0))

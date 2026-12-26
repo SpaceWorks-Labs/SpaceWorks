@@ -92,7 +92,7 @@ def test_usage_log_is_idempotent_by_operation_id():
     first = case["sim"].post("usage", body)
     assert (first.status_code, first.data.get("code"), first.data["result"]) == (200, None, "stored")
     retry = case["sim"].post("usage", body)
-    assert (retry.status_code, retry.data.get("code"), retry.content) == (200, None, first.content)
+    assert (retry.status_code, retry.data) == (200, {"operation_id": body["operation_id"], "result": "duplicate"})
     assert AdapterUsageLog.objects.count() == 1
     bad = case["sim"].post("usage", {**body, "operation_id": str(uuid.uuid4()), "ended_at": now - 900})
     assert (bad.status_code, bad.data.get("code")) == (400, "invalid_range")

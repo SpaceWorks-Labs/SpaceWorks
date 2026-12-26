@@ -191,7 +191,7 @@ def _detect(case, kind="failure", confidence=0.9, **extra):
 
 def test_a_detection_is_stored_notifies_and_never_acts(monkeypatch):
     sent = []
-    monkeypatch.setattr("apps.devices.adapter_notifications.notify_event", lambda row: sent.append(row.event_type))
+    monkeypatch.setattr("apps.devices.adapter_notifications.notify_event", lambda row, owner=None: sent.append(row.event_type))
     case = adapter_case("detect", caps=ARTIFACT)
     before = (case["machine"].status, case["machine"].pk)
     assert _detect(case, "spaghetti", 0.97).data["results"][0]["result"] == "stored"

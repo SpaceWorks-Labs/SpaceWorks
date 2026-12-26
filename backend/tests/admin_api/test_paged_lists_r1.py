@@ -1,5 +1,6 @@
 """paged-lists-r1: the paged staff lists filter, search and count server-side, inside the actor's scope."""
 import pytest
+from django.db.models import QuerySet
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ValidationError
@@ -90,7 +91,7 @@ def test_search_status_and_counts_cover_every_page():
     needle = job(lab, "Needle in the stack")
     fillers = [job(lab, f"Filler {n}") for n in range(29)]
     ready = fillers[:5]
-    MachineServiceRequest.objects.filter(pk__in=[row.pk for row in ready]).update(status="completed")
+    QuerySet.update(MachineServiceRequest.objects.filter(pk__in=[row.pk for row in ready]), status="completed")  # past the workflow guard
     _charge(lab, ready[0], Payment.Status.PENDING)
     _charge(lab, ready[1], Payment.Status.PENDING)
     _charge(lab, ready[2], Payment.Status.PAID_OFFLINE)
@@ -168,7 +169,7 @@ def _members(client, space, **params):
 def test_member_list_filters_by_live_card_across_pages():
     lab = world("paged-r1-cards", machines=0, membership=True)
     enable(lab.space, "member_accounts", "membership")
-    members = [community_member(lab.space, f"m{n:02d}") for n in range(25)]
+    members = [community_member(lab.space, f"m{n:02d}") for n in range(26)]
     carded = members[-1]  # sorts last by username: page 2 of the unfiltered list
     cards.issue_card(lab.staff, carded)
     revoked = cards.issue_card(lab.staff, members[0])

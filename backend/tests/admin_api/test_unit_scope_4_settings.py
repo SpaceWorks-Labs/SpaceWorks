@@ -158,7 +158,7 @@ def test_a_limited_manager_changes_no_material_price():
     world, lead, boss, _unlimit = three("usw4-price", modules=("machines",))
     kind = MachineType.objects.create(makerspace=world.space, name="Laser", slug="laser")
     row = MachineTypeConsumable.objects.create(makerspace=world.space, machine_type=kind, key="ply", name="Ply",
-                                               kind="material", unit="g", unit_price="2.00")
+                                               kind="material", unit="g", unit_price="2.00", record_by=["staff"])
     url = world.url("machine-type-consumable-detail", type_id=kind.pk, pk=row.pk)
     assert forbids(lead.patch(url, {"unit_price": "0"}, format="json")) and forbids(lead.delete(url))
     row.refresh_from_db()
@@ -171,7 +171,7 @@ def test_a_limited_manager_rotates_no_api_secret():
     from apps.apiclients.models import ApiClient
     from tests.bookings.staff_grant_helpers import client_for
     world, _lead, _boss, _unlimit = three("usw4-key")
-    client, secret = ApiClient.issue(label="Site", makerspace=world.space, scopes=[],
+    client, secret = ApiClient.issue(label="Site", makerspace=world.space, scopes=["legacy:v1"],
                                      client_type="server", created_by=world.boss)
     rotate = reverse("admin-api-client-rotate-secret", kwargs={"pk": client.pk})
     assert forbids(client_for(world.lead).post(rotate))

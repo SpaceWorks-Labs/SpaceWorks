@@ -117,7 +117,8 @@ def test_invitations_carry_the_limit_and_a_limited_manager_sees_only_their_own_u
 
     again = lead.post(world.url("admin-staff-invitation-resend", invitation_id=mine))
     assert again.status_code < 300, again.content
-    newest = StaffInvitation.objects.filter(email="near@example.test").order_by("-pk").first()
+    newest = StaffInvitation.objects.order_by("-pk").first()  # the address itself is stored encrypted
+    assert newest.pk != mine
     assert newest.limits_snapshot["unit_id"] == world.inside.pk
 
 

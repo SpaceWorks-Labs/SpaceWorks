@@ -82,7 +82,8 @@ def test_a_person_outside_the_unit_is_neither_revealed_nor_brought_back(status):
         {"username": "x", "email": email, "role_id": _role(world).pk}, format="json")
     known, unknown = post(far.email), post("nobody@example.test")
     assert (known.status_code, set(known.json())) == (unknown.status_code, set(unknown.json())) == (202, set(known.json()))
-    assert far.username not in str(known.json())
+    told = {key: value for key, value in known.json().items() if key != "invite_email"}  # the typed address
+    assert known.json()["invite_email"] == far.email and far.username not in str(told)
     with pytest.raises(AdmissionError) as refused:
         claim_invitation(far, known.json()["id"])
     assert refused.value.detail["code"] == "membership_invitation_unclaimable"

@@ -90,7 +90,7 @@ def test_a_unit_limited_lead_sees_one_job_set_everywhere():
 
     listed = client.get(reverse("admin-machine-service-request-list-create", args=[lab.space.pk]))
     assert [row["id"] for row in listed.data["results"]] == [mine.pk]
-    board = client.get(reverse("admin-machine-job-board", args=[lab.space.pk]))
+    board = client.get(reverse("admin-machine-job-board", args=[lab.space.pk]), {"machine_type_id": lab.kind.pk})
     assert board.status_code == 200 and theirs.pk not in _ids(board.json())
     assert client.get(reverse("admin-machine-service-request-detail", args=[mine.pk])).status_code == 200
     assert client.get(reverse("admin-machine-service-request-detail", args=[theirs.pk])).status_code == 404

@@ -1,6 +1,7 @@
 """paged-lists-r3: the encrypted requester-name search on the staff job list never hides matches silently,
 counts its candidate cap inside the reader's scope, and runs once per request."""
 import pytest
+from django.db.models import QuerySet
 from django.test import override_settings
 from django.urls import reverse
 from rest_framework.exceptions import ValidationError
@@ -112,7 +113,7 @@ def test_counts_with_a_name_search_look_it_up_once_and_see_other_statuses(monkey
     with enabled_encryption():
         lab = world("paged-r3-once", machines=1)
         wanted = _typed(lab, owner("paged-r3-typed"), "Laser job")
-        MachineServiceRequest.objects.filter(pk=wanted.pk).update(status="completed")
+        QuerySet.update(MachineServiceRequest.objects.filter(pk=wanted.pk), status="completed")  # past the workflow guard
         job(lab, "Other job")
         data = _list(authenticated_client(lab.staff), lab.space, q="zebedee", status="pending", counts="true")
 

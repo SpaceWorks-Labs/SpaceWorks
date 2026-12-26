@@ -67,7 +67,7 @@ def search_hits(actor, space, term, limit):
         # Keep the queue's blind-index / dual-read behavior for encrypted requester
         # fields; never query ciphertext with icontains or decrypt an unscoped table.
         rows = ScopedPiiSearchFilter().filter_queryset(
-            SimpleNamespace(query_params={"search": term}), rows,
+            SimpleNamespace(query_params={"search": term}, user=actor), rows,
             SimpleNamespace(kwargs={"makerspace_id": space.pk}),
         )
         add("requests", rows, lambda row: f"Request #{row.pk} · {row.requested_for}", query=lambda row: {"id": str(row.pk), "history": "true"})

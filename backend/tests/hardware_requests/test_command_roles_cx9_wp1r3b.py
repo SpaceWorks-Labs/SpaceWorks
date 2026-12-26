@@ -29,6 +29,7 @@ CASES = {
     "request-return-due": ("issued", "issued", REVIEW, ["request.return_due_updated"]),
     "request-return": ("issued", "returned", HANDOVER, ["request.returned", "evidence.attached", "box.scanned"]),
     "guest-admin-request-return": ("issued", "returned", HANDOVER, ["request.returned", "evidence.attached", "box.scanned"]),
+    "request-declare-lost": ("issued", "closed_with_issue", HANDOVER, ["item.missing", "request.closed_with_issue"]),
     "staff-request-cancel": ("accepted", "cancelled", REVIEW, ["request.cancelled"]),
     "staff-loan-renew": ("issued", "issued", REVIEW, ["request.renewed"]),
 }
@@ -69,6 +70,8 @@ def payload(name, row, issue, returned, now):
         return {"evidence_id": issue.pk, "remark": "Counted — أدوات 🔧"}
     if name == "request-return-due":
         return {"return_due_at": now.isoformat()}
+    if name == "request-declare-lost":
+        return {"reason": "not_returned", "remark": "Three calls — أدوات 🔧"}
     return {"reason": "Unavailable — أدوات 🔧"} if name in {"request-reject", "staff-request-cancel"} else {}
 
 
@@ -88,7 +91,7 @@ def test_every_staff_command_enforces_exact_role_union_and_audit(native, roles, 
         # Decision 593 conceals these requests from browser members. Native member grants stop at authentication.
         concealed = not native and roles == ("member",) and name in {
             "request-assign-box", "request-issue", "request-return-due", "request-return",
-            "guest-admin-request-return", "staff-loan-renew",
+            "guest-admin-request-return", "staff-loan-renew", "request-declare-lost",
         }
         assert response_pair(response) == ((404, "not_found") if concealed else (403, "permission_denied"))
         assert snapshot() == before
@@ -102,8 +105,11 @@ def test_every_staff_command_enforces_exact_role_union_and_audit(native, roles, 
     assert [a for a in recorded if a != "notification.intent_created"] == actions
     expected = ((8, 2, 0) if name in {"request-accept", "request-assign-box"}
                 else (10, 0, 0) if name.endswith("return") or name in {"request-reject", "staff-request-cancel"}
+                else (8, 0, 0) if name == "request-declare-lost"
                 else (8, 0, 2))
     assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == expected
+    if name == "request-declare-lost":
+        assert product.lost_quantity == 2
     if name == "staff-loan-renew":
         assert row.renewal_count == 1
     if name == "request-issue":

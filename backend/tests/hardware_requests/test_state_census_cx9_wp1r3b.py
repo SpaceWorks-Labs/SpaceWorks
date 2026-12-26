@@ -31,6 +31,8 @@ RULES = {
     "issue_request": ({"accepted"}, "issued", ["evidence.attached", "request.issued"]),
     "return_items": ({"issued", "partially_returned"}, "returned",
                      ["request.returned", "evidence.attached", "box.scanned"]),
+    "declare_lost": ({"issued", "partially_returned"}, "closed_with_issue",
+                     ["item.missing", "request.closed_with_issue"]),
     "set_return_due": ({"accepted", "issued", "partially_returned"}, None, ["request.return_due_updated"]),
     "cancel_request": ({"pending_approval", "accepted"}, "cancelled", ["request.cancelled"]),
     "close_returned_with_issue": ({"returned"}, "closed_with_issue", ["request.closed_with_issue"]),
@@ -82,6 +84,8 @@ def invoke(name, actor, row, issue, returned, now):
     if name == "return_items":
         body = return_payload(row, returned, remark="Returned — أدوات 🔧")
         return function(actor, row, returned.pk, body["remark"], body["box_code"], body["resolutions"])
+    if name == "declare_lost":
+        return function(actor, row, reason="not_returned", remark="Three calls — أدوات 🔧")
     if name == "set_return_due":
         return function(actor, row, now + timedelta(days=7))
     if name == "cancel_request":
@@ -132,9 +136,12 @@ def test_every_row_command_enforces_state_and_exact_stock_evidence_audit(name, s
     assert [a for a in list(AuditLog.objects.order_by("pk").values_list("action", flat=True)[audits:]) if a != "notification.intent_created"] == actions
     expected = ((8, 2, 0) if name == "accept_request" else (8, 0, 2) if name == "issue_request"
                 else (10, 0, 0) if name in {"return_items", "cancel_request", "expire_request", "reject_request", "close_returned_with_issue"}
+                else (9 if state == "partially_returned" else 8, 0, 0) if name == "declare_lost"
                 else (8, 2, 0) if state == "accepted"
                 else (9, 0, 1) if state == "partially_returned" else (8, 0, 2))
     assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == expected
+    if name == "declare_lost":  # only what was still out moves to lost
+        assert product.lost_quantity == (1 if state == "partially_returned" else 2)
     if name in {"issue_request", "return_items"}:
         photo = issue if name == "issue_request" else returned
         photo.refresh_from_db()

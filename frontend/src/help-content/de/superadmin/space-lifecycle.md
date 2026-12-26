@@ -9,6 +9,7 @@ keywords: Spaces, Zustand, sperren, entsperren, schreibgeschützt, archivieren, 
 ## Den Dienst pausieren oder fortsetzen
 
 - **Sperren** pausiert den normalen Dienst. Gib den Grund im Bestätigungsdialog an. Mit **Entsperren** stellst du den Dienst wieder her, wenn es sicher ist.
+- Auch aus einem pausierten Space bekommen Personen eine Kopie ihrer Daten. Öffne die Person unter **Mitglieder**, bereite dort ihren Datenexport vor und schicke ihr den Link, der erscheint, sobald die Datei fertig ist.
 - **Schreibgeschützt machen** blockiert normale Änderungen, während erlaubtes Lesen möglich bleibt. **Schreibschutz aufheben** entfernt die manuelle Einschränkung. Andere Einschränkungen, etwa ein Import oder ein abgelaufener verwalteter Tarif, behalten ihre eigenen Regeln.
 - **Eigentum übertragen** ändert, wer für den Space verantwortlich ist. Prüfe die Empfängerin oder den Empfänger und bestätige deine Identität, wenn du dazu aufgefordert wirst.
 

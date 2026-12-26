@@ -22,7 +22,8 @@ Eine Ablehnung bedeutet, dass dieselbe Anfrage wieder abgelehnt würde, deshalb 
 
 - **Hier ist nichts für dich.** „Wir konnten das nicht finden“ bedeutet, dass der Eintrag entfernt wurde oder zu einem Space gehört, dem du nicht beigetreten bist. Gehe zurück und öffne ihn aus deiner eigenen Liste.
 - **Ausgeschaltet.** Ein Modul oder eine Funktion, die der Space ausgeschaltet hat, ist für niemanden verfügbar. Frage die Space-Leitung, wenn du sie erwartet hast.
-- **Dieser Space ist schreibgeschützt** oder **von der Plattformbetreiberin pausiert.** Du kannst weiterhin ansehen und exportieren, aber es kann nichts Neues angelegt werden, bis der Space wieder öffnet.
+- **Dieser Space ist schreibgeschützt.** Du kannst weiterhin ansehen und exportieren, aber es kann nichts Neues angelegt werden, bis der Space wieder öffnet.
+- **Dieser Space ist von der Plattformbetreiberin pausiert.** Bis er wieder öffnet, lässt sich darin nichts aufrufen. Eine Kopie deiner Daten bekommst du trotzdem: Frage die Plattformbetreiberin. Sie bereitet die Datei vor und schickt dir einen Link.
 - **Ein Limit des Hosting-Tarifs oder ein Monatslimit.** Die Meldung nennt, was gestoppt hat (zum Beispiel neue Veranstaltungen oder Buchungen in diesem Monat), und sagt, was weiterhin geht: Bestehende Einträge sind nicht betroffen, und bestehende Forderungen können weiterhin bezahlt werden, online oder am Empfang.
 - **In diesem Zustand nicht erlaubt.** Aktionen, die etwas zum nächsten Schritt weiterbewegen, werden mit einer klaren Begründung abgelehnt, wenn der Eintrag nicht im richtigen Schritt ist, und nichts wird geändert. Öffne den Eintrag, um seinen aktuellen Zustand zu sehen, und gehe dann den erlaubten Schritt.
 - **Ein Feld ist falsch.** Das Formular zeigt den Grund neben der Eingabe, die zu korrigieren ist. Korrigiere sie und sende erneut.

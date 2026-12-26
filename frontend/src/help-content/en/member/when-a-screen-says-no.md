@@ -22,7 +22,8 @@ A refusal means the same request would be refused again, so there is **no Retry 
 
 - **Nothing here for you.** "We could not find that" means the record was removed, or it belongs to a space you have not joined. Go back and open it from your own list.
 - **Switched off.** A module or feature the space turned off is not available to anyone. Ask a Space Manager if you expected it.
-- **This space is read-only** or **paused by the platform operator.** You can still view and export, but nothing new can be created until the space reopens.
+- **This space is read-only.** You can still view and export, but nothing new can be created until the space reopens.
+- **This space is paused by the platform operator.** Nothing in it can be opened until it reopens. You can still have a copy of your data: ask the operator of the platform, who prepares the file and sends you a link.
 - **A hosting-plan or monthly limit.** The message names what stopped (for example, new events or bookings this month) and says what still works: existing items are unaffected, and existing charges can still be paid, online or at the desk.
 - **Not allowed in this state.** Actions that move something along to its next step are refused with a clear reason when the item is not in the right step, and nothing is changed. Open the item to see its current state, then take the step that is allowed.
 - **A field is wrong.** The form shows the reason next to the entry to correct. Fix it and send it again.

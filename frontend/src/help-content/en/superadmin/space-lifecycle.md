@@ -9,6 +9,7 @@ Open **Spaces** in the platform console. Under **Health**, find the space and op
 ## Pause or resume service
 
 - **Suspend** pauses ordinary service. Give the reason in the confirmation dialog. Use **Unblock** to restore service when it is safe.
+- In a paused space people can still have a copy of their data. Open the person under **Members**, choose **Prepare this person's data export**, and send them the link that appears when the file is ready.
 - **Make read-only** blocks ordinary changes while permitted reads remain available. **Lift read-only** removes the manual restriction. Other restrictions, such as an import or expired managed plan, keep their own rules.
 - **Transfer ownership** changes who is responsible for the space. Review the recipient and confirm your identity when asked.
 

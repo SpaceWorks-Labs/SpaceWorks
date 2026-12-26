@@ -123,8 +123,8 @@ def _issue(payment, *, kind, actor, money_at, method, reference, amount,
         numbering = {"sequence": fy.sequence, "number": fy.number, "number_series": fy.series,
                      "fy_start": fy.fy_start, "tax_breakdown": plan.breakdown}
     from .document_snapshot import issuer_snapshot
-    from .document_pdf_assets import retain_logo
-    logo_key, logo_digest = retain_logo(space)
+    from .document_pdf_assets import retained_logo
+    logo_key, logo_digest = retained_logo(space)
     lines = [{"label": payment.subject_label or payment.get_subject_type_display(),
               "quantity": "1", "unit_amount": str(amount), "total": str(amount)}]
     sac = (plan.breakdown or {}).get("sac_code") if plan is not None and plan.breakdown else ""

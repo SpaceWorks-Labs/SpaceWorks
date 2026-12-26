@@ -79,6 +79,21 @@ def retain_logo(space):
         return "", ""
 
 
+def retained_logo(space):
+    """`retain_logo` for a writer that holds the space lock: the answer of one logo is kept, so storage is asked
+    once per logo a day and not at every bill. A failure is kept for a minute (those bills have no logo). The wait
+    that stays under the lock is one read and one write, each 3 s to connect and 3 s per read, with no retry."""
+    from django.core.cache import cache
+    if not space.logo_key:
+        return "", ""
+    name = "billing-logo:" + hashlib.sha256(f"{space.pk}:{space.logo_key}".encode()).hexdigest()
+    found = cache.get(name)
+    if found is None:
+        found = retain_logo(space)
+        cache.set(name, found, timeout=24 * 3600 if found[0] else 60)
+    return tuple(found)
+
+
 def load_logo(document):
     key = getattr(document, "branding_logo_key", "")
     if not key:

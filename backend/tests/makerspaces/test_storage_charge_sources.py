@@ -42,6 +42,7 @@ SOURCES = {
     "maintenance/services_documents.py": ("MaintenanceLogDocument.objects",),
     "makerspaces/admin_images.py": ("makerspace.logo_key",),
     "makerspaces/application_files.py": ("MembershipApplicationFile.objects",),
+    "makerspaces/claimed_copies.py": ("photo_keys(makerspace)", "BookableSpace.objects"),  # copies of a booking space
     "makerspaces/limits_uploads.py": (PUBLIC,),  # `charge_upload` itself
     "makerspaces/member_card_storage.py": ("MemberCard.objects",),
     "makerspaces/profile_images.py": ("AccountProfile.objects",),

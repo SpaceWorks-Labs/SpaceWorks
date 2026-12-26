@@ -15,6 +15,7 @@ SLOW = {
     "_image_size", "delete_object", "delete", "cleanup_upload", "create_dek", "deauthorize_account",
     "claim", "copy_object", "take_staging", "store_new_photo", "_write_photo", "_read_upload",
     "photo_upload", "consume_file", "prepare_chunk",
+    "photo_size", "_store", "retain_logo",
 }
 FUNCTIONS = {
     "makerspaces/application_files.py": ("complete",),
@@ -32,9 +33,15 @@ FUNCTIONS = {
     "payments_rail/views_connect.py": ("get",),
     "admin_api/bulk_import_apply.py": ("apply_import", "_apply_import_row", "_account_for_image"),
     "bookings/services_clone.py": ("clone_space", "_create"),
+    "bookings/services_images.py": ("cleanup_unattached_space_image",),
+    "card_designs/assets.py": ("finalize", "_attach"),
+    "card_designs/templates_files.py": ("import_file", "_import_rows"),
+    "makerspaces/membership_admission.py": ("request_membership", "_prepare"),
+    "makerspaces/membership_admission_changes.py": ("resubmit",),
+    "makerspaces/membership_renewal_conditions.py": ("confirm_renewal",),
 }
 HELD = {"_attach_log_document", "_attach_document", "_attach", "_apply_import_row", "_account_for_image", "_create",
-        "_apply_locked", "_apply_item", "_finish_upload"}
+        "_apply_locked", "_apply_item", "_finish_upload", "_import_rows", "_prepare"}
 
 
 def _atomic(node):
@@ -66,6 +73,48 @@ def test_no_slow_call_under_a_lock(path, name):
         locked = name in HELD or any(_atomic(d) for d in function.decorator_list)
         calls = [c for statement in function.body for c in _locked_calls(statement, locked)]
         assert not calls, f"{path}::{name} calls {calls} while a lock is held"
+
+
+@pytest.mark.parametrize("path,start,lock", [
+    ("admin_api/views_machine_image.py", "def put(", "lock_makerspace("),
+    ("payments/donations/views_sponsor_logo.py", "def put(", "require_fundraising_locked("),
+])
+def test_an_image_is_read_from_storage_before_the_space_is_locked(path, start, lock):
+    text = (APPS / path).read_text(encoding="utf-8")
+    body = text[text.index(start):]
+    body = body[:body.find("\n    def ", 1)]
+    assert -1 < body.index("finalize_upload(") < body.index("sniff") < body.index(lock)
+
+
+def test_a_failing_logo_store_is_asked_once_a_minute_and_a_good_one_once(monkeypatch):
+    from types import SimpleNamespace
+
+    from django.core.cache import cache
+
+    from apps.payments import document_pdf_assets as assets
+
+    cache.clear()
+    asked, answers = [], [("", ""), ("billing-branding/7/a.png", "a"), ("billing-branding/7/b.png", "b")]
+    monkeypatch.setattr(assets, "retain_logo", lambda space: asked.append(space.logo_key) or answers[len(asked) - 1])
+    first, second = SimpleNamespace(pk=7, logo_key="one"), SimpleNamespace(pk=7, logo_key="two")
+    assert [assets.retained_logo(first) for _ in range(3)] == [("", "")] * 3
+    assert [assets.retained_logo(second) for _ in range(3)] == [("billing-branding/7/a.png", "a")] * 3
+    assert asked == ["one", "two"]
+    assert assets.retained_logo(SimpleNamespace(pk=7, logo_key="")) == ("", "")
+    text = (APPS / "payments/documents.py").read_text(encoding="utf-8")
+    assert "retained_logo(space)" in text and "retain_logo(" not in text
+
+
+def test_the_calls_that_stay_under_a_lock_keep_their_time_limit():
+    """The named exceptions for 1.0.0: checkout and mobile intent (Stripe 20 s and one retry, Razorpay 15 s),
+    Apple revocation (10 s) and the pictures of an organisation's default card (20 s, between pictures)."""
+    from apps.card_designs.org_default_home import MOVE_SECONDS
+    from apps.payments.providers.razorpay import TIMEOUT_SECONDS
+    from apps.payments.stripe_client import STRIPE_NETWORK_RETRIES, STRIPE_TIMEOUT_SECONDS
+
+    assert STRIPE_TIMEOUT_SECONDS <= 20 and STRIPE_NETWORK_RETRIES <= 1 and TIMEOUT_SECONDS <= 15
+    assert MOVE_SECONDS <= 20
+    assert "timeout=10" in (APPS / "accounts/apple_credentials.py").read_text(encoding="utf-8")
 
 
 def test_storage_clients_always_have_a_deadline():

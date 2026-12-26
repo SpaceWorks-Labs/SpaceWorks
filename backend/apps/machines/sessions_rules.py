@@ -24,7 +24,8 @@ class SessionRefused(APIException):
 
 
 def _person(machine, member):
-    from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
+    from apps.presence.guard import (
+        MemberPresenceRequired, MembershipPaused, PresenceRequired, WaiverAcceptanceRequired)
     from apps.presence.guest_guard import require_member_or_guest
     if member is None or getattr(member, "access_status", "active") != "active" or not member.is_active:
         raise SessionRefused("member_restricted", gettext("This account is restricted or suspended, so it cannot "
@@ -38,6 +39,9 @@ def _person(machine, member):
                              status_code=403)
     except PresenceRequired:
         raise SessionRefused("presence_required", gettext("Check in at the space before starting a machine."))
+    except MembershipPaused:
+        raise SessionRefused("membership_paused", gettext("This membership is paused in this space. Ask the people who "
+                             "manage members here to resume it."), status_code=403)
     except MemberPresenceRequired:
         raise SessionRefused("membership_required", gettext("Only active members of this space can use its machines."),
                              status_code=403)

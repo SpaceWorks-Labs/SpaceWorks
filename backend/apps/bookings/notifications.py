@@ -59,7 +59,7 @@ def _restored_owner_eligible(booking):
     if not eligible_owner(booking.space.makerspace, booking.member_id):
         return False
     try:
-        require_booking_account(booking.member, booking.space.makerspace)
+        require_booking_account(booking.member, booking.space.makerspace, paused_ok=True)
     except (MemberPresenceRequired, WaiverAcceptanceRequired):
         return False
     return True

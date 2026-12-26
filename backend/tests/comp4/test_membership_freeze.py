@@ -19,7 +19,7 @@ from apps.makerspaces.models_membership_terms import MembershipTermStatusEvent
 from apps.makerspaces.models_membership_freeze import MembershipFreeze
 from apps.makerspaces.request_access import require_current_term
 from apps.payments.models import Payment
-from apps.presence.guard import MemberPresenceRequired
+from apps.presence.guard import MemberPresenceRequired, MembershipPaused
 from tests.accounts.account_factories import make_staff
 from tests.events.checkin_helpers import make_member
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
@@ -190,6 +190,39 @@ def test_borrowing_is_refused_while_paused_whatever_the_lapse_flag_says(world):
         require_current_term(space, membership)
     client.delete(staff_url(space, membership))
     require_current_term(space, membership)
+
+
+def test_a_pause_refuses_booking_and_check_in_here_only_and_resuming_restores_both(world):
+    """persona-fx-borrowers F10 (decision 2124)."""
+    from apps.bookings.access import require_booking_account
+    from apps.presence.policy import PresenceError
+    from apps.presence.services import staff_check_in
+    space, admin, client, user, membership, _, _ = world
+    elsewhere = live_space("freeze-elsewhere", MODULE_KEYS)
+    MakerspaceMembership.objects.create(user=user, makerspace=elsewhere, status="active", role=elsewhere.roles.get(slug="member"))
+    assert start(client, space, membership, reason="Late returns").status_code == 201
+    with pytest.raises(MembershipPaused):
+        require_booking_account(user, space)
+    with pytest.raises(PresenceError) as refused:
+        staff_check_in(admin, user, space, 60)
+    assert refused.value.detail["code"] == "membership_paused"
+    assert require_booking_account(user, elsewhere).membership.makerspace_id == elsewhere.pk
+    assert client.delete(staff_url(space, membership)).status_code == 200
+    assert require_booking_account(user, space).membership == membership
+    assert staff_check_in(admin, user, space, 60).ended_at is None
+
+
+def test_the_accountability_row_names_the_membership_to_pause(world):
+    from apps.hardware_requests.models import HardwareRequest, RequesterAccountability
+    from apps.operations.accountability import accountability_data, inventory_read_view
+    space, admin, _, user, membership, _, _ = world
+    loan = HardwareRequest.objects.create(makerspace=space, requester=user, status="returned")
+    RequesterAccountability.objects.create(makerspace=space, requester=user, request=loan, created_by=admin,
+                                           issue_type="damaged", quantity=1)
+    [row] = accountability_data(space.pk, viewer=admin)["repeat_offenders"]
+    assert row["membership_id"] == membership.pk
+    [row] = inventory_read_view(space.pk, viewer=admin)["repeat_offenders"]
+    assert "membership_id" not in row
 
 
 def test_no_online_rail_is_minted_for_a_paused_renewal(world):

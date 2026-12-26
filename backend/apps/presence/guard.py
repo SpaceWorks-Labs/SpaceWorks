@@ -17,9 +17,17 @@ class MemberPresenceRequired(Exception):
     default_detail = "An active membership is required."
 
 
+class MembershipPaused(MemberPresenceRequired):
+    """Decision 2124: the membership is paused here. A subclass, so every place that refuses a non-member refuses this."""
+    code = "membership_paused"
+    default_detail = "This membership is paused in this space. Ask the people who manage members here to resume it."
+
+
 class WaiverAcceptanceRequired(Exception):
+    """No acceptance of the space's current waiver: never accepted, an older version, or a moved membership whose
+    acceptance was cleared on import (decision 2368). The text says where to accept it."""
     code = "waiver_acceptance_required"
-    default_detail = "Accept the current makerspace waiver first."
+    default_detail = "Accept this space's current waiver first. Members accept it in their member area; guests at the desk."
 
 
 class PresenceRequired(Exception):
@@ -51,7 +59,7 @@ def require_active_account(user, makerspace):
     return ActiveMemberPresence(None, None, None)
 
 
-def require_active_member(user, makerspace, *, return_only=False):
+def require_active_member(user, makerspace, *, return_only=False, paused_ok=False):
     """Identity, membership and waiver -- the half that is not about being here.
 
     Split out of `require_active_member_presence` for the flows where physical presence
@@ -67,16 +75,24 @@ def require_active_member(user, makerspace, *, return_only=False):
     established separately when the member arrives.
     Keeping it as the single implementation of the membership and waiver rules is the
     point: two copies would drift, and the copy that drifted would be an auth rule.
+
+    A paused membership is refused like one that is not active (decision 2124), except for giving
+    something back and for `paused_ok` callers: reading what the member already has, answering about
+    a past visit, and reporting a broken machine.
     """
     _require_active_identity(user, makerspace, return_only=return_only)
     membership = MakerspaceMembership.objects.filter(
         user=user, makerspace=makerspace, status="active"
-    ).select_related("accepted_waiver").first()
+    ).select_related("accepted_waiver", "makerspace").first()
     if membership is None:
         raise MemberPresenceRequired()
     context = claim_context(user)
     if context is not None and membership.pk != context.membership_id:
         raise MemberPresenceRequired()
+    if not (return_only or paused_ok):
+        from apps.makerspaces.membership_freeze import is_frozen
+        if is_frozen(membership):
+            raise MembershipPaused()
     waiver = MakerspaceWaiver.objects.filter(
         makerspace=makerspace, is_active=True
     ).first()

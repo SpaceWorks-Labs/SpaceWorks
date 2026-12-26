@@ -84,8 +84,8 @@ def require_current_term(makerspace, membership):
     from apps.makerspaces.membership_freeze import is_frozen
     if membership is not None and is_frozen(membership):
         # Decision 980: a paused membership suspends borrowing whatever the lapsed-members flag says.
-        from apps.presence.guard import MemberPresenceRequired
-        raise MemberPresenceRequired()
+        from apps.presence.guard import MembershipPaused
+        raise MembershipPaused()
     if (
         membership is None
         or not makerspace.lapsed_members_cannot_borrow

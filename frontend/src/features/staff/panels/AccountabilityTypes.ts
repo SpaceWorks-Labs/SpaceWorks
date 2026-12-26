@@ -1,6 +1,8 @@
 import { t } from "@lingui/core/macro";
 export type Offender = {
   requester_id: number;
+  /** Decision 2124: this person's active membership of the space; null for an account-only borrower. */
+  membership_id?: number | null;
   username: string;
   access_status: string;
   restriction_reason: string;

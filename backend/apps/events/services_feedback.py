@@ -214,14 +214,14 @@ def submit_identified_feedback(event, *, actor, email, answers, registration=Non
     from apps.tenant_rls.context import widen
     # The person's membership row is in the space they came through.
     widen((event.makerspace_id, subject.registered_via_makerspace_id or event.makerspace_id))
-    require_active_member(actor, subject.registered_via_makerspace or event.makerspace)
+    require_active_member(actor, subject.registered_via_makerspace or event.makerspace, paused_ok=True)
     from apps.events.services_capabilities import admit_capabilities
     def revalidate(fresh):
         live = User.objects.filter(pk=actor.pk).first()
         current = EventRegistration.objects.filter(pk=subject.pk, event=fresh, member=live, status="attended").first()
         if current is None or not event_authority._active(live):
             raise FeedbackIneligible()
-        require_active_member(live, current.registered_via_makerspace or fresh.makerspace)
+        require_active_member(live, current.registered_via_makerspace or fresh.makerspace, paused_ok=True)
     admit_capabilities(event, "services_feedback.submit_identified_feedback", revalidate=revalidate)
     prepared = prepare_issuance(event.pk, [{"subject_kind": "registration", "subject_id": subject.pk}], revalidate=revalidate)
     tenants = tuple(value for value in (subject.registered_via_makerspace_id, subject.payment_via_makerspace_id) if value)
@@ -257,7 +257,7 @@ def _submit_identified_locked(event, *, actor, email, answers, registration, pre
         locked_registration.registered_via_makerspace
         or locked_event.makerspace
     )
-    require_active_member(actor, via_space)
+    require_active_member(actor, via_space, paused_ok=True)
     if not hmac.compare_digest(normalized.encode("utf-8"), locked_registration.email.encode("utf-8")):
         raise FeedbackIneligible()
     snapshot, encoded = _snapshot(survey.questions, answers)

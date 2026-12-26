@@ -7,6 +7,7 @@ import { staffRequest } from "../../../lib/api";
 import { invalidateInventoryViews } from "../queryInvalidation";
 import { type Makerspace, useStaffGet } from "./shared";
 import type { AccountabilityResponse, Offender } from "./AccountabilityTypes";
+import { AccountabilityPause } from "./AccountabilityPause";
 import { ProblemReportCard } from "./ProblemReportCard";
 import { ListLayout } from "../../../components/layouts";
 import { opsQueryState, opsStatusLabel, useOpsTabs } from "../opsPresentation";
@@ -86,7 +87,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
   const empty = section === "all" ? t`Nothing to follow up. No overdue loans, open problems or restrictions.` : { overdue: t`No overdue loans. Nice.`, problems: t`No open problem reports.`,
     offenders: t`No damage or loss on record against a named person.`, restricted: t`No one is restricted here.` }[section]!;
   // Restricting and restoring change a person's account everywhere, so only a platform administrator may.
-  const restoreHint = isSuperadmin ? null : <p className="text-sm text-muted">{t`Only a platform administrator can restrict or restore an account. Share the person's name and the reason with them.`}</p>;
+  const restoreHint = isSuperadmin ? null : <p className="text-sm text-muted">{t`Only a platform administrator can restrict or restore an account in every space. Share the person's name and the reason with them. To stop someone in this space only, pause their membership.`}</p>;
   const status = (value: string) => <StatusPill label={opsStatusLabel(value)} tone={value === "active" ? "success" : "danger"} />;
   return <div onClickCapture={tabs.onClickCapture}>
     <ListLayout header={{ title: t`Accountability`, subtitle: inventoryView ? t`Overdue loans and repeat damage, read-only. Restrictions are handled by whoever manages members.` : t`Late, lost or damaged — and who it's tied to.` }}
@@ -122,6 +123,7 @@ export function AccountabilityPanel({ makerspace, isSuperadmin, inventoryView = 
             identity={{ kind: "avatar", name: row.username, seed: String(row.requester_id) }}
             meta={t`${ph({ damaged: row.damaged })} damaged · ${ph({ missing: row.missing })} missing · ${ph({ totalIssues: row.total_issues })} issues (${ph({ totalQuantity: row.total_quantity })} units)`}
             right={<div className="flex flex-wrap items-center gap-3">{status(row.access_status)}{personLink(row.requester_id, row.username)}
+              {!inventoryView && row.membership_id ? <AccountabilityPause makerspace={makerspace} membershipId={row.membership_id} name={row.username} /> : null}
               {isSuperadmin ? row.access_status === "active"
                 ? <button className="desk-button" type="button" disabled={restrict.isPending} onClick={() => setRestrictionTarget({ requester_id: row.requester_id, username: row.username })}>{t`Restrict…`}</button>
                 : <button className="desk-button" type="button" disabled={restore.isPending} onClick={() => { restore.reset(); setRestoreTarget({ requester_id: row.requester_id, username: row.username }); }}>{restore.isPending && restore.variables === row.requester_id ? t`Restoring…` : t`Restore access…`}</button> : null}</div>} />)}

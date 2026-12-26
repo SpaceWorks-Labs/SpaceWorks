@@ -98,7 +98,7 @@ def submit_member_feedback(event, *, actor, answers, registration=None):
     locked = rows.first()
     if locked is None:
         raise FeedbackIneligible()
-    require_active_member(actor, locked.registered_via_makerspace or locked_event.makerspace)
+    require_active_member(actor, locked.registered_via_makerspace or locked_event.makerspace, paused_ok=True)
     snapshot, encoded = _snapshot(survey.questions, answers)
     existing = EventFeedbackResponse.objects.select_for_update().filter(survey=survey, registration=locked).first()
     if existing is not None:

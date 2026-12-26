@@ -48,6 +48,14 @@ def require_account(account, space):
     return membership
 
 
+def require_not_paused(membership):
+    """Decision 2124: no check-in, and no longer visit, while the membership is paused. Ending a visit stays open."""
+    from apps.makerspaces.membership_freeze import is_frozen
+    if membership is not None and is_frozen(membership):
+        raise PresenceError("membership_paused", gettext(
+            "This membership is paused in this space. Ask the people who manage members here to resume it."), status_code=403)
+
+
 def require_staff(actor, space, *, settings=False):
     require_enabled(space)
     action = rbac.Action.MANAGE_MAKERSPACE if settings else rbac.Action.MANAGE_MEMBERS

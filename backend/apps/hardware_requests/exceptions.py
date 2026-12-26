@@ -50,6 +50,7 @@ from apps.encryption.look_alikes import ReservedText
 from apps.encryption.write_fence import PiiWriteFenced
 from apps.presence.guard import (
     MemberPresenceRequired,
+    MembershipPaused,
     PresenceRequired,
     WaiverAcceptanceRequired,
 )
@@ -76,6 +77,7 @@ _EXCEPTION_MAP = {
         "claim_code_ineligible",
         "This membership is not eligible for a member claim code.",
     ),
+    MembershipPaused: (status.HTTP_403_FORBIDDEN, MembershipPaused.code, MembershipPaused.default_detail),
     MemberPresenceRequired: (
         status.HTTP_403_FORBIDDEN,
         "membership_required",
@@ -84,7 +86,7 @@ _EXCEPTION_MAP = {
     WaiverAcceptanceRequired: (
         status.HTTP_403_FORBIDDEN,
         "waiver_acceptance_required",
-        "Accept the current makerspace waiver first.",
+        WaiverAcceptanceRequired.default_detail,
     ),
     PresenceRequired: (
         status.HTTP_403_FORBIDDEN,

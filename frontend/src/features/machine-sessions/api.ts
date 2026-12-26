@@ -71,6 +71,7 @@ export const saveSessionSettings = (makerspaceId: number, typeId: number, minute
 const REFUSALS = (): Record<string, string> => ({
   member_restricted: t`Your account is restricted, so you can't use machines right now. Talk to staff.`,
   membership_required: t`Only active members of this space can use its machines.`,
+  membership_paused: t`Your membership is paused in this space. Ask space staff to resume it.`,
   waiver_acceptance_required: t`Accept the space's current waiver in your member area first.`,
   presence_required: t`Check in at the space first, then scan the machine again.`,
   no_machine_access: t`You have not been given access to this machine yet. Ask the machine's manager.`,

@@ -37,4 +37,22 @@ describe("accountability tabs", () => {
       expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     } finally { view.unmount(); client.clear(); }
   });
+  // persona-fx-borrowers F10 (decision 2124): a Space Manager stops one person in this space only.
+  it("lets whoever manages members pause a person's membership here, and the inventory view not", async () => {
+    staffRequest.mockImplementation((path: string) => Promise.resolve(path.includes("membership-pauses") ? { results: [] }
+      : { ...report, repeat_offenders: [{ ...report.repeat_offenders[0], membership_id: 12 }] }));
+    const space = { id: 7, slug: "forge", enabled_features: ["membership.freeze"] } as Makerspace;
+    const show = (inventoryView: boolean) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter>
+      <AccountabilityPanel makerspace={space} isSuperadmin={false} inventoryView={inventoryView} /></MemoryRouter></QueryClientProvider>);
+    const view = show(false);
+    fireEvent.click(await screen.findByRole("button", { name: "Pause the membership of Ada" }));
+    const dialog = screen.getByRole("dialog", { name: "Pause the membership of Ada" });
+    expect(within(dialog).getByText(/Other spaces are not affected/)).toBeVisible();
+    expect(await within(dialog).findByRole("button", { name: "Pause membership" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Restrict…" })).toBeNull();
+    view.unmount();
+    show(true);
+    expect(await screen.findByText("Ada")).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Pause the membership of Ada" })).toBeNull();
+  });
 });

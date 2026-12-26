@@ -23,7 +23,7 @@ from apps.makerspaces.guest_pass_queries import active_pass_for, pass_entitlemen
 from apps.makerspaces.models import GuestPass, MakerspaceWaiver
 from apps.makerspaces.platform import module_enabled
 from apps.presence.guard import (
-    ActiveMemberPresence, MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired,
+    ActiveMemberPresence, MemberPresenceRequired, MembershipPaused, PresenceRequired, WaiverAcceptanceRequired,
     _require_active_identity, require_active_member, require_active_member_presence,
 )
 from apps.presence.models import PresenceSession
@@ -101,6 +101,8 @@ def require_member_or_guest(user, makerspace, *, presence=True, borrow=False, pl
     member_guard = require_active_member_presence if presence and not planning else require_active_member
     try:
         return member_guard(user, makerspace, return_only=True) if return_only else member_guard(user, makerspace)
+    except MembershipPaused:
+        raise  # a guest pass is not a way around the pause
     except MemberPresenceRequired:
         guest_pass = planning_pass_for(user, makerspace) if planning else active_pass_for(user, makerspace)
         if guest_pass is None:

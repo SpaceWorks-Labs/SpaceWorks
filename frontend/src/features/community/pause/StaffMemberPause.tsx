@@ -14,8 +14,8 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
 /** The reason sits inside the sentence, never glued on after it (line-web-02-r2 F7, P1-F12). */
 function pausedText({ resume_at, reason }: MembershipPause) {
   const until = formatDate(resume_at);
-  return reason ? t`Paused until ${until}: ${reason}. No charges are raised and borrowing is suspended.`
-    : t`Paused until ${until}. No charges are raised and borrowing is suspended.`;
+  return reason ? t`Paused until ${until}: ${reason}. No charges are raised, and the member can't borrow, book, use machines or check in.`
+    : t`Paused until ${until}. No charges are raised, and the member can't borrow, book, use machines or check in.`;
 }
 
 /**

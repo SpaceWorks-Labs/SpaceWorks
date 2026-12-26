@@ -53,7 +53,7 @@ def _owned_registration(request, makerspace_id, pk):
             raise NotFound()
         return registration
     require_module(membership.makerspace, "events")
-    require_active_member(request.user, membership.makerspace)
+    require_active_member(request.user, membership.makerspace, paused_ok=True)
     registration = registrations_for_space(membership.makerspace, request.user).select_related(
         "event__makerspace", "registered_via_makerspace",
     ).filter(pk=pk).first()

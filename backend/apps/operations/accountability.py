@@ -13,6 +13,7 @@ from apps.hardware_requests.models import (
     RequesterAccountability,
 )
 from apps.makerspaces.anonymous_requesters import anonymous_requester_ids
+from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.member_unit_scope import allowed_user_ids, narrow_user_queryset
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 from apps.operations.report_member_scope import scope_meta
@@ -90,6 +91,7 @@ def inventory_read_view(makerspace_id, *, limit=200, viewer=None):
     data["truncated"]["restrictions"] = False
     for row in data["repeat_offenders"]:
         row.pop("restriction_reason", None)
+        row.pop("membership_id", None)
     return data
 
 
@@ -146,9 +148,14 @@ def _repeat_offenders(makerspace_id, limit, principals, people):
         )
         .order_by("-total_issues", "-total_quantity", "requester_id")[: limit + 1]
     )
+    # Decision 2124: the row offers to pause this person's membership of this space.
+    memberships = dict(MakerspaceMembership.objects.filter(
+        makerspace_id=makerspace_id, status="active", user_id__in=[row["requester_id"] for row in rows],
+    ).values_list("user_id", "pk"))
     return [
         {
             "requester_id": row["requester_id"],
+            "membership_id": memberships.get(row["requester_id"]),
             "username": row["requester__username"],
             "access_status": row["requester__access_status"],
             "restriction_reason": row["requester__restriction_reason"],

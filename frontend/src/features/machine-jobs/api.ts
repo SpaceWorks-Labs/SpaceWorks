@@ -66,6 +66,7 @@ export function changedQuote(error: unknown): JobQuote | null {
 
 const submitCopy = (): Record<string, string> => ({
   membership_required: t`Job requests are for members of this space. Join or renew your membership first.`,
+  membership_paused: t`Your membership is paused in this space. Ask space staff to resume it.`,
   presence_required: t`Check in at the space first, then send your request.`,
   waiver_acceptance_required: t`Accept the space's current waiver in your member area, then try again.`,
   job_limit_reached: t`You already have as many open jobs on this machine type as the space allows. Wait for one to finish or cancel one.`,

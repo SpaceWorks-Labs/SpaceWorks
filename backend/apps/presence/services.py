@@ -13,7 +13,7 @@ from apps.audit import services as audit
 from apps.tenant_migration.gate_runtime import tenant_write
 from .geofence import require_inside
 from .models import PresencePreference, PresenceSession, PresenceSettings
-from .policy import PresenceError, owned_project, presets, require_account, require_staff, validate_duration
+from .policy import PresenceError, owned_project, presets, require_account, require_not_paused, require_staff, validate_duration
 from .renewal import renewal_expiry
 from .services_claim import (
     _validate_claim_scope, end_sessions_for_claim, end_sessions_for_membership, expire_claim_presence,
@@ -152,6 +152,7 @@ def _start(user, space, duration, *, actor, staff, latitude=None, longitude=None
         if staff:
             require_staff(actor, space)
         membership = require_account(user, space)
+        require_not_paused(membership)
         if membership is None:
             # Staff record people on this roster (members, this space's walk-ins, or a holder of a
             # live guest pass); an account-only guest checks themselves in inside the geofence,
@@ -206,7 +207,7 @@ def renew_session(user, space, duration_minutes):
     with tenant_write(space.pk):
         user, space = _lock_account(user, space, provision_settings=False)
         claim = _claim(user, space)
-        require_account(user, space)
+        require_not_paused(require_account(user, space))
         validate_duration(space, duration_minutes)
         row = PresenceSession.objects.select_for_update().filter(account=user, makerspace=space).order_by("-started_at", "-pk").first()
         expiry = renewal_expiry(row, space, now=timezone.now(), duration_minutes=duration_minutes, claim=claim)

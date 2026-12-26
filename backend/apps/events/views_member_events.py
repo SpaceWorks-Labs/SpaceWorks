@@ -49,7 +49,7 @@ def _active_membership(request, makerspace_id):
     if membership is None:
         raise MemberPresenceRequired()
     require_module(membership.makerspace, "events")
-    require_active_member(request.user, membership.makerspace)
+    require_active_member(request.user, membership.makerspace, paused_ok=True)
     return membership
 
 

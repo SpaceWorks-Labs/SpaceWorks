@@ -135,7 +135,7 @@ def machine_subject(space, machine_id, *, member):
     if member is None:
         raise errors.not_eligible()
     try:
-        require_active_member(member, space)
+        require_active_member(member, space, paused_ok=True)
     except WaiverAcceptanceRequired:
         pass  # the membership is active; a missing waiver blocks using a machine, not reporting it broken
     except MemberPresenceRequired:

@@ -87,7 +87,7 @@ def freeze_notices(membership, now):
             feed.append({
                 "level": "warning", "event": "membership_paused",
                 "title": gettext("Your membership is paused"),
-                "body": gettext("It resumes on %(date)s. Borrowing is suspended and nothing is charged until then.")
+                "body": gettext("It resumes on %(date)s. Until then you cannot borrow, book, use machines or check in, and nothing is charged.")
                 % {"date": when},
             })
         elif row.resumed_at and now - row.resumed_at <= timedelta(days=14):

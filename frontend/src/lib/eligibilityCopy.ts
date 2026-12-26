@@ -36,6 +36,8 @@ export function eligibilityMessage(error: unknown): string | null {
       return t`This needs an active membership of this space. Join or renew from your member area, or ask space staff if you think your membership should be active.`;
     case "membership_inactive":
       return t`Your membership of this space is not active. Ask space staff to review it.`;
+    case "membership_paused":
+      return t`Your membership is paused in this space, so you can't borrow, book, use machines or check in. Ask space staff to resume it.`;
     case "membership_lapsed":
       return t`Your membership term has ended. Renew your membership from your member area, then try again.`;
     case "waiver_acceptance_required":

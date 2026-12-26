@@ -100,7 +100,10 @@ def test_other_money_in_the_case_stays_owed(cases, opened, shares, due, left, re
     assert all(share["reason_code"] != "team_rejected" for share in case.policy_snapshot["shares"])
 
 
-def test_a_charge_with_nothing_left_is_not_reported_as_closed_again(cases, monkeypatch):
+def test_a_charge_with_nothing_left_gets_no_case_but_its_closing_is_recorded(cases, monkeypatch):
+    """A refund on its way may still fail; `refund_reversal` then needs to know that the charge was closed."""
     monkeypatch.setattr(services_refund_partial, "refundable_balance", lambda _payment: Decimal("0"))
     assert _close("event_cancelled") is None
-    programme_charges.record.assert_not_called()
+    assert not cases
+    programme_charges.record.assert_called_once()
+    assert programme_charges.record.call_args.kwargs["meta"]["refund_case_id"] is None

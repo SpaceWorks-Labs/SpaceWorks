@@ -91,7 +91,7 @@ def test_contact_ownership_requires_the_real_one_time_code_before_eligibility(na
     answer = send(w.client, "public-issue-report", [w.space.slug], "post", {**w.body, "contact_email": "other@example.test"})
     assert response_pair(answer) == (403, "reporter_not_eligible")
     other.refresh_from_db()
-    assert other.consumed_at is not None and not IssueReport.objects.filter(makerspace=w.space).exists()
+    assert other.consumed_at is None and not IssueReport.objects.filter(makerspace=w.space).exists()  # a refused report keeps the code
 
 
 @pytest.mark.parametrize("native", [False, True], ids=["browser", "native"])
@@ -107,7 +107,8 @@ def test_public_photo_upload_is_email_bound_and_staged(source, gate, native, mon
     key = feature if gate == "feature" else parent
     seen = []
 
-    def presign(key, mime):
+    def presign(key, mime, **limits):
+        assert limits == {"proven_address": email_key(w.space, "pat@example.test")}
         seen.append((key, mime))
         return {"url": "https://storage.example.test/" + storage.staging_key(key), "method": "PUT"}
     monkeypatch.setattr(storage, "presign", presign)
@@ -153,7 +154,9 @@ def test_bearer_consent_retains_the_same_contact_independently_of_delivery_switc
         with no_domain_writes():
             invalid = send(client, "public-technician-opt-in", ["wrong-bearer"], method, {"channels": ["sms"]})
         assert response_pair(invalid) == (404, "opt_in_invalid") and snapshot(objects) == before
-        with audit_delta(w.space, {"technician.opted_in": 1 if method == "post" else 0}):
+        row.refresh_from_db()
+        first_consent = method == "post" and row.sms_opted_in_at is None  # repeating a consent writes nothing
+        with audit_delta(w.space, {"technician.opted_in": 1 if first_consent else 0}):
             response = send(client, "public-technician-opt-in", [token], method, {"channels": ["sms"]})
         assert response_pair(response) == (200, None)
         check(response)

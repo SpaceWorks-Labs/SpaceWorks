@@ -16,6 +16,8 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.core.lock_order import lock_makerspaces
+
 from . import designs
 from .images import ALLOWED, normalise
 from .layout import MAX_BYTES, asset_ids
@@ -124,6 +126,7 @@ def _check_file(value):
 def import_file(actor, space, value):
     from apps.managed_hosting.extra_quotas import check_extra_quota_locked
     check_extra_quota_locked(space, LIMIT_KEY)
+    lock_makerspaces((space.pk,), role="write", serialize=True)
     files = _check_file(value)
     mapping, pending, total = {}, [], 0
     for item in files:

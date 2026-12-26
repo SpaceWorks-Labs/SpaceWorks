@@ -177,6 +177,7 @@ def update(actor, space, row, *, name=None, description=None, document=None):
 
 @transaction.atomic
 def delete(actor, space, row):
+    lock_makerspaces((space.pk,), role="write")
     _audit(actor, "card_template.deleted", space, row, {"name": row.name})
     row.delete()
 

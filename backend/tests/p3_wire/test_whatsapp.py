@@ -54,12 +54,12 @@ def test_shared_window_and_twilio_choose_the_same_boundary(age, expected, monkey
     assert (result.accepted, result.provider_id, result.error_code) == (True, "provider-message", "")
     if expected:
         assert sent.call_args.args == (endpoint.destination,
-            {"Body": "Workshop: bookings confirmed. Please check your account."}, delivery.pk)
+            {"Body": "Workshop: bookings confirmed. Please check your account."}, delivery)
         template.assert_not_called()
     else:
         template.assert_called_once_with(config, "confirmed", "member", "en", {"makerspace.name": "Workshop"},
                                           feature="bookings")
-        assert sent.call_args.args == (endpoint.destination, {"ContentSid": "HX123"}, delivery.pk)
+        assert sent.call_args.args == (endpoint.destination, {"ContentSid": "HX123"}, delivery)
 
 
 @pytest.mark.django_db

@@ -13,7 +13,7 @@ carries the design rule each change introduced.
 
 ## Unreleased
 
-- Tooling: `@playwright/test` 1.65.0 and `@axe-core/playwright` 4.14.0 are pinned devDependencies again, and `./scripts/dev.sh e2e` installs the matching Chromium build before it runs. The dev stack now carries dev-only event credential keys (an RSVP no longer answers 503 on it), and `seed_e2e` gives its box a QR label so the handover wizard can scan it.
+- Nothing yet; what 1.0.0 ships is below.
 
 ## 1.0.0
 
@@ -123,6 +123,13 @@ registry (no installation used it). A single-box install must move to standard c
 - **Security** — the web telemetry settings endpoint requires an active account; revoking a person's
   authentication also ends their personal access tokens and disconnects OAuth app connections.
 - **Translations** — i18n catalogue and message fixes.
+- **Browser test tooling** — the browser tests use pinned Playwright and accessibility-checker versions, and
+  `./scripts/dev.sh e2e` installs the matching browser first. The development stack now accepts event RSVPs, and its
+  sample data gives a box a QR label so the handover steps can scan it.
+- **Dependency updates** — vite, parse5, htmlparser2 and pypdf were updated past published advisories. One Pillow
+  advisory has no fixed release; it is in a feature SpaceWorks does not use and is accepted until 31 January 2027.
+- **Release images** — each release build installs operating-system packages again instead of reusing a cached
+  layer, so it takes the security updates published by then.
 - **Migrations** — new since the 0.11.0 candidate: see the [upgrade guide](docs/upgrade-to-1.0.0.md#new-migrations).
   `audit.0011` builds an index concurrently in a non-atomic migration.
 

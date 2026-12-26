@@ -147,7 +147,7 @@ on a small server. How to divide memory between them is in [Capacity and runtime
 | `SPACEWORKS_LIVE_MEM_LIMIT` | `512m` | Live updates (open connections from browsers). |
 | `SPACEWORKS_WORKER_MEM_LIMIT` | `1536m` | Background jobs. Without Redis, the scheduler that also runs the jobs. |
 | `SPACEWORKS_SCHEDULER_MEM_LIMIT` | `512m` | The scheduler that starts timed jobs. |
-| `SPACEWORKS_MIGRATION_MEM_LIMIT` | `1536m` | The run-once job that sets up and updates the database. It needs the most on a first install and stops when done; on an install or update the API, background jobs and scheduler are not running meanwhile. If setup or the update says that it ran out of memory (exit code 137), raise this value and run the same command again. |
+| `SPACEWORKS_MIGRATION_MEM_LIMIT` | `2048m` | The run-once job that sets up and updates the database. It needs the most on a first install and stops when done; on an install or update the API, background jobs and scheduler are not running meanwhile. If setup or the update says that it ran out of memory (exit code 137), raise this value and run the same command again. |
 | `SPACEWORKS_DB_MEM_LIMIT` | `768m` | The bundled PostgreSQL. |
 | `SPACEWORKS_STORAGE_MEM_LIMIT` | `768m` | The bundled Silo file storage. |
 | `SPACEWORKS_REDIS_MEM_LIMIT` | `1536m` | The bundled Redis. Keep it well above `REDIS_MAXMEMORY`. |

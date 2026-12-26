@@ -178,8 +178,8 @@ explain_migration_memory() {
   cat >&2 <<EOF
 
 The database setup was stopped, most likely because it ran out of memory (exit code ${state%% *}).
-It may use ${limit:-1536m}. To give it more, set a higher value in $ROOT/.env, for example:
-  SPACEWORKS_MIGRATION_MEM_LIMIT=2560m
+It may use ${limit:-2048m}. To give it more, set a higher value in $ROOT/.env, for example:
+  SPACEWORKS_MIGRATION_MEM_LIMIT=3072m
 On a server with less than 4 GB of memory, also add 2 GB of swap space.
 Then run the same command again.
 EOF

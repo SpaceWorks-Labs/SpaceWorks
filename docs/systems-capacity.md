@@ -28,7 +28,7 @@ On a PostgreSQL server with 100 connections, reserve 20 for administration, oper
 
 ## Memory on the 2 GiB floor and larger hosts
 
-Container caps are ceilings for individual services. Each has [its own setting](environment-operations.md#memory-limits-for-containers). The production defaults allow 6.5 GiB of resident containers before the OS, scanner and maintenance. The 2 GiB installer floor assumes 2 GiB of swap and a small, explicitly tuned workload. Setting up the database on a first install needs up to about 1.6 GiB by itself (limit 1,536 MiB of memory, plus swap), next to PostgreSQL, Redis and storage. On an install or update the API, live, worker and scheduler containers start only after it has finished. The larger workloads below are planning budgets. Check peak cgroup memory during representative actions and provider failures.
+Container caps are ceilings for individual services. Each has [its own setting](environment-operations.md#memory-limits-for-containers). The production defaults allow 6.5 GiB of resident containers before the OS, scanner and maintenance. The 2 GiB installer floor assumes 2 GiB of swap and a small, explicitly tuned workload. Setting up the database on a first install needs up to about 1.6 GiB by itself (limit 2,048 MiB of memory, plus as much swap), next to PostgreSQL, Redis and storage. On an install or update the API, live, worker and scheduler containers start only after it has finished. The larger workloads below are planning budgets. Check peak cgroup memory during representative actions and provider failures.
 
 | Host | Example allocation | Operating envelope |
 |---|---|---|

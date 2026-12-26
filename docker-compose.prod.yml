@@ -413,7 +413,7 @@ services:
   migrate:
     logging: *default-logging
     <<: *app-security
-    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-1536m}
+    mem_limit: ${SPACEWORKS_MIGRATION_MEM_LIMIT:-2048m}
     image: ${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}:${MAKERSPACE_IMAGE_TAG:-latest}
     environment:
       <<: *backend-env

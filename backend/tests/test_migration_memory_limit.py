@@ -26,9 +26,11 @@ def test_every_place_names_the_same_default():
     # Plain Django alone needs about 1.5 GB for the whole migration history.
     found = {name: re.findall(r"SPACEWORKS_MIGRATION_MEM_LIMIT(?::-|=|` \| `)(\w+)", read(name))
              for name in (*FILES, ".env.example", ".env.production.example", "docs/environment-operations.md")}
-    assert found == {name: ["1536m"] for name in found}
-    assert "SPACEWORKS_MIGRATION_MEM_LIMIT=2560m" in read("scripts/compose-deployment.sh")
-    assert "It may use ${limit:-1536m}" in read("scripts/compose-deployment.sh")
+    assert found == {name: ["2048m"] for name in found}
+    # A 2 GB server gets through the setup only with swap: nothing may forbid it.
+    assert not [name for name in FILES if "memswap_limit" in read(name)]
+    assert "SPACEWORKS_MIGRATION_MEM_LIMIT=3072m" in read("scripts/compose-deployment.sh")
+    assert "It may use ${limit:-2048m}" in read("scripts/compose-deployment.sh")
 
 
 @needs_repo
@@ -78,9 +80,9 @@ def test_a_failed_update_explains_only_a_lack_of_memory(tmp_path, state, explain
 @needs_repo
 @needs_bash
 def test_the_message_names_the_limit_in_use(tmp_path):
-    assert "It may use 1536m." in shell(tmp_path, "explain_migration_memory").stderr
-    own = shell(tmp_path, "explain_migration_memory", settings="SPACEWORKS_MIGRATION_MEM_LIMIT=2048m\n")
-    assert own.returncode == 0 and "It may use 2048m." in own.stderr, own.stderr
+    assert "It may use 2048m." in shell(tmp_path, "explain_migration_memory").stderr
+    own = shell(tmp_path, "explain_migration_memory", settings="SPACEWORKS_MIGRATION_MEM_LIMIT=2500m\n")
+    assert own.returncode == 0 and "It may use 2500m." in own.stderr, own.stderr
 
 
 @needs_repo

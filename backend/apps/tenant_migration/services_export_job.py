@@ -4,6 +4,7 @@ import os
 import tempfile
 import uuid
 import logging
+from contextlib import nullcontext
 from datetime import timedelta
 
 from django.conf import settings
@@ -26,6 +27,7 @@ from .archive_envelope import build_tenant_migration_archive
 from .cutover_authority import EXPORT_AGAIN, manifest_authority
 from .gate_errors import SourceMigrationOwnershipError
 from .gate_locks import acquire_exclusive
+from .gate_runtime import source_archive_write
 from .models_protocol import DisclosureClosureApproval, TenantMigrationExportJob
 from .models_source_gate import SourceMigrationGate
 from .move_window import MoveWindowClosed, require_window_still_open
@@ -111,7 +113,11 @@ def run_migration_export_job(job_id):
             archive_digest=digest
         )
         storage.upload_archive(job.object_key, path, "application/octet-stream")
-        export_services._finalize_job(job.pk, manifest, size)
+        # The space is still frozen: only this run's own claim may record its result.
+        authority = source_archive_write(
+            job.makerspace_id, claimed[0].owner_id, claimed[0].fencing_token) if claimed else nullcontext()
+        with authority:
+            export_services._finalize_job(job.pk, manifest, size)
     except MoveWindowClosed as exc:
         _fail_and_reopen(job, DataExportJob.FailureCode.PII_ACCESS_REQUIRED, str(exc), claimed)
     except ClosureAdmissionError as exc:

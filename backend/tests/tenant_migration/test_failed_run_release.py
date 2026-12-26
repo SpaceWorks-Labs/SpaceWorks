@@ -62,6 +62,27 @@ def test_a_failed_upload_reopens_the_space_with_the_recorded_failure(monkeypatch
     source_gate.claim(space, actor)  # a retry can start at once
 
 
+def test_a_finished_export_is_recorded_while_its_own_freeze_holds(monkeypatch):
+    """The real finalize: a frozen space refuses every other write (review pack G2-1)."""
+    space, actor = make_space("finished-run"), make_actor()
+    job = _export(space, actor)
+    pii_access.open_grant(actor, space, "Exporting the space for its move")
+
+    def build(makerspace, output, *, actor, gate_owner_id, on_claim, **_kwargs):
+        with source_gate.quiesced_snapshot(makerspace, actor, owner_id=gate_owner_id, on_claim=on_claim):
+            with open(output, "wb") as handle:
+                handle.write(b"archive")
+        manifest = {"snapshot_at": timezone.now().isoformat(), "row_counts": {}, "total_rows": 0}
+        return output, manifest, "a" * 64
+
+    monkeypatch.setattr(services_export_job, "build_tenant_migration_archive", build)
+    monkeypatch.setattr(services_export_job.storage, "upload_archive", Mock())
+    services_export_job.run_migration_export_job(job.pk)
+    job.refresh_from_db()
+    gate = SourceMigrationGate.objects.get(pk=space.pk)
+    assert (job.status, gate.state, gate.owner_id) == (DataExportJob.Status.AVAILABLE, State.QUIESCED, job.pk)
+
+
 def test_a_stale_worker_never_ends_a_newer_freeze():
     space, actor = make_space("stale-worker"), make_actor()
     first = source_gate.claim(space, actor)

@@ -1,5 +1,5 @@
 """A failed export or capture ends its own write freeze, and only its own (backend-B08 F2). No database."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -91,6 +91,13 @@ def export(monkeypatch):
     monkeypatch.setattr(module.transaction, "atomic", lambda: nullcontext())
     monkeypatch.setattr(module, "acquire_exclusive", steps.lock)
     monkeypatch.setattr(module, "release_failed_run", steps.release)
+
+    @contextmanager
+    def authority(*claim):
+        steps.authority(*claim)
+        yield
+
+    monkeypatch.setattr(module, "source_archive_write", authority)
     monkeypatch.setattr(module.export_services, "_claim_job", lambda _pk: job)
     monkeypatch.setattr(module.export_services, "_fail_job", steps.fail)
     monkeypatch.setattr(module.export_services, "_finalize_job", steps.finalize)
@@ -128,6 +135,9 @@ def test_a_failed_export_records_the_failure_and_reopens_the_space(export, step)
 def test_a_finished_export_keeps_its_freeze(export):
     services_export_job.run_migration_export_job(OWNER)
     assert _names(export) == []
+    lease = _lease()  # the result is written under this run's own claim
+    export.authority.assert_called_once_with(7, lease.owner_id, lease.fencing_token)
+    export.finalize.assert_called_once()
 
 
 def test_an_export_that_was_recorded_as_available_keeps_its_freeze(export):

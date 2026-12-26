@@ -10,7 +10,8 @@ from apps.accounts.pii_access import open_grant
 from apps.operations import report_export_jobs, views_report_export_jobs
 from tests.fixed_roles.helpers import staff_account
 from tests.modules.switch_matrix_helpers import MODULE_KEYS, live_space
-from tests.return_helpers import authenticated_client, make_product, make_user
+from tests.return_helpers import make_product, make_user
+from tests.stage4.helpers import bearer_client
 
 pytestmark = pytest.mark.django_db
 KEY = "recently-added"
@@ -36,8 +37,9 @@ def test_platform_export_is_queued_ticketed_downloaded_and_refused(files):
     other = live_space("f11-ptr-away", MODULE_KEYS)
     make_product(space, "Exported row")
     platform = make_user("f11-ptr-root", role=User.Role.SUPERADMIN, is_staff=True)
-    root = authenticated_client(platform)
-    manager = authenticated_client(staff_account(space, "f11-ptr-manager", "space_manager"))
+    # Real browser sessions: a download ticket is cut from the signed access token of a live session.
+    root = bearer_client(platform, recent=True)
+    manager = bearer_client(staff_account(space, "f11-ptr-manager", "space_manager"), recent=True)
 
     denied = manager.post(f"{_url('job', space.pk)}?format=csv")
     assert denied.status_code in {403, 404}, denied.status_code

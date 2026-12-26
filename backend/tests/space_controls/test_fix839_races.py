@@ -4,7 +4,8 @@ import pytest
 from tests.fix839_shapes import assert_shape
 
 CASES = [
-    ('apps/space_controls/schedule_mail.py', 'send_reminder', ('select_for_update(', 'transaction.atomic()')),
+    ('apps/space_controls/schedule_mail.py', 'send_reminder', ('transaction.atomic()', '_locked_pair(state.pk)')),
+    ('apps/space_controls/services_schedule.py', '_locked_pair', ('locked_space(', 'select_for_update(')),
 ]
 
 

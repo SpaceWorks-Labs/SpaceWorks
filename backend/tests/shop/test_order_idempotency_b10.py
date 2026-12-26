@@ -1,9 +1,12 @@
 """Payments audit 0.12.0 B-10: a double submit with the same Idempotency-Key places ONE order."""
 
+from datetime import timedelta
 from unittest import mock
 
 import pytest
+from django.utils import timezone
 
+from apps.accounts.models_email import EmailVerificationChallenge
 from apps.payments.models import Payment
 from apps.shop.models import ShopOrder
 
@@ -105,6 +108,8 @@ def test_the_same_key_with_a_new_code_returns_the_first_order():
     space, variant = _guest_shop("idem-guest-newcode")
     _send_code(space, "g@example.test")
     first = _guest(space, variant, key="guest-key")
+    # A new code is only mailed once the resend cooldown is over.
+    EmailVerificationChallenge.objects.update(last_sent_at=timezone.now() - timedelta(minutes=5))
     _send_code(space, "g@example.test")
     second = _guest(space, variant, key="guest-key")
     assert first.status_code == 201 and second.status_code == 201, second.content

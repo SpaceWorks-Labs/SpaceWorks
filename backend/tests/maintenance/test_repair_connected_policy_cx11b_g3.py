@@ -47,9 +47,13 @@ def test_dispatch_records_channel_off_failure_and_restored_send(channel, native,
     for index, disabled in enumerate((False, True, False), 1):
         original = switch(w.space, channel) if disabled else None
         calls = provider.call_count
+        body = {"contact_ids": [contact.pk], "channels": [channel], "note": "Repair request"}
+        if channel == "email" and index == 2:  # the first e-mail still waits: a person decides to send another
+            refused = send(client, "admin-issue-dispatch", [row.pk], "post", body)
+            assert response_pair(refused) == (409, "send_may_repeat"), refused.data
+            body["send_again"] = True
         with audit_delta(w.space, {"issue.dispatched": 1, "dispatch.sent": 1, "dispatch.finished": 1}):
-            response = send(client, "admin-issue-dispatch", [row.pk], "post",
-                            {"contact_ids": [contact.pk], "channels": [channel], "note": "Repair request"})
+            response = send(client, "admin-issue-dispatch", [row.pk], "post", body)
         assert response_pair(response) == (200, None)
         dispatches = TechnicianDispatch.objects.filter(issue=row).order_by("pk")
         assert dispatches.count() == index

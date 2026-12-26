@@ -73,8 +73,9 @@ def test_stocktake_actions_use_exact_read_count_and_independent_approval_roles(n
         with no_domain_writes():
             response = send(client, method, url, body)
         # 593: every stocktake route resolves standing first, so a local role without the action is 403; only a browser
-        # member (no STAFF standing at all) meets the 404 a missing id gets, on the routes that carry an id.
-        concealed = slug == "member" and not native and operation not in {"list", "create"}
+        # member (no STAFF standing at all) meets the 404 a missing id gets, on the routes that carry an id
+        # (the list carries the space id). Creating answers 403 to whoever can see the space.
+        concealed = slug == "member" and not native and operation != "create"
         assert response_pair(response) == ((404, "not_found") if concealed else (403, "permission_denied"))
         assert snapshot() == before
         return

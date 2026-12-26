@@ -72,7 +72,7 @@ WRITERS = (
     ('apps/integrations/mail_providers/outbox.py::_expire_redacted', '524487239ac5fe02a5d2550e36aad293b70dbbc5dffc9fe6151bace203345443'),
     ('apps/integrations/mail_providers/outbox.py::defer_delivery', '391f6a4bc830d68e0ba777f57383015b614367f7b530a9fa45bfc40508c6b7b0'),
     ('apps/integrations/mail_providers/probe.py::probe_mail', '5c9ab092c5aa850c50a92970c79478dc8291f414ec512b13e6496059dc5e215a'),
-    ('apps/integrations/mail_providers/probe_space.py::probe_space_smtp', '1c5c2ccc89c55fbe75148ef3cdfe7c4b102f726d0d06f424ca49c2e2ab634bea'),
+    ('apps/integrations/mail_providers/probe_space.py::probe_space_smtp', '961db8302eb5ed0005e5f7265478b2132b7271172df2731b2bcf026193b9d175'),
     ('apps/integrations/mail_providers/reconciliation.py::_release_personal_claim', 'c107bddb2dea5f0e93850e69d90059b6178a77a43a8d3ad703eb3b7df3ba1b67'),
     ('apps/integrations/mail_providers/reconciliation.py::reconcile', 'e95ff8928f39e3f064319b7d6d9026c43f145d03712768ef295ee23246255dfe'),
     ('apps/integrations/mail_providers/webhooks.py::observe', '4c2a9fc3528c81be42a4a65819ed35d16ef587acdee0e2cedcd93f79931ec777'),

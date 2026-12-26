@@ -14,7 +14,8 @@ from rest_framework.exceptions import APIException, PermissionDenied
 
 from apps.accounts import rbac
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspace, lock_makerspaces
+from apps.core.closing_receipt import closing_receipt
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.member_unit_scope import narrow_by_unit_lookup, require_request_in_scope
 from apps.makerspaces.membership_admission_settings import AdmissionError
 from apps.makerspaces.membership_features import require_membership_feature
@@ -74,10 +75,13 @@ def bulk_decide(actor, makerspace, request_ids, *, decision, role=None, reason="
             results.append({"id": request_id, "ok": True, "code": ""})
         except (APIException, Http404) as exc:
             results.append({"id": request_id, "ok": False, "code": _code(exc), "detail": _detail(exc)})
+    _record_summary(actor, makerspace, decision, results)
+    return results
+
+
+def _record_summary(actor, makerspace, decision, results):
     done = [item["id"] for item in results if item["ok"]]
-    with transaction.atomic():
-        lock_makerspaces((makerspace.pk,), role="write")
-        audit.record(actor, "membership.bulk_decided", makerspace=makerspace, target=makerspace,
+    with closing_receipt(makerspace.pk) as receipt:
+        audit.record(actor, "membership.bulk_decided", makerspace=receipt.space, target=makerspace,
                      meta={"decision": decision, "request_ids": done,
                            "refused": len(results) - len(done)})
-    return results

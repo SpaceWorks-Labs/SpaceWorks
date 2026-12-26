@@ -23,7 +23,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 
 from apps.accounts import rbac
 from apps.audit import services as audit
-from apps.core.lock_order import lock_makerspaces
+from apps.core.closing_receipt import closing_receipt
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.membership_admission_settings import AdmissionError
 from apps.makerspaces.membership_features import require_membership_feature
@@ -145,10 +145,13 @@ def apply_bulk(actor, space, action, *, membership_ids=None, filter_params=None,
             results.append({"id": membership_id, "ok": True, "code": ""})
         except (APIException, Http404, DjangoPermissionDenied) as exc:
             results.append({"id": membership_id, "ok": False, "code": _code(exc)})
+    _record_summary(actor, space, action, results)
+    return results
+
+
+def _record_summary(actor, space, action, results):
     applied = sum(item["ok"] for item in results)
-    with transaction.atomic():
-        lock_makerspaces((space.pk,), role="write")
-        audit.record(actor, "membership.register_bulk_applied", makerspace=space, target=space,
+    with closing_receipt(space.pk) as receipt:
+        audit.record(actor, "membership.register_bulk_applied", makerspace=receipt.space, target=space,
                      meta={"bulk_action": action, "rows": len(results), "applied": applied,
                            "refused": len(results) - applied})
-    return results

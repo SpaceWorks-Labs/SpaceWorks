@@ -361,6 +361,7 @@ def test_connect_checkout_uses_direct_charge_and_snapshots_fee(settings, monkeyp
     platform.application_fee_bps = 125
     platform.save()
     makerspace = make_space("connect-checkout")
+    enable_online_rail(makerspace, "machines")
     merchant = MakerspacePaymentSettings.objects.create(
         makerspace=makerspace,
         connect_account_id="acct_checkout",
@@ -424,6 +425,7 @@ def test_connect_checkout_persists_restricted_account_refresh(settings, monkeypa
     platform.stripe_connect_client_id = "ca_platform"
     platform.save()
     makerspace = make_space("connect-checkout-restricted")
+    enable_online_rail(makerspace, "machines")
     merchant = MakerspacePaymentSettings.objects.create(
         makerspace=makerspace,
         connect_account_id="acct_restricted",

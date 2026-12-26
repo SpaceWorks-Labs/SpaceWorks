@@ -17,7 +17,7 @@ from apps.payments.models import (
 )
 from apps.payments.services import create_checkout_url
 from tests.payments.test_machine_payments import service_request
-from tests.return_helpers import make_member, make_space, make_user
+from tests.return_helpers import enable_online_rail, make_member, make_space, make_user
 
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -25,6 +25,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 def test_raw_rotation_cannot_commit_between_session_check_and_persist(monkeypatch):
     makerspace = make_space("raw-rotation-lock")
+    enable_online_rail(makerspace, "machines")
     actor = make_member("raw-rotation-lock-manager", makerspace)
     payment_settings = MakerspacePaymentSettings.objects.create(makerspace=makerspace)
     payment_settings.set_stripe_secret_key("sk_old")

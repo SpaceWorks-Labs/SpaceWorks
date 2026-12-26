@@ -93,12 +93,15 @@ def _purge_admitted(locked, actor, clear_presentations):
     from .purge_events_programme import lock_event_parents
     from .module_purge_collectors_single_model import lock_booking_parents, lock_booking_rows
     from apps.integrations.notification_privacy import lock_channel_purge_settings
+    from .purge_row_locks import lock_template_parents, lock_tenant_child_rows
     lock_event_parents(locked)
     lock_booking_parents(locked)
     lock_channel_purge_settings(locked, "sms", "whatsapp")
+    lock_template_parents(locked)
     # Accounts come after those parents. Nothing is deleted yet, so a superadmin demoted meanwhile is still refused.
     actor = require_current_platform_superadmin(actor, lock=True)
     lock_booking_rows(locked)
+    lock_tenant_child_rows(locked)
     if clear_presentations is not None:
         clear_presentations(actor)
     # Capture the access decision and object locators from the locked row, never

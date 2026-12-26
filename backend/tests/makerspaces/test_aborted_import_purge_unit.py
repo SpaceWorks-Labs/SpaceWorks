@@ -84,12 +84,13 @@ def test_the_purge_locks_the_parents_before_the_acting_account(monkeypatch):
     monkeypatch.setattr("apps.makerspaces.purge_events_programme.lock_event_parents", note("events"))
     monkeypatch.setattr("apps.makerspaces.module_purge_collectors_single_model.lock_booking_parents", note("bookings"))
     monkeypatch.setattr("apps.integrations.notification_privacy.lock_channel_purge_settings", note("messages"))
+    monkeypatch.setattr("apps.makerspaces.purge_row_locks.lock_template_parents", note("templates"))
     monkeypatch.setattr("apps.makerspaces.module_purge_collectors_single_model.lock_booking_rows", note("booking rows"))
     monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", recheck)
     monkeypatch.setattr(lifecycle_purge, "_delete_object_graph", note("deleted"))
     with pytest.raises(PermissionDenied):
         lifecycle_purge._purge_admitted(space(State.ACTIVE, archived=True), User(pk=1), note("photos"))
-    assert order == ["events", "bookings", "messages", "actor"]
+    assert order == ["events", "bookings", "messages", "templates", "actor"]
 
 
 class Rows(list):

@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 from uuid import uuid4
 
 import pytest
@@ -91,14 +92,17 @@ def test_preview_and_locked_stage_a_agree_on_each_blocker(code, kind, enabled, m
         user.access_status = "active"
         user.save(update_fields=["access_status"])
         req.user.refresh_from_db()
-        real_gates = deletion._gates
+        lock_spaces = deletion.lock_makerspace_rows
 
-        def restrict_after_initial_proof(ids):
-            result = real_gates(ids)
-            type(user).objects.filter(pk=user.pk).update(access_status="restricted")
-            return result
+        def restrict_after_initial_proof(*args, **kwargs):
+            """The other request commits while this one waits: its spaces are locked, the account is not yet."""
+            def rows(field):
+                locked = list(lock_spaces(*args, **kwargs).order_by(field))
+                type(user).objects.filter(pk=user.pk).update(access_status="restricted")
+                return locked
+            return SimpleNamespace(order_by=rows)
 
-        monkeypatch.setattr(deletion, "_gates", restrict_after_initial_proof)
+        monkeypatch.setattr(deletion, "lock_makerspace_rows", restrict_after_initial_proof)
     if enabled:
         with pytest.raises(deletion.DeletionBlocked) as failure:
             deletion.request_deletion(req)

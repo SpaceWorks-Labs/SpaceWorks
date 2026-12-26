@@ -29,6 +29,9 @@ def test_private_drop_in_concealment_and_owner_switch_contract(native, null_team
     config.save(update_fields=["enabled"])
     role.availability = [{"starts_at": event.starts_at.isoformat(), "ends_at": event.ends_at.isoformat()}]
     role.save(update_fields=["availability"])
+    profile = rows["profile"]  # its own hours override the role's, and a booking needs the whole slot covered
+    profile.availability = role.availability
+    profile.save(update_fields=["availability"])
     slot = EventShift.objects.create(event=event, makerspace=space, posting=rows["posting"],
         mentor_assignment=role, kind="office_hours", task="Private slot", starts_at=event.starts_at,
         ends_at=event.ends_at, signup_deadline=event.starts_at)

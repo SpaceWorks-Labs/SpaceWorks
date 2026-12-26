@@ -6,6 +6,8 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from tests.lock_order_register import unregistered
+
 
 APPS = Path(__file__).resolve().parents[1] / "apps"
 CENTRAL = "core/lock_order.py"
@@ -1016,6 +1018,18 @@ def _fresh_makerspace(node, scope, index, factory, seen=frozenset()):
     return False
 
 
+def _unconditional_calls(body):
+    """Calls a function body always reaches, in order; stops at anything that may return early."""
+    for stmt in body:
+        if isinstance(stmt, (ast.With, ast.AsyncWith)):
+            yield from _unconditional_calls(stmt.body)
+        elif isinstance(stmt, (ast.Expr, ast.Assign, ast.AnnAssign, ast.Return)):
+            if isinstance(stmt.value, ast.Call):
+                yield from (node for node in ast.walk(stmt.value) if isinstance(node, ast.Call))
+        if any(isinstance(node, ast.Return) for node in ast.walk(stmt)):
+            return
+
+
 class _AuditedProject:
     """Find statically resolved production callers, including imported aliases."""
 
@@ -1180,6 +1194,20 @@ class _AuditedProject:
 
     def scan(self, relative):
         return _audited_writer_hits(self.trees[relative], relative, self.tenant_fields, self)
+
+    def helper_lock_strength(self, qualified):
+        """The space lock an imported helper's own body takes on every path, one call deep (0 for none).
+
+        Read from the body, never from the name: only a lock call in a statement the helper always runs
+        counts, so one behind a condition, a loop, a `try` or an early `return` is not taken as held.
+        """
+        target = self.functions.get(self.canonical(qualified))
+        if target is None:
+            return 0
+        relative, function = target
+        imports = _import_names(self.trees[relative], relative)
+        return max((_lock_strength(call, _qualified_name(call.func, imports)) or 0
+                    for call in _unconditional_calls(function.body)), default=0)
 
     def inherited_strength(self, relative, function, seen=frozenset()):
         target = relative, function
@@ -1360,8 +1388,10 @@ def _requires_flag(node, flag, parents):
 
 def _serialize_flag(call):
     if isinstance(call, ast.Call) and _tail(call.func) == "lock_makerspaces":
-        return next((kw.value.id for kw in call.keywords
-                     if kw.arg == "serialize" and isinstance(kw.value, ast.Name)), None)
+        for value in (kw.value for kw in call.keywords if kw.arg == "serialize"):
+            # `a or b` serializes whenever `a` holds; `and` promises nothing for either name alone.
+            terms = value.values if isinstance(value, ast.BoolOp) and isinstance(value.op, ast.Or) else [value]
+            return next((term.id for term in terms if isinstance(term, ast.Name)), None)
     return None
 
 
@@ -1467,6 +1497,11 @@ def _audited_writer_hits(tree, relative, tenant_fields, project=None):
                     yield call, "tenant", RESULT_LOCK_WRAPPERS[qualified], group, arms | {(*invocation, guard): False}
                 elif qualified in STRENGTH_WRITERS:
                     yield call, "strong writer", 2, group, arms
+                elif project is not None and resolve_call(call, function) is None and (
+                    imported := project.helper_lock_strength(qualified)
+                ):
+                    # With no transaction of the caller's, a lock the helper took ends when it returns.
+                    yield call, "tenant", imported, group or call, arms
                 elif qualified == "apps.audit.verification_runs.finish" or (
                     qualified == "apps.audit.services.record" and any(
                         kw.arg in {None, "makerspace"} and not (
@@ -1616,7 +1651,68 @@ def test_makerspace_fk_writers_lock_tenant_first():
         if relative != CENTRAL and any(name in source for name in markers)
         for line, function, finding in project.scan(relative)
     })
+    hits = unregistered(hits, trees)
     assert not hits, "Acquire makerspace rows before audited child writers:\n" + "\n".join(hits)
+
+
+def test_guard_follows_an_imported_helper_only_when_its_body_locks():
+    helper = """\
+from apps.core.lock_order import lock_makerspaces
+
+def takes(ids):
+    prepare(ids)
+    with context():
+        lock_makerspaces(ids, role="pii_write", serialize=True)
+
+def lock_named_but_does_not(ids):
+    prepare(ids)
+
+def takes_sometimes(ids):
+    if ids:
+        lock_makerspaces(ids, role="write", serialize=True)
+
+def may_leave_first(ids):
+    if not ids:
+        return
+    lock_makerspaces(ids, role="write", serialize=True)
+"""
+    caller = """\
+from django.db import models, transaction
+from apps.audit.services import record
+
+class Item(models.Model):
+    makerspace = models.ForeignKey("makerspaces.Makerspace", on_delete=models.PROTECT)
+
+@transaction.atomic
+def followed(ids, pk, space):
+    from apps.example.helpers import takes
+    takes(ids)
+    row = Item.objects.select_for_update().get(pk=pk)
+    record(None, "item.saved", makerspace=space)
+"""
+    autocommit = caller.replace("@transaction.atomic\ndef followed", "def after_autocommit").replace(
+        "    row = Item", "    with transaction.atomic():\n     row = Item").replace("    record(None", "     record(None")
+    probes = {name: caller.replace("followed", f"after_{name}").replace("takes", name)
+              for name in ("lock_named_but_does_not", "takes_sometimes", "may_leave_first")}
+    probes["autocommit"] = autocommit
+    sources = {"example/helpers.py": helper, "example/api.py": caller,
+               **{f"example/{name}.py": source for name, source in probes.items()}}
+    project = _AuditedProject({name: ast.parse(source) for name, source in sources.items()})
+    assert list(project.scan("example/api.py")) == []
+    for name in probes:
+        assert [finding for _, _, finding in project.scan(f"example/{name}.py")] == [
+            "Item lock needs a preceding makerspace lock",
+        ], name
+
+
+def test_guard_reads_a_serialize_flag_through_or_but_not_and():
+    def flag(source):
+        return _serialize_flag(ast.parse(source).body[0].value)
+
+    assert flag("lock_makerspaces(ids, serialize=attach)") == "attach"
+    assert flag("lock_makerspaces(ids, serialize=attach or bool(key))") == "attach"
+    assert flag("lock_makerspaces(ids, serialize=attach and bool(key))") is None
+    assert flag("lock_makerspaces(ids, serialize=bool(key))") is None
 
 
 def test_guard_checks_audited_helpers_and_refund_document_lock_strength():

@@ -120,6 +120,7 @@ class FormSerializer(serializers.Serializer):
     version = serializers.IntegerField()
     form_key = serializers.CharField()
     schema = FormEditorDocumentField(allow_null=True)
+    form_notice = serializers.CharField(allow_null=True, required=False)
 
 
 class FormValidationSerializer(serializers.Serializer):

@@ -1,4 +1,5 @@
 from django.utils import timezone
+from apps.events.answer_derivations.errors import stored_age_question_notice
 from .api_common import envelope
 from .models_roles import EventRoleAssignment
 from .models_shifts import EventShiftSignup, EventShiftAttendance, EventContributionHours
@@ -120,4 +121,5 @@ def admin_shift(row, actor):
 def admin_posting(row):
     return {**posting(row), **{key: getattr(row, key) for key in (
         "briefing", "skills", "visibility", "approval_required", "opens_at", "closes_at",
-        "requirements", "permission_preset", "form_schema")}}
+        "requirements", "permission_preset", "form_schema")},
+            "form_notice": stored_age_question_notice(row.form_schema)}

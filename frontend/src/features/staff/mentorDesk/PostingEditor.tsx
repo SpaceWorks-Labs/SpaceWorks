@@ -14,7 +14,7 @@ export interface PostingConfig extends Aggregate {
   title: string; role: 'mentor' | 'volunteer'; description: string; briefing: string; skills: string[]
   visibility: string; approval_required: boolean; opens_at: string; closes_at: string
   requirements: { training_ids?: number[]; briefing_ids?: number[]; host_waiver_required?: boolean }
-  permission_preset: string[]; form_schema: Record<string, unknown>
+  permission_preset: string[]; form_schema: Record<string, unknown>; form_notice?: string | null
 }
 export type RoleFormBuilder = (input: { schema: Record<string, unknown>; onChange: (schema: Record<string, unknown>) => void; disabled: boolean }) => ReactNode
 
@@ -45,6 +45,7 @@ export function PostingEditor({ scope, initial: latest, renderFormBuilder, onSav
   useUnsavedWork(typed !== loaded)
   const available = role === 'mentor' ? ['mentor_queue'] : ['check_in', 'publish_schedule']
   return <Card><h2 className="title-section">{initial ? t`Edit contributor posting` : t`Create contributor posting`}</h2>
+    {latest?.form_notice ? <p role="note" className="mt-2 text-sm text-warn">{latest.form_notice}</p> : null}
     <form className="mt-4 grid gap-4" onSubmit={event => {
       event.preventDefault(); setError(null)
       try {

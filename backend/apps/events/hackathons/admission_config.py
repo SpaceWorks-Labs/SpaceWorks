@@ -1,5 +1,6 @@
 """Versioned configuration and private immutable code-of-conduct revisions."""
 from django.utils.translation import gettext
+from apps.events.answer_derivations.errors import stored_age_question_notice
 from .admission_errors import check_version, fail
 from .admission_models import HackathonApplication, HackathonCocRevision
 from .admission_ports import ports
@@ -102,4 +103,5 @@ def project(config):
                   allowed_actions=["edit"], counts=occupancy(config.event, config))
     coc = HackathonCocRevision.objects.filter(event_id=config.event_id, revision=config.coc_revision).first()
     result["coc"] = {"revision": coc.revision, "body": coc.body} if coc else None
+    result["form_notice"] = stored_age_question_notice(config.application_form)
     return result

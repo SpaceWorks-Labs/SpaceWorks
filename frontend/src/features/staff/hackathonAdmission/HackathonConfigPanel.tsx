@@ -93,6 +93,7 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
       </fieldset>
       <MlhPresetPicker presets={mlhPresets} value={draft.optional_mlh_schema ?? {}} disabled={save.isPending}
         onSelect={schema => { setDraft(d => ({ ...d, optional_mlh_schema: schema ?? {}, ...(schema ? { application_form: schema } : {}) })); setDirty(true) }} />
+      {query.data?.form_notice ? <p role="note" className="text-sm text-warn">{query.data.form_notice}</p> : null}
       <FormEditor value={draft.application_form} onChange={value => set('application_form', value)} />
       <label className="grid gap-1 text-sm text-ink">{t`Code of conduct`}<textarea className="desk-input min-h-40" required maxLength={50000} value={body} onChange={e => { setBody(e.target.value); setDirty(true) }} /></label>
       <p className="text-sm text-muted">{t`Publishing new conduct text creates an immutable revision. Applicants must review and accept that revision themselves.`}</p>

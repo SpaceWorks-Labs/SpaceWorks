@@ -368711,6 +368711,10 @@
             "AdminPosting": {
                 "type": "object",
                 "properties": {
+                    "form_notice": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "id": {
                         "type": "integer"
                     },
@@ -393258,6 +393262,10 @@
             "Config": {
                 "type": "object",
                 "properties": {
+                    "form_notice": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "enabled": {
                         "type": "boolean"
                     },
@@ -414759,6 +414767,10 @@
             "Form": {
                 "type": "object",
                 "properties": {
+                    "form_notice": {
+                        "type": "string",
+                        "nullable": true
+                    },
                     "event_id": {
                         "type": "integer"
                     },

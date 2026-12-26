@@ -107,6 +107,7 @@ class AdminPostingSerializer(PostingSerializer):
     requirements = serializers.JSONField()
     permission_preset = serializers.ListField(child=serializers.CharField())
     form_schema = serializers.JSONField()
+    form_notice = serializers.CharField(allow_null=True, required=False)
 
 
 class ShiftSerializer(AggregateSerializer):

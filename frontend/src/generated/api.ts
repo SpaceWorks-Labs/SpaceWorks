@@ -3373,6 +3373,7 @@ export type AdminMembershipUser = {
 };
 
 export type AdminPosting = {
+  "form_notice"?: string | null;
   "id": number;
   "event_id": number;
   "version": number;
@@ -8922,6 +8923,7 @@ export type ConditionEnum = "available" | "damaged" | "lost" | "unknown";
 export type ConfidenceEnum = "estimated" | "rough" | "unavailable";
 
 export type Config = {
+  "form_notice"?: string | null;
   "enabled"?: boolean;
   "review_mode"?: ReviewModeEnum;
   "application_opens_at"?: string | null;
@@ -13745,6 +13747,7 @@ export type ForgotPasswordRequest = {
 };
 
 export type Form = {
+  "form_notice"?: string | null;
   "event_id": number;
   "version": number;
   "form_key": string;

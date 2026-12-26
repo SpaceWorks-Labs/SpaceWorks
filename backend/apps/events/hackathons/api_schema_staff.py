@@ -15,6 +15,7 @@ class ConfigSerializer(ConfigInput):
     allowed_actions = serializers.ListField(child=serializers.CharField())
     coc = CocSerializer(allow_null=True, required=False)
     counts = CapacitySerializer(required=False)
+    form_notice = serializers.CharField(allow_null=True, required=False)
 
 
 class ReviewApplicationSerializer(serializers.Serializer):

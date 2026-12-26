@@ -6,6 +6,7 @@ from copy import deepcopy
 from django.core.exceptions import ValidationError as SchemaError
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.events.answer_derivations.errors import stored_age_question_notice
 from apps.events import event_authority, services
 from apps.events.event_permissions import EDIT_DETAILS
 from apps.audit.services import record
@@ -62,7 +63,8 @@ def project_form(event, *, actor, key, selector=None):
     selector = selector_for(key, selector or {})
     target = resolve_form(event, actor=actor, key=key, selector=selector)
     schema = event.custom_form if key == "registration" else form_provider(key).read(event=event, actor=actor, target=target)
-    return {"event_id": event.pk, "version": event_version(event), "form_key": key, "schema": schema}
+    return {"event_id": event.pk, "version": event_version(event), "form_key": key, "schema": schema,
+            "form_notice": stored_age_question_notice(schema)}
 
 
 def _schema(raw):

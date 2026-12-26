@@ -5,7 +5,7 @@ from django.urls import reverse
 from apps.accounts import rbac
 from apps.audit.models import AuditLog
 from tests.events.checkin_helpers import client_for, make_member, make_space, make_staff
-from tests.events.test_registration_answer_edit_v2 import _body, world  # noqa: F401
+from tests.events.test_registration_answer_edit_v2 import _body, encryption_on, world  # noqa: F401
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_events, pytest.mark.area_audit]
 ACTION = "event.registration.private_answers_viewed"

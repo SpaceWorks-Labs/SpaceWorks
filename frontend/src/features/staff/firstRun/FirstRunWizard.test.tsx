@@ -110,7 +110,7 @@ it("marks a step the server already reports as done", () => {
 
 it("guards a double click on Save and continue and labels the save in flight (UX-B 1.0.0)", async () => {
   let release: (value: unknown) => void = () => {};
-  staffRequest.mockImplementation((_path: string, init?: RequestInit) => init?.method === "PATCH" ? new Promise(resolve => { release = resolve; }) : Promise.resolve({}));
+  staffRequest.mockImplementation((path: string, init?: RequestInit) => init?.method === "PATCH" ? new Promise(resolve => { release = resolve; }) : Promise.resolve(path.endsWith("/profile") ? profile : {}));
   mount();
   fireEvent.change(screen.getByLabelText("Space name"), { target: { value: "Forge Lab" } });
   const save = screen.getByRole("button", { name: "Save and continue" });

@@ -76,7 +76,7 @@ it("is linked from the page a restricted or suspended person sees", async () => 
 
 it("shows an erasure request staff recorded and lets the person withdraw it, without a form to ask for one (decision 2364)", async () => {
   space(["membership.erasure"]);
-  const path = "/member/makerspaces/7/account/erasure-requests";
+  const path = "/member/makerspaces/7/erasure-requests";
   let status = "requested";
   vi.mocked(memberRequest).mockImplementation(async (url, init) => {
     if (!String(url).startsWith(path)) return list([]);

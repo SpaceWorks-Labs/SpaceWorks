@@ -37,7 +37,7 @@ def _cancelled(row, payment, staff):
     return open_due_case(payment, reason_code="booking_cancelled", actor=staff, cancelled_at=timezone.now())
 
 
-def test_a_full_refund_that_fails_after_the_cancellation_comes_back_to_staff(sent):
+def test_a_full_refund_that_fails_after_the_cancellation_comes_back_to_staff(sent, django_capture_on_commit_callbacks):
     space, staff, row, payment, refund = sent("full-pending", "10.00")
     assert _cancelled(row, payment, staff) is None  # its money counted as gone
 
@@ -47,7 +47,8 @@ def test_a_full_refund_that_fails_after_the_cancellation_comes_back_to_staff(sen
     case = RefundCase.objects.get()
     assert (case.reason_code, case.status, case.due_amount) == ("provider_refund_failed", "approval_failed", Decimal("10"))
     assert case.refund_id == refund.pk and refundable_balance(payment) == Decimal("10")
-    approve_case(case, actor=staff)
+    with django_capture_on_commit_callbacks(execute=True):
+        approve_case(case, actor=staff)
     assert refundable_balance(payment) == 0
     assert Refund.objects.filter(payment=payment, status="succeeded").count() == 1
 

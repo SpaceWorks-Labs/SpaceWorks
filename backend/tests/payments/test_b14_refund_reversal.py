@@ -52,7 +52,8 @@ def test_late_failure_amends_the_refund_reopens_the_balance_and_tells_staff(monk
 
 
 @pytest.mark.parametrize("due, expected", [("0.00", "4.00"), ("3.00", "7.00")])
-def test_the_failed_amount_is_added_to_the_case_that_was_already_open(monkeypatch, due, expected):
+def test_the_failed_amount_is_added_to_the_case_that_was_already_open(monkeypatch, due, expected,
+                                                                          django_capture_on_commit_callbacks):
     space, staff = stripe_space(f"joined-{due[0]}", monkeypatch, [
         {"id": f"re_join{due[0]}", "status": "succeeded"}, {"id": f"re_again{due[0]}", "status": "succeeded"}])
     payment = paid_deposit(space, staff)
@@ -66,7 +67,8 @@ def test_the_failed_amount_is_added_to_the_case_that_was_already_open(monkeypatc
     assert case.due_amount == Decimal(expected) and case.status == RefundCase.Status.APPROVAL_FAILED
     logged = AuditLog.objects.get(action="payment.refund_case_updated", meta__case_id=case.pk)
     assert Decimal(logged.meta["due_amount"]) == Decimal(expected)
-    approve_case(case, actor=staff)
+    with django_capture_on_commit_callbacks(execute=True):  # the provider is asked after the commit
+        approve_case(case, actor=staff)
     assert Refund.objects.get(external_refund_id=f"re_again{due[0]}").amount == Decimal(expected)
 
 
@@ -82,3 +84,5 @@ def test_failure_delivered_first_needs_no_amendment(monkeypatch):
     assert refund.status == Refund.Status.FAILED
     assert Refund.objects.filter(payment=payment).count() == 1
     assert refundable_balance(payment) == Decimal("10.00")
+    case = RefundCase.objects.get(payment=payment)  # and staff decide about it again
+    assert (case.status, case.refund_id, case.due_amount) == ("approval_failed", refund.pk, Decimal("4.00"))

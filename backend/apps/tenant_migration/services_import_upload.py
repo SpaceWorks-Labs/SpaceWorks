@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.audit import services as audit
 
 from .import_chunk_parser import CHUNK_MAX_BYTES
+from .import_disk import require_room
 from .import_staging import MAX_ARCHIVE_BYTES
 from .models_import_job import TenantImportJob
 from .protocol_errors import (
@@ -39,6 +40,8 @@ def start_import_upload(*, actor, source_archive_digest, archive_bytes):
         return start(actor, source_archive_digest, archive_bytes)
     root = Path(settings.BACKUP_OPS_DIR, "tenant-imports")
     root.mkdir(parents=True, exist_ok=True, mode=0o700)
+    # The archive itself, and as much again to unpack it.
+    require_room(root, 2 * archive_bytes)
     path = root / f"{uuid4()}.tar.age"
     created = False
     try:
@@ -98,6 +101,7 @@ def _receive_local_chunk(actor, job_id, offset, chunk):
         raise UploadOffsetMismatchError(job.upload_received_bytes)
     if job.upload_total_bytes is None or offset + len(chunk) > job.upload_total_bytes:
         raise ValueError("The chunk exceeds the declared archive size.")
+    require_room(Path(job.archive_path).parent, 2 * job.upload_total_bytes - offset)
     # Only local bounded disk I/O under the lock; the parser already read the network.
     with open(job.archive_path, "r+b") as output:
         output.seek(offset)
@@ -131,20 +135,13 @@ def _dispatch_staging(job_id, actor_id):
 
 
 def complete_import_upload(*, actor, job_id):
+    """Answers at once: the import job puts a managed upload's parts together (decision 2402)."""
     _require_superadmin(actor)
-    locator = None
-    if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
-        from .cloud_import_upload import assemble
-        candidate = TenantImportJob.objects.get(pk=job_id)
-        if candidate.status == TenantImportJob.Status.UPLOADING:
-            if candidate.upload_received_bytes != candidate.upload_total_bytes:
-                raise UploadIncompleteError("The encrypted archive has not been fully uploaded.")
-            locator = assemble(candidate)
     with transaction.atomic():
-        return _complete_locked(actor, job_id, locator)
+        return _complete_locked(actor, job_id)
 
 
-def _complete_locked(actor, job_id, locator):
+def _complete_locked(actor, job_id):
     job = _locked_job(job_id)
     complete = (
         job.upload_total_bytes is not None
@@ -157,12 +154,8 @@ def _complete_locked(actor, job_id, locator):
     if not complete:
         raise UploadIncompleteError("The encrypted archive has not been fully uploaded.")
     job.status = TenantImportJob.Status.PENDING
-    if locator:
-        from apps.backup.managed.staging import select
-        select(locator)
-        job.archive_path = locator
     job.expires_at = timezone.now() + timedelta(seconds=settings.DATA_EXPORT_RETENTION_SECONDS)
-    job.save(update_fields=("status", "archive_path", "expires_at", "updated_at"))
+    job.save(update_fields=("status", "expires_at", "updated_at"))
     audit.record(
         actor, "tenant_migration.import_upload_received", target=job,
         meta={

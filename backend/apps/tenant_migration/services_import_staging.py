@@ -221,7 +221,7 @@ def stage_import_job(job_id, *, actor_id):
     from apps.operations.cloud_jobs.admission import admit_import
     if not admit_import(candidate):
         return TenantImportJob.objects.get(pk=job_id)
-    if candidate is not None and is_locator(candidate.archive_path):
+    if candidate is not None and (is_locator(candidate.archive_path) or candidate.archive_path.startswith("cloud-upload:")):
         from .cloud_import_staging import stage
         return stage(job_id, actor_id)
     claim = _claim_staging_lease(job_id)

@@ -4,6 +4,7 @@ from pathlib import Path
 import tempfile
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 
 from apps.accounts.models import User
 from apps.backup.digests import sha256_file
@@ -13,6 +14,16 @@ from .import_staging import decrypted_archive, seal_rows_sidecar
 from .models_import_job import TenantImportJob
 from .services_import_job import _require_superadmin
 from .target_encryption import require_target_encryption
+
+
+def _assemble(job):
+    """Put the uploaded parts together here, in the job, not in the request that completed the upload."""
+    from .cloud_import_upload import assemble
+    locator = assemble(job)
+    with transaction.atomic():
+        staging.select(locator)
+        TenantImportJob.objects.filter(pk=job.pk, status=TenantImportJob.Status.PENDING).update(archive_path=locator)
+    job.archive_path = locator
 
 
 def stage(job_id, actor_id):
@@ -27,6 +38,8 @@ def stage(job_id, actor_id):
     actor = User.objects.filter(pk=actor_id).first()
     try:
         _require_superadmin(actor)
+        if job.archive_path.startswith("cloud-upload:"):
+            _assemble(job)
         with staging.materialize(job.archive_path) as local:
             if sha256_file(local) != job.source_archive_digest:
                 raise ValidationError(gettext("The encrypted archive digest does not match."))

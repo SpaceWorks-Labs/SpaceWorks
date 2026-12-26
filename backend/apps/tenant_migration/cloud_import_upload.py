@@ -9,6 +9,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.backup.managed import staging
+from .import_disk import require_room
 from .models_import_job import TenantImportJob
 from .protocol_errors import ImportStateError, UploadOffsetMismatchError
 
@@ -63,6 +64,7 @@ def assemble(job):
     from django.conf import settings
     with tempfile.TemporaryDirectory(prefix="spaceworks-import-") as directory:
         path, offset = Path(directory, "archive.age"), 0
+        require_room(directory, job.upload_total_bytes, reserve=64 * 1024 * 1024)
         with path.open("xb") as output:
             while offset < job.upload_total_bytes:
                 locator = staging.latest(job.pk, f"chunk:{offset}")

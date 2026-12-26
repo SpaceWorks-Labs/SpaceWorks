@@ -113,7 +113,12 @@ def admit_import(job):
     if not free() or job is None:
         return True
     try:
-        assert_ciphertext(job.archive_path)
+        if str(job.archive_path).startswith("cloud-upload:"):
+            # Still in parts: the declared size is checked against every part as it arrives.
+            if not 0 < (job.upload_total_bytes or 0) <= MAX_LOGICAL_BYTES:
+                raise FreeJobTooLarge("This import exceeds the free profile's 2 MiB ciphertext limit; use an external full worker.")
+        else:
+            assert_ciphertext(job.archive_path)
     except FreeJobTooLarge as exc:
         from django.db import transaction
         from django.utils import timezone

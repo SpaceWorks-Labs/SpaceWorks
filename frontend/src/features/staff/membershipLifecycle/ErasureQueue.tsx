@@ -1,4 +1,4 @@
-import { formatDate } from "../../../lib/format";
+import { formatDate, formatDateTime } from "../../../lib/format";
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -26,6 +26,19 @@ function blockerLabel(code: string) {
   return labels[code] ?? t`Other open business`;
 }
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work.`);
+
+const isRecorded = (row: ErasureRow) => row.recorded_by !== null && row.recorded_by !== undefined;
+
+/** Decision 2364: staff recorded this request, so say when the person heard of it. A warning, never a block. */
+function RecordedNotice({ row }: { row: ErasureRow }) {
+  const recent = row.told_at ? Date.now() - new Date(row.told_at).getTime() < 24 * 60 * 60 * 1000 : true;
+  const told = row.told_at ? t`This person was told about the request on ${ph({ toldAt: formatDateTime(row.told_at) })}.`
+    : t`This person was not told about the request. Make sure that they asked for it.`;
+  return <div className={`grid gap-1 rounded-control border p-3 text-sm ${recent ? "border-warn" : "border-line"}`}>
+    <p className="text-ink">{told}</p>
+    {row.told_at && recent ? <p className="text-ink">{t`That is less than a day ago. Give them time to withdraw a request they did not make.`}</p> : null}
+  </div>;
+}
 
 /** X29: members asking this space to erase their membership data. Money and the audit log stay. */
 export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
@@ -59,7 +72,8 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
     {rows.isError ? <ErrorBlock error={rows.error} resource={t`erasure requests`} onRetry={() => { void rows.refetch(); }} /> : null}
     {rows.isSuccess && !count ? <EmptyState message={t`No erasure requests.`} /> : null}
     {rows.data?.results?.map((row) => <ListRow key={row.id} title={row.member_name || row.member_email} identity={{ kind: "icon", icon: "ShieldAlert", tone: "warn" }}
-      meta={<>{formatDate(row.created_at)}{row.member_note ? ` · “${row.member_note}”` : ""}</>}
+      meta={<>{formatDate(row.created_at)}{isRecorded(row) ? <> · {row.recorded_by ? t`Recorded by ${ph({ staffName: row.recorded_by })}` : t`Recorded by staff`}{row.member_note ? `: ${row.member_note}` : ""}</>
+        : row.member_note ? ` · “${row.member_note}”` : ""}</>}
       right={row.status === "requested" ? <div className="flex flex-wrap gap-2">
         <button className="desk-button" type="button" onClick={() => open(row, "reject")}>{t`Reject`}</button>
         <button className="desk-button-primary" type="button" onClick={() => open(row, "approve")}>{t`Approve`}</button>
@@ -79,6 +93,7 @@ export function ErasureQueue({ makerspaceId }: { makerspaceId: number }) {
           <ul className="list-disc ps-5 text-ink">{blockers.map((row) => <li key={row.code}>{t`${ph({ blocker: blockerLabel(row.code) })}: ${ph({ count: row.count })}`}</li>)}</ul>
           <p className="text-muted">{t`Finish these first, then approve the request.`}</p>
         </LiveStatus> : null}
+        {!rejecting && current && isRecorded(current) ? <RecordedNotice row={current} /> : null}
         {!rejecting ? <p className="text-sm text-ink">{t`The membership ends now. Their record, titles, profile and application answers here are erased. This cannot be undone.`}</p> : null}
         <Field label={rejecting ? t`Note for the member (required)` : t`Note for the member (optional)`}>
           <textarea className="desk-input min-h-20" maxLength={500} value={note} onChange={(event) => setNote(event.target.value)} />

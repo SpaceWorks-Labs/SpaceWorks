@@ -60,7 +60,8 @@ function Consents({ makerspaceId }: { makerspaceId: number }) {
   </div>;
 }
 
-function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
+/** `canAsk={false}`: only the requests there are, so a person can withdraw one that staff recorded (decision 2364). */
+export function ErasureRequest({ makerspaceId, canAsk = true }: { makerspaceId: number; canAsk?: boolean }) {
   const client = useQueryClient();
   const key = ["member", "account", makerspaceId, "erasure"];
   const rows = useQuery({ queryKey: key, queryFn: () => memberRequest<Erasure[]>(`${base(makerspaceId)}/erasure-requests`) });
@@ -77,14 +78,15 @@ function ErasureRequest({ makerspaceId }: { makerspaceId: number }) {
   // Until the existing requests are known, offering a new one could duplicate an open request.
   if (rows.isPending) return <LogoLoader label={t`Loading your erasure requests…`} size={48} className="min-h-16 py-3" />;
   if (rows.isError) return <ErrorBlock error={rows.error} onRetry={() => void rows.refetch()} />;
+  if (!canAsk && !rows.data?.length) return <p className="text-sm text-muted">{t`There is no erasure request for you here.`}</p>;
   return <div className="grid gap-3">
-    <p className="text-sm text-muted">{t`Ask this space to erase what it holds about your membership. If staff approve, your membership here ends and your record, titles, profile and answers are erased. Payment records and the audit log are kept. Your account stays.`}</p>
+    {!canAsk ? null : <p className="text-sm text-muted">{t`Ask this space to erase what it holds about your membership. If staff approve, your membership here ends and your record, titles, profile and answers are erased. Payment records and the audit log are kept. Your account stays.`}</p>}
     {rows.data?.map((row) => <p key={row.id} className="flex flex-wrap items-center gap-2 text-sm">
       <StatusPill tone={row.status === "approved" ? "success" : row.status === "rejected" ? "danger" : "warn"} label={erasureStatusLabel(row.status)} />
       {formatDate(row.created_at)}{row.decision_note ? ` · “${row.decision_note}”` : ""}
       {row.status === "requested" ? <button className="desk-button" type="button" disabled={busy} onClick={() => { ask.reset(); withdraw.mutate(row.id); }}>{t`Withdraw`}</button> : null}
     </p>)}
-    {!open ? <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
+    {canAsk && !open ? <form className="grid gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
       <Field label={t`Anything staff should know? (optional)`} error={fields.on("note")}><textarea className="desk-input min-h-20" maxLength={1000} value={note} disabled={busy} onChange={(event) => { setNote(event.target.value); ask.reset(); }} /></Field>
       <div><button className="desk-button" type="submit" disabled={busy}>{ask.isPending ? t`Sending…` : t`Ask to erase my data`}</button></div>
     </form> : null}

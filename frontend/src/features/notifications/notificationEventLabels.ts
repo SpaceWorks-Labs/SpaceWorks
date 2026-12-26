@@ -53,7 +53,7 @@ export function notificationEventLabel(key: string): string {
     awaiting_payment: t`Awaiting payment`, payment_due: t`Membership payment due`,
     renewal_due: t`Membership renewal due`, renewal_failed: t`Membership renewal failed`,
     lapsed: t`Membership lapsed`, grace_started: t`Membership grace period started`,
-    erasure_approved: t`Data erasure approved`, erasure_rejected: t`Data erasure declined`,
+    erasure_approved: t`Data erasure approved`, erasure_rejected: t`Data erasure declined`, erasure_recorded: t`Data erasure requested for you`,
     card_issued: t`Member card issued`, card_design_pending: t`Card design awaiting approval`,
     card_job_finished: t`Card job finished`, card_photo_requested: t`Card photo update requested`,
     programme_card_decided: t`Programme card decision available`, event_card_issued: t`Event card issued`,

@@ -7,11 +7,13 @@ import { bootstrapTenant } from "../../lib/api";
 import { isRetryable } from "../../lib/api/errors";
 import { sessionUnknownState, useSessionCheck } from "../auth/sessionCheck";
 import { MemberAccountExports } from "./MemberAccountExports";
+import { ErasureRequest } from "./MemberAccountLifecycle";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 import { hasClaimSession } from "./MemberClaimSession";
 
 /**
- * Decision 2362: a restricted, suspended or former member opens a copy of their data here, or asks for one. It needs
+ * Decision 2362: a restricted, suspended or former member opens a copy of their data here, or asks for one, and withdraws an
+ * erasure request (decision 2364). It needs
  * the signed-in account only, and shows nothing else of the space. The export-ready message links here.
  */
 export function OwnDataPage() {
@@ -32,6 +34,10 @@ export function OwnDataPage() {
   return <CenteredCardLayout title={title} width={480} primary={primary} state={state}
     body={space ? space.branding?.display_name || space.makerspace.name : null}
     content={!space ? null : hasClaimSession() ? <p>{t`Sign in with a full account to manage profile, sessions or exports.`}</p>
-      : <MemberAccountExports makerspaceId={space.makerspace.id} canRequest={Boolean(space.features?.includes("membership.self_export"))} />}
+      : <div className="grid gap-8">
+        <MemberAccountExports makerspaceId={space.makerspace.id} canRequest={Boolean(space.features?.includes("membership.self_export"))} />
+        {space.features?.includes("membership.erasure") ? <section aria-label={t`Erasure requests`} className="grid gap-3">
+          <h2 className="title-section">{t`Erasure requests`}</h2><ErasureRequest makerspaceId={space.makerspace.id} canAsk={false} /></section> : null}
+      </div>}
     footer={<SupportContact branding={space?.branding} />} />;
 }

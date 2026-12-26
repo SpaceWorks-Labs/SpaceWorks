@@ -73,3 +73,20 @@ it("is linked from the page a restricted or suspended person sees", async () => 
   render(<QueryClientProvider client={new QueryClient()}><MemoryRouter><RestrictedPayments makerspaceId={7} slug="lab" name="Lab" /></MemoryRouter></QueryClientProvider>);
   expect(await screen.findByRole("link", { name: "Your data" })).toHaveAttribute("href", "/m/lab/member/your-data");
 });
+
+it("shows an erasure request staff recorded and lets the person withdraw it, without a form to ask for one (decision 2364)", async () => {
+  space(["membership.erasure"]);
+  const path = "/member/makerspaces/7/account/erasure-requests";
+  let status = "requested";
+  vi.mocked(memberRequest).mockImplementation(async (url, init) => {
+    if (!String(url).startsWith(path)) return list([]);
+    if (init?.method === "POST") status = "withdrawn";
+    const row = { id: 3, status, created_at: "2026-12-20T10:00:00Z", decision_note: "" };
+    return init?.method === "POST" ? row : [row];
+  });
+  show();
+  fireEvent.click(await screen.findByRole("button", { name: "Withdraw" }));
+  await vi.waitFor(() => expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull());
+  expect(vi.mocked(memberRequest).mock.calls.filter(([, init]) => init?.method === "POST").map(([url]) => url)).toEqual([`${path}/3/withdraw`]);
+  expect(screen.queryByRole("button", { name: "Ask to erase my data" })).toBeNull();
+});

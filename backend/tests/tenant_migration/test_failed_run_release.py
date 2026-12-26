@@ -9,7 +9,9 @@ from django.utils import timezone
 
 from apps.accounts import pii_access
 from apps.audit.models import AuditLog
+from apps.data_export import storage
 from apps.data_export.models import DataExportJob
+from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import selfhost_move, services_export_job, source_gate
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE, _new_lock_connection
 from apps.tenant_migration.models import SourceMigrationGate, TenantDumpCapture
@@ -81,6 +83,35 @@ def test_a_finished_export_is_recorded_while_its_own_freeze_holds(monkeypatch):
     job.refresh_from_db()
     gate = SourceMigrationGate.objects.get(pk=space.pk)
     assert (job.status, gate.state, gate.owner_id) == (DataExportJob.Status.AVAILABLE, State.QUIESCED, job.pk)
+
+
+def test_a_wait_as_long_as_the_copy_deadline_still_finishes(monkeypatch, settings):
+    """Review G2-6: the run's deadline covers the wait in the freeze as well as the work after it."""
+    settings.TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS = settings.DATA_EXPORT_DEADLINE_SECONDS = 900
+    space, actor = make_space("long-wait"), make_actor()
+    job = _export(space, actor)
+    pii_access.open_grant(actor, space, "Exporting the space for its move")
+    real, waited = timezone.now, [timedelta()]
+    monkeypatch.setattr(timezone, "now", lambda: real() + waited[0])
+
+    def pass_time(seconds):
+        waited[0] += timedelta(seconds=seconds + 1)
+
+    def build(makerspace, output, *, actor, gate_owner_id, on_claim, **_kwargs):
+        with source_gate.quiesced_snapshot(
+                makerspace, actor, owner_id=gate_owner_id, on_claim=on_claim, sleep=pass_time):
+            with open(output, "wb") as handle:
+                handle.write(b"archive")
+        manifest = {"snapshot_at": timezone.now().isoformat(), "row_counts": {}, "total_rows": 0}
+        return output, manifest, "a" * 64
+
+    monkeypatch.setattr(services_export_job, "build_tenant_migration_archive", build)
+    monkeypatch.setattr(services_export_job.storage, "upload_archive",
+                        lambda key, *_a: storage.require_running(DataExportJob.objects.get(object_key=key)))
+    services_export_job.run_migration_export_job(job.pk)
+    job.refresh_from_db()
+    assert waited[0] >= timedelta(seconds=900)
+    assert job.status == DataExportJob.Status.AVAILABLE
 
 
 def test_a_stale_worker_never_ends_a_newer_freeze():
@@ -159,4 +190,16 @@ def test_a_new_move_attempt_ends_the_freeze_the_earlier_one_left(monkeypatch):
         holder.close()
     started = selfhost_move.start_export(actor, move, "age1x")
     assert started.export_attempt != earlier
+    assert SourceMigrationGate.objects.get(pk=space.pk).state == State.OPEN
+
+
+def test_a_space_paused_during_the_export_is_still_unfrozen(monkeypatch):
+    """Review G2-4: the failure write is refused there, the release is not."""
+    space, actor = make_space("paused-run"), make_actor()
+    job = _export(space, actor, status=DataExportJob.Status.RUNNING)
+    source_gate.claim(space, actor, owner_id=job.pk)
+    DataExportJob.objects.filter(pk=job.pk).update(
+        started_at=timezone.now() - timedelta(hours=1), deadline_at=timezone.now() - timedelta(minutes=5))
+    Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=Makerspace.LifecycleState.SUSPENDED)
+    assert release_interrupted_freezes() == 1
     assert SourceMigrationGate.objects.get(pk=space.pk).state == State.OPEN

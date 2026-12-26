@@ -19,6 +19,7 @@ from apps.audit import services as audit
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
 from apps.data_export.pii_window import ExportWindowClosed, download_refused, require_requester_window
+from apps.data_export.run_limits import run_seconds
 from apps.data_export.runner import ExportDeadlineExceeded, ExportIntegrityError, build_archive
 from apps.data_export.types import Fidelity
 from apps.makerspaces import limits
@@ -129,7 +130,7 @@ def _claim_job(job_id, *, queryset=None):
             return None
         job.status = DataExportJob.Status.RUNNING
         job.started_at = now
-        job.deadline_at = now + timedelta(seconds=settings.DATA_EXPORT_DEADLINE_SECONDS)
+        job.deadline_at = now + timedelta(seconds=run_seconds(job.fidelity))
         job.failure_code = ""
         job.failure_detail = ""
         job.save(

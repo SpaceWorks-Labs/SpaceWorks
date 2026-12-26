@@ -83,6 +83,29 @@ Host-orchestration paths and timing knobs; see `docs/self-hosting.md` and the re
 | `TENANT_MIGRATION_GATE_LEASE_SECONDS` | `2 * 60 * 60` |  |
 | `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | `LONGEST_UPLOAD_URL_SECONDS` | A shorter value is raised to the longest upload address lifetime (900). |
 
+### How the space-move times fit together (console export, standard settings)
+
+A console export freezes the space, waits until every upload address a browser already holds has ended, copies,
+uploads and records the file. Each limit must be longer than what has to happen inside it
+(`backend/tests/tenant_migration/test_move_time_limits_local.py` compares the standard values).
+
+| Step | Limit | Standard | Has to cover |
+| --- | --- | --- | --- |
+| Personal data access, opened by the superadmin | `accounts.models_pii_access.WINDOW` | 30 min | Pressing start. It is checked before the freeze. |
+| Longest upload address | `LONGEST_UPLOAD_URL_SECONDS` | 900 s | Nothing may still be written by an old address. |
+| Wait while frozen | `TENANT_MIGRATION_PRESIGN_DRAIN_SECONDS` | 900 s | The longest upload address. |
+| Copy (database snapshot and files) | `DATA_EXPORT_DEADLINE_SECONDS` | 900 s | The read of the space. |
+| Whole run: wait, copy, upload, record | job `deadline_at` = wait + deadline | 1800 s | All of the run. |
+| Pause on changes (gate lease), from the freeze | `TENANT_MIGRATION_GATE_LEASE_SECONDS` | 7200 s | The whole run, then download and the start of the switch-over. |
+| Celery | no task time limit for the move export; Redis visibility timeout | 21600 s | The whole run. |
+| Download link | `DATA_EXPORT_DOWNLOAD_TTL_SECONDS` | 300 s | Opening the link once. |
+| Download itself | web server `GUNICORN_TIMEOUT` | 60 s | Handing the file to the proxy. The proxy buffers up to 1 GB; a larger file or slow storage can be cut off. |
+| File kept | `DATA_EXPORT_RETENTION_SECONDS` | 7 days | Download. |
+| Switch-over | the open move page renews the lease | 7200 s | If the lease ran out, export again. |
+
+The freeze ends when a run fails, when its worker is found dead after the deadline, at the switch-over, or when a
+superadmin presses **Reopen** (also for a finished export that will not be used).
+
 ## Connected devices
 
 | Variable | Default | Notes |

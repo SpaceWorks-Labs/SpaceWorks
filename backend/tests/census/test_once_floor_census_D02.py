@@ -76,7 +76,7 @@ def test_machine_run_replays_one_log_and_refuses_another_summary():
 def test_room_run_replays_one_log_and_refuses_another_summary():
     w = world("d02-room")
     schedule = SubjectMaintenanceSchedule.objects.create(
-        makerspace=w.space, subject_type="room", room=w.room, description="Sweep", interval_days=14,
+        makerspace=w.space, subject_type="bookable_space", room=w.room, description="Sweep", interval_days=14,
         next_due=date(2099, 1, 1))
     url = reverse("admin-subject-maintenance-run", args=[schedule.pk])
     answers = keyed_triple(authenticated_client(w.manager), url, {"summary": "Swept"}, {"summary": "Mopped"})

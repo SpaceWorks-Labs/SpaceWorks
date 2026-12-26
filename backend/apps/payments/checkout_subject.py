@@ -23,6 +23,15 @@ class PaymentSubjectCancelled(APIException):
         })
 
 
+def rejected_text():
+    return gettext("Do not pay this now: the space rejected the registration. You can pay if the space accepts it later.")
+
+
+class PaymentRegistrationRejected(PaymentSubjectCancelled):
+    def __init__(self):
+        APIException.__init__(self, {"detail": rejected_text(), "code": self.default_code})
+
+
 class PaymentPlanClosed(PaymentSubjectCancelled):
     default_code = "membership_plan_closed_unpaid"
 
@@ -59,6 +68,32 @@ def cancelled_registrations(makerspace_id):
     )
 
 
+def rejected_registrations(makerspace_id):
+    """Their charge is kept, because accepting the person again asks for that same one; until then nobody pays it.
+
+    Not part of `cancelled_registrations`: the refund sweep cancels every charge found there.
+    """
+    from apps.events.models import EventRegistration
+
+    return EventRegistration.objects.filter(
+        event__makerspace_id=makerspace_id, status=EventRegistration.Status.REJECTED)
+
+
+def rejected_pending_payment_ids(payments):
+    spaces = defaultdict(list)
+    for payment in payments:
+        if payment.status == Payment.Status.PENDING and payment.subject_type == Payment.SubjectType.EVENT_REGISTRATION:
+            spaces[payment.makerspace_id].append(payment)
+    if app_is_tombstoned("events"):
+        return set()
+    result = set()
+    for makerspace_id, rows in spaces.items():
+        rejected = set(rejected_registrations(makerspace_id).filter(
+            pk__in={row.subject_id for row in rows}).values_list("pk", flat=True))
+        result.update(row.pk for row in rows if row.subject_id in rejected)
+    return result
+
+
 def cancelled_bookings(makerspace_id):
     from apps.bookings.models import Booking
 
@@ -89,7 +124,7 @@ def _for_ended_memberships(payments):
 def subject_is_cancelled(payment):
     cancelled = _cancelled_subjects(payment.makerspace_id, payment.subject_type)
     return bool(cancelled is not None and cancelled.filter(pk=payment.subject_id).exists()
-                or _for_ended_memberships([payment]))
+                or _for_ended_memberships([payment]) or rejected_pending_payment_ids([payment]))
 
 
 def cancelled_pending_payment_ids(payments):
@@ -97,7 +132,8 @@ def cancelled_pending_payment_ids(payments):
     for payment in payments:
         if payment.status == Payment.Status.PENDING:
             groups[(payment.makerspace_id, payment.subject_type)].append(payment)
-    result = _for_ended_memberships([row for rows in groups.values() for row in rows])
+    pending = [row for rows in groups.values() for row in rows]
+    result = _for_ended_memberships(pending) | rejected_pending_payment_ids(pending)
     for (makerspace_id, subject_type), rows in groups.items():
         cancelled = _cancelled_subjects(makerspace_id, subject_type)
         if cancelled is not None:
@@ -132,4 +168,6 @@ def require_payable_subject(payment):
         if payment.subject_type in (Payment.SubjectType.MAKERSPACE_MEMBERSHIP, Payment.SubjectType.MEMBERSHIP_TERM,
                                     Payment.SubjectType.MEMBERSHIP_TERM_START):
             raise PaymentMembershipOver()
+        if rejected_pending_payment_ids([payment]):
+            raise PaymentRegistrationRejected()
         raise PaymentSubjectCancelled()

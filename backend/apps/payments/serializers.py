@@ -40,6 +40,8 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
     checkout_url = serializers.SerializerMethodField()
     online_payment_available = serializers.SerializerMethodField()
     continue_in_app = serializers.SerializerMethodField()
+    # Why nobody can pay this open charge now; blank when it can be paid.
+    not_payable_reason = serializers.SerializerMethodField()
     settlement = serializers.SerializerMethodField()
     # The receipt for money sent back. `Refund.reason` was always meant to be shown on
     # the receipt, yet the payer had no way to see that a refund existed at all.
@@ -61,7 +63,7 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         fields = (
             "id", "subject_type", "subject_label", "status", "amount", "currency",
             "due_at", "due_date", "due_state",
-            "checkout_url", "online_payment_available", "continue_in_app", "settlement",
+            "checkout_url", "online_payment_available", "continue_in_app", "not_payable_reason", "settlement",
             "refunded_amount", "refunds", "refund_case", "refund_requestable", "created_at",
             "method_label", "offline_collection",
         )
@@ -165,7 +167,15 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
 
     def get_continue_in_app(self, payment) -> bool:
         return (payment.status == Payment.Status.PENDING
-                and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT)
+                and payment.online_rail == Payment.OnlineRail.NATIVE_PAYMENT_INTENT
+                and payment.pk not in self._rejected())
+
+    def _rejected(self):
+        return (self.context.get("payment_offline") or {}).get("rejected", ())
+
+    def get_not_payable_reason(self, payment) -> str:
+        from apps.payments.checkout_subject import rejected_text
+        return rejected_text() if payment.pk in self._rejected() else ""
 
     @extend_schema_field(MemberSettlementSerializer(allow_null=True))
     def get_settlement(self, payment):

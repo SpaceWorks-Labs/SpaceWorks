@@ -29249,6 +29249,14 @@ msgid ""
 "space."
 msgstr ""
 
+msgid ""
+"Do not pay this now: the space rejected the registration. You can pay if the "
+"space accepts it later."
+msgstr ""
+
+msgid "The registration was rejected, so this charge cannot be paid now."
+msgstr ""
+
 msgid "This charge cannot be paid because the membership it was for has ended."
 msgstr ""
 

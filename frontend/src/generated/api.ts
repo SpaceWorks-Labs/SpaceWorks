@@ -20494,6 +20494,7 @@ export type MemberPayment = {
   "checkout_url": string;
   "online_payment_available": boolean;
   "continue_in_app": boolean;
+  "not_payable_reason": string;
   "settlement": MemberSettlement | null;
   "refunded_amount": number;
   "refunds": Array<MemberRefund>;

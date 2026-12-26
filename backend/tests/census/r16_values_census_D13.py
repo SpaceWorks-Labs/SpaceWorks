@@ -83,7 +83,8 @@ def _pay_links(space, key):
 
 def _offline_claims(space, key):
     from apps.payments.payment_rows_l5 import member_offline_context
-    return space.pk in member_offline_context([SimpleNamespace(pk=0, makerspace_id=space.pk)])['enabled']
+    return space.pk in member_offline_context([SimpleNamespace(
+        pk=0, makerspace_id=space.pk, status='paid_online', subject_type='donation')])['enabled']
 
 
 def _donations(space, key):

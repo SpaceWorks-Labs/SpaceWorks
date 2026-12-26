@@ -445303,6 +445303,10 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "not_payable_reason": {
+                        "type": "string",
+                        "readOnly": true
+                    },
                     "settlement": {
                         "allOf": [
                             {
@@ -445364,6 +445368,7 @@
                     "due_date",
                     "due_state",
                     "id",
+                    "not_payable_reason",
                     "offline_collection",
                     "online_payment_available",
                     "refund_case",

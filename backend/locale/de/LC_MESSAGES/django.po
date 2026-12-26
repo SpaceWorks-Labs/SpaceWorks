@@ -32722,6 +32722,18 @@ msgstr ""
 "Die Zahlungsfrist ist abgelaufen. Bezahle nicht. Storniere diese Bewerbung "
 "oder frage den Space."
 
+msgid ""
+"Do not pay this now: the space rejected the registration. You can pay if the "
+"space accepts it later."
+msgstr ""
+"Bezahle das jetzt nicht: Der Space hat die Anmeldung abgelehnt. Du kannst "
+"bezahlen, falls der Space sie später annimmt."
+
+msgid "The registration was rejected, so this charge cannot be paid now."
+msgstr ""
+"Die Anmeldung wurde abgelehnt, daher kann diese Gebühr jetzt nicht bezahlt "
+"werden."
+
 msgid "This charge cannot be paid because the membership it was for has ended."
 msgstr ""
 "Diese Gebühr kann nicht bezahlt werden, weil die Mitgliedschaft, für die sie "

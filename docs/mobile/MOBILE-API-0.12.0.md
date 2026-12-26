@@ -119,7 +119,8 @@ Verified:
   `payment_rail_conflict` (a hosted checkout already exists), `payment_settlement_pending` (your offline payment awaits
   staff), or the platform rail-limit code; 429 throttled. No path raises a 500.
 - Own charges: `GET /member/makerspaces/{id}/payments` (`MemberPayment`: `status`, `due_state`,
-  `online_payment_available`, `offline_collection`, `settlement`). Poll it after the sheet closes: the status
+  `online_payment_available`, `offline_collection`, `settlement`, and `not_payable_reason`: show this text and no way to
+  pay when it is not blank). Poll it after the sheet closes: the status
   flips when the provider webhook lands (webhooks are server to server and not for the app). Offline claims:
   `POST .../payments/{id}/paid-claim`; refunds: `refund-request`, `refund-suggestion`, `refund-requests/{id}/withdraw`.
   Documents and receipts: `GET .../payment-documents` and `.../{document_id}/download-url` (short-lived URL).

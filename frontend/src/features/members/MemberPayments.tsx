@@ -15,13 +15,15 @@ import { requireUrl, safeExternalUrl } from "../../lib/urlSafety";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 // Additive API field until the coordinator regenerates the OpenAPI client.
-export type MemberPayment = Omit<GeneratedMemberPayment, "refunded_amount" | "refunds" | "subject_type" | "refund_case" | "refund_requestable" | "continue_in_app"> & {
+export type MemberPayment = Omit<GeneratedMemberPayment, "refunded_amount" | "refunds" | "subject_type" | "refund_case" | "refund_requestable" | "continue_in_app" | "not_payable_reason"> & {
   subject_type: GeneratedMemberPayment["subject_type"] | "membership_request" | "membership_term_start";
   // Optional so older fixtures and the archived read-only list need not carry them.
   refund_case?: GeneratedMemberPayment["refund_case"]; refund_requestable?: boolean;
   refunded_amount?: string | number; due_at?: string | null; due_date?: string | null; due_state?: string;
   // Lane L5: UPI QR and claim (with billing.offline_claims) and the provider's masked method label.
   offline_collection?: OfflineCollection; method_label?: string; continue_in_app?: boolean;
+  // Why this open charge cannot be paid now (the registration was rejected); the server writes the text.
+  not_payable_reason?: string;
   refunds: Array<GeneratedMemberPayment["refunds"][number] & {
     method?: string; reference?: string; refunded_at?: string | null;
   }>;
@@ -136,7 +138,7 @@ export function MemberPaymentRows({
             <PaymentDueBadge payment={payment} />
             {/* No rail behind this charge: the space takes it in person. Offering a
                 payment link here called an endpoint that could not succeed. */}
-            {payment.continue_in_app ? <span>{t`Finish paying in the app.`}</span>
+            {payment.not_payable_reason ? <span>{payment.not_payable_reason}</span> : payment.continue_in_app ? <span>{t`Finish paying in the app.`}</span>
               : payment.status !== "pending" ? null : claimOpen(payment) ? <span>{t`Being checked by the space`}</span>
                 : !payment.checkout_url && !payment.online_payment_available ? <span>{t`Pay at the space`}</span> : null}
             {payment.settlement ? (

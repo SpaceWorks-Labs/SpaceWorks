@@ -36,6 +36,15 @@ describe("MemberPaymentRows", () => {
     expect(screen.queryByRole("button", { name: "Pay online" })).not.toBeInTheDocument();
     expect(screen.queryByText("Pay at the space")).not.toBeInTheDocument();
   });
+  it("says why the charge of a rejected registration cannot be paid now", () => {
+    const reason = "Do not pay this now: the space rejected the registration.";
+    render(<MemberPaymentRows onCheckout={vi.fn()} payments={[{
+      ...base, status: "pending", online_payment_available: false, not_payable_reason: reason,
+    }]} />);
+    expect(screen.getByText(reason)).toBeVisible();
+    expect(screen.queryByText("Pay at the space")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Pay online" })).not.toBeInTheDocument();
+  });
   it("shows the payer the refunds recorded on their charge, never a failed attempt", () => {
     render(
       <MemberPaymentRows

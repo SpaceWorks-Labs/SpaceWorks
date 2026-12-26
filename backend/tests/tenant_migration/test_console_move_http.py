@@ -3,6 +3,7 @@
 Only the clock and the object storage are replaced. PostgreSQL and the ``age`` tools are needed.
 """
 import io
+import os
 import shutil
 import subprocess
 from datetime import timedelta
@@ -13,8 +14,10 @@ from django.urls import reverse
 from django.utils import timezone
 
 from apps.accounts import pii_access
+from apps.audit.models import AuditLog
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
+from apps.data_export.tasks import purge_expired_exports_task
 from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import source_gate
 from apps.tenant_migration.deployment_keys import public_deployment_identity
@@ -52,8 +55,8 @@ def bucket(monkeypatch):
 
 
 def _recipient(tmp_path):
-    if not shutil.which("age-keygen"):
-        pytest.skip("the export seals the archive with a real age key")
+    if not shutil.which("age-keygen"):  # the test image has it: there a missing one fails
+        (pytest.fail if os.path.exists("/.dockerenv") else pytest.skip)("age-keygen is not installed")
     identity = tmp_path / "target.key"
     subprocess.run(["age-keygen", "-o", str(identity)], check=True, capture_output=True)
     return subprocess.run(["age-keygen", "-y", str(identity)], check=True, capture_output=True,
@@ -78,7 +81,7 @@ def _request_and_approve(monkeypatch, tmp_path, lab, root):
     return DataExportJob.objects.get(pk=queued[0])
 
 
-def test_the_whole_console_move(monkeypatch, tmp_path, clock, bucket):
+def test_the_whole_console_move(monkeypatch, tmp_path, clock, bucket, settings):
     lab, root = space("console-move"), superadmin("console-move")
     job = _request_and_approve(monkeypatch, tmp_path, lab, root)
     run_migration_export_job_task(str(job.pk))  # freeze, wait, capture, upload, finalize
@@ -105,6 +108,11 @@ def test_the_whole_console_move(monkeypatch, tmp_path, clock, bucket):
     assert retired.status_code == 200, retired.json()
     assert SourceMigrationGate.objects.get(pk=lab.pk).state == State.MIGRATED_OUT
     assert Makerspace.objects.get(pk=lab.pk).archived_at is not None
+
+    clock(settings.DATA_EXPORT_RETENTION_SECONDS)  # the file holds the whole space's personal data (review G3-2)
+    purge_expired_exports_task.run()
+    assert job.object_key not in bucket and not DataExportJob.objects.filter(pk=job.pk).exists()
+    assert AuditLog.objects.filter(makerspace=lab, action="data_export.expired").count() == 1
 
 
 @pytest.mark.parametrize("fault", ["storage", "overlong"])

@@ -141,6 +141,9 @@ PRODUCTION_ALLOWLIST = {
     **{("data_export/services.py", step, verb, table): "The move's finished archive is handed out under its own freeze."
        for step in ("issue_download_token", "_claim_download")
        for verb, table in (("UPDATE", "data_export_dataexportjob"), ("INSERT", AUDIT_TABLE))},
+    **{("data_export/tasks.py", "_retire_export", verb, table): "An expired archive of a frozen or moved space is deleted."
+       for verb, table in (("UPDATE", "makerspaces_makerspace"), ("DELETE", "data_export_dataexportjob"),
+                           ("DELETE", "tenant_migration_tenantmigrationexportjob"), ("INSERT", AUDIT_TABLE))},
     ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notification"):
         "The space is told how its move export ended while it is still frozen for the move.",
     ("tenant_migration/selfhost_move.py", "decide", "UPDATE", "tenant_migration_selfhostmoverequest"):

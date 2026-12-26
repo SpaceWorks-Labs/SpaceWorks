@@ -203,6 +203,7 @@ def test_purge_skips_a_tenant_whose_write_gate_is_closed(monkeypatch):
     job = _job(s, owner, expires_in=timedelta(seconds=-5), suffix="gated")
     from apps.tenant_migration.models import SourceMigrationGate
     SourceMigrationGate.objects.create(makerspace=s, state=SourceMigrationGate.State.MIGRATED_OUT)
+    type(s).objects.filter(pk=s.pk).update(archived_at=timezone.now())  # as the switch-over leaves it
 
     @contextmanager
     def closed(makerspace_id, *, operation, counts):
@@ -210,10 +211,10 @@ def test_purge_skips_a_tenant_whose_write_gate_is_closed(monkeypatch):
         yield False
     monkeypatch.setattr("apps.data_export.tasks.fanout_tenant_write", closed)
     deleted = []
-    monkeypatch.setattr(storage, "delete_object", deleted.append)
-    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 1}
-    assert DataExportJob.objects.filter(pk=job.pk).exists()  # the row waits for the space to open
-    assert deleted == [job.object_key]  # the file, with the space's keys, does not (review G2-9)
+    monkeypatch.setattr(storage, "delete_object", lambda key: deleted.append(key) or True)
+    assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 0}
+    assert deleted == [job.object_key]  # the file carries the space's keys (reviews G2-9, G3-2)
+    assert not DataExportJob.objects.filter(pk=job.pk).exists()
 
 
 # ------------------------------------------------------------ subject_tasks.py

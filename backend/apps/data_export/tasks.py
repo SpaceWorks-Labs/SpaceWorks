@@ -18,6 +18,7 @@ from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.space_controls.write_policy import retention_makerspaces
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
+from apps.tenant_rls.context import tenant_context
 from .subject_tasks import run_subject_export_task, sweep_subject_exports_task  # noqa: F401
 
 
@@ -66,11 +67,13 @@ def purge_expired_exports_task(self):
             attempted += 1
             if attempted == 100 and not bounded.active():
                 break
-    # A frozen or moved space is skipped above, but its file carries the space's keys (review G2-9).
-    frozen = expired.filter(makerspace__source_migration_gate__isnull=False).exclude(
-        makerspace__source_migration_gate__state="open")
-    for job in frozen[:100]:
-        _delete_expired_archive(job)
+    # A frozen or moved space is skipped above and a moved one is archived, so both are taken here:
+    # its file carries the space's keys and personal data (reviews G2-9, G3-2).
+    frozen = jobs.filter(expires_at__lte=now, makerspace__source_migration_gate__isnull=False).exclude(
+        status=DataExportJob.Status.RUNNING,
+    ).exclude(makerspace__source_migration_gate__state="open").order_by("expires_at", "pk")
+    for job in bounded.page(frozen, "frozen-export-purge"):
+        counts["deleted"] += _purge_frozen_job(job)
     return counts
 
 
@@ -87,11 +90,13 @@ def recover_expired_job(jobs, job_id):
     )
 
 
-def _delete_expired_archive(job):
-    """Delete the stored file only; the row is retired once the space takes changes again."""
+def _purge_frozen_job(job):
+    """Every version of the file, then the row and its audit entry, as source housekeeping."""
     with storage.export_object_lock(job.object_key, blocking=False) as acquired:
-        if acquired:
-            storage.delete_object(job.object_key)
+        if not acquired or not storage.delete_object(job.object_key):
+            return False
+        with tenant_context(job.makerspace_id, label="expired_data_export_purge"):
+            return _retire_export(DataExportJob.objects.all(), job.pk, role="lock_only")
 
 
 def _purge_expired_job(job, now):
@@ -119,11 +124,11 @@ def _purge_expired_job(job, now):
 
 
 @transaction.atomic
-def _retire_export(jobs, job_id):
+def _retire_export(jobs, job_id, *, role="write"):
     seed = jobs.filter(pk=job_id).first()
     if seed is None:
         return False
-    space = lock_makerspace(seed.makerspace_id, role="write", no_key=True)
+    space = lock_makerspace(seed.makerspace_id, role=role, no_key=True)
     locked = jobs.select_for_update(of=("self",)).filter(pk=job_id, makerspace=space).first()
     if locked is None:
         return False

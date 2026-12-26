@@ -66,6 +66,7 @@ def test_event_print_limit_is_reached_by_desk_station_and_event_bulk_jobs():
     assert set(roots("events/badge_prints.py::check_print_start")) == {
         "events.id_cards_views::EventCardJobView.post",
         "events.views_badge_prints::EventBadgeDeskView.get",
+        "events.views_badge_prints::EventBadgeDeskView.post",
         "events.views_station_badges::EventStationBadgeView.get",
     }
 

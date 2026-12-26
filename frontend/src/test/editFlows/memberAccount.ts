@@ -6,6 +6,7 @@ export const registry: AreaRegistry = {
   area: "member-account",
   owner: "CONDITIONS-ALL",
   owns: [
+    "features/accountActivity/InvitedStaffReview.tsx",
     "features/members/accountDeletionApi.ts",
     "features/members/AccountDeletionReauthentication.tsx",
     "features/members/accountLink/AccountLinkFlow.tsx",

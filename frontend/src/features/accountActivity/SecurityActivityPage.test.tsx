@@ -46,9 +46,25 @@ it("lists who was invited while the account was not safe and removes a role only
   expect(screen.getByText("Only the platform administrator can remove a Space Manager.")).toBeVisible();
   expect(screen.getAllByRole("button", { name: "Remove staff role" })).toHaveLength(1);
   expect(revokeStaffRole).not.toHaveBeenCalled();
-  expect(revokeStaffRole).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Remove staff role" }));
   expect(revokeStaffRole).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole("button", { name: "Yes, remove Cara's staff role" }));
   await vi.waitFor(() => expect(revokeStaffRole).toHaveBeenCalledWith(2, 5, "Invited while my account was not safe"));
+});
+
+it("keeps the invited person listed, shows the server's refusal and lets the owner try again", async () => {
+  vi.mocked(revokeStaffRole).mockReset().mockRejectedValueOnce(new Error("Someone changed this role. Reload.")).mockResolvedValue({} as never);
+  const row = { can_remove: true, membership_id: 5, makerspace_id: 2, space: "North Lab", person: "Cara", role: "Inventory Manager",
+    invited_at: "2026-10-18T10:00:00Z", accepted_at: "2026-10-19T10:00:00Z", changed_at: null };
+  vi.mocked(memberRequest).mockReset().mockResolvedValue({ count: 0, results: [], invited_staff: [row] });
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<MemoryRouter><QueryClientProvider client={client}><SecurityActivityPage /></QueryClientProvider></MemoryRouter>);
+  fireEvent.click(await screen.findByRole("button", { name: "Remove staff role" }));
+  fireEvent.click(screen.getByRole("button", { name: "Yes, remove Cara's staff role" }));
+  expect(await screen.findByText("Someone changed this role. Reload.")).toBeVisible();
+  expect(screen.getByText("Cara · Inventory Manager · North Lab")).toBeVisible();
+  vi.mocked(memberRequest).mockResolvedValue({ count: 0, results: [], invited_staff: [] });
+  fireEvent.click(screen.getByRole("button", { name: "Yes, remove Cara's staff role" }));
+  await vi.waitFor(() => expect(screen.queryByText("Cara · Inventory Manager · North Lab")).not.toBeInTheDocument());
+  expect(revokeStaffRole).toHaveBeenCalledTimes(2);
 });

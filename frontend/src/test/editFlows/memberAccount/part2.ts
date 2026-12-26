@@ -139,6 +139,14 @@ export const flows: Readonly<Record<string, EditFlow>> = {
       destructive: { na: "Downloading a card produces a file without changing the card." },
     },
   },
+  "features/accountActivity/InvitedStaffReview.tsx": {
+    flow: "Remove a staff role that came from an invitation sent while the account was not safe.",
+    states: {
+      "second press, changed since, protected manager and lost standing": ["features/accountActivity/SecurityActivityPage.test.tsx > lists who was invited while the account was not safe and removes a role only after a second press"],
+      "server refusal and retry": ["features/accountActivity/SecurityActivityPage.test.tsx > keeps the invited person listed, shows the server's refusal and lets the owner try again"],
+      fields: { na: "The owner confirms a removal by name and has no form fields." },
+    },
+  },
   "features/members/PreparedCopyPage.tsx": {
     flow: "Download the one copy of personal data that the operator prepared.",
     states: {

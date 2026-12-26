@@ -4,6 +4,7 @@
 only credential. `PATCH /api/v1/admin/platform/social-auth-settings` writes the same row and
 had no such check, so the guard could be walked around from the console (cloud lane).
 """
+from tests.accounts.reauth_helpers import force_recent_authenticate
 from tests.account_split.sweep_helpers import (
     create_test_user as _create_test_user,
 )
@@ -23,11 +24,13 @@ URL = "/api/v1/admin/platform/social-auth-settings"
 
 def _root():
     client = APIClient()
-    client.force_authenticate(
+    # Saving platform secrets asks for a recently proven session (decision 2160).
+    force_recent_authenticate(
+        client,
         make_user(
             "social-lockout-root", is_superuser=True, is_staff=True,
             role=User.Role.SUPERADMIN, access_status=User.AccessStatus.ACTIVE,
-        )
+        ),
     )
     return client
 

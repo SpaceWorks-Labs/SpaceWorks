@@ -64,9 +64,9 @@ def finish_term_end(case, term_id, actor):
             return True
     except Exception:
         logger.exception("refund_case_term_end_failed", extra={"case_id": case.pk, "term_id": term_id})
-        from apps.tenant_migration.gate_runtime import fanout_tenant_write
-        with fanout_tenant_write(space_id, operation="refund_term_end_failure", counts={}) as allowed:
-            if allowed:
+        from apps.core.closing_receipt import closing_receipt
+        with closing_receipt(space_id) as receipt:
+            if receipt.space is not None:  # a space being copied keeps the queued row; the sweep tries again
                 record_case(actor, "payment.refund_case_term_end_failed", case, term_id=term_id)
                 record(actor, "payment.refund_case_term_end_deferred", makerspace=case.payment.makerspace,
                        target=case, meta={"term_id": term_id})

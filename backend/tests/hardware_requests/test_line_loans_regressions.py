@@ -417,8 +417,9 @@ def test_inventory_chain_reads_only_the_asset_links_needed_for_the_page(monkeypa
 
     row = make_hardware_request(HardwareRequest.Status.ISSUED)
     item = row.items.select_related("product").get()
-    item.issued_quantity = 4
-    item.save(update_fields=["issued_quantity"])
+    # All back: units still out are always shown, whatever the limit (B19-r2 F1).
+    item.issued_quantity = item.returned_quantity = 4
+    item.save(update_fields=["issued_quantity", "returned_quantity"])
     item.product.tracking_mode = TrackingMode.INDIVIDUAL
     item.product.save(update_fields=["tracking_mode"])
     links = []
@@ -428,6 +429,7 @@ def test_inventory_chain_reads_only_the_asset_links_needed_for_the_page(monkeypa
         )
         links.append(HardwareRequestItemAsset.objects.create(
             request_item=item, asset=asset, issued_at=row.created_at + timedelta(minutes=1 + index),
+            returned_at=row.created_at + timedelta(minutes=11 + index), outcome="returned",
         ))
     make_event = Mock(wraps=chain._asset_link_event)
     monkeypatch.setattr(chain, "_asset_link_event", make_event)

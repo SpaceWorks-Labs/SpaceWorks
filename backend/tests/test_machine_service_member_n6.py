@@ -87,7 +87,7 @@ def recursive_values(value):
         yield str(value)
 
 
-def test_member_submit_requires_authentication_membership_waiver_and_presence():
+def test_member_submit_requires_authentication_membership_and_waiver_but_no_check_in():
     space, target = Makerspace.objects.create(name="N6 gate", slug="n6-gate"), None
     target = machine(space)
     assert APIClient().post(submit_url(space), payload(target), format="json").status_code == 401
@@ -102,8 +102,11 @@ def test_member_submit_requires_authentication_membership_waiver_and_presence():
     waiver = api_client(user).post(submit_url(space), payload(target), format="json")
     assert waiver.status_code == 403 and waiver.data["code"] == "waiver_acceptance_required"
     accept_waiver(membership)
+    from apps.presence.models import PresenceSession
+    assert not PresenceSession.objects.filter(member=user).exists()
     absent = api_client(user).post(submit_url(space), payload(target), format="json")
-    assert absent.status_code == 403 and absent.data["code"] == "presence_required"
+    assert absent.status_code == 201, absent.data  # decision 2132: a job is asked for from home
+    assert MachineServiceRequest.objects.get().member == user
 
 
 def test_member_submit_snapshots_account_identity_and_honeypot_is_a_noop():

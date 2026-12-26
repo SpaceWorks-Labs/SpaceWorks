@@ -143,15 +143,16 @@ def test_collect_by_pickup_code_and_mark_ready():
 
 
 def _cashier(space, name):
-    return make_staff(space, username=f"{space.slug}-{name}", role_slug="cashier")
+    return make_staff(space, username=f"{space.slug}-{name}", role_slug="handover")
 
 
 def test_any_seller_cashes_up_the_open_drawer_without_seeing_what_it_should_hold():
     space = shop_space("pos-drawer-owner", "shop.cash_up")
-    MakerspaceRole.objects.create(makerspace=space, name="Cashier", slug="cashier", granted_actions=["sell_shop", "view_shop"])
-    MakerspaceRole.objects.create(makerspace=space, name="Looker", slug="looker", granted_actions=["view_shop"])
+    # Roles are a fixed catalogue; a space changes what one may do.
+    for slug, actions in (("handover", ["sell_shop", "view_shop"]), ("technician", ["view_shop"])):
+        assert MakerspaceRole.objects.filter(makerspace=space, slug=slug).update(granted_actions=actions) == 1
     opener, other = (_cashier(space, name) for name in ("one", "two"))
-    looker = make_staff(space, username=f"{space.slug}-looker", role_slug="looker")
+    looker = make_staff(space, username=f"{space.slug}-looker", role_slug="technician")
     listing = f"/api/v1/admin/makerspaces/{space.pk}/shop/cash-sessions/"
     session = client(opener).post(listing, {"opening_float": "0"}, format="json").json()
     url = f"/api/v1/admin/shop/cash-sessions/{session['id']}/close/"

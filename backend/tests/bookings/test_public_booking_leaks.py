@@ -1,3 +1,4 @@
+import re
 from datetime import timedelta
 
 import pytest
@@ -7,7 +8,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.bookings.models import BookableSpace, Booking
-from apps.bookings.serializers_public import PUBLIC_BOOKABLE_SPACE_FIELDS
+from apps.bookings.serializers_public import PUBLIC_BOOKABLE_SPACE_FIELDS, public_booking_row_id
 from apps.makerspaces.models import Makerspace
 from tests.member_submission import active_member_client
 
@@ -16,7 +17,7 @@ pytestmark = pytest.mark.django_db
 
 SPACE_FIELDS = set(PUBLIC_BOOKABLE_SPACE_FIELDS)
 AVAILABILITY_FIELDS = {'public_token', 'starts_at', 'ends_at', 'availability', 'timezone', 'opening_intervals', 'unavailable'}
-INTERVAL_FIELDS = {'starts_at', 'ends_at', 'booker_name', 'tentative'}
+INTERVAL_FIELDS = {'booking_id', 'starts_at', 'ends_at', 'booker_name', 'tentative'}
 FORBIDDEN_KEYS = {
     'id',
     'pk',
@@ -219,6 +220,7 @@ def test_recursive_leak_sweep_across_all_public_booking_payloads(monkeypatch):
     assert all(set(row) == SPACE_FIELDS for row in listed.data['results'])
     assert hidden_payload.data['availability'] is None
     assert unnamed_payload.data['availability'][0]['booker_name'] is None
+    opaque_ids = {public_booking_row_id(pk) for pk in Booking.objects.values_list('pk', flat=True)}
     assert named_payload.data['availability'][0]['booker_name'] == (
         'named-confirmed-name-private'
     )
@@ -230,6 +232,10 @@ def test_recursive_leak_sweep_across_all_public_booking_payloads(monkeypatch):
                 set(interval) == INTERVAL_FIELDS
                 for interval in response.data['availability']
             )
+            # decision 2093: an opaque hash, never the database id nor the token that manages the booking
+            for interval in response.data['availability']:
+                assert re.fullmatch(r'[0-9a-f]{24}', interval['booking_id'])
+                assert interval['booking_id'] in opaque_ids
     assert submitted.status_code == 201
     # A space created without an override now defaults to approval-required.
     assert set(submitted.data) == {'status', 'public_token', 'confirmation_available', 'amount_due', 'currency', 'pay_online'}

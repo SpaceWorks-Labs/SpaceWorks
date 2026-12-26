@@ -133,6 +133,8 @@ def install_support_data(world):
             with connection.cursor() as cursor:
                 cursor.execute('GRANT EXECUTE ON FUNCTION public.spaceworks_rls_fixed_scope(text) TO '
                                + connection.ops.quote_name(roles[role]))
+        # The space comes first in the lock order; the historical rows and the readers' switches follow in this transaction.
+        list(Makerspace.objects.select_for_update().filter(pk__in=(own.pk, other.pk)).order_by('pk'))
     world.update(own=own, other=other)
 
 

@@ -108,7 +108,8 @@ def test_terminal_reports_need_a_started_run_and_a_complete_body():
     assert (incomplete.status_code, incomplete.data) == (
         400, {"non_field_errors": ["A terminal report needs operation_id, actual_minutes and consumptions."]})
     unknown = report(row.pk, **_terminal(amount="5.00"))
-    assert (unknown.status_code, unknown.data) == (400, {"amount": ["Unknown field."]})
+    # The device contract (tests/devices/test_diagnostics_differential.py): an unknown field answers plain text, not a list.
+    assert (unknown.status_code, unknown.data) == (400, {"amount": "Unknown field."})
 
 
 def test_measured_material_goes_through_the_cost_seam(monkeypatch):

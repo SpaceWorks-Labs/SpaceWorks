@@ -35,12 +35,12 @@ def lab(settings, monkeypatch):
     return space, actor, timezone.now()
 
 
-def photo(lab, *, days=40, kind=EvidencePhoto.EvidenceType.ISSUE):
+def photo(lab, *, days=40, kind=EvidencePhoto.EvidenceType.ISSUE, **fields):
     space, actor, now = lab
     with patch("django.utils.timezone.now", return_value=now - timedelta(days=days)):
         return EvidencePhoto.objects.create(
             makerspace=space, uploaded_by=actor, evidence_type=kind,
-            object_key=f"evidence/{space.pk}/{uuid4().hex}.jpg", size_bytes=123,
+            object_key=f"evidence/{space.pk}/{uuid4().hex}.jpg", size_bytes=123, **fields,
         )
 
 
@@ -134,11 +134,12 @@ def test_audit_uses_policy_at_claim_even_if_policy_changes_again(lab, object_sto
     assert expiry(evidence).get().meta["cutoff"] == (now - timedelta(days=35)).isoformat()
 
 
-def test_retry_after_partial_delete_rechecks_policy_and_holds_attachment_fence(lab, object_store):
+def test_retry_after_partial_delete_rechecks_policy_and_holds_attachment_fence(lab, object_store, monkeypatch):
     space, actor, now = lab
-    evidence = photo(lab)
+    evidence = photo(lab, consumption_state=EvidencePhoto.ConsumptionState.UNCONSUMED)  # its file may still be the staged one
     before = metadata(evidence)
     present, failures, calls = object_store
+    monkeypatch.setattr(storage, "object_exists", lambda key: key in present)
     add_objects(lab, present, evidence)
     staged = storage.staging_key(evidence.object_key)
     failures.add(staged)
@@ -150,12 +151,19 @@ def test_retry_after_partial_delete_rechecks_policy_and_holds_attachment_fence(l
     calls.clear()
     failures.clear()
     assert retention._claim(evidence.pk, now=now) is None
-    assert retention.sweep_evidence_retention(now=now, batch_size=1)["photos_claimed"] == 0
     state = EvidenceObjectRetentionState.objects.get(evidence=evidence)
     assert state.status == "expiring" and state.claim_token is None and state.last_error
     with transaction.atomic():
         assert finalization.lock_evidence_for_attachment(evidence.pk) is False
     assert calls == []
+    # Decision 2284: the longer policy keeps the photo, so the next sweep ends the started expiry and deletes nothing.
+    assert retention.sweep_evidence_retention(now=now, batch_size=1)["photos_claimed"] == 0
+    assert not EvidenceObjectRetentionState.objects.filter(evidence=evidence).exists()
+    assert AuditLog.objects.filter(action="evidence.receipt_expiry_cancelled", target_id=str(evidence.pk)).count() == 1
+    with transaction.atomic():
+        assert finalization.lock_evidence_for_attachment(evidence.pk) is not False
+    assert not [call for call in calls if call[0] == "delete"]
+    assert present == {staged: 123}
     assert not expiry(evidence).exists()
     space.refresh_from_db()
     assert space.storage_bytes_used == 123

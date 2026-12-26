@@ -24,6 +24,14 @@ KEY = next(key for key, row in REPORT_REGISTRY.items() if row.schedulable and ro
            and not row.required_modules and not row.required_feature and not row.identity_bearing)
 
 
+def _slack_room(space):
+    from apps.integrations.models_destinations import NotificationDestination
+    from apps.makerspaces.secrets import encrypt_value
+    return NotificationDestination.objects.create(
+        makerspace=space, channel="slack", label="Room",
+        webhook_url=encrypt_value("https://hooks.slack.com/services/T000/B000/room"))
+
+
 def _chooser(monkeypatch, saved=None):
     monkeypatch.setattr(dispatch_channels, "channel_module_blocks", lambda space, channel: False)
     serializer = ReportScheduleSerializer()
@@ -135,9 +143,8 @@ def test_an_old_room_id_is_judged_against_the_locked_row(narrow, status, limits,
 def test_a_room_removed_during_the_request_is_not_put_back():
     """Race: the limited manager's request waits for the row while a full manager's change takes the room out."""
     from apps.core.lock_order import lock_makerspaces
-    from apps.integrations.models_destinations import NotificationDestination
     world, lead, boss, unlimit = three("report-room-race", modules=("reports", "slack"))
-    room = NotificationDestination.objects.create(makerspace=world.space, channel="slack", label="Room")
+    room = _slack_room(world.space)
     made = lead.post(f"/api/v1/admin/makerspaces/{world.space.pk}/report-schedules",
                      {"report_key": KEY, "cadence": "daily", "recipient_emails": ["a@example.org"]}, format="json")
     assert made.status_code == 201, made.json()
@@ -171,9 +178,8 @@ def test_a_room_removed_during_the_request_is_not_put_back():
 
 @pytest.mark.django_db(transaction=True)
 def test_the_routes_refuse_a_room_to_a_limited_manager_only():
-    from apps.integrations.models_destinations import NotificationDestination
     world, lead, boss, unlimit = three("report-rooms", modules=("reports", "slack"))
-    room = NotificationDestination.objects.create(makerspace=world.space, channel="slack", label="Room")
+    room = _slack_room(world.space)
     url = f"/api/v1/admin/makerspaces/{world.space.pk}/report-schedules"
     body = {"report_key": KEY, "cadence": "daily", "recipient_emails": ["a@example.org"]}
     with_room = {**body, "destination": room.pk}

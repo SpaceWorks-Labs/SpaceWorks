@@ -59,4 +59,8 @@ def test_legacy_wrapper_validates_before_claiming_or_pausing():
     claim = script.index('claim_result="$(control claim')
     assert admission < claim
     cleanup = script.split("cleanup() {", 1)[1].split("trap cleanup EXIT", 1)[0]
-    assert 'elif [[ "$claimed" == 1 ]]' in cleanup
+    # Before the database is replaced, a pause is recorded only for a restore this run claimed.
+    assert cleanup.count("control pause") == 1
+    before_destruction = cleanup.split("\n    else\n", 1)[1]
+    guarded = before_destruction.split('if [[ "$claimed" == 1 ]]; then', 1)[1].split("\n      fi", 1)[0]
+    assert guarded.strip().startswith('control pause "$RESTORE_ID"')

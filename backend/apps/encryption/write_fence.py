@@ -122,13 +122,15 @@ def reopen(operation_id, actor_id):
         global_fence = PiiGlobalWriteFence.objects.filter(operation_id=operation_id).first()
         if global_fence is not None:
             _execute_lock(cursor, "pg_advisory_xact_lock", GLOBAL_LOCK_NAMESPACE, 0)
-            lock_makerspaces(PiiMakerspaceWriteFence.objects.filter(operation_id=operation_id)
-                             .values_list("makerspace_id", flat=True), role="pii_write")
+            # Tenant fences before the space rows, the order `close_global` takes them in.
+            tenant_ids = list(PiiMakerspaceWriteFence.objects.filter(operation_id=operation_id)
+                              .order_by("makerspace_id").values_list("makerspace_id", flat=True))
+            for makerspace_id in tenant_ids:
+                _execute_lock(cursor, "pg_advisory_xact_lock", TENANT_LOCK_NAMESPACE, makerspace_id)
+            lock_makerspaces(tenant_ids, role="pii_write")
             global_fence = PiiGlobalWriteFence.objects.select_for_update().get(pk=1)
             rows = [global_fence]
             tenants = list(PiiMakerspaceWriteFence.objects.filter(operation_id=operation_id).select_for_update().order_by("makerspace_id"))
-            for fence in tenants:
-                _execute_lock(cursor, "pg_advisory_xact_lock", TENANT_LOCK_NAMESPACE, fence.makerspace_id)
             rows.extend(tenants)
         else:
             fence = PiiMakerspaceWriteFence.objects.filter(operation_id=operation_id).first()

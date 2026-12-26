@@ -14,7 +14,7 @@ cleanup_run_once_jobs() {
     }
     if [[ "$service" == migrate && "${1:-}" == report-migration-repairs ]]; then
       (set -o pipefail; "${COMPOSE[@]}" logs --no-color --no-log-prefix migrate 2>&1 \
-        | awk '/^SpaceWorks pre-1\.0 repair: /') || return 1
+        | awk 'match($0, /SpaceWorks pre-1\.0 repair: .*/) { print substr($0, RSTART) }') || return 1
     fi
   done
   "${COMPOSE[@]}" rm -f -s "${RUN_ONCE_SERVICES[@]}"

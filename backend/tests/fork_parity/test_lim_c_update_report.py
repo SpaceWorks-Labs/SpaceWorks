@@ -26,7 +26,9 @@ def test_reports_repairs_before_cleaning_completed_jobs(tmp_path):
           case "$*" in
             'ps -a -q migrate') printf 'migrate-container\n' ;;
             'logs --no-color --no-log-prefix migrate')
-              printf '%s\n' 'Unrelated container output' 'SpaceWorks pre-1.0 repair: restored schema' ;;
+              printf '%s\n' 'Unrelated container output' \
+                '  [3/9]  Applying events.0043...SpaceWorks pre-1.0 repair: cancelled a place' \
+                'SpaceWorks pre-1.0 repair: restored schema' ' OK' ;;
             'rm -f -s migrate') printf 'removed migrate\n' ;;
             *) return 8 ;;
           esac
@@ -34,5 +36,7 @@ def test_reports_repairs_before_cleaning_completed_jobs(tmp_path):
         cleanup_run_once_jobs report-migration-repairs
     ''', "bash", str(CLEANUP), str(tmp_path)], capture_output=True, text=True, timeout=10)
     assert result.returncode == 0, result.stderr
-    assert result.stdout.splitlines() == ["SpaceWorks pre-1.0 repair: restored schema", "removed migrate"]
+    # migrate prints "Applying <name>..." without a new line, so a migration's own line follows it.
+    assert result.stdout.splitlines() == ["SpaceWorks pre-1.0 repair: cancelled a place",
+                                          "SpaceWorks pre-1.0 repair: restored schema", "removed migrate"]
     assert result.stderr == ""

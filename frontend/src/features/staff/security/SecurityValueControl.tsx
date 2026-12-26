@@ -3,6 +3,7 @@ import { useState } from "react";
 import { X } from "lucide-react";
 import type { SecuritySetting } from "../../../lib/api/securitySettings";
 import { INT_RULES, asList, choiceLabel, rangeHint, strictnessProblem } from "./securityRules";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../../lib/typedNumber";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Props = { setting: SecuritySetting; id: string; disabled: boolean; onChange: (value: unknown) => void };
@@ -35,12 +36,12 @@ function IntControl({ setting, id, disabled, onChange }: Props) {
   const [draft, setDraft] = useState(String(setting.value ?? ""));
   const dirty = draft !== String(setting.value ?? "");
   useUnsavedWork(dirty);
-  const problem = dirty ? strictnessProblem(setting, draft.trim() === "" ? Number.NaN : Number(draft)) : null;
-  return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (!problem && dirty) onChange(Number(draft)); }}>
+  const problem = dirty ? strictnessProblem(setting, typedNumberOrNaN(draft)) : null;
+  return <form className="grid gap-2" onSubmit={event => { event.preventDefault(); if (!problem && dirty) onChange(typedNumberOrNaN(draft)); }}>
     <div className="flex flex-wrap items-center gap-2">
       <input id={id} className="desk-input w-28" type="number" inputMode="numeric" step={1} min={rule?.min} max={rule?.max}
-        value={draft} disabled={disabled} aria-invalid={Boolean(problem) || undefined} aria-describedby={rule ? `${id}-problem ${id}-range` : `${id}-problem`}
-        onChange={event => setDraft(event.target.value)} />
+        value={shownBoxText(draft)} disabled={disabled} aria-invalid={Boolean(problem) || undefined} aria-describedby={rule ? `${id}-problem ${id}-range` : `${id}-problem`}
+        onChange={event => setDraft(boxText(event.target))} />
       {rule ? <span id={`${id}-range`} className="text-sm text-muted">{rangeHint(rule)}</span> : null}
       <button type="submit" className="desk-button min-h-11" disabled={disabled || !dirty || Boolean(problem)}>{t`Save`}</button>
     </div>

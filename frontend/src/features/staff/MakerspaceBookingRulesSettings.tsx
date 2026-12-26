@@ -15,6 +15,7 @@ import { ChangedElsewhereNote } from "../../components/ui/ChangedElsewhereNote";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../lib/typedNumber";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
@@ -158,9 +159,9 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
               type="number"
               min={min}
               max={max}
-              value={draft[key]}
+              value={shownBoxText(draft[key])}
               disabled={updateRules.isPending}
-              onChange={(event) => setDraft((current) => ({ ...current, [key]: event.target.value }))}
+              onChange={(event) => { const text = boxText(event.target); setDraft((current) => ({ ...current, [key]: text })); }}
             />
             {/* P7-F5: the error is tied to its input, so a screen reader hears which field failed. */}
             {error ? <span id={errorId(key)} className="text-xs text-danger">{error}</span> : null}
@@ -198,7 +199,7 @@ function SpaceRuleRow({ makerspaceId, space }: { makerspaceId: number; space: Sp
 }
 
 function rulesOf(draft: RuleDraft) {
-  return { ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, Number(draft[key])])), approval_mode: draft.approval_mode };
+  return { ...Object.fromEntries(NUMBER_KEYS.map((key) => [key, typedNumberOrNaN(draft[key])])), approval_mode: draft.approval_mode };
 }
 
 function draftFromSpace(space: SpaceRules): RuleDraft {

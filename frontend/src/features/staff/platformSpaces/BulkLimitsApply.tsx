@@ -5,6 +5,7 @@ import { StructuredApiError } from "../../../lib/api/errors";
 import { actionErrorText } from "./ActionDialog";
 import { limitLabel } from "./limitCopy";
 import { fromInput, groupLimits, unifyLimits, validInput } from "./limitsModel";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 import { useBulkSpaceLimits, useSpaceLimits } from "./limitsApi";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
@@ -47,7 +48,7 @@ export function BulkLimitsApply({ spaces }: { spaces: Space[] }) {
     for (const change of chosen) {
       const row = rows.find(item => item.key === change.key);
       if (change.none) clear.push(change.key);
-      else set[change.key] = row ? fromInput(row, change.value) : Number(change.value);
+      else set[change.key] = row ? fromInput(row, change.value) : typedNumberOrNaN(change.value);
     }
     apply.mutate({ makerspace_ids: selected, set, clear }, { onSuccess: () => { setPicked([]); setChanges([BLANK]); } });
   };

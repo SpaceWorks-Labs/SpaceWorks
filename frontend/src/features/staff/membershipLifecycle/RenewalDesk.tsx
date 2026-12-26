@@ -1,4 +1,5 @@
 import { formatCalendarDate } from "../../../lib/format";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -22,12 +23,13 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
   const [selected, setSelected] = useState<number[]>([]);
   const [extending, setExtending] = useState<WorklistRow | null>(null);
   const [days, setDays] = useState("30");
+  const extra = parseIntegerDraft(days, 1);
   const [reason, setReason] = useState("");
   useUnsavedWork(Boolean(extending) && reason !== "");
   const refresh = () => client.invalidateQueries({ queryKey: lifecycleKeys.worklist(makerspaceId) });
   const remind = useMutation({ mutationFn: () => lifecycleApi.remind(makerspaceId, selected), onSuccess: () => { setSelected([]); void refresh(); } });
   const extend = useMutation({
-    mutationFn: (row: WorklistRow) => lifecycleApi.extend(row.id, { reason: reason.trim(), days: Number(days) }),
+    mutationFn: (row: WorklistRow) => lifecycleApi.extend(row.id, { reason: reason.trim(), days: extra.value ?? Number.NaN }),
     onSuccess: () => { setExtending(null); setReason(""); void refresh(); },
   });
   const approve = useMutation({ mutationFn: (row: WorklistRow) => approveRenewal(row.desk.term_id), onSuccess: () => void refresh() });
@@ -61,11 +63,11 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
     <Modal open={Boolean(extending)} onClose={() => { if (!extend.isPending) setExtending(null); }} title={extending?.name ? t`Extend ${ph({ extendingName: extending.name })}` : t`Extend membership`}
       footer={<div className="flex flex-wrap justify-end gap-2">
         <button className="desk-button" type="button" onClick={() => setExtending(null)} disabled={extend.isPending}>{t`Cancel`}</button>
-        <button className="desk-button-primary" type="button" disabled={extend.isPending || !reason.trim() || !/^[1-9]\d*$/.test(days)}
+        <button className="desk-button-primary" type="button" disabled={extend.isPending || !reason.trim() || extra.value === null}
           onClick={() => extending && extend.mutate(extending)}>{extend.isPending ? <><BoxArt size={16} mono />{t`Saving…`}</> : t`Extend`}</button>
       </div>}>
       <div className="grid gap-3">
-        <Field label={t`Extend by (days)`}><input className="desk-input" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></Field>
+        <Field label={t`Extend by (days)`} error={extra.error ?? undefined}><input className="desk-input" inputMode="numeric" value={days} onChange={(event) => setDays(event.target.value)} /></Field>
         <Field label={t`Why?`} hint={t`Kept in the membership history and the audit log.`}>
           <textarea className="desk-input min-h-20" maxLength={500} value={reason} onChange={(event) => setReason(event.target.value)} />
         </Field>

@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { typedNumberOrNaN } from "../../../lib/typedNumber";
 import type { CurrencyUsage, LimitArea, LimitLevel, LimitSource, SpaceLimits } from "./limitsApi";
 
 /**
@@ -78,7 +79,7 @@ export function groupLimits(rows: UnifiedLimit[], areas: LimitArea[] | undefined
 export const toInput = (row: Pick<UnifiedLimit, "unit">, value: number | undefined) =>
   value === undefined ? "" : value === -1 ? "-1" : row.unit === "bytes" ? String(Math.round(value / MB)) : String(value);
 export const fromInput = (row: Pick<UnifiedLimit, "unit">, text: string) => {
-  const value = Number(text.trim());
+  const value = typedNumberOrNaN(text);
   return value === -1 || row.unit !== "bytes" ? value : value * MB;
 };
 export const validInput = (text: string) => text.trim() === "" || /^(-1|\d+)$/.test(text.trim());

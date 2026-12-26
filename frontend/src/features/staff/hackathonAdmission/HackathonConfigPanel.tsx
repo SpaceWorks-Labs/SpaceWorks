@@ -14,7 +14,7 @@ import { useStagePlan } from '../submissionStages/api'
 import type { Config } from './types'
 import { isRetryable } from "../../../lib/api/errors";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
-import { NumberInput } from "../../../components/ui/NumberInput";
+import { hasBlankNumber, NumberInput, OptionalNumberInput } from "../../../components/ui/NumberInput";
 
 export type ProgrammeFormEditor = ComponentType<{ value: unknown; onChange: (value: unknown) => void }>
 const defaults: Partial<Config> = { enabled: false, review_mode: 'rolling', review_count: 2, rsvp_days: 4,
@@ -43,13 +43,17 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
       ...(body !== (coc?.body ?? '') ? { coc_body: body } : {}) }, true)
   }, onSuccess: async () => { await client.invalidateQueries({ queryKey: ['staff-event-admission', eventId] }); setDirty(false) } })
   useUnsavedChanges(dirty)
+  // line-web-04b r6: a blank ceiling or budget means "no own limit", so unreadable text must never be saved as blank.
+  const blankBox = hasBlankNumber(draft)
+  const ceilingBad = draft.offer_capacity != null && !(Number.isInteger(draft.offer_capacity) && draft.offer_capacity >= 0)
+  const budgetBad = draft.storage_budget_bytes != null && !(draft.storage_budget_bytes > 0)
   return <FormPageLayout header={{ title: t`Hackathon admission`, subtitle: t`Applications, review and teams stay inside this event.` }}
     state={query.isLoading ? { status: 'loading' } : query.error ? { status: 'error', error: query.error.message, onRetry: isRetryable(query.error) ? () => { void query.refetch() } : undefined } : { status: 'ready' }}
-    submit={{ label: t`Save admission settings`, disabled: !dirty, pending: save.isPending, onClick: () => save.mutate() }}
+    submit={{ label: t`Save admission settings`, disabled: !dirty || blankBox || ceilingBad || budgetBad, pending: save.isPending, onClick: () => save.mutate() }}
     // The draft carries the version it started from, so nothing is typed into it while a save moves that version on.
     form={<fieldset className="grid min-w-0 gap-6" disabled={save.isPending}>
       {save.error ? <ErrorText message={commandErrorText(save.error)} /> : null}
-      {dirty ? <LiveStatus className="rounded-xl border border-line p-3 text-sm text-ink">{t`You have unsaved changes.`}</LiveStatus> : null}
+      {dirty ? <LiveStatus className="rounded-xl border border-line p-3 text-sm text-ink">{blankBox ? t`Fill in every number box before saving.` : t`You have unsaved changes.`}</LiveStatus> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.enabled ?? false} onChange={e => set('enabled', e.target.checked)} />{t`Enable hackathon applications`}</label>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Review and RSVP`}</legend>
         <label className="grid gap-1 text-sm text-ink">{t`Review mode`}<select className="desk-input" value={draft.review_mode} onChange={e => set('review_mode', e.target.value as Config['review_mode'])}>
@@ -59,8 +63,8 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
         <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={draft.review_round_closed ?? false} onChange={e => set('review_round_closed', e.target.checked)} />{t`Close the review round and reveal completed scores to its reviewers`}</label>
         <p className="text-sm text-muted">{t`Identity fields are withheld. Free text can still identify its author.`}</p>
         <label className="grid gap-1 text-sm text-ink">{t`Days to RSVP after release`}<NumberInput className="desk-input" min={1} max={30} value={draft.rsvp_days ?? Number.NaN} onChange={next => set('rsvp_days', next)} /></label>
-        <label className="grid gap-1 text-sm text-ink">{t`Offer ceiling (blank uses event capacity)`}<input type="number" className="desk-input" min={0} value={draft.offer_capacity ?? ''}
-          onChange={e => set('offer_capacity', e.target.value === '' ? null : Number(e.target.value))} /></label>
+        <label className="grid gap-1 text-sm text-ink">{t`Offer ceiling (blank uses event capacity)`}<OptionalNumberInput min={0} step={1} value={draft.offer_capacity ?? null} aria-invalid={ceilingBad || undefined}
+          onChange={next => set('offer_capacity', next)} />{ceilingBad ? <span className="text-xs text-danger">{t`Enter a whole number.`}</span> : null}</label>
         <p className="text-sm text-muted">{t`Overbooking changes offers only. RSVP still respects the event's hard capacity and each ticket's capacity.`}</p>
         {query.data?.counts ? <p className="text-sm text-ink">{t`${ph({ offered: query.data.counts.offered })} offers · ${ph({ confirmed: query.data.counts.confirmed })} confirmed · `}{query.data.counts.hard_spots_left ?? t`Unlimited`} {t` hard places left`}</p> : null}
       </fieldset>
@@ -82,7 +86,9 @@ export function HackathonConfigPanel({ eventId, FormEditor, mlhPresets }: { even
         <label className="grid gap-1 text-sm text-ink">{t`Submission grace minutes`}<NumberInput className="desk-input" min={0} max={1440} value={draft.submission_grace_minutes ?? Number.NaN} onChange={next => set('submission_grace_minutes', next)} /></label></>}
       </fieldset>
       <fieldset className="grid gap-3"><legend className="title-section mb-3">{t`Project file limits`}</legend>
-        <label className="grid gap-1 text-sm text-ink">{t`Storage budget in MB (blank uses the deployment limit)`}<input type="number" min={0.1} step="any" className="desk-input" value={draft.storage_budget_bytes ? Math.round(draft.storage_budget_bytes / MEGABYTE * 100) / 100 : ''} onChange={e => set('storage_budget_bytes', e.target.value ? Math.max(1, Math.round(Number(e.target.value) * MEGABYTE)) : null)} /></label>
+        <label className="grid gap-1 text-sm text-ink">{t`Storage budget in MB (blank uses the deployment limit)`}<OptionalNumberInput min={0.1} step="any" aria-invalid={budgetBad || undefined}
+          value={draft.storage_budget_bytes == null ? null : Math.round(draft.storage_budget_bytes / MEGABYTE * 100) / 100} onChange={next => set('storage_budget_bytes', next === null ? null : Math.round(next * MEGABYTE))} />
+          {budgetBad ? <span className="text-xs text-danger">{t`Enter a number above 0, or empty the box.`}</span> : null}</label>
         <p className="text-sm text-muted">{t`The server enforces the deployment's ceiling and counts stored files plus active upload reservations.`}</p>
       </fieldset>
       <MlhPresetPicker presets={mlhPresets} value={draft.optional_mlh_schema ?? {}} disabled={save.isPending}

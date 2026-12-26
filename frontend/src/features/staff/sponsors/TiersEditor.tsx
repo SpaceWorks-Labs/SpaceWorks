@@ -2,7 +2,11 @@ import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
-import { Card, EmptyState, ErrorBlock } from "../../../components/ui";
+import { Card, EmptyState, ErrorBlock, Field } from "../../../components/ui";
+import { amountProblem } from "../../../lib/decimalAmount";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, readTypedAmount, shownBoxText } from "../../../lib/typedNumber";
+import { useSpaceCurrency } from "../../../lib/useSpaceCurrency";
 import { formatMoney } from "../../../lib/money";
 import { fundraisingError, sponsorApi, sponsorKeys, type Tier } from "./staffSponsorsApi";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
@@ -41,9 +45,16 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
   const [editing, setEditing] = useState<number | null>(null);
   const nameBox = useRef<HTMLInputElement>(null);
   const clear = () => { setEditing(null); setForm({ name: "", rank: "0", amount: "", description: "" }); };
+  // line-web-04b r6: both numbers are read by the shared reader. A tier's amount is optional; "1.000" is never guessed.
+  const saved = tiers.data?.find(tier => tier.id === editing);
+  const { currency: spaceCurrency } = useSpaceCurrency(makerspaceId, canRecord);
+  const currency = saved?.amount ? saved.currency : spaceCurrency;
+  const rank = parseIntegerDraft(form.rank, 0);
+  const amount = readTypedAmount(form.amount, currency, saved?.amount);
+  const amountBad = amount.state === "unreadable" || (amount.state === "number" && amount.value < 0);
   const create = useMutation({
     mutationFn: () => {
-      const body = { name: form.name, rank: Number(form.rank) || 0, amount: form.amount || null, description: form.description };
+      const body = { name: form.name, rank: rank.value ?? Number.NaN, amount: amount.state === "number" ? amount.exact : null, description: form.description };
       return editing ? sponsorApi.updateTier(makerspaceId, editing, body) : sponsorApi.createTier(makerspaceId, body);
     },
     onSuccess: () => { clear();
@@ -59,16 +70,16 @@ export function TiersEditor({ makerspaceId, canRecord }: { makerspaceId: number;
       canRecord={canRecord} onEdit={() => { create.reset(); setEditing(tier.id); setForm({ name: tier.name, rank: String(tier.rank), amount: tier.amount ?? "", description: tier.description });
         nameBox.current?.focus(); }} />)}
     {canRecord ? <form className="grid gap-3 sm:grid-cols-[2fr_1fr_1fr] sm:items-end" aria-label={editing ? t`Edit tier` : t`New tier`}
-      onSubmit={event => { event.preventDefault(); create.mutate(); }}>
+      onSubmit={event => { event.preventDefault(); if (rank.value !== null && !amountBad) create.mutate(); }}>
       <label className="grid gap-1 text-sm font-semibold text-ink">{editing ? t`Tier name` : t`New tier`}<input ref={nameBox} className="desk-input" required maxLength={80}
         value={form.name} onChange={event => setForm({ ...form, name: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Order`}<input className="desk-input" type="number" min="0" required
-        value={form.rank} onChange={event => setForm({ ...form, rank: event.target.value })} /></label>
-      <label className="grid gap-1 text-sm font-semibold text-ink">{t`Suggested amount`}<input className="desk-input" inputMode="decimal"
-        value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></label>
+      <Field label={t`Order`} error={rank.error ?? undefined}><input className="desk-input" type="number" min="0" required
+        value={shownBoxText(form.rank)} onChange={event => setForm({ ...form, rank: boxText(event.target) })} /></Field>
+      <Field label={t`Suggested amount`} error={amountBad ? amountProblem(currency) : undefined}><input className="desk-input" inputMode="decimal"
+        value={form.amount} onChange={event => setForm({ ...form, amount: event.target.value })} /></Field>
       <label className="grid gap-1 text-sm font-semibold text-ink sm:col-span-3">{t`Description (optional)`}<textarea className="desk-input" rows={2} maxLength={300}
         value={form.description} onChange={event => setForm({ ...form, description: event.target.value })} /></label>
-      <div className="flex flex-wrap gap-2 sm:col-span-3"><button type="submit" className="desk-button" disabled={create.isPending}>{editing ? t`Save tier` : create.isPending ? t`Adding…` : t`Add tier`}</button>
+      <div className="flex flex-wrap gap-2 sm:col-span-3"><button type="submit" className="desk-button" disabled={create.isPending || rank.value === null || amountBad}>{editing ? t`Save tier` : create.isPending ? t`Adding…` : t`Add tier`}</button>
         {editing ? <button type="button" className="desk-button" onClick={() => { clear(); create.reset(); }}>{t`Cancel`}</button> : null}</div>
     </form> : null}
     {create.error ? <p role="alert" className="text-sm text-danger">{fundraisingError(create.error)}</p> : null}

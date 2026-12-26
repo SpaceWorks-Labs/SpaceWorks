@@ -1,6 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useId } from "react";
 
+import { OptionalNumberInput } from "../../../components/ui/NumberInput";
 import { wireFieldErrors } from "../fieldErrorWiring";
 
 import type { EligibilityChoices, EligibilityRule } from "./eligibilityApi";
@@ -25,9 +26,15 @@ const PICKERS: Picker[] = [
   { audience: "certified_for", key: "certification_type_ids", list: "certifications", label: () => t`Certifications`, none: () => t`Choose at least one certification.` },
 ];
 
-/** Whether the rule still lacks a required pick (plans, units, a group, a certification). */
+const outside = (value: number | null | undefined, min: number, max: number) => value != null && !(Number.isInteger(value) && value >= min && value <= max);
+const ageProblem = (rule: EligibilityRule) => outside(rule.min_age, 1, 120) ? t`Enter a whole number from 1 to 120, or empty the box.` : undefined;
+const leadProblem = (rule: EligibilityRule) => outside(rule.member_priority_days, 0, 365) ? t`Enter a whole number from 0 to 365, or empty the box.` : undefined;
+
+/** Whether the rule holds a number that cannot be read or still lacks a required pick (plans, units, a group, a certification). */
 export function isIncomplete(rule: EligibilityRule | null): boolean {
   if (!rule) return false;
+  // line-web-04b r6: a blank age or lead time means "no such condition", so unreadable text is never saved as blank.
+  if (ageProblem(rule) || leadProblem(rule)) return true;
   return (rule.audience === "plans" && !rule.plan_ids?.length) || (rule.audience === "units" && !rule.unit_ids?.length)
     || (rule.audience === "certified_for" && !rule.certification_type_ids?.length)
     || (rule.audience === "smart_group" && !rule.smart_group_id);
@@ -44,7 +51,7 @@ export function ruleFieldNames(rule: EligibilityRule | null): string[] {
 export function RuleEditor({ rule, onChange, choices, builtIn, errorOn = () => undefined }: { rule: EligibilityRule | null;
   onChange: (rule: EligibilityRule | null) => void; choices?: EligibilityChoices; builtIn: string; errorOn?: (name: string) => string | undefined }) {
   const lists = choices ?? EMPTY;
-  const wire = wireFieldErrors(errorOn, useId());
+  const wire = wireFieldErrors(name => (rule && name === "min_age" ? ageProblem(rule) : rule && name === "member_priority_days" ? leadProblem(rule) : undefined) ?? errorOn(name), useId());
   const patch = (changes: Partial<EligibilityRule>) => onChange({ audience: "members", ...rule, ...changes });
   // A new audience drops only the old audience's own picks; every extra condition stays as it was set.
   const choose = (audience: string) => {
@@ -82,11 +89,11 @@ export function RuleEditor({ rule, onChange, choices, builtIn, errorOn = () => u
       <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" className="h-5 w-5 accent-accent" checked={Boolean(rule.guardian_consent)}
         onChange={event => patch({ guardian_consent: event.target.checked })} {...wire("guardian_consent").control} />{t`Minors need a guardian's consent`}{wire("guardian_consent").message}</label>
       <label className="grid gap-1 text-sm">{t`Minimum age`}
-        <input className="desk-input w-24" type="number" min={1} max={120} value={rule.min_age ?? ""}
-          onChange={event => patch({ min_age: event.target.value ? Number(event.target.value) : undefined })} {...wire("min_age").control} />{wire("min_age").message}</label>
+        <OptionalNumberInput className="desk-input w-24" min={1} max={120} step={1} value={rule.min_age ?? null}
+          onChange={next => patch({ min_age: next ?? undefined })} {...wire("min_age").control} />{wire("min_age").message}</label>
       <label className="grid gap-1 text-sm">{t`Non-members only this many days ahead`}
-        <input className="desk-input w-24" type="number" min={0} max={365} value={rule.member_priority_days ?? ""}
-          onChange={event => patch({ member_priority_days: event.target.value ? Number(event.target.value) : undefined })} {...wire("member_priority_days").control} />{wire("member_priority_days").message}</label>
+        <OptionalNumberInput className="desk-input w-24" min={0} max={365} step={1} value={rule.member_priority_days ?? null}
+          onChange={next => patch({ member_priority_days: next ?? undefined })} {...wire("member_priority_days").control} />{wire("member_priority_days").message}</label>
     </div> : null}
   </div>;
 }

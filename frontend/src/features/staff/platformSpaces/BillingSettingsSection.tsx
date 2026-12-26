@@ -11,6 +11,8 @@ import { useBillingSettings, useSaveBillingSettings, type BillingSettings } from
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable } from "../../../lib/api/errors";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../../lib/typedNumber";
 import { BillingNoticeTemplatesEditor } from "./BillingNoticeTemplates";
 
 const SECRETS = () => [
@@ -34,14 +36,16 @@ function BillingForm({ data, reload }: { data: BillingSettings; reload: () => Pr
   const [secrets, setSecrets] = useState<Record<string, string>>({});
   // Decision 2273: an emptied box is refused; 0 grace days must be typed (line-web-04b r3 F1).
   const blankGrace = grace.trim() === "";
-  const valid = !blankGrace && Number.isInteger(Number(grace)) && Number(grace) >= 0;
+  const days = parseIntegerDraft(grace, 0);
+  const valid = days.value !== null;
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || save.isPending) return;
+    if (days.value === null || save.isPending) return;
+    const graceDays = days.value;
     const typed = Object.fromEntries(Object.entries(secrets).filter(([, value]) => value.trim() !== ""));
     save.mutate(async () => ({
-      ...await groupedChanges({ auto_enforce_enabled: auto, grace_days: Number(grace) },
-        { auto_enforce_enabled: enforce.loaded.auto, grace_days: Number(enforce.loaded.grace) }, ENFORCE, async () => enforceOf(await reload())),
+      ...await groupedChanges({ auto_enforce_enabled: auto, grace_days: graceDays },
+        { auto_enforce_enabled: enforce.loaded.auto, grace_days: typedNumberOrNaN(enforce.loaded.grace) }, ENFORCE, async () => enforceOf(await reload())),
       ...changedOnly({ provider, razorpay_key_id: keyId.trim() }, { provider: loadedProvider, razorpay_key_id: loadedKeyId.trim() }), ...typed }),
       { onSuccess: () => { setSecrets(now => keepTyped(now, secrets, {})); enforce.saved(enforce.value); savedProvider(provider); savedKeyId(keyId); toast(t`Billing settings saved.`); } });
   };
@@ -50,8 +54,8 @@ function BillingForm({ data, reload }: { data: BillingSettings; reload: () => Pr
     <label className="flex min-h-11 items-center gap-3 text-sm text-ink">
       <input type="checkbox" checked={auto} onChange={event => enforce.set(current => ({ ...current, auto: event.target.checked }))} />{t`Make a space read-only when an invoice is overdue past its grace period (trials always end read-only)`}
     </label>
-    <Field label={t`Grace days after the due date`} className="max-w-xs" error={blankGrace ? t`Enter the grace days. Use 0 for none.` : undefined}>
-      <input className="desk-input" type="number" min={0} value={grace} onChange={event => enforce.set(current => ({ ...current, grace: event.target.value }))} />
+    <Field label={t`Grace days after the due date`} className="max-w-xs" error={blankGrace ? t`Enter the grace days. Use 0 for none.` : days.error ?? undefined}>
+      <input className="desk-input" type="number" min={0} value={shownBoxText(grace)} onChange={event => { const text = boxText(event.target); enforce.set(current => ({ ...current, grace: text })); }} />
     </Field>
     <Field label={t`Payment provider`} className="max-w-xs">
       <select className="desk-input" value={provider} onChange={event => setProvider(event.target.value as BillingSettings["provider"])}>

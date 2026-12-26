@@ -8,6 +8,8 @@ import { formatMoney, useInvoiceAction, type HostingInvoice } from "./plansApi";
 import { healthKey, listSpaceHealth } from "./spacesApi";
 import { currencyExponent, minorToDecimal } from "../../../lib/money";
 import { localDateIn } from "../../../lib/format";
+import { amountProblem } from "../../../lib/decimalAmount";
+import { boxText, readTypedAmount, shownBoxText } from "../../../lib/typedNumber";
 import { useDebouncedValue } from "../../../lib/useDebouncedValue";
 import { SearchField } from "../../../components/ui/SearchField";
 
@@ -30,15 +32,17 @@ export function CreateInvoiceDialog({ onClose }: { onClose: () => void }) {
   const total = spaces.data?.count ?? 0;
   const set = (key: keyof typeof form, value: string) => setForm(current => ({ ...current, [key]: value }));
   const currency = form.currency.toUpperCase();
-  const amount = Number(form.amount);
+  // line-web-04b r6: the shared reader refuses more decimals than the currency has; before, "1.005" was billed as 1.01.
+  const typed = readTypedAmount(form.amount, currency, null, "en-US");
+  const amount = typed.state === "number" ? typed.value : Number.NaN;
   const maximum = minorToDecimal(MAX_AMOUNT_MINOR, currency);
   const amountMinor = Math.round(amount * 10 ** currencyExponent(currency));
   const overMaximum = amount > Number(maximum) || amountMinor > MAX_AMOUNT_MINOR;
-  const validAmount = amountMinor > 0 && !overMaximum;
+  const validAmount = typed.state === "number" && amountMinor > 0 && !overMaximum;
   const canSubmit = Boolean(form.space) && validAmount && /^[A-Z]{3}$/.test(currency) && form.description.trim() !== "" && Boolean(form.due);
   const fieldError = actionFieldErrors(action.error, CREATE_FIELDS).on;
   const amountError = form.amount && !validAmount
-    ? overMaximum ? t`Enter an amount up to ${ph({ maxAmountMinor: formatMoney(MAX_AMOUNT_MINOR, currency) })}.` : t`Enter a positive invoice amount.`
+    ? typed.state === "unreadable" ? amountProblem(currency, "en-US") : overMaximum ? t`Enter an amount up to ${ph({ maxAmountMinor: formatMoney(MAX_AMOUNT_MINOR, currency) })}.` : t`Enter a positive invoice amount.`
     : fieldError("amount_minor");
   return <ActionDialog title={t`New invoice`} confirmLabel={t`Create invoice`} pending={action.isPending} error={action.error} canSubmit={canSubmit}
     fields={CREATE_FIELDS}
@@ -66,7 +70,7 @@ export function CreateInvoiceDialog({ onClose }: { onClose: () => void }) {
       </select>
     </Field>
     <div className="grid gap-4 sm:grid-cols-2">
-      <Field label={t`Amount`} error={amountError}><input className="desk-input" type="number" min={0} max={maximum} step="any" value={form.amount} onChange={event => set("amount", event.target.value)} /></Field>
+      <Field label={t`Amount`} error={amountError}><input className="desk-input" type="number" min={0} max={maximum} step="any" value={shownBoxText(form.amount)} onChange={event => set("amount", boxText(event.target))} /></Field>
       <Field label={t`Currency`} error={fieldError("currency")}><input className="desk-input" maxLength={3} value={form.currency} onChange={event => set("currency", event.target.value)} /></Field>
       <Field label={t`Due on`} error={fieldError("due_on")}><input className="desk-input" type="date" value={form.due} onChange={event => set("due", event.target.value)} /></Field>
       <Field label={t`Period start (optional)`} error={fieldError("period_start")}><input className="desk-input" type="date" value={form.start} onChange={event => set("start", event.target.value)} /></Field>

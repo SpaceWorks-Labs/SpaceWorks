@@ -37,7 +37,7 @@ describe("invite links (InviteLinksManager)", () => {
   });
   it("an expiry chosen in the form reaches the request, and the new link can be copied (screens-04 F26)", async () => {
     const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal("navigator", Object.assign(Object.create(navigator), { clipboard: { writeText } }));
+    vi.stubGlobal("navigator", Object.create(navigator, { clipboard: { value: { writeText } }, languages: { value: ["en-US"] } }));
     serve();
     wrap(<InviteLinksManager makerspaceId={9} slug="lab" />);
     fireEvent.change(await screen.findByLabelText("Stops working on (optional)"), { target: { value: "2027-01-15T18:00" } });

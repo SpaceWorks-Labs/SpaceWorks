@@ -7,6 +7,7 @@ import { PlatformConfigurationSection } from "./PlatformConfigurationSection";
 import { useStaffGet } from "./StaffPanels";
 import { toast } from "../../components/ui/toastStore";
 import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../lib/typedNumber";
 import { isRetryable } from "../../lib/api/errors";
 import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
@@ -41,8 +42,8 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
       staffRequest<PlatformPaymentSettings>("/admin/platform/payment-settings", {
         method: "PATCH",
         body: JSON.stringify({
-          ...changedOnly({ stripe_connect_client_id: clientId, application_fee_bps: Number(feeBps) },
-            { stripe_connect_client_id: loadedClientId, application_fee_bps: Number(loadedFeeBps) }),
+          ...changedOnly({ stripe_connect_client_id: clientId, application_fee_bps: typedNumberOrNaN(feeBps) },
+            { stripe_connect_client_id: loadedClientId, application_fee_bps: typedNumberOrNaN(loadedFeeBps) }),
           ...(publishableKey ? { stripe_publishable_key: publishableKey } : {}),
           ...(secretKey ? { stripe_secret_key: secretKey } : {}),
           ...(webhookSecret ? { stripe_webhook_secret: webhookSecret } : {}),
@@ -79,7 +80,7 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
   return <><PlatformConfigurationSection title={t`Platform Stripe Connect`} subtitle={t`Platform credentials authorize direct charges into each space’s connected account.`} embedded={embedded}
     state={{ status: settings.isLoading ? "loading" : settings.error ? "error" : "ready", error: isRetryable(settings.error) ? (t`Couldn't load Stripe Connect settings. Try again.`) : (settings.error instanceof Error ? settings.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(settings.error) ? () => { void settings.refetch(); } : undefined }}
     save={{ dirty, pending: save.isPending, disabled: busy || fee.error !== null, error: (save.error ?? clearCredential.error)?.message,
-      onSave: () => save.mutate(), onDiscard: () => { save.reset(); clearCredential.reset(); setPublishableKey(""); setSecretKey(""); setWebhookSecret(""); resetClientId(); resetFeeBps(); } }}
+      onSave: () => { if (!fee.error) save.mutate(); }, onDiscard: () => { save.reset(); clearCredential.reset(); setPublishableKey(""); setSecretKey(""); setWebhookSecret(""); resetClientId(); resetFeeBps(); } }}
     danger={credentials.map(item => ({ title: item.label, consequence: t`Removes the saved credential. Connected payment services may stop working.`,
       action: { label: item.label, disabled: !item.saved || busy, disabledReason: !item.saved ? t`No saved credential.` : undefined, onClick: () => setConfirm(item.key) } }))}>
     <StatusPill label={settings.data?.stripe_secret_key_set && settings.data.stripe_connect_client_id.trim() ? t`Connect credentials configured` : t`Not configured`} />
@@ -89,8 +90,8 @@ export function PlatformStripeConnectPanel({ embedded = false }: { embedded?: bo
           <SettingsRow label={t`Platform webhook secret`}><input aria-label={t`Platform webhook secret`} className="desk-input w-full" type="password" autoComplete="new-password" placeholder={settings.data?.stripe_webhook_secret_set ? t`Platform webhook secret set` : undefined} value={webhookSecret} onChange={(event) => setWebhookSecret(event.target.value)} /></SettingsRow>
           <SettingsRow label={t`Stripe Connect client ID`}><input aria-label={t`Stripe Connect client ID`} className="desk-input w-full" value={clientId} onChange={(event) => setClientId(event.target.value)} /></SettingsRow>
           <SettingsRow label={t`Application fee (basis points, 100 = 1%)`}><input aria-label={t`Application fee (basis points, 100 = 1%)`} className="desk-input w-full"
-            inputMode="numeric" min={0} max={10000} type="number" value={feeBps} aria-invalid={fee.error ? true : undefined} aria-describedby={fee.error ? "platform-fee-error" : undefined}
-            onChange={(event) => { setFeeBps(event.target.value); save.reset(); }} />
+            inputMode="numeric" min={0} max={10000} type="number" value={shownBoxText(feeBps)} aria-invalid={fee.error ? true : undefined} aria-describedby={fee.error ? "platform-fee-error" : undefined}
+            onChange={(event) => { setFeeBps(boxText(event.target)); save.reset(); }} />
             {fee.error ? <p id="platform-fee-error" role="alert" className="mt-1 text-sm text-danger">{fee.error}</p> : null}</SettingsRow>
     </div>
     <p className="text-sm text-muted">{t`Saved keys are never returned.`}</p>

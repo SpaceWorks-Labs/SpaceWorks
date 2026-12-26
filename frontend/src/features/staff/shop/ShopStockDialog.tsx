@@ -5,6 +5,8 @@ import { Field, Modal, SegmentedControl } from "../../../components/ui";
 import { staffShopError, type StockMove } from "./staffShopApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 export type StockTarget = { variantId: number; label: string; onHand: number };
@@ -22,8 +24,9 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
   const [value, setValue] = useState("");
   const [reason, setReason] = useState("");
   useUnsavedWork([value, reason].some(Boolean));
-  const number = Number(value);
-  const valid = value.trim() !== "" && Number.isInteger(number) && (kind === "count" ? number >= 0 : number > 0);
+  const read = parseIntegerDraft(value, kind === "count" ? 0 : 1);
+  const number = read.value ?? Number.NaN;
+  const valid = read.value !== null;
   // Damage and internal use are a signed delta. A count sends what was counted: the server takes the
   // difference from the record as it is when saved. A sale made before the count is therefore not undone,
   // but one made between counting and saving cannot be told apart, so the dialog says to save at once.
@@ -43,8 +46,8 @@ export function ShopStockDialog({ target, mode, pending, error, onClose, onSubmi
     }}>
       <p className="text-sm text-muted">{t`On hand now: `}<span className="font-semibold tabular-nums text-ink">{target.onHand}</span></p>
       {mode === "adjust" ? <SegmentedControl label={t`Why the count changes`} value={kind} options={ADJUST_KINDS} onChange={next => setKind(next as StockMove["kind"])} /> : null}
-      <Field label={label}><input className="desk-input min-h-11 w-32 tabular-nums" type="number" min={0} step={1} value={value}
-        onChange={event => setValue(event.target.value)} /></Field>
+      <Field label={label} error={value ? read.error ?? undefined : undefined}><input className="desk-input min-h-11 w-32 tabular-nums" type="number" min={0} step={1} value={shownBoxText(value)}
+        onChange={event => setValue(boxText(event.target))} /></Field>
       {kind === "count" ? <p className="text-sm text-muted">{t({ id: "shop.stock.saveAfterCounting",
         message: "Save straight after counting. Count again if something was sold in between." })}</p> : null}
       {kind === "count" && valid ? <LiveStatus className="text-sm">{quantity === 0 ? t`No change.` : t`${ph({ sign: quantity > 0 ? "+" : "" })}${quantity} against the record.`}</LiveStatus> : null}

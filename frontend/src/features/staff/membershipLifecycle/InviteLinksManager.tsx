@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ConfirmDialog, EmptyState, ErrorBlock, Field, ListRow, StatusPill } from "../../../components/ui";
 import { StructuredApiError } from "../../../lib/api";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 import { placeFieldErrors } from "../../../lib/api/errors";
 import { formatZonedDateTime, knownZone, typedInstant } from "../../../lib/format";
 import { listPlans, membershipPlanKeys } from "../membershipPlansApi";
@@ -29,6 +30,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   const [label, setLabel] = useState("");
   const [planId, setPlanId] = useState("");
   const [maxUses, setMaxUses] = useState("25");
+  const uses = parseIntegerDraft(maxUses, 1, 99999); // blank is refused, never "no limit" (line-web-04b r6)
   const [expiresAt, setExpiresAt] = useState("");
   // A link stops at a time of the space, typed and shown on its clock (decision 2306, space-clock-r3 F2).
   const spaceZone = knownZone(useContext(StaffListContext).makerspace?.timezone);
@@ -43,7 +45,7 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
   const refresh = () => client.invalidateQueries({ queryKey: lifecycleKeys.invites(makerspaceId) });
   const create = useMutation({
     mutationFn: () => lifecycleApi.createInvite(makerspaceId, { label: label.trim(), plan_id: planId ? Number(planId) : null,
-      max_uses: Number(maxUses), expires_at: typedInstant(expiresAt, spaceZone), ...(unitsOn && unitId !== null ? { unit_id: unitId } : {}),
+      max_uses: uses.value ?? Number.NaN, expires_at: typedInstant(expiresAt, spaceZone), ...(unitsOn && unitId !== null ? { unit_id: unitId } : {}),
       ...(groupingsOn && Object.keys(presets).length ? { grouping_values: presets } : {}) }),
     onSuccess: (link) => { setCreated(link); setLabel(""); setExpiresAt(""); setPresets({}); void refresh(); },
   });
@@ -74,11 +76,11 @@ export function InviteLinksManager({ makerspaceId, slug, unitsOn = false, groupi
         <option value="">{t`Space default`}</option>
         {(plans.data ?? []).filter((plan) => plan.is_active).map((plan) => <option key={plan.id} value={plan.id}>{plan.name}</option>)}</select></Field>
       {unitsOn ? <UnitPicker makerspaceId={makerspaceId} value={unitId} onChange={setUnitId} label={t`Unit`} noneLabel={t`Joiner chooses`} /> : null}
-      <Field label={t`Uses`} error={placed.on("max_uses")}><input className="desk-input" inputMode="numeric" value={maxUses} onChange={(event) => setMaxUses(event.target.value)} /></Field>
+      <Field label={t`Uses`} error={uses.error ?? placed.on("max_uses")}><input className="desk-input" inputMode="numeric" value={maxUses} onChange={(event) => setMaxUses(event.target.value)} /></Field>
       <Field label={spaceZone ? t`Stops working on (optional; space time, ${ph({ spaceZone })})` : t`Stops working on (optional)`} error={placed.on("expires_at")}><DateBox className="desk-input" type="datetime-local" value={expiresAt} onChange={(event) => setExpiresAt(event.target.value)} /></Field>
       {groupingsOn ? <InviteGroupingPresets makerspaceId={makerspaceId} value={presets} onChange={setPresets} /> : null}
       <div className="flex items-end"><button className="desk-button-primary" type="submit"
-        disabled={create.isPending || !/^[1-9]\d{0,4}$/.test(maxUses)}>{t`Create link`}</button></div>
+        disabled={create.isPending || uses.value === null}>{t`Create link`}</button></div>
     </form>
     {failure ? <p role="alert" className="mt-2 text-sm text-danger">{failure}</p> : null}
     {/* UX-PRO M3: revoking stops a link other people may already hold, so it asks first. */}

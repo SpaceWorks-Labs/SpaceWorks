@@ -41,16 +41,16 @@ describe("400 field errors on settings forms", () => {
   });
 
   it("EligibilitySettings puts a refused minimum age on its field; an unknown item stays in the alert", async () => {
-    serve({ min_age: ["Ensure this value is less than or equal to 120."], item_key: [UNKNOWN] }, () => ({ audiences: ["members"],
+    serve({ min_age: ["Ensure this value is less than or equal to 65."], item_key: [UNKNOWN] }, () => ({ audiences: ["members"],
       choices: { plans: [], units: [], smart_groups: [], organisations: [], certifications: [] },
       areas: [{ area: "shop", legacy_audience: "public", default: null, item_prefix: null, overrides: [] }] }));
     mount(<EligibilitySettings makerspaceId={7} />);
     const shop = await screen.findByRole("region", { name: "Shop" });
     fireEvent.change(within(shop).getByRole("combobox", { name: "Who can use this" }), { target: { value: "members" } });
     const age = within(shop).getByRole("spinbutton", { name: "Minimum age" });
-    fireEvent.change(age, { target: { value: "200" } });
+    fireEvent.change(age, { target: { value: "100" } });
     fireEvent.click(within(shop).getByRole("button", { name: "Save" }));
-    await expectPlaced(age, "Ensure this value is less than or equal to 120.", 200);
+    await expectPlaced(age, "Ensure this value is less than or equal to 65.", 100);
   });
 });
 

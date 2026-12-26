@@ -1,5 +1,6 @@
 import { ph, t } from "@lingui/core/macro";
 import { Plus, X } from "lucide-react";
+import { NumberInput } from "../../../components/ui/NumberInput";
 
 export type BundlePart = { variant_id: number; quantity: number };
 export type PartChoice = { id: number; label: string };
@@ -18,8 +19,8 @@ export function ShopBundleParts({ parts, choices, bundleMode, onBundleMode, onCh
         <label className="grid min-w-0 flex-1 basis-56 gap-1 text-sm font-semibold">{t`Part`}<select className="desk-input min-h-11 font-normal" value={part.variant_id || ""} onChange={event => set(index, { variant_id: Number(event.target.value) })}>
             <option value="">{t`Choose an item`}</option>
             {choices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</select></label>
-        <label className="grid gap-1 text-sm font-semibold">{t`Quantity`}<input className="desk-input min-h-11 w-24 font-normal" type="number" min={1}
-          value={part.quantity} onChange={event => set(index, { quantity: Math.max(1, Number(event.target.value) || 1) })} /></label>
+        <label className="grid gap-1 text-sm font-semibold">{t`Quantity`}<NumberInput className="desk-input min-h-11 w-24 font-normal" min={1} step={1}
+          value={part.quantity} onChange={quantity => set(index, { quantity })} /></label>
         <button type="button" className="desk-button-ghost min-h-11 min-w-11 px-0" aria-label={t`Remove part ${ph({ number: index + 1 })}`}
           onClick={() => onChange(parts.filter((_, at) => at !== index))}><X aria-hidden="true" size={18} /></button>
       </div>)}

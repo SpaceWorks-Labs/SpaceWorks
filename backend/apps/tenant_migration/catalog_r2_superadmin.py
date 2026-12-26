@@ -23,7 +23,7 @@ FIELD_NAMES = {
     "managed_hosting.HostingInvoice": frozenset(
         "id number makerspace makerspace_id_snapshot makerspace_name plan description amount_minor currency "
         "period_start period_end due_on status paid_at voided_at void_reason provider provider_session_id "
-        "created_by created_at billing_contact_ids".split()),
+        "created_by created_at billing_contact_ids unclosed_pages".split()),
     "managed_hosting.HostingInvoiceReceipt": frozenset(
         "id invoice method reference received_on amount_minor note recorded_by recorded_at".split()),
     "managed_hosting.PlatformHostingBillingSettings": frozenset(

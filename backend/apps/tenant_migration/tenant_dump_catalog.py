@@ -108,7 +108,7 @@ class TenantDumpCatalogError(AssertionError):
 # Report export tickets: both the ticket map and the previous image's compatibility slot are deployment-local.
 # Check-in intent: events 0106 EventCheckInEvent.intent_sha256 (classified, in the field snapshot); re-pinned.
 # Audit round 2: +consent_locale (and MemberCard.photo_consent_locale, makerspaces 0172), next_attempt_at, export_attempt, PlatformAnnouncementEmailClaim (old pin reproduced without them).
-CATALOG_SCHEMA_SHA256 = "b26119899141b288b875b0727758720e7c2a5617c246fdfc9514c0180d54a0d6"
+CATALOG_SCHEMA_SHA256 = "39ca7f905937acabb6869e9e05c5e90b765feebb4ae9b89eea81a0097c773d20"
 
 
 def catalog_models(apps_registry=apps):

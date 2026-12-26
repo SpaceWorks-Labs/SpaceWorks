@@ -62,24 +62,27 @@ def due_lapses(case, invoke, patch):
 
 
 def due_reminders(case, invoke, patch):
-    """Selection never reads the clock: any paid order with fewer than two reminders is a candidate, oldest first."""
+    """A paid order is a candidate from its due instant for three days, oldest payment first."""
     from apps.shop.models import ShopOrder
 
     space, other, off = spaces(case)
     switch_shop_off(off)
-    start, end = case.bounds
+    end = case.bounds[1]
     paid = ShopOrder.Status.PAID
-    newer = order(space, status=paid, paid_at=end).pk
-    older = order(space, status=paid, paid_at=start).pk
-    order(space, status=paid, paid_at=start, reminders_sent=2)  # both reminders already sent
-    order(space, status=ShopOrder.Status.HELD, paid_at=start)  # not paid
+    newer = order(space, status=paid, paid_at=end - 3 * DAY).pk
+    older = order(space, status=paid, paid_at=end - 7 * DAY).pk
+    order(space, status=paid, paid_at=end - 10 * DAY)  # both steps fell due too long ago
+    order(space, status=paid, paid_at=end - 7 * DAY, reminders_sent=2)  # both reminders already sent
+    order(space, status=ShopOrder.Status.HELD, paid_at=end - 3 * DAY)  # not paid
     order(space, status=paid)  # no payment instant
-    order(off, status=paid, paid_at=start)
-    foreign = order(other, status=paid, paid_at=start).pk
-    for at in (start - EDGE, end - EDGE, end + EDGE):
-        freeze(patch, at)
-        assert sorted(invoke(50)) == sorted([older, newer, foreign]), (at, case.name)
-    assert invoke(50)[-1] == newer  # ordered by payment instant (oldest first)
+    order(off, status=paid, paid_at=end - 3 * DAY)
+    foreign = order(other, status=paid, paid_at=end - 3 * DAY).pk
+    freeze(patch, end - EDGE)
+    assert invoke(50) == [], case.name
+    freeze(patch, end)
+    assert sorted(invoke(50)) == sorted([older, newer, foreign]), case.name
+    assert invoke(50)[0] == older  # ordered by payment instant
+    assert len(invoke(1)) == 1  # the pass is bounded by its limit
 
 
 def remind(case, invoke, patch):

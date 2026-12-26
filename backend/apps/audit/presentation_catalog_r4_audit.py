@@ -84,6 +84,7 @@ ENTRIES = (
     P("procurement.auto_tobuy_failed", gettext_noop("Automatic to-buy entry failed")),
     P("procurement.receipt_delete_failed", gettext_noop("Procurement receipt deletion failed")),
     P("procurement.restock_skipped", gettext_noop("Procurement restock skipped")),
+    P("shop.reminder_sent", gettext_noop("Shop pickup reminder sent"), ("step",)),
     P("shop.reorder_failed", gettext_noop("Shop reorder failed")),
     P("shop.sale_cost_failed", gettext_noop("Shop sale cost could not be recorded")),
     P("shop.sweep_failed", gettext_noop("Shop recovery sweep failed")),

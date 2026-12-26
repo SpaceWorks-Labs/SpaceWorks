@@ -96,8 +96,10 @@ def rehome(actor, organization_id, *, leaving=None):
         target = next((space for space in owned if is_in_use(space)), None)
         if target is None and leaving == holder:  # a purge deletes it otherwise: any owned space still here
             target = next((space for space in owned if not has_active_migrated_out_handoff(space.pk)), None)
-        # Both space roots, then the design. `lock_only`: the holder may be closed.
-        design = lock_domain_parent({holder, target.pk if target else holder}, rows, role="lock_only").first()
+        # Both space roots, then the design. `lock_only`: the holder may be closed. No personal data is written
+        # here, so no privacy fence: the caller already holds a space row, and a fence may not follow one.
+        design = lock_domain_parent({holder, target.pk if target else holder}, rows, role="lock_only",
+                                    pii_tenants=()).first()
         if design is None or target is None or target.pk == holder:
             return design
         source = design.makerspace
@@ -106,7 +108,8 @@ def rehome(actor, organization_id, *, leaving=None):
         # No file moves while a space is being exported or moved.
         for space_id in sorted({target.pk, source.pk} if writes_source else {target.pk}):
             assert_write_allowed(space_id)
-        lock_makerspaces((target.pk,), role="write" if is_in_use(target) else "lock_only", serialize=True)
+        lock_makerspaces((target.pk,), role="write" if is_in_use(target) else "lock_only", serialize=True,
+                         pii_tenants=())
         documents = [design.document, design.published_document,
                      *CardDesignRevision.objects.filter(design=design).values_list("document", flat=True)]
         used = set().union(*(asset_ids(document) for document in documents if document))

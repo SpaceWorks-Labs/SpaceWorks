@@ -114,7 +114,7 @@ _READABLE = {
     "makerspaces.MembershipRecord": "gstin state_code",
     "makerspaces.MembershipRequest": (
         "application_answers application_schema changes_note charge_currency held_from_state hold_note "
-        "invite_email"),
+        "invite_email vouch_code"),
     "makerspaces.MembershipTerm": "currency",
     "makerspaces.MinorProfile": "date_of_birth",
     "makerspaces.ModuleSettingsGrant": "module",

@@ -1,5 +1,6 @@
 """The same return sent twice is booked once, and the server decides it (screens-09-r2 F2, decision 2243)."""
 
+from contextlib import nullcontext
 from types import SimpleNamespace
 
 import pytest
@@ -45,7 +46,9 @@ def test_the_kiosk_passes_the_key_to_returns_and_handouts_and_never_names_an_unu
     monkeypatch.setattr(online, "dispatch_validated", lambda *, station, user, kind, payload: (seen.append(payload), ({}, {}))[1])
     monkeypatch.setattr(online.audit, "record", lambda *args, **kwargs: rows.append(kwargs["meta"]))
     monkeypatch.setattr(online, "channel_meta", lambda lease, kind, **refs: refs)
-    station = SimpleNamespace(makerspace=object())
+    monkeypatch.setattr(online, "closing_receipt", lambda pk: nullcontext(SimpleNamespace(space=space)))
+    space = SimpleNamespace(pk=3)
+    station = SimpleNamespace(makerspace=space)
     for kind in ("reviewed_return", "direct_return", "reviewed_issue", "direct_handout"):
         online.execute(station=station, lease=None, user=None, kind=kind, payload={"a": 1}, operation_key="k")
     assert [row.get("operation_key") for row in seen] == ["k", "k", None, "k"]
@@ -68,7 +71,8 @@ def test_two_of_five_sent_twice_with_a_new_photo_stays_two(monkeypatch):
     def send(quantity=2, key="key-1"):
         photo = make_return_evidence(space, staff)
         return workflow.return_items(staff, request, photo.pk, "ok", request.assigned_box.code,
-                                     [{"item_id": item.pk, "returned": quantity}], operation_key=key)
+                                     [{"item_id": item.pk, "returned": quantity, "damaged": 0, "missing": 0}],
+                                     operation_key=key)
 
     send()
     send()
@@ -159,7 +163,7 @@ def test_the_staff_route_books_a_repeated_return_once(monkeypatch):
     client.force_authenticate(staff)
 
     def send(quantity, key):
-        return client.post(f"/api/admin/requests/{request.pk}/return", {
+        return client.post(f"/api/v1/admin/requests/{request.pk}/return", {
             "evidence_id": make_return_evidence(space, staff).pk, "remark": "ok", "box_code": request.assigned_box.code,
             "resolutions": [{"item_id": item.pk, "returned": quantity}]}, format="json", HTTP_IDEMPOTENCY_KEY=key).status_code
 
@@ -177,7 +181,7 @@ def test_a_repeated_kiosk_handout_is_one_loan_and_names_the_photo_it_holds(monke
     loan = SimpleNamespace(pk=7, request_id=9, request=SimpleNamespace(issue_evidence_id=4))
     seen = {}
     monkeypatch.setattr(online.direct_loan_workflow, "issue_direct_loan", lambda *_, **kwargs: (seen.update(kwargs), loan)[1])
-    monkeypatch.setattr(online, "DirectLoanSerializer", lambda _: SimpleNamespace(data={}))
+    monkeypatch.setattr(online, "DirectLoanSerializer", lambda _, **__: SimpleNamespace(data={}))
     monkeypatch.setattr("apps.hardware_requests.direct_loan_views._borrower_for_makerspace", lambda *_: object())
     _, refs = online._direct_handout(object(), object(), {"borrower_id": 1, "evidence_id": 8, "operation_key": "k"})
     assert seen["idempotency_key"] == "k"

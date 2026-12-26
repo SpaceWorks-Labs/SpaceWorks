@@ -90,9 +90,19 @@ def export_running(invoke, case, patch):
 
 def download_validation(error, *, fidelity=None):
     def exercise(invoke, case, patch):
+        from apps.backup import retention
         end = case.bounds[1]
+        # c7ea070f8: a lapsed archive stays usable until a newer good one supersedes it.
+        superseded = [True]
+        patch.setattr(retention, "superseded_archives", lambda rows: NS(exists=lambda: superseded[0]))
+        kept = NS(status="available", fidelity=fidelity, expires_at=end, download_token_digest="digest",
+                  download_token_expires_at=end + timedelta(days=1), download_token_consumed_at=None, pk=1)
+        superseded[0] = False
+        for at in (end - EDGE, end, end + EDGE):
+            assert invoke(kept, "digest", at) is None, at
+        superseded[0] = True
         for archive, token in ((end, end + EDGE), (end + EDGE, end)):
-            row = NS(status="available", fidelity=fidelity, expires_at=archive, download_token_digest="digest",
+            row = NS(pk=1, status="available", fidelity=fidelity, expires_at=archive, download_token_digest="digest",
                      download_token_expires_at=token, download_token_consumed_at=None)
             assert invoke(row, "digest", end - EDGE) is None
             for candidate, digest, at in ((row, "digest", end), (row, "digest", end + EDGE),

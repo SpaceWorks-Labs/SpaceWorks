@@ -43,11 +43,11 @@ def occurred_at(invoke, case, patch):
         {"starts_at": (session + HOUR).isoformat(), "speakers": ["ada"]}, {"starts_at": session.isoformat(), "speakers": ["ada", "bob"]},
         {"starts_at": anchor.isoformat(), "speakers": ["bob"]}])
     for occurrence in (end, end + 7 * DAY):
-        speaker = NS(section_id=3, section=NS(page_id=7, slug="ada"), event=NS(starts_at=occurrence))
+        speaker = NS(section_id=3, section=NS(page_id=7, slug="ada"), event=NS(starts_at=occurrence, website_page=page, series_id=4))
         assert invoke(speaker) == session + (occurrence - anchor), (case.name, occurrence)  # earliest of her sessions, shifted by the elapsed move
-    other_page = NS(section_id=3, section=NS(page_id=8, slug="ada"), event=NS(starts_at=end))
+    other_page = NS(section_id=3, section=NS(page_id=8, slug="ada"), event=NS(starts_at=end, website_page=page, series_id=4))
     assert invoke(other_page) == end, case.name  # a section of another page never links
-    no_session = NS(section_id=3, section=NS(page_id=7, slug="zed"), event=NS(starts_at=end))
+    no_session = NS(section_id=3, section=NS(page_id=7, slug="zed"), event=NS(starts_at=end, website_page=page, series_id=4))
     assert invoke(no_session) == end, case.name
     no_section = NS(section_id=None, section=None, event=NS(starts_at=end))
     assert invoke(no_section) == end, case.name

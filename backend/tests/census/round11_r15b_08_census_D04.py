@@ -21,7 +21,7 @@ def _reports(operation):
         delivery = NS(object_key="census/key", expires_at=end, schedule=NS(report_key="census", is_active=True))
         patch.setattr(module, "load", lambda env: delivery)
         patch.setattr(module, "source_revision", lambda row: "r1")
-        patch.setattr(module, "recipients", lambda schedule, definition: [NS(pk=7)])
+        patch.setattr(module, "recipients", lambda schedule, definition, user_id=None: iter([NS(pk=7)]))
         patch.setattr(services, "_skip_reason", lambda schedule, definition: None)
         import django.utils.timezone as clock
         for at, expected in ((end - EDGE, True), (end, False), (end + EDGE, False)):
@@ -38,13 +38,15 @@ def _vouches(operation):
         from apps.makerspaces import membership_vouching as vouching
         from apps.makerspaces import notifications_p2_vouches as module
         end = case.bounds[1]
-        found = NS(pk=3, created_at=end, expires_at=end, makerspace=NS(), request=NS(user_id=9, state="requested"))
+        found = NS(pk=3, created_at=end, expires_at=end, makerspace=NS(), request=NS(user_id=9, state="requested", selected_plan=None))
         found_set = NS(filter=lambda **given: NS(exists=lambda: True))
         envelope = NS(event="vouched", audience="staff", recipient_id=9, revision="r1")
         patch.setattr(module, "load", lambda env: found)
         patch.setattr(module, "revision", lambda *parts: "r1")
         patch.setattr(settings, "settings_for", lambda space: NS())
         patch.setattr(settings, "vouching_on", lambda space, policy: True)
+        from apps.makerspaces import membership_plan_policy
+        patch.setattr(membership_plan_policy, "plan_policy", lambda space, plan, policy: policy)  # e8a20c06d
         patch.setattr(vouching, "valid_vouches", lambda request, policy: found_set)
         import django.utils.timezone as clock
         for at, expected in ((end - EDGE, True), (end, False), (end + EDGE, False)):

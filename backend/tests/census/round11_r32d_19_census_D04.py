@@ -4,6 +4,7 @@
 * ``notifications_p2_reminders.deliver``  the reminder is rendered in the space's LOCAL zone: ``now`` and the loan's due instant are converted to the zone (offset from a ``zoneinfo`` oracle, so the spring/fall
   change moves it by an hour) and the fan-out revision is derived from the stored due instant, not from the clock
 """
+from contextlib import nullcontext
 from datetime import datetime, timedelta, timezone as dt_timezone
 from types import SimpleNamespace as NS
 from zoneinfo import ZoneInfo
@@ -21,8 +22,11 @@ def work_package(case, patch):
     patch.setattr("apps.audit.services.record", lambda *a, **k: None)
     patch.setattr(module.audit, "record", lambda *a, **k: None)
     patch.setattr(module, "channel_meta", lambda lease, kind, **extra: {})
-    patch.setattr("apps.hardware_requests.direct_loan_views._borrower_for_makerspace", lambda space, pk: NS(display_name="Ada", username="ada"))
+    patch.setattr("apps.hardware_requests.direct_loan_views._borrower_for_makerspace", lambda space, pk, user: NS(display_name="Ada", username="ada"))
     patch.setattr(settings, "KIOSK_COMMAND_MAX_AGE_SECONDS", 60, raising=False)
+    # b2f1362ab: the package is recorded under the space's write lock.
+    patch.setattr(module, "lock_makerspaces", lambda ids, **kwargs: None)
+    patch.setattr(module, "transaction", NS(atomic=nullcontext))
     station = NS(makerspace=NS(pk=1))
     ends = case.bounds[1]
     for now, expected in ((ends - HOUR - EDGE, ends - EDGE), (ends - HOUR, ends), (ends - HOUR + EDGE, ends)):

@@ -24,10 +24,12 @@ def _setup(case, patch):
 
     def midnight(offset):
         return datetime.combine(case.date + offset * DAY, time(0), tzinfo=zone).astimezone(UTC)
-    payment = NS(due_at=case.bounds[0] + timedelta(hours=12))
+    payment = NS(due_at=case.bounds[0] + timedelta(hours=12), pk=5, status="pending", makerspace_id=1,
+                 subject_type="manual", subject_id=5)
     patch.setattr(module, "_eligible", lambda space: True)
     patch.setattr(module, "_payments", lambda space: NS(filter=lambda **given: NS(first=lambda: payment)))
     patch.setattr(module, "_days", lambda space: [-1, 0, 1])
+    patch.setattr("apps.payments.checkout_coordination.settlement_in_progress", lambda row: False)  # c3779fe7a
     due = midnight(0)
 
     def reminder(step):

@@ -99,7 +99,7 @@ def ticket_types(invoke, case, patch):
 
     def sold(**window):
         row = NS(**{"pk": 1, "makerspace_id": 3, "purpose": "participant", "sales_start_at": None, "sales_end_at": None,
-                    "audience": "public", "name": "Census ticket", "amount": 0, **window})
+                    "audience": "public", "name": "Census ticket", "amount": 0, "is_hidden": False, "tier_group": "", **window})
         obj = NS(makerspace_id=3, show_registration_count=False, public_ticket_rows=[row])
         return [item["id"] for item in invoke(own, obj)]
     for at, (opened, open_until) in zip((end - EDGE, end, end + EDGE), ((False, True), (True, False), (True, False)), strict=True):

@@ -71,7 +71,7 @@ def _reminder_world(patch, end, claim_row):
     patch.setattr(reminders, "reminder_offsets", lambda space, name: (3600,))
     patch.setattr("apps.makerspaces.platform.module_enabled", lambda space, name: True)
     patch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
-    patch.setattr("apps.notifications.inbox.eligible_owner", lambda space, owner: True)
+    patch.setattr(reminders, "eligible_owner", lambda space, owner: True)
     return reminders
 
 

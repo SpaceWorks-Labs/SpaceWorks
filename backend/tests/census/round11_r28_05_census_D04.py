@@ -102,7 +102,7 @@ def help_alert(scenario, patch):
     patch.setattr(chat_alerts, "feature_enabled", lambda space, feature: True)
     patch.setattr(chat_alerts, "routes", lambda event: [NS(destination=destination)])
     patch.setattr(chat_alerts, "_already_posted", lambda intent, destination: False)
-    patch.setattr(chat_alerts, "alert_text", lambda event, payload, count: "help")
+    patch.setattr(chat_alerts, "alert_text", lambda event, payload, count, drop_in=False: "help")  # 28cb7d955: room text for a drop-in
     patch.setattr(chat_alerts, "record", lambda *args, **kwargs: None)
     patch.setattr(dispatch_destination, "deliver_text_to_destination", lambda *a, **k: sent.append(k) or (True, ""))
     quiet = {}

@@ -128,6 +128,9 @@ def promote(case, patch):
         raise Reached
     patch.setattr(module, "boundary", lambda: _locked(NS(event=NS(pk=1, makerspace=None))))
     patch.setattr(module, "canonical_digest", lambda body: "digest")
+    from apps.events import event_authority
+    managers = []
+    patch.setattr(event_authority, "require", lambda actor, event, permission: managers.append(permission))  # 1515f81fa
     patch.setattr(module, "SubmissionStage", NS(objects=NS(select_for_update=lambda: NS(filter=lambda **kw: NS(first=lambda: stage)))))
     patch.setattr(module, "published_shortlist", lambda row: NS(entries=NS(all=lambda: []), source_round_id=1))
     patch.setattr(module, "stages_for", lambda event_id: [stage, following])
@@ -139,6 +142,7 @@ def promote(case, patch):
     following.opens_at = None
     freeze(patch, end + EDGE)
     assert _code(lambda: module.promote_next(actor=NS(pk=1), event_id=1, stage_id=1, values=values)) == "ok", case.name
+    assert managers == [None] * 4, "promoting publishes: every call checks the full event manager"
 
 
 def project_entry(case, patch):

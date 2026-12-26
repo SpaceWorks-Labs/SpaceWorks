@@ -94,7 +94,7 @@ def retention_states(case, invoke, patch, *, live_state):
 
 def listed_gate(case, invoke, patch):
     from apps.events.models import Event
-    event = NS(is_public=True, status=Event.Status.PUBLISHED, ends_at=case.bounds[1])
+    event = NS(is_public=True, status=Event.Status.PUBLISHED, ends_at=case.bounds[1], page_state=Event.PageState.LIVE)
     check(case, patch, lambda at: bool(invoke(event)), (True, True, False), clock=True)
 
 

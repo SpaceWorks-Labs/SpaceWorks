@@ -74,7 +74,7 @@ def member_actions(invoke, case, patch):
         programme = NS(request_phase="both", request_opens_at=None, request_closes_at=end, claim_due_at=None)
         event = NS(ends_at=end + 9 * ONE, status="published")
         assert ("submit_request" in invoke(event, programme, None, None, None, True)) is open_, (case.name, at, "closes")
-    award = NS(calculation_snapshot={}, state="accepted", reason_code="", request=None)
+    award = NS(calculation_snapshot={}, state="accepted", reason_code="", request=None, claim_due_at=None)
     for at, ended in ((end - EDGE, False), (end, True), (end + EDGE, True)):
         freeze(patch, at)
         programme = NS(request_phase="both", request_opens_at=None, request_closes_at=None, claim_due_at=end + 9 * ONE)

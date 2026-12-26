@@ -22,7 +22,7 @@ def start_month(case, patch):
     fn = financial_year.start_month
     assert fn(NS(financial_year_start_month=4)) == 4 and fn(NS(financial_year_start_month=12)) == 12
     for bad in (None, 0, 13, -1):
-        assert fn(NS(financial_year_start_month=bad)) == financial_year.DEFAULT_START_MONTH, (case.name, bad)
+        assert fn(NS(financial_year_start_month=bad)) == financial_year.DEFAULT_FINANCIAL_YEAR_START_MONTH, (case.name, bad)
 
 
 def has_schedule(case, patch):

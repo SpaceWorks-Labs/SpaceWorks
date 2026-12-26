@@ -5,12 +5,14 @@ feature switch, a window helper). Each witness replaces ONLY that collaborator w
 comparison. C - persisted worlds: a stored row carries the decisive instant and the real queryset decides.
 Same boundary contract as shard 02: ``end`` (next local midnight in New York) minus/at/plus one microsecond.
 """
+from contextlib import nullcontext
 from datetime import datetime, time, timedelta
 from importlib import import_module
 from types import SimpleNamespace as NS
 from uuid import uuid4
 
 from django.conf import settings
+from django.utils import formats
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.adapters.d04_world import seed_world
@@ -94,19 +96,25 @@ def guest_cap(case, invoke, patch):
 
 def loan_reminder(case, invoke, patch):
     end = case.bounds[1]
-    swap(patch, "apps.hardware_requests.loan_reminders", _current=lambda space, row: NS(pk=5, return_due_at=end))
+    items = NS(select_related=lambda *names: NS(order_by=lambda *fields: [NS(product=NS(name="Drill"))]))  # b85a1aea4: the line names the items
+    swap(patch, "apps.hardware_requests.loan_reminders", _current=lambda space, row: NS(pk=5, return_due_at=end, requester="borrower", items=items))
     space, row = case.space(), NS(kind="reminder")
-    local = f"{end.astimezone(NY):%Y-%m-%d %H:%M %Z (%z)}"
+    spoken = []
+    patch.setattr("config.locale_resolution.override_for", lambda **given: spoken.append(given["user"]) or nullcontext())  # decision 2131
+    local = f"{formats.date_format(end.astimezone(NY), 'DATETIME_FORMAT')} {end.astimezone(NY):%Z}"
     for at, level in zip(edges(case), ("info", "info", "warning"), strict=True):
         message = invoke(space, row, at, NY)
         assert message.level == level and local in message.body, at  # overdue only strictly after the due instant
+    assert spoken == ["borrower"] * 3  # the reminder is worded in the borrower's language
 
 
 def reimbursement_due(case, invoke, patch):
     end, programme = case.bounds[1], NS(claim_due_at="programme-default")
     for text in (stamp(end), stamp(end).replace("Z", "+00:00")):
-        assert invoke(NS(calculation_snapshot={"claim_due_at": text}), programme) == end
-    assert invoke(NS(calculation_snapshot={}), programme) == "programme-default"
+        assert invoke(NS(claim_due_at=None, calculation_snapshot={"claim_due_at": text}), programme) == end
+    assert invoke(NS(claim_due_at=None, calculation_snapshot={}), programme) == "programme-default"
+    # 3d26d3dbf: a date stored on the award itself wins over the accepted snapshot.
+    assert invoke(NS(claim_due_at=end, calculation_snapshot={"claim_due_at": stamp(end + timedelta(days=1))}), programme) == end
 
 
 def roster_lifetime(case, invoke, patch):

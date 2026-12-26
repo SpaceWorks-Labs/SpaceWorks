@@ -104,12 +104,15 @@ def pay_link_mail(case, patch):
 
 def area_reminder_day(case, patch):
     from apps.audit import services as audit
-    from apps.payments import area_reminder, notifications, reconciliation
+    from apps.payments import area_reminder, checkout_subject, notifications, reconciliation
     from apps.payments.models import Payment
 
     payment = NS(status=Payment.Status.PENDING, member=NS(email="a@example.test"), makerspace=case.space())
-    queryset = NS(filter=lambda **kwargs: NS(first=lambda: payment))
-    patch.setattr(area_reminder, "Payment", NS(objects=NS(select_related=lambda *names: queryset), Status=Payment.Status))
+    # 58d619f8c: the space is locked and the row re-read under that lock before anything is sent.
+    rows = NS(first=lambda: payment, select_for_update=lambda **kwargs: NS(select_related=lambda *names: rows))
+    patch.setattr(area_reminder, "Payment", NS(objects=NS(filter=lambda **kwargs: rows), Status=Payment.Status))
+    patch.setattr(area_reminder, "lock_makerspaces", lambda ids, **kwargs: None)
+    patch.setattr(checkout_subject, "unplaced_reasons", lambda payments: {})  # 699898721
     patch.setattr(reconciliation, "_require_record_authority", lambda actor, payments: None)
     patch.setattr(audit, "record", lambda *args, **kwargs: None)
     occurrences = []
@@ -141,7 +144,7 @@ def donation_export_name(case, patch):
             return []
 
     patch.setattr(module, "scoped", lambda user, model, makerspace_id: Rows())
-    patch.setattr(module, "payments_by_gift", lambda gifts: {})
+    patch.setattr(module, "payments_by_gift", lambda gifts, makerspace_id: {})
     patch.setattr(module, "tenant_write", lambda makerspace_id: nullcontext())
     patch.setattr(module.audit, "record", lambda *args, **kwargs: None)
     patch.setattr(exports, "csv_response", lambda table, name: names.append(name) or name)
@@ -159,7 +162,7 @@ def printer_month_hours(case, patch):
     start, end = case.bounds
     seen = {}
     requests = NS(filter=lambda **kwargs: seen.update(requests=kwargs["completed_at__gte"])
-                  or NS(values_list=lambda *args, **kwargs: [60]))
+                  or NS(aggregate=lambda **kwargs: {"total": 60}))
     manual = NS(filter=lambda **kwargs: seen.update(manual=kwargs["created_at__gte"])
                 or NS(aggregate=lambda **kwargs: {"total": 1}))
     for at in (start, end - EDGE, end):

@@ -12,6 +12,7 @@ ageing cut-offs), probed one microsecond either side of the scenario's New York 
 * ``authority.authorize``                   a session token is live while ``exp > now`` (strict)
 * ``dashboard.project``                     ageing buckets: ``0-7`` = created ``>= now - 8 d``, ``8-30`` = ``>= now - 31 d`` and older, ``31+`` older still
 """
+from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace as NS
 
@@ -70,7 +71,7 @@ def close_binding(invoke, case, patch):
         patch.setattr(module, "FinanceAttachment", NS(objects=_Rows([row])))
         invoke(makerspace_id=1, binding_kind="claim", binding_uuid="b", terminal_at=anchor, reason_code="review_complete", operation_id="op")
         assert row.terminal_financial_at == anchor and row.expires_at == anchor + timedelta(days=90), (case.name, anchor)
-        payee = _asset(purpose="reimbursement_payee_document")
+        payee = _asset(purpose="reimbursement_payee_document", retention_days_snapshot=30)
         patch.setattr(module, "FinanceAttachment", NS(objects=_Rows([payee])))
         invoke(makerspace_id=1, binding_kind="payee", binding_uuid="b", terminal_at=anchor, reason_code="review_complete", operation_id="op")
         assert payee.expires_at == anchor + timedelta(days=30), (case.name, anchor)
@@ -112,33 +113,38 @@ def presign(invoke, case, patch):
 
 def initialize(invoke, case, patch):
     from apps.makerspaces.private_upload_transport import PrivateTransportError
+    from apps.payments.event_payouts import attachment_storage
     end, probes = edges(case)
     for at in probes:
         freeze(patch, at)
-        sent = []
+        sent, admitted = [], []
+        # fd9ce6d24: upload admission wraps the signing; it must see the same lifetime.
+        patch.setattr(attachment_storage, "direct_upload", lambda *a, **kw: admitted.append(kw["ttl"]) or nullcontext())
         browser = NS(generate_presigned_post=lambda **kw: (sent.append(kw["ExpiresIn"]), {"url": "u", "fields": {}})[1])
-        storage = NS(browser=browser, bucket="bucket")
+        storage = NS(browser=browser, bucket="bucket", sdk=object())
         for left, want in ((timedelta(hours=1), 900), (timedelta(seconds=1), 1), (timedelta(seconds=1) - EDGE, None), (EDGE, None)):
             request = NS(not_after=at + left, staging=NS(key="k"), mime="image/png", size_bytes=5, generation=1)
-            del sent[:]
+            del sent[:], admitted[:]
             try:
                 descriptor = invoke(storage, request)
             except PrivateTransportError:
                 assert want is None, (case.name, at, left)
                 continue
-            assert sent == [want] and descriptor.expires_at == at + timedelta(seconds=want), (case.name, at, left)
+            assert sent == [want] == admitted and descriptor.expires_at == at + timedelta(seconds=want), (case.name, at, left)
 
 
 def authorized(invoke, case, patch):
     from apps.payments.event_payouts import downloads as module
     end, probes = edges(case)
-    row = NS(purpose="reimbursement_receipt", state="ready", expired_at=None, legal_hold_reason_code="", legal_hold_until=None, obligation_id=None,
+    row = NS(purpose="reimbursement_receipt", state="ready", expired_at=None, legal_hold_reason_code="", legal_hold_until=None, obligation_id=None, owner_member_id=7,
              expires_at=end, scan_status="clean", actual_bytes=5, expected_bytes=5, sha256="x")
     user = NS(pk=1)
     patch.setattr(module, "User", NS(objects=NS(get=lambda pk: user)))
     patch.setattr(module, "get_object_or_404", lambda model, **kw: NS(pk=2) if model is module.Makerspace else row)
     patch.setattr(module, "authorize", lambda request, space: None)
     patch.setattr(module, "assert_write_allowed", lambda pk: None)
+    owners = []
+    patch.setattr(module, "require_owners", lambda user, space_id, ids: owners.append(ids))  # 898779115: unit-limited payout staff
     for at, readable in zip(probes, (True, False, False), strict=True):
         freeze(patch, at)
         assert (_outcome(lambda: invoke(NS(user=NS(pk=1)), makerspace_id=2, asset_id=3)) == "ok") is readable, (case.name, at)
@@ -146,6 +152,7 @@ def authorized(invoke, case, patch):
     held = NS(**{**row.__dict__, "legal_hold_until": end + 9 * DAY})
     patch.setattr(module, "get_object_or_404", lambda model, **kw: NS(pk=2) if model is module.Makerspace else held)
     assert _outcome(lambda: invoke(NS(user=NS(pk=1)), makerspace_id=2, asset_id=3)) == "ok", "a held original stays readable past expiry"
+    assert owners and all(ids == [7] for ids in owners), "every read checks the owner of the original"
 
 
 def authority(invoke, case, patch):

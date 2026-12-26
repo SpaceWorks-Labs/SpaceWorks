@@ -158,7 +158,8 @@ def policy_instants(case, invoke, patch):
 def follow_availability(case, invoke, patch):
     end = case.bounds[1]
     swap(patch, "apps.inventory.notify_me", require_active_member=lambda user, space: None,
-         current=lambda space, reminder: NS(ready_at=READY[0], user=None, product=NS(name="Tool")))
+         current=lambda space, reminder: NS(ready_at=READY[0], user=None, product=NS(name="Tool"), product_id=1))
+    swap(patch, "apps.inventory.notifications_p2", watch_audience_allowed=lambda user, space, product_id: True)
     READY = [end]
     for at, want in zip(edges(case), (False, True, False), strict=True):
         READY[0] = at

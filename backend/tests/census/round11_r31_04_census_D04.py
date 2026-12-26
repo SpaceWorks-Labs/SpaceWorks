@@ -48,7 +48,8 @@ def public_photo(case, patch):
     stamp = "2024-01-01T00:00:00Z"
     profile = NS(avatar_key="member/1/portrait.png", updated_at=NS(isoformat=lambda: "2024-01-01T00:00:00+00:00"))
     card = NS(public_id="card-1", scope="team", presentation=NS(event=NS(makerspace_id=1), refresh_from_db=lambda: None), refresh_from_db=lambda: None)
-    patch.setattr(module, "get_object_or_404", lambda *a, **kw: card)
+    cards = NS(filter=lambda **kw: NS(first=lambda: card))
+    patch.setattr(module, "EventMemberCard", NS(objects=NS(select_related=lambda *names: cards)))
     patch.setattr(public_profile_access, "_request_tenant_ids", lambda request: [])
     patch.setattr(module, "public_profile", lambda presentation, scope: (profile,))
     patch.setattr(module, "prepare_photo", lambda row: NS(pixels=b"png", source_revision=stamp, source_key_digest=hashlib.sha256(profile.avatar_key.encode()).hexdigest()))

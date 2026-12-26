@@ -146,9 +146,10 @@ def renewal_expiry(case, invoke, patch):
     refused(None, end, "session_required")
     refused(NS(**{**vars(row), "ended_at": end, "end_reason": "user_ended"}), end, "session_ended")
     claimed = NS(**{**vars(row), "created_via_claim_session_id": 7})
-    refused(claimed, end, "presence_expired", claim=NS(pk=7, absolute_expires_at=end))  # cap AT now: nothing left
-    assert invoke(claimed, space, now=end, duration_minutes=30, claim=NS(pk=7, absolute_expires_at=end + EDGE)) == end + EDGE
-    refused(claimed, end, "session_required", claim=NS(pk=8, absolute_expires_at=end + grace))  # another claim's row
+    refused(claimed, end, "presence_expired", claim=NS(pk=7, absolute_expires_at=end, revoked_at=None))  # cap AT now: nothing left
+    assert invoke(claimed, space, now=end, duration_minutes=30, claim=NS(pk=7, absolute_expires_at=end + EDGE, revoked_at=None)) == end + EDGE
+    refused(claimed, end, "presence_expired", claim=NS(pk=7, absolute_expires_at=end + grace, revoked_at=end))  # 28cb7d955
+    refused(claimed, end, "session_required", claim=NS(pk=8, absolute_expires_at=end + grace, revoked_at=None))  # another claim's row
 
 
 def overview_window(case, invoke, patch):

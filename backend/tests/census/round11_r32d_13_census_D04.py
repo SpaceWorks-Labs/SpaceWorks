@@ -56,7 +56,7 @@ def seed_roles(case, patch):
 
 def staff_role(case, patch):
     from apps.tenant_migration import portable_staff
-    patch.setattr(portable_staff, "staff_roles_kept", lambda job, user_id: False)
+    patch.setattr(portable_staff, "staff_roles_kept", lambda job, user_id, unproven: False)
     model = NS(_meta=NS(label=portable_staff.MEMBERSHIP))
     for at in edges(case):
         freeze(patch, at)

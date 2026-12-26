@@ -2,6 +2,8 @@ import { t } from "@lingui/core/macro";
 import type { ReactNode } from "react";
 
 import { Field } from "../../components/ui";
+import { DateBox } from "../../components/ui/DateBox";
+import { instantOrText } from "../../lib/format";
 import { readTypedNumber } from "../../lib/typedNumber";
 import { KIND_LABELS, options, SEVERITY_LABELS, type IncidentKind, type IncidentReport, type IncidentSeverity } from "./api";
 
@@ -32,7 +34,7 @@ export function draftBody(draft: IncidentDraft): IncidentReport {
   const body: IncidentReport = { kind: draft.kind, severity: draft.severity as IncidentSeverity, title: draft.title.trim() };
   if (draft.description.trim()) body.description = draft.description.trim();
   if (draft.location.trim()) body.location = draft.location.trim();
-  if (draft.occurredAt) body.occurred_at = new Date(draft.occurredAt).toISOString();
+  if (draft.occurredAt) body.occurred_at = instantOrText(draft.occurredAt);
   for (const key of LINK_KEYS) {
     const id = readTypedNumber(draft.links[key]);
     if (id.state === "number") body[key] = id.value;
@@ -77,7 +79,7 @@ export function IncidentFields({ draft, onChange, extra, linkHint, errorOn = () 
         <input className="desk-input" maxLength={200} value={draft.location} onChange={event => onChange({ location: event.target.value })} />
       </Field>
       <Field label={t`When (optional)`} error={errorOn("occurred_at")} hint={t`Leave blank for now.`}>
-        <input className="desk-input" type="datetime-local" value={draft.occurredAt} onChange={event => onChange({ occurredAt: event.target.value })} />
+        <DateBox className="desk-input" type="datetime-local" value={draft.occurredAt} onChange={event => onChange({ occurredAt: event.target.value })} />
       </Field>
     </div>
     {extra}

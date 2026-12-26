@@ -4,6 +4,7 @@ This manifest describes architecture, not execution of each caller's entire work
 """
 SEAMS = {
     "bookings/service_payments.py:_get_or_create": ("bookings", "bookings/service_payments.py:create_for_confirmed_booking"),
+    "bookings/service_payments.py:raise_moved_charge": ("bookings", "bookings/booking_move_hours.py:retake_hours_for_move"),
     "events/orders_checkout.py:_payment": ("events", "events/orders_checkout.py:_payment"),
     "events/programme_charges.py:raise_charge": ("events", "events/programme_charges.py:raise_charge"),
     "events/service_payments.py:_get_or_create": ("events", "events/service_payments.py:create_for_registered_registration"),
@@ -12,7 +13,7 @@ SEAMS = {
     "machines/job_charges.py:_raise_frozen": ("machines", "machines/job_charges.py:_raise_frozen"),
     "machines/service_payments.py:_raise": ("machines", "machines/service_payments.py:_raise"),
     "machines/sessions_billing.py:raise_charge": ("machines", "machines/sessions_billing.py:billing_active"),
-    "makerspaces/guest_pass_day.py:sell_day_pass": ("membership", "makerspaces/guest_pass_day.py:sell_day_pass"),
+    "makerspaces/guest_pass_day.py:sell_day_pass": ("membership", "makerspaces/guest_pass_day.py:require_on_sale"),
     "makerspaces/membership_admission_payments.py:charge_admission": ("membership", "makerspaces/membership_admission_payments.py:charge_admission"),
     "makerspaces/membership_payments.py:_get_or_create": ("membership", "makerspaces/membership_payments.py:create_for_active_membership"),
     "makerspaces/membership_renewal_charges.py:raise_renewal": ("membership", "makerspaces/membership_renewal_charges.py:raise_renewal"),
@@ -51,7 +52,9 @@ SUBJECT_SEAMS = {
 
 # These helpers are deliberately below a gate; their reason cannot admit a new seam.
 SEAM_EXEMPTIONS = {
+    "bookings/service_payments.py:raise_moved_charge": "Reached only through booking_move_money.apply, which retake_hours_for_move calls after its tracking gate.",
     "hardware_requests/loan_charges_common.py:_get_or_create": "Loan-specific callers own loans_enabled before handing in a priced quote; common helper only persists it.",
+    "makerspaces/guest_pass_day.py:sell_day_pass": "The sale itself calls require_on_sale, which holds the tracking gate, in the transaction that records the charge.",
     "payments/donations/services.py:create_gift": "require_fundraising_locked(money=True) invokes the require_tracking gate.",
     "payments/donations/sponsors.py:raise_charge": "require_fundraising_locked(money=True) invokes the require_tracking gate.",
     "shop/orders_core.py:raise_charge": "Only priced_basket admits shop orders; this core consumes the already validated basket.",

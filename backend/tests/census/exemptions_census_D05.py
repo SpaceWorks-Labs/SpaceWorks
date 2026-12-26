@@ -90,8 +90,8 @@ QUANTIZER_EXEMPTIONS = {
     "machines/service_metering.py:_quantity": "Metered quantity, not money.",
     "machines/service_metering.py:_apply": "Material remaining quantity, not money.",
     "machines/service_workflow_helpers.py:_decimal": "Measured consumption input, not money.",
+    "machines/services_consumables.py:log_consumption": "Used grams or pieces, compared with a saved retry; not money.",
     "machines/sessions_service.py:_write_usage": "Machine usage duration in hours, not money.",
-    "operations/org_report_aggregate.py:_decimal_average": "Averages duration/count metrics; money uses combine_membership_revenue.",
     "operations/org_report_fg.py:combine_retention": "Retention percentage, not money.",
     "operations/reports_bookings.py:_hours": "Duration summary in hours, not money.",
     "operations/reports_health.py:_hours": "Usage duration in hours, not money.",
@@ -111,8 +111,10 @@ QUANTIZER_EXEMPTIONS = {
     "payments/money.py:quantize_money": "The canonical major-unit quantizer itself.",
     "payments/money.py:exponent_ok": "Tests ISO representability; does not charge or round money.",
     "payments/money.py:trim_money": "Presentation preserves exact stored thousandths.",
+    "payments/money_fields.py:currency_text": "Shows a stored amount with its currency's decimals only when no digit is lost; rounds nothing.",
     "payments/refund_policy_membership.py:membership_band": "Only unused_share ratio is quantized; assess rounds the monetary result.",
     "payments/services_disputes.py:_amount": "Exact provider-minor-unit observation must preserve a disputed fils, not move to rail precision.",
+    "procurement/services_refill.py:_validated_remaining": "Physical stock quantity; an amount finer than the column is refused, never rounded.",
     "shop/consumable_costs.py:reverse_return_costs": "Proportional reversal of integer minor-unit consumption-cost snapshots.",
 }
 

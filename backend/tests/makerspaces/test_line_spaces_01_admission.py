@@ -117,7 +117,7 @@ def test_staff_pause_list_counts_only_in_scope_members():
     outside = community_member(space, "line-spaces-pause-outside")
     member_unit_assign.assign_member_unit(manager, inside, kochi.pk)
     member_unit_assign.assign_member_unit(manager, outside, north.pk)
-    plan = MembershipPlan.objects.create(makerspace=space, name="Monthly")
+    plan = MembershipPlan.objects.create(makerspace=space, name="Monthly", interval="monthly")
     now = timezone.now()
     for membership in (inside, outside):
         term = create_term(manager, membership, plan, starts_at=now - timedelta(days=1))

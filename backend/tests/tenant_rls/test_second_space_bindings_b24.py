@@ -83,7 +83,7 @@ def test_a_partner_member_reaches_the_joint_registration_and_charge_but_no_other
             registered_via_makerspace=via, status="registered")
         rows.append((row.pk, Payment.objects.create(
             makerspace=space, via_makerspace=via, member=person, subject_type="event_registration",
-            subject_id=row.pk, amount="10.00", currency="INR").pk))
+            subject_id=row.pk, amount="10.00", currency="inr", created_by=person).pk))
     with tenant_context(partner.pk), transaction.atomic():
         assert not EventRegistration.objects.exists()  # the gap: the host owns the row
         assert list(registrations_for_space(partner, member).values_list("pk", flat=True)) == [rows[0][0]]

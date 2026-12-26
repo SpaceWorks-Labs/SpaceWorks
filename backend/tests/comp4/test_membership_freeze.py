@@ -199,7 +199,8 @@ def test_a_pause_refuses_booking_and_check_in_here_only_and_resuming_restores_bo
     from apps.presence.services import staff_check_in
     space, admin, client, user, membership, _, _ = world
     elsewhere = live_space("freeze-elsewhere", MODULE_KEYS)
-    MakerspaceMembership.objects.create(user=user, makerspace=elsewhere, status="active", role=elsewhere.roles.get(slug="member"))
+    MakerspaceMembership.objects.create(user=user, makerspace=elsewhere, status="active", role="custom",
+                                       assigned_role=elsewhere.roles.get(slug="member"))
     assert start(client, space, membership, reason="Late returns").status_code == 201
     with pytest.raises(MembershipPaused):
         require_booking_account(user, space)

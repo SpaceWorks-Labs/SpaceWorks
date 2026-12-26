@@ -3,6 +3,7 @@
 PostgreSQL: the rollup tables carry append-only triggers.
 """
 from datetime import UTC, date, datetime
+from unittest.mock import patch
 from zoneinfo import ZoneInfo
 
 import pytest
@@ -22,11 +23,12 @@ def at(*parts):
 
 
 def _photo(space, member, created_at, name, evidence_type=EvidencePhoto.EvidenceType.ISSUE):
-    photo = EvidencePhoto.objects.create(
-        makerspace=space, evidence_type=evidence_type,
-        object_key=f"evidence/local-day/{name}.jpg", content_type="image/jpeg", size_bytes=10, uploaded_by=member,
-    )
-    EvidencePhoto.objects.filter(pk=photo.pk).update(created_at=created_at)
+    with patch("django.utils.timezone.now", return_value=created_at):  # evidence rows refuse a later UPDATE
+        photo = EvidencePhoto.objects.create(
+            makerspace=space, evidence_type=evidence_type,
+            object_key=f"evidence/local-day/{name}.jpg", content_type="image/jpeg", size_bytes=10, uploaded_by=member,
+        )
+    assert photo.created_at == created_at
     return photo
 
 

@@ -7,9 +7,11 @@ from unittest.mock import Mock
 from uuid import uuid4
 
 import pytest
+from django.db import transaction
 
-from apps.events.hackathons.admission_models import HackathonConfig
-from apps.events.hackathons.team_models import HackathonTeam
+from apps.accounts.models import User
+from apps.events.hackathons.admission_models import HackathonApplication, HackathonConfig
+from apps.events.hackathons.team_models import HackathonTeam, HackathonTeamMember
 from apps.events.models import Event
 from apps.events.submissions import asset_jobs, deadlines, integrity_jobs
 from apps.events.submissions.errors import SubmissionError
@@ -121,7 +123,14 @@ def test_amendment_uses_the_resolved_stage_even_if_the_active_stage_rejects_the_
 
 def submitted_project(env, name, *, event=None):
     event = event or env.event
-    team = HackathonTeam.objects.create(event=event, leader=env.owner, name=name, normalized_name=name)
+    leader = env.owner  # one person leads one active team, so a later team gets its own leader
+    if HackathonTeamMember.objects.filter(event=event, member=env.owner, state="active").exists():
+        leader = User.objects.create_user(username=f"lead-{name}-{uuid4().hex[:6]}", account_kind="member")
+    application = HackathonApplication.objects.create(event=event, member=leader)
+    with transaction.atomic():  # the leader guard is checked at commit
+        team = HackathonTeam.objects.create(event=event, leader=leader, name=name, normalized_name=name)
+        HackathonTeamMember.objects.create(event=event, team=team, application=application, member=leader,
+                                           creator=leader, state="active")
     project = HackathonSubmission.objects.create(event=event, team=team)
     snapshot = SubmissionSnapshot.objects.create(submission=project, sequence=1, submitted_by=env.owner,
                                                  project={}, content_sha256="a" * 64)

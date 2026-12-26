@@ -19,7 +19,7 @@ def person(space, name, *, public=True, handle=True, status="active"):
     profile.public_consented_at = timezone.now() if public else None
     profile.save()
     if handle:
-        PublicHandle.objects.update_or_create(user=user, defaults={"handle": f"h-{name.lower()}"})
+        PublicHandle.objects.update_or_create(user=user, defaults={"handle": f"h-{name.lower()}", "changed_at": timezone.now()})
     else:
         PublicHandle.objects.filter(user=user).delete()
     return user

@@ -4,7 +4,9 @@ from datetime import timedelta
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from apps.accounts.tokens import SpaceWorksRefreshToken
 from apps.makerspaces.membership_revocation import revoke_membership
 from apps.makerspaces.models import MakerspaceMembership, MembershipTerm
 from apps.payments.checkout_subject import PaymentSubjectCancelled, require_payable_subject
@@ -33,6 +35,13 @@ def _removed(slug):
     member = make_payer(f"{slug}-member", space)
     _remove(member, space)
     return space, member
+
+
+def _web_client(member):
+    """A browser session as sign-in issues it, carried as a real bearer token."""
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {SpaceWorksRefreshToken.for_user(member).access_token}")
+    return client
 
 
 def _client(member, space, native):
@@ -146,9 +155,12 @@ def test_a_removed_member_without_a_charge_is_still_refused():
 
 def test_a_deactivated_account_stays_refused():
     space, _staff, payment = pending_charge("former-deactivated", provider="unclaimed")
-    client = authenticated_client(payment.member)
+    # Real tokens, not force_authenticate: that keeps the user object in memory and skips the sign-in checks.
+    clients = [_web_client(payment.member), _member_client(payment.member, space)]
+    assert [client.get(_payments(space)).status_code for client in clients] == [200, 200]
     type(payment.member).objects.filter(pk=payment.member_id).update(is_active=False)
-    assert client.get(_payments(space)).status_code in (401, 403)
+    for client in clients:
+        assert client.get(_payments(space)).status_code in (401, 403)
 
 
 def test_a_closed_space_lists_the_charges_of_somebody_who_had_left():

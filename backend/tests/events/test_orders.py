@@ -85,8 +85,14 @@ def test_claim_requires_signed_in_matching_verified_account(django_capture_on_co
     assert claimed.status_code == 201, claimed.data
     seat.refresh_from_db()
     assert seat.status == "claimed" and seat.registration.member == friend
-    # The token is spent: one seat, one registration, never twice.
-    assert _claim(friend, token).status_code == 404
+    # The same person repeating the call (a lost answer) reads their own seat again: nothing new is made.
+    again = _claim(friend, token)
+    assert again.status_code == 201, again.data
+    assert again.data["registration_id"] == claimed.data["registration_id"] == seat.registration_id
+    assert EventRegistration.objects.filter(event=event, member=friend).count() == 1
+    # The link is spent for everybody else.
+    assert _claim(stranger, token).status_code == 404
+    assert not EventRegistration.objects.filter(event=event, member=stranger).exists()
 
 
 def test_unverified_email_cannot_claim(django_capture_on_commit_callbacks):

@@ -225,7 +225,7 @@ def test_an_old_project_row_forgets_only_a_picture_that_is_gone(monkeypatch, sto
 @pytest.mark.parametrize("retry", [False, True])
 def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monkeypatch, retry):
     """The order is the rule: a wrong name must not be uploaded, and the deletion asks the rows again."""
-    from apps.backup import (space_restore_apply, space_restore_preview, space_restore_runner as runner,
+    from apps.backup import (space_restore_apply, space_restore_payment_notice, space_restore_preview, space_restore_runner as runner,
                              space_restore_staging, station_revocation)
     from apps.data_export import loan_context_integrity
     from apps.makerspaces import loan_context_generations
@@ -248,6 +248,8 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(loan_context_integrity, "validate_loan_context_import", lambda _pk: None)
     monkeypatch.setattr(loan_context_generations, "rotate", lambda _space: None)
     monkeypatch.setattr(station_revocation, "revoke_station_credentials", lambda **_k: 0)
+    monkeypatch.setattr(space_restore_payment_notice, "account_before", lambda _space: None)
+    monkeypatch.setattr(space_restore_payment_notice, "tell_after_restore", lambda *_a: None)
     monkeypatch.setattr(pictures, "follow_account_pictures", lambda _pk: steps.append("pictures") or 2)
     monkeypatch.setattr(objects, "named_files", lambda _pk: (named, before))
     monkeypatch.setattr(objects, "referenced_keys", lambda _pk: named)

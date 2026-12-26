@@ -14,7 +14,7 @@ from tests.census.test_stripe_census_D06 import sdk_for
 pytestmark = [pytest.mark.django_db, pytest.mark.area_payments, pytest.mark.area_mobile]
 
 
-@pytest.fixture(scope="module")
+@pytest.fixture
 def native_context(db):
     # Inside the test's own transaction, so the request's locks are not judged with the seed's.
     context = seed(True)

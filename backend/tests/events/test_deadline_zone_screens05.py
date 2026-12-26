@@ -25,7 +25,8 @@ def test_ticket_previews_name_the_zone(monkeypatch):
 
     from apps.events import orders_claims, services_write_boundary, transfers, views_ticketing_claims as claims
 
-    event = SimpleNamespace(**vars(EVENT), makerspace_id=1, makerspace=SimpleNamespace(slug="lab"))
+    event = SimpleNamespace(**vars(EVENT), makerspace_id=1, makerspace=SimpleNamespace(slug="lab"),
+                            registration_requires_approval=False)
     user = SimpleNamespace(email="other@example.com", first_name="Asha", display_name="")
     seat = SimpleNamespace(pk=1, registration_id=None, event=event, event_id=5, attendee_email="a@example.com",
                            line=SimpleNamespace(ticket_type_id=None, label="Entry"), order=SimpleNamespace(buyer=user))

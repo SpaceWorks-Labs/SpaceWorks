@@ -146,7 +146,8 @@ export function refreshAccessToken(context = currentSessionContext()): Promise<b
   return pending;
 }
 
-const DESK_SIGN_OUT_TIMEOUT_MS = 10_000;
+/** A connection that never answers must not keep the last person's page on screen (screens-08-r5 F2). */
+const SIGN_OUT_TIMEOUT_MS = 10_000;
 
 /** Rejects when the server did not confirm, since the sign-in cookie may then still work. */
 export async function logout(context = currentSessionContext()): Promise<void> {
@@ -155,8 +156,7 @@ export async function logout(context = currentSessionContext()): Promise<void> {
   await freezeBeforeAuthMutation("/auth/logout", "POST");
   // Fence an in-flight refresh before waiting for the server's cookie deletion.
   clearAccessToken(context);
-  const response = await fetch(authUrl("logout"), { ...refreshOptions(context),
-    ...(desk ? { signal: AbortSignal.timeout(DESK_SIGN_OUT_TIMEOUT_MS) } : {}) });
+  const response = await fetch(authUrl("logout"), { ...refreshOptions(context), signal: AbortSignal.timeout(SIGN_OUT_TIMEOUT_MS) });
   if (!response.ok) throw apiError(response.status, await response.json().catch(() => ({})), response.headers);
   if (desk) releaseDeskSignOut();
 }

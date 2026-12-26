@@ -12,6 +12,8 @@ import { LogoLoader } from '../../../components/LogoLoader'
 import { isRetryable } from "../../../lib/api/errors";
 import { ROLE_QUEUES, isRoleQueue, roleQueueCount, roleQueueEmpty, roleQueueLabel, type RoleQueue } from './roleQueues'
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 
 /** Staff role rows carry the contributor's name (staff list only). */
 type StaffRole = RoleApplication & { member_id?: number; member_name?: string }
@@ -32,19 +34,20 @@ function ShiftSignups({ scope, shiftId }: { scope: EventScope; shiftId: number }
 function SignupCard({ row, command }: { row: AdminSignup; command: ReturnType<typeof useProgrammeCommand> }) {
   const [minutes, setMinutes] = useState('')
   const [reason, setReason] = useState('')
+  const corrected = parseIntegerDraft(minutes, 0, 1440)
   useUnsavedWork(Boolean(minutes || reason))
   return <Card><div className="flex flex-wrap items-center justify-between gap-3"><div>
       <h3 className="title-section">{row.member_name ? t`${ph({ memberName: row.member_name })} · Application ${ph({ assignmentId: row.assignment_id })}` : t`Member ${ph({ memberId: row.member_id })} · Application ${ph({ assignmentId: row.assignment_id })}`}</h3>
       <p className="text-sm text-muted">{row.attendance ? shiftAttendanceLabel(row.attendance) : contributionStateLabel(row.state)}{row.verified_minutes !== null ? t` · ${ph({ verifiedMinutes: row.verified_minutes })} verified minutes` : ''}</p></div>
       <div className="flex flex-wrap gap-2">{row.allowed_actions.map(action => <ActionControl key={action} action={{ label: shiftActionLabel(action), pending: command.isPending,
-        disabled: action === 'adjust-hours' && (!reason.trim() || minutes === ''),
-        disabledReason: action === 'adjust-hours' && (!reason.trim() || minutes === '') ? t`Enter corrected minutes and a reason.` : undefined,
+        disabled: action === 'adjust-hours' && (!reason.trim() || corrected.value === null),
+        disabledReason: action === 'adjust-hours' && (!reason.trim() || corrected.value === null) ? t`Enter corrected minutes and a reason.` : undefined,
         confirm: action === 'no-show' ? { title: t`Record a no-show?`, message: t`This person is marked as not having attended this shift and no hours are counted. It cannot be undone here.` } : undefined,
         onClick: () => command.mutate({ path: `/shift-signups/${row.id}/${action}/`, version: row.version,
-          fields: action === 'adjust-hours' ? { minutes: Number(minutes), reason } : {} },
+          fields: action === 'adjust-hours' ? { minutes: corrected.value, reason } : {} },
           { onSuccess: () => { if (action === 'adjust-hours') { setMinutes(''); setReason('') } } }) }} />)}</div></div>
     {row.allowed_actions.includes('adjust-hours') ? <div className="mt-3 grid gap-3">
-      <Field label={t`Corrected minutes`} hint={t`For an already verified shift. Another organizer must verify your own hours.`}><input className="desk-input" type="number" min={0} max={1440} value={minutes} onChange={event => setMinutes(event.target.value)} /></Field>
+      <Field error={minutes && corrected.error || undefined} label={t`Corrected minutes`} hint={t`For an already verified shift. Another organizer must verify your own hours.`}><input className="desk-input" type="number" min={0} max={1440} value={shownBoxText(minutes)} onChange={event => setMinutes(boxText(event.target))} /></Field>
       <Field label={t`Correction reason`}><textarea className="desk-input" maxLength={2000} value={reason} onChange={event => setReason(event.target.value)} /></Field>
     </div> : null}</Card>
 }

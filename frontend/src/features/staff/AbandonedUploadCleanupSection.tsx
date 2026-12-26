@@ -9,6 +9,8 @@ import type {
   EvidenceRetentionPolicy,
   EvidenceRetentionPreview,
 } from "./evidenceRetentionApi";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../lib/typedNumber";
 
 type Props = {
   policy: EvidenceRetentionPolicy;
@@ -25,9 +27,10 @@ export function AbandonedUploadCleanupSection({ policy, preview, pending, onChan
   useEffect(() => { saved(String(policy.abandoned_upload_effective_days)); },
     [policy.abandoned_upload_effective_days, policy.abandoned_upload_override_days, saved]);
 
+  const age = parseIntegerDraft(days, 1, 3650);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    onChange({ abandoned_upload_retention_days: Number(days) });
+    if (age.value !== null) onChange({ abandoned_upload_retention_days: age.value });
   };
 
   return (
@@ -49,12 +52,13 @@ export function AbandonedUploadCleanupSection({ policy, preview, pending, onChan
             type="number"
             min="1"
             max="3650"
-            value={days}
-            onChange={(event) => { setDays(event.target.value); }}
+            value={shownBoxText(days)}
+            aria-invalid={age.error !== null || undefined}
+            onChange={(event) => { setDays(boxText(event.target)); }}
             required
-          />
+          />{age.error ? <span className="font-normal text-danger">{age.error}</span> : null}
         </label>
-        <SettingsEditorActions dirty={days !== String(policy.abandoned_upload_effective_days) || (daysTouched && policy.abandoned_upload_override_days === null)} onDiscard={reset} pending={pending} disabled={pending} />
+        <SettingsEditorActions dirty={days !== String(policy.abandoned_upload_effective_days) || (daysTouched && policy.abandoned_upload_override_days === null)} onDiscard={reset} pending={pending} disabled={pending || age.value === null} />
         <button
           className="desk-button"
           type="button"

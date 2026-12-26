@@ -5,6 +5,7 @@ import { toast } from "../../../../components/ui/toastStore";
 import { actionFieldErrors } from "../../platformSpaces/ActionDialog";
 import { useSaveDestination, type Addressing, type Destination, type DestinationBody } from "./offsiteApi";
 import { BoxArt } from "../../../../components/BoxSpinner";
+import { parseIntegerDraft } from "../../../../lib/integerDraft";
 
 const blank = { name: "", endpoint_url: "", bucket: "", region: "", prefix: "", addressing_style: "auto" as Addressing,
   retention_days: "90", enabled: true, access_key_id: "", secret_access_key: "" };
@@ -19,8 +20,8 @@ export function OffsiteDestinationForm({ destination, onDone }: { destination?: 
     endpoint_url: destination.endpoint_url, bucket: destination.bucket, region: destination.region, prefix: destination.prefix,
     addressing_style: destination.addressing_style, retention_days: String(destination.retention_days), enabled: destination.enabled } : blank);
   const set = <K extends keyof typeof blank>(key: K, value: (typeof blank)[K]) => setForm(current => ({ ...current, [key]: value }));
-  const days = Number(form.retention_days);
-  const daysOk = Number.isInteger(days) && days >= 1 && days <= 3650;
+  const days = parseIntegerDraft(form.retention_days, 1, 3650).value;
+  const daysOk = days !== null;
   const credentialsOk = destination ? Boolean(form.access_key_id) === Boolean(form.secret_access_key) : Boolean(form.access_key_id && form.secret_access_key);
   const valid = form.name.trim() && form.bucket.trim() && daysOk && credentialsOk;
   // UX-D (decision 1100): every field the form shows takes its own 400; the rest (and non-400s) stay in the alert.
@@ -28,7 +29,7 @@ export function OffsiteDestinationForm({ destination, onDone }: { destination?: 
   const error = (field: string) => errors.on(field);
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (!valid || save.isPending) return;
+    if (!valid || days === null || save.isPending) return;
     const body: DestinationBody = { name: form.name.trim(), endpoint_url: form.endpoint_url.trim(), bucket: form.bucket.trim(),
       region: form.region.trim(), prefix: form.prefix.trim(), addressing_style: form.addressing_style, retention_days: days, enabled: form.enabled };
     if (form.access_key_id) Object.assign(body, { access_key_id: form.access_key_id, secret_access_key: form.secret_access_key });

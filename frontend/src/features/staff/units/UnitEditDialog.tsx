@@ -8,6 +8,7 @@ import { unitErrorText, unitKeys, unitsApi, type MemberUnit, type MemberUnitDeta
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 
 export type UnitEditTarget = { kind: "create"; parent: MemberUnit | null } | { kind: "edit"; unit: MemberUnit };
 
@@ -40,16 +41,17 @@ function UnitForm({ makerspaceId, target, detail, units, levels, onClose, onSave
   const [code, setCode] = useState(detail?.code ?? "");
   const [order, setOrder] = useState(String(detail?.sort_order ?? 0));
   const [instructions, setInstructions] = useState(detail?.payment_instructions ?? "");
+  const position = parseIntegerDraft(order, 0, 999_999).value;
   const save = useMutation({
     mutationFn: () => {
-      const input = { name: name.trim(), sort_order: Number(order) || 0, payment_instructions: instructions.trim() };
+      const input = { name: name.trim(), sort_order: position, payment_instructions: instructions.trim() };
       if (detail) return unitsApi.update(makerspaceId, detail.id, { ...input, ...(code !== detail.code ? { code } : {}) });
       return unitsApi.create(makerspaceId, { ...input, parent_id: parent?.id ?? null, ...(code ? { code } : {}) });
     },
     onSuccess: onSaved,
   });
   const codeProblem = code && !CODE.test(code) ? t`Use 1 to 6 capital letters or digits.` : undefined;
-  const orderProblem = !/^\d{1,6}$/.test(order) ? t`Use a whole number from 0.` : undefined;
+  const orderProblem = position === null ? t`Use a whole number from 0.` : undefined;
   const ready = name.trim().length > 0 && !codeProblem && !orderProblem;
   const submit = () => { if (ready && !save.isPending) save.mutate(); };
   // UX-B: a 400 sits on the field it names; anything else (and every other refusal, in plain words) stays in the alert.

@@ -7,6 +7,7 @@ import type { NotificationDestination } from "../notificationDestinationTypes";
 import { DESTINATIONS_KEY } from "./channels";
 import { SigningSecretReveal } from "./SigningSecretReveal";
 import { BoxArt } from "../../../components/BoxSpinner";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 
 type RotateResult = { destination: NotificationDestination; signing_secret: string; previous_valid_until: string | null };
 
@@ -19,8 +20,8 @@ export function RotateSigningSecret({ basePath, destination, makerspaceId, onClo
 }) {
   const client = useQueryClient();
   const [grace, setGrace] = useState("24");
-  const hours = Number(grace);
-  const valid = grace.trim() !== "" && Number.isInteger(hours) && hours >= 0 && hours <= 168;
+  const hours = parseIntegerDraft(grace, 0, 168).value;
+  const valid = hours !== null;
   const rotate = useMutation({
     mutationFn: () => staffRequest<RotateResult>(`${basePath}/${destination.id}/rotate-secret`,
       { method: "POST", body: JSON.stringify({ grace_hours: hours }) }),

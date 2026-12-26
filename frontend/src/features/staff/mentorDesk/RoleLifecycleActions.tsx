@@ -7,6 +7,8 @@ import type { EventScope, RoleApplication } from '../../events/contributions/typ
 import { errorText, useProgrammeCommand } from '../../events/contributions/api'
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from '../../../lib/unsavedWork'
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 
 /** G mounts after registering the C2 completion contracts. */
 export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: RoleApplication & { imported_inert?: boolean } }) {
@@ -21,6 +23,7 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
   const [capacityPolicy, setCapacityPolicy] = useState('event_capacity')
   const [doneKind, setDoneKind] = useState('training')
   const [doneReference, setDoneReference] = useState('')
+  const requirement = parseIntegerDraft(reference, 1), doneRequirement = parseIntegerDraft(doneReference, 1)
   useUnsavedWork(doneReference !== '')
   const [verified, setVerified] = useState('')
   const actions = row.imported_inert ? ['reconfirm'] : row.state === 'approved' ? ['complete', 'reopen-answers'] : ['proposed', 'applied'].includes(row.state) ? ['reject', 'reopen-answers'] : []
@@ -38,16 +41,16 @@ export function RoleLifecycleActions({ scope, row }: { scope: EventScope; row: R
     <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Training or briefing exception`}</summary>
       <p className="mb-3 text-sm text-muted">{t`Waiver and code-of-conduct evidence remain required.`}</p>
       <Field label={t`Exception kind for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={kind} onChange={event => setKind(event.target.value)}><option value="training">{t`Training`}</option><option value="briefing">{t`Briefing`}</option></select></Field>
-      <Field label={t`Requirement ID for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={reference} onChange={event => setReference(event.target.value)} /></Field>
-      <ActionControl action={{ label: t`Record requirement exception`, pending: command.isPending, disabled: !reason.trim() || !reference,
-        onClick: () => command.mutate({ path: `/roles/${row.id}/requirement-overrides/`, version: row.version, fields: { reason, kind, reference_id: Number(reference) } }) }} />
+      <Field error={reference && requirement.error || undefined} label={t`Requirement ID for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={shownBoxText(reference)} onChange={event => setReference(boxText(event.target))} /></Field>
+      <ActionControl action={{ label: t`Record requirement exception`, pending: command.isPending, disabled: !reason.trim() || requirement.value === null,
+        onClick: () => command.mutate({ path: `/roles/${row.id}/requirement-overrides/`, version: row.version, fields: { reason, kind, reference_id: requirement.value } }) }} />
     </details>
     {row.state === 'approved' && !row.imported_inert ? <details><summary className="min-h-11 cursor-pointer py-3 font-semibold">{t`Verify a completed training or briefing`}</summary>
       <p className="mb-3 text-sm text-muted">{t`A second organizer confirms the contributor finished it. You cannot verify your own role.`}</p>
       <Field label={t`Completed kind for application ${ph({ id: row.id })}`}><select className="desk-input min-h-11" value={doneKind} onChange={event => setDoneKind(event.target.value)}><option value="training">{t`Training`}</option><option value="briefing">{t`Briefing`}</option></select></Field>
-      <Field label={t`Completed requirement ID for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={doneReference} onChange={event => setDoneReference(event.target.value)} /></Field>
-      <ActionControl action={{ label: t`Record completion`, pending: command.isPending, disabled: !doneReference,
-        onClick: () => command.mutate({ path: `/roles/${row.id}/requirement-completions/`, version: row.version, fields: { kind: doneKind, reference_id: Number(doneReference) } },
+      <Field error={doneReference && doneRequirement.error || undefined} label={t`Completed requirement ID for application ${ph({ id: row.id })}`}><input className="desk-input" type="number" min={1} value={shownBoxText(doneReference)} onChange={event => setDoneReference(boxText(event.target))} /></Field>
+      <ActionControl action={{ label: t`Record completion`, pending: command.isPending, disabled: doneRequirement.value === null,
+        onClick: () => command.mutate({ path: `/roles/${row.id}/requirement-completions/`, version: row.version, fields: { kind: doneKind, reference_id: doneRequirement.value } },
           { onSuccess: () => { setVerified(doneReference); setDoneReference('') } }) }} />
       {verified ? <LiveStatus className="text-sm text-muted">{t`Completion of requirement ${verified} recorded.`}</LiveStatus> : null}
     </details> : null}

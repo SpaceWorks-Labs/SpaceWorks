@@ -11,6 +11,8 @@ import { isRetryable, placeFieldErrors } from "../../lib/api/errors";
 import type { Makerspace } from "./StaffPanels";
 import { changedOnly } from "../../lib/keepTyped";
 import { useServerDraft } from "../../lib/useServerDraft";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../lib/typedNumber";
 
 type Props = { makerspace: Makerspace; settings?: Makerspace; loading: boolean };
 
@@ -23,7 +25,7 @@ const draftFrom = (space: Makerspace) => ({ enabled: space.geofence_enabled ?? f
   longitude: String(space.geofence_longitude ?? ""), radius: String(space.geofence_radius_m ?? 25) });
 
 type Draft = ReturnType<typeof draftFrom>;
-const settingsOf = ({ enabled, radius }: Draft) => ({ geofence_enabled: enabled, geofence_radius_m: Number(radius) });
+const settingsOf = ({ enabled, radius }: Draft) => ({ geofence_enabled: enabled, geofence_radius_m: parseIntegerDraft(radius, 1).value });
 const placeOf = ({ latitude, longitude }: Draft) => ({ geofence_latitude: latitude.trim() || null, geofence_longitude: longitude.trim() || null });
 
 function GeofenceForm({ makerspace, settings, loading }: Props) {
@@ -50,7 +52,8 @@ function GeofenceForm({ makerspace, settings, loading }: Props) {
   });
   const changed = JSON.stringify(draft) !== JSON.stringify(loaded);
   const disabled = loading || save.isPending;
-  const submit = () => { if (changed && !disabled) save.mutate(draft); };
+  const radiusError = parseIntegerDraft(radius, 1).error;
+  const submit = () => { if (changed && !disabled && !radiusError) save.mutate(draft); };
   const errors = placeFieldErrors(save.error, ["geofence_enabled", "geofence_latitude", "geofence_longitude", "geofence_radius_m"]);
 
   return <SettingsRow label={t`Presence geofence`} helper={t`Self check-in requires a location inside the configured radius. Without a configured geofence, self check-in is unavailable. GPS can be spoofed. Staff or kiosk check-in is the alternative. Browsers require HTTPS or localhost for location access.`}><div className="@container grid min-w-0 gap-4"><form className="grid gap-4" onSubmit={(event) => { event.preventDefault(); submit(); }}>
@@ -63,10 +66,10 @@ function GeofenceForm({ makerspace, settings, loading }: Props) {
     <div className="grid gap-3 @lg:grid-cols-3">
       <Field label={t`Latitude`} error={errors.on("geofence_latitude")}><input className="desk-input" inputMode="decimal" disabled={disabled} value={latitude} onChange={(event) => setField("latitude", event.target.value)} placeholder="12.971599" /></Field>
       <Field label={t`Longitude`} error={errors.on("geofence_longitude")}><input className="desk-input" inputMode="decimal" disabled={disabled} value={longitude} onChange={(event) => setField("longitude", event.target.value)} placeholder="77.594566" /></Field>
-      <Field label={t`Radius (metres)`} error={errors.on("geofence_radius_m")}><input className="desk-input" type="number" min="1" required disabled={disabled} value={radius} onChange={(event) => setField("radius", event.target.value)} /></Field>
+      <Field label={t`Radius (metres)`} error={radiusError ?? errors.on("geofence_radius_m")}><input className="desk-input" type="number" min="1" required disabled={disabled} value={shownBoxText(radius)} onChange={(event) => setField("radius", boxText(event.target))} /></Field>
     </div>
     {errors.general ? <ErrorText message={errors.general} onRetry={isRetryable(save.error) && changed && !disabled ? submit : undefined} /> : null}
     <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />
-    <SettingsEditorActions dirty={changed} onDiscard={reset} pending={save.isPending} disabled={disabled || !changed} />
+    <SettingsEditorActions dirty={changed} onDiscard={reset} pending={save.isPending} disabled={disabled || !changed || Boolean(radiusError)} />
   </form></div></SettingsRow>;
 }

@@ -9,6 +9,8 @@ import { useEventEligibleMembers, useRegisterMemberForEvent, type EventEligibleM
 import { BoxArt } from "../../components/BoxSpinner";
 import { AsyncSearchPicker } from "./AsyncSearchPicker";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../lib/typedNumber";
 
 /**
  * Register a member for an event from the roster — the desk counterpart to public
@@ -74,12 +76,14 @@ export function EventRegisterMember({
 
   if (disabled || !visible) return null;
 
+  const account = parseIntegerDraft(memberId, 1);
+  const accountError = memberId ? account.error : null;
   const submit = () => {
     // Validated here as well as on the server, so a missing required answer is shown
     // beside the question rather than returned as a whole-form 400.
-    if (!form.check()) return;
+    if (account.value === null || !form.check()) return;
     const request = {
-        member_id: Number(memberId),
+        member_id: account.value,
         ...(inviteCode ? { invite_code: inviteCode } : {}),
         ...(promoCode ? { promo_code: promoCode } : {}),
         ...(ticketId ? { ticket_type_id: Number(ticketId) } : {}),
@@ -138,14 +142,15 @@ export function EventRegisterMember({
           <label className="grid gap-1 text-sm text-muted" htmlFor="event-register-member">
             {t`Or account ID (a walk-in created at the desk)`}
             <input id="event-register-member" className="desk-input" type="number" min="1" inputMode="numeric"
-              value={picked ? "" : memberId} disabled={register.isPending}
-              onChange={(e) => { setPicked(null); selectAccount(e.target.value); }} />
+              value={picked ? "" : shownBoxText(memberId)} disabled={register.isPending}
+              onChange={(e) => { setPicked(null); selectAccount(boxText(e.target)); }} />
           </label>
-        </> : <input id="event-register-member" className="desk-input" aria-label={t`Account ID (including a staff-created walk-in)`} type="number" min="1" value={memberId} disabled={register.isPending} onChange={(e) => selectAccount(e.target.value)} />}
+        </> : <input id="event-register-member" className="desk-input" aria-label={t`Account ID (including a staff-created walk-in)`} type="number" min="1" value={shownBoxText(memberId)} disabled={register.isPending} onChange={(e) => selectAccount(boxText(e.target))} />}
+        {accountError ? <p className="text-sm text-danger">{accountError}</p> : null}
         <button
           className="desk-button-primary shrink-0 justify-self-start"
           type="button"
-          disabled={!memberId || register.isPending || form.memberOnly}
+          disabled={account.value === null || register.isPending || form.memberOnly}
           onClick={submit}
         >
           {register.isPending ? <><BoxArt size={16} mono />{t`Registering…`}</> : t`Register`}

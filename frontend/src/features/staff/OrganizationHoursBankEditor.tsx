@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { ErrorBlock, Field, PagePager } from "../../components/ui";
 import { formatDate } from "../../lib/format";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../lib/typedNumber";
 import { isRetryable } from "../../lib/api/errors";
 import { groupedChanges } from "../../lib/groupedChanges";
 import { changedOnly } from "../../lib/keepTyped";
@@ -22,8 +23,8 @@ import { organizationHoursRefusalText } from "./organizationHoursRefusals";
 const DRAFT_RULE = [["hours", "period"]] as const;
 const RULE = [["allowance_minutes", "period"]] as const;
 const MAX_HOURS = 100000;
-const toMinutes = (hours: string) => Math.round(Number(hours) * 60);
-const validHours = (hours: string) => hours.trim() !== "" && Number.isFinite(Number(hours));
+/** NaN while the box is empty or unreadable. A stored third of an hour is shown with all its decimals, so they are allowed. */
+const toMinutes = (hours: string) => Math.round(typedNumberOrNaN(hours, 20, "en-US") * 60);
 
 /**
  * Open item B13: the staff editor of an organization's hours bank at one space. Bookings made for the
@@ -48,8 +49,9 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
   const data = bank.data;
   const typedRule = { allowance_minutes: toMinutes(hours), period };
   const loadedRule = { allowance_minutes: toMinutes(allowance.loaded.hours), period: allowance.loaded.period };
-  const allowanceReady = Object.keys(changedOnly(typedRule, loadedRule)).length > 0 && validHours(hours) && Number(hours) >= 0 && Number(hours) <= MAX_HOURS;
-  const adjustReady = validHours(delta) && toMinutes(delta) !== 0 && reason.trim().length > 0;
+  const allowanceValid = typedRule.allowance_minutes >= 0 && typedRule.allowance_minutes <= MAX_HOURS * 60;
+  const allowanceReady = Object.keys(changedOnly(typedRule, loadedRule)).length > 0 && allowanceValid;
+  const adjustReady = !Number.isNaN(toMinutes(delta)) && toMinutes(delta) !== 0 && reason.trim().length > 0;
   const saveSubmit = (event: FormEvent) => {
     event.preventDefault();
     if (allowanceReady) saveAllowance.mutate(() => groupedChanges(typedRule, loadedRule, RULE,
@@ -75,9 +77,9 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
     {/* These hours count in every room, so staff limited to one unit only read them. */}
     <WholeSpaceFieldset makerspaceId={makerspaceId}><div className="grid gap-3">
     <form className="grid gap-3 sm:grid-cols-3" data-unwatched="" onSubmit={saveSubmit}>
-      <Field label={t`Allowance (hours per period)`}>
-        <input className="desk-input" type="number" inputMode="decimal" min={0} max={MAX_HOURS} step="any" value={hours}
-          onChange={event => allowance.set(current => ({ ...current, hours: event.target.value }))} /></Field>
+      <Field label={t`Allowance (hours per period)`} error={allowanceValid ? undefined : t`Enter a number from 0 to ${MAX_HOURS}.`}>
+        <input className="desk-input" type="number" inputMode="decimal" min={0} max={MAX_HOURS} step="any" value={shownBoxText(hours)}
+          onChange={event => { const text = boxText(event.target); allowance.set(current => ({ ...current, hours: text })); }} /></Field>
       <Field label={t`Resets`}>
         <select className="desk-input" value={period} onChange={event => allowance.set(current => ({ ...current, period: event.target.value as HoursPeriod }))}>
           <option value="none">{t`Never (one pool)`}</option>
@@ -91,9 +93,9 @@ export function OrganizationHoursBankEditor({ makerspaceId, organizationId }: { 
       {saveAllowance.error ? <p role="alert" className="text-sm text-danger sm:col-span-3">{organizationHoursRefusalText(saveAllowance.error)}</p> : null}
     </form>
     {data.configured ? <form className="grid gap-3 sm:grid-cols-3" onSubmit={adjustSubmit}>
-      <Field label={t`Grant or adjust (hours, negative to remove)`}>
-        <input className="desk-input" type="number" inputMode="decimal" step="any" value={delta}
-          onChange={event => setDelta(event.target.value)} /></Field>
+      <Field label={t`Grant or adjust (hours, negative to remove)`} error={delta && Number.isNaN(toMinutes(delta)) ? t`Enter a number.` : undefined}>
+        <input className="desk-input" type="number" inputMode="decimal" step="any" value={shownBoxText(delta)}
+          onChange={event => setDelta(boxText(event.target))} /></Field>
       <Field label={t`Reason`}>
         <input className="desk-input" maxLength={500} value={reason} onChange={event => setReason(event.target.value)} /></Field>
       <div className="flex items-end">

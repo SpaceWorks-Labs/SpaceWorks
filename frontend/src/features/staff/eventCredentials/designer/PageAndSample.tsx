@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { PAGE_PRESETS, pagePreset, resizePage, type LayerDocument, type PagePreset } from "../layout";
 import { CERTIFICATE_KINDS, SAMPLE_NAMES, type CertificateKind } from "./samples";
 import { LiveStatus } from "../../../../components/ui/LiveStatus";
+import { boxText, shownBoxText, typedNumberOrNaN } from "../../../../lib/typedNumber";
 
 /** Page size: A4 and US Letter in both orientations, or a custom size from 100 to 420 mm. */
 export function PageSizeFields({ document, onChange }: { document: LayerDocument; onChange: (value: LayerDocument) => void }) {
@@ -27,10 +28,10 @@ export function PageSizeFields({ document, onChange }: { document: LayerDocument
 function SideField({ label, value, onCommit }: { label: string; value: number; onCommit: (value: number) => void }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
-  const number = Number(draft);
-  const valid = Number.isFinite(number) && number >= 100 && number <= 420;
+  const number = typedNumberOrNaN(draft, 3, "en-US");
+  const valid = number >= 100 && number <= 420;
   return <label className="grid gap-1 text-sm">{label}<input type="number" className="desk-input" min={100} max={420} step={0.1}
-    value={draft} aria-invalid={!valid} onChange={(event) => setDraft(event.target.value)}
+    value={shownBoxText(draft)} aria-invalid={!valid} onChange={(event) => setDraft(boxText(event.target))}
     onBlur={() => valid ? onCommit(number) : setDraft(String(value))}
     onKeyDown={(event) => { if (event.key === "Enter" && valid) onCommit(number); }} />
     {!valid ? <span className="text-xs text-danger">{t`Use 100 to 420 mm.`}</span> : null}</label>;

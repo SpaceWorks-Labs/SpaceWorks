@@ -3,6 +3,7 @@ import { AccentPresetPicker, ACCENT_PRESETS, type AccentPreset } from "./eventPr
 import { emptyVenue, orderedGroups, websiteSectionHeading, type EventWebsite, type WebsiteVenue } from "../events/websiteTypes";
 import { websiteCard, websiteCheck, websiteInput, websiteLabel, websiteLegend } from "./eventWebsiteFormStyles";
 import { useRef, useState } from "react";
+import { OptionalNumberInput } from "../../components/ui/NumberInput";
 
 export function EventWebsiteLayout({ page, onChange, disabled }: {
   page: EventWebsite; onChange: (page: EventWebsite) => void; disabled: boolean;
@@ -39,7 +40,7 @@ export function EventWebsiteLayout({ page, onChange, disabled }: {
     <label className={websiteCheck}><input type="checkbox" checked={Boolean(venue)} onChange={(e) => onChange({ ...page, venue: e.target.checked ? emptyVenue() : null })} />{t`Add venue details`}</label>
     {venue ? <div className="grid gap-4 sm:grid-cols-2">
       {([['name', t`Venue name`, 200], ['address', t`Address`, 500], ['city', t`City`, 200], ['country', t`Country`, 200], ['map_url', t`Map link`, 500]] as const).map(([key, label, max]) => <label key={key} className={websiteLabel}>{label}<input className={websiteInput} type={key === "map_url" ? "url" : "text"} pattern={key === "map_url" ? "[Hh][Tt][Tt][Pp][Ss]?://.*" : undefined} maxLength={max} value={venue[key]} onChange={(e) => venueChange({ [key]: e.target.value })} /></label>)}
-      {([['latitude', 90], ['longitude', 180]] as const).map(([key, bound]) => <label key={key} className={websiteLabel}>{key === "latitude" ? t`Latitude` : t`Longitude`}<input className={websiteInput} type="number" step="any" min={-bound} max={bound} value={venue[key] ?? ""} onChange={(e) => venueChange({ [key]: e.target.value === "" ? null : Number(e.target.value) })} /></label>)}
+      {([['latitude', 90], ['longitude', 180]] as const).map(([key, bound]) => <label key={key} className={websiteLabel}>{key === "latitude" ? t`Latitude` : t`Longitude`}<OptionalNumberInput className={websiteInput} decimals={15} step="any" min={-bound} max={bound} value={venue[key] ?? null} onChange={next => venueChange({ [key]: next })} /></label>)}
       {([['directions', t`Directions`], ['parking', t`Parking`], ['public_transport', t`Public transport`], ['accessibility_notes', t`Accessibility notes`]] as const).map(([key, label]) => <label key={key} className={`${websiteLabel} sm:col-span-2`}>{label}<textarea className={websiteInput} rows={3} maxLength={2000} value={venue[key]} onChange={(e) => venueChange({ [key]: e.target.value })} /></label>)}
     </div> : null}
   </fieldset>;

@@ -7,6 +7,8 @@ import { useReturnWindow } from "./eventEquipmentApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../../lib/typedNumber";
 
 const text = (hours: number | null) => (hours ? String(hours) : "");
 
@@ -18,18 +20,19 @@ export function EventReturnWindowField({ makerspaceId, eventId, hours }: { maker
   const save = useReturnWindow(makerspaceId, eventId);
   const [draft, setDraft] = useState<string | null>(null);
   const value = draft ?? text(hours);
-  const valid = value.trim() === "" || (/^\d+$/.test(value.trim()) && Number(value) <= 720);
+  const hoursRead = parseIntegerDraft(value, 0, 720);
+  const valid = value.trim() === "" || hoursRead.error === null;
   const dirty = value.trim() !== text(hours);
   useUnsavedWork(dirty);
   return <form className="grid gap-2" aria-label={t`Equipment return window`} onSubmit={(event) => {
     event.preventDefault();
     if (!valid || !dirty) return;
-    save.mutate(value.trim() ? Number(value) : null, { onSuccess: () => setDraft(null) });
+    save.mutate(hoursRead.value, { onSuccess: () => setDraft(null) });
   }}>
     <Field label={t`Items due N hours after the event ends (blank = at event end)`}
       hint={t`Between 0 and 720 hours. Loans already handed out keep their due time.`}>
       <input className="desk-input w-full sm:max-w-40" type="number" inputMode="numeric" min={0} max={720} step={1}
-        value={value} disabled={save.isPending} onChange={(event) => { setDraft(event.target.value); save.reset(); }} />
+        value={shownBoxText(value)} disabled={save.isPending} onChange={(event) => { setDraft(boxText(event.target)); save.reset(); }} />
     </Field>
     <div className="flex flex-wrap items-center gap-2">
       <button className="desk-button" type="submit" disabled={!valid || !dirty || save.isPending}>

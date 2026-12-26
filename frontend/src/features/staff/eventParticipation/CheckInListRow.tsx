@@ -10,6 +10,7 @@ import { RegistrationPicker } from "../eventPickers";
 import type { PickerOption } from "../AsyncSearchPicker";
 import { adminBase, useStaffCommand, type CheckInList, type ListEligibility } from "./api";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 
 export const LIST_REASONS = (): Record<string, string> => ({
   not_confirmed: t`No confirmed place.`, entry_required: t`Check them in at the door first.`,
@@ -33,19 +34,20 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
   const client = useQueryClient();
   const command = useStaffCommand<CheckInList>(eventId), scan = useStaffCommand<ListEligibility>(eventId);
   const [open, setOpen] = useState(false), [registration, setRegistration] = useState("");
+  const guest = parseIntegerDraft(registration, 1);
   const [person, setPerson] = useState<PickerOption | null>(null);
   const [result, setResult] = useState<ListEligibility | null>(null), [checked, setChecked] = useState(false);
   // Read-only eligibility check: answers "may they collect, and how often so far" without recording anything.
   const lookup = useMutation({ mutationFn: () => staffRequest<ListEligibility>(
-    `${adminBase(eventId)}/checkin-lists/${list.id}/lookup/?registration_id=${encodeURIComponent(registration)}`) });
+    `${adminBase(eventId)}/checkin-lists/${list.id}/lookup/?registration_id=${guest.value}`) });
   const scanCode = (scan.error as { code?: string } | null)?.code ?? "";
   const undo = (value: ListEligibility) => async () => {
     await staffRequest(`${adminBase(eventId)}/checkin-lists/${list.id}/scan/${value.scan_id}/undo/`, { method: "POST", body: "{}" });
     setResult(null);
     await client.invalidateQueries({ queryKey: ["staff-event-participation", eventId] });
   };
-  const collect = (override = false) => scan.mutate({ suffix: `/checkin-lists/${list.id}/scan/`, body: {
-    operation_id: crypto.randomUUID(), registration_id: Number(registration), ...(override ? { override: true } : {}) } }, { onSuccess: value => {
+  const collect = (override = false) => guest.value !== null && scan.mutate({ suffix: `/checkin-lists/${list.id}/scan/`, body: {
+    operation_id: crypto.randomUUID(), registration_id: guest.value, ...(override ? { override: true } : {}) } }, { onSuccess: value => {
     setResult(value); setChecked(false);
     const left = value.undo_until ? new Date(value.undo_until).getTime() - Date.now() : 0;
     toast(t`${ph({ name: value.name })} collected from ${ph({ listName: list.name })}.`, left > 1000 && value.scan_id ? { undo: undo(value), undoKey: `checkin-list-scan-${value.scan_id}`, duration: Math.min(left, 60_000) } : {});
@@ -78,9 +80,10 @@ export function CheckInListRow({ eventId, list, canManage, first, last, onMove, 
       {canManage ? <RegistrationPicker eventId={eventId} label={t`Guest`} value={person} onChange={next => {
         setPerson(next); setRegistration(next ? String(next.id) : ""); setResult(null); scan.reset(); }} />
       : <label className="grid gap-1 text-sm text-ink">{t`Registration number`}<input className="desk-input" inputMode="numeric" required value={registration}
-        onChange={e => { setRegistration(e.target.value.replace(/\D/g, "")); setResult(null); scan.reset(); }} /></label>}
-      <button type="button" className="desk-button" disabled={!registration || lookup.isPending} onClick={check}>{t`Check first`}</button>
-      <button type="submit" className="desk-button" disabled={!registration || scan.isPending}>{t`Record collection`}</button>
+        onChange={e => { setRegistration(e.target.value); setResult(null); scan.reset(); }} />
+        {registration && guest.error ? <span className="text-danger">{guest.error}</span> : null}</label>}
+      <button type="button" className="desk-button" disabled={guest.value === null || lookup.isPending} onClick={check}>{t`Check first`}</button>
+      <button type="submit" className="desk-button" disabled={guest.value === null || scan.isPending}>{t`Record collection`}</button>
       {scanCode === "waitlisted" ? <button type="button" className="desk-button-primary" disabled={scan.isPending} onClick={() => collect(true)}>{t`Let them collect anyway`}</button> : null}
       <LiveStatus as="div" aria-live="polite" className="text-sm">
         {result ? <span className="text-ink">{t`${ph({ name: result.name })}: ${ph({ used: result.used })} of ${ph({ allowed: result.allowed })} collected.`}

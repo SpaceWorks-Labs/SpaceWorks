@@ -17,6 +17,7 @@ import { toast } from "../../../components/ui/toastStore";
 import { changedOnly } from "../../../lib/keepTyped";
 import { useServerDraft } from "../../../lib/useServerDraft";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
 
 type DashboardDraft = { id: string; title: string };
 const toDraft = (rows: AnalyticsDashboard[]): DashboardDraft[] => rows.map((row) => ({ id: String(row.id), title: row.title }));
@@ -45,11 +46,13 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
   const placed = placeFieldErrors(update.error, ["metabase_url", "embed_secret"],
     update.error instanceof StructuredApiError ? "" : t`Try again.`);
   const wire = wireFieldErrors(placed.on, errorIds);
-  const rowsOf = (rows: DashboardDraft[]) => rows.filter((row) => row.id.trim()).map((row) => ({ id: Number(row.id), title: row.title.trim() }));
+  // A row counts once its number box holds something; `submit` refuses one whose number is missing or unreadable.
+  const numberMissing = (row: DashboardDraft) => row.id.trim() ? parseIntegerDraft(row.id, 1).value === null : Boolean(row.title.trim());
+  const rowsOf = (rows: DashboardDraft[]) => rows.filter((row) => row.id.trim()).map((row) => ({ id: parseIntegerDraft(row.id, 1).value, title: row.title.trim() }));
   const submit = (event: FormEvent) => {
     event.preventDefault();
     // An empty row is only leftover; a titled row without its number would vanish, so it is asked for instead.
-    const missingNumber = dashboards.some((row) => !row.id.trim() && row.title.trim());
+    const missingNumber = dashboards.some(numberMissing);
     setIncomplete(missingNumber);
     if (missingNumber || update.isPending) return;
     update.mutate({
@@ -81,9 +84,9 @@ export function AnalyticsSettings({ scope }: { scope: AnalyticsScope }) {
           {dashboards.map((row, index) => (
             <div className="flex flex-wrap items-end gap-2" key={index}>
               <label className="grid gap-1 text-sm">{t`Number`}<input className="desk-input w-28" inputMode="numeric" value={row.id} aria-label={t`Dashboard ${ph({ number: index + 1 })} number`}
-                  aria-invalid={(incomplete && !row.id.trim() && Boolean(row.title.trim())) || undefined}
-                  aria-describedby={incomplete && !row.id.trim() && row.title.trim() ? `${errorIds}-number` : undefined}
-                  onChange={(event) => setRow(index, { id: event.target.value.replace(/\D/g, "") })} />
+                  aria-invalid={(incomplete && numberMissing(row)) || undefined}
+                  aria-describedby={incomplete && numberMissing(row) ? `${errorIds}-number` : undefined}
+                  onChange={(event) => setRow(index, { id: event.target.value })} />
               </label>
               <label className="grid min-w-48 flex-1 gap-1 text-sm">{t`Title`}<input className="desk-input" value={row.title} maxLength={120} aria-label={t`Dashboard ${ph({ number: index + 1 })} title`}
                   onChange={(event) => setRow(index, { title: event.target.value })} />

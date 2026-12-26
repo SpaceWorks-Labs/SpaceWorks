@@ -14,6 +14,8 @@ import {
   useUpdateEvidenceRetention,
 } from "./evidenceRetentionApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { parseIntegerDraft } from "../../lib/integerDraft";
+import { boxText, shownBoxText } from "../../lib/typedNumber";
 
 
 // P6-F10: Intl's "megabyte" is decimal (10^6 bytes), so divide by 1,000,000, not 2^20.
@@ -35,8 +37,8 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
   const [days, setDays] = useState("");
   const [daysTouched, setDaysTouched] = useState(false);
   const [confirmation, setConfirmation] = useState<{ override: number | null; days: number } | null>(null);
-  const numericDays = Number(days);
-  const validDays = Number.isInteger(numericDays) && numericDays >= 30 && numericDays <= 3650;
+  const { value: numericDays, error: daysError } = parseIntegerDraft(days, 30, 3650);
+  const validDays = numericDays !== null;
   const previewDays = confirmation?.days ?? (validDays ? numericDays : effectiveDays);
   const preview = useEvidenceRetentionPreview(
     makerspaceId, effectiveDays, Boolean(policy.data),
@@ -82,11 +84,12 @@ export function EvidenceRetentionPanel({ makerspaceId }: { makerspaceId: number 
             type="number"
             min="30"
             max="3650"
-            value={days}
+            value={shownBoxText(days)}
+            aria-invalid={daysError !== null || undefined}
             disabled={Boolean(confirmation) || update.isPending}
-            onChange={(event) => { setDays(event.target.value); setDaysTouched(true); }}
+            onChange={(event) => { setDays(boxText(event.target)); setDaysTouched(true); }}
             required
-          />
+          />{daysError ? <span className="font-normal text-danger">{daysError}</span> : null}
         </label>
         <SettingsEditorActions dirty={days !== String(effectiveDays) || (daysTouched && policy.data.override_days === null)} onDiscard={() => { setDays(String(effectiveDays)); setDaysTouched(false); }} pending={update.isPending} disabled={!validDays || update.isPending || Boolean(confirmation)} />
         <button

@@ -119,6 +119,22 @@
 403,
 "permission_denied"
 ],
+"admin-makerspace-grafana-connection|PATCH": [
+403,
+"permission_denied"
+],
+"admin-makerspace-grafana-test|POST": [
+403,
+"permission_denied"
+],
+"admin-makerspace-grafana-token|DELETE": [
+403,
+"permission_denied"
+],
+"admin-makerspace-grafana-token|POST": [
+403,
+"permission_denied"
+],
 "admin-makerspace-logo|DELETE": [
 404,
 "not_found"
@@ -232,8 +248,8 @@
 "permission_denied"
 ],
 "admin-notification-recipient-rules|PUT": [
-403,
-"permission_denied"
+404,
+"not_found"
 ],
 "admin-notification-recipients|PATCH": [
 403,
@@ -299,6 +315,22 @@
 403,
 "permission_denied"
 ],
+"admin-platform-grafana-connection|PATCH": [
+403,
+"permission_denied"
+],
+"admin-platform-grafana-test|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-grafana-token|DELETE": [
+403,
+"permission_denied"
+],
+"admin-platform-grafana-token|POST": [
+403,
+"permission_denied"
+],
 "admin-platform-ip-block-unblock|POST": [
 403,
 "permission_denied"
@@ -352,6 +384,10 @@
 "permission_denied"
 ],
 "admin-platform-space-capability-purge|POST": [
+403,
+"permission_denied"
+],
+"admin-platform-telemetry|PATCH": [
 403,
 "permission_denied"
 ],

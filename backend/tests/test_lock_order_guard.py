@@ -1018,6 +1018,24 @@ def _fresh_makerspace(node, scope, index, factory, seen=frozenset()):
     return False
 
 
+def _always_evaluated(node):
+    """The expression and every part of it that runs whenever it does.
+
+    Not the body of a lambda or comprehension, a branch of `x if c else y`, or a later operand of and/or.
+    """
+    if isinstance(node, ast.Lambda | ast.ListComp | ast.SetComp | ast.DictComp | ast.GeneratorExp):
+        return
+    yield node
+    if isinstance(node, ast.IfExp):
+        parts = [node.test]
+    elif isinstance(node, ast.BoolOp):
+        parts = node.values[:1]
+    else:
+        parts = ast.iter_child_nodes(node)
+    for part in parts:
+        yield from _always_evaluated(part)
+
+
 def _unconditional_calls(body):
     """Calls a function body always reaches, in order; stops at anything that may return early."""
     for stmt in body:
@@ -1025,7 +1043,7 @@ def _unconditional_calls(body):
             yield from _unconditional_calls(stmt.body)
         elif isinstance(stmt, (ast.Expr, ast.Assign, ast.AnnAssign, ast.Return)):
             if isinstance(stmt.value, ast.Call):
-                yield from (node for node in ast.walk(stmt.value) if isinstance(node, ast.Call))
+                yield from (node for node in _always_evaluated(stmt.value) if isinstance(node, ast.Call))
         if any(isinstance(node, ast.Return) for node in ast.walk(stmt)):
             return
 
@@ -1675,6 +1693,18 @@ def may_leave_first(ids):
     if not ids:
         return
     lock_makerspaces(ids, role="write", serialize=True)
+
+def locks_after_commit(ids):
+    transaction.on_commit(lambda: lock_makerspaces(ids, role="write", serialize=True))
+
+def locks_in_one_branch(ids):
+    use(lock_makerspaces(ids, role="write", serialize=True) if ids else None)
+
+def locks_in_a_later_operand(ids):
+    use(ids and lock_makerspaces(ids, role="write", serialize=True))
+
+def locks_once_per_item(ids):
+    use(lock_makerspaces([pk], role="write", serialize=True) for pk in ids)
 """
     caller = """\
 from django.db import models, transaction
@@ -1693,7 +1723,8 @@ def followed(ids, pk, space):
     autocommit = caller.replace("@transaction.atomic\ndef followed", "def after_autocommit").replace(
         "    row = Item", "    with transaction.atomic():\n     row = Item").replace("    record(None", "     record(None")
     probes = {name: caller.replace("followed", f"after_{name}").replace("takes", name)
-              for name in ("lock_named_but_does_not", "takes_sometimes", "may_leave_first")}
+              for name in ("lock_named_but_does_not", "takes_sometimes", "may_leave_first", "locks_after_commit",
+                           "locks_in_one_branch", "locks_in_a_later_operand", "locks_once_per_item")}
     probes["autocommit"] = autocommit
     sources = {"example/helpers.py": helper, "example/api.py": caller,
                **{f"example/{name}.py": source for name, source in probes.items()}}

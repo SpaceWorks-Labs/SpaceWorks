@@ -62,18 +62,18 @@ class InstallerRecordTests(unittest.TestCase):
         topology.write_bytes(b"old")
         stale = topology.with_suffix(".restore-new")
         stale.touch()
-        original_lstat = Path.lstat
+        original_fstat, recorded = os.fstat, snapshot.stat().st_ino
 
-        def match_snapshot_owner(path):
-            info = original_lstat(path)
-            if path == snapshot:
+        def match_snapshot_owner(descriptor):
+            info = original_fstat(descriptor)
+            if info.st_ino == recorded:
                 attrs = list(info)
                 attrs[4] = 0
                 return os.stat_result(attrs)
             return info
 
         with patch.object(sys, "argv", ["record-snapshot.py", "restore", str(ops), str(snapshot)]):
-            with patch.object(snapshots.os, "geteuid", return_value=0), patch.object(Path, "lstat", match_snapshot_owner):
+            with patch.object(snapshots.os, "geteuid", return_value=0), patch.object(snapshots.os, "fstat", match_snapshot_owner):
                 snapshots.main()
         self.assertEqual(topology.read_bytes(), b'{"fixture": 1}\n')
         self.assertEqual(stat.S_IMODE(topology.stat().st_mode), 0o640)

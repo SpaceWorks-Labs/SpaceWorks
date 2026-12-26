@@ -237,7 +237,7 @@ def test_directory_escalation_returns_fresh_install_to_the_operator(installer):
 
 @pytest.mark.parametrize("args", [("--repo", "Example-Owner/MyFork"), ("--repo=Example-Owner/MyFork",)])
 def test_repo_flag_selects_the_fork_without_the_environment_variable(installer, args):
-    result, log = run(installer, *args, "--non-interactive")
+    result, log = run(installer, *args, "--non-interactive", "--answers-file", str(installer[0] / "answers.json"))
     assert result.returncode == 0, result.stderr
     assert "repository=Example-Owner/MyFork" in log
 

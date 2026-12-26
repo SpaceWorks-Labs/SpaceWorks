@@ -60,6 +60,6 @@ def test_incomplete_bundle_refuses_before_replacing_any_file(tmp_path):
     source.mkdir()
     (target / "setup.sh").write_text("private original")
     result = invoke(target, source)
-    assert result.returncode != 0 and "lacks VERSION" in result.stderr
+    assert result.returncode != 0 and "lacks a regular standalone VERSION" in result.stderr
     assert (target / "setup.sh").read_text() == "private original"
     assert not (target / "backups").exists()

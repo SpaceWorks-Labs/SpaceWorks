@@ -47,8 +47,9 @@ def test_public_read_returns_seeded_projection_without_tenant_standing(route, ke
             assert response.data["total"] == 1
             assert response.data["others_count"] == 1 and response.data["people"] == []  # counts privacy
         elif route == "public-machines-now":
-            assert response.data == {"in_use": 0, "free": 1, "out_of_service": 0,
-                "items": [{"name": "G6 public machine", "type": "G6 machine type", "status": "free"}]}
+            # The neighbour's session is running, so the machine is in use; whose it is stays untold.
+            assert response.data == {"in_use": 1, "free": 0, "out_of_service": 0,
+                "items": [{"name": "G6 public machine", "type": "G6 machine type", "status": "in_use"}]}
         else:
             assert response.data == {"sections": ["opening_hours"], "privacy": "counts", "refresh_seconds": 60}
     # Public/anonymous reads share the projection; no actor's private rows are exposed.

@@ -44,7 +44,8 @@ def test_display_state_bearer_reveals_exact_seeded_panels_and_records_heartbeat(
         if missing == "machines":
             assert response.data["machines"] is None
         else:
-            assert response.data["machines"]["items"] == [{"name": "G6 public machine", "type": "G6 machine type", "status": "free"}]
+            # The neighbour's session is running, so the machine is not offered as free; whose it is stays untold.
+            assert response.data["machines"]["items"] == [{"name": "G6 public machine", "type": "G6 machine type", "status": "in_use"}]
         if missing == "events":
             assert response.data["calendar"] is None
         else:

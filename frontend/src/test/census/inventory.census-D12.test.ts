@@ -22,11 +22,14 @@ describe("D12 source-derived route and exemption drift guards", () => {
     expect(existsSync(resolve(ROOT, "openapi-schema.json"))).toBe(true);
   });
   it("pins every JSX route, mapped route, conditional element and staff-registry screen", () => {
-    expect(routes).toHaveLength(715);
-    expect(new Set(routes.map(row => row.id)).size).toBe(715);
-    expect(new Set(routes.map(row => row.pattern)).size).toBe(436);
+    // 2026-12-26, 715 -> 728, read route by route: the imprint (3), the page that confirms a new e-mail
+    // address (2), the reminder link page (2), a person's own data and its prepared copy (6). On a space's own
+    // site `/m/:slug` became `/m/:slug/*`, so old space links open there; no other route went away.
+    expect(routes).toHaveLength(728);
+    expect(new Set(routes.map(row => row.id)).size).toBe(728);
+    expect(new Set(routes.map(row => row.pattern)).size).toBe(445);
     expect(createHash("sha256").update(JSON.stringify(semantic)).digest("hex"))
-      .toBe("dbb3b8731423a7aa9c5add0f681cc0fed2c34d30e8e4f22d7b67ab44d283d7f7");
+      .toBe("a17e3b79a634b7bd50859ff32653aa1e287dc59b70526c9055b51171e6fbef1c");
   });
   it("requires every staff screen to have a source-derived mounted-leaf obligation", () => {
     expect(routes.filter(row => row.leaves?.length === 0).map(row => row.id)).toEqual([]);

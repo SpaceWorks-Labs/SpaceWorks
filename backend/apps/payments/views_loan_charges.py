@@ -22,12 +22,11 @@ from apps.payments.models_pricing_rules import LoanFeeWaiver
 from apps.payments.pricing.errors import ChargesOff, PricingDisabled
 from apps.payments.pricing.loan_charges_payload import charge_row, loan_charges_payload
 from apps.payments.pricing.serializers_rules import (
-    LoanAccountabilityChargeResultSerializer, LoanAccountabilityChargeSerializer, LoanChargesSerializer, LoanFeeWaiverCreateSerializer,
+    LOAN_READERS, LoanAccountabilityChargeResultSerializer, LoanAccountabilityChargeSerializer, LoanChargesSerializer, LoanFeeWaiverCreateSerializer,
     LoanFeeWaiverResultSerializer, LoanFeeWaiverRevokeSerializer, LoanFeeWaiverSerializer,
 )
 
 TAGS = ["Pricing"]
-READ_ACTIONS = (rbac.Action.RETURN_REQUEST, rbac.Action.ISSUE_REQUEST, rbac.Action.VIEW_FINANCE)
 
 
 def _request(actor, makerspace_id, request_id, *actions, before=None):
@@ -43,9 +42,9 @@ def _request(actor, makerspace_id, request_id, *actions, before=None):
     loan = HardwareRequest.objects.select_related("makerspace").filter(makerspace_id=makerspace_id, pk=request_id).first()
     if loan is None:
         raise Http404
-    if not any(rbac.can(actor, action, loan.makerspace_id) for action in (actions or READ_ACTIONS)):
+    if not any(rbac.can(actor, action, loan.makerspace_id) for action in (actions or LOAN_READERS)):
         deny_local(actor, loan.makerspace_id, before=(lambda _pk: before(loan)) if before else None)
-    elif not actions and not any(rbac.can(actor, action, loan.makerspace_id) for action in READ_ACTIONS[:2]):
+    elif not actions and not any(rbac.can(actor, action, loan.makerspace_id) for action in LOAN_READERS[:2]):
         # A finance-only reader limited to a unit reads only that unit's borrowers (decision 2297).
         require_user_in_scope(actor, loan.makerspace_id, loan.requester_id, rbac.Action.VIEW_FINANCE)
     return loan

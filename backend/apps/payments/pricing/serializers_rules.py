@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.payments.money_fields import MoneyField
 
+from apps.accounts import rbac
 from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.models_pricing import PriceOverride, PricingDomain
@@ -92,8 +93,14 @@ class PriceDiscountSerializer(PiiMaskingSerializerMixin, serializers.ModelSerial
         return attrs
 
 
+#: Each of these opens the money of a loan.
+LOAN_READERS = (rbac.Action.RETURN_REQUEST, rbac.Action.ISSUE_REQUEST, rbac.Action.VIEW_FINANCE)
+
+
 class LoanFeeWaiverSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
     pii_account_fields = ("created_by_name",)
+    created_by = serializers.PrimaryKeyRelatedField(
+        read_only=True, allow_null=True, help_text="Null when the reader, limited to one unit, does not know this colleague.")
     created_by_name = serializers.SerializerMethodField()
     revoked = serializers.SerializerMethodField()
     covered = serializers.SerializerMethodField()
@@ -113,6 +120,20 @@ class LoanFeeWaiverSerializer(PiiMaskingSerializerMixin, serializers.ModelSerial
 
     def get_covered(self, row) -> list[str]:
         return sorted(row.covered())
+
+    def to_representation(self, row):
+        data = super().to_representation(row)
+        if not self._colleagues(row).knows_staff(row.created_by_id):
+            data.update(created_by=None, created_by_name=gettext("A colleague"))
+        return data
+
+    def _colleagues(self, row):
+        """Staff limited to one unit are not told who of another unit waived (decision 2344); asked once per page."""
+        from apps.makerspaces.colleague_names import Colleagues
+        cache = self.context.setdefault("waiver_colleagues", {})
+        if row.makerspace_id not in cache:
+            cache[row.makerspace_id] = Colleagues(self.context["request"].user, row.makerspace_id, LOAN_READERS)
+        return cache[row.makerspace_id]
 
 
 class LoanFeeWaiverCreateSerializer(serializers.Serializer):

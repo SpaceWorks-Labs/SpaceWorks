@@ -20,7 +20,7 @@ from tests.modules.switch_matrix_object_helpers import response_pair, rolled_bac
 pytestmark = [pytest.mark.django_db, pytest.mark.area_machine_service, pytest.mark.area_machines]
 DESTINATIONS = {
     "accept": "accepted", "reject": "rejected", "start": "in_progress", "complete": "completed",
-    "fail": "failed", "collect": "collected", "mark_uncollected": "uncollected", "cancel": "cancelled",
+    "fail": "failed", "close_failed": "failed", "collect": "collected", "mark_uncollected": "uncollected", "cancel": "cancelled",
     "create_reprint": "accepted", "request_changes": "changes_requested", "resubmit": "pending",
     "send_quote": "quoted", "approve_quote": "accepted", "decline_quote": "cancelled",
     "promote_prepaid": "accepted", "reorder": None, "pin_urgent": None, "assign_machine": None,
@@ -31,7 +31,7 @@ EVENTS = {
     "promote_prepaid": "prepaid_queued", "reorder": "reordered", "pin_urgent": "urgent_pinned",
     "assign_machine": "machine_preassigned", "mark_uncollected": "uncollected",
     "accept": "accepted", "reject": "rejected", "start": "started", "complete": "completed",
-    "fail": "failed", "collect": "collected", "cancel": "cancelled",
+    "fail": "failed", "close_failed": "failed_closed", "collect": "collected", "cancel": "cancelled",
 }
 NOOP_EXEMPTIONS = {
     "promote_prepaid": "Settlement sweep returns None for non-quoted/non-prepaid/non-settled candidates, without mutation.",
@@ -69,7 +69,9 @@ def seed(w, operation, status):
         assigned_machine=w.machine if status == "in_progress" else None,
         completed_at=timezone.now() - timedelta(days=20) if status == "completed" else None,
         changes_requested_at=timezone.now() - timedelta(hours=1),
-        prepay=operation == "promote_prepaid", **quote)
+        prepay=operation == "promote_prepaid",
+        quote_approved_at=timezone.now() if operation == "promote_prepaid" else None,  # only an agreed price queues
+        failure_outcome="staff_decide" if status == "failed" else "", **quote)
     Machine.objects.filter(pk=w.machine.pk).update(status="running" if status == "in_progress" else "idle")
     row.refresh_from_db()
     w.machine.refresh_from_db()

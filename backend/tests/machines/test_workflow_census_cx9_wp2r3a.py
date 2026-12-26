@@ -21,6 +21,7 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_machine_service]
 POLICY = {
     "accept": {"pending"}, "reject": {"pending", "changes_requested", "quoted"},
     "start": {"accepted"}, "complete": {"in_progress"}, "fail": {"in_progress"},
+    "close_failed": {"failed"},  # the job stays failed; its outcome leaves "staff decide"
     "collect": {"completed"}, "mark_uncollected": {"completed"},
     "cancel": {"pending", "changes_requested", "quoted", "accepted", "in_progress", "cancelled"},
     "create_reprint": {"failed", "completed", "collected"},

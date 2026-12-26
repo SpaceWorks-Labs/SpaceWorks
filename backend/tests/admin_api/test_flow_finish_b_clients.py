@@ -92,7 +92,7 @@ def test_create_in_an_archived_space_answers_like_an_unknown_space_and_writes_no
     assert not ApiClient.objects.filter(makerspace=space).exists() and _audit("api_client.created") == 0
 
 
-def test_an_api_key_request_is_stored_for_a_live_space_and_refused_403_once_the_space_is_archived():
+def test_an_api_key_request_is_stored_for_a_live_space_and_answered_404_once_the_space_is_archived():
     space = make_space("fb-keyreq")
     requester = make_member("fb-keyreq-user", space)
     api = authenticated_client(requester)
@@ -103,5 +103,8 @@ def test_an_api_key_request_is_stored_for_a_live_space_and_refused_403_once_the_
     assert live.status_code == 201 and live.json()["status"] == "pending"
     Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
     closed = api.post(url, body, format="json")
-    assert (closed.status_code, closed.json()["code"]) == (403, "permission_denied")
+    missing = api.post(url, {**body, "makerspace": MISSING}, format="json")
+    # An archived space answers exactly like one that never existed, for its own members too.
+    assert (closed.status_code, closed.json()["code"]) == (404, "not_found")
+    assert (closed.status_code, closed.json()) == (missing.status_code, missing.json())
     assert ApiKeyRequest.objects.filter(makerspace=space).count() == 1

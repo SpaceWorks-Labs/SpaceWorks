@@ -50,9 +50,10 @@ def test_no_view_reads_a_secret_evidence_or_contact_column(view):
 
 def test_personal_data_lives_only_in_members_and_is_masked():
     pii = {(view.name, column.name) for view in all_views() for column in view.columns if column.pii}
-    # Version 2 adds two masked person ids (shop buyer, prize recipient), never a name or contact.
+    # Names and contacts exist only in `members`; elsewhere a person is a masked id, never free text.
     assert pii == {("members", "display_name"), ("members", "email"), ("shop_orders", "member_id"),
-                   ("prize_payouts", "recipient_id")}
+                   ("prize_payouts", "recipient_id"), ("event_orders", "member_id"),
+                   ("machine_access_grants", "member_id"), ("adapter_access_decisions", "member_id")}
     members = next(view for view in all_views() if view.name == "members")
     assert "show_member_details" in render(members, SPACE)
     platform = render(members, PLATFORM)
@@ -140,7 +141,7 @@ def test_release_twelve_views_carry_ids_not_people_or_text():
         # "title" must not match inside "entitlements" (the guest pass entitlement columns).
         assert not any(re.search(rf"(?<![a-z]){word}", sql) if word == "title" else word in sql
                        for word in banned), view.name
-        assert not any(column.pii for column in view.columns), view.name
+        assert {column.name for column in view.columns if column.pii} <= {"member_id"}, view.name
 
 
 def test_included_hours_view_reads_the_ledger_and_signs_reversals():

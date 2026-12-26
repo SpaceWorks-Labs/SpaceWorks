@@ -7,8 +7,8 @@ Audience: the Android and iOS app developers, and whoever continues this audit. 
 Scope (owner decisions 353 to 355): every API operation the web app calls must be callable by a native
 device token with exactly the same checks as the web session (member, staff, space manager, platform),
 with payments and sign-in covered end to end. This file is the working record: what was verified, what was
-fixed, what is still open. The two generated tables at the end are rebuilt by the scripts in
-`handover/reports/mobile-parity/` (see "How to regenerate").
+fixed, what is still open. The two tables at the end were generated from the web app's calls
+and the OpenAPI snapshot (see "How the tables are kept true").
 
 ## How native tokens are admitted (verified in code)
 
@@ -162,8 +162,7 @@ Open, in priority order:
    governance consoles (organization-derived authority is cut for native sessions: `_delegated` returns False and
    RBAC drops organization grants, so there is no makerspace to select), superadmin-only routes (backup download,
    machine-service report, space-pack profiles, restrict / restore access, deployment report catalog) and the
-   booking staff invite redeem (native member sessions refuse it). Parity is regenerated from the repo with
-   `handover/reports/mobile-parity/` (`spa_inventory.py` -> `url_names.py` -> `parity_table.py` -> `gen_doc.py`) and
+   booking staff invite redeem (native member sessions refuse it). Parity is
    guarded by `backend/tests/api_r2/test_native_staff_registry_0120.py`, which reads the SPA sources and fails the
    build when a staff route the SPA calls has no lookup and is not declared in `NATIVE_STAFF_WEB_ONLY`.
 2. ~~The auth items marked "open" above~~ Resolved (MOB-AUTH2, decision 358): native GitHub sign-in and native
@@ -180,8 +179,8 @@ Open, in priority order:
    (and header) and assert the response is not a 401 or an auth-reason 403 ("Makerspace target could not be
    resolved", "delegated authority source is required").
 
-How to regenerate: from the repo root `python handover/reports/mobile-parity/spa_inventory.py`, then the
-matching scripts in that folder (`parity_table.py`, `gen_doc.py`) as described in their docstrings.
+How the tables are kept true: `backend/tests/api_r2/test_native_staff_registry_0120.py` compares the staff routes
+with the code. Update a row in the same commit that changes its route.
 
 ## Full parity table: every operation the web SPA references
 

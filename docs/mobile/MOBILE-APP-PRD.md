@@ -1,6 +1,6 @@
 # Space Works mobile apps — PRD and build plan (Android + iOS)
 
-Version 4 | 2026-11-09 · Owner: Shaan (Space Works) · Builder: app developer
+Version 4 | 2026-11-09 · Owner: Space Works · Builder: app developer
 
 Version 4 adds the release 1.0.0 surfaces (§7 "Release 1.0.0 additions"): contextual
 equipment requests and kits, loan context, staff booking price confirmation and readiness,
@@ -588,7 +588,8 @@ one makerspace. `GET /auth/account/deletion` returns
 `{deletable,restorable,restore_reason,blockers:[Blocker],reauth:{required,methods:string[]}}`.
 Each Blocker contains `{code,makerspace_id:number|null,makerspace_slug:string|null,
 makerspace_member_url:string|null,organization_id:number|null,organization_url:string|null,
-count:number,detail:string,makerspace_closed:boolean}`. Display every blocker and its server message; use tenant IDs/slugs
+count:number,detail:string,makerspace_closed:boolean,
+makerspace_paused:boolean}`. Display every blocker and its server message; use tenant IDs/slugs
 for in-app fix navigation and offer the trusted deployment web console for organization fixes.
 Codes currently include `unpaid_charges`, `refund_in_progress`, `refund_under_review`, `deposit_held`, `active_loans`, `active_loans_without_account`
 (borrowed without signing in: offer the space's contact, not the loans screen),
@@ -596,6 +597,7 @@ Codes currently include `unpaid_charges`, `refund_in_progress`, `refund_under_re
 `upcoming_bookings`, `upcoming_registrations`, `last_manager`, `last_org_governor`,
 `makerspace_gated`, `superadmin`. Unknown codes still display `detail`.
 With `makerspace_closed` show `detail` without a link into the space (charges stay on the archived-payments screen).
+With `makerspace_paused` show `detail` without any link, also for charges and refunds.
 
 Before confirming, show `restorable` and `restore_reason`; do not promise recovery where the server
 says none. Deletion immediately archives the account and revokes sessions, memberships and push.
@@ -1259,7 +1261,7 @@ Done when, in **each** repo:
    coordinator (unit-tested with a fake server: N concurrent 401s → exactly 1 refresh call).
 6. Screens: server-URL entry (validates by calling `/api/v1/health/`), sign-in placeholder, tab shell
    (Home, Inventory, Activity, Inbox, Profile; a Staff tab hidden by default), light/dark, font scaling.
-7. `AGENTS.md` in the repo (copy §10 below) and `docs/WHITE-LABEL.md` skeleton.
+7. The rules of §10 below in the repo's contributor guide and `docs/WHITE-LABEL.md` skeleton.
 
 ### Analytics in the apps
 
@@ -1291,58 +1293,31 @@ and link-contract manifest paths).
   location if presence check-in is added, payments).
 - Stripe / Razorpay accounts live on the **server**, per makerspace. The app needs no secrets.
 
-## 10. How to run this with Codex — two agents
+## 10. Rules for building the two apps
 
-Run **two Codex agents in parallel**, one per repo. They never edit each other's repo.
+There is one repository per app, and each app is built only in its own repository.
 
-| | Agent A — Android | Agent B — iOS |
+| | Android | iOS |
 |---|---|---|
 | Repo | `SpaceWorks-Android` | `SpaceWorks-iOS` |
-| Owns | everything in that repo | everything in that repo |
-| Verifies with | `./gradlew lint test assembleDebug` locally + CI | CI (macOS) — `xcodegen generate && xcodebuild test` |
+| Checked with | `./gradlew lint test assembleDebug` locally + CI | CI (macOS) — `xcodegen generate && xcodebuild test` |
 
-Rules for both agents (put this in each repo's `AGENTS.md`):
+Rules for both (keep a copy in each repository's contributor guide):
 1. `docs/PRD.md` is the spec. If it and the code disagree, the PRD wins. If the PRD is unclear,
    **stop and ask**. Don't invent API fields.
 2. Only the generated client talks to the server. Never hand-write models. Never call an endpoint that
    is not in `api/openapi.json`.
-3. Work one phase at a time. For each phase: plan → implement → tests → CI green → commit(s) → phase
-   note in `docs/CHANGELOG.md`. Small commits, imperative one-line messages, e.g.
-   `feat(a0): theme generated from design tokens`. Add `Co-Authored-By: Codex <noreply@openai.com>` to
-   commits Codex wrote.
+3. Work one phase at a time, starting with **A0 Base** (§8 "A0 Base — detail", with the stack in §6). For each
+   phase: plan → implement → tests → CI green → commit(s) → phase note in `docs/CHANGELOG.md`. Small commits,
+   imperative one-line messages, e.g. `feat(a0): theme generated from design tokens`.
 4. **Parity**: same screens, same names, same flows, same error copy on both platforms. At the end of
-   each phase, each agent writes a parity checklist (screens and states covered) into the phase note.
-   The human compares the two.
+   each phase, write a parity checklist (screens and states covered) into the phase note of each app and
+   compare the two.
 5. Tests per phase: unit tests for every view model / state holder and the networking core, a
    MockWebServer / URLProtocol stub test for every API call used, and UI tests for the phase's main flow.
    A phase with failing or skipped tests is not done.
 6. Secrets: none in the repo, ever. No analytics or third-party SDKs beyond §6 without asking.
 7. Accessibility and dark mode are part of "done" in every phase, not a final polish pass.
-
-### Kick-off prompt — Agent A (Android)
-
-> You are building the Space Works Android app in this repo (`SpaceWorks-Android`). Read `docs/PRD.md`
-> fully. Implement **phase A0 Base** exactly as specified in §8 "A0 Base — detail", using the Android
-> stack in §6 and the rules in §10. Add the design repo as a submodule at `design/`, generate the theme
-> from `design/tokens/tokens.json`, wire `branding/brand.json`, generate the API client from
-> `api/openapi.json`, build the networking core with a tested single-flight refresh coordinator, the
-> server-URL screen and the tab shell, and a GitHub Actions workflow running lint, unit tests and a debug
-> build. Commit per logical step, finish with all tests green, write the A0 phase note with a parity
-> checklist, and list anything in the PRD you found ambiguous.
-
-### Kick-off prompt — Agent B (iOS)
-
-> You are building the Space Works iOS app in this repo (`SpaceWorks-iOS`). Read `docs/PRD.md` fully.
-> Implement **phase A0 Base** exactly as specified in §8 "A0 Base — detail", using the iOS stack in §6
-> and the rules in §10. Use XcodeGen (`project.yml`). Add the design repo as a submodule at `design/`,
-> generate the SwiftUI theme from `design/tokens/tokens.json`, wire `branding/brand.json` through a
-> generated `Brand.xcconfig`, generate the API client with swift-openapi-generator from
-> `api/openapi.json`, build the networking core (cookies disabled) with a tested single-flight refresh
-> coordinator, the server-URL screen and the tab shell, and a GitHub Actions macOS workflow running
-> `xcodegen generate` and `xcodebuild test`. Commit per logical step, finish with CI green, write the A0
-> phase note with a parity checklist, and list anything in the PRD you found ambiguous.
-
-For later phases, reuse the same prompt with the phase name, e.g. "Implement **phase A2 Member — read**".
 
 ## 11. Out of scope (v1)
 

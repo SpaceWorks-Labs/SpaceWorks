@@ -8,6 +8,7 @@ import { amendable, collectedPayee, permits } from "./types";
 import type { FinanceScope, PayoutDetail, PayoutEntry } from "./types";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { ReasonCodeField } from "./ReasonCodeField";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 export function PayoutRecording({ scope, payout, amends }: { scope: FinanceScope; payout: PayoutDetail; amends?: PayoutEntry }) {
   const payee = collectedPayee(payout.payee);
@@ -19,6 +20,7 @@ export function PayoutRecording({ scope, payout, amends }: { scope: FinanceScope
   const [reason, setReason] = useState("");
   const [isVoid, setIsVoid] = useState(amends?.is_void ?? false);
   const [confirmed, setConfirmed] = useState(false);
+  const sent = useUnsavedForm([amount, method, reference, paidAt, reason, isVoid]);
   const mutation = usePayoutCommand(scope, payout.id, amends ? `entries/${encodeURIComponent(amends.id)}/amend` : "record", t`The payout history was saved.`);
   const minor = typedToMinor(amount, payout.currency) ?? Number.NaN;
   const amountErrorId = useId();
@@ -44,7 +46,7 @@ export function PayoutRecording({ scope, payout, amends }: { scope: FinanceScope
         payee_revision: amends ? amends.payee_revision_id : payee!.id,
         expected_payee_version: payeeVersion ?? null, eligibility_revision: payout.eligibility_revision,
         ...(amends ? { reason_code: reason, is_void: isVoid } : method === "other" ? { reason_code: reason } : {}),
-      }); }}>
+      }, { onSuccess: sent }); }}>
     <h2 className="font-semibold">{amends ? t`Correct a recording error` : t`Record a completed payout`}</h2>
     <p className="text-sm text-muted">{t`Record the payment you already made. Space Works does not send money. Use a non-sensitive receipt reference, never bank details.`}</p>
     <p>{t`Maximum for this record: ${ph({ maximum: money(maximum, payout.currency) })}`}</p>

@@ -10,6 +10,7 @@ import { SlackInstallation } from "./SlackInstallation";
 import { WhatsAppApprovalRefresh } from "./WhatsAppApprovalRefresh";
 import { ChannelCallbackURLs } from "./ChannelCallbackURLs";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 type Props = { makerspaceId: number; spec: ChannelSpec; row?: Channel; moduleInstalled: boolean };
 
@@ -38,6 +39,8 @@ export function ChannelSetupForm({ makerspaceId, spec, row, moduleInstalled }: P
   const addressed = spec.key === "sms" || spec.key === "whatsapp";
   const rotates = draft.provider !== initial.provider || draft.integration_identity !== initial.integration_identity || typed
     || clearCredentials || Boolean(draft.use_platform_sender) !== Boolean(initial.use_platform_sender);
+  const switched = (["enabled", "personal_enabled", "room_enabled", "email_fallback", "activation_hold"] as const).some(key => Boolean(draft[key]) !== Boolean(initial[key]));
+  useUnsavedWork(rotates || switched || !sameQuotas(draft.quotas, initial.quotas) || !sameTemplates(draft.templates, initial.templates));
   const chat = spec.providers.some(item => item.identityLabel || item.derivedIdentity || item.installation);
 
   function submit() {

@@ -13,6 +13,7 @@ import { joinFieldsInput } from "./joinFields/uploadJoinPhoto";
 import { ErrorText } from "../../components/ui";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { filledOnly, useUnsavedForm } from "../../lib/unsavedWork";
 
 export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJoin, onSignIn, plans = [], invite = null, inviteCode = "", showPrice = true, unitSlot = null, checkSlot, makerspaceId, preview }: {
   settings: PublicAdmission;
@@ -43,6 +44,7 @@ export function AdmissionJoin({ settings, signedIn, pending, error, onRetry, onJ
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [planId, setPlanId] = useState<number | null>(null);
   const [extras, setExtras] = useState(EMPTY_EXTRAS);
+  useUnsavedForm([filledOnly(answers), extras]);
   const [extrasErrors, setExtrasErrors] = useState<JoinExtrasErrors>({});
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");

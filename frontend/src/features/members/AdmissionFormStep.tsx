@@ -9,6 +9,7 @@ import { formatDateTime } from "../../lib/format";
 import { ApplicationFormFields } from "./ApplicationFormFields";
 import { customAnswerErrors, validateCustomAnswers, type CustomAnswers } from "../forms/customFormTypes";
 import { admissionForm, admissionKeys, completeAdmissionForm } from "./membershipAdmissionApi";
+import { filledOnly, UnsavedWork } from "../../lib/unsavedWork";
 
 const REFUSALS: Record<string, () => string> = {
   membership_form_overdue: () => t`The time to complete this form has passed. Send a new request to join.`,
@@ -46,6 +47,7 @@ export function AdmissionFormStep({ makerspaceId }: { makerspaceId: number }) {
   };
   const due = form.data.form_due_at;
   return <div className="mt-3 grid gap-4">
+    <UnsavedWork dirty={form.data.editable && !send.isSuccess && answers !== null && JSON.stringify(filledOnly(answers)) !== JSON.stringify(filledOnly(savedAnswers(form.data.answers)))} />
     <Callout size="panel" tone="success" lead={t`Your request was accepted.`}
       body={due ? t`Please complete your membership form by ${ph({ due: formatDateTime(due) })}.` : t`Please complete your membership form.`} />
     {form.data.editable ? <form className="grid gap-4" aria-label={t`Complete your membership form`} onSubmit={(event) => { event.preventDefault(); submit(); }}>

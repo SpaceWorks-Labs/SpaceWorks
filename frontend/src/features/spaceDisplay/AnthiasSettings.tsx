@@ -7,6 +7,7 @@ import { isRetryable, placeFieldErrors, StructuredApiError } from "../../lib/api
 import { toast } from "../../components/ui/toastStore";
 import { anthiasApi, anthiasKeys, type AnthiasPlayer, type AnthiasTest } from "./anthiasApi";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedForm, useUnsavedWork } from "../../lib/unsavedWork";
 
 const REASONS = (): Record<string, string> => ({
   invalid_host: t`Use http:// or https:// and a host, for example http://192.168.1.20.`,
@@ -25,6 +26,7 @@ export function reasonText(code: string) {
 function PlayerRow({ makerspaceId, player, onChanged }: { makerspaceId: number; player: AnthiasPlayer; onChanged: () => void }) {
   const [tested, setTested] = useState<AnthiasTest | null>(null);
   const [form, setForm] = useState<{ name: string; host_url: string; username: string; password: string } | null>(null);
+  useUnsavedWork(form !== null && (form.name !== player.name || form.host_url !== player.host_url || form.username !== player.username || Boolean(form.password)));
   const update = useMutation({ mutationFn: ({ password, ...fields }: NonNullable<typeof form>) =>
     anthiasApi.update(makerspaceId, player.id, { ...fields, ...(password.trim() ? { password } : {}) }),
     onSuccess: () => { setForm(null); setTested(null); onChanged(); } });
@@ -87,6 +89,7 @@ export function AnthiasSettings({ makerspaceId, players, allowPrivate }: { maker
   const client = useQueryClient();
   const refresh = () => void client.invalidateQueries({ queryKey: anthiasKeys.players(makerspaceId) });
   const [form, setForm] = useState({ name: "", host_url: "", username: "", password: "" });
+  useUnsavedForm(form);
   const add = useMutation({ mutationFn: () => anthiasApi.create(makerspaceId, form), onSuccess: () => { setForm({ name: "", host_url: "", username: "", password: "" }); refresh(); } });
   const errors = placeFieldErrors(add.error, ["name", "host_url", "username", "password"]);
   const invalidHost = add.error instanceof StructuredApiError && add.error.code === "invalid_host";

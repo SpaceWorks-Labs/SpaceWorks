@@ -10,6 +10,7 @@ import { eraserErrorText, providerApi, providerKeys, type ProviderInput, type Pr
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 const sourceNote = (effective: "space" | "platform" | null | undefined) => effective === "space" ? t`Using this space's own service.`
   : effective === "platform" ? t`Using the platform's service.` : t`Background removal stays hidden until a service is set here or by the platform.`;
@@ -24,6 +25,7 @@ export function EraserProviderCard({ scope, embedded = false }: { scope: Provide
   const query = useQuery({ queryKey: key, queryFn: () => providerApi.read(scope), retry: false });
   const [form, setForm] = useState({ url: "", secret: "" });
   const [editing, setEditing] = useState(false);
+  useUnsavedWork(editing && Boolean(form.url || form.secret));
   const [removing, setRemoving] = useState(false);
   const confirmingRemoval = useRef(false);
   const save = useMutation({

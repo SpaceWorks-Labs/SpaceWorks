@@ -13,6 +13,7 @@ import { resubmitAdmission, type AdmissionRequest } from "./membershipAdmissionA
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { filledOnly, useUnsavedDraft } from "../../lib/unsavedWork";
 
 // A resubmission may leave a field blank to keep what was sent the first time; the server decides.
 const MAYBE_ON_FILE = { phone: true, state: true, photo: true };
@@ -31,6 +32,7 @@ export function ApplicationChanges({ makerspaceId, request }: { makerspaceId: nu
   const [answers, setAnswers] = useState<CustomAnswers>(() => storedAnswers(request));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [extras, setExtras] = useState(EMPTY_EXTRAS);
+  useUnsavedDraft(editing, [filledOnly(answers), extras]);
   const [extrasErrors, setExtrasErrors] = useState<JoinExtrasErrors>({});
   const modes = request.join_fields ?? NO_EXTRAS;
   const schema = request.edit_schema ?? null;

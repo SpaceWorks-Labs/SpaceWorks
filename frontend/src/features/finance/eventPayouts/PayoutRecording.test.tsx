@@ -20,14 +20,14 @@ describe("record-only payout form", () => {
     fireEvent.click(screen.getByLabelText("Void an erroneous record (does not return money)")); confirm();
     fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
     expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ amount_minor: 0, is_void: true, payee_revision: null,
-      paid_at: "2026-01-18T10:00:00Z", reason_code: "duplicate_record" }));
+      paid_at: "2026-01-18T10:00:00Z", reason_code: "duplicate_record" }), expect.anything());
     expect(screen.queryByRole("button", { name: /^pay$/i })).toBeNull();
   });
   it("requires human confirmation, bounds the balance and rejects future time", () => {
     render(<PayoutRecording scope={scope} payout={payout} />); fill();
     expect(screen.getByRole("button", { name: "Record completed payout" })).toBeDisabled();
     confirm(); fireEvent.click(screen.getByRole("button", { name: "Record completed payout" }));
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ paid_at: "2026-01-18T10:00:00Z", amount_minor: 100 }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ paid_at: "2026-01-18T10:00:00Z", amount_minor: 100 }), expect.anything());
     fireEvent.change(screen.getByLabelText("Amount (INR)"), { target: { value: "10.01" } }); confirm();
     expect(screen.getByRole("button", { name: "Record completed payout" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText("Amount (INR)"), { target: { value: "0.01" } });
@@ -61,13 +61,13 @@ describe("record-only payout form", () => {
     render(<PayoutRecording scope={scope} payout={payout} amends={{ ...entry, paid_at: "2026-01-18T10:00:01.123456Z" }} />);
     fireEvent.change(screen.getByLabelText("Correction reason code"), { target: { value: "reference_typo" } }); confirm();
     fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ paid_at: "2026-01-18T10:00:01.123456Z" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ paid_at: "2026-01-18T10:00:01.123456Z" }), expect.anything());
   });
   // Line-web-02-r2 F13 (decision 2092): the real payee version, never a made-up 1, and reasons chosen from the server.
   it("sends the current payee's real version and refuses to record when it is unknown", () => {
     const view = render(<PayoutRecording scope={scope} payout={{ ...payout, payee: { ...current, version: 7 } }} />); fill(); confirm();
     fireEvent.click(screen.getByRole("button", { name: "Record completed payout" }));
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: 7, payee_revision: "payee" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: 7, payee_revision: "payee" }), expect.anything());
     view.unmount(); mutate.mockReset();
     const unknown = { ...payout, payee: { ...current, version: undefined as unknown as number } };
     render(<PayoutRecording scope={scope} payout={unknown} />); fill(); confirm();
@@ -81,12 +81,12 @@ describe("record-only payout form", () => {
     const view = render(<PayoutRecording scope={scope} payout={payout} amends={entry} />);
     fireEvent.change(screen.getByLabelText("Correction reason code"), { target: { value: "reference_typo" } }); confirm();
     fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: null }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: null }), expect.anything());
     view.unmount(); mutate.mockReset();
     render(<PayoutRecording scope={scope} payout={{ ...payout, payee: { ...current, version: 4 } }} amends={{ ...entry, payee_revision_id: "payee" }} />);
     fireEvent.change(screen.getByLabelText("Correction reason code"), { target: { value: "reference_typo" } }); confirm();
     fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: 4 }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ expected_payee_version: 4 }), expect.anything());
   });
   it("offers the server's correction reasons as a choice", () => {
     render(<PayoutRecording scope={scope} payout={{ ...payout, reason_codes: { amend: ["amount_typo", "reference_typo"] } }} amends={entry} />);
@@ -97,6 +97,6 @@ describe("record-only payout form", () => {
     expect(screen.getByRole("button", { name: "Append correction" })).toBeDisabled();
     fireEvent.change(field, { target: { value: "reference_typo" } });
     fireEvent.click(screen.getByRole("button", { name: "Append correction" }));
-    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ reason_code: "reference_typo" }));
+    expect(mutate).toHaveBeenCalledWith(expect.objectContaining({ reason_code: "reference_typo" }), expect.anything());
   });
 });

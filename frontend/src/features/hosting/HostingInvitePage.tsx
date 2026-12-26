@@ -11,6 +11,7 @@ import { useFragmentToken, useTokenCall } from "./useFragmentToken";
 import { isRetryable } from "../../lib/api/errors";
 import { formatDate } from "../../lib/format";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 const expired = () => t`This invitation link has expired or was already used.`;
 const FORM_ID = "hosting-invite-form";
@@ -35,6 +36,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
   const [form, setForm] = useState(() => ({ ...EMPTY_HOSTING_FORM, space_name: invite.space_name, applicant_email: invite.applicant_email }));
   // Joining the inviting organization is the default whenever it is offered.
   const [choice, setChoice] = useState<"own" | "join">(invite.join_organization_name ? "join" : "own");
+  const sent = useUnsavedForm([form, choice]);
   if (submit.isSuccess) {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Mail", tone: "success" }} title={t`Almost there`}
       body={<LiveStatus>{t`Check your email to confirm your request.`}</LiveStatus>} primary={home()} />;
@@ -63,7 +65,7 @@ function HostingInviteForm({ token, invite }: { token: string; invite: HostingIn
       event.preventDefault();
       if (submit.isPending) return;
       const join = Boolean(org) && choice === "join";
-      submit.mutate({ ...hostingRequestBody(form, { includeOrganization: !join }), token, organization_choice: join ? "join" : "own" });
+      submit.mutate({ ...hostingRequestBody(form, { includeOrganization: !join }), token, organization_choice: join ? "join" : "own" }, { onSuccess: sent });
     }}>
       <HostingRequestFields value={form} onChange={set} errors={errors} showOrganizationName={false} />
       {org ? <fieldset className="grid gap-3" aria-invalid={Boolean(choiceError)}>

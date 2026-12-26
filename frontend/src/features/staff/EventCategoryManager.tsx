@@ -6,6 +6,7 @@ import { ConfirmDialog, ErrorBlock } from "../../components/ui";
 import { StructuredApiError } from "../../lib/api";
 import { useEventCategories, useEventCategoryChanges, type EventCategory } from "./eventCategoriesApi";
 import { eventErrorText } from "./eventUi";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 function deleteError(error: unknown) {
   if (error instanceof StructuredApiError && error.status === 409 && error.code === "category_referenced") {
@@ -19,6 +20,7 @@ function CategoryRow({ row, makerspaceId, disabled, onDeleted }: { row: EventCat
   const [editing, setEditing] = useState(false);
   const [name, setName] = useState(row.name);
   const [slug, setSlug] = useState(row.slug);
+  useUnsavedWork(editing && (name !== row.name || slug !== row.slug));
   const [confirming, setConfirming] = useState(false);
   const label = row.name || row.slug;
   return <li className="grid gap-2 rounded-xl border border-line bg-surface p-3">

@@ -17,6 +17,7 @@ import { useCopyText } from "../../lib/useCopyText";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 function toggle(values: string[], value: string) {
   return values.includes(value) ? values.filter((item) => item !== value) : [...values, value];
@@ -28,6 +29,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
   const [grantedActions, setGrantedActions] = useState<string[]>([]);
   const [expiresInDays, setExpiresInDays] = useState(7);
   const [inviteeEmail, setInviteeEmail] = useState("");
+  const sent = useUnsavedForm([governanceActions, grantedActions, expiresInDays, inviteeEmail]);
   const [rawToken, setRawToken] = useState<string | null>(null);
   const [replayed, setReplayed] = useState(false);
   const copy = useCopyText(t`Couldn't copy the link. Select it and copy it manually.`);
@@ -55,6 +57,7 @@ export function OrganizationInvitations({ organization }: { organization: Organi
       {
         onSuccess: (invitation) => {
           operation.current = null;
+          sent();
           setReplayed(!("token" in invitation));
           setRawToken("token" in invitation ? invitation.token : null);
         },

@@ -18,6 +18,7 @@ import { BoxArt } from "../../../components/BoxSpinner";
 import { useUsernameAccount } from "../../profile/username/usernameApi";
 import { uploadToStorage } from "../../../lib/storageUpload";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { anyFilled, useUnsavedWork } from "../../../lib/unsavedWork";
 
 type JoinQuestion = { key: string; label: string; type: "text" | "choice" | "email" | "phone"; required: boolean; options?: string[];
   prefill?: boolean };
@@ -88,6 +89,7 @@ export function JoinPage() {
   onSettled: () => { submitting.current = false; } });
 
   const data = programme.data;
+  useUnsavedWork(data?.state === "open" && !join.isSuccess && (anyFilled(answers) || Boolean(photo)));
   // The request goes out under the signed-in account's email, so the form says which account that is.
   const account = useUsernameAccount(data?.state === "open").data;
   // A missing or switched-off programme stays one enumeration-safe answer. An outage (5xx, 429, no response) is

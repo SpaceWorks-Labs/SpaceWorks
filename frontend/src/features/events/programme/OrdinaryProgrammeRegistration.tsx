@@ -1,4 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
+import { filledOnly, useUnsavedWork } from "../../../lib/unsavedWork";
 import { useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { FormPageLayout } from '../../../components/layouts'
@@ -8,7 +9,7 @@ import type { PublicEventRegistrationResponse } from '../../../generated/api'
 import type { ProgrammeContext } from '../contracts/types'
 import type { AdmissionRequirements, AdmissionSelection, FormValue } from '../hackathonAdmission/types'
 import { AdmissionFields } from '../hackathonAdmission/AdmissionFields'
-import { ProgrammeFields, formSchema } from './formBridge'
+import { ProgrammeFields, filledState, formSchema } from './formBridge'
 import { memberFormInput } from '../../forms'
 import { prefillDetails } from '../../accountSavedDetails/api'
 import { SaveIntentNotice } from '../../accountSavedDetails/RegistrationSavedDetails'
@@ -19,8 +20,10 @@ import { PricePreview } from '../../payments/PricePreview'
 import { PayNextStep } from '../../payments/PayNextStep'
 import { isPriceChanged, PriceChangedNotice } from '../../payments/PriceChangedNotice'
 
+const NOTHING = { answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} }
+
 export function OrdinaryProgrammeRegistration({ context, accountId }: { context: ProgrammeContext; accountId: number }) {
-  const [value, setValue] = useState<FormValue>({ answers: {}, derivations: {}, save_choices: {}, saved_detail_versions: {} })
+  const [value, setValue] = useState<FormValue>(NOTHING)
   const [selection, setSelection] = useState<AdmissionSelection>({ host_waiver_accepted: false })
   const operation = useRef(crypto.randomUUID())
   const mode = useOptionalTenant()?.mode ?? 'central'
@@ -48,6 +51,10 @@ export function OrdinaryProgrammeRegistration({ context, accountId }: { context:
     })
   } })
   const received = registration.data
+  // Answers filled in from the person's saved details are not typed work.
+  const untouched = schema && !Array.isArray(schema) ? filledState(formSchema(schema), NOTHING, prefill.data).answers : {}
+  const typed = JSON.stringify(filledOnly(value.answers))
+  useUnsavedWork(!received && typed !== '{}' && typed !== JSON.stringify(filledOnly(untouched)))
   // line-web-02-r6 F1 (WCAG 4.1.3): one status node stays mounted while the form swaps for the result, so "Registration received" is announced.
   const status = <p role="status" className={received ? undefined : 'sr-only'}>
     {received ? t`Registration received: ${ph({ registrationStatusLabel: registrationStatusLabel(received.status) })}.` : null}</p>

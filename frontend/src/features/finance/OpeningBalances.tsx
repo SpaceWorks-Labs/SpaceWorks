@@ -11,6 +11,7 @@ import { currencyExponent } from "../../lib/money";
 import { financeError, type FinanceAccess } from "./financeApi";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
+import { useUnsavedForm } from "../../lib/unsavedWork";
 
 export type OpeningBalance = { fy_start: string; currency: string; cash_amount: string; bank_amount: string; set_at: string };
 
@@ -29,6 +30,7 @@ export function OpeningBalances({ makerspaceId, access, timeZone }: {
   const client = useQueryClient();
   const [fy, setFy] = useState("");
   const [form, setForm] = useState({ currency: "", cash_amount: "", bank_amount: "" });
+  useUnsavedForm(form);
   const rows = useQuery({ queryKey: key(makerspaceId, fy),
     queryFn: () => staffRequest<OpeningBalance[]>(`${path(makerspaceId)}${fy ? `?fy=${fy}` : ""}`) });
   const save = useMutation({

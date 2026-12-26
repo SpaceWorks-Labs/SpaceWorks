@@ -10,6 +10,7 @@ import { opsQueryState } from "./opsPresentation";
 import { useBookingIssues, useResolveIssue, type BookingIssue } from "./bookingQueueApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Check-out issues (damaged, left early, something wrong), for one space or the whole makerspace. */
 export function BookingIssuesList({ makerspaceId, spaceId, onOpenBooking }: {
@@ -47,6 +48,7 @@ function IssueRow({ issue, makerspaceId, onOpenBooking, showSpace }: {
   const resolve = useResolveIssue(makerspaceId);
   const [note, setNote] = useState("");
   const [open, setOpen] = useState(false);
+  useUnsavedWork(open && Boolean(note.trim()));
   // The booking's time is on the space's clock (decision 2306); when it was resolved is history, on the reader's.
   const when = formatZonedDateTime(issue.starts_at, useContext(StaffListContext).makerspace?.timezone);
   return (

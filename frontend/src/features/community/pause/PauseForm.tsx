@@ -5,6 +5,7 @@ import { isRetryable, placeFieldErrors } from "../../../lib/api/errors";
 import { guestErrorText } from "../../guestPasses/api";
 import { Field } from "../../../components/ui";
 import { tomorrowInput, type PauseInput } from "./api";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 /** The one pause form, for staff and for the member: a resume day and an optional reason. */
 export function PauseForm({ busy, error, onRetry, submitLabel, onSubmit, timeZone }: {
@@ -12,6 +13,7 @@ export function PauseForm({ busy, error, onRetry, submitLabel, onSubmit, timeZon
 }) {
   const [resumeOn, setResumeOn] = useState("");
   const [reason, setReason] = useState("");
+  useUnsavedForm([resumeOn, reason]);
   const errors = placeFieldErrors(error, ["resume_on", "reason"], error ? guestErrorText(error) : "");
   return <form className="grid gap-3" aria-label={t`Pause membership`}
     onSubmit={(event) => { event.preventDefault(); onSubmit({ resume_on: resumeOn, ...(reason.trim() ? { reason: reason.trim() } : {}) }); }}>

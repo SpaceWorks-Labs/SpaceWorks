@@ -5,6 +5,7 @@ import { ConfirmDialog, ErrorBlock, Field } from '../../../components/ui';
 import { useLeaderTeam } from './api';
 import { formatMoney, milliToMoney, moneyToMilli } from '../../../lib/money';
 import { isRetryable } from "../../../lib/api/errors";
+import { anyFilled, useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** The leader proposes how a cash prize is shared (G3). Each member then confirms their own share. */
 export function PrizeSplitEditor({ makerspaceId, eventId, actorId, pending, currency = '', awardTotal, onSubmit, onCancel }: {
@@ -14,6 +15,7 @@ export function PrizeSplitEditor({ makerspaceId, eventId, actorId, pending, curr
 }) {
   const team = useLeaderTeam(makerspaceId, eventId, actorId, true);
   const [amounts, setAmounts] = useState<Record<number, string>>({});
+  useUnsavedWork(anyFilled(amounts));
   const [confirm, setConfirm] = useState(false);
   if (team.isLoading) return <LogoLoader label={t`Loading your team…`} />;
   if (team.error) return <ErrorBlock error={team.error} onRetry={isRetryable(team.error) ? () => void team.refetch() : undefined} />;

@@ -14,6 +14,7 @@ import { communityKeys, communityStaffApi } from "../api";
 import { entryStatusLabel, hoursLabel } from "../labels";
 import { VolunteerCredits } from "./VolunteerCredits";
 import { LogoLoader } from "../../../components/LogoLoader";
+import { useUnsavedForm } from "../../../lib/unsavedWork";
 
 /** Members › Volunteering (decision 223 k): approve logged hours, import verified event shifts, credits. */
 export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: number; currentUserId?: number }) {
@@ -22,6 +23,7 @@ export function VolunteerQueue({ makerspaceId, currentUserId }: { makerspaceId: 
   const [rejecting, setRejecting] = useState<{ id: number; reason: string } | null>(null);
   const [page, setPage] = useState(1);
   const [log, setLog] = useState({ member: "", minutes: "", day: "", description: "" });
+  useUnsavedForm(log);
   const hours = useQuery({ queryKey: communityKeys.hours(makerspaceId, status, page), queryFn: () => communityStaffApi.hours(makerspaceId, status, page) });
   const refresh = () => client.invalidateQueries({ queryKey: communityKeys.all(makerspaceId) });
   const decide = useMutation({ mutationFn: ({ id, approve, note }: { id: number; approve: boolean; note?: string }) => communityStaffApi.decide(makerspaceId, id, approve, note),

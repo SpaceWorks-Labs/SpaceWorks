@@ -12,6 +12,7 @@ import { SeedPicker } from "./SeedPicker";
 import { eventErrorText } from "../eventUi";
 import { LayerEditor } from "./LayerEditor";
 import { CommitNumberBox } from "../../../components/ui/CommitNumber";
+import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 type Seed = { seed_id: string; document: LayerDocument };
 function saveBlob(blob: Blob, filename: string) {
@@ -34,6 +35,7 @@ export function DeskBadgePanel({ eventId, eventVersion, registrationIds, canEdit
   const [preview, setPreview] = useState<string | null>(null);
   const [version, setVersion] = useState(eventVersion);
   const hydrated = useRef(false);
+  useUnsavedWork(Boolean(document) && revision === null);
   const [showLogo, setShowLogo] = useState(true);
   const [failures, setFailures] = useState<{ registration_id: number; error_code: string }[]>([]);
   useEffect(() => { setVersion(eventVersion); }, [eventVersion]);

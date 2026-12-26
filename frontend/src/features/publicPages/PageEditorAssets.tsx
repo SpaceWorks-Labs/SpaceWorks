@@ -6,12 +6,14 @@ import { pageInput, pageLabel } from "./documentDefaults";
 import { PageImage } from "./PageImage";
 import type { PageOperation } from "./pageApi";
 import type { EditorState } from "./pageTypes";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export function PageEditorAssets({ state, pending, dirty, run }: {
   state: EditorState; pending: boolean; dirty: boolean; run: (input: PageOperation) => void;
 }) {
   const [file, setFile] = useState<File | null>(null);
   const [alt, setAlt] = useState("");
+  useUnsavedWork(Boolean(file || alt));
   const [error, setError] = useState("");
   const [inputKey, setInputKey] = useState(0);
   const [deletion, setDeletion] = useState<{ id: number; version: number } | null>(null);

@@ -11,6 +11,7 @@ import { useOptionalTenant } from "../../lib/tenant";
 import { memberRequest } from "../../lib/api";
 import { memberPaymentErrorText } from "./memberPaymentErrors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 export type OfflineCollection = {
   upi: { vpa: string; payee_name: string; amount: string; currency: string; reference: string; uri: string } | null;
@@ -51,6 +52,7 @@ export function OfflinePayment({ offline, onClaim, pending, error, timeZone }: {
   const qr = useUpiQr(offline.upi?.uri ?? null);
   const [reference, setReference] = useState("");
   const [paidOn, setPaidOn] = useState(() => localDateIn(timeZone));
+  useUnsavedWork(Boolean(reference) && offline.claimable);
   const [copied, setCopied] = useState<"success" | "error" | null>(null);
   async function copyUpiId(vpa: string) {
     setCopied(null);

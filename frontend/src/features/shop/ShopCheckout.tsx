@@ -22,7 +22,7 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { safeExternalUrl } from "../../lib/urlSafety";
 import { forgetAccountlessCheckouts, rememberShopCheckout } from "../../lib/checkoutReturn";
 import { LiveStatus } from "../../components/ui/LiveStatus";
-import { agreeToLeave } from "../../lib/unsavedWork";
+import { agreeToLeave, useUnsavedWork } from "../../lib/unsavedWork";
 
 /** Review and place: policy first, the server's quote, who is buying, then pay online or at the desk. No effects here. */
 export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, onRemoveUnavailable, path }: {
@@ -96,6 +96,7 @@ export function ShopCheckout({ slug, shop, lines, session, onSession, onPlaced, 
       if (next) { setChanged(next); queryClient.setQueryData(shopKeys.quote(slug, signedIn, request), next); }
     },
   });
+  useUnsavedWork(!signedIn && !placed && Object.values(guest).some(Boolean));
   if (placed) return <ShopOrderPlaced placed={placed} path={path} />;
   if (!lines.length) return null;
   if (checking && !answered) return <LogoLoader label={t`Checking your sign-in…`} />;

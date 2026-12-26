@@ -5,6 +5,7 @@ import { useMutation } from "@tanstack/react-query";
 import { Field } from "../../components/ui";
 import { donationsApi, giveFieldErrors } from "./donationsApi";
 import { localDateIn } from "../../lib/format";
+import { useUnsavedWork } from "../../lib/unsavedWork";
 
 /** "I've paid": a guest tells the space they paid offline (UPI reference); staff confirm or reject it. */
 export function GuestPaidClaim({ token, timeZone, onClaimed }: { token: string; timeZone?: string; onClaimed?: () => void }) {
@@ -12,6 +13,7 @@ export function GuestPaidClaim({ token, timeZone, onClaimed }: { token: string; 
   // The space's calendar date, which the server checks against: a giver further east is already in tomorrow (decision 2236).
   const [paidOn, setPaidOn] = useState(() => localDateIn(timeZone));
   const claim = useMutation({ mutationFn: () => donationsApi.claim(token, { reference, paid_on: paidOn }), onSuccess: () => onClaimed?.() });
+  useUnsavedWork(Boolean(reference) && !claim.isSuccess);
   const errors = giveFieldErrors(claim.error, ["reference", "paid_on"]);
   // line-web-02-r7 F1 (WCAG 2.2 SC 4.1.3): the status node is child 0 and exists, empty and sr-only, before "Tell the
   // space". The thanks that replaces the form is then a change inside a live region, so it is announced once.

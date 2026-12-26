@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { filledOnly, useUnsavedForm } from "../../../lib/unsavedWork";
 import { useState } from 'react';
 import { Field } from '../../../components/ui';
 import type { PayeeTemplate } from '../../../generated/api';
@@ -26,6 +27,7 @@ export function PrizeClaimForm({ templates, askPan, pending, kept, onSubmit, onC
     : templates.findIndex(row => row.country === kept?.country && row.method === kept?.method));
   const [details, setDetails] = useState<Record<string, string>>({});
   const [pan, setPan] = useState('');
+  useUnsavedForm([choice, filledOnly(details), pan]);
   const template = choice >= 0 ? templates[choice] : undefined;
   if (!templates.length) {
     return <p className="text-sm text-muted">{t`This space has not chosen how it pays winners yet. Ask the organisers.`}</p>;

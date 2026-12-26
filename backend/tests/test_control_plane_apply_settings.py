@@ -6,6 +6,8 @@ import subprocess
 
 import pytest
 
+from tests.update_harness import windows_stand_ins
+
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
@@ -41,6 +43,7 @@ refresh_compose_config() { echo refreshed > "$ROOT/refreshed"; exit 96; }
     bins = tmp_path / "bin"
     bins.mkdir()
     write_script(bins / "flock", "exit 0\n")
+    windows_stand_ins(bins)
     write_script(bins / "curl", "exit 98\n")
     write_script(bins / "docker", '''
 printf '%s\\n' "$*" >> "$TEST_DOCKER_LOG"

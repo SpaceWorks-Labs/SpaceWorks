@@ -32,15 +32,16 @@ def _groups(results):
     groups = {}
     for row in results:
         group = groups.setdefault(f"{row['key']}:{row['makerspace_id'] or ''}", {"error": [], "warn": []})
-        message = row["message"]
+        status, message = row["status"], row["message"]
         if row["key"] == "backup":
             if not row.get("switched_off"):
                 continue
-            message += " " + gettext("Without a backup, a broken disk means that everything is lost. Turn them on under "
+            # A warning also when the last backup failed: none runs any more, so that error would never end.
+            status, message = "warn", gettext("Automatic backups are off.") + " " + gettext("Without a backup, a broken disk means that everything is lost. Turn them on under "
                                      "\"Backup & restore\". If you back this server up another way, set "
                                      "BACKUPS_TAKEN_ELSEWHERE=true in .env and run: bash scripts/apply-settings.sh")
-        if row["status"] in group:
-            group[row["status"]].append(message)
+        if status in group:
+            group[status].append(message)
     return groups
 
 

@@ -118,7 +118,7 @@ STOPS = {
     "scripts/install-host-bundle.sh": "stop_around install_staged_host_bundle",
     "scripts/setup-host-orchestration.sh": "[[ -v TEST_WRAPPED ]] || { TEST_WRAPPED=1; stop_around refresh_compose_config; }",
     "scripts/installer/update-rollback-state.sh": "stop_around check_update_backup_before_migration",
-    "scripts/installer/update-backup.sh": "stop_around prepare_update_runtime\nstop_around start_update_runtime",
+    "scripts/installer/update-backup.sh": "stop_around seal_update_backups\nstop_around prepare_update_runtime\nstop_around start_update_runtime",
 }
 
 # Writers run until they are stopped and again after they are started.
@@ -144,6 +144,22 @@ def posix(value):
 def script(path, source):
     path.write_text("#!/usr/bin/env bash\n" + source, encoding="utf-8", newline="\n")
     path.chmod(0o755)
+
+
+def windows_stand_ins(bins):
+    """What apply-settings.sh needs and Git Bash cannot give: flock, and `mkdir -m` in a Windows temp folder."""
+    if os.name != "nt":
+        return
+    mkdir = Path(shutil.which("mkdir", path=str(Path(BASH).parent)) or "/usr/bin/mkdir").as_posix()
+    mkdir = re.sub(r"^([A-Za-z]):/", lambda match: f"/{match[1].lower()}/", mkdir)
+    script(bins / "mkdir", f"""args=()
+while (($#)); do
+  if [[ "$1" == -m ]]; then shift 2; else args+=("$1"); shift; fi
+done
+exec "{mkdir}" "${{args[@]}}"
+""")
+    if not shutil.which("flock"):
+        script(bins / "flock", "exit 0\n")
 
 
 class Server:
@@ -192,7 +208,8 @@ class Server:
 
     def bash(self, *command, **changes):
         return subprocess.run([BASH, *command], cwd=self.root, env={**self.environment, **changes},
-                              capture_output=True, text=True, timeout=180, stdin=subprocess.DEVNULL)
+                              capture_output=True, text=True, stdin=subprocess.DEVNULL,
+                              timeout=1800 if os.name == "nt" else 180)  # a whole update takes minutes in Git Bash
 
     def record_settings(self):
         """Make the digest records for the files as they are now, as a finished setup does."""

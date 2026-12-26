@@ -25,6 +25,11 @@ def read(name):
     return (ROOT / name).read_text(encoding="utf-8")
 
 
+def test_the_backup_guide_says_how_to_back_up_another_way():
+    text = read("docs/hosting/backups.md")
+    assert "`BACKUPS_TAKEN_ELSEWHERE=true`" in text and "`bash scripts/apply-settings.sh`" in text
+
+
 def section(name, heading):
     """The text under one heading, up to the next heading of the same or a higher level."""
     match = re.search(rf"^(#+) {re.escape(heading)}\s*$", read(name), re.M)

@@ -18,14 +18,14 @@ def result(key, status, message, link, makerspace_id=None):
 def backup_check(data, now):
     if data.get("taken_elsewhere") and not data["automatic_enabled"]:
         return [result("backup", "ok", gettext("Backups are made another way."), PLATFORM_DATA_URL)]
-    switched_off = False
+    # A managed deployment is backed up by its provider.
+    provider = data["status"] == "deployment_backup_requires_host_supervisor"
+    # True after a failed backup as well: people switch them off to look later, and forget (r3 F2).
+    switched_off = not data["automatic_enabled"] and not provider
     if data["has_error"] or data["status"] == "failed":
         status, message = "error", gettext("The latest deployment backup failed.")
     elif not data["automatic_enabled"]:
-        # A managed deployment is backed up by its provider.
-        provider = data["status"] == "deployment_backup_requires_host_supervisor"
         status = "ok" if provider else "warn"
-        switched_off = not provider
         message = gettext("Run by whoever runs your server") if provider else gettext("Automatic backups are off.")
     elif not data["last_success_at"]:
         status, message = "warn", gettext("No successful scheduled backup has been recorded.")

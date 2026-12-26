@@ -83,7 +83,7 @@ if [[ -n "$NEW_DOMAIN" ]]; then
   [[ "$LAYER" == none || "$LAYER" == tls ]] && [[ "$(deployment_value SPACEWORKS_HOSTING_MODEL)" != 3 \
     && -z "$(deployment_value SPACEWORKS_TUNNEL)" && "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no ]] \
     || refuse '--domain works for one server with its own website. See "Change the web address" in docs/self-hosting.md.'
-  [[ "$(deployment_value PUBLIC_DOMAIN)" != "$NEW_DOMAIN" ]] || refuse "The web address is already $NEW_DOMAIN."
+  [[ "$(deployment_value PUBLIC_DOMAIN)" != "$NEW_DOMAIN" ]] || refuse "The web address is already $NEW_DOMAIN. If the last run was cut off, finish it with: bash scripts/apply-settings.sh"
   web_address_changes "$NEW_DOMAIN" "$NEW_TLS_EMAIL"
   if [[ "$NEW_LAYER" == tls ]]; then
     [[ -n "$NEW_TLS_EMAIL$(deployment_value TLS_EMAIL)" ]] || refuse 'Automatic HTTPS needs --tls-email <address> once.'

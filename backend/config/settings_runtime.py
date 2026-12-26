@@ -15,7 +15,18 @@ from config.storage_validation import assert_distinct_storage_buckets
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
-env = environ.Env(
+
+class _Env(environ.Env):
+    """People write "one, two": django-environ keeps the space, and the entry then matches nothing (r3 F1)."""
+
+    def list(self, var, cast=None, default=environ.Env.NOTSET):
+        value = super().list(var, cast=cast, default=default)
+        if cast or not value:
+            return value
+        return [entry for entry in (item.strip() for item in value) if entry]
+
+
+env = _Env(
     DEBUG=(bool, False),
 )
 environ.Env.read_env(BASE_DIR / ".env")
@@ -43,12 +54,11 @@ from config.unfold import UNFOLD
 SECRET_KEY = env("SECRET_KEY")
 # Previous SECRET_KEY values, newest first. Whatever they signed is still accepted, so a value goes here
 # only for a short overlap in a planned change, and never after a leak (persona-fx-backup-r2 F1).
-SECRET_KEY_FALLBACKS = [key for key in env.list("SECRET_KEY_FALLBACKS", default=[]) if key.strip()]
+SECRET_KEY_FALLBACKS = env.list("SECRET_KEY_FALLBACKS", default=[])
 # Never-rotated key for messaging recipient hashes (STOP suppressions); falls back to SECRET_KEY.
 MESSAGING_RECIPIENT_HASH_KEY = env("MESSAGING_RECIPIENT_HASH_KEY", default="")
 # Old SECRET_KEY values that only find old STOP opt-outs. They sign and unlock nothing, so they stay for good.
-MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS = [
-    key for key in env.list("MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS", default=[]) if key.strip()]
+MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS = env.list("MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS", default=[])
 DEBUG = env("DEBUG")
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 

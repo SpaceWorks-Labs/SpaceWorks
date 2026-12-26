@@ -863,6 +863,8 @@ uploads stop.
 At the end the command opens the new address the way a browser does. If that fails, it warns and keeps the new settings:
 check DNS and ports 80 and 443.
 
+If the last run was cut off while the services restarted, finish it with `bash scripts/apply-settings.sh`.
+
 ## Custom domain (self-host)
 
 On a self-hosted instance (the default — `PLATFORM_DOMAIN_SUFFIX` is **blank**) you own both DNS and

@@ -149,8 +149,9 @@ OFF = {"has_error": False, "status": "never", "automatic_enabled": False, "taken
        "last_success_at": None, "cadence_minutes": 1440}
 
 
-def test_backups_that_are_off_are_mailed_once_and_then_rarely(digest):
-    off = platform_checks.backup_check(OFF, NOW)
+@pytest.mark.parametrize("last_run", [{}, {"has_error": True, "status": "failed"}])  # switched off after a failure: r3 F2
+def test_backups_that_are_off_are_mailed_once_and_then_rarely(digest, last_run):
+    off = platform_checks.backup_check({**OFF, **last_run}, NOW)
     assert digest.run(off) == 0
     assert digest.run(off, timedelta(hours=6)) == 1
     assert "Automatic backups are off." in digest.mails[0][0]
@@ -170,7 +171,8 @@ def test_backups_made_another_way_are_no_problem(digest, changes):
 
 
 @pytest.mark.parametrize("changes", [
-    {"has_error": True}, {"automatic_enabled": True, "last_success_at": NOW - timedelta(days=9)},
+    {"automatic_enabled": True, "has_error": True, "status": "failed"},
+    {"automatic_enabled": True, "last_success_at": NOW - timedelta(days=9)},
     {"automatic_enabled": True, "last_success_at": NOW - timedelta(days=2)}, {"automatic_enabled": True}])
 def test_a_failed_or_overdue_backup_keeps_its_own_mail(digest, changes):
     rows = platform_checks.backup_check({**OFF, **changes}, NOW)

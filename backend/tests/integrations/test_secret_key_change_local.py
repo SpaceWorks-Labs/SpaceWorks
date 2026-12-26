@@ -51,10 +51,12 @@ def test_a_station_session_of_the_old_key_ends(leaked, settings, service, salt):
 
 
 def test_the_old_keys_come_from_the_environment():
-    name = "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS"
-    result = import_settings(f"import config.settings as s; print(s.{name}, s.SECRET_KEY_FALLBACKS)", **{name: "old,,older"})
+    # A space after the comma made the second key useless; the same reader serves every list (r3 F1).
+    result = import_settings(
+        "import config.settings as s; print(s.MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS, s.SECRET_KEY_FALLBACKS, s.ALLOWED_HOSTS)",
+        MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS="old, older", SECRET_KEY_FALLBACKS="new,, , old ", ALLOWED_HOSTS="a.org, b.org")
     assert result.returncode == 0, result.stderr
-    assert result.stdout.strip().splitlines()[-1] == "['old', 'older'] []"
+    assert result.stdout.strip().splitlines()[-1] == "['old', 'older'] ['new', 'old'] ['a.org', 'b.org']"
 
 
 def guide(heading):

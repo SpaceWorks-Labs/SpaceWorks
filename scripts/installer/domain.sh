@@ -39,13 +39,15 @@ check_domain_dns() {
 }
 
 # Ask the public address the way a browser does: real DNS and a real certificate. The probes of apply-settings.sh
-# ask this machine only, so they pass while nobody outside can open the site. Any answer counts. Waits a minute.
+# ask this machine only, so they pass while nobody outside can open the site. Any answer counts,
+# except 520 to 530: that is Cloudflare in front, saying it cannot reach this server. Waits a minute.
 check_public_https() {
-  local attempt name open=("$@") failed=()
+  local attempt name code open=("$@") failed=()
   for attempt in {1..7}; do
     failed=()
     for name in "${open[@]}"; do
-      curl --silent --max-time 5 -o /dev/null "https://$name/" || failed+=("$name")
+      code="$(curl --silent --max-time 5 -o /dev/null -w '%{http_code}' "https://$name/")" || code=520
+      if [[ "$code" =~ ^5[23][0-9]$ && "$code" -le 530 ]]; then failed+=("$name"); fi
     done
     [[ ${#failed[@]} -gt 0 ]] || return 0
     open=("${failed[@]}")
@@ -72,6 +74,7 @@ replace_in_list() {
   local item result='' placed=0 items=()
   IFS=, read -ra items <<< "$1"
   for item in ${items[@]+"${items[@]}"}; do
+    item="${item//[[:space:]]/}"  # people write "one, two"
     [[ -n "$item" && "$item" != "$3" ]] || continue
     if [[ "$item" == "$2" ]]; then item="$3"; placed=1; fi
     result+="${result:+,}$item"

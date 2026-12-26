@@ -84,7 +84,7 @@ def test_a_trial_on_localhost_becomes_a_site_with_https(server):
     (b"", "none", ["--domain", "203.0.113.9"], {}, "Invalid --domain"),
     (b"SPACEWORKS_HOSTING_MODEL='3'\n", "tls", DOMAIN, {}, "one server with its own website"),
     (b"SPACEWORKS_TUNNEL=cloudflare\n", "tls", DOMAIN, {}, "one server with its own website"),
-    (b"PUBLIC_DOMAIN='tools.example.org'\n", "tls", DOMAIN, {}, "already tools.example.org"),
+    (b"PUBLIC_DOMAIN='tools.example.org'\n", "tls", DOMAIN, {}, "finish it with: bash scripts/apply-settings.sh"),
 ])
 def test_a_change_that_cannot_work_changes_nothing(server, extra, layer, args, changes, words):
     root, _ = server
@@ -97,7 +97,7 @@ def test_a_change_that_cannot_work_changes_nothing(server, extra, layer, args, c
 
 @pytest.mark.parametrize("current, expected", [
     ("old.org,localhost", "new.org,localhost"), ("a.org,old.org,b.org", "a.org,new.org,b.org"),
-    ("a.org", "new.org,a.org"), ("", "new.org"), ("new.org,old.org", "new.org"),
+    ("a.org", "new.org,a.org"), ("a.org, old.org", "a.org,new.org"), ("", "new.org"), ("new.org,old.org", "new.org"),
 ])
 def test_only_the_old_address_is_replaced(server, current, expected):
     root, env = server
@@ -109,7 +109,7 @@ def test_only_the_old_address_is_replaced(server, current, expected):
 def test_the_layer_is_written_before_the_settings(server):
     """A run cut off between the two writes must not look finished (persona-fx-backup-r2 F5)."""
     root, _ = server
-    with (root / "scripts/installer/domain.sh").open("a", newline="\n") as script:
+    with (root / "scripts/installer/env-file.sh").open("a", newline="\n") as script:  # sourced again by the lock
         script.write('\nenv_file_update() { cp "$ROOT/.spaceworks-layer" "$ROOT/layer-at-write"; return 1; }\n')
     result = run_toggle(server, original=TRIAL, args=DOMAIN)
     assert result.returncode == 1 and "The settings were not changed." in result.stderr
@@ -126,19 +126,22 @@ def test_a_run_that_was_cut_off_can_be_started_again(server):
     assert values(root / "refresh-1.env")["PUBLIC_DOMAIN"] == "tools.example.org"
 
 
-def test_an_address_that_does_not_open_is_a_warning_and_the_change_stays(server):
+@pytest.mark.parametrize("answer, opens", [("exit 60", False), ("printf 526", False), ("printf 530", False), ("printf 403", True)])
+def test_an_address_that_does_not_open_is_a_warning_and_the_change_stays(server, answer, opens):
     root, _ = server
     record_refresh_and_compose(root)
     write_script(root / "scripts/spaceworks-compose.sh", "exit 0\n")
     write_script(root / "bin/sleep", "exit 0\n")
+    # 526 is Cloudflare in front of the server, refusing its certificate (r3 F5).
     write_script(root / "bin/curl", """
 printf '%s\\n' "$*" >> "$SPACEWORKS_UPDATE_INSTALL_DIR/curl.log"
 case "$*" in
-  *https://files.*) exit 60 ;;
+  *https://files.*) ANSWER ;;
   *health/readiness*) printf 200 ;;
   *control/login*) printf 404 ;;
+  *) printf 200 ;;
 esac
-""")
+""".replace("ANSWER", answer))
     docker = root / "bin/docker"
     docker.write_text(docker.read_text().replace(
         '    elif [[ "$container" == backend-cid ]]',
@@ -146,8 +149,8 @@ esac
         newline="\n")
     result = run_toggle(server, original=TRIAL, args=DOMAIN)
     assert result.returncode == 0, result.stderr
-    assert "https://files.tools.example.org does not open" in result.stdout
-    assert "DNS" in result.stdout and "ports 80 and 443" in result.stdout
+    assert ("https://files.tools.example.org does not open" not in result.stdout) == opens
+    assert ("DNS" not in result.stdout and "ports 80 and 443" not in result.stdout) == opens
     assert "https://tools.example.org does not open" not in result.stdout
     public = [line for line in (root / "curl.log").read_text().splitlines() if "--resolve" not in line]
     assert public and not any(" -k" in line for line in public)  # the certificate is really checked
@@ -159,4 +162,4 @@ def test_the_wizard_and_the_guide_name_what_keeps_the_old_address():
     for path in ("scripts/change-web-address.sh", "docs/self-hosting.md"):
         text = " ".join((ROOT / path).read_text(encoding="utf-8").split())
         assert "Printed QR codes" in text and "station codes" in text, path
-    assert "CORS rule" in text
+    assert "CORS rule" in text and "If the last run was cut off" in text

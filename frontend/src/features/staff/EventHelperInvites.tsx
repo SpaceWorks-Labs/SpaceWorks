@@ -1,7 +1,8 @@
 import { ph, t } from "@lingui/core/macro";
 import { useContext, useState } from "react";
 
-import { ActionControl, Card, StatusBadge } from "../../components/ui";
+import { ActionControl, Card, ErrorText, StatusBadge } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { EventPanelPager } from "./EventPanelPager";
 import { revokeGrantAction, revokeInviteAction, staffGrantTitle } from "./staffGrantActions";
 import { useEventStaffGrantActions, useEventStaffGrants, useEventStaffInvites } from "./eventStaffGrantsApi";
@@ -54,7 +55,8 @@ export function EventHelperInvites({ eventId, makerspaceId, held, myLimit }: { e
   const [problem, setProblem] = useState("");
   // Hackathon tracks, when the event has any and this co-organizer may read them.
   const timeZone = useContext(EventTimeZone);
-  const tracks = useEventTracks(eventId).data?.results ?? [];
+  const trackQuery = useEventTracks(eventId);
+  const tracks = trackQuery.data?.results ?? [];
   // screens-01a F6: every page is reachable, so a helper past the first 24 can still be revoked.
   const [grantPage, setGrantPage] = useState(1);
   const [invitePage, setInvitePage] = useState(1);
@@ -97,6 +99,9 @@ export function EventHelperInvites({ eventId, makerspaceId, held, myLimit }: { e
       </fieldset>
       <EventInviteLimitFields value={limit} onChange={(next) => { setLimit(next); setProblem(""); }} tracks={tracks} disabled={pending}
         hint={myLimit ? t`Filled in with your own track and time limit. You can narrow it, never widen it.` : undefined} />
+      {/* Without the tracks this invitation would silently reach every track. */}
+      {!trackQuery.data && trackQuery.error && isRetryable(trackQuery.error)
+        ? <ErrorText resource={t`the tracks you can limit this invitation to`} onRetry={() => void trackQuery.refetch()} /> : null}
       {problem ? <p className="text-sm text-danger" role="alert">{problem}</p> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={sendEmail} disabled={pending} onChange={(event) => setSendEmail(event.target.checked)} />{t`Email the invitation link`}</label>
       <div className="flex justify-end"><button className="desk-button-primary" type="submit" disabled={pending || !permissions.length}>{invite.isPending ? t`Creating invitation…` : t`Invite helper`}</button></div>

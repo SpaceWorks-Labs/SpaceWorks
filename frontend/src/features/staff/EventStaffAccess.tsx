@@ -2,7 +2,8 @@ import { ph, t } from "@lingui/core/macro";
 import { eventPermissionLabel } from "./eventStaffPermissions";
 import { useContext, useState } from "react";
 
-import { ActionControl, Card, StatusBadge } from "../../components/ui";
+import { ActionControl, Card, ErrorText, StatusBadge } from "../../components/ui";
+import { isRetryable } from "../../lib/api/errors";
 import { revokeGrantAction, revokeInviteAction, staffGrantName, staffGrantTitle } from "./staffGrantActions";
 import { EventPermissionFields, RoleLabelField, roleLabelText, type RoleLabel } from "./EventPermissionFields";
 import { useEventStaffGrantActions, useEventStaffGrants, useEventStaffInvites, type EventStaffGrant, type StaffGrantTarget } from "./eventStaffGrantsApi";
@@ -35,7 +36,8 @@ export function EventStaffAccess({ target, makerspaceId }: { target: StaffGrantT
   const [problem, setProblem] = useState("");
   const timeZone = useContext(EventTimeZone);
   const dateTime = useEventDateTime();
-  const tracks = useEventTracks(target.id, target.kind === "event").data?.results ?? [];
+  const trackQuery = useEventTracks(target.id, target.kind === "event");
+  const tracks = trackQuery.data?.results ?? [];
   const grants = useEventStaffGrants(target, grantPage);
   useStepBackPage(grants, grantPage, setGrantPage);
   useUnsavedWork(editing !== null && JSON.stringify(editing) !== JSON.stringify(grants.data?.results.find(grant => grant.id === editing.id)));
@@ -68,6 +70,9 @@ export function EventStaffAccess({ target, makerspaceId }: { target: StaffGrantT
       <RoleLabelField value={role} onChange={setRole} disabled={pending} />
       <EventInviteLimitFields value={limit} onChange={(next) => { setLimit(next); setProblem(""); }} tracks={tracks} disabled={pending}
         hint={t`Leave these empty for access to every track at any time.`} />
+      {/* Without the tracks this invitation would silently reach every track. */}
+      {!trackQuery.data && trackQuery.error && isRetryable(trackQuery.error)
+        ? <ErrorText resource={t`the tracks you can limit this invitation to`} onRetry={() => void trackQuery.refetch()} /> : null}
       {problem ? <p className="text-sm text-danger" role="alert">{problem}</p> : null}
       <label className="flex min-h-11 items-center gap-3 text-sm text-ink"><input type="checkbox" checked={sendEmail} disabled={pending} onChange={(event) => setSendEmail(event.target.checked)} />{t`Email the invitation link`}</label>
       <div className="flex justify-end"><button className="desk-button-primary" type="submit" disabled={pending || !permissions.length}>{invite.isPending ? t`Creating invitation…` : t`Invite staff`}</button></div>

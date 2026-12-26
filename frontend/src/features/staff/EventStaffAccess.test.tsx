@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { StructuredApiError } from "../../lib/api/errors";
 import { EventStaffAccess } from "./EventStaffAccess";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
@@ -59,7 +60,17 @@ describe("event staff access management", () => {
     await waitFor(() => expect(request).toHaveBeenCalledWith("/admin/event-staff-grants/7/revoke/", expect.objectContaining({ method: "POST" })));
   });
   it("shows server errors for failed access reads", async () => {
-    request.mockRejectedValue(new Error("Access revoked")); setup();
+    request.mockRejectedValue(new StructuredApiError(403, { detail: "Access revoked" })); setup();
     expect(await screen.findByRole("alert")).toHaveTextContent("Access revoked");
   });
+});
+
+it("says that the tracks to limit an invitation to could not be loaded", async () => {
+  request.mockReset().mockImplementation(async (path: string) => {
+    if (path.includes("/tracks/")) throw new StructuredApiError(503, { detail: "Service unavailable" });
+    return page([]);
+  });
+  setup();
+  expect(await screen.findByText(/Couldn't load the tracks you can limit this invitation to/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
 });

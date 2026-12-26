@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { delegableHelperRoles, EventHelperInvites } from "./EventHelperInvites";
 import { EventDrawerMore } from "./EventDrawerMore";
 import { eventDrawerSurfaces } from "./eventDrawerTabs";
@@ -94,4 +95,14 @@ describe("co-organizer helper invitations", () => {
     expect(screen.queryByText("organizers")).not.toBeInTheDocument();
     expect(screen.queryByText("collaborators")).not.toBeInTheDocument();
   });
+});
+
+it("says that the tracks to limit an invitation to could not be loaded", async () => {
+  request.mockReset().mockImplementation(async (path: string) => {
+    if (path.includes("/tracks/")) throw new StructuredApiError(503, { detail: "Service unavailable" });
+    return page([]);
+  });
+  wrap(<EventHelperInvites makerspaceId={2} eventId={5} held={HELD} />);
+  expect(await screen.findByText(/Couldn't load the tracks you can limit this invitation to/)).toBeVisible();
+  expect(screen.getByRole("button", { name: "Retry" })).toBeVisible();
 });

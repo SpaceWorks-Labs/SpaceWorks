@@ -22,6 +22,7 @@ from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.backup.models import DeploymentRecoveryState
 from apps.boxes.models import QrCode
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.models import Makerspace
 from apps.operations.models import QrPrintBatch, QrPrintBatchItem, StocktakeLine, StocktakeSession
 from apps.tenant_migration.models import TenantDumpCapture
@@ -34,6 +35,7 @@ def _change_module_after_view_check(monkeypatch, views, space, key):
     def require_module(candidate, module):
         result = original(candidate, module)
         if result.pk == space.pk and module == key:
+            lock_makerspace(space.pk, role="lock_only")  # the key fence first: this switch shares the request's transaction
             Makerspace.objects.filter(pk=space.pk).update(
                 enabled_modules=[name for name in space.enabled_modules if name != key],
             )

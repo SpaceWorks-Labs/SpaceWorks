@@ -174,7 +174,7 @@ def test_pending_release_failure_audits_original_terms_and_sweeps_once(
                 payment = charge(space, member, subject_type=subject, subject_id=target.pk,
                                  status=Payment.Status.PENDING)
                 patch.setattr(booking_payments, "cancel_or_hold", _cannot_release)
-                # A booking keeps its place and its charge together: the whole cancel is undone and can be tried again.
+                # Decision 2383: releasing is a database write only, so place and charge are cancelled together or not at all.
                 with pytest.raises(RuntimeError):
                     booking_services.cancel_booking(target, actor=member, member_cancel=True)
 

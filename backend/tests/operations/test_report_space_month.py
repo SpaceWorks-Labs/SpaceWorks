@@ -68,7 +68,8 @@ def test_a_loan_counts_in_the_month_the_space_lived_it(zone, way):
             datetime(2026, 3, 15, tzinfo=UTC))
     rows = reports.report_rows("most-lent", space.pk, date_range=window)
 
-    assert [row[0] for row in rows[1:]] == ["first night"]
+    name_column = rows[0].index("product_name")
+    assert [row[name_column] for row in rows[1:]] == ["first night"]
 
 
 @pytest.mark.django_db

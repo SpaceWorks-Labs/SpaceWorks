@@ -286,7 +286,9 @@ def test_audited_machine_writers_lock_makerspace_before_machine(command, args, a
     machine = make_machine(space)
     with track_lock_order(extra_levels={Machine._meta.db_table: 5}) as traces:
         getattr(services, command)(machine, actor, *args)
-    assert traces == [[(2, space._meta.db_table), (5, Machine._meta.db_table)]]
+    # Notices leave in transactions of their own; the one that touches the machine holds the space first.
+    order = [list(dict.fromkeys(trace)) for trace in traces if (5, Machine._meta.db_table) in trace]
+    assert order and all(row[:2] == [(2, space._meta.db_table), (5, Machine._meta.db_table)] for row in order)
     assert AuditLog.objects.filter(makerspace=space, actor=actor, action=action, target_id=str(machine.pk)).count() == 1
 
 

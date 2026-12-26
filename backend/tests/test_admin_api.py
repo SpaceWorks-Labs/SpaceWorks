@@ -246,11 +246,14 @@ def test_bulk_import_preview_warns_on_blank_mapped_details():
     assert "image_key" in response.data["warnings"][0]["warnings"]
 
 
-def test_bulk_import_apply_maps_full_supported_inventory_fields():
+def test_bulk_import_apply_maps_full_supported_inventory_fields(monkeypatch):
+    from apps.inventory import public_image_storage
+    monkeypatch.setattr(public_image_storage, "object_size", lambda key: 10)
+    monkeypatch.setattr(public_image_storage, "sniff_is_valid_image", lambda key: True)
     makerspace = make_space("bulk-full-map")
     admin = make_member("bulk-full-map-admin", makerspace)
     box = make_box(makerspace, label="BIN-A")
-    image_key = f"items/{makerspace.id}/meter.png"
+    image_key = public_image_storage.build_object_key("items", makerspace.id, ".png")
 
     response = authenticated_client(admin).post(
         f"/api/v1/admin/makerspace/{makerspace.id}/inventory/import/apply",
@@ -863,7 +866,7 @@ def test_member_cannot_request_api_key_for_other_makerspace():
         format="json",
     )
 
-    assert response.status_code == 403
+    assert response.status_code == 404  # a space of others is not confirmed to exist
     assert ApiKeyRequest.objects.count() == 0
 
 

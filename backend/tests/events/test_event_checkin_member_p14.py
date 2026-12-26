@@ -191,10 +191,12 @@ def test_neither_the_honeypot_nor_the_duplicate_branch_leaks_a_token():
     assert set(honeypot.data) == {"status"}
     # 9bcdea0fb: a success names the caller's OWN registration so a client can open its ticket. The duplicate
     # branch repairs that same owner-bound row (existing.member_id == member.pk), so it repeats the first answer
-    # exactly -- the caller's own id, never anyone else's, and still no token.
+    # -- the caller's own id, never anyone else's, and still no token -- and since e77d82bd8 it also says the place
+    # was already held, so the answers just sent were not saved.
     assert first.status_code == 201
     assert set(first.data) == {"registration_id", "status"}
-    assert duplicate.data == first.data and duplicate.data["registration_id"] == own.pk
+    assert duplicate.data == {**first.data, "already_registered": True}
+    assert duplicate.data["registration_id"] == own.pk
 
 
 def test_a_cancelled_event_withdraws_the_qr_and_the_token():

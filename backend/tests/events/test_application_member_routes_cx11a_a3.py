@@ -77,9 +77,19 @@ def test_member_application_retains_exact_owner_effect_and_refuses_switch_off(op
             import json
             assert json.loads(app.answers_snapshot) == {"version": 2, "form_id": "application", "form_revision": 1, "answers": []}
 
-    gates = (*admission_switches(member=True), ("membership", (403, "membership_required")))
+    gates = admission_switches(member=True)
+    # Decision 2315: reading or giving up one's own entry never depends on the audience gate.
+    own_entry = operation in ("get", "withdraw")
+    if not own_entry:
+        gates = (*gates, ("membership", (403, "membership_required")))
     cycle(space, client, route, kwargs, body, inspect, gates=gates, method=method,
         foreign=foreign, outsider=member_no_standing(space), alternatives=ALTERNATIVES)
+    if own_entry:
+        field, original = disable(space, "membership")
+        still = send(client, route, kwargs, body, method)
+        assert response_pair(still) == (200, None) and still.data["id"] == app.pk, still.data
+        assert response_pair(send(foreign, route, kwargs, body, method)) == (403, "membership_required")
+        restore(space, field, original)
 
 
 @pytest.mark.parametrize("native", [False, True])
@@ -101,6 +111,14 @@ def test_public_context_keeps_application_and_capability_projection_across_admis
     # Kind changes when the hackathon alternative is disabled; assert live identity,
     # form and eligibility rather than freezing the other capability's projection.
     cycle(space, client, "public-context", {"public_token": event.public_token}, {}, inspect,
-        gates=(*admission_switches(member=True), ("events.account_registration", (400, "invalid_input"))),
-        method="get", alternatives=ALTERNATIVES,
+        gates=admission_switches(member=True), method="get", alternatives=ALTERNATIVES,
         foreign=member_foreign(native), outsider=public, restored=inspect)
+    # With the audience switched off the page still opens for whoever has an entry (decision 2315): it says
+    # that nobody new can apply and gives the way to the own entry only to its owner.
+    disable(space, "events.account_registration")
+    own = send(client, "public-context", {"public_token": event.public_token}, {}, "get")
+    other = send(member_foreign(native), "public-context", {"public_token": event.public_token}, {}, "get")
+    for page in (own, other):
+        assert response_pair(page) == (200, None) and page.data["eligibility"]["eligible"] is False, page.data
+        assert page.data["routes"]["application_submit"] is None
+    assert own.data["routes"]["application_withdraw"] and other.data["routes"]["application_withdraw"] is None

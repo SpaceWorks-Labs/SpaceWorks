@@ -13,8 +13,10 @@ from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.card_designs import tokens
+from apps.makerspaces.member_card_services import active_qr
 from apps.events.models import Event, EventBadgePrint, EventCardSettings, EventCheckInEvent, EventIdCard
-from tests.l3_local.helpers import client
+from tests.account_split.sweep_helpers import configured_membership
+from tests.l3_local.helpers import client, issue
 from tests.parity_0120.e_b2.helpers import FEATURES, issue_cards, live_event, publish_badge, register
 from tests.refusal_helpers_mod2b import field_error, feature_off, module_off, refused
 
@@ -144,11 +146,20 @@ def assert_identified(w, response):
         action__in=("event.registration_attended", "card.scanned_for_checkin")).exists()
 
 
-def test_the_door_scan_still_works_with_the_id_cards_capability_off():
+def member_card_scan(w):
+    """The same door, scanning the attendee's member card instead of the event card."""
+    card = issue(w.space, configured_membership(user=w.attendee, makerspace=w.space))
+    method, url, _body = routes(w)["scan"]
+    return method, url, {"payload": active_qr(card).payload}
+
+
+def test_with_id_cards_off_the_event_card_names_nobody_and_the_member_card_still_works():
     w = world("cc-scan-off")
     route = routes(w)["scan"]
     set_features(w.space, off=("events.id_cards",))
-    assert_identified(w, call(w.sm, route))
+    refused(call(w.sm, route), 404, "not_found")  # without ID cards there are no event cards (docs/MODULES.md)
+    assert not EventCheckInEvent.objects.filter(registration=w.registration).exists()
+    assert_identified(w, call(w.sm, member_card_scan(w)))
     set_features(w.space, on=("events.id_cards",))
     assert_identified(w, call(w.sm, route))
 
@@ -156,7 +167,7 @@ def test_the_door_scan_still_works_with_the_id_cards_capability_off():
 @pytest.mark.parametrize("cards_on", [False, True])
 def test_door_checkin_and_replay_write_one_attendance_and_each_exact_audit(cards_on):
     w = world("cc-scan-checkin")
-    method, url, body = routes(w)["scan"]
+    method, url, body = routes(w)["scan"] if cards_on else member_card_scan(w)
     if not cards_on:
         set_features(w.space, off=("events.id_cards",))
     assert_identified(w, call(w.sm, (method, url, body)))

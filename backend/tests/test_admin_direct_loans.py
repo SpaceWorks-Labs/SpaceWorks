@@ -9,6 +9,7 @@ from unittest.mock import Mock
 
 import pytest
 from django.test import override_settings
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
@@ -191,15 +192,13 @@ def test_admin_direct_manual_handout_and_return_logs_product(monkeypatch, settin
     container = Box.objects.create(makerspace=makerspace, label="Handout bin")
     client = authed(admin)
 
-    issued = client.post(
-        direct_url(makerspace),
-        direct_payload(
-            container_id=container.id,
-            due_at="2035-01-01T00:00:00Z",
-            items=[{"product_id": product.id, "quantity": 2}],
-        ),
-        format="json",
-    )
+    payload = {"container_id": container.id, "items": [{"product_id": product.id, "quantity": 2}]}
+    late = client.post(direct_url(makerspace), direct_payload(**payload, due_at=(timezone.now() + timedelta(days=400)).isoformat()),
+                       format="json")
+    assert (late.status_code, late.data["code"]) == (400, "due_too_late")
+    assert not HardwareRequest.objects.exists()
+    finalize.reset_mock()
+    issued = client.post(direct_url(makerspace), direct_payload(**payload), format="json")
 
     assert issued.status_code == 201
     assert issued.data["source"] == PublicToolLoan.Source.ADMIN_DIRECT
@@ -220,7 +219,6 @@ def test_admin_direct_manual_handout_and_return_logs_product(monkeypatch, settin
     assert loan.container == container
     assert loan.due_at is not None
     assert request.return_due_at == loan.due_at
-    assert loan.due_at.year != 2035
     assert abs((loan.due_at - loan.checked_out_at) - timedelta(days=10)) < timedelta(
         seconds=2
     )

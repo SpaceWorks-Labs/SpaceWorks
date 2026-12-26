@@ -100,7 +100,7 @@ def test_logout_all_revokes_every_credential_and_push(caller, account_only, sett
     event = AuditLog.objects.get(action="auth.logout_all", actor=user)
     assert event.makerspace_id is None and event.target_id == str(user.pk)
     assert event.meta == {"web_sessions": 2, "legacy_sessions": 1,
-                          "devices": 2, "refresh_tokens": 5}
+                          "devices": 2, "refresh_tokens": 5, "browser_alerts": 0}
     assert _bearer(foreign_access).get("/api/v1/auth/me").status_code == 200
     foreign.cookies[settings.AUTH_REFRESH_COOKIE] = foreign_refresh
     assert foreign.post("/api/v1/auth/refresh", **_csrf_headers()).status_code == 200

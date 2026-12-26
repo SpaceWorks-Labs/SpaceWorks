@@ -10,8 +10,10 @@ from apps.accounts.models import User
 from apps.makerspaces import public_page_editor_views as pages, public_page_services, settings_authority_views as authority
 from apps.makerspaces import staff_limits, website_settings_views
 from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.models_member_units import StaffUnitScope
 from apps.notifications import views as notifications
 from apps.tenant_migration import views_selfhost_move
+from tests.fixed_roles.helpers import staff_account
 from tests.admin_api.unit_scope_3_support import A, ACTOR, SPACE, forbids, limits, refused, three  # noqa: F401
 
 
@@ -81,6 +83,10 @@ def test_the_routes_refuse_a_limited_lead():
     assert lead.get(move).status_code == 200 and forbids(lead.post(move, {"note": "x"}, format="json"))
     names = lambda client: {row["id"] for people in client.get(  # noqa: E731
         f"{base}/settings-authority/grants").json()["candidates"].values() for row in people}
-    assert world.boss.pk not in names(lead) and world.lead.pk in names(lead)
+    # Space Managers need no grant, so the people to choose from are those who only manage a module.
+    near, far = (staff_account(world.space, f"usw2-stock-{key}", "inventory_manager") for key in ("in", "out"))
+    StaffUnitScope.objects.create(makerspace=world.space, unit=world.inside,
+                                  membership=MakerspaceMembership.staff_tracks.get(makerspace=world.space, user=near))
+    assert names(lead) == {near.pk} and names(boss) == {near.pk, far.pk}
     unlimit()
     assert lead.post(move, {"note": "x"}, format="json").status_code == 201

@@ -106,10 +106,12 @@ def test_shop_ready_and_receipt_on_orders_that_are_already_ready_collected_or_ca
     assert seen == {"ready": (409, "order_not_collectable"), "cancelled": (409, "order_not_collectable"),
                     "collected": (409, "order_not_collectable")}, seen
     assert {k: _frozen(o) for k, o in rows.items()} == before and AuditLog.objects.count() == audits
-    # a receipt mail is a resend marker, so it is allowed in every one of those states and records one audit row each
-    sent = {k: _post(seller, f"{base}/{o.pk}/receipt/", {"email": "buyer-rcm@example.test"}).status_code
+    # The receipt can be mailed in every one of those states; another address than the order's needs a confirmation.
+    mail = {"email": "buyer-rcm@example.test"}
+    assert _code(_post(seller, f"{base}/{ready.pk}/receipt/", mail)) == (409, "confirm_other_address")
+    sent = {k: _post(seller, f"{base}/{o.pk}/receipt/", {**mail, "confirm_other_address": True}).status_code
             for k, o in rows.items()}
-    assert sent == {"ready": 204, "cancelled": 204, "collected": 204}, sent
+    assert sent == {"ready": 200, "cancelled": 200, "collected": 200}, sent
 
 
 def test_issue_missing_bills_command_only_touches_the_space_it_is_given():

@@ -132,6 +132,10 @@ def test_both_tables_are_covered_independently():
         "accounts.WebAuthnCeremony",
         # Hosted identity providers: spent single-use ID-token markers expire with the same daily purge.
         "accounts.HostedIdpConsumedToken",
+        # Sign-in rows of people without an account, and refresh tokens past their own expiry.
+        "accounts.SocialLoginNonce",
+        "accounts.DeviceAttestationChallenge",
+        "token_blacklist.OutstandingToken",
     }
 
 

@@ -53,7 +53,7 @@ def test_membership_capability_off_refuses_before_dml_and_restores_seeded_surfac
              "guest_passes": "admin-guest-passes", "minors": "admin-minors",
              "volunteer_credit": "admin-volunteer-hours", "unit_scoped_staff": "admin-staff-unit-scope",
              "register_bulk": "admin-member-register-bulk", "ask_changes": "admin-membership-request-changes",
-             "public_plans": "public-membership-plan-detail", "self_service": "member-account-membership",
+             "public_plans": "public-membership-plan-detail", "self_service": "member-account-profile",
              "self_export": "member-subject-export-list", "join_funnel": "member-join-prefill"}
     if key == "ask_changes":
         request = apps.get_model("makerspaces", "MembershipRequest").objects.create(makerspace=space, user=member,

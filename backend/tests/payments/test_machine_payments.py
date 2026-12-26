@@ -114,7 +114,7 @@ def test_completion_creates_payment_and_checkout_failure_never_blocks(monkeypatc
     assert (payment.amount, payment.currency) == (Decimal("3.00"), "usd")
 
 
-def test_reconciliation_expires_an_open_checkout_session(monkeypatch):
+def test_reconciliation_expires_an_open_checkout_session(monkeypatch, django_capture_on_commit_callbacks):
     space = make_space("c3-payment-expire")
     actor = make_member("c3-payment-expire-user", space)
     payment = payment_for(service_request(space, actor), actor)
@@ -124,7 +124,8 @@ def test_reconciliation_expires_an_open_checkout_session(monkeypatch):
     def expire(source, session_id):
         expired.append((source, session_id))
     monkeypatch.setattr("apps.payments.services_checkout.stripe_client.expire_checkout_session", expire)
-    mark_offline(payment, actor, settlement_details())
+    with django_capture_on_commit_callbacks(execute=True):  # the provider is asked after the settlement is stored
+        mark_offline(payment, actor, settlement_details())
     assert expired[0][0].provider == Payment.StripeProvider.RAW
     assert expired[0][0].connected_account_id is None
     assert expired[0][1] == "cs_expire"

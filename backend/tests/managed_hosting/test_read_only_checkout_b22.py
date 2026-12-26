@@ -21,6 +21,7 @@ def billed(world):  # noqa: F811
     row = PlatformHostingBillingSettings.load()
     row.provider = "stripe"
     row.set_secret("stripe_secret_key", "sk_test_x")
+    row.set_secret("stripe_webhook_secret", "whsec_x")  # without it no page opens (decision 2274)
     row.save()
     world.row = invoice(world)
     world.base = f"/api/v1/admin/makerspace/{world.lab.pk}/hosting-invoices"

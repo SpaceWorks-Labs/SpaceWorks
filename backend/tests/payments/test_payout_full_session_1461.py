@@ -9,7 +9,7 @@ from rest_framework.test import APIRequestFactory, force_authenticate
 from apps.accounts import rbac
 from apps.apiclients.models import ApiClient
 from apps.apiclients.models_tokens import PersonalAccessToken
-from apps.payments.event_payouts import payout_workflow
+from apps.payments.event_payouts import coordination, payout_workflow
 from apps.payments.event_payouts.reason_codes import reason_codes
 from tests.accounts.mfa_helpers import enrolled
 from tests.accounts.reauth_helpers import session_token
@@ -119,6 +119,9 @@ def test_finance_browser_retains_exact_payout_list_and_detail(finance_bundle):
                      "recorded_by_id": bundle.actor.pk, "amends_id": None, "is_void": False,
                      "payee_revision_id": payee.pk}],
         "reason_codes": reason_codes(),  # line-web-02-r2 F13: the codes the screens offer
+        # line-web-02-r4 F6: what the finance screen reads for receipts, acknowledgement and cancelling.
+        "attachments": [], "eligibility_evidence": row.eligibility_evidence,
+        "expected_pool_version": coordination.pool_version(row),
     }
     listed = client.get(_finance_url(bundle, "list"))
     assert (listed.status_code, listed.json()) == (200, {"count": 1, "next": None, "previous": None, "results": [summary]})

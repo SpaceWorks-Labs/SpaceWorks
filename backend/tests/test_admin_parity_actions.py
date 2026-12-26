@@ -85,8 +85,9 @@ def test_user_admin_password_reset_reveals_temp_password_once_and_audits():
     password = shown[0].removeprefix(prefix)
     assert password and target.check_password(password) and target.must_change_password
     assert "no-store" in response["Cache-Control"]
-    event = AuditLog.objects.get(action="user.password_reset", target_id=str(target.pk))
-    assert password not in str(event.meta)
+    events = AuditLog.objects.filter(action="user.password_reset", target_id=str(target.pk))
+    assert set(events.values_list("makerspace_id", flat=True)) == {None, space.pk}  # the platform's row and the space's
+    assert not any(password in str(event.meta) for event in events)
 
 
 def test_user_admin_password_reset_blocks_platform_staff():

@@ -53,7 +53,8 @@ def test_station_route_has_effect_and_refuses_without_a_domain_write(native, nam
         w.request.refresh_from_db()
         if name == "kiosk-station-work-package":
             assert (response.data["id"], response.data["status"], response.data["lines"]) == (w.request.pk, "accepted", [
-                {"item_id": w.item.pk, "label": w.product.name, "quantity": 1, "returned": 0}])
+                {"item_id": w.item.pk, "label": w.product.name, "quantity": 1, "returned": 0,
+                 "requires_asset_qr": False}])
         elif name == "kiosk-station-evidence-prepare":
             photo = EvidencePhoto.objects.get(pk=response.data["evidence_id"])
             assert (photo.uploaded_by_id, photo.makerspace_id, photo.evidence_type, photo.size_bytes) == (w.user.pk, w.space.pk, "issue", 123)

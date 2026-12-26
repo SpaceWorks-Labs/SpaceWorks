@@ -59,19 +59,19 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
     delete_ids = [row["pk"] for row in candidates if row["target_makerspace_id"] is None]
 
     # Object-storage cleanup is external I/O and stays outside the deletion transaction.
-    failed = set()
+    kept_back = set()
     if delete_ids:
         from .object_import import rollback_import_objects
 
-        for job in bounded.page(TenantImportJob.objects.filter(
-            pk__in=delete_ids, status__in=TenantImportJob.TERMINAL_STATUSES,
-        ), "import-delete-jobs"):
-            failed.add(job.pk)  # a job whose files could not be removed keeps its row for the next run
+        ended = TenantImportJob.objects.filter(pk__in=delete_ids, status__in=TenantImportJob.TERMINAL_STATUSES)
+        # An ended job keeps its row, which lists its files, until this run has removed them.
+        kept_back = set(ended.values_list("pk", flat=True))
+        for job in bounded.page(ended, "import-delete-jobs"):
             with keep_going("import_job_cleanup", job_id=str(job.pk)):
                 rollback_import_objects(job)
-                failed.discard(job.pk)
-    candidates = [row for row in candidates if row["pk"] not in failed]
-    delete_ids = [job_id for job_id in delete_ids if job_id not in failed]
+                kept_back.discard(job.pk)
+    candidates = [row for row in candidates if row["pk"] not in kept_back]
+    delete_ids = [job_id for job_id in delete_ids if job_id not in kept_back]
 
     with transaction.atomic():
         from .services_import_staging import staging_lease_name

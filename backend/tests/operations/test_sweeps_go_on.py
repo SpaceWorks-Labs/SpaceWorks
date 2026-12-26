@@ -31,6 +31,13 @@ def test_a_run_that_must_stop_still_stops(stop):
             raise stop()
 
 
+def test_a_replaced_storage_attempt_still_stops():
+    from apps.storage_capabilities.contracts import CapabilityError
+    with pytest.raises(CapabilityError):
+        with keep_going("example"):
+            raise CapabilityError("storage_attempt_fenced")
+
+
 class Rows:
     """A queryset that answers `rows` whatever is asked."""
 
@@ -137,11 +144,11 @@ def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, m
     seen = []
     monkeypatch.setattr(cleanup, "_claim_named_cleanup_lease", lambda *args: True)
     monkeypatch.setattr(cleanup, "transaction", Row(atomic=nullcontext))
-    monkeypatch.setattr(bounded, "page", lambda *args, **kwargs: [Row(pk=1), Row(pk=2)])
+    monkeypatch.setattr(bounded, "page", lambda *args, **kwargs: [Row(pk=1), Row(pk=2)])  # not 3
 
     class Jobs(Rows):
         def values(self, *args):
-            return [{"pk": pk, "target_makerspace_id": None, "archive_path": ""} for pk in (1, 2)]
+            return [{"pk": pk, "target_makerspace_id": None, "archive_path": ""} for pk in (1, 2, 3)]
 
         def select_for_update(self):
             return self
@@ -152,7 +159,7 @@ def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, m
             return self
 
         def values_list(self, *args, **kwargs):
-            return []
+            return [1, 2, 3] if len(seen) == 1 else []
 
         def __getitem__(self, item):
             return self
@@ -162,7 +169,8 @@ def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, m
     monkeypatch.setattr("apps.tenant_migration.object_import.rollback_import_objects", worked.step)
     cleanup.cleanup_expired_import_jobs()
     assert worked.seen == [1, 2]
-    assert seen[0] == [1, 2] and seen[1] == [2]  # only the job whose files are gone is locked for deletion
+    # Only the job whose files are gone is locked for deletion: 1 failed, 3 was not reached in this run.
+    assert seen[0] == [1, 2, 3] and seen[1] == [2]
 
 
 def test_expired_exports_and_backups(worked):

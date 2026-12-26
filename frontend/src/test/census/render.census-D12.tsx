@@ -61,12 +61,14 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 function visibleCopy(candidates: readonly string[]) {
-  return candidates.flatMap(text => screen.queryAllByText(text, { exact: true }).filter(node => {
+  // One pass over the page: a screen with lazily loaded sections has hundreds of candidate sentences.
+  const wanted = new Set(candidates);
+  return screen.queryAllByText(text => wanted.has(text)).filter(node => {
     // Testing Library's visibility matcher covers hidden/aria-hidden ancestors separately below.
     // A closed <dialog> (the member drawer) is not rendered either; its copy is not on screen.
     // An SVG <title> is an accessible name, never rendered copy.
     return node.tagName.toLowerCase() !== "title" && !node.closest('[hidden], [aria-hidden="true"], dialog:not([open])');
-  }));
+  });
 }
 async function show(row: RouteCase, phase: Phase, display: typeof DISPLAYS[number]) {
   const platform = row.platform === true || row.screen === "SuperadminPage";
@@ -238,7 +240,9 @@ describe(`D12 every ${mode} production route, at the real fetch boundary`, () =>
             const page = exchange.body as { count?: number; next?: unknown; results?: unknown[] } | null;
             const collected = page?.count === 0 && page.next === null && Array.isArray(page.results) && page.results.length === 0;
             expect(data.some(value => isDeepStrictEqual(value, exchange.body)
-              || collected && Array.isArray(value) && value.length === 0), `Unobserved response: ${exchange.path}`).toBe(true);
+              || collected && Array.isArray(value) && value.length === 0
+              // useMyCertificates reads a plain empty list as a page with no rows.
+              || Array.isArray(exchange.body) && exchange.body.length === 0 && isDeepStrictEqual(value, { count: 0, results: [] })), `Unobserved response: ${exchange.path}`).toBe(true);
           }
         }
         for (const query of observed.queries().filter(query => query.state.error)) {

@@ -32,12 +32,14 @@ def test_resuming_moves_offers_and_unclaimed_awards(monkeypatch):
 
     def award(pk, state, accept_days):
         return SimpleNamespace(pk=pk, state=state, due_revision=1, claim_due_at=None, calculation_snapshot=snapshot,
-                               accept_by=START + timedelta(days=accept_days), request=SimpleNamespace(event=event))
+                               accept_by=START + timedelta(days=accept_days), request=SimpleNamespace(event=event),
+                               version=1, save=Mock())
     rows = [award(1, "offered", 2), award(2, "offered", 9), award(3, "accepted", 1)]
     found = Mock()
     found.select_related.return_value.filter.return_value.order_by.return_value.iterator.return_value = iter(rows)
     monkeypatch.setattr(GrantAward.objects, "select_for_update", lambda **_kwargs: found, raising=False)
-    monkeypatch.setattr(programme_workflow, "changed", lambda row, **values: vars(row).update(values))
+    # The events save helper demands an admission that a module switch does not hold.
+    monkeypatch.setattr(programme_workflow, "changed", Mock(side_effect=AssertionError("needs events admission")))
     scheduled = []
     monkeypatch.setattr(work_items, "schedule_award_locked", lambda row: scheduled.append(row.pk))
     programme = SimpleNamespace(claim_due_at=None)
@@ -47,6 +49,9 @@ def test_resuming_moves_offers_and_unclaimed_awards(monkeypatch):
     assert rows[1].accept_by == event.ends_at - timedelta(microseconds=1)  # an offer ends before the event does
     assert rows[2].accept_by == START + timedelta(days=1)
     assert {claim_due(row, programme) for row in rows} == {START + timedelta(days=35)}
+    moved = ["claim_due_at", "due_revision", "version"]
+    assert [row.save.call_args.kwargs["update_fields"] for row in rows] == [[*moved, "accept_by"]] * 2 + [moved]
+    assert [(row.version, row.due_revision) for row in rows] == [(2, 2)] * 3
 
 
 @pytest.mark.parametrize("shared", [False, True])

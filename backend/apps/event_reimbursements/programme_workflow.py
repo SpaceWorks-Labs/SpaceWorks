@@ -112,11 +112,16 @@ def _resume_award_clock(programme, *, duration):
         request__programme=programme, state__in=("offered", "accepted"), claim__isnull=True).order_by("pk")
     moved = []
     for award in awards.iterator(chunk_size=100):
-        values = {"claim_due_at": claim_due(award, programme) + duration, "due_revision": award.due_revision + 1}
+        award.claim_due_at = claim_due(award, programme) + duration
+        award.due_revision += 1
+        fields = ["claim_due_at", "due_revision", "version"]
         if award.state == "offered":
             latest = award.request.event.ends_at - timedelta(microseconds=1)
-            values["accept_by"] = max(award.accept_by, min(award.accept_by + duration, latest))
-        changed(award, **values)
+            award.accept_by = max(award.accept_by, min(award.accept_by + duration, latest))
+            fields.append("accept_by")
+        award.version += 1
+        # A plain save, as the claim path does: a module switch holds no events admission, which `changed` demands.
+        award.save(update_fields=fields)
         schedule_award_locked(award)
         moved.append(award.pk)
     return moved

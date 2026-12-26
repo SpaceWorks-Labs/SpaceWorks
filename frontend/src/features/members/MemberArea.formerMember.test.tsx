@@ -16,6 +16,7 @@ vi.mock("../../lib/api", async original => ({ ...await original<typeof import(".
 // Decision 2382: a former member sees and pays their own old charges. The server refuses (403) only somebody who has none here.
 const SETTLED = "Nothing to pay. You are all settled.";
 const FORMER = "Your membership here has ended. You can still see and pay your own charges. To ask for a refund, contact the space.";
+const NOTHING = "Your membership here has ended. There is nothing for you to pay here now. If you have a question about money, contact the space.";
 let memberships: () => Promise<unknown>;
 let payments: () => Promise<unknown>;
 const closed = async () => { throw new StructuredApiError(403, { code: "permission_denied", detail: "An active membership or an existing charge is required." }); };
@@ -92,11 +93,25 @@ it("is where the account deletion check leads for unpaid charges", async () => {
   expect(await screen.findByText("Late fee: drill")).toBeVisible();
 });
 
-it.each([["the server knows no charge", closed], ["the list is empty", empty]])("calls a former member settled when %s", async (_why, answer) => {
+// The account deletion check can still count a charge the space is ending, so this page never says "all settled" to them.
+it.each([["the server knows no charge", closed], ["the list is empty", empty]])("tells a former member whom to ask when %s", async (_why, answer) => {
   payments = answer;
   await open();
-  expect(await screen.findByText(SETTLED, { selector: "p" })).toBeVisible();
+  expect(await screen.findByText(NOTHING)).toBeVisible();
+  expect(screen.getByRole("link", { name: "Contact the space" })).toBeVisible();
+  expect(screen.queryByText(SETTLED)).toBeNull();
   expect(screen.queryByText(FORMER)).toBeNull();
+});
+
+it("shows a payment the space is still checking as being checked, with no way to pay it again", async () => {
+  payments = async () => ({ count: 1, next: null, previous: null, results: [{ ...charge, subject_type: "membership_request", online_payment_available: false,
+    offline_collection: { upi: null, instructions: "", claimable: false,
+      claim: { id: 1, reference: "UTR123", paid_on: "2026-08-11", status: "submitted", decision_note: "" } } }] });
+  await open();
+  expect(await screen.findByText("Being checked by the space")).toBeVisible();
+  expect(screen.queryByText("Pay at the space")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Pay online" })).toBeNull();
+  expect(screen.queryByText(SETTLED)).toBeNull();
 });
 
 it("says nothing about money while the membership itself is unknown", async () => {

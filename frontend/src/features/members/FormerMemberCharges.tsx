@@ -2,10 +2,13 @@ import { t } from "@lingui/core/macro";
 import { RouteLink } from "../../components/ui/RouteLink";
 import { tenantPath, useOptionalTenant } from "../../lib/tenant";
 
-/** Above the charges of somebody whose membership has ended: what still works here, and what does not (decision 2382). */
-export function FormerMemberCharges({ slug }: { slug: string }) {
+/** Above the charges of somebody whose membership has ended: what still works here, and what does not (decision 2382).
+ *  Without a charge it never says "all settled": the space may still be ending one that nobody can pay any more. */
+export function FormerMemberCharges({ slug, empty = false }: { slug: string; empty?: boolean }) {
   return <section className="desk-panel grid justify-items-start gap-3 p-5">
-    <p className="text-sm text-muted">{t`Your membership here has ended. You can still see and pay your own charges. To ask for a refund, contact the space.`}</p>
+    <p className="text-sm text-muted">{empty
+      ? t`Your membership here has ended. There is nothing for you to pay here now. If you have a question about money, contact the space.`
+      : t`Your membership here has ended. You can still see and pay your own charges. To ask for a refund, contact the space.`}</p>
     <RouteLink className="desk-button" href={`${slug ? `/m/${encodeURIComponent(slug)}` : ""}/#contact`}>{t`Contact the space`}</RouteLink>
   </section>;
 }

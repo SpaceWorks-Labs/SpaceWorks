@@ -137,7 +137,8 @@ export function MemberPaymentRows({
             {/* No rail behind this charge: the space takes it in person. Offering a
                 payment link here called an endpoint that could not succeed. */}
             {payment.continue_in_app ? <span>{t`Finish paying in the app.`}</span>
-              : !payment.checkout_url && payment.status === "pending" && !payment.online_payment_available ? <span>{t`Pay at the space`}</span> : null}
+              : payment.status !== "pending" ? null : claimOpen(payment) ? <span>{t`Being checked by the space`}</span>
+                : !payment.checkout_url && !payment.online_payment_available ? <span>{t`Pay at the space`}</span> : null}
             {payment.settlement ? (
               <span>
                 {t`Received ${ph({ receivedAt: formatDate(payment.settlement.received_at) })} by ${ph({ settlementMethodLabel: settlementMethodLabel(payment.settlement.method) })}`}

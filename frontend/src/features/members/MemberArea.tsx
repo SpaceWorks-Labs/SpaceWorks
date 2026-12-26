@@ -283,7 +283,7 @@ function MemberMakerspaceArea({ slug }: { slug: string }) {
     {activeTab === "inbox" && section === "notices" && memberActivity && !memberActivity.notices?.length && !(bootstrap.data?.modules.includes("notifications") && bootstrap.data.features?.includes("notifications.member_inbox")) ? <EmptyState message={t`No notices need your attention.`} /> : null}
     {["loans", "bookings", "events", "inbox"].includes(activeTab) && activity.isLoading ? <LogoLoader label={t`Loading your activity...`} size={48} className="min-h-16 py-3" /> : null}
     {activeTab === "payments" && payments.isLoading ? <LogoLoader label={t`Loading payments...`} size={48} className="min-h-16 py-3" /> : null}
-    {activeTab === "payments" && !unauthenticated && (payments.isSuccess || (paymentsNotApplicable && memberAccess)) && !paymentRows?.length ? <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}
+    {activeTab === "payments" && !unauthenticated && (payments.isSuccess || (paymentsNotApplicable && memberAccess)) && !paymentRows?.length ? formerMember ? <FormerMemberCharges slug={slug} empty /> : <EmptyState message={t`Nothing to pay. You are all settled.`} /> : null}
     {activeTab === "payments" && payments.error && !paymentsNotApplicable && !unauthenticated ? <div className="grid justify-items-start gap-2"><p role="alert" className="text-sm text-danger">{message(payments.error)}</p>{isRetryable(payments.error) ? <button type="button" className="desk-button" onClick={() => void payments.refetch()}>{t`Retry`}</button> : null}</div> : null}
     <SupportContact branding={bootstrap.data?.branding} />
     </MemberScreenLayout>

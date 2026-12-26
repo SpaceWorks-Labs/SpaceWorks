@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+from fnmatch import fnmatchcase
 from pathlib import Path
 import shutil
 import subprocess
@@ -248,7 +249,7 @@ def test_a_lock_from_before_the_last_server_start_is_stale_even_if_its_number_li
     call = "acquire_setup_lock" if "setup" in take else "acquire_update_lock"
     script = f'''set -eu
 die() {{ exit 1; }}; say() {{ :; }}
-[[ "$OSTYPE" != msys ]] || mkdir() {{ command mkdir -- "${{@: -1}}"; }}
+[[ "$OSTYPE" != msys && "$OSTYPE" != cygwin ]] || mkdir() {{ command mkdir -- "${{@: -1}}"; }}
 source "$HELPERS/{take}"
 sleep 60 >/dev/null 2>&1 & other=$!
 trap 'kill "$other"' EXIT
@@ -322,11 +323,19 @@ def test_the_next_update_removes_what_a_killed_one_left_but_not_a_download_in_us
 
 
 def test_git_never_takes_a_copy_of_the_settings_along():
+    """Reads the root .gitignore itself: the test image has no git binary."""
     names = [".env", ".env.new.a1B2c3", ".env.building.Z9y8X7", ".env.control-plane.q1W2e3"]
-    if not (ROOT / ".git").exists():
-        pytest.skip("needs a git checkout")
-    ignored = subprocess.run(["git", "check-ignore", *names], cwd=ROOT, capture_output=True, text=True, timeout=30)
-    assert ignored.stdout.split() == names
+    rules = [line.strip() for line in (ROOT / ".gitignore").read_text(encoding="utf-8").splitlines()]
+    rules = [line for line in rules if line and not line.startswith("#")]
+
+    def matches(name, rule):
+        pattern = rule.lstrip("!").removeprefix("**/").removeprefix("/")
+        return "/" not in pattern and fnmatchcase(name, pattern)
+
+    # As in git, the last matching rule wins and "!" takes the name back.
+    last = {name: [rule for rule in rules if matches(name, rule)][-1:] for name in names}
+    ignored = [name for name in names if last[name] and not last[name][0].startswith("!")]
+    assert ignored == names
 
 
 def test_import_preflight_precedes_environment_and_has_management_role():

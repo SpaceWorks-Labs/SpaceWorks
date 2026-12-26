@@ -37,6 +37,8 @@ RECEIPT_DOWNLOAD_ROUTES = frozenset({"payment-document-download"})
 OUTSTANDING_SUMMARY_ROUTES = frozenset({"member-my-usage"})
 OWN_DATA_ROUTES = frozenset({
     "member-subject-export-list", "member-subject-export-detail", "member-subject-export-download",
+    # Reading and withdrawing an erasure request staff recorded (decision 2364); asking for one still refuses them.
+    "member-erasure-requests", "member-erasure-request-withdraw",
 })
 
 

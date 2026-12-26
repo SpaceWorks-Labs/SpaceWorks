@@ -114,7 +114,7 @@ ROWS = (
     *group("members", "membership.term", "renewal_due lapsed renewal_failed renewed grace_started", ("requester",)),
     *group("members", "membership.broadcast", "broadcast", ("requester",)),
     *group("members", "membership.vouch", "vouched", ("requester", "staff")),
-    *group("members", "membership.erasure", "erasure_approved erasure_rejected", ("requester",)),
+    *group("members", "membership.erasure", "erasure_approved erasure_rejected erasure_recorded", ("requester",)),
     *group("members", "membership.data_export", "data_export_ready", ("requester",)),  # decision 2125
     *group("members", "card_designs.card_notice", "card_issued event_card_issued programme_card_decided"),
     *group("members", "card_designs.design", "card_design_pending", ("staff",)),

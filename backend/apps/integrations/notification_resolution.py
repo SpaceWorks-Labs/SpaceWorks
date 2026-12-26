@@ -37,7 +37,8 @@ def eligible(envelope):
     if designated(envelope):
         return security_eligible(envelope)
     from apps.makerspaces.servability import is_servable
-    from .recipients_owners import eligible_owner
+    from .notification_own_data import about_own_data
+    from .recipients_owners import eligible_owner, owner_accounts
     envelope.refresh_from_db()
     if not envelope.recipient_id:
         return False
@@ -49,6 +50,9 @@ def eligible(envelope):
     if not owner_ok and envelope.source_kind == "membership.application":
         from apps.makerspaces.notifications_p2_members import reapplication_owner_eligible
         owner_ok = reapplication_owner_eligible(envelope)
+    own_data = about_own_data(envelope.source_kind, envelope.event)
+    if own_data:  # also after the membership has ended
+        owner_ok = owner_accounts().filter(pk=envelope.recipient_id).exists()
     if mandatory_email(envelope.stream, envelope.event):
         from apps.accounts.models import User
         owner_ok = User.objects.filter(pk=envelope.recipient_id, is_active=True, access_status="active",
@@ -57,7 +61,7 @@ def eligible(envelope):
         return False
     if not source_eligible(envelope):
         return False
-    if envelope.audience == "requester" and not mandatory_email(envelope.stream, envelope.event):
+    if envelope.audience == "requester" and not own_data and not mandatory_email(envelope.stream, envelope.event):
         from .destinations import NotificationScope
         from .recipients import has_selection, requester_selected
         scope = NotificationScope.from_dict(envelope.scope)

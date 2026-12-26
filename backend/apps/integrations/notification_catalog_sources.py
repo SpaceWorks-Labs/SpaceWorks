@@ -109,7 +109,7 @@ EVENT_SOURCES = {
     (_MB, "vouched"): "membership.vouching",
     **_many(_MB, ("guest_pass_issued", "guest_pass_expiring", "guest_pass_sponsor_notice"), "membership.guest_passes"),
     (_MB, "join_followup"): "membership.join_funnel",
-    **_many(_MB, ("erasure_approved", "erasure_rejected"), "membership.erasure"),
+    **_many(_MB, ("erasure_approved", "erasure_rejected", "erasure_recorded"), "membership.erasure"),
     **_many(_MB, ("guardian_consent_requested", "guardian_declined"), "membership.minors"),
     (_MB, "details_needed"): "membership.member_answers",
     (_MB, "profile_opened"): "membership",

@@ -100,6 +100,7 @@ def fanout(*, row, space, feature, stream, event, source_kind, revision,
     from apps.integrations import recipients
     from apps.integrations.destinations import NotificationScope
     from apps.integrations.notification_catalog import is_notification_enabled
+    from apps.integrations.notification_own_data import about_own_data
     from apps.integrations.dispatch_channels import dispatch_channel
     from apps.integrations.models import NotificationDeliveryLog
     from apps.makerspaces.servability import is_servable
@@ -122,7 +123,7 @@ def fanout(*, row, space, feature, stream, event, source_kind, revision,
     room_body = in_locale(staff_body, space=space)
     # The domain owner is explicit, and may have no membership at all.
     if owner is not None and owner_body is not None and (
-        not recipients.has_selection(space, feature, event, scope)
+        about_own_data(source_kind, event) or not recipients.has_selection(space, feature, event, scope)
         or recipients.requester_selected(space, feature, event, scope)
     ):
         envelopes.append(emit(makerspace=space, recipient=owner, feature=feature,

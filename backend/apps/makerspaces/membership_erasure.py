@@ -73,7 +73,10 @@ def request_erasure(member, membership, note=""):
 
 
 def record_erasure(actor, membership, reason):
-    """Staff enter a request the person made outside the product (decision 2125). The decision flow is unchanged."""
+    """Staff enter a request the person made outside the product (decision 2125). The decision flow is unchanged.
+
+    The person is told at once, so they can withdraw a request they never made (decision 2364).
+    """
     try:
         with transaction.atomic():
             space = _lock(membership.makerspace_id)
@@ -82,6 +85,11 @@ def record_erasure(actor, membership, reason):
                 makerspace=space, membership=membership, member_note=reason)
             audit.record(actor, "membership.erasure_recorded", makerspace=space, target=row,
                          meta={"membership_id": membership.pk, "request_id": row.pk, "reason": reason})
+            person = membership.user
+            # A walk-in has no sign-in to read it with, and a limited account gets no messages: the queue then says "not told".
+            if not person.is_walk_in and person.is_active and person.access_status == person.AccessStatus.ACTIVE:
+                from apps.makerspaces.notifications_l4 import notify_erasure_recorded
+                notify_erasure_recorded(row)
     except IntegrityError as exc:
         raise ValidationError({"detail": gettext("An erasure request is already open.")}) from exc
     return row

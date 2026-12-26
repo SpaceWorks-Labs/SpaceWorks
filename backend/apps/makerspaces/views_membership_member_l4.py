@@ -19,6 +19,7 @@ from apps.makerspaces import membership_consent, membership_erasure
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.membership_history_timeline import timeline
 from apps.makerspaces.models import MakerspaceMembership, MembershipErasureRequest
+from apps.makerspaces.own_data_access import own_data_membership
 from apps.makerspaces.serializers_membership_l4 import (
     ConsentLedgerSerializer, ConsentPurposeInputSerializer, ErasureInputSerializer, ErasureRequestSerializer,
     RefundSuggestionSerializer, TimelineEntrySerializer,
@@ -33,6 +34,15 @@ def mine(user, makerspace_id, feature=None):
     membership = get_object_or_404(rows, user=user, makerspace_id=makerspace_id, status="active")
     if feature:
         require_membership_feature(membership.makerspace, feature)
+    return membership
+
+
+def _of_my_erasure(user, makerspace_id):
+    """Reading and withdrawing one's own request needs no active membership (decisions 2362, 2364); asking still does."""
+    membership = own_data_membership(user, makerspace_id)
+    if membership is None:
+        raise NotFound()
+    require_membership_feature(membership.makerspace, "erasure")
     return membership
 
 
@@ -80,7 +90,7 @@ class MemberErasureRequestView(APIView):
     @extend_schema(tags=["Member account"], summary="Your erasure requests in this space",
                    responses={200: ErasureRequestSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        membership = mine(request.user, makerspace_id, "erasure")
+        membership = _of_my_erasure(request.user, makerspace_id)
         rows = MembershipErasureRequest.objects.filter(membership=membership).order_by("-created_at", "-pk")
         return Response(ErasureRequestSerializer(rows, many=True).data)
 
@@ -103,9 +113,8 @@ class MemberErasureWithdrawView(APIView):
     @extend_schema(tags=["Member account"], summary="Withdraw your open erasure request",
                    request=None, responses={200: ErasureRequestSerializer, **ERRORS})
     def post(self, request, makerspace_id, request_id):
-        membership = mine(request.user, makerspace_id)
+        membership = _of_my_erasure(request.user, makerspace_id)
         row = get_object_or_404(MembershipErasureRequest, pk=request_id, membership=membership)
-        require_membership_feature(membership.makerspace, "erasure")
         return Response(ErasureRequestSerializer(membership_erasure.withdraw(request.user, row)).data)
 
 

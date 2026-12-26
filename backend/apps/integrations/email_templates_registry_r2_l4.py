@@ -13,8 +13,11 @@ TEXT = {
                         "Payment records and the audit log are kept, as the law requires."),
     "erasure_rejected": gettext_noop("{{ makerspace.name }} could not erase your membership data. "
                         "{% if decision.note %}Their note: {{ decision.note }}{% endif %}"),
-    "data_export_ready": gettext_noop("{{ makerspace.name }} prepared the copy of your data you asked for. "
-                         "Open Your data in your account to download it before it expires."),
+    "erasure_recorded": gettext_noop("{{ makerspace.name }} recorded your request to erase your data here. "
+                        "If you did not ask for this, withdraw it under Your data in your account."),
+    "data_export_ready": gettext_noop("{{ makerspace.name }} prepared a copy of your data for you. "
+                         "Open Your data in your account to download it before it expires. "
+                         "If you did not ask for this, tell the space."),
 }
 
 

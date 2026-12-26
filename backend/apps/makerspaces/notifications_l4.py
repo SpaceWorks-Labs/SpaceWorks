@@ -7,7 +7,8 @@ eligibility at send time, like every Phase-2 adapter:
   desk. The revision is the term plus the local day, so one member gets at most one
   manual reminder a day however many times staff click.
 * `membership.erasure` / `erasure_approved` | `erasure_rejected` -- the decision on a
-  member's per-space erasure request, to that member only.
+  member's per-space erasure request, to that member only; `erasure_recorded` tells them at once that staff
+  recorded such a request for them, so they can withdraw one they never made (decision 2364).
 * `membership.data_export` / `data_export_ready` -- the export staff prepared for this member
   is on their own Your data page (decisions 2125 and 2362: also after the membership has ended).
 """
@@ -68,15 +69,20 @@ def _load_erasure(envelope):
 
 def _erasure_body(row, event):
     space = row.makerspace
+    link = local_link(space, "member")
     return template(space, "membership", "requester", event,
                     {"makerspace": bag(name=space.name), "event_name": event,
                      "subject": bag(id=row.pk, status=row.status), "decision": bag(note=row.decision_note)},
-                    link=local_link(space, "member"))
+                    link=f"{link}/your-data" if event == "erasure_recorded" else link)
 
 
 def _erasure_eligible(envelope):
     row = _load_erasure(envelope)
-    if row is None or envelope.event not in ERASURE_EVENTS or row.membership.user_id != envelope.recipient_id:
+    if row is None or row.membership.user_id != envelope.recipient_id:
+        return False
+    if envelope.event == "erasure_recorded":  # nothing to withdraw once it is withdrawn or decided
+        return row.status == row.Status.REQUESTED and envelope.revision == revision(row.pk, "recorded")
+    if envelope.event not in ERASURE_EVENTS:
         return False
     expected = "erasure_approved" if row.status == row.Status.APPROVED else "erasure_rejected"
     return envelope.event == expected and envelope.revision == revision(row.pk, row.status)
@@ -88,6 +94,14 @@ def notify_erasure_decision(row):
     return fanout(row=row, space=row.makerspace, feature="members", stream="membership", event=event,
                   source_kind=ERASURE_SOURCE, revision=revision(row.pk, row.status),
                   owner=row.membership.user, owner_body=_erasure_body(row, event), staff=False,
+                  owner_context={"subject": bag(id=row.pk, status=row.status)})
+
+
+@safe_notification
+def notify_erasure_recorded(row):
+    return fanout(row=row, space=row.makerspace, feature="members", stream="membership", event="erasure_recorded",
+                  source_kind=ERASURE_SOURCE, revision=revision(row.pk, "recorded"),
+                  owner=row.membership.user, owner_body=_erasure_body(row, "erasure_recorded"), staff=False,
                   owner_context={"subject": bag(id=row.pk, status=row.status)})
 
 

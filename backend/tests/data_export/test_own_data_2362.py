@@ -54,17 +54,18 @@ def _request(name, method="GET"):
 @pytest.mark.parametrize("status", ["restricted", "suspended"])
 def test_a_limited_session_reaches_its_export_and_no_other_account_page(status):
     person = User(pk=9, access_status=status)
-    assert OWN_DATA_ROUTES == set(EXPORTS)
+    assert OWN_DATA_ROUTES == {*EXPORTS, "member-erasure-requests", "member-erasure-request-withdraw"}
+    assert all(restricted_route_admitted(person, _request(name)) for name in OWN_DATA_ROUTES)
     assert all(restricted_route_admitted(person, _request(name)) for name in EXPORTS)
     assert not any(restricted_route_admitted(person, _request(name)) for name in (
-        "member-account-membership", "member-account-profile", "member-erasure-requests", "admin-member-data-export"))
+        "member-account-membership", "member-account-profile", "member-consents", "admin-member-data-export"))
     staff_shell = User(pk=9, access_status=status, account_kind="staff")
     assert not any(restricted_route_admitted(staff_shell, _request(name)) for name in EXPORTS)
 
 
 def test_a_missing_username_does_not_hold_the_export_back(monkeypatch):
     monkeypatch.setattr("apps.makerspaces.handle_gate.needs_handle", lambda _user: True)
-    for name in ("member-subject-export-list", "member-subject-export-download"):
+    for name in ("member-subject-export-list", "member-subject-export-download", "member-erasure-request-withdraw"):
         assert_handle_chosen(_request(name, "POST"), User(pk=9, access_status="active"))
 
 

@@ -124,6 +124,7 @@ setup. A channel that is not set up is skipped, not failed.
 | `offline`, `recovered` | devices | staff | the state edge | device liveness |
 | `granted`, `revoked`, `expiring` | certifications | member | the grant's revision; `expiry_notice_sent_at` | machine access; the expiry sweep takes one tenant boundary per grant |
 | `profile_opened` | members | member | `open_notice_pending` + revision | one-time notice |
+| `erasure_recorded` | members | member | one per request | staff recorded an erasure request for them; sent at once, whatever recipients the space chose, so they can withdraw it |
 | `data_export_ready` | members | member | one per export file | the copy of their data staff prepared is in Your data |
 | `platform_limit.warning`, `platform_limit.reached` | (direct inbox) | Space Managers, superadmins | per space, key, level, month and person; a marker row per crossing | 80 % and 100 % |
 | `incident_reported` | maintenance | staff | the incident row | a safety incident or near miss reported to the register |
@@ -385,6 +386,7 @@ under several families is a separate preference cell in each.
 | `resubmitted` | - |
 | `erasure_approved` | `membership.erasure` |
 | `erasure_rejected` | `membership.erasure` |
+| `erasure_recorded` | `membership.erasure` |
 | `card_issued` | - |
 | `card_design_pending` | - |
 | `card_photo_requested` | - |

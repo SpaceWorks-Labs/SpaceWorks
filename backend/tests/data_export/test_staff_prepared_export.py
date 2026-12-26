@@ -57,7 +57,7 @@ def test_staff_are_refused_a_members_file(monkeypatch, person, prepared):
 
 def test_a_recorded_erasure_keeps_the_reason_for_the_queue_and_the_log(monkeypatch):
     rows, log = [], []
-    membership = SimpleNamespace(pk=7, makerspace_id=4)
+    membership = SimpleNamespace(pk=7, makerspace_id=4, user=User(pk=9))
     manager = SimpleNamespace(select_for_update=lambda: SimpleNamespace(get=lambda **_: membership))
     monkeypatch.setattr(membership_erasure.transaction, "atomic", nullcontext)
     monkeypatch.setattr(membership_erasure, "_lock", lambda pk: SimpleNamespace(pk=pk))
@@ -65,7 +65,17 @@ def test_a_recorded_erasure_keeps_the_reason_for_the_queue_and_the_log(monkeypat
     monkeypatch.setattr(membership_erasure, "MembershipErasureRequest", SimpleNamespace(
         objects=SimpleNamespace(create=lambda **values: rows.append(values) or SimpleNamespace(pk=3))))
     monkeypatch.setattr(membership_erasure.audit, "record", lambda *args, **fields: log.append((args, fields["meta"])))
+    told = []
+    monkeypatch.setattr("apps.makerspaces.notifications_l4.notify_erasure_recorded", lambda row: told.append(row.pk))
     membership_erasure.record_erasure("staff", membership, REASON)
+    assert told == [3]  # decision 2364: the person hears of it at once
+    membership.user = User(pk=9, is_walk_in=True)
+    membership_erasure.record_erasure("staff", membership, REASON)
+    assert told == [3]  # a walk-in has no sign-in to read it with
+    membership.user = User(pk=9, access_status="restricted")
+    membership_erasure.record_erasure("staff", membership, REASON)
+    assert told == [3]  # no message reaches a limited account, so the queue must not say that it was told
+    del log[1:]
     assert rows[0]["member_note"] == REASON and rows[0]["membership"] is membership
     assert log == [(("staff", "membership.erasure_recorded"), {"membership_id": 7, "request_id": 3, "reason": REASON})]
 

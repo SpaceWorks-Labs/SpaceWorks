@@ -40,6 +40,8 @@ EDGES = {
     ("devices.adapter_auto_off", "device_id"): AuditReference(R, "devices.Device"),
     ("devices.adapter_auto_off", "binding_id"): AuditReference(S, "devices.AdapterBinding"),
     ("devices.adapter_auto_off", "command_id"): AuditReference(S, "devices.AdapterCommand"),
+    # Set when a session past its longest time tripped it; machine sessions travel, so the id remaps.
+    ("devices.adapter_auto_off", "session_id"): AuditReference(R, "machines.MachineSession"),
     # Ids the adapter audit rows carry beyond the device (printer job, label command, profile machine type, watched request).
     ("devices.adapter_job_file_fetched", "job_id"): AuditReference(R, "devices.PrinterJob"),
     ("devices.adapter_label_queued", "label_command_id"): AuditReference(S, "devices.LabelPrintCommand"),

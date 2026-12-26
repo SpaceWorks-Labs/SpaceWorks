@@ -114,7 +114,8 @@ def test_signature_cell_places_rule_and_fitted_text_in_the_shared_bands(monkeypa
     width, height = 120, 80
     layer = {"font_family": "Outfit", "font_weight": 700, "font_size_pt": 7, "align": "center", "colour": "#142C2A",
              "rule": {"colour": "#142C2A", "width_pt": 0.6}}
-    rendering_certificate._cell(canvas, {}, layer, {"name": "Priya", "title": "Director", "image": b"pixels"}, 0, 0, width, height)
+    info = {"name": "Priya", "title": "Director", "image": b"pixels", "approved": True}  # only an approved signature prints
+    rendering_certificate._cell(canvas, {}, layer, info, 0, 0, width, height)
     assert canvas.drawImage.call_args.args[0] is image
     assert canvas.drawImage.call_args.args[1:] == pytest.approx((0, height * (1 - f["image"])))
     assert canvas.drawImage.call_args.kwargs["height"] == pytest.approx(height * f["image"])

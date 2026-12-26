@@ -6,7 +6,7 @@ from django.urls import reverse
 from apps.makerspaces import profile_images
 from apps.makerspaces.account_profile import account_profile_for
 from apps.makerspaces.account_profile_purge import purge_account_profile, without_account_held
-from apps.makerspaces.models import AccountProfile, Makerspace
+from apps.makerspaces.models import AccountProfile, Makerspace, MakerspaceMembership, MemberProfile
 from apps.makerspaces.storage_key_collectors import collect_public_image_keys
 from tests.parity_0120.profile_fix.conftest import client_for, make_person, make_space
 
@@ -52,7 +52,18 @@ def test_account_key_is_charged_to_no_space(storage):
     assert profile_images.space_for_key(key) is None
     assert Makerspace.objects.get(pk=space.pk).storage_bytes_used == before
     assert key not in collect_public_image_keys(space)
-    assert key in collect_public_image_keys(space, include_coordination=False, account_held=True)  # a move takes it along
+    assert key not in collect_public_image_keys(space, include_coordination=False, account_held=True)
+
+
+def test_a_move_takes_a_members_account_picture_along_and_a_purge_leaves_it(storage):
+    space, user = make_space("home"), make_person("mover")
+    key = client_for(user).post(reverse(URL), BODY, format="json").data["object_key"]
+    client_for(user).put(reverse(URL), {"object_key": key}, format="json")
+    membership = MakerspaceMembership.objects.create(
+        makerspace=space, user=user, role="custom", status="active", assigned_role=space.roles.get(slug="member"))
+    MemberProfile.objects.update_or_create(membership=membership, defaults={"avatar_key": key})
+    assert key not in collect_public_image_keys(space)
+    assert key in collect_public_image_keys(space, include_coordination=False, account_held=True)
 
 
 def test_account_key_is_deleted_on_account_profile_purge(storage, django_capture_on_commit_callbacks):

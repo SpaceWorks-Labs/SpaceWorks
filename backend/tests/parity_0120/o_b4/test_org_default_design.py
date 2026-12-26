@@ -5,6 +5,7 @@ from apps.card_designs import designs, resolution
 from apps.card_designs.default_templates import default_document
 from apps.card_designs.models import CardDesign
 from apps.organizations.models import Organization, OrganizationMakerspace
+from tests.fixed_roles.helpers import assign_builtin_roles
 from tests.l3_local.helpers import card_space, client, manager
 
 pytestmark = pytest.mark.django_db
@@ -21,6 +22,7 @@ def test_resolution_prefers_org_default_over_space_default_in_every_owned_space(
     one, two = card_space("od-one"), card_space("od-two")
     org = _org_with(one, two)
     sm = manager(one)
+    assign_builtin_roles(sm, two, "space_manager")  # the shared design needs the right in every owned space
     row = CardDesign.objects.create(makerspace=one, domain="member_cards", organization=org,
                                     document=default_document("member_cards"))
     designs.publish(sm, row)

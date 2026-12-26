@@ -37,7 +37,7 @@ def test_create_generates_a_secret_returned_once_and_never_again():
     assert created.status_code == 201
     secret = created.json()["signing_secret"]
     assert secret.startswith("whsec_") and len(secret) > 40
-    assert created["Cache-Control"] == "no-store"
+    assert created["Cache-Control"] == "private, no-store"
     dest = NotificationDestination.objects.get(pk=created.json()["id"])
     assert dest.get_signing_secret() == secret
     assert secret not in dest.signing_secret  # stored as ciphertext

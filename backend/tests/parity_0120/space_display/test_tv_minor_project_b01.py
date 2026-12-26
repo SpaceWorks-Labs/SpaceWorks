@@ -10,7 +10,7 @@ pytestmark = pytest.mark.django_db
 
 def test_a_minors_project_waits_for_guardian_consent(lane):
     child, staff = lane.person("child"), lane.person("staff")
-    project = AccountProject.objects.create(profile=lane.profile(child), title="Rover", public_visible=True)
+    project = AccountProject.objects.create(profile=lane.profile(child, public=True), title="Rover", public_visible=True)
     lane.check_in(child, status="working", project_id=project.pk)
     record = record_minor(staff, lane.space, child, declared_under_age=True, guardian_name="Grown Up")
     row = tv_payload(lane.space, use_cache=False)[0]

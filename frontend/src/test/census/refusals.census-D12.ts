@@ -11,8 +11,9 @@ const PRESENT = 5000;
 
 /** Every name a retry control may carry: the shared labels plus the screen's own source-pinned retry copy. */
 export function retryControls(row: RouteCase) {
+  // Callout draws an arrow behind every action, also behind Retry.
   const names = [...new Set(["Retry", "Try again", "Check again", "Reload", ...retryCopyFor(row)])];
-  return screen.queryAllByRole("button", { name: name => names.includes(name) });
+  return screen.queryAllByRole("button", { name: name => names.includes(name.replace(/ →$/, "")) });
 }
 
 /** Decision 588: Retry only where a retry can succeed (5xx, 429 or no response). A refusal - 403, the typed
@@ -137,8 +138,9 @@ const presentations: Record<string, Presentation> = {
     }, { timeout: PRESENT });
   },
   "programme-missing": async () => {
-    const status = await screen.findByText("This part of the programme is unavailable. Choose an available step above.", { exact: true }, { timeout: PRESENT });
-    expect(status).toBeVisible(); expect(status).toHaveAttribute("role", "status");
+    // Decision aud-a11y-r3 F1: text that mounts with its screen is read as content, never as a live region.
+    const notice = await screen.findByText("This part of the programme is unavailable. Choose an available step above.", { exact: true }, { timeout: PRESENT });
+    expect(notice).toBeVisible(); expect(notice).not.toHaveAttribute("role");
     expect(await screen.findByRole("link", { name: "Tickets and certificates" })).toBeVisible();
   },
   "hosted-idp-callback": async () => {

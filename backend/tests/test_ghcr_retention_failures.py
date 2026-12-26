@@ -19,7 +19,7 @@ def test_failed_or_malformed_listing_vetoes_all_deletion(retention, protected, o
             raise retention.CommandError("provider unavailable")
         return outcome
 
-    assert retention.clean_package("owner", "package", protected, runner=runner, sleeper=sleeps.append) is False
+    assert retention.clean_package("owner", "package", protected, version="old", runner=runner, sleeper=sleeps.append) is False
     assert deleted == []
     assert len(attempts) == (4 if outcome == "offline" else 1)
     assert sleeps == ([2, 4, 6] if outcome == "offline" else [])
@@ -38,7 +38,7 @@ def test_delete_failure_is_bounded_and_other_stale_versions_are_still_attempted(
             return ""
         raise AssertionError(command)
 
-    retention.clean_package("owner", "package", protected, runner=runner, sleeper=sleeps.append)
+    retention.clean_package("owner", "package", protected, version="old", runner=runner, sleeper=sleeps.append)
     assert len(deleted) == 5
     assert deleted[-1].endswith("/2")
     assert sleeps == [2, 4, 6]

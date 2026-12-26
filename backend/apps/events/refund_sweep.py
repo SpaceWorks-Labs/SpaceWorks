@@ -88,9 +88,12 @@ def _repeat(event, step):
 
 
 def programme_steps(space, *, since):
-    """Entry fees, team charges and deposits of cancelled events, still open or paid and not owed back."""
+    """Entry fees, team charges and deposits still open or paid and not owed back: of cancelled events, and the rest
+    of `charge_sweep`."""
+    from .charge_sweep import missed_steps
     from .programme_charges import CLOSE_ACTIONS, cancelled_event_charges, close_charge
 
+    yield from missed_steps(space, since=since)
     for event in cancelled_events(space, since=since).select_related("makerspace").order_by("pk"):
         rows = cancelled_event_charges(event)
         payments = Payment.objects.filter(pk__in=[row[0] for row in rows]).prefetch_related("refund_cases").in_bulk()

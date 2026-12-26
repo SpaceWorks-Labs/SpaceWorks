@@ -46,6 +46,7 @@ def find_charge(event, subject_type, subject_id, *, locked=False):
 
 
 @transaction.atomic
+@transaction.atomic  # the after-commit callers have no transaction; the tenant lock needs one
 def raise_charge(*, event, subject_type, subject_id, member, amount, actor, audit_action, target):
     """Record the current obligation and retain earlier charges for reconciliation."""
     from apps.payments.availability import charge_tracking_enabled, online_payments_enabled

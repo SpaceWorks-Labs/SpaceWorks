@@ -27,6 +27,7 @@ def run_guest_pass_sweeps(*, now=None):
     from apps.makerspaces.notifications_guest_passes import send_expiring_notices
     from apps.makerspaces.scheduled_scope import live_space_ids
     from apps.makerspaces.servability import servable_queryset
+    from apps.separability.registry import runtime_active
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
     now = now or timezone.now()
@@ -44,6 +45,9 @@ def run_guest_pass_sweeps(*, now=None):
                 counts["settled"] += sweep_missed(space, now)
                 counts["notified"] += send_expiring_notices(now, makerspace=space)
                 counts["outstanding"] += record_outstanding_at_pass_end(now, makerspace=space)
+                if runtime_active("events"):  # passes whose after-commit issue or revoke never ran
+                    from apps.events.guest_pass_reconcile import reconcile_space
+                    reconcile_space(space, now=now)
             except Exception:
                 counts["failed"] += 1
                 logger.exception("guest_pass_sweep_failed", extra={"makerspace_id": space.pk})

@@ -22,7 +22,7 @@ _DEPOSITS = ("event.deposit.settled", "event.deposit.forfeited", "event.deposit.
 EDGES = {
     **_remap("events.Event", *((action, "event_id") for action in (
         *_SPLITS, *_SHARES, *_CLAIMS, *_OUTCOMES, *_RECOVERIES, *_DEPOSITS, "sponsor.charge_raised",
-        "event.team.payment_close_failed"))),
+        "event.team.payment_close_failed", "event.team.payment_due"))),
     **_remap("events.EventAward", *((action, "award_id") for action in (
         *_SPLITS, *_SHARES, "event.prize.claim_submitted", *_OUTCOMES))),
     **_remap("events.HackathonPrizeShare", *((action, "share_id") for action in (

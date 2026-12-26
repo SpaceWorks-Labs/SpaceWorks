@@ -169,6 +169,8 @@ def _team_saved(sender, instance, **kwargs):
         return  # A team-together cohort is charged when it is CONFIRMED, not when it seals.
     if state not in ("locked", "disbanded"):
         return
+    if state == "locked":
+        _mark_due(instance)
     transaction.on_commit(lambda: _apply(team_id, close=state == "disbanded"))
 
 
@@ -176,9 +178,18 @@ def _cohort_saved(sender, instance, **kwargs):
     if kwargs.get("raw") or not instance.team_id:
         return
     if instance.state == "confirmed":
+        _mark_due(instance.team)
         transaction.on_commit(lambda: _apply(instance.team_id, close=False))
     elif instance.state in CLOSED_COHORT:
         transaction.on_commit(lambda: _apply(instance.team_id, close=True))
+
+
+def _mark_due(team):
+    """Stored with the change, so the refund sweep can raise a charge the hook below failed to raise."""
+    from apps.audit.services import record
+    from apps.events.charge_sweep import TEAM_DUE
+    if team_fee(team.event):
+        record(None, TEAM_DUE, makerspace=team.event.makerspace, target=team, meta={"event_id": team.event_id})
 
 
 def _apply(team_id, *, close, actor=None):

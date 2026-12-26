@@ -30,6 +30,7 @@ ENTRIES = (
     P("event.deposit.settled", gettext_noop("Event deposits settled by staff")),
     P("event.deposit.close_failed", gettext_noop("Deposit could not be closed")),
     P("event.deposit.settlement_retried", gettext_noop("Unfinished deposit closures retried")),
+    P("event.team.payment_due", gettext_noop("Team fee became due")),
     P("event.team.payment_close_failed", gettext_noop("Team charge could not be closed")),
     P("event.deposit.forfeited", gettext_noop("Deposit kept after a no-show")),
 )

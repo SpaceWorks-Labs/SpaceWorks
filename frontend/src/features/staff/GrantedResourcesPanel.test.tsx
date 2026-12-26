@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { fireEvent, render, screen } from "@testing-library/react";
+import { MemoryRouter } from "react-router-dom";
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import { GrantedResourcesPanel } from "./GrantedResourcesPanel";
 
@@ -19,8 +20,9 @@ beforeAll(async () => { await Promise.all([import("./GrantedEventsPanel"), impor
 
 describe("Assigned resources page", () => {
   it("gives an account with both grant kinds one page heading and a tab per kind", async () => {
-    render(<Suspense><GrantedResourcesPanel eventGrants={grants} bookingGrants /></Suspense>);
-    await screen.findByRole("heading", { level: 1 });
+    render(<MemoryRouter><Suspense><GrantedResourcesPanel eventGrants={grants} bookingGrants /></Suspense></MemoryRouter>);
+    // The list's code loads on first use, which can take longer than the default wait.
+    await screen.findByRole("heading", { level: 1 }, { timeout: 15_000 });
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(screen.getByRole("heading", { level: 1, name: "Assigned resources" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /Granted workshop/ })).toBeInTheDocument();
@@ -30,7 +32,7 @@ describe("Assigned resources page", () => {
     expect(screen.queryByRole("button", { name: /Granted workshop/ })).not.toBeInTheDocument();
   });
   it("keeps a single-kind account on that list's own page", async () => {
-    render(<Suspense><GrantedResourcesPanel bookingGrants /></Suspense>);
+    render(<MemoryRouter><Suspense><GrantedResourcesPanel bookingGrants /></Suspense></MemoryRouter>);
     expect(await screen.findByRole("heading", { level: 1, name: "Assigned booking resources" })).toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
   });

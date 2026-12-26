@@ -132,3 +132,17 @@ describe("modules by role", () => {
     expect(screen.getByRole("heading", { level: 3, name: "Events" })).toBeVisible();
   });
 });
+
+// unit-scope-2 F1 (decision 2252): the server refuses every switch to a role limited to one unit.
+describe("staff limited to one unit", () => {
+  it("reads every switch, changes none and says why", async () => {
+    const answer = request.getMockImplementation()!;
+    request.mockImplementation(async (path: string, init?: { method?: string }) => path.includes("/member-units")
+      ? { levels: [], templates: [], limit: null, used: 1, scoped: true, units: [] } : answer(path, init));
+    show();
+    expect(await screen.findByText("Your role is limited to one unit, so you can't change this.")).toBeVisible();
+    expect(screen.getByRole("switch", { name: "Bookings" })).toBeDisabled();
+    expect(screen.queryByRole("button", { name: /^Switch (on|off) all of/ })).toBeNull();
+    expect(calls()).toEqual([]);
+  });
+});

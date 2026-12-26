@@ -104,7 +104,7 @@ def test_receipts_are_listed_only_inside_the_unit(unit, seen):
     space, lead, payer = _world(f"b25-docs-{unit.lower()}")
     MembershipUnit.objects.filter(makerspace=space).update(unit=MemberUnit.objects.get(makerspace=space, code=unit))
     payment = dues(space, payer)
-    Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_OFFLINE)
+    Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_ONLINE)
     document = issue_receipt(payment)
 
     assert scoped_documents(lead, space.pk, "staff").filter(pk=document.pk).exists() == seen

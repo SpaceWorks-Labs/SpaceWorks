@@ -35,10 +35,9 @@ def test_only_a_sent_version_is_compared(monkeypatch):
 
 @pytest.mark.django_db
 def test_a_rate_card_saved_from_an_old_page_is_refused_and_nothing_changes():
-    from tests.fixed_roles.helpers import staff_account
     from tests.payments.pricing.helpers import client, pricing_space
-    space, _ = pricing_space("stale-card")
-    api = client(staff_account(space, "stale-card-sm", "space_manager"))
+    space, manager = pricing_space("stale-card")
+    api = client(manager)
     url = f"/api/v1/admin/makerspace/{space.pk}/pricing/loans"
     page = api.get(url).json()["version"]
     body = lambda amount, version: {"mode": "paid", "lines": [{"component": "rental_per_day", "amount": amount}], "expected_version": version}  # noqa: E731
@@ -54,13 +53,12 @@ def test_a_rate_card_saved_from_an_old_page_is_refused_and_nothing_changes():
 @pytest.mark.django_db
 def test_a_machine_type_price_saved_from_an_old_page_is_refused_and_nothing_changes():
     from apps.machines.models import MachineType
-    from tests.fixed_roles.helpers import staff_account
     from tests.payments.pricing.helpers import client, pricing_space
-    space, _ = pricing_space("stale-type")
+    space, manager = pricing_space("stale-type")
     space.enabled_modules = sorted({*(space.enabled_modules or []), "machines"})
     space.save(update_fields=["enabled_modules"])
     kind = MachineType.objects.create(makerspace=space, slug="stale-type", name="Stale")
-    api = client(staff_account(space, "stale-type-sm", "space_manager"))
+    api = client(manager)
     url = f"/api/v1/admin/makerspace/{space.pk}/machine-type-pricing"
     body = lambda rate, seen: {"rate_per_unit": rate, "flat_fee": "0", "payment_enabled": True, "expected_updated_at": seen}  # noqa: E731
     listed = next(row for row in api.get(url).json()["results"] if row["machine_type_id"] == kind.pk)

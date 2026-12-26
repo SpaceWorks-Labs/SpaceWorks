@@ -7,6 +7,7 @@ from apps.audit import services as audit
 from apps.core.lock_order import lock_domain_parent, lock_makerspace
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_endpoints import ChannelConfiguration, WhatsAppTemplate
+from .notification_api_access import require_channel_writer
 from .notification_cutover import guarded
 from .notification_sender import configuration_sender_key, preserve_configuration
 
@@ -33,6 +34,7 @@ def configure(space, actor, channel, data):
         lock_makerspace(space.pk, role="write", no_key=True)
         advisory_lock("messaging-settings")
         rows = lock_domain_parent((space.pk,), ChannelConfiguration.objects.all(), role="write")
+        require_channel_writer(actor, space.pk)  # again under the lock: the limit may be newer than the request
         row, _ = rows.get_or_create(makerspace=space, channel=channel,
             defaults={"provider": "twilio" if channel in {"whatsapp", "sms"} else
                 channel if channel in {"telegram", "slack", "mattermost", "discord", "webhook"} else "builtin"})

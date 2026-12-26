@@ -89,8 +89,8 @@ def install_challenge(user, config):
 
 def claim_install(config, state):
     challenge, _ = read_state(config, state, purpose="install")
-    from .notification_api_access import contract_space
-    contract_space(challenge.user, config.makerspace_id, manager=True)
+    from .notification_api_access import channel_write_space
+    channel_write_space(challenge.user, config.makerspace_id)  # before the state is used and Slack is asked
     with tenant_write(config.makerspace_id), transaction.atomic():
         enter_pii_fence((config.makerspace_id,))
         assert_mapped_write_allowed(config.makerspace_id)
@@ -112,13 +112,15 @@ def claim_install(config, state):
 def save_install(config, user, credentials, identity):
     if not isinstance(identity, str) or not 1 <= len(identity) <= 255:
         raise ValidationError({"channel": gettext("Provider returned an invalid installation identity.")})
-    from .notification_api_access import contract_space
+    from .notification_api_access import contract_space, require_channel_writer
     contract_space(user, config.makerspace_id, manager=True)
     with tenant_write(config.makerspace_id), transaction.atomic():
         enter_pii_fence((config.makerspace_id,))
         assert_mapped_write_allowed(config.makerspace_id)
         row = lock_domain_parent((config.makerspace_id,), ChannelConfiguration.objects.all(),
                                  role="write").get(pk=config.pk)
+        # The Slack return has no session: whoever started it may have been limited to one unit since.
+        require_channel_writer(user, config.makerspace_id)
         if row.generation != config.generation:
             raise ValidationError({"channel": gettext("Configuration changed; restart installation.")})
         row.set_credentials(credentials)

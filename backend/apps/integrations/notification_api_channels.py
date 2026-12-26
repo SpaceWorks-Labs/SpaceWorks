@@ -14,7 +14,7 @@ from apps.audit import services as audit
 from .notification_api_errors import REAUTH_403, errors
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_endpoints import ChannelConfiguration, WhatsAppTemplate
-from .notification_api_access import contract_space
+from .notification_api_access import channel_write_space, contract_space
 from .notification_api_serializers import ChannelPageSerializer, ChannelPatchSerializer, ChannelSerializer
 from .notification_enums import NotificationChannel
 from .notification_resolution import policy_rows
@@ -53,7 +53,7 @@ class ChannelSettingsView(APIView):
                    description="Space Manager configuration. Credentials, provider, integration identity and addressed platform sender writes require recent session reauthentication. WhatsApp variables must use the reviewed event/audience projection, including feature-less legacy bindings; invalid keys return 400 unreviewed_projection on templates.variables. Approval is provider-owned; generation advances on credential, provider or identity replacement.",
                    responses={200: ChannelSerializer, **errors(400, 401, 403, 404, 409, 423, 429, 503, e403=REAUTH_403)})
     def patch(self, request, makerspace_id, channel):
-        space = contract_space(request.user, makerspace_id, manager=True)
+        space = channel_write_space(request.user, makerspace_id)
         if channel not in NotificationChannel.values:
             raise ValidationError({"channel": gettext("Unknown channel.")})
         from .notification_configuration import configure, rotates_sender

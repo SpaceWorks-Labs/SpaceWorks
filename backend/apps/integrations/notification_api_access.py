@@ -5,6 +5,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import PermissionDenied, NotFound
 
 from apps.accounts import rbac
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.guards import require_module
@@ -44,3 +45,14 @@ def contract_space(user, makerspace_id, *, manager=False):
         if rbac.scope_notification_policy(model.objects.all(), makerspace_id=space.pk, field=tenant).filter(**{owner: user}).exists():
             return space
     raise NotFound()  # Identical to a missing id after the exception handler (decision 1236).
+
+
+def require_channel_writer(user, makerspace_id):
+    """The channels send for every unit, so staff limited to one read them and change none (decision 2252)."""
+    require_space_wide(user, makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+
+
+def channel_write_space(user, makerspace_id):
+    space = contract_space(user, makerspace_id, manager=True)
+    require_channel_writer(user, makerspace_id)
+    return space

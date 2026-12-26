@@ -19,7 +19,7 @@ from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.servability import servable_queryset
 from apps.space_controls.write_policy import enforcing_read_only
 from .models_endpoints import ChannelConfiguration
-from .notification_api_access import contract_space, require_positive_makerspace_id
+from .notification_api_access import channel_write_space, require_positive_makerspace_id
 from .notification_api_errors import REAUTH_403, errors
 from .notification_slack_http import ProviderFailure
 from .notification_slack_installation import (
@@ -202,7 +202,7 @@ class SlackInstallStartView(APIView):
     @extend_schema(tags=["Chat notifications"], summary="Start Slack installation", request=None,
         responses={201: OAuthStartSerializer, **errors(400, 401, 403, 404, 429, 423, 503)})
     def post(self, request, makerspace_id):
-        space = contract_space(request.user, makerspace_id, manager=True)
+        space = channel_write_space(request.user, makerspace_id)
         outbound_names.require_window(request.user, space.pk)
         config = configuration(space.pk, "slack")
         try:
@@ -230,7 +230,7 @@ class ChatInstallationView(APIView):
     @extend_schema(tags=["Chat notifications"], summary="Save chat installation credentials", responses={200: InstallationStatusSerializer,
         **errors(400, 401, 403, 404, 429, 423, 503, e403=REAUTH_403)})
     def post(self, request, makerspace_id):
-        space = contract_space(request.user, makerspace_id, manager=True)
+        space = channel_write_space(request.user, makerspace_id)
         # Every installation body carries bot/app secrets.
         require_recent_reauth(request)
         outbound_names.require_window(request.user, space.pk)

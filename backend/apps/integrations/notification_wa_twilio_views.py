@@ -23,7 +23,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
 from apps.tenant_migration.gate_runtime import tenant_write
 from .models_endpoints import ChannelConfiguration
-from .notification_api_access import contract_space
+from .notification_api_access import channel_write_space
 from .notification_api_serializers import StrictSerializer
 from .notification_proofs import verified_callback
 from .notification_wa_twilio import TwilioWhatsAppProvider
@@ -137,7 +137,7 @@ class TwilioWhatsAppTemplateRefreshView(APIView):
         responses={200: ApprovalResultSerializer, **errors(400, 401, 403, 404, 423, 429, 503)},
         description="Space Manager only. Confirm each bound Content SID's WhatsApp approval with Twilio.")
     def post(self, request, makerspace_id):
-        space = contract_space(request.user, makerspace_id, manager=True)
+        space = channel_write_space(request.user, makerspace_id)
         config = get_object_or_404(rbac.scope_notification_policy(ChannelConfiguration.objects.all(),
             makerspace_id=space.pk), channel="whatsapp", provider="twilio")
         serializer = ApprovalRequestSerializer(data=request.data)

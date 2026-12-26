@@ -44,12 +44,19 @@ export function PublicEvidenceUpload({
   const uploadGeneration = useRef(0);
   const onUploadedRef = useRef(onUploaded);
   onUploadedRef.current = onUploaded;
+  // On mount there is nothing to reset, and this runs a moment after the field appears: a photo chosen in
+  // that moment is already uploading, and a reset would hide it.
+  const resetFor = useRef(`${evidenceType}:${contactEmail}`);
   useEffect(() => {
-    setStatus("idle");
-    setError("");
-    setFileName("");
-    setCameraOpen(false);
-    onUploadedRef.current(null);
+    const owner = `${evidenceType}:${contactEmail}`;
+    if (resetFor.current !== owner) {
+      resetFor.current = owner;
+      setStatus("idle");
+      setError("");
+      setFileName("");
+      setCameraOpen(false);
+      onUploadedRef.current(null);
+    }
     return () => { uploadGeneration.current += 1; };
   }, [evidenceType, contactEmail]);
 

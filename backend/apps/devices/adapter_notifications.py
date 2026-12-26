@@ -195,6 +195,33 @@ def notify_job_review(job, outcome):
     return True
 
 
+OFF_FAILED = "safety.power_off_failed"  # a server-side row; adapters cannot send this type
+
+
+@safe_notification
+def _send_off_failed(row, text):
+    return _send(row, "adapter_attention", EVENT_SOURCE, row.received_at, text)
+
+
+def notify_power_off_failed(binding, stretch, now):
+    """An automatic power off did not happen (decision 2395). One notice per ``stretch``."""
+    from django.db import transaction
+
+    operation = uuid.uuid5(uuid.NAMESPACE_URL, f"adapter-off-failed:{binding.pk}:{stretch}")
+    if AdapterEvent.objects.filter(device_id=binding.device_id, operation_id=operation).exists():
+        return False
+    try:
+        with transaction.atomic():
+            row = AdapterEvent.objects.create(
+                makerspace_id=binding.makerspace_id, device=binding.device, binding=binding, operation_id=operation,
+                event_type=OFF_FAILED, capability="safety", observed_at=now, received_at=now, data={})
+    except IntegrityError:
+        return False
+    _send_off_failed(row, _("%(name)s could not be switched off automatically and may still be running. "
+                            "Please check it.") % {"name": _name(binding, binding.device)})
+    return True
+
+
 def register():
     register_source(EVENT_SOURCE, NotificationSource(eligible))
     register_source(ACCESS_SOURCE, NotificationSource(eligible))

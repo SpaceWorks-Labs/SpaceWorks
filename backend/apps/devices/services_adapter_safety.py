@@ -15,6 +15,7 @@ from apps.audit import services as audit
 from apps.devices.adapters.caps.safety import CONFIG, PROFILE
 from apps.devices.adapters.schema import errors
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterStatus, Device
+from apps.devices import services_adapter_off_alert as off_alert
 from apps.devices.services_locks import lock_tenant
 from apps.operations.sweep_isolation import keep_going, must_stop
 
@@ -229,6 +230,8 @@ def _safety_step(binding, step, operation, *args, **kwargs):
             if not must_stop(exc):
                 audit.record(None, "devices.adapter_safety_failed", makerspace=binding.makerspace, target=binding.device,
                              meta={"binding_id": str(binding.pk), "step": step})
+                if step.endswith("_power_off"):
+                    off_alert.warn(binding, off_alert.tell_staff, timezone.now())
             raise
     return None
 
@@ -243,6 +246,7 @@ def _may_be_in_use(binding, now):
 
 
 def _sweep_binding(binding, now, counts, *, closed):
+    off_alert.warn(binding, off_alert.check_last_off, now)  # before a retry hides the one that failed
     if closed:  # only the idle power off: ending a session there would write records and could cut a person's time
         if _may_be_in_use(binding, now):
             return

@@ -153,8 +153,9 @@ def personal_notification_request(key, _settings, _monkeypatch):
     kwargs, body, status = {"makerspace_id": space.pk}, {}, 200
     if name == "member-preferences":
         preference = {"feature": "hardware_requests", "channel": "email"}
-        MemberNotificationPreference.objects.create(makerspace=space, user=actor, **preference)
-        body = {**preference, "enabled": False}
+        MemberNotificationPreference.objects.create(makerspace=space, user=actor, enabled=False, **preference)
+        # Switching a message on: switching it off is a personal right that a read-only space still allows.
+        body = {**preference, "enabled": True}
     elif name == "member-space-notice-dismiss":
         notice = SpaceNotice.objects.create(makerspace=space, title="Workshop hours", starts_at=timezone.now())
         kwargs["pk"], status = notice.pk, 204

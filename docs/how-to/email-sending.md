@@ -60,6 +60,7 @@ Alternatively set `EMAIL_PROVIDER` and `EMAIL_PROVIDER_CONFIG_FILE` to use an AP
 
 - Save the settings, then trigger any email notification (for example a test booking confirmation) and watch the **Delivery log**.
 - If delivery fails, the log row shows the error. Failed rows can be re-queued with `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py flush_email_outbox` on deployments with no background worker.
+- A message that is still `pending` after 20 minutes was never sent. The same command, and the background worker, send it once, or close it as failed with `delivery_not_sent_in_time` when it is too old or held a code or link.
 
 ## See also
 

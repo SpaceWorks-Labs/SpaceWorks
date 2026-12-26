@@ -90,6 +90,9 @@ def _deliver_notification(log) -> NotificationDeliveryLog:
 
     try:
         check()
+        if log.status == NotificationDeliveryStatus.PENDING:  # an inline send has no claim: see stale_pending
+            log.status = NotificationDeliveryStatus.SENDING
+            lease_save(log, ["status", "updated_at"])
         assert_lease(log)  # holder check right before the outbound call; no DB lock is held
         if log.channel == NonEmailNotificationChannel.NATIVE_PUSH:
             from apps.integrations.push import deliver_native_push

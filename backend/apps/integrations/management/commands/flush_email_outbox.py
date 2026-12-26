@@ -28,6 +28,7 @@ from apps.integrations.models import EmailLog
 from apps.integrations.dispatch_admit import terminal_quota_refusals
 from apps.integrations.mail_retry_policy import only_a_person_may_repeat
 from apps.integrations.services import EmailRetryError, retry_email_log
+from apps.integrations.stale_pending import NOT_SENT_IN_TIME, recover
 
 logger = logging.getLogger(__name__)
 # Rows examined per run, as a multiple of --limit: a window full of refused rows ends the run
@@ -67,6 +68,7 @@ class Command(BaseCommand):
                 updated_at__gte=cutoff,
             )
             .exclude(terminal_quota_refusals())
+            .exclude(error=NOT_SENT_IN_TIME)
             .exclude(
                 source_kind="notification.envelope",
                 source_metadata__has_key="canonical_acceptance",
@@ -96,4 +98,6 @@ class Command(BaseCommand):
             else:
                 retried += 1
         bounded = f", scan bound {scan_limit} reached" if scanned >= scan_limit else ""
-        self.stdout.write(self.style.SUCCESS(f"retried {retried}, skipped {skipped}{bounded}"))
+        waited = recover(options["limit"])  # rows whose worker stopped before the send, chat included
+        late = f", waiting: {waited['sent']} sent, {waited['closed']} closed" if any(waited.values()) else ""
+        self.stdout.write(self.style.SUCCESS(f"retried {retried}, skipped {skipped}{bounded}{late}"))

@@ -37,9 +37,13 @@ def retry_delivery(actor, log, *, expected_generation=None):
             raise NotFound(gettext("This delivery was removed by retention."))
         if expected_generation is not None and expected_generation != locked.retry_generation:
             return locked
-        if locked.status in ("pending", "sending", "sent"):
+        from .smtp_validation import sending_claim_is_stale
+        from .stale_pending import is_stale
+        # Its worker stopped before the send (pending) or during it (sending): only then may a person repeat it.
+        stopped = is_stale(locked) or locked.status == "sending" and sending_claim_is_stale(locked)
+        if locked.status in ("pending", "sending", "sent") and not stopped:
             return locked
-        if locked.status != "failed":
+        if locked.status != "failed" and not stopped:
             raise ValidationError({"status": gettext("Only failed deliveries may be retried.")})
         from apps.integrations.dispatch import email_module_blocks
         from apps.integrations.dispatch_channels import channel_module_blocks, configuration_blocks
@@ -58,6 +62,10 @@ def retry_delivery(actor, log, *, expected_generation=None):
                 raise ValidationError({"detail": gettext("Delivery is deferred or requires acceptance reconciliation.")})
             retry(locked, actor)
         fields = ["status", "error", "retry_generation", "updated_at"]
+        if stopped:
+            from .delivery_lease import new_token
+            locked.lease_token = new_token()  # shuts out the first worker if it wakes up late
+            fields.append("lease_token")
         if isinstance(locked, NotificationDeliveryLog):
             from apps.makerspaces import limits
             if configuration_blocks(locked.makerspace, locked.channel):

@@ -56,7 +56,9 @@ def retry_email_log(actor, log):
             raise EmailRetryError(gettext("Delivery is deferred or requires acceptance reconciliation."))
         if locked.status == EmailLog.Status.SENDING and not sending_claim_is_stale(locked):
             raise EmailRetryError(gettext("This email is still sending; only stalled sends can be retried."))
-        if locked.status not in (EmailLog.Status.FAILED, EmailLog.Status.SENDING) and not (held and locked.status == EmailLog.Status.PENDING):
+        from .stale_pending import is_stale
+        if (locked.status not in (EmailLog.Status.FAILED, EmailLog.Status.SENDING)
+                and not (held and locked.status == EmailLog.Status.PENDING) and not is_stale(locked)):
             raise EmailRetryError(gettext("Only failed or stalled emails can be retried."))
         if not has_retry_content(locked):
             raise EmailRetryError(gettext("This email cannot be retried (no stored content)."))

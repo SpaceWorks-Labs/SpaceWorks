@@ -80,6 +80,13 @@ flowchart LR
 
    The staff **delivery log** reads these rows. The outbox sweeper (`sweep_notification_outbox`, every minute)
    re-enqueues anything a lost broker message left behind.
+
+   Ordinary mail and room messages (`EmailLog`, `NotificationDeliveryLog`) have the same recovery in
+   `stale_pending.py`. A row is marked `sending` before any provider call, so one still `pending` after
+   20 minutes never left. Every ten minutes the sweeper queues it again through the ordinary claim, and
+   `flush_email_outbox` does the same. A row past its age limit (6 hours for reminders and room messages, 24 hours for
+   other mail, 7 days for invitations and tickets), or a code or link that was never stored, is closed as `failed`
+   with `delivery_not_sent_in_time` instead.
 6. **Copy.** Subjects and bodies are rendered in the recipient's language. They come from:
    - the template registry (`email_templates_registry*.py`), which each space can edit;
    - the chat templates (`chat_templates_catalog`);

@@ -139,6 +139,14 @@ def sweep_notification_outbox():
         raise
     except Exception as exc:
         logger.warning("notification_ingress_recovery_unavailable", extra={"failure_type": type(exc).__name__})
+    from .stale_pending import recover as recover_waiting
+    try:
+        if timezone.now().minute % 10 == 0:  # these rows are 20 minutes old at least: no need to look each minute
+            recover_waiting()
+    except (BudgetExpired, GuardLost):
+        raise
+    except Exception as exc:
+        logger.warning("stale_delivery_recovery_unavailable", extra={"failure_type": type(exc).__name__})
     from .notification_media import cleanup_grants
     try:
         cleanup_grants()

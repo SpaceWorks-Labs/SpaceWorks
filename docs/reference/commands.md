@@ -149,7 +149,7 @@ Use the full, resolved path to the install directory.
 | Command | Purpose |
 | --- | --- |
 | `run_scheduled_tasks` | Run periodic tasks with no Celery beat (`--due-only`, `--task`, `--lane`, `--loop`) |
-| `flush_email_outbox` | Re-enqueue failed or stalled outbound email |
+| `flush_email_outbox` | Re-enqueue failed or stalled outbound email, and mail and chat messages whose worker stopped before the send |
 | `api_client_enforcement_report` | What blocks enforcing API-client auth |
 | `openapi_contract_check` | Check every OpenAPI operation documents tags, security, bodies and errors |
 | `analytics_sync` | Rebuild the curated analytics views |

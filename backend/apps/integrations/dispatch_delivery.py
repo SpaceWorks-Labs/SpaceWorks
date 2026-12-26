@@ -196,6 +196,9 @@ def _deliver(log):
                 renderer = render_typed if isinstance(reference, AttachmentReference) else render_attachment
                 msg.attach(*renderer(reference, makerspace_id=log.makerspace_id, recipient_id=log.recipient_id))
         from .mail_providers.delivery import send
+        if log.status == EmailLog.Status.PENDING:  # an inline send has no claim: PENDING must mean "never left"
+            log.status = EmailLog.Status.SENDING
+            lease_save(log, ["status", "updated_at"])
         assert_lease(log)  # holder check right before the outbound call; no DB lock is held
         send(log, msg)  # raises unless the transport accepted the message
         # Provider backends may expose an accepted-message ID; SMTP itself does not.

@@ -77,6 +77,10 @@ PRODUCTION_ALLOWLIST = {
         "The platform reveal must leave its required receipt in each affected space.",
     ("accounts/pii_access.py", "_record_closed", "INSERT", AUDIT_TABLE):
         "The platform close or expiry and its tenant-visible receipt must commit together during quiescence.",
+    ("accounts/security_not_me_links.py", "_end_invitations", "UPDATE", "accounts_staffinvitation"):
+        "Securing an account ends the invitations it sent under the space row lock, also while the space is stopped.",
+    ("accounts/security_not_me_links.py", "_end_invitations", "INSERT", AUDIT_TABLE):
+        "Records the invitation that securing an account ended in the same locked transaction.",
     ("tenant_migration/views_admission_export.py", "get", "INSERT", AUDIT_TABLE):
         "Source-only disclosure and export reads remain auditable while the export holds the tenant frozen.",
     ("tenant_migration/admission.py", "approve_closure", "INSERT", AUDIT_TABLE):
@@ -155,6 +159,10 @@ PRODUCTION_ALLOWLIST = {
         "Removes a platform plan assignment under the referenced space's row lock.",
     ("managed_hosting/plans.py", "unassign", "INSERT", AUDIT_TABLE):
         "Records the authorized platform plan removal in the same transaction.",
+    ("managed_hosting/limit_services.py", "_apply_overrides", "UPDATE", ROOT_TABLE):
+        "The verified platform operator sets hosting limits on the locked space row, including for a stopped space.",
+    ("managed_hosting/limit_services.py", "_apply_overrides", "INSERT", AUDIT_TABLE):
+        "Records the platform operator's limit change in the same locked transaction.",
     ("space_controls/announcements.py", "create", "INSERT", "space_controls_platformannouncementtarget"):
         "The platform superadmin assigns audience references for a deployment announcement.",
     ("space_controls/schedule_mail.py", "_send_reminder_locked", "UPDATE", "space_controls_spacecontrolstate"):

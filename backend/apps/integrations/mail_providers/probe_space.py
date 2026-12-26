@@ -11,6 +11,7 @@ from dataclasses import dataclass
 
 from django.core.mail import EmailMultiAlternatives
 from django.core.validators import validate_email
+from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -26,6 +27,7 @@ class SpaceSmtpProbeResult:
 
 def probe_space_smtp(*, actor, makerspace, recipient) -> SpaceSmtpProbeResult:
     from apps.audit import services as audit
+    from apps.core.lock_order import lock_makerspace
     from apps.integrations.email import makerspace_mail_connection
     from apps.integrations.space_smtp_gate import mark_verified, own_smtp_in_use
 
@@ -46,8 +48,10 @@ def probe_space_smtp(*, actor, makerspace, recipient) -> SpaceSmtpProbeResult:
         code = "smtp_probe_failed"
     accepted = code == "provider_accepted"
     now = timezone.now() if accepted else None
-    if accepted:
-        mark_verified(makerspace, now)
-    audit.record(actor, "email.smtp_probe_ran", makerspace=makerspace, target=makerspace,
-                 meta={"accepted": accepted, "code": code})
+    with transaction.atomic():  # after the send: no row lock across the provider call
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
+        if accepted:
+            mark_verified(makerspace, now)
+        audit.record(actor, "email.smtp_probe_ran", makerspace=makerspace, target=makerspace,
+                     meta={"accepted": accepted, "code": code})
     return SpaceSmtpProbeResult(accepted, code, now)

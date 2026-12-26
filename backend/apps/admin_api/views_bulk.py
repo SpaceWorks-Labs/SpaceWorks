@@ -1,6 +1,6 @@
 from django.utils.translation import gettext
 from apps.operations.durable_dispatch import dispatch
-from django.db import IntegrityError
+from django.db import IntegrityError, transaction
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, PolymorphicProxySerializer, extend_schema, inline_serializer
 from rest_framework import serializers, status
@@ -22,6 +22,7 @@ from apps.admin_api.serializers_bulk import (
     BulkImportPreviewSerializer,
 )
 from apps.admin_api.tasks import process_bulk_import_job
+from apps.core.lock_order import lock_makerspaces
 from apps.openapi import BULK_IMPORT_ROWS_EXAMPLE
 from apps.openapi_errors import errors
 
@@ -142,13 +143,15 @@ class BulkImportJobListCreateView(APIView):
         rows = serializer.validated_data.get("rows")
         if rows is None:
             rows = _rows_from_upload(serializer.validated_data["file"])
-        job = BulkImportJob.objects.create(
-            makerspace=makerspace,
-            actor=request.user,
-            mode=serializer.validated_data["mode"],
-            rows=rows,
-            mapping=serializer.validated_data.get("mapping") or {},
-        )
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            job = BulkImportJob.objects.create(
+                makerspace=makerspace,
+                actor=request.user,
+                mode=serializer.validated_data["mode"],
+                rows=rows,
+                mapping=serializer.validated_data.get("mapping") or {},
+            )
         dispatch(process_bulk_import_job, job.id)
         job.refresh_from_db()
         return Response(BulkImportJobSerializer(job).data, status=status.HTTP_201_CREATED)

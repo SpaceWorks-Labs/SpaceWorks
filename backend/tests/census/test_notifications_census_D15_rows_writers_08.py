@@ -5,7 +5,7 @@ WRITERS = (
     ('apps/payments/gateway_poll.py::_record_confirmed_closure', 'f3f0cd1a3cb0f32f6543adf13eb1cb384870e5ce58962bf65e0ce82d6330a7b3'),
     ('apps/payments/ledger_api.py::_record', '2fb270b33620aa7477cd4ab1655181ca3d1ffd7d2a2dbabda9a222f796f0379d'),
     ('apps/payments/ledger_api.py::void', 'ed80b745b96bae7409939d0549efd6ddabfdbaf06d9a41aa00e8325cfdeb278a'),
-    ('apps/payments/ledger_entries.py::set_opening_balance', '83823c9129be2849e1c75bd0f408f0b58a8eece36f88d0720849cc35938bbfcd'),
+    ('apps/payments/ledger_entries.py::set_opening_balance', '38c1380bdf7a8f02c097d9a108572e9bd09c53a3cdeba6d1af2887bb7baa4a67'),
     ('apps/payments/maker_checker.py::confirm', '89d0be0739a1f3cff6c400da8fcc9f1ce711dabc345ef0c845b8e11407aa3e11'),
     ('apps/payments/maker_checker.py::propose', '06942d40de9693aab4e99387d6f864fe93a68722de917c49c57a9f313005eff7'),
     ('apps/payments/maker_checker.py::reject', 'd690ebb5c949728a4b0e6e086b89425d707f00686599960c107d96ac5d9866e8'),

@@ -7,6 +7,7 @@ append-only opening-balance revisions (cash and bank, per financial year and cur
 from django.db import transaction
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.payments.finance_scope import entry_q, finance_view
 from apps.payments.models_ledger_entries import LedgerEntry, OpeningBalance
 from apps.payments.tax.fy import fy_start
@@ -23,9 +24,7 @@ def fy_for(makerspace, on_date):
 
 @transaction.atomic
 def set_opening_balance(*, actor, makerspace, fy_start_date, currency, cash_amount, bank_amount):
-    from apps.tenant_migration.gate_runtime import assert_write_allowed
-
-    assert_write_allowed(makerspace.pk)
+    lock_makerspaces((makerspace.pk,), role="write")
     start = fy_start(makerspace, fy_start_date)
     row = OpeningBalance.objects.create(makerspace=makerspace, fy_start=start, currency=currency.lower(),
                                         cash_amount=cash_amount, bank_amount=bank_amount, set_by=actor)

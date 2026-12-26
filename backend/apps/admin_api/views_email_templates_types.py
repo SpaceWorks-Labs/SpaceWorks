@@ -5,6 +5,7 @@ from rest_framework.views import APIView
 
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.integrations.models import MachineTypeEmailTemplate
 from apps.openapi_errors import errors
 
@@ -49,6 +50,7 @@ class MachineTypeEmailTemplateDetailView(TypeTemplateMixin, APIView):
         makerspace, machine_type = self._resolve_template(
             request, makerspace_id, stream, audience, key, machine_type_id
         )
+        lock_makerspaces((makerspace.pk,), role="write")
         require_template_write(request.user, makerspace, stream)
         payload = EmailTemplateUpdateSerializer(data=with_stored_text(
             request.data, _type_detail_payload(makerspace, machine_type, stream, audience, key)), context={
@@ -80,6 +82,7 @@ class MachineTypeEmailTemplateResetView(TypeTemplateMixin, APIView):
         makerspace, machine_type = self._resolve_template(
             request, makerspace_id, stream, audience, key, machine_type_id
         )
+        lock_makerspaces((makerspace.pk,), role="write")
         require_template_write(request.user, makerspace, stream)
         MachineTypeEmailTemplate.objects.filter(
             makerspace=makerspace, machine_type=machine_type, stream=stream,

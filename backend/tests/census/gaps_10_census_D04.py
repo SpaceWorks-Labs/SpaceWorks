@@ -214,7 +214,7 @@ GAPS = {
     'apps/payments/gateway_poll.py::_poll_refund': ('ad80f1470a1e8ad4062d9c9a044e63749c58784583b86049d611daade10940d6', 'CENSUS-D04-PROOF-2379', 'No executable DST/month/year boundary adapter; signals: temporal-comparison.'),
     'apps/payments/ledger_api.py::_record': ('670cf76555343cde07be94bcad7dc352f3f85a00870f6aee164a803d66c79ff7', 'CENSUS-D04-PROOF-2380', 'No executable DST/month/year boundary adapter; signals: call:date, call:local_now.'),
     'apps/payments/ledger_api.py::void': ('341d867b5928f067c87fddaba288f59c7c64c1e1c83e9cf5a7fb2f08e3cbfee1', 'CENSUS-D04-PROOF-2381', 'No executable DST/month/year boundary adapter; signals: call:now.'),
-    'apps/payments/ledger_entries.py::set_opening_balance': ('e9bff17378b16bb46a5ad3672f8f6fddb82ce09c064b037314396058945dfe4f', 'CENSUS-D04-PROOF-2382', 'No executable DST/month/year boundary adapter; signals: name.'),
+    'apps/payments/ledger_entries.py::set_opening_balance': ('72f4ce62fc56cad1a6a0ba3e5a67cf40eee69bd20aecfef4c5675dde3ef90fe8', 'CENSUS-D04-PROOF-2382', 'No executable DST/month/year boundary adapter; signals: name.'),
     'apps/payments/ledger_entries.py::opening_balances': ('5b508bf0bd9933b0357e6eedfb2e6f4995a51616f4d7d37623cdc938f35fc5c9', 'CENSUS-D04-PROOF-2383', 'No executable DST/month/year boundary adapter; signals: name.'),
     'apps/payments/maker_checker.py::confirm': ('573d5d15a6353a82e828889426211df7999e86c338253c10f5a2cfa4ac8f5f94', 'CENSUS-D04-PROOF-2384', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/payments/maker_checker.py::reject': ('bb49e5432a5c613ae6ba8eb2d4299b7c17d2376135096637931c65a59c9b590f', 'CENSUS-D04-PROOF-2385', 'No executable DST/month/year boundary adapter; signals: call:now.'),

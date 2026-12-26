@@ -133,11 +133,8 @@ def reset(actor, person, reason, makerspace=None, *, rule=None):
     rule = rule or rule_for(actor, person, makerspace)
     if rule is None:
         refuse(actor, makerspace)
-    if makerspace is not None:
-        from apps.tenant_migration.gate_runtime import assert_write_allowed
-        assert_write_allowed(makerspace.pk)
     # The space, when one is named, before the person: the audit entry refers to it, and membership writers lock it first.
-    list(lock_makerspace_rows((getattr(makerspace, "pk", None),), role="lock_only", no_key=True))
+    list(lock_makerspace_rows((getattr(makerspace, "pk", None),), role="write", no_key=True))
     person, passkeys = _clear(person, actor)
     close_grace(person, after_reset=True)
     from apps.accounts import security_sign_in_link

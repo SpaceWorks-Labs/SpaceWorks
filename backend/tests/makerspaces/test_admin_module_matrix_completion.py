@@ -2,6 +2,7 @@
 
 import pytest
 from django.contrib.auth import get_user_model
+from django.db import transaction
 from django.test import RequestFactory
 
 from apps.audit.models import AuditLog
@@ -86,9 +87,11 @@ def test_save_shows_a_notice_and_audits_the_added_dependencies():
     request = RequestFactory().post("/control/")
     request.user = user
     admin = _Admin()
+    from apps.core.lock_order import lock_makerspace
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
-    with boundary_tenant_write(space.pk):
+    with boundary_tenant_write(space.pk), transaction.atomic():  # as changeform_view does
+        lock_makerspace(space.pk, role="write", no_key=True)
         admin.save_model(request, space, form, change=True)
 
     assert len(admin.notices) == 1 and "Events" in admin.notices[0]
@@ -148,9 +151,11 @@ def test_save_notices_and_audits_what_an_untick_turned_off():
     request = RequestFactory().post("/control/")
     request.user = user
     admin = _Admin()
+    from apps.core.lock_order import lock_makerspace
     from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
-    with boundary_tenant_write(space.pk):
+    with boundary_tenant_write(space.pk), transaction.atomic():  # as changeform_view does
+        lock_makerspace(space.pk, role="write", no_key=True)
         admin.save_model(request, space, form, change=True)
 
     assert any("turned off" in notice for notice in admin.notices)

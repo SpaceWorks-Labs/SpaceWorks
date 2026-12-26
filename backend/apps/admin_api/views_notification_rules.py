@@ -12,6 +12,7 @@ from apps.admin_api.serializers_notification_rules import (
     NotificationRulesResponseSerializer,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.integrations import notification_catalog, notification_rules
 from apps.integrations.dispatch_channels import channel_module_blocks
 from apps.integrations.models import (
@@ -184,6 +185,7 @@ class NotificationRulesView(APIView):
 
         applied = []
         with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             for (target, stream, event, audience), muted in desired_mutes.items():
                 if muted:
                     _, created = EmailNotificationMute.objects.get_or_create(

@@ -9,7 +9,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 
-from apps.core.lock_order import lock_makerspace
+from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.accounts import rbac
 from apps.accounts.tenant_refusal import has_standing
 from apps.admin_api.permissions import active_user
@@ -26,7 +26,6 @@ from apps.makerspaces.serializers_admission import (
     AdmissionExportSerializer, AdmissionRequestSerializer, AdmissionVouchOutcomeSerializer, PublicAdmissionSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
-from apps.tenant_migration.gate_runtime import tenant_write
 
 ERRORS = {400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer,
           423: ErrorSerializer, 429: ErrorSerializer, 503: ErrorSerializer}
@@ -119,7 +118,8 @@ class MemberAdmissionExportView(APIView):
                 or has_standing(request.user, space.pk)):
             return Response({"requests": []})
         # GET bypasses the HTTP mutation boundary, but exporting records an audit row.
-        with tenant_write(space.pk):
+        with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             data = AdmissionRequestSerializer(rows, many=True).data
             audit.record(request.user, "membership.application_exported", makerspace=space,
                          meta={"request_count": len(data)})

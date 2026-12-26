@@ -9,6 +9,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, gate_local_space, require_action
 from apps.admin_api.serializers_inventory import CategoryAdminSerializer
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.inventory.models import Category
 from apps.makerspaces.guards import require_module
 from apps.openapi_errors import errors
@@ -41,6 +42,7 @@ class CategoryListCreateView(generics.ListCreateAPIView):
     @transaction.atomic
     def perform_create(self, serializer):
         makerspace_id = self.kwargs["makerspace_id"]
+        lock_makerspaces((makerspace_id,), role="write")
         gate_local_space(self.request.user, rbac.Action.EDIT_INVENTORY, makerspace_id, "public_inventory")
         try:
             with transaction.atomic():
@@ -89,6 +91,7 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     @transaction.atomic
     def perform_update(self, serializer):
+        lock_makerspaces((serializer.instance.makerspace_id,), role="write")
         require_action(
             self.request.user,
             rbac.Action.EDIT_INVENTORY,
@@ -112,6 +115,7 @@ class CategoryDetailView(generics.RetrieveUpdateDestroyAPIView):
 
     @transaction.atomic
     def perform_destroy(self, instance):
+        lock_makerspaces((instance.makerspace_id,), role="write")
         require_action(
             self.request.user,
             rbac.Action.EDIT_INVENTORY,

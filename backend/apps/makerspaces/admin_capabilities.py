@@ -16,6 +16,7 @@ from apps.makerspaces.admin_capability_completion import FEATURES, complete_sele
 from apps.makerspaces.module_aliases import canonical_module_keys
 from apps.makerspaces.module_registry import BY_KEY, MODULES, module_available
 from apps.makerspaces.request_access import effective_policy
+from apps.makerspaces.servability import is_servable
 from apps.makerspaces.admin_security import MakerspaceSecurityAdminMixin
 from apps.makerspaces.admin_capability_purge import MakerspaceCapabilityPurgeAdminMixin
 from apps.makerspaces.security_settings_registry import is_security_feature
@@ -189,7 +190,9 @@ class MakerspaceCapabilityAdminMixin(MakerspaceCapabilityPurgeAdminMixin, Makers
             if obj is not None and self.has_change_permission(request, obj):
                 confirm(request.user)
                 with boundary_tenant_write(obj.pk), transaction.atomic():
-                    lock_makerspace(obj.pk, role="lock_only", no_key=True)
+                    # A paused or archived space stays editable here; only a serving one admits ordinary writes.
+                    role = "write" if is_servable(obj) else "lock_only"
+                    lock_makerspace(obj.pk, role=role, no_key=True)
                     return super().changeform_view(request, object_id, form_url, extra_context)
         return super().changeform_view(request, object_id, form_url, extra_context)
 

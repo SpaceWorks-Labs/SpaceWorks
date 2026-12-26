@@ -14,7 +14,9 @@ Read [hosting contracts](cloud-overview.md), [environment/setup](cloud-environme
    Optional SSE uses a separate live process; otherwise use polling. [Free](cloud-free.md) has its own topology.
 5. Configure exact origins, ingress, proxy count, health checks and restart policy. Verify actual mail receipt,
    uploads/privacy, domain workflows, task progress and recovery refusals. YAML rendering alone is insufficient.
-6. Upgrade through the provider using an immutable build. Stop web, worker, beat and live before the release job and start them afterwards ([why](cloud-environment.md)). Image rollback leaves forward migrations applied.
+6. Upgrade through the provider using an immutable build. App Platform runs this recipe's release job (`PRE_DEPLOY`) while the old version still serves, and the recipe has no
+   step that stops it first. Upgrade at a quiet time; if a migration deadlocks it is rolled back, so deploy again
+   ([background](cloud-environment.md)). Image rollback leaves forward migrations applied.
    Before uninstall, stop jobs/services and delete only explicitly named/tagged resources; retain required custody,
    finance/deletion records, escrow and independent recovery artifacts.
 

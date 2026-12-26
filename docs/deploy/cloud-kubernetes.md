@@ -14,7 +14,12 @@ Read [hosting contracts](cloud-overview.md), [environment/setup](cloud-environme
    Optional SSE uses a separate live process; otherwise use polling. [Free](cloud-free.md) has its own topology.
 5. Configure exact origins, ingress, proxy count, health checks and restart policy. Verify actual mail receipt,
    uploads/privacy, domain workflows, task progress and recovery refusals. YAML rendering alone is insufficient.
-6. Upgrade through the provider using an immutable build. Stop web, worker, beat and live before the release job and start them afterwards ([why](cloud-environment.md)). Image rollback leaves forward migrations applied.
+6. Upgrade through the provider using an immutable build. The chart runs the release job as a `pre-upgrade` hook, while the old pods still
+   serve, so stop them yourself before `helm upgrade` ([why](cloud-environment.md)): scale the backend, live, worker,
+   beat and scheduler Deployments to zero (`kubectl scale deployment <name> --replicas=0`), and with the external
+   scheduler suspend its CronJob (`kubectl patch cronjob <name>-scheduler -p '{"spec":{"suspend":true}}'`).
+   `helm upgrade` then runs the job and brings the Deployments back; check their replica counts, and set the CronJob's
+   `suspend` back to `false` yourself. Image rollback leaves forward migrations applied.
    Before uninstall, stop jobs/services and delete only explicitly named/tagged resources; retain required custody,
    finance/deletion records, escrow and independent recovery artifacts.
 

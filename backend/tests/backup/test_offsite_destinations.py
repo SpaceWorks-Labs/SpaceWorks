@@ -90,7 +90,8 @@ def test_push_fans_out_eligible_archives_and_verifies_by_read_back(offsite_bucke
     deployment = stored_archive()
     tenant_run = stored_archive(scope=BackupArchive.Scope.MAKERSPACE, makerspace=space, run=run)
     stored_archive(scope=BackupArchive.Scope.MAKERSPACE, makerspace=space)  # ad hoc: not pushed
-    stored_archive(expires_at=timezone.now() - timedelta(seconds=1))
+    stored_archive(completed_at=timezone.now() - timedelta(days=40),
+                   expires_at=timezone.now() - timedelta(seconds=1))  # expired, and a newer one replaces it
     destination = make_destination(offsite_bucket)
 
     assert enqueue_offsite_uploads() == 2

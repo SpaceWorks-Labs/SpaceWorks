@@ -5,6 +5,7 @@ Staff routes (`admin/makerspaces/<id>/showcase/...`) need `manage_members`, the 
 member unit scope: a scoped actor sees and moderates only members in scope, anything else is a 404.
 """
 
+from django.db import transaction
 from django.db.models import Q
 from django.http import Http404
 from django.shortcuts import get_object_or_404
@@ -18,6 +19,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.views_membership_l4_common import MANAGE, staff_space
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import member_unit_scope as unit_scope
 from apps.makerspaces.membership_features import require_membership_feature
@@ -172,11 +174,13 @@ class AdminHideListView(APIView):
     @extend_schema(tags=[ADMIN_TAG], summary="Hide a member's skill or a project from this space's lists",
                    request=ShowcaseHideRequestSerializer,
                    responses={201: ShowcaseHideSerializer, 400: OpenApiResponse(ErrorSerializer), **ERRORS})
+    @transaction.atomic
     def post(self, request, makerspace_id):
         space = _space(request, makerspace_id)
         data = ShowcaseHideRequestSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = data.validated_data
+        lock_makerspaces((space.pk,), role="write")
         if values["kind"] == "skill":
             membership = get_object_or_404(_scoped_memberships(request, space), pk=values["membership_id"])
             key = directory.skill_key(values["skill_key"])
@@ -230,7 +234,9 @@ class AdminHideDetailView(APIView):
 
     @extend_schema(tags=[ADMIN_TAG], summary="Show a hidden skill or project in this space again", request=None,
                    responses={204: None, **ERRORS})
+    @transaction.atomic
     def delete(self, request, makerspace_id, pk):
+        lock_makerspaces((_space(request, makerspace_id).pk,), role="write")
         space, row = self._scoped_hide(request, makerspace_id, pk)
         row.delete()
         action = "showcase.skill_restored" if row.kind == "skill" else "showcase.project_restored"

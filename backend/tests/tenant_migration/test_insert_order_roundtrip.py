@@ -27,6 +27,8 @@ def _corrected_scan(event, person, user):
     # An earlier, unrelated scan keeps source and target check-in numbers apart.
     scans = [_model("EventCheckInEvent").objects.create(
         event=event, makerspace=event.makerspace, registration=person, source="legacy") for _ in range(2)]
+    # The trigger accepts a correction only for the revision the registration has at that moment.
+    type(person).objects.filter(pk=person.pk).update(attendance_revision=1)
     _model("EventAttendanceCorrection").objects.create(
         event=event, registration=person, attendance_revision=1,
         invalidated_through_checkin_id=scans[-1].pk, actor=user)

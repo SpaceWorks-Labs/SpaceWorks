@@ -21,6 +21,7 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace, MembershipRequest
 from apps.payments.models import Payment
+from apps.integrations.models_cutover import NotificationCutover
 from apps.tenant_migration import cutover, receipts, selfhost_move
 from apps.tenant_migration.preflight import SourcePreflightError, _check_live_checkouts
 from apps.tenant_migration.import_job_cleanup import cleanup_expired_import_jobs
@@ -61,7 +62,7 @@ def test_a_reopened_source_needs_a_new_pairing_and_can_retire_again(settings):
     SourceMigrationGate.objects.filter(pk=gate.pk).update(
         state=SourceMigrationGate.State.QUIESCED, owner_id=owner_id,
         archive_records=[{"archive_digest": DIGEST, "owner_id": str(owner_id), "fencing_token": gate.fencing_token}],
-        quiesced_at=timezone.now(), lease_expires_at=timezone.now() + timedelta(hours=1),
+        quiesced_at=timezone.now(), heartbeat_at=timezone.now(), lease_expires_at=timezone.now() + timedelta(hours=1),
     )
     replacement, _, _ = source_pairing(actor, source)
     second = cutover.retire_source(pairing=replacement, makerspace=source, actor=actor)
@@ -99,7 +100,7 @@ def test_peer_receipt_serializes_first_write_and_reuses_the_same_receipt(setting
     with transaction.atomic(), CaptureQueriesContext(connection) as queries:
         receipt = receipts.verify_and_persist_peer_receipt(pairing, envelope, operation)
         replay = receipts.verify_and_persist_peer_receipt(pairing, envelope, operation)
-    assert replay.pk == receipt.pk
+    assert str(replay.pk) == str(receipt.pk)  # the new row still holds the text from the envelope
     assert MigrationReceipt.objects.filter(pairing=pairing, operation=operation).count() == 1
     assert any("tenant_migration_migrationpairing" in query["sql"] and "FOR UPDATE" in query["sql"]
                for query in queries.captured_queries)
@@ -109,7 +110,7 @@ def test_preflight_refuses_native_intent_after_hosted_session_expiry():
     space = Makerspace.objects.create(name="Rail", slug="native-rail")
     user = User.objects.create_user(username="rail-user")
     Payment.objects.bulk_create([Payment(
-        makerspace=space, member=user, subject_type=Payment.SubjectType.BOOKING,
+        makerspace=space, member=user, created_by=user, subject_type=Payment.SubjectType.BOOKING,
         subject_id=1, amount=Decimal("10.00"), currency="USD", provider=Payment.Provider.STRIPE,
         status=Payment.Status.PENDING, stripe_checkout_session_expired_at=timezone.now(),
         stripe_payment_intent_id="pi_pending", online_rail=Payment.OnlineRail.NATIVE_PAYMENT_INTENT,
@@ -211,6 +212,8 @@ def test_selfhost_move_files_expire_and_space_purge_removes_fresh_files(tmp_path
     old.refresh_from_db()
     assert old.artifact_path == "" and not old_file.exists() and fresh_file.exists()
     lifecycle.archive(space, actor)
+    # This file's name keeps the shared fixture from activating notifications; a purge needs them.
+    NotificationCutover.objects.update_or_create(pk=1, defaults={"route": "canonical", "activated_at": now})
     lifecycle.purge(space, actor)
     assert not fresh_file.exists()
     assert not SelfHostMoveRequest.objects.filter(pk=fresh.pk).exists()

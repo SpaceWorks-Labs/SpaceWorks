@@ -4,6 +4,7 @@ import uuid
 import pytest
 
 from apps.tenant_migration import tenant_dump_lineage as lineage
+from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
 from apps.tenant_migration.tenant_dump_errors import (
     TenantDumpPublicationRefused,
     TenantDumpVerificationError,
@@ -24,7 +25,7 @@ def _capture():
         content_ledger=[{"path": "database.dump", "size": 1, "sha256": digest}],
     )
     capture.manifest = {
-        "format": lineage.FORMAT,
+        "format": TENANT_DUMP_FORMAT,
         "capture_id": str(capture_id),
         "lineage": {
             "database_image_sha256": capture.database_image_sha256,
@@ -84,7 +85,7 @@ def test_tenant_exit_manifest_rejects_every_companion_slice_declaration(
 
 def test_derivation_policy_commits_to_no_companion_slice():
     with_companion = lineage.canonical_digest({
-        "format": lineage.FORMAT,
+        "format": TENANT_DUMP_FORMAT,
         "policy_version": lineage.DERIVATION_POLICY_VERSION,
         "catalog_digest": lineage.CATALOG_SCHEMA_SHA256,
         "source_encryption_mode": True,

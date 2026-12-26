@@ -29,12 +29,16 @@ export type OrderQuote = {
   quote: { currency: string; lines: QuoteLine[]; subtotal: string; discount_total: string; total: string; digest: string; mode?: string };
   promo_saving: string | null; seats: number; policy: RefundPolicySummary;
 };
+/** What happened to the money of an ended place, or of an order that could not be seated. */
+export type OrderRefundState = { state: "waiting" | "sent" | "paid" | "declined"; amount: string | null };
 export type OrderSeat = { id: number; event_id: number; ticket_type_id: number | null; status: "unclaimed" | "claimed" | "void";
   attendee_email: string; registration_id: number | null; invited_at: string | null; claimed_at: string | null;
   /** Why this paid place is still empty (decision 2265); absent or blank when nothing is wrong. */
   seating_problem?: "" | "answers_needed" | "already_registered" | "contact_taken" | "email_missing" | "not_allowed" | "refunded" | "closed" | "try_again";
   /** A refund for this ended place waits for the event team. */
-  refund_waiting?: boolean };
+  refund_waiting?: boolean;
+  /** Null when no refund was ever opened for this ended place. */
+  refund?: OrderRefundState | null };
 export type OrderLine = { id: number; kind: string; label: string; quantity: number; unit_amount: string; line_total: string };
 export type TicketOrder = {
   id: number; kind: "tickets" | "pass" | "type_change"; status: "pending" | "paid" | "cancelled" | "expired" | "unfulfilled";
@@ -42,6 +46,8 @@ export type TicketOrder = {
   discount_total: string; fee_total: string; total: string; created_at: string; paid_at: string | null;
   lines: OrderLine[]; seats: OrderSeat[]; checkout_url: string; payment_status: string | null;
   payment_disputed: boolean; hold_expires_at: string | null;
+  /** Only on a paid order that could not be seated. */
+  refund?: OrderRefundState | null;
 };
 export type OrderRequest = {
   tickets: { ticket_type_id: number; quantity: number; amount?: string }[];

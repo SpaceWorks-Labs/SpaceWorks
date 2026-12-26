@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -61,18 +61,27 @@ it("never asks for the money again while a paid order is being confirmed", async
 describe("a payment without a place", () => {
   const gone = "You paid, but the places were gone.";
   it("says the refund is being reviewed", async () => {
-    show(mine, { ...order, status: "unfulfilled", seats: [{ ...seat, status: "void", seating_problem: "" }] });
+    show(mine, { ...order, status: "unfulfilled", refund: { state: "waiting", amount: "20.00" }, seats: [{ ...seat, status: "void", seating_problem: "" }] });
     expect(await screen.findByText(gone)).toBeVisible();
     expect(screen.getByText(/The event team has your refund to review\. You do not need to pay again\./)).toBeVisible();
   });
   it("says it at the one place that could not be given", async () => {
-    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "", refund_waiting: true }, { ...seat, id: 13, status: "claimed", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });
+    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "", refund: { state: "waiting", amount: "20.00" } }, { ...seat, id: 13, status: "claimed", claimed_at: "2026-11-02T10:00:00Z", seating_problem: "" }] });
     expect(await screen.findAllByText(/This place was paid but could not be given/)).toHaveLength(1);
     expect(screen.queryByText(gone)).toBeNull();
   });
-  it('says "to review" only while a refund waits, not when it was paid, declined or never opened', async () => {
-    show(mine, { ...order, seats: [{ ...seat, status: "void", seating_problem: "", refund_waiting: false }] });
-    expect(await screen.findByText("This place was given back. Ask the event team about your money.")).toBeVisible();
+  it.each([
+    [{ state: "sent", amount: "20.00" }, /^This place was given back\. .*20\.00 is on its way back to you\.$/, /20\.00 is on its way back to you\. You do not need/],
+    [{ state: "paid", amount: "20.00" }, /^This place was given back\. .*20\.00 was paid back to you\.$/, /20\.00 was paid back to you\. You do not need/],
+    [{ state: "declined", amount: null }, /^This place was given back\. The event team declined the refund for it\.$/, /^The event team declined the refund\./],
+    [null, /^This place was given back\. Ask the event team about your money\.$/, /^Ask the event team about your money\./],
+  ])("B25-r9 F6: says what happened to the money: %o", async (refund, place, whole) => {
+    const ended = { ...seat, status: "void", seating_problem: "" };
+    show(mine, { ...order, seats: [{ ...ended, refund }] });
+    expect(await screen.findByText(place)).toBeVisible();
+    cleanup();
+    show(mine, { ...order, status: "unfulfilled", refund, seats: [ended] });
+    expect(await screen.findByText(whole)).toBeVisible();
     expect(screen.queryByText(/refund to review/)).toBeNull();
   });
   it("says nothing on a paid order, a cancelled place that was used, or an unpaid one", async () => {

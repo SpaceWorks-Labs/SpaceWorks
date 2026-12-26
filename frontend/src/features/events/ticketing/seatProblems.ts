@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { ORDER_STATUS, money, type OrderSeat, type TicketOrder } from "./ticketingApi";
+import { ORDER_STATUS, money, type OrderRefundState, type OrderSeat, type TicketOrder } from "./ticketingApi";
 
 /** Decision 2265: why a paid place is still empty, in the words of the person who bought it. */
 export function buyerSeatProblem(problem: OrderSeat["seating_problem"]) {
@@ -13,6 +13,30 @@ export function buyerSeatProblem(problem: OrderSeat["seating_problem"]) {
     case "refunded": return t`Money for this order was given back, so this place is not taken for you any more. Ask the event team if you still want to come.`;
     case "closed": return t`The event is over or not published, so this place could not be taken. Ask the event team about your money.`;
     default: return t`This place is paid, but it could not be confirmed yet. Try again in a few minutes, or ask the event team.`;
+  }
+}
+
+/** What happened to the money of a paid place that ended before anybody took it (B25-r9 F6). */
+export function endedPlaceMoney(refund: OrderRefundState | null | undefined, currency: string) {
+  const amount = refund?.amount ? money(refund.amount, currency) : "";
+  switch (refund?.state) {
+    case "waiting": return t`This place was paid but could not be given. The event team has its refund to review. You do not need to pay again.`;
+    case "sent": return t`This place was given back. ${ph({ amount })} is on its way back to you.`;
+    case "paid": return t`This place was given back. ${ph({ amount })} was paid back to you.`;
+    case "declined": return t`This place was given back. The event team declined the refund for it.`;
+    default: return t`This place was given back. Ask the event team about your money.`;
+  }
+}
+
+/** The same for a whole order that was paid and could not be seated. */
+export function unseatedOrderMoney(refund: OrderRefundState | null | undefined, currency: string) {
+  const amount = refund?.amount ? money(refund.amount, currency) : "";
+  switch (refund?.state) {
+    case "waiting": return t`The event team has your refund to review. You do not need to pay again.`;
+    case "sent": return t`${ph({ amount })} is on its way back to you. You do not need to pay again.`;
+    case "paid": return t`${ph({ amount })} was paid back to you. You do not need to pay again.`;
+    case "declined": return t`The event team declined the refund. You do not need to pay again.`;
+    default: return t`Ask the event team about your money. You do not need to pay again.`;
   }
 }
 

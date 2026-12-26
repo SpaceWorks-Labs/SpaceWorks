@@ -8,6 +8,7 @@ from apps.accounts.pii_presentation import PiiMaskingSerializerMixin
 from apps.payments.pricing.serializers import PricingQuoteSerializer
 
 from .models import EventOrder, EventOrderLine, EventOrderSeat
+from .orders_refund_state import STATES
 from .orders_seating import PROBLEMS
 from apps.core.input_bounds import MaxItemsValidator
 
@@ -55,6 +56,21 @@ class OrderLineSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class OrderRefundStateSerializer(serializers.Serializer):
+    state = serializers.ChoiceField(choices=STATES, help_text="waiting for the event team, sent, paid or declined.")
+    amount = MoneyField(max_digits=13, decimal_places=3, allow_null=True)
+
+
+def _refund_states(context, order, payment=None):
+    """Once for each order and answer: `(state of the order, {seat_id: state})`."""
+    cache = context.setdefault("order_refund_states", {})
+    if order.pk not in cache:
+        from .orders_refund_state import refund_states
+        from .orders_settlement import order_payment
+        cache[order.pk] = refund_states(order, payment or order_payment(order))
+    return cache[order.pk]
+
+
 class OrderSeatSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
     event_id = serializers.IntegerField(read_only=True)
     registration_id = serializers.IntegerField(read_only=True, allow_null=True)
@@ -65,18 +81,24 @@ class OrderSeatSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer
         help_text="Why this paid place is still empty; blank when nothing is wrong.")
     refund_waiting = serializers.SerializerMethodField(help_text="A refund for this ended place waits for the event team.")
 
+    refund = serializers.SerializerMethodField(
+        help_text="What happened to the money of an ended place; null when no refund was opened.")
+
     class Meta:
         model = EventOrderSeat
         fields = ("id", "event_id", "ticket_type_id", "status", "attendee_email", "registration_id", "invited_at",
-                  "reminded_at", "claimed_at", "seating_problem", "refund_waiting")
+                  "reminded_at", "claimed_at", "seating_problem", "refund_waiting", "refund")
         read_only_fields = fields
 
+    @extend_schema_field(OrderRefundStateSerializer(allow_null=True))
+    def get_refund(self, obj):
+        if obj.status != EventOrderSeat.Status.VOID:
+            return None
+        return _refund_states(self.context, obj.order)[1].get(obj.pk)
+
     def get_refund_waiting(self, obj) -> bool:
-        from apps.payments.models import RefundCase
         # A refund that was paid or declined is no longer "to review" (screens-05-r3 F6).
-        return obj.status == EventOrderSeat.Status.VOID and any(
-            due.refund_case is not None and due.refund_case.status in RefundCase.ACTIVE_STATUSES
-            for due in obj.dues.select_related("refund_case"))
+        return (self.get_refund(obj) or {}).get("state") == "waiting"
 
 
 class OrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
@@ -87,12 +109,14 @@ class OrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
     payment_status = serializers.SerializerMethodField()
     payment_disputed = serializers.SerializerMethodField()
     hold_expires_at = serializers.SerializerMethodField()
+    refund = serializers.SerializerMethodField(
+        help_text="The money of a paid order that could not be seated; null when no refund was opened.")
 
     class Meta:
         model = EventOrder
         fields = ("id", "kind", "status", "event", "series", "event_title", "currency", "subtotal", "discount_total",
                   "fee_total", "total", "created_at", "paid_at", "closed_at", "lines", "seats", "checkout_url",
-                  "payment_status", "payment_disputed", "hold_expires_at")
+                  "payment_status", "payment_disputed", "hold_expires_at", "refund")
         read_only_fields = fields
 
     def _payment(self, obj):
@@ -118,6 +142,12 @@ class OrderSerializer(PiiMaskingSerializerMixin, serializers.ModelSerializer):
         from apps.payments.services_disputes import is_disputed
         payment = self._payment(obj)
         return bool(payment is not None and is_disputed(payment))
+
+    @extend_schema_field(OrderRefundStateSerializer(allow_null=True))
+    def get_refund(self, obj):
+        if obj.status != EventOrder.Status.UNFULFILLED:
+            return None
+        return _refund_states(self.context, obj, self._payment(obj))[0]
 
     @extend_schema_field(serializers.DateTimeField(allow_null=True))
     def get_hold_expires_at(self, obj):

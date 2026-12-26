@@ -11,7 +11,7 @@ import { StructuredApiError } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import { MemberAuthPanel } from "../../members/MemberAuthPanel";
 import { shopError } from "./EventTicketShop";
-import { buyerSeatProblem, orderPill, paidNotSeated } from "./seatProblems";
+import { buyerSeatProblem, endedPlaceMoney, orderPill, paidNotSeated, unseatedOrderMoney } from "./seatProblems";
 import { useOwnSeatClaim } from "./useOwnSeatClaim";
 import { PayNextStep } from "../../payments/PayNextStep";
 import {
@@ -25,11 +25,10 @@ function SeatRow({ seat, order, onAssign, onClaim, busy }: {
 }) {
   const [email, setEmail] = useState(seat.attendee_email);
   const editable = seat.status === "unclaimed" && order.status !== "cancelled" && order.status !== "expired";
-  // screens-05-r2 F8: a paid place nobody ever took was ended because it could not be given; its price is with the team.
+  // screens-05-r2 F8: a paid place nobody ever took was ended because it could not be given; its text follows the money.
   const problem = seat.status === "unclaimed" ? buyerSeatProblem(seat.seating_problem)
     : seat.status === "void" && !seat.claimed_at && order.status === "paid" && Number(order.total) > 0
-      ? seat.refund_waiting ? t`This place was paid but could not be given. The event team has its refund to review. You do not need to pay again.`
-        : t`This place was given back. Ask the event team about your money.` : "";
+      ? endedPlaceMoney(seat.refund, order.currency) : "";
   return <li className="grid gap-2 rounded-card border border-line p-3">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <span className="min-w-0 break-all text-sm font-semibold text-ink">{seat.attendee_email || t`No one named yet`}</span>
@@ -91,7 +90,7 @@ export function MemberOrderDetail({ makerspaceId, orderId, makerspaceSlug }: { m
       : seating ? { size: "banner", tone: "success", lead: t`We have your payment. Your places are being confirmed.`,
         body: t`You do not need to pay again. If nothing changes within an hour, ask the event team.` }
       : unseated ? { size: "banner", tone: "warn", lead: t`You paid, but the places were gone.`,
-        body: t`The event team has your refund to review. You do not need to pay again.` } : undefined}
+        body: unseatedOrderMoney(current?.refund, current?.currency ?? "") } : undefined}
     actions={current?.status === "pending" && !seating ? {
       // UIUX-AUDIT-1.0.0 (UX-A): with no online rail the order is recorded as money owed; say where to pay, never a dead end.
       primary: checkoutUrl ? { label: t`Pay now`, href: checkoutUrl, external: true } : { label: t`See how to pay`, href: tenantPath("member/payments") },

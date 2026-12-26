@@ -11,7 +11,7 @@ CHEAPER = {"reason_code": "ticket_type_changed", "registration_id": 77, "share":
 
 
 def _case(status, *, shares=(), dues=(), due=0, approved=None):
-    return NS(status=status, policy_snapshot={"shares": list(shares)}, due_amount=D(due),
+    return NS(pk=5, status=status, policy_snapshot={"shares": list(shares)}, due_amount=D(due),
               approved_amount=None if approved is None else D(approved), event_order_dues=NS(all=lambda: list(dues)))
 
 

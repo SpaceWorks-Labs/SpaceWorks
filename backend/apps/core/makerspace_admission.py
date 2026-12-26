@@ -179,7 +179,7 @@ def assert_gates(writes):
 
 def require_servable(spaces, writes, *, paid_settlement=False, archived_cleanup=()):
     from apps.makerspaces.models import Makerspace
-    from apps.makerspaces.servability import is_servable
+    from apps.makerspaces.servability import is_servable, servable_states
     from apps.space_controls.write_policy import archived_settlement_permitted, paused_cleanup_permitted
     from rest_framework.exceptions import NotFound
 
@@ -193,7 +193,7 @@ def require_servable(spaces, writes, *, paid_settlement=False, archived_cleanup=
             or ((allow_paused_retention or pk == paused_outbox_retry_tenant)
                 and space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED
                 and space.archived_at is None)
-            or (pk in archived_cleanup and space.lifecycle_state == Makerspace.LifecycleState.ACTIVE
+            or (pk in archived_cleanup and space.lifecycle_state in servable_states()  # paused: superadmin only
                 and space.archived_at is not None)
         ):
             continue

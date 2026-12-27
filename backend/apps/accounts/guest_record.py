@@ -27,6 +27,7 @@ GUEST_MARK, INACTIVE_MARK = "deleted_guest_", "deleted_guest_off_"
 #: It never starts a deletion by itself and never looks like one; an own deletion writes over it.
 KEPT_MARK = "erased_guest"
 KEPT_PER_RUN, KEPT_POSITION = 500, "guest-record-kept-position"
+KEPT_POSITION_SECONDS = 30 * 24 * 3600  # a lost position only restarts the round
 
 
 def only_known_to(user, makerspace_ids):
@@ -134,7 +135,7 @@ def _next_kept(rows):
     page = list(rows.filter(pk__gt=after).order_by("pk").values_list("pk", flat=True)[:KEPT_PER_RUN])
     if after and len(page) < KEPT_PER_RUN:
         page += rows.filter(pk__lte=after).order_by("pk").values_list("pk", flat=True)[:KEPT_PER_RUN - len(page)]
-    cache.set(KEPT_POSITION, page[-1] if page else 0, timeout=None)
+    cache.set(KEPT_POSITION, page[-1] if page else 0, timeout=KEPT_POSITION_SECONDS)
     return page
 
 

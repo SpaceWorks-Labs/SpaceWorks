@@ -13,6 +13,9 @@ from django.utils import timezone
 from . import bounded
 
 
+POSITION_SECONDS = 30 * 24 * 3600  # a lost position only restarts the round
+
+
 def _key(label):
     return f"sweep-turn:{label}"
 
@@ -26,7 +29,7 @@ def take(rows, label, limit, *, field="pk"):
     if after is not None and len(values) < limit:
         values += rows.filter(**{f"{field}__lte": after}).values_list(field, flat=True)[:limit - len(values)]
     if values:
-        cache.set(_key(label), values[-1], timeout=None)
+        cache.set(_key(label), values[-1], timeout=POSITION_SECONDS)
     return values
 
 
@@ -56,5 +59,5 @@ def shift(label, size):
     if size < 2:
         return 0
     step = (cache.get(_key(label)) or 0) + 1
-    cache.set(_key(label), step, timeout=None)
+    cache.set(_key(label), step, timeout=POSITION_SECONDS)
     return (step - 1) % size

@@ -74,7 +74,7 @@ ENFORCEMENT = {
     "adapter_bridges": ("devices/services_identity.py", "adapter_bridges"),
     "adapter_watch_streams": ("devices/services_adapter_media.py", "adapter_watch_streams"),
     "adapter_snapshots": ("devices/services_adapter_commands.py", "adapter_snapshots"),
-    "adapter_artifacts": ("devices/services_adapter_artifacts.py", "adapter_artifacts"),
+    "adapter_artifacts": ("devices/services_adapter_artifact_admission.py", "adapter_artifacts"),
     "machine_jobs_monthly": ("machines/service_workflow_actions.py", "machine_jobs_monthly"),
     "machine_sessions_monthly": ("machines/sessions_service.py", "machine_sessions_monthly"),
     "storage_evidence_bytes": ("makerspaces/limits_uploads.py", "storage_evidence_bytes"),

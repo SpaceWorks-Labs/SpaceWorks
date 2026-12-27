@@ -18,6 +18,7 @@ from apps.payments.services_refunds import (
 )
 from apps.separability.registry import runtime_active
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 BATCH_SIZE = 100
@@ -45,6 +46,7 @@ def resume_refund_dispatches(now=None, *, makerspace_id=None):
                 refunds = pending.filter(payment__makerspace_id=space_id).select_related("payment__makerspace")
                 _recover_batch(refunds.order_by(F("dispatch_attempted_at").asc(nulls_first=True), "pk"), now)
         except Exception as exc:  # One tenant cannot stop recovery for the others.
+            note_failure("payments.resume_refund_dispatches", exc)
             logger.error("refund_dispatch_recovery_failed", extra={"makerspace_id": space_id,
                                                                    "failure_type": type(exc).__name__})
 
@@ -63,6 +65,7 @@ def _recover_batch(refunds, now):
             attempts += 1
             dispatch_refund(refund, actor=None, now=now)
         except Exception as exc:  # A failed refund cannot stop recovery for the others.
+            note_failure("payments.recover_batch", exc)
             logger.error("refund_dispatch_recovery_row_failed", extra={
                 "makerspace_id": refund.payment.makerspace_id, "refund_id": refund.pk,
                 "failure_type": type(exc).__name__,

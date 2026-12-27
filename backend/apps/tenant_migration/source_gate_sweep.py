@@ -26,6 +26,7 @@ from .models_source_gate import SourceMigrationGate
 from .models_tenant_dump import TenantDumpCapture
 from .source_gate import _lease
 from .source_gate_release import record_after_release, release_failed_run
+from apps.operations.sweep_isolation import note_failure
 
 State = SourceMigrationGate.State
 logger = logging.getLogger(__name__)
@@ -47,7 +48,8 @@ def release_interrupted_freezes(*, now=None):
                     record_after_release(record, space_id)  # after: a frozen space refuses the write
                     released += 1
                     ended = gate.owner_id
-        except Exception:  # one space must not keep every later one frozen; the next sweep tries it again
+        except Exception as exc:  # one space must not keep every later one frozen; the next sweep tries it again
+            note_failure("tenant_migration.release_interrupted_freezes", exc)
             logger.exception("tenant_migration.freeze_release_failed", extra={"makerspace_id": space_id})
         if ended is not None:
             tell_export_failed(ended)  # outside the transaction: mail is slow

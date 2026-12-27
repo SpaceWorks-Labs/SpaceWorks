@@ -17,6 +17,7 @@ from apps.tenant_migration.services_export_job import run_migration_export_job
 from apps.tenant_migration.tenant_dump_cleanup import (
     cleanup_refused_tenant_dump_artifacts,
 )
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -35,6 +36,7 @@ def sweep_tenant_migration_artifacts_task():
         try:
             removed += sweep()
         except Exception as exc:
+            note_failure("tenant_migration.sweep_tenant_migration_artifacts_task", exc)
             logger.warning("tenant_migration_artifact_sweep_failed", extra={
                 "sweep": sweep.__name__, "exception_type": type(exc).__name__,
             })
@@ -66,6 +68,7 @@ def resume_expired_finalizing_import_jobs_task():
         try:
             step()
         except Exception as exc:
+            note_failure("tenant_migration.resume_expired_finalizing_import_jobs_task", exc)
             logger.warning("tenant_migration_freeze_release_failed", extra={"exception_type": type(exc).__name__})
     return (
         resume_expired_finalizing_import_jobs()

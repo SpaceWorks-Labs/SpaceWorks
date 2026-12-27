@@ -18,6 +18,7 @@ from .import_expiry import GIVEN_UP, awaiting_abort_receipt, give_up
 from .models_import_job import TenantImportJob
 from .models_import_objects import TenantImportObject
 from .object_promotion import PROMOTION_LEASE_DURATION
+from apps.operations.sweep_isolation import note_failure
 
 
 CLEANUP_LEASE_NAME = "tenant-import-expiry-cleanup-work"
@@ -264,7 +265,8 @@ def resume_stalled_materializations(*, now=None, batch_size=DEFAULT_CLEANUP_BATC
                 str(job["pk"]), request.get("actor_id"), request.get("target_identity"),
             )
             dispatched += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("tenant_migration.resume_stalled_materializations", exc)
             logger.exception(
                 "tenant_import_materialization_recovery_failed",
                 extra={"tenant_import_job_id": str(job["pk"])},

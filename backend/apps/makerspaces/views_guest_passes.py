@@ -13,7 +13,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, PolymorphicProxySerializer, extend_schema
 from rest_framework import status
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import NotFound, PermissionDenied
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
@@ -27,7 +27,7 @@ from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecy
 from apps.makerspaces.guest_pass_invites import open_invites
 from apps.makerspaces.guest_pass_queries import visit_summary
 from apps.makerspaces.membership_features import require_membership_feature
-from apps.makerspaces.models import DayPassProduct, GuestPass
+from apps.makerspaces.models import DayPassProduct, GuestPass, MakerspaceMembership
 from apps.makerspaces.serializers_guest_passes import (
     HolderPassListSerializer, HolderPassSerializer, MemberDayPassSerializer, PublicDayPassSerializer, PurchaseResultSerializer,
     PurchaseSerializer, RevokeInputSerializer, SponsorGuestPageSerializer, SponsorGuestSerializer,
@@ -48,10 +48,13 @@ class _MemberListPagination(PageNumberPagination):
     page_size = 24
 
 
-def _space(user, makerspace_id, feature="guest_passes"):
+def _space(user, makerspace_id, feature="guest_passes", own=False):
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
         raise PermissionDenied()
+    # A person who never joined has invited nobody: that space answers them like a missing one.
+    if own and not MakerspaceMembership.objects.filter(user=user, makerspace_id=makerspace_id).exists():
+        raise NotFound()
     space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     return require_membership_feature(space, feature)
 
@@ -160,7 +163,7 @@ class SponsoredInvitesView(APIView):
                                "moves to the list of guests you brought. Needs membership.guest_passes.",
                    responses={200: SponsorInviteSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id)
+        space = _space(request.user, makerspace_id, own=True)
         rows = open_invites(request.user, space, timezone.now()).order_by("-pk")
         return Response(SponsorInviteSerializer(rows, many=True).data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
@@ -176,7 +179,7 @@ class SponsoredInviteWithdrawView(APIView):
                                "the list and is withdrawn there. Shares the 10 an hour with inviting (429). Audited.",
                    request=SponsorWithdrawSerializer, responses={202: SponsorResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id)
+        space = _space(request.user, makerspace_id, own=True)
         data = SponsorWithdrawSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         guest_pass_sponsoring.withdraw_invite(request.user, space, data.validated_data["email"])

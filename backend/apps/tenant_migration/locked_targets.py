@@ -199,6 +199,10 @@ def refuse_missing_target(view, name):
         from apps.payments.donations.views_member import member_space
 
         member_space(view.kwargs["makerspace_id"], key=None)
+    if name in {"member-refund-request", "member-refund-withdraw"}:
+        from apps.payments.views_refund_member import _require_member
+
+        _require_member(view.request.user, view.kwargs["makerspace_id"])
     if name == "public-inventory-watch":
         from apps.makerspaces.lookup import get_public_makerspace
 

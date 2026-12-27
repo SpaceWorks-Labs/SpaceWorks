@@ -24,7 +24,8 @@ from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.opening_hours import previous_close
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.request_access import require_current_term
-from apps.presence.guard import PresenceRequired
+from apps.makerspaces.waiver_state import active_waiver_for, current_acceptance
+from apps.presence.guard import PresenceRequired, WaiverAcceptanceRequired
 from apps.presence.guest_guard import open_session, require_borrowing, require_guest_waiver, require_member_or_guest
 from apps.separability.registry import runtime_active
 
@@ -155,6 +156,23 @@ def require_checked_in(request):
         return
     if open_session(requester, makerspace) is None:
         raise PresenceRequired()
+
+
+def require_member_waiver(request):
+    """A space may publish a new waiver between the asking and the handover (decision 2400).
+
+    Members only, by the same test as the desk handout; a pass holder's waiver is the guest gate's. The online
+    issue asks it inside `admit_borrower`; a replayed offline handover asks it here.
+    """
+    makerspace, requester = request.makerspace, request.requester
+    if (requester is None or requester.pk == makerspace.anonymous_requester_id or not is_person(requester)
+            or not module_enabled(makerspace, "membership")):
+        return
+    membership = MakerspaceMembership.objects.filter(makerspace=makerspace, user=requester, status="active").first()
+    waiver = active_waiver_for(makerspace.pk) if membership is not None else None
+    if waiver is not None and not current_acceptance(membership, active_waiver=waiver):
+        raise WaiverAcceptanceRequired(gettext(
+            "The borrower has to accept the current waiver first: in the app, or on paper at the desk."))
 
 
 def guest_issue_gate(request, actor):

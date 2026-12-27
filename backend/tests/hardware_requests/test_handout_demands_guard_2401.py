@@ -50,6 +50,8 @@ def test_every_refusal_fails_only_its_own_replayed_handover():
              "EventOnlyProduct": (["Drill"],)}
     for kind, reason in borrower_demands._REASONS:
         assert reason in ISSUE_BLOCK_REASONS
+        if kind is borrower_demands.ItemArchived:
+            continue  # no replay reaches it: the desk handout refuses first, a replayed issue records it
         error = kind(*built.get(kind.__name__, ()))
         failure = mapped_failure(error, "reviewed_issue")
         assert failure is not None and failure.code not in {"permission_revoked", "lease_expired", "domain_invalid"}, kind
@@ -57,3 +59,22 @@ def test_every_refusal_fails_only_its_own_replayed_handover():
         require_member_account(SimpleNamespace(account_kind="staff"))
     assert mapped_failure(refused.value, "reviewed_issue").code == "requester_blocked"
     assert len(ISSUE_BLOCK_REASONS) == len(set(ISSUE_BLOCK_REASONS))
+
+
+def test_a_replayed_offline_handover_records_the_new_rules_and_an_online_one_refuses(monkeypatch):
+    from apps.hardware_requests.replayed_issue import collector, replayed_issue
+    from apps.presence.guard import WaiverAcceptanceRequired
+
+    monkeypatch.setattr(borrower_demands, "unmet_issue_demands", lambda _: {"membership_paused", "not_eligible"})
+    monkeypatch.setattr(borrower_demands.guest_lending, "require_member_waiver", lambda _: None)
+    assert collector() is None
+    with replayed_issue() as unmet:
+        borrower_demands.require_issue_demands(object())
+    assert unmet == {"membership_paused", "not_eligible"} and collector() is None
+
+    def waiver(_):
+        raise WaiverAcceptanceRequired()
+
+    monkeypatch.setattr(borrower_demands.guest_lending, "require_member_waiver", waiver)
+    with replayed_issue(), pytest.raises(WaiverAcceptanceRequired):
+        borrower_demands.require_issue_demands(object())

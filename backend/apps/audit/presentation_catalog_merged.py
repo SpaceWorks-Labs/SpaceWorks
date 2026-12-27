@@ -43,6 +43,7 @@ ENTRIES = (
     P("kiosk.replay_prepared", gettext_noop("Kiosk replay prepared")),
     P("kiosk.replay_resolved", gettext_noop("Kiosk replay resolved")),
     P("kiosk.replay_succeeded", gettext_noop("Kiosk replay succeeded")),
+    P("kiosk.replay_unmet_rules", gettext_noop("Offline handover recorded with unmet rules")),
     P("kiosk.station_created", gettext_noop("Kiosk station created")),
     P("kiosk.station_disabled", gettext_noop("Kiosk station disabled")),
     P("kiosk.station_pin_failed", gettext_noop("Kiosk station pin failed")),

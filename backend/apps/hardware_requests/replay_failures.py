@@ -6,7 +6,6 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 from apps.evidence.storage import EvidenceObjectValidationError, StorageUnavailable
 from apps.groupings.eligibility import EligibilityRefused
 from apps.hardware_requests import workflow_errors as errors
-from apps.hardware_requests.borrower_demands import ItemArchived
 from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.event_only import EventOnlyProduct
@@ -55,7 +54,6 @@ CATALOG = {
     "lending_rules": (403, "The borrower does not meet the lending rules."),
     "eligibility_refused": (403, "The borrower does not meet the lending rules for an item on this handover."),
     "minor_refused": (403, "The rules for people under age do not allow this handover."),
-    "item_archived": (409, "An item on this handover was archived."),
     "event_only_product": (409, "An item on this handover is lent only through an event."),
     "box_scan_required": (400, "A recorded box scan is required before issue."),
     "box_mismatch": (400, "The box does not match this loan or is unavailable."),
@@ -92,7 +90,6 @@ def mapped_failure(exc, kind):
         # The borrower's refusals come before `PermissionDenied`: that one is the operator's and stops the Station.
         (EligibilityRefused, "eligibility_refused"),
         (CommunityError, "minor_refused"),
-        (ItemArchived, "item_archived"),
         (EventOnlyProduct, "event_only_product"),
         (errors.DepositRequired, "deposit_unsettled"),
         (errors.EvidenceNotUploaded, "evidence_missing"),

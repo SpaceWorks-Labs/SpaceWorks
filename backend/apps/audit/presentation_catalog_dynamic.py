@@ -69,6 +69,7 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "kiosk.replay_prepared",
     "kiosk.replay_resolved",
     "kiosk.replay_succeeded",
+    "kiosk.replay_unmet_rules",
     "kiosk.station_created",
     "kiosk.station_disabled",
     "kiosk.station_pin_failed",

@@ -59,8 +59,8 @@ def world(monkeypatch):
     return makerspace, boss, holder, card, rows
 
 
-def give_profile_photo(holder, rows, data=None):
-    key = f"{profile_photos.key_prefix(holder)}p"
+def give_profile_photo(holder, rows, data=None, name="p"):
+    key = f"{profile_photos.key_prefix(holder)}{name}"
     rows[storage.staging_key(key)] = data or png()
     return profile_photos.finalize(holder, object_key=key, consent=True)
 
@@ -105,7 +105,7 @@ def test_copy_gives_the_card_its_own_object_and_consent_and_never_links_back(wor
     card.refresh_from_db()
     assert card.photo_object_key in rows and card.photo_object_key
     # And replacing the card photo purges the stale eraser cut-out (decision 344(a)): the seam fires on commit.
-    give_profile_photo(holder, rows, png((1, 2, 3)))
+    give_profile_photo(holder, rows, png((1, 2, 3)), name="p2")  # a removed photo's key is never taken again
     assert copy(holder, card).status_code == 200
     assert rows["_purged"]
 

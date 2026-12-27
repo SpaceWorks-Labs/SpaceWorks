@@ -13,7 +13,7 @@ Django is imported lazily.
 from types import SimpleNamespace
 
 from tests.census.r15_support_census_D13 import (  # noqa: F401 - re-exported
-    CODES, D, actor, feat, fresh, gated, http_gated, request_of, seed_event, space_case,
+    CODES, D, actor, expected_answer, feat, fresh, gated, http_gated, request_of, seed_event, space_case,
 )
 from tests.census.r14_support_census_D13 import reached_or_refused, truthy  # noqa: F401
 
@@ -23,7 +23,7 @@ def gated_any(function):
     try:
         function()
     except Exception as exc:  # noqa: BLE001 - what happens after the gate is not this case's concern
-        detail = getattr(exc, 'detail', None)
+        detail = getattr(expected_answer(exc), 'detail', None)
         return 'refused' if isinstance(detail, dict) and str(detail.get('code')) in CODES else 'reached'
     return 'reached'
 

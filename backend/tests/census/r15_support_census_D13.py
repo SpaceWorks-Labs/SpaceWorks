@@ -34,12 +34,22 @@ def _refusal(detail, key):
     return named is None or str(named) in _names(key)
 
 
+def expected_answer(exc):
+    """Re-raise what no route answers with: a crash after the gate proves nothing about the switch."""
+    from django.db import Error
+    crashes = (ArithmeticError, AssertionError, AttributeError, ImportError, LookupError, NameError, RuntimeError,
+               TypeError, ValueError, Error)
+    if isinstance(exc, crashes):
+        raise exc
+    return exc
+
+
 def gated(function, key):
     """'refused' when `function` raises the typed switch refusal for `key`; anything else means the switch was passed."""
     try:
         function()
-    except Exception as exc:  # noqa: BLE001 - what the reader raises after its gate is not this case's concern
-        return 'refused' if _refusal(getattr(exc, 'detail', None), key) else 'reached'
+    except Exception as exc:  # noqa: BLE001 - narrowed by expected_answer
+        return 'refused' if _refusal(getattr(expected_answer(exc), 'detail', None), key) else 'reached'
     return 'reached'
 
 
@@ -51,7 +61,7 @@ def http_gated(space, key, method, route, args=(), data=None):
     call = getattr(client, method)
     response = call(url, **header) if method == 'get' else call(url, {} if data is None else data, format='json',
                                                                **header)
-    assert response.status_code < 500, (route, response.status_code)
+    assert response.status_code < 500 and response.status_code not in (401, 405, 415), (route, response.status_code)
     return 'refused' if response.status_code == 404 and _refusal(getattr(response, 'data', None), key) else 'reached'
 
 

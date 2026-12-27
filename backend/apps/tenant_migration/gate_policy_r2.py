@@ -28,7 +28,7 @@ def gate_tasks(exemptions, internal, fanout, resolvers=None):
     l12_tasks(internal, fanout)
     l23_tasks(internal, fanout)
     sc_tasks(exemptions)
-    l3_tasks(internal, exemptions, resolvers if resolvers is not None else {})
+    l3_tasks(internal, exemptions, resolvers if resolvers is not None else {}, fanout)
     sb_tasks(exemptions)
     l8_tasks(internal, fanout)
     l6_tasks(internal, resolvers if resolvers is not None else {})

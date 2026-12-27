@@ -1,7 +1,14 @@
 """Release 2 L3: source-gate declarations for the card-engine sweeps."""
 
 
-def gate_tasks(internal, exemptions, resolvers):
+FANOUT = {
+    "apps.card_designs.photos.send_due_reminders": "One photo reminder of one space, inside its skip-and-count tenant boundary.",
+}
+
+
+def gate_tasks(internal, exemptions, resolvers, fanout=None):
+    if fanout is not None:
+        fanout.update(FANOUT)
     resolvers.update({
         # One bounded chunk of one card job; the job row names its space.
         "apps.card_designs.tasks.process_card_job": ("card_designs.CardJob", 0, "makerspace_id"),

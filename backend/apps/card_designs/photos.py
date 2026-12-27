@@ -18,6 +18,8 @@ from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 from apps.makerspaces.limits import charge_upload, check_upload_headroom, check_upload_size
 from apps.makerspaces.purge_object_receipts import record_released_files
+from apps.operations.sweep_isolation import keep_going
+from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 from .images import MAX_UPLOAD_BYTES, normalise
 from .models import CardPhotoRequest
@@ -244,11 +246,16 @@ def send_due_reminders(*, limit=200):
     # Only card kinds switched on for their space (#183B); an off kind keeps its request.
     due = CardPhotoRequest.objects.filter(live_holder_q(), resolved_at__isnull=True, reminded_at__isnull=True,
                                           created_at__lte=timezone.now() - REMINDER_AFTER).order_by("pk")[:limit]
-    sent = 0
+    sent, counts = 0, {}
     for row in due:
-        claimed = CardPhotoRequest.objects.filter(live_holder_q(), pk=row.pk, resolved_at__isnull=True,
-                                                  reminded_at__isnull=True).update(reminded_at=timezone.now())
-        if claimed:
-            photo_requested(row.pk, reminder=True)
-            sent += 1
+        # Each row under its own space's gate: a frozen or moved space waits, and nothing is stamped there.
+        with keep_going("card_designs.photo_reminder", request_id=row.pk), fanout_tenant_write(
+                row.makerspace_id, operation="card_designs.photo_reminder", counts=counts) as allowed:
+            if not allowed:
+                continue
+            claimed = CardPhotoRequest.objects.filter(live_holder_q(), pk=row.pk, resolved_at__isnull=True,
+                                                      reminded_at__isnull=True).update(reminded_at=timezone.now())
+            if claimed:
+                photo_requested(row.pk, reminder=True)
+                sent += 1
     return sent

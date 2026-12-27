@@ -55,6 +55,12 @@ class Env:
     def json(self, name, default=None):
         return self(name, default or {})
 
+    def str(self, name, default=None):
+        return "%s" % (self(name, default),)
+
+    def str(self, name, default=None):
+        return "%s" % (self(name, default),)
+
     def int(self, name, default=None):
         value = self(name, default)
         return None if value is None else int(value)
@@ -95,6 +101,14 @@ def execute_settings_tail(selection, values=None, profile="", scheduler=""):
         "deployment_settings": configuration.deployment_settings,
         "beat_entries": lambda: {},
     }
+    # The settings tail calls this helper of settings_runtime; run the production function against the fake env.
+    runtime = ast.parse((BACKEND / "config/settings_runtime.py").read_text(encoding="utf-8"))
+    helper = [node for node in runtime.body if getattr(node, "name", "") == "optional_nonnegative_int"]
+    exec(compile(ast.Module(body=helper, type_ignores=[]), "settings-helper", "exec"), state)
+    # The settings tail calls this helper of settings_runtime; run the production function against the fake env.
+    runtime = ast.parse((BACKEND / "config/settings_runtime.py").read_text(encoding="utf-8"))
+    helper = [node for node in runtime.body if getattr(node, "name", "") == "optional_nonnegative_int"]
+    exec(compile(ast.Module(body=helper, type_ignores=[]), "settings-helper", "exec"), state)
     exec(compile(tree, "settings-tail", "exec"), state)
     return state, env
 

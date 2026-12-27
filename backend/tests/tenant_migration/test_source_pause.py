@@ -46,10 +46,12 @@ def _paused(suffix, *, expired=False, export="available"):
 
 
 @pytest.fixture
-def client_for(monkeypatch):
+def client_for(monkeypatch, settings):
     def make(user, *, recent=True):
         client = APIClient()
         client.force_authenticate(user, token=session_token(user))
+        if user.is_superuser:  # a platform session is accepted from the platform staff origin only
+            client.credentials(HTTP_ORIGIN=settings.PLATFORM_STAFF_ORIGINS[0])
         if recent:
             monkeypatch.setattr("apps.tenant_migration.views_reopen.require_recent_reauth", lambda _request: None)
         return client
@@ -137,7 +139,7 @@ def test_an_open_space_has_no_pause_to_end(client_for):
     assert client.get(url).data["state"] == "open"
     assert client.post(url, {"confirm": "Open", "fencing_token": 0}, format="json").status_code == 409
     person = User.objects.create_user(username="pause-person", email="pause-person@example.test", password="pw")
-    assert client_for(person).get(url).status_code == 403
+    assert client_for(person).get(url).status_code == 404  # an outsider is not told the space has a console
 
 
 @pytest.mark.parametrize("status, reopens", [("exported", True), ("exporting", False)])

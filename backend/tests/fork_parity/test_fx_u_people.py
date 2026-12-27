@@ -335,10 +335,10 @@ def test_overdue_rechecks_after_discovery_and_repairs_stale_restrictions(billing
     settings.save(update_fields=["auto_enforce_enabled", "grace_days"])
     real_reconcile = billing._reconcile_overdue
 
-    def settle_before_lock(space_id, today, *, allow_enforce):
+    def settle_before_lock(space_id, today, **options):
         billing.record_payment(world.operator, world.invoice.pk, method="cash", reference="fx-u-race",
                                received_on=today)
-        return real_reconcile(space_id, today, allow_enforce=allow_enforce)
+        return real_reconcile(space_id, today, **options)
 
     monkeypatch.setattr(billing, "_reconcile_overdue", settle_before_lock)
     assert billing.enforce_overdue(world.invoice.due_on + timedelta(days=1)) == 0
@@ -365,7 +365,7 @@ def test_terminal_invoice_clears_and_closes_checkout(billing_world, provider, mo
             assert result.status == "void"
         else:
             result = billing.record_payment(world.operator, world.invoice.pk, method="cash", reference="fx-u-cash",
-                                            received_on=timezone.localdate())
+                                            received_on=timezone.localdate(), close_open_page=True)
             assert result.status == "paid"
     assert result.provider_session_id == ""
     assert close.call_count == 1 and close.call_args.args[1] == "stored-handle"

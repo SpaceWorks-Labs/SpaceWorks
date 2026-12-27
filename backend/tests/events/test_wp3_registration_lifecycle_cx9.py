@@ -65,7 +65,8 @@ def test_c2_c6_events_off_refuses_registration_before_any_write_and_restores_ret
     space.enabled_modules = original
     space.save(update_fields=["enabled_modules"])
     restored = _post(client, space, event)
-    assert (restored.status_code, restored.data) == (201, {"status": EventRegistration.Status.REGISTERED, "registration_id": row.pk})
+    assert (restored.status_code, restored.data) == (201, {
+        "status": EventRegistration.Status.REGISTERED, "registration_id": row.pk, "already_registered": True})
     assert EventRegistration.objects.get(event=event, member=user).pk == row.pk
     assert EventRegistration.objects.filter(event=event).count() == 1
 

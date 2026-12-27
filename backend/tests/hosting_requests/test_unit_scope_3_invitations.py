@@ -2,6 +2,7 @@
 
 The case marked `django_db` needs PostgreSQL; the other does not.
 """
+from unittest.mock import create_autospec
 import pytest
 
 from tests.admin_api.unit_scope_3_support import A, ACTOR, SPACE, forbids, limits, refused, three  # noqa: F401
@@ -13,8 +14,8 @@ def test_sending_and_withdrawing_ask_for_the_whole_space_and_reading_does_not(li
 
     monkeypatch.setattr(authority, "servable_queryset", lambda: NS(filter=lambda **_: NS(first=lambda: SPACE)))
     monkeypatch.setattr(workflow, "_locked", lambda **_: pytest.fail("a row was locked before the check"))
-    monkeypatch.setattr(workflow, "lock_makerspaces", lambda *_a, **_k: pytest.fail("the space was locked first"))
-    monkeypatch.setattr(workflow, "lock_invitation_scope", lambda *_: None)
+    monkeypatch.setattr(workflow, "lock_makerspaces", create_autospec(workflow.lock_makerspaces, side_effect=lambda *_a, **_k: pytest.fail("the space was locked first")))
+    monkeypatch.setattr(workflow, "lock_invitation_scope", create_autospec(workflow.lock_invitation_scope, return_value=None))
     monkeypatch.setattr(workflow.transaction, "atomic", _no_transaction)
     assert authority.resolve_makerspace_sender(ACTOR, 7) is SPACE
     limits.narrow = {A.MANAGE_MAKERSPACE}
@@ -37,6 +38,8 @@ def test_a_limited_lead_reads_the_invitations_and_sends_or_withdraws_none(manage
     monkeypatch.setattr(notifications, "send_invitation",
                         lambda row, raw, name: mails.append(row.pk) or ("https://app.example.test/i", "sent"))
     world, lead, boss, unlimit = three("us3-hosting")
+    for client in (lead, boss):
+        client.defaults["HTTP_HOST"] = "testserver"  # a managed server refuses a request that names no host
     listing = world.url("admin-makerspace-hosting-invitations")
     made = boss.post(listing, {"invitee_email": "mira@example.test"}, format="json")
     assert made.status_code == 201, made.content

@@ -11,7 +11,7 @@ from apps.card_designs import images, photos
 from apps.events.models import Event, EventRegistration
 from apps.events.models_id_cards import EventIdCard
 from apps.makerspaces import member_card_storage
-from apps.makerspaces.models import Makerspace, MemberCard
+from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard
 from tests.limits_0120.creator_races_cx7 import race_creators
 from tests.return_helpers import make_member, make_space
 
@@ -31,7 +31,10 @@ def world(kind, key, settings, monkeypatch):
     cards = []
     for index in range(2):
         if kind == "member":
-            cards.append(MemberCard.objects.create(makerspace=space, card_number=index + 1))
+            holder = make_member(f"p4a-photo-holder-{index}", space, "custom")
+            cards.append(MemberCard.objects.create(  # only a card with a membership takes a photo
+                makerspace=space, card_number=index + 1,
+                membership=MakerspaceMembership.objects.get(makerspace=space, user=holder)))
         else:
             registration = EventRegistration.objects.create(event=event, name=f"Holder {index}",
                                                             email=f"holder{index}@example.test", phone="", status="registered")

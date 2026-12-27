@@ -50,6 +50,8 @@ def test_approval_refuses_machine_access_that_expired_after_submission():
     resource = bookable(w, machine)
     resource.approval_mode = BookableSpace.ApprovalMode.APPROVE
     resource.save(update_fields=["approval_mode"])
+    Machine.objects.filter(pk=machine.pk).update(open_to_all_members=False)  # access needs the grant here
+    machine.refresh_from_db()
     member = make_payer("h3-machine-booker", w.space)
     now = timezone.now()
     grant = MachineAccessGrant.objects.create(makerspace=w.space, machine=machine, member=member,

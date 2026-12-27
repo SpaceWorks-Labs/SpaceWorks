@@ -58,7 +58,7 @@ def test_a_settled_job_cannot_be_sent_back_or_repriced(command):
             review.request_changes(row, w.staff, code="other", message="Again please")
         else:
             review.send_quote(row, w.staff, estimated_minutes=40)
-    assert "already settled" in str(refused.value.detail)
+    assert "already settled" in str(refused.value)
     assert Payment.objects.filter(subject_type=SUBJECT).count() == 1
 
 

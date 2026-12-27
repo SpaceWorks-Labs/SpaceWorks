@@ -31,7 +31,8 @@ def offered(django_capture_on_commit_callbacks):
     kwargs = {"makerspace_id": event.makerspace_id, "pk": registration.pk}
     return {"event": event, "owner": owner, "friend": friend, "registration": registration, "token": token,
             "url": reverse("member-ticket-transfer", kwargs=kwargs),
-            "ticket": reverse("member-event-registration-ticket", kwargs={"pk": kwargs["pk"]}),
+            # Both ids: the name alone also matches the ID-card ticket route, which takes no makerspace.
+            "ticket": reverse("member-event-registration-ticket", kwargs=kwargs),
             "accept": reverse("member-ticket-transfer-accept", kwargs={"token": token})}
 
 

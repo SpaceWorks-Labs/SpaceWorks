@@ -108,7 +108,8 @@ def test_disabled_signed_batch_conceals_nul_payload(adapter_world, path, feature
         body = {"events": [{"type": event_type, "data": {"message": "bad\x00"}}]}
     before = effects(signed=True)
     response = adapter_world["sim"].post(path, body)
-    assert (response.status_code, response.data.get("code")) == (404, "not_found")
+    # Unstorable text is refused at the input boundary, whatever the switch says (report_replay, class S).
+    assert (response.status_code, response.data.get("code")) == (400, "invalid_payload")
     unchanged(before, signed=True)
 
 
@@ -195,12 +196,12 @@ def test_session_start_switch_precedes_storage_and_access_decisions(monkeypatch)
     space = world["space"]
     space.enabled_features = [key for key in space.enabled_features if key != "machines.sessions"]
     space.save(update_fields=["enabled_features"])
-    for value in ("DEADBEEF", "bad\x00payload"):
+    for value, refusal in (("DEADBEEF", (404, "not_found")), ("bad\x00payload", (400, "invalid_payload"))):
         before = effects(signed=True)
         response = world["sim"].post("sessions/start", {
             "binding_id": world["binding_id"], "credential": {"type": "nfc", "value": value},
         })
-        assert (response.status_code, response.data.get("code")) == (404, "not_found")
+        assert (response.status_code, response.data.get("code")) == refusal
         unchanged(before, signed=True)
 
     world["space"].enabled_features.append("machines.sessions")
@@ -246,7 +247,7 @@ def test_detection_requires_a_binding_for_reserved_and_unused_keys(no_network):
 
         before = effects(signed=True)
         hidden = world["sim"].post("events", {"events": [{**candidate, "binding_id": world["binding_id"]}]})
-        assert (hidden.status_code, hidden.data.get("code")) == (404, "not_found")
+        assert (hidden.status_code, hidden.data.get("code")) == (404, "binding_unknown")
         unchanged(before, signed=True)
     assert refusals[0] == refusals[1]
 
@@ -290,7 +291,7 @@ def test_retired_machine_cannot_replay_or_store_fault_or_status(adapter_world):
     before = effects(signed=True)
     fresh = adapter_world["sim"].post("events", {"events": [{**body["events"][0], "operation_id": str(uuid4())}]})
     assert (original.status_code, original.data.get("code"), original.content) == (
-        404, "not_found", fresh.content)
+        404, "binding_unknown", fresh.content)
     assert fresh.status_code == 404
     unchanged(before, signed=True)
     item = {"binding_id": adapter_world["binding_id"], "observed_at": int(time.time()), "state": "idle"}

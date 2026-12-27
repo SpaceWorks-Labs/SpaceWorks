@@ -6,6 +6,7 @@ review against the decided typed refusals (1124 machine_has_live_work, 1131/1136
 run only prints what it saw (discovery).
 """
 import json
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -110,6 +111,8 @@ def _put_in(kind, state, pk):
         row = MachineServiceRequest.objects.get(pk=pk)
         row.status = state
         row.save(update_fields=["status"])  # queryset.update(status=) is refused: the status is workflow-managed
+        if state == "completed":  # a finished job has a date; "not collected" opens 14 days after it
+            MachineServiceRequest.objects.filter(pk=pk).update(completed_at=timezone.now() - timedelta(days=15))
     elif kind == "session" and state == "ended":
         MachineSession.objects.filter(pk=pk).update(ended_at=timezone.now(), stop_reason="staff")
     elif kind == "batch" and state == "ended":

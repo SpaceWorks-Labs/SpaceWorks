@@ -18,6 +18,7 @@ from apps.tenant_rls.context import tenant_context
 from tests.census.guard_census_D07 import auth_telemetry, capability_audit
 from tests.census.inventory_census_D07 import answer
 from tests.modules.test_switch_matrix_objects_rest_support import _no_write
+from tests.write_admission_census.exempt import NO_WRITE, retired_code
 
 
 STATES = [("open", None), ("read_only", "space_read_only"), ("quiesced", "tenant_migration_quiesced")]
@@ -63,8 +64,36 @@ def change_state(tenant_id, state):
             })
 
 
+def assert_exempt(request, state, code, name, retired):
+    """A retired route answers its code; a route without writes answers as open or refuses. Neither writes."""
+    attempts = []
+
+    def no_writes(execute, sql, params, many, context):
+        if auth_telemetry(sql) or capability_audit(sql, params, many, name):
+            return execute(sql, params, many, context)
+        try:
+            return _no_write(execute, sql, params, many, context)
+        except AssertionError:
+            attempts.append(sql[:160])
+            raise
+
+    if state != "open":
+        change_state(request.tenant_id, state)
+    with connection.execute_wrapper(no_writes):
+        response = request.send()
+    assert not attempts, (request.path, attempts)
+    expected = (410, retired) if retired else (request.success_status, None)
+    allowed = [expected] + ([(423, code)] if state != "open" else [])  # a closed space may refuse first
+    assert answer(response) in allowed, (request.path, response.content)
+
+
 def assert_admission(request, state, code, monkeypatch):
-    name = resolve(request.path).url_name
+    match = resolve(request.path)
+    name = match.url_name
+    retired = retired_code(match)
+    if retired or name in NO_WRITE:
+        assert_exempt(request, state, code, name, retired)
+        return
     expected_success = (request.success_status, None)
     if state == "open":
         response = request.send()

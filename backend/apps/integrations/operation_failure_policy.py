@@ -67,8 +67,7 @@ def observe(*, space=None, integration, kind, event="delivery_attention_required
     if recovered:
         if opened:
             return audit.record(None, "operations.failure_recovered", makerspace=space,
-                meta={"incident_key": key, "incident_id": opened.pk,
-                      **({"closed_reason": closed_reason} if closed_reason else {})})
+                meta={"incident_key": key, "incident_id": opened.pk, "closed_reason": closed_reason})
         return None
     identity = (f"{source._meta.label_lower}:{source.pk}:" + str(getattr(source, "attempt_count",
         getattr(source, "attempts", getattr(source, "run_attempt", ""))))) if source is not None else ""

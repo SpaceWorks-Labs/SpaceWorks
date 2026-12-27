@@ -13,6 +13,7 @@ from apps.accounts.models_account_purge import AppleRefreshCredential, AppleRevo
 from apps.audit import services as audit
 from apps.makerspaces.secrets import decrypt_value
 from apps.accounts.staff_identity import person_q
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -116,5 +117,6 @@ def sweep_revocations(user_id=None):
         try:
             revoke_one(pk)
         except Exception as exc:
+            note_failure("accounts.sweep_revocations", exc)
             logger.warning("apple_revocation_work_failed", extra={"revocation_id": pk,
                                                                 "error_type": type(exc).__name__})

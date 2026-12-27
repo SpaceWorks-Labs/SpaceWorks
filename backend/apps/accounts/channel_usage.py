@@ -21,6 +21,7 @@ from django.db import IntegrityError, transaction
 from django.db.models import F
 from django.utils import timezone
 from apps.accounts.constants import CLIENT_CHANNELS
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,8 @@ def _write(counts):
         try:
             _upsert(channel, area, space_id, day, n)
             written += n
-        except Exception:  # noqa: BLE001 -- one bad row (e.g. a purged space) never stops the rest
+        except Exception as exc:  # noqa: BLE001 -- one bad row (e.g. a purged space) never stops the rest
+            note_failure("accounts.write", exc)
             logger.warning("channel_usage_write_failed", exc_info=True)
     return written
 

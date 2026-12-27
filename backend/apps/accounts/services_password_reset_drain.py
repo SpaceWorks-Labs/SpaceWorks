@@ -34,6 +34,7 @@ from apps.accounts.services_password_reset_maintenance import (
 )
 from apps.integrations.email import email_enabled, send_password_reset_otp
 from apps.accounts.constants import PASSWORD_RESET_BATCH_SIZE
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -87,7 +88,8 @@ def drain_password_reset_envelopes(*, batch_size=PASSWORD_RESET_BATCH_SIZE, owne
                     **recovery_details,
                 )
             )
-        except Exception:  # provider failure is terminal but never crashes the drain
+        except Exception as exc:  # provider failure is terminal but never crashes the drain
+            note_failure("accounts.drain_password_reset_envelopes", exc)
             logger.exception(
                 "password_reset_delivery_failed",
                 extra={"envelope_id": claim.envelope_id},

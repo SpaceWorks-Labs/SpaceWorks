@@ -17,6 +17,7 @@ from datetime import timedelta
 from django.apps import apps
 from django.db import transaction
 from django.utils import timezone
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 ACTION = "auth.not_me_used"
@@ -108,7 +109,8 @@ def close(items):
             if is_open(item):
                 with transaction.atomic():
                     _close_row(_open_row(item))
-        except Exception:  # a space that still refuses writes
+        except Exception as exc:  # a space that still refuses writes
+            note_failure("accounts.close", exc)
             logger.exception("not_me_left_not_closed", extra={"item": item.rsplit(":", 1)[0]})
 
 

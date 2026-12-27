@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests import workflow
 from apps.hardware_requests.direct_loan_return_details import return_already_recorded
 from apps.hardware_requests.exceptions import ErrorSerializer
@@ -77,18 +78,19 @@ class IssueRequestView(APIView):
         )
         serializer = IssueRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        updated = workflow.issue_request(
-            request.user,
-            hardware_request,
-            serializer.validated_data["evidence_id"],
-            serializer.validated_data["remark"],
-            asset_qr_payloads=serializer.validated_data["asset_qr_payloads"],
-            rejects=serializer.validated_data["rejects"],
-            kit_checklist=serializer.validated_data["kit_checklist"],
-            issue_quantities=serializer.validated_data.get("issue_quantities"),
-            short_reason=serializer.validated_data.get("short_reason", ""),
-            expected_box_id=serializer.validated_data.get("expected_box_id"),
-        )
+        with private_refusals(request.user, hardware_request.makerspace_id):
+            updated = workflow.issue_request(
+                request.user,
+                hardware_request,
+                serializer.validated_data["evidence_id"],
+                serializer.validated_data["remark"],
+                asset_qr_payloads=serializer.validated_data["asset_qr_payloads"],
+                rejects=serializer.validated_data["rejects"],
+                kit_checklist=serializer.validated_data["kit_checklist"],
+                issue_quantities=serializer.validated_data.get("issue_quantities"),
+                short_reason=serializer.validated_data.get("short_reason", ""),
+                expected_box_id=serializer.validated_data.get("expected_box_id"),
+            )
         return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 
 

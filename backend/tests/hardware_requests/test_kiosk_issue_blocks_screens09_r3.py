@@ -40,7 +40,7 @@ def test_each_refusal_of_the_issue_is_named_in_the_workflows_order(monkeypatch):
     monkeypatch.setattr(lending, "pass_entitlements", lambda _: SimpleNamespace(borrow=state["borrow"]))
     monkeypatch.setattr(lending, "require_checked_in", lambda _: None)
     monkeypatch.setattr(issue_blocks, "require_issue_demands", lambda _: None)
-    reason = issue_blocks.issue_blocked_reason
+    reason = issue_blocks._exact_reason
 
     assert reason(request) == ""
     monkeypatch.setattr(issue_blocks.availability, "enforce_request_borrow_limits", _raise(ValidationError({"code": "loan_limit"})))
@@ -100,7 +100,7 @@ def test_the_issue_runs_every_gate_the_kiosk_asks_in_the_same_order(monkeypatch)
         handover_workflow.issue_request("operator", request, 4)
     issued = [reason for reason, actor in ran if actor == "operator"]
     ran.clear()
-    assert issue_blocks.issue_blocked_reason(request) == ""
+    assert issue_blocks._exact_reason(request) == ""
     assert tuple(dict.fromkeys(issued)) == tuple(reason for reason, _ in ran) == issue_blocks.ISSUE_BLOCKS
 
 

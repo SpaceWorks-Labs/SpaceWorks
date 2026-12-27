@@ -16,6 +16,7 @@ export function issueBlockText(reason: string) {
     event_only: () => t`Can't hand out: an item is lent only through an event.`,
     borrower_blocked: () => t`Can't hand out: the borrower's account is restricted.`,
     overdue: () => t`Can't hand out yet: the borrower has an overdue loan.`,
+    lending_rules: () => t`The borrower doesn't meet the lending rules. Someone who manages members can check.`,
     borrow_limit: () => t`Can't hand out: this would go over the loan limit.`,
   };
   return (texts[reason] ?? (() => t`This request can't be handed out right now.`))();

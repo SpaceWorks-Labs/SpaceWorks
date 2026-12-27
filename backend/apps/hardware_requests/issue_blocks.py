@@ -11,6 +11,7 @@ from rest_framework.exceptions import APIException
 
 from apps.hardware_requests import guest_lending, loan_payments
 from apps.hardware_requests.borrower_demands import require_issue_demands
+from apps.hardware_requests.lending_privacy import reason_for
 from apps.hardware_requests.loan_charges_issue import blocking_deposit_unpaid, deposit_unpaid
 from apps.hardware_requests.loan_eligibility import require_no_overdue_block
 from apps.hardware_requests.models import HardwareRequest
@@ -94,8 +95,15 @@ def require_issue_gates(request, actor, reasons, *, lines=None):
         _GATES[reason](request, actor, lines)
 
 
-def issue_blocked_reason(request):
-    """The first of `ISSUE_BLOCKS` that would refuse this accepted request now, or "" when none does. Reads only."""
+def issue_blocked_reason(request, viewer=None):
+    """The first of `ISSUE_BLOCKS` that would refuse this accepted request now, or "" when none does. Reads only.
+
+    A viewer who may not manage members gets `lending_rules` for the personal ones (`lending_privacy`).
+    """
+    return reason_for(viewer, request.makerspace_id, _exact_reason(request))
+
+
+def _exact_reason(request):
     if request.status != HardwareRequest.Status.ACCEPTED:
         return ""
     for reason in ISSUE_BLOCKS:

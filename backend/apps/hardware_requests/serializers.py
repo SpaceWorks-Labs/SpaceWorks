@@ -158,7 +158,8 @@ class AdminRequestSerializer(serializers.Serializer):
     @extend_schema_field(serializers.ChoiceField(choices=ISSUE_BLOCK_REASONS, allow_blank=True))
     def get_issue_blocked_reason(self, obj):
         from .issue_blocks import issue_blocked_reason  # the gates import the workflow, which imports this
-        return issue_blocked_reason(obj)
+        request = self.context.get("request")
+        return issue_blocked_reason(obj, self.context.get("actor") or getattr(request, "user", None))
 
     def get_has_kit_checklist(self, obj) -> bool:
         return bool(obj.box_issue_checklist or any(item.issue_checklist for item in obj.items.all()))

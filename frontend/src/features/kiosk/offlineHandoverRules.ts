@@ -23,6 +23,7 @@ function borrowerRefusal(reason: string) {
   if (reason === "term_lapsed") return t`The borrower's membership term has ended. Someone who manages members can renew it. Then reconnect to check it again.`;
   if (reason === "item_archived") return t`An item on this request was archived. Reconnect to check it again.`;
   if (reason === "event_only") return t`An item on this request is lent only through an event. Reconnect to check it again.`;
+  if (reason === "lending_rules") return t`The borrower doesn't meet the lending rules. Someone who manages members can check. Then reconnect to check it again.`;
   if (reason === "borrow_limit") return t`This would take the borrower over the loan limit. Reconnect to check it again.`;
   // Also for a restricted, paused or ineligible borrower and the rules for minors: people at the desk can read this
   // screen, so those are not named (screens-09-r4 F1).

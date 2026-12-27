@@ -12,6 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.evidence.storage import StorageUnavailable
+from apps.hardware_requests.lending_privacy import LENDING_RULES, PRIVATE_REPLAY_CODES, may_see_rules
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.replay_authorization import authenticate
 from apps.hardware_requests.replay_execute import execute
@@ -129,4 +130,12 @@ class KioskReplayExecuteView(_ReplayView):
             envelope = serializer.validated_data
             if envelope["client_command_id"] != client_command_id:
                 raise ReplayFailure("idempotency_conflict")
-            return no_store(Response(ReplayResultSerializer(execute(identity, envelope)).data))
+            try:
+                result = execute(identity, envelope)
+            except ReplayFailure as exc:
+                # The command keeps the exact rule; the operator hears it only if they may manage members.
+                if exc.code in PRIVATE_REPLAY_CODES and not may_see_rules(
+                        identity.live(envelope["kind"])[2], station.makerspace_id):
+                    raise ReplayFailure(LENDING_RULES) from None
+                raise
+            return no_store(Response(ReplayResultSerializer(result).data))

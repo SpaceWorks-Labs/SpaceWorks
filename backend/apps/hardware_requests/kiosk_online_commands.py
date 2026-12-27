@@ -24,6 +24,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests import direct_loan_workflow, workflow
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
 from apps.hardware_requests.issue_blocks import issue_blocked_reason
+from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.serializers import AdminRequestSerializer
@@ -180,7 +181,8 @@ def execute(*, station, lease, user, kind, payload, operation_key=""):
             result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
             receipt_for(makerspace, refs)
         return result
-    result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
+    with private_refusals(user, makerspace.pk):
+        result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
     with closing_receipt(makerspace.pk) as receipt:  # the workflow has committed
         receipt_for(receipt.space, refs)
     return result
@@ -205,7 +207,7 @@ def work_package(*, station, lease, user, kind, pk):
             "person_display": (hardware_request.requester_name or ""
                                if pii_presentation.pii_visible(user, makerspace.pk) else ""),
             "box": box.label if box else None,
-            "issue_blocked_reason": issue_blocked_reason(hardware_request),
+            "issue_blocked_reason": issue_blocked_reason(hardware_request, user),
             "lines": [
                 {"item_id": item.pk, "label": item.product.name,
                  "quantity": item.accepted_quantity if hardware_request.status == "accepted" else item.issued_quantity,

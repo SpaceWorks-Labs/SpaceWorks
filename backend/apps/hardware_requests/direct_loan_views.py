@@ -12,6 +12,7 @@ from apps.core.ascii_int import ascii_int
 from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.accounts.pii_presentation import pii_visible
+from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests import direct_loan_workflow
 from apps.hardware_requests.direct_loan_member_rows import _MembersThenGuests
 from apps.hardware_requests.direct_loan_self_checkout_scope import returnable_self_checkout_loan
@@ -104,19 +105,20 @@ class DirectLoanListCreateView(generics.ListAPIView):
         container_id = serializer.validated_data.get("container_id")
         if container_id is not None and not module_enabled(makerspace, "containers"):
             container_id = None
-        loan = direct_loan_workflow.issue_direct_loan(
-            makerspace,
-            request.user,
-            borrower=_borrower_for_makerspace(makerspace, serializer.validated_data["borrower_id"], request.user),
-            evidence_id=serializer.validated_data["evidence_id"],
-            remark=serializer.validated_data.get("remark", ""),
-            qr_payloads=serializer.validated_data.get("qr_payloads") or [],
-            items=serializer.validated_data.get("items") or [],
-            container_id=container_id,
-            kit_checklist=serializer.validated_data["kit_checklist"],
-            idempotency_key=request.headers.get("Idempotency-Key", ""),
-            due_at=serializer.validated_data.get("due_at"),
-        )
+        with private_refusals(request.user, makerspace.id):
+            loan = direct_loan_workflow.issue_direct_loan(
+                makerspace,
+                request.user,
+                borrower=_borrower_for_makerspace(makerspace, serializer.validated_data["borrower_id"], request.user),
+                evidence_id=serializer.validated_data["evidence_id"],
+                remark=serializer.validated_data.get("remark", ""),
+                qr_payloads=serializer.validated_data.get("qr_payloads") or [],
+                items=serializer.validated_data.get("items") or [],
+                container_id=container_id,
+                kit_checklist=serializer.validated_data["kit_checklist"],
+                idempotency_key=request.headers.get("Idempotency-Key", ""),
+                due_at=serializer.validated_data.get("due_at"),
+            )
         return Response(DirectLoanSerializer(loan, context={"request": request}).data, status=status.HTTP_201_CREATED)
 
 

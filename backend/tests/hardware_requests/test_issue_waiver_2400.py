@@ -56,4 +56,4 @@ def test_an_ended_membership_and_an_archived_item_stop_the_issue_too():
     assert issue_blocked_reason(request) == "item_archived"
     InventoryProduct.objects.filter(makerspace=space).update(is_archived=False)
     MakerspaceMembership.objects.filter(makerspace=space, user=borrower).update(status="revoked")
-    assert issue_blocked_reason(request) == "membership_required"
+    assert issue_blocked_reason(request) == "lending_rules"  # no viewer: the personal reason stays unnamed

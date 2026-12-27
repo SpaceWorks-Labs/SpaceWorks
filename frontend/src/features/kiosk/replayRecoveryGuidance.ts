@@ -31,6 +31,7 @@ const SERVER_GUIDANCE = (): Record<string, string> => ({
   waiver_required: t`Have the borrower accept the current waiver before correcting online.`,
   requester_blocked: t`The borrower's account is restricted. Ask a Space Manager to review it before recording this handover online.`,
   overdue_block: t`The borrower has an overdue loan. Record its return first, then record this handover online.`,
+  lending_rules: t`The borrower doesn't meet the lending rules. Someone who manages members can check before recording this handover online.`,
   eligibility_refused: t`The borrower does not meet the lending rules for an item. Someone who manages members can check before recording this handover online.`,
   minor_refused: t`The rules for people under age are not met. Someone who manages members can check before recording this handover online.`,
   item_archived: t`An item on this handover was archived. Restore it or cancel the request.`,
@@ -59,7 +60,7 @@ export function replayFailureLabel(code: string | null): string {
     case "box_scan_required": case "box_mismatch": return t`Box not scanned or wrong box`;
     case "inventory_unavailable": return t`Not enough stock`;
     case "membership_required": case "waiver_required": case "presence_expired": case "deposit_unsettled":
-    case "requester_blocked": case "overdue_block": case "eligibility_refused": case "minor_refused": return t`Borrower not eligible`;
+    case "requester_blocked": case "overdue_block": case "eligibility_refused": case "minor_refused": case "lending_rules": return t`Borrower not eligible`;
     case "item_archived": case "event_only_product": return t`Item can no longer be lent`;
     case "storage_unavailable": case "server_unavailable": case "rate_limited": return t`Could not reach the server`;
     case "predecessor_missing": case "predecessor_pending": case "predecessor_failed": return t`An earlier handover failed first`;

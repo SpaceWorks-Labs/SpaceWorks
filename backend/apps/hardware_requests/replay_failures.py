@@ -51,6 +51,8 @@ CATALOG = {
     # queue the way the operator-authority codes above do (persona-fx-lending-r2 F1).
     "requester_blocked": (403, "The borrower is restricted or suspended."),
     "overdue_block": (403, "The borrower has an overdue loan; new loans are paused."),
+    # What staff without the right to manage members are told instead of the personal codes (`lending_privacy`).
+    "lending_rules": (403, "The borrower does not meet the lending rules."),
     "eligibility_refused": (403, "The borrower does not meet the lending rules for an item on this handover."),
     "minor_refused": (403, "The rules for people under age do not allow this handover."),
     "item_archived": (409, "An item on this handover was archived."),

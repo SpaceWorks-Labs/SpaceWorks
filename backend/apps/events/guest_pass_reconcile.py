@@ -115,11 +115,9 @@ def _issue_missing(space, *, now, since, limit):
     rows = _without_pass(space, now=now, since=since)
     held = set(GuestPass.objects.filter(makerspace=space, kind=GuestPass.Kind.EVENT).values_list(
         "operation_id", flat=True))
-    done = 0
-    for pk, event_id in rows.values_list("pk", "event_id")[:limit]:
-        if operation_id(event_id, pk) not in held:
-            done += _issue(rows, space, pk)
-    return done
+    # The limit counts registrations still missing a pass: held ones must not use it up.
+    missing = [pk for pk, event_id in rows.values_list("pk", "event_id") if operation_id(event_id, pk) not in held]
+    return sum(_issue(rows, space, pk) for pk in missing[:limit])
 
 
 @transaction.atomic

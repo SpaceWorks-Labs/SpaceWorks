@@ -61,6 +61,8 @@ For a capability the code is `feature_disabled` and the key is `feature`.
 | `module_disabled`, `feature_disabled` | 404 | The area is off for this space; hide the feature |
 | `idempotency_key_reused` | 409 | The shop `Idempotency-Key` belongs to a different order; use a new key |
 | `idempotency_key_required`, `invalid_idempotency_key`, `invalid_operation_id` | 400 | Send a UUID `Idempotency-Key` equal to the body's `operation_id` |
+| `busy` | 503 | Another change holds the record; nothing was saved. Retry after `Retry-After` |
+| `saved_follow_up_delayed` | 500 | The change is saved, only a step after it failed. Do not repeat the request; read the record first |
 | `price_changed` | 4xx | A staff booking price confirmation is stale; preview again |
 | `guardian_consent_required` | 4xx | A minor needs a signed guardian consent before this action |
 

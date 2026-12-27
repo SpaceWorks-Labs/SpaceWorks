@@ -269,6 +269,7 @@ export function isSurfaceOff(error: unknown): error is StructuredApiError {
  *  error never becomes a StructuredApiError). A refusal (400/401/403/404, typed module/feature 404, 409, 410,
  *  423) answers the same way again, so the screen shows its explanation and a way out instead of Retry. */
 export function isRetryable(error: unknown): boolean {
+  if (error instanceof StructuredApiError && error.code === "saved_follow_up_delayed") return false; // saved: a repeat could do it twice
   return !(error instanceof StructuredApiError) || error.status >= 500 || error.status === 429;
 }
 

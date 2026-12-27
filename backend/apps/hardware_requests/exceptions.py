@@ -6,6 +6,7 @@ from rest_framework.views import exception_handler
 from drf_spectacular.utils import extend_schema_serializer
 
 from apps.accounts.tenant_refusal import outsider_refusal
+from apps.hardware_requests.after_commit_refusal import after_commit_refusal
 from apps.hardware_requests.busy_refusal import busy_refusal
 from apps.hardware_requests.exception_codes import add_error_code, bare_lookup_miss
 
@@ -252,6 +253,9 @@ WORKFLOW_ERRORS = tuple(_EXCEPTION_MAP)
 
 
 def workflow_exception_handler(exc, context):
+    saved = after_commit_refusal(exc, context)  # first: after the commit even a refusal must not read as "nothing changed"
+    if saved is not None:
+        return saved
     response = exception_handler(exc, context)
     if getattr(exc, "makerspace_id", None) and getattr(exc, "code", "").endswith("_quota_reached"):
         # Decision 284: the refusing transaction has rolled back by now, so the managers' notice sticks.

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { apiError, isSurfaceOff, messageForStatus, NOT_FOUND_MESSAGE, PLAN_LIMIT_MESSAGE, quotaCode, quotaMessage, requestFailedMessage,
+import { createQueryClient } from "../queryClient";
+import { apiError, isRetryable, isSurfaceOff, messageForStatus, NOT_FOUND_MESSAGE, PLAN_LIMIT_MESSAGE, quotaCode, quotaMessage, requestFailedMessage,
   SPACE_READ_ONLY_MESSAGE, SPACE_SUSPENDED_MESSAGE, StructuredApiError } from "./errors";
 
 describe("quotaMessage", () => {
@@ -99,4 +100,20 @@ describe("status wording", () => {
   it.each([[401, "Inventory client is not authorized"], [404, "Makerspace not found"], [500, "Inventory service is unavailable"], [503, "Inventory service is unavailable"],
     [400, "Unable to load inventory"], [403, "Unable to load inventory"]])("status %i reads %s", (status, text) => expect(messageForStatus(status)).toBe(text));
   it("builds the generic failure line", () => expect(requestFailedMessage(418)).toBe("Request failed (418)"));
+});
+
+describe("a write that is saved although a later step failed", () => {
+  const saved = new StructuredApiError(500, { code: "saved_follow_up_delayed", detail: "Your change is saved." });
+  it("offers no repeat, unlike other server failures", () => {
+    expect(isRetryable(saved)).toBe(false);
+    expect(isRetryable(new StructuredApiError(500, {}))).toBe(true);
+  });
+  it("shows the server's sentence", () => expect(saved.message).toBe("Your change is saved."));
+  it("is sent once by the app's own query client", async () => {
+    const client = createQueryClient();
+    let sent = 0;
+    const write = client.getMutationCache().build(client, { mutationFn: async () => { sent += 1; throw saved; } });
+    await expect(write.execute(undefined)).rejects.toBe(saved);
+    expect(sent).toBe(1);
+  });
 });

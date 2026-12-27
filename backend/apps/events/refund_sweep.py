@@ -12,6 +12,7 @@ from django.db.models import OuterRef, Q, Subquery
 from apps.audit.models import AuditLog
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.payments.models import Payment, RefundCase
+from apps.tenant_migration.space_history import here_since
 
 from .models import Event, EventOrder, EventOrderDue, EventOrderSeat, EventRegistration
 
@@ -42,7 +43,15 @@ def places(space, *, since, rejected):
 
 
 def cancelled_events(space, *, since):
-    return Event.objects.filter(makerspace=space, status=Event.Status.CANCELLED, updated_at__gte=since)
+    """An event keeps no time of its cancellation. In a space that was moved here or restored a later change of the
+    event must not make an old cancellation look new, so there the log has to say that it happened since."""
+    rows = Event.objects.filter(makerspace=space, status=Event.Status.CANCELLED, updated_at__gte=since)
+    here = here_since(space)
+    if here is None:
+        return rows
+    return rows.filter(pk__in=[int(pk) for pk in AuditLog.objects.filter(
+        makerspace=space, action="event.cancelled", target_type=Event._meta.label_lower,
+        created_at__gte=max(since, here)).values_list("target_id", flat=True)])
 
 
 def orders(space, *, since):
@@ -102,7 +111,8 @@ def programme_steps(space, *, since):
                 continue
             yield (subject_type, subject_id), lambda event=event, row=(payment_id, subject_type, subject_id): close_charge(
                 event=event, subject_type=row[1], subject_id=row[2], actor=None, payment_id=row[0],
-                reason_code=RefundCase.ReasonCode.EVENT_CANCELLED, audit_action=CLOSE_ACTIONS[row[1]])
+                reason_code=RefundCase.ReasonCode.EVENT_CANCELLED, audit_action=CLOSE_ACTIONS[row[1]],
+                may_close=Event.objects.filter(pk=event.pk, status=Event.Status.CANCELLED).exists)
 
 
 def _owes(payment):

@@ -31,6 +31,7 @@ def sweep_missing_loan_charges(*, now=None, limit=100, makerspace_id=None):
     from apps.operations.cloud_jobs import bounded
     from apps.payments.models import Payment
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
+    from apps.tenant_migration.space_history import only_from_here
 
     now = now or timezone.now()
     status = HardwareRequest.Status
@@ -40,11 +41,13 @@ def sweep_missing_loan_charges(*, now=None, limit=100, makerspace_id=None):
     )
     cutoff = now - timedelta(days=7)
     stages = (
-        ("issue", rows.filter(status__in=[status.ISSUED, status.PARTIALLY_RETURNED], issued_at__gte=cutoff),
+        ("issue", only_from_here(rows.filter(
+            status__in=[status.ISSUED, status.PARTIALLY_RETURNED], issued_at__gte=cutoff), "issued_at"),
          on_request_issued, (Payment.SubjectType.LOAN_DEPOSIT, Payment.SubjectType.LOAN_RENTAL)),
-        ("return", rows.filter(status__in=CLOSED_STATUSES, closed_at__gte=cutoff), on_request_closed,
+        ("return", only_from_here(rows.filter(status__in=CLOSED_STATUSES, closed_at__gte=cutoff), "closed_at"),
+         on_request_closed,
          (Payment.SubjectType.LOAN_DEPOSIT, Payment.SubjectType.LOAN_RENTAL, Payment.SubjectType.LOAN_LATE_FEE)),
-        ("pickup_close", scoped.filter(status__in=(status.CANCELLED, status.EXPIRED)), None,
+        ("pickup_close", only_from_here(scoped.filter(status__in=(status.CANCELLED, status.EXPIRED)), "closed_at"), None,
          (Payment.SubjectType.LOAN_DEPOSIT,)),
     )
     counts = {"processed": 0, "skipped": 0}

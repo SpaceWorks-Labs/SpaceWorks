@@ -92,3 +92,51 @@ def test_a_deposit_is_kept_when_the_person_is_accepted_again_before_the_step_run
     steps[("event_deposit", place.pk)]()
     deposit.refresh_from_db()
     assert deposit.status == Payment.Status.PENDING
+
+
+def _cancelled_with_deposit(slug):
+    from decimal import Decimal
+
+    from apps.audit.services import record
+    from apps.payments.models import Payment
+
+    event, _row = _pass(slug)
+    place = EventRegistration.objects.get(event=event)
+    deposit = Payment.objects.create(
+        makerspace=event.makerspace, subject_type="event_deposit", subject_id=place.pk, member=place.member,
+        created_by=place.member, amount=Decimal("100.00"), currency="inr")
+    record(None, "event.cancelled", makerspace=event.makerspace, target=event)
+    event.status = "cancelled"
+    event.save(update_fields=["status", "updated_at"])
+    return event, deposit
+
+
+def _steps(event):
+    from apps.events.refund_sweep import programme_steps
+
+    return dict(programme_steps(event.makerspace, since=timezone.now() - timedelta(days=1)))
+
+
+def test_a_cancellation_from_the_old_server_closes_nothing_even_after_a_later_edit():
+    event, deposit = _cancelled_with_deposit("mv-cancel")
+    assert ("event_deposit", deposit.subject_id) in _steps(event)
+    _came_now(event.makerspace)
+    event.title = "Edited here"
+    event.save(update_fields=["title", "updated_at"])
+    assert _steps(event) == {}
+
+
+def test_only_rows_from_here_are_kept_over_many_spaces():
+    from apps.audit.models import AuditLog
+    from apps.audit.services import record
+    from apps.tenant_migration.space_history import only_from_here
+
+    moved, _row = _pass("mv-many-a")
+    stayed, _row = _pass("mv-many-b")
+    for event in (moved, stayed):
+        record(None, "event.updated", makerspace=event.makerspace, target=event, meta={"mark": "before"})
+    _came_now(moved.makerspace)
+    record(None, "event.updated", makerspace=moved.makerspace, target=moved, meta={"mark": "after"})
+    rows = only_from_here(AuditLog.objects.filter(action="event.updated", meta__has_key="mark"), "created_at")
+    assert sorted(rows.values_list("makerspace_id", "meta__mark")) == sorted(
+        [(moved.makerspace_id, "after"), (stayed.makerspace_id, "before")])

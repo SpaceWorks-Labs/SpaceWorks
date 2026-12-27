@@ -65,3 +65,20 @@ def test_an_offer_whose_transfers_were_switched_off_gets_no_new_mail(django_capt
     transfer.refresh_from_db()
     assert transfer.token_digest == digest
     assert EmailLog.objects.filter(makerspace=event.makerspace, event="ticket_transfer_received").count() == 1
+
+
+def test_an_offer_from_before_a_restore_keeps_its_link(monkeypatch, django_capture_on_commit_callbacks):
+    from apps.events import transfer_resend
+    from tests.events.test_event_sweeps_after_a_move import _came_now
+
+    event, owner, registration = _registered(django_capture_on_commit_callbacks)
+    settings_for(event, transfers_allowed=True)
+    with django_capture_on_commit_callbacks(execute=False):
+        offer_transfer(registration, actor=owner, to_email="friend@example.test")
+    seen = []
+    monkeypatch.setattr(transfer_resend, "_closed_unsent", lambda _space, transfer: seen.append(transfer.pk))
+    transfer_resend.resend_unsent_offers(event.makerspace)
+    assert len(seen) == 1
+    _came_now(event.makerspace)
+    transfer_resend.resend_unsent_offers(event.makerspace)
+    assert len(seen) == 1

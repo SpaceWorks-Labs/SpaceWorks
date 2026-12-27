@@ -20,12 +20,15 @@ NOT_SENT = "delivery_not_sent_in_time"
 
 
 def resend_unsent_offers(space, *, limit=50):
+    from apps.tenant_migration.space_history import only_from_here
+
     from .models import EventTicketTransfer
     from .notice_admission import run_admitted
 
-    waiting = EventTicketTransfer.objects.filter(
+    # After a restore the log may not know that an older offer was delivered: its link stays as it is.
+    waiting = only_from_here(EventTicketTransfer.objects.filter(
         makerspace=space, status="pending", expires_at__gt=timezone.now(),
-    ).select_related("registration__event__makerspace").order_by("pk")
+    ), "created_at").select_related("registration__event__makerspace").order_by("pk")
     done = 0
     for transfer in waiting:
         if done >= limit:

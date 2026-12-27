@@ -95,21 +95,35 @@ def _taken_back_by_staff(space, now):
     ).exclude(Q(revoked_by__isnull=True) & Q(revoked_reason__in=(CANCEL_REASON, TRANSFER_REASON))).values("holder_id")
 
 
-def _issue_missing(space, *, now, since, limit):
-    from apps.makerspaces.models import GuestPass, MakerspaceMembership
+def _without_pass(space, *, now, since):
+    """Registrations that may get a pass by themselves."""
+    from apps.makerspaces.models import MakerspaceMembership
 
     from .models import Event, EventRegistration
 
     members = MakerspaceMembership.objects.filter(makerspace=space, status="active").values("user_id")
-    rows = EventRegistration.objects.filter(
+    return EventRegistration.objects.filter(
         event__makerspace=space, event__status=Event.Status.PUBLISHED, event__ends_at__gt=now,
         status=EventRegistration.Status.REGISTERED, member__isnull=False, created_at__gte=since,
     ).exclude(member_id__in=members).exclude(
         member_id__in=_taken_back_by_staff(space, now)).order_by("-pk")
+
+
+def _issue_missing(space, *, now, since, limit):
+    from apps.makerspaces.models import GuestPass
+
+    rows = _without_pass(space, now=now, since=since)
     held = set(GuestPass.objects.filter(makerspace=space, kind=GuestPass.Kind.EVENT).values_list(
         "operation_id", flat=True))
     done = 0
     for pk, event_id in rows.values_list("pk", "event_id")[:limit]:
         if operation_id(event_id, pk) not in held:
-            done += ensure_event_pass(pk) is not None
+            done += _issue(rows, space, pk)
     return done
+
+
+@transaction.atomic
+def _issue(rows, space, registration_id):
+    """Asked again under the space lock: the place may be gone, or staff may have taken the pass back since."""
+    lock_makerspaces((space.pk,), role="write", serialize=True)
+    return rows.filter(pk=registration_id).exists() and ensure_event_pass(registration_id) is not None

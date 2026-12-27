@@ -79,12 +79,14 @@ def _term_end_log(space_id, case_id):
 
 def retry_term_ends(space, *, limit):
     from apps.operations.cloud_jobs import bounded
+    from apps.tenant_migration.space_history import only_from_here
 
     now = timezone.now()
     log = _term_end_log(space.pk, OuterRef("target_id"))
-    queued = AuditLog.objects.filter(
+    # A move keeps the numbers of the old server in an entry, and after a restore the end may be missing from it.
+    queued = only_from_here(AuditLog.objects.filter(
         makerspace=space, target_type="payments.refundcase", action="payment.refund_case_term_end_queued",
-    ).exclude(Exists(log.filter(action="payment.refund_case_term_end_completed"))).exclude(
+    ), "created_at").exclude(Exists(log.filter(action="payment.refund_case_term_end_completed"))).exclude(
         Exists(log.filter(action="payment.refund_case_term_end_deferred", created_at__gt=now - timedelta(minutes=15))),
     ).order_by("pk")
     for row in bounded.page(queued[:limit], f"membership-refund-term-ends:{space.pk}"):

@@ -2,6 +2,7 @@
 
 Pending registration and booking charges can be released regardless of age. The
 existing refund-case watermark still governs new assessments of settled charges.
+In a space that was moved here or restored, both start when it came here.
 Booking refund cases for settled charges commit with the cancellation (BK-0).
 """
 
@@ -13,15 +14,13 @@ from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.makerspaces.models import Makerspace
-from apps.payments.checkout_subject import cancelled_bookings, cancelled_registrations
-from apps.payments import unplaced_checkout
 from apps.payments.models import Payment, RefundCase
-from apps.payments.reconciliation import cancel_pending
 from apps.payments.refund_case_money import cancellation_assessed
 from apps.payments.refund_policy import assess, refundable_balance, round_down
-from apps.payments.refund_cancellation import record_pending_release_failure
+from apps.payments.refund_release import release_cancelled_charges as _release_cancelled_charges
 from apps.payments.refund_step_notice import step_failed
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
+from apps.tenant_migration.space_history import here_since
 from apps.payments.constants import PAID_PAYMENT_STATUSES
 from apps.operations.cloud_jobs import rotation
 
@@ -52,8 +51,8 @@ def sweep_since(now):
 def missed_registration_cases(space, *, since):
     """`(registration, reason_code)` for cancelled and rejected registrations that paid something themselves: their own
     charge, a paid ticket change, or both. `still_owed` then says whether anything was missed."""
-    from apps.events.models import Event, EventOrder, EventRegistration
-    from apps.events.refund_sweep import rejected_at
+    from apps.events.models import EventOrder, EventRegistration
+    from apps.events.refund_sweep import cancelled_events, rejected_at
 
     single = EventRegistration.objects.filter(event__makerspace=space, order_seat__isnull=True).filter(
         Q(pk__in=Payment.objects.filter(
@@ -63,7 +62,7 @@ def missed_registration_cases(space, *, since):
             makerspace=space, kind=EventOrder.Kind.TYPE_CHANGE, status=EventOrder.Status.PAID,
             source_registration__isnull=False).values("source_registration_id")),
     ).select_related("event__makerspace").order_by("pk")
-    standing = single.filter(event__status=Event.Status.CANCELLED, event__updated_at__gte=since).exclude(
+    standing = single.filter(event__in=cancelled_events(space, since=since)).exclude(
         status__in=(EventRegistration.Status.CANCELLED, EventRegistration.Status.REJECTED))
     member_cancelled = single.filter(status=EventRegistration.Status.CANCELLED, cancelled_at__gte=since)
     times = rejected_at(space, since)
@@ -198,33 +197,6 @@ def _open_late_membership_cases(space, *, since, limit, counts):
             step_failed(space, pk=payment_id)
 
 
-def _release_cancelled_charges(space, *, limit, counts, events_live, bookings_live):
-    subjects = Q(pk__in=[])
-    if events_live:
-        unplaced_checkout.sweep(space, counts)
-        subjects |= Q(subject_type=Payment.SubjectType.EVENT_REGISTRATION,
-                      subject_id__in=cancelled_registrations(space.pk).values("pk"))
-    if bookings_live:
-        subjects |= Q(subject_type=Payment.SubjectType.BOOKING,
-                      subject_id__in=cancelled_bookings(space.pk).values("pk"))
-    # In turn: a charge the provider will not release stays pending and must not hide the later ones.
-    rows = Payment.objects.filter(subjects, makerspace=space, status=Payment.Status.PENDING)
-    ids = rotation.take(rows, f"release-cancelled:{space.pk}", limit)
-    pending = list(Payment.objects.filter(pk__in=ids).order_by("pk").values_list("subject_type", "subject_id"))
-    for subject_type, subject_id in pending:
-        params = dict(makerspace=space, subject_type=subject_type, subject_id=subject_id, actor=None)
-        try:
-            payment = cancel_pending(**params, pending_only=True)
-            if payment is not None:
-                counts["released" if payment.status == Payment.Status.CANCELED else "failed"] += 1
-        except Exception:
-            counts["failed"] += 1
-            record_pending_release_failure(**params)
-            logger.exception("payment_release_retry_failed", extra={
-                "subject_type": subject_type, "subject_id": subject_id, "makerspace_id": space.pk,
-            })
-
-
 def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
     from apps.separability.tombstones import app_is_tombstoned
     from apps.payments.services_refund_cases import open_due_case
@@ -234,7 +206,7 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
     sweep_missing_loan_charges(now=now, limit=limit, makerspace_id=makerspace_id)
     events_live = not app_is_tombstoned("events")
     bookings_live = not app_is_tombstoned("bookings")
-    since = sweep_since(now or timezone.now())
+    earliest = sweep_since(now or timezone.now())
     spaces = rbac.scope_for_scheduled_work(Makerspace.objects.all(), field="pk").order_by("pk")
     if makerspace_id is not None:
         spaces = spaces.filter(pk=makerspace_id)
@@ -243,7 +215,10 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
             with fanout_tenant_write(space.pk, operation="rebuild_refund_cases", counts=counts) as allowed:
                 if not allowed:
                     continue
-                _release_cancelled_charges(space, limit=limit, counts=counts, events_live=events_live, bookings_live=bookings_live)
+                here = here_since(space)
+                since = max(earliest, here) if earliest and here else earliest
+                _release_cancelled_charges(space, limit=limit, counts=counts, events_live=events_live,
+                                           bookings_live=bookings_live, here=here)
                 from apps.payments.refund_membership_term import retry_term_ends
                 retry_term_ends(space, limit=limit)
                 from apps.payments.donations.tasks import sweep_paid_donations

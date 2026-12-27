@@ -24,6 +24,7 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     at = datetime(2026, 12, 1, tzinfo=timezone.utc)
     monkeypatch.setattr(sweeper.rbac, "scope_for_scheduled_work", lambda *a, **k: spaces)
     monkeypatch.setattr(sweeper, "sweep_since", lambda _now: at)
+    monkeypatch.setattr(sweeper, "here_since", lambda _space: None)  # never moved, never restored
     monkeypatch.setattr(sweeper, "fanout_tenant_write", lambda *a, **k: nullcontext(True))
     monkeypatch.setattr(sweeper, "_release_cancelled_charges", lambda *a, **k: None)
     monkeypatch.setattr(sweeper, "missed_admission_cases", create_autospec(sweeper.missed_admission_cases, side_effect=lambda *a, **k: []))

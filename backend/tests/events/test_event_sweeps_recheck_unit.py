@@ -54,3 +54,46 @@ def test_the_pass_steps_start_when_the_space_came_here(monkeypatch):
     monkeypatch.setattr(guest_pass_reconcile, "_issue_missing", lambda _space, **values: seen.update(values) or 0)
     guest_pass_reconcile.reconcile_space(Row(), now=NOW)
     assert seen["here"] == seen["since"] == came
+
+
+def test_a_charge_of_a_cancelled_event_is_closed_only_while_the_event_is_cancelled(monkeypatch):
+    from apps.events import refund_sweep
+
+    asked = {}
+    payment = Row(status="pending")
+    rows = Row(select_related=lambda *_a: Row(order_by=lambda *_a: [Row(pk=8)]))
+    monkeypatch.setattr(charge_sweep, "missed_steps", lambda *_a, **_k: ())
+    monkeypatch.setattr(refund_sweep, "cancelled_events", lambda *_a, **_k: rows)
+    monkeypatch.setattr(programme_charges, "cancelled_event_charges", lambda _event: [(5, "event_deposit", 9)])
+    monkeypatch.setattr(refund_sweep.Payment, "objects", Row(filter=lambda **_k: Row(
+        prefetch_related=lambda *_a: Row(in_bulk=lambda: {5: payment}))))
+    monkeypatch.setattr(refund_sweep.Event, "objects", Row(filter=lambda **found: Row(exists=lambda: found)))
+    monkeypatch.setattr(programme_charges, "close_charge", lambda **values: asked.update(values))
+    [(_subject, work)] = refund_sweep.programme_steps(Row(), since=NOW)
+    work()
+    assert asked["may_close"]() == {"pk": 8, "status": "cancelled"}
+
+
+def test_an_old_cancellation_does_not_look_new_in_a_moved_space(monkeypatch):
+    from apps.events import refund_sweep
+
+    came, asked = NOW - timedelta(days=1), {}
+    found = Row(filter=lambda **values: values)
+    monkeypatch.setattr(refund_sweep.Event, "objects", Row(filter=lambda **_k: found))
+    monkeypatch.setattr(refund_sweep.AuditLog, "objects", Row(
+        filter=lambda **values: asked.update(values) or Row(values_list=lambda *_a, **_k: ["4"])))
+    monkeypatch.setattr(refund_sweep, "here_since", lambda _space: None)
+    assert refund_sweep.cancelled_events(Row(), since=NOW - timedelta(days=7)) is found and not asked
+    monkeypatch.setattr(refund_sweep, "here_since", lambda _space: came)
+    assert refund_sweep.cancelled_events(Row(), since=NOW - timedelta(days=7)) == {"pk__in": [4]}
+    assert (asked["action"], asked["created_at__gte"]) == ("event.cancelled", came)
+
+
+@pytest.mark.parametrize("still", [True, False])
+def test_a_missing_pass_is_asked_for_again_under_the_space_lock(monkeypatch, still):
+    calls = []
+    monkeypatch.setattr(guest_pass_reconcile, "lock_makerspaces", lambda *_a, **_k: calls.append("space"))
+    monkeypatch.setattr(guest_pass_reconcile, "ensure_event_pass", lambda pk: calls.append(pk) or object())
+    rows = Row(filter=lambda **_k: Row(exists=lambda: calls.append("asked") or still))
+    assert guest_pass_reconcile._issue.__wrapped__(rows, Row(pk=1), 6) is still
+    assert calls == ["space", "asked"] + [6] * still

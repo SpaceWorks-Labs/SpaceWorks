@@ -140,6 +140,9 @@ def test_closing_a_plan_tells_who_can_still_pay_once(monkeypatch):
     """Decision 2314: the applicant hears the date when the plan closes, not on a later edit of the closed plan."""
     _, _, row = _charged_then_closed()
     MembershipPlan.objects.filter(pk=row.selected_plan_id).update(join_mode="")
+    space = row.makerspace  # changing a plan's join mode is one of the plan rules
+    space.enabled_features = sorted(set(space.enabled_features) | {"membership.plan_rules"})
+    space.save(update_fields=["enabled_features"])
     sent = []
     monkeypatch.setattr("apps.makerspaces.membership_admission_notifications.notify_admission",
                         lambda target, event: sent.append((target.pk, event)))

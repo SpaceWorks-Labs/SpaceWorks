@@ -139,9 +139,9 @@ def test_newly_expired_staging_object_precedes_retry_receipts(monkeypatch):
     assert fresh.deleted_at is not None
 
 
-def _copy(destination, *, completed_at, verified_at, expires_at):
+def _copy(destination, *, completed_at, verified_at, expires_at, archive_id=None):
     return BackupDestinationUpload.objects.create(
-        destination=destination, archive_id_snapshot=uuid.uuid4(), scope_snapshot="deployment",
+        destination=destination, archive_id_snapshot=archive_id or uuid.uuid4(), scope_snapshot="deployment",
         archive_completed_at_snapshot=completed_at, verified_at=verified_at, verified_size_bytes=4,
         expected_size_bytes=4, expected_sha256="a" * 64, integrity_source="archive_row",
         remote_locator=f"cold/{uuid.uuid4()}", state="bytes_verified",
@@ -177,7 +177,9 @@ def test_missing_offsite_copy_is_requeued_and_transport_failure_yields_its_slot(
     now = timezone.now()
     old = now - timedelta(days=40)
     destination = BackupDestination.objects.create(name="reverify-cold", bucket="cold")
-    failed, missing, good = [_copy(destination, completed_at=old, verified_at=old, expires_at=now) for _ in range(3)]
+    # Only a copy whose primary archive still exists can be pushed again; without one it stays "suspect".
+    failed, missing, good = [_copy(destination, completed_at=old, verified_at=old, expires_at=now, archive_id=source)
+                             for source in (None, _archive().pk, None)]
     monkeypatch.setattr(offsite_client, "destination_client", Mock())
     monkeypatch.setattr(offsite_client, "read_back", Mock(side_effect=[
         offsite_client.OffsiteDestinationError("read_back_failed"),

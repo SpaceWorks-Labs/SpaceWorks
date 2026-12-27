@@ -123,8 +123,9 @@ def test_native_client_edit_preserves_a_concurrent_secret_and_redacts_smtp_passw
     credential.refresh_from_db()
     assert (credential.label, credential.get_secret()) == ("Updated", "concurrent-rotation")
     event = AuditLog.objects.get(action="api_client.updated", target_id=str(credential.pk))
+    unmoved = {"makerspace_id": space.pk, "is_active": True}
     assert event.meta == {
-        "surface": "control", "before": {"label": "Original"}, "after": {"label": "Updated"},
-        "settings_before": {"smtp_password_set": False},
-        "settings_after": {"smtp_password_set": True},
+        "surface": "control", "before": unmoved, "after": unmoved,
+        "fields": ["label"], "settings_fields": ["smtp_password"],
     }
+    assert "new-smtp-password" not in str(event.meta)

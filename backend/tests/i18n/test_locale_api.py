@@ -33,7 +33,7 @@ def test_me_get_and_patch_round_trip_with_one_audit_row():
     body = client.get(ME).json()
     assert body["preferred_locale"] is None
     assert body["effective_locale"] == "en"
-    assert body["supported_locales"] == [{"code": "en", "label": "English"}]
+    assert body["supported_locales"] == [{"code": "en", "label": "English"}, {"code": "de", "label": "Deutsch"}]
 
     response = client.patch(ME, {"preferred_locale": "en"}, format="json")
     assert response.status_code == 200 and response.json()["preferred_locale"] == "en"
@@ -82,7 +82,7 @@ def test_bootstrap_exposes_default_and_list():
     response = APIClient().get(reverse("tenant-bootstrap"), {"slug": space.slug})
     assert response.status_code == 200, response.content
     assert response.json()["default_locale"] == "en"
-    assert response.json()["supported_locales"] == [{"code": "en", "label": "English"}]
+    assert response.json()["supported_locales"] == [{"code": "en", "label": "English"}, {"code": "de", "label": "Deutsch"}]
 
 
 def test_makerspace_serializer_accepts_only_supported():

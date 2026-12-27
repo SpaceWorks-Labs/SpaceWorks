@@ -253,7 +253,7 @@ def test_kiosk_feature_answers_before_makerspace_authority(method, outsider):
         assert allowed.json()["id"] == stations.get().pk
     else:
         assert allowed.status_code == 200, allowed.content
-        assert allowed.json() == []
+        assert allowed.json() == {"count": 0, "next": None, "previous": None, "results": []}
 
 
 @pytest.mark.parametrize("method, route", [

@@ -50,7 +50,7 @@ PREDICATES = (
               ('event_reimbursements',), ()),
     Predicate('apps.events.venue_state', 'bookings_apply', 'relation', ('bookings',), ()),
     Predicate('apps.events.linked_booking_notices', '_on', 'space', ('events', 'bookings'), ()),
-    Predicate('apps.maintenance.repairs.room_outage_notices', '_on', 'space', ('bookings',), ()),
+    Predicate('apps.maintenance.repairs.room_outage_notices', '_on', 'space', ('bookings',), ('bookings.room_maintenance',)),
     Predicate('apps.machines.downtime', '_on', 'relation', ('machines',), ('machines.maintenance',)),
     Predicate('apps.machines.lockout', 'lockout_active', 'space', ('machines',), ('machines.maintenance',)),
     Predicate('apps.makerspaces.closed_notice', 'public_notice', 'notice', (),

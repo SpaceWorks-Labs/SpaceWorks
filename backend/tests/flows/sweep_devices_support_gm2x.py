@@ -32,7 +32,8 @@ def adapter_side(slug):
     w.binding = AdapterBinding.objects.get(pk=case["binding_id"])
     w.member = plain_member(f"{slug}-owner", w.space)
     w.now = timezone.now()
-    AdapterBinding.objects.filter(pk=w.binding.pk).update(capabilities=sorted({*w.binding.capabilities, "artifact.upload"}))
+    AdapterBinding.objects.filter(pk=w.binding.pk).update(capabilities=sorted({*w.binding.capabilities, "artifact.upload",
+                                                                        "session.stop", "checkout.kiosk"}))
     w.space.enabled_features = sorted(set(w.space.enabled_features) | {"inventory.self_checkout"})
     w.space.save(update_fields=["enabled_features"])
     queue = ServiceQueue.objects.create(makerspace=w.space, machine_type=w.machine.machine_type, name="gm2x queue")

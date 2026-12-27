@@ -9456,8 +9456,8 @@
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/metabase/login/rotate": [
-   409,
-   "analytics_login_missing",
+   403,
+   "pii_access_required",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/minors": [
@@ -41125,8 +41125,8 @@
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/metabase/login/rotate": [
-   409,
-   "analytics_login_missing",
+   403,
+   "pii_access_required",
    null
   ],
   "POST /api/v1/admin/makerspaces/<int:makerspace_id>/minors": [

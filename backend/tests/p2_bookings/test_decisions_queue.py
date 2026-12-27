@@ -29,7 +29,7 @@ def test_queue_lists_pending_across_every_manageable_space_only():
     assert [row["id"] for row in granted["results"]] == [w.booking.pk]
     confirmed = client_for(w.manager).get(url, {"status": "confirmed"}).json()
     assert confirmed["count"] == 0
-    assert client_for(w.member).get(url).status_code == 403
+    assert client_for(w.member).get(url).status_code == 404  # no staff standing here (decisions 593(1), 733)
 
 
 def test_reject_requires_reason_and_shows_it_to_the_requester():

@@ -233,11 +233,12 @@ def test_container_scoped_stocktake_rejects_legacy_child_box_line_at_apply_time(
         condition=StocktakeLine.Condition.AVAILABLE,
     )
 
-    with pytest.raises(ValidationError, match="container"):
-        services.apply_stocktake_adjustments(actor, stocktake)
+    applied = services.apply_stocktake_adjustments(actor, stocktake)
 
+    # The line is refused on its own and recorded as skipped; nothing is adjusted for it.
+    assert [(row["code"], "container" in row["reason"]) for row in applied.skipped_lines] == [("line_invalid", True)]
     stocktake.refresh_from_db()
-    assert stocktake.status == StocktakeSession.Status.APPROVED
+    assert stocktake.status == StocktakeSession.Status.APPLIED
     assert StocktakeLedgerEntry.objects.count() == 0
 
 

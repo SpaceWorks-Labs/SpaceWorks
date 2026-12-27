@@ -38,6 +38,8 @@ def scenario(native, kind, monkeypatch, settings, *, size=10, data=b"%PDF-1.7\nx
     # Finalization is separately pinned by CX7's immutable-version promotion tests;
     # keep actual MIME/magic/size validation in this HTTP attachment test.
     monkeypatch.setattr(storage, "finalize_upload", lambda *args: size)
+    # A refused upload has its staged object removed; the removal itself is pinned elsewhere.
+    monkeypatch.setattr(storage, "delete_object", lambda staged: calls.append(("delete", staged)))
     if kind == "machine":
         url = reverse("admin-machine-documents", args=[w.machine.pk])
         body = {"object_key": key, "doc_type": "manual", "original_filename": "دليل.pdf"}

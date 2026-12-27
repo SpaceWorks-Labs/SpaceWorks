@@ -83,14 +83,19 @@ def test_generic_ack_cancels_module_disabled_label_and_conceals_archived_batch(a
     command = case["label"].command
     audit = AuditLog.objects.filter(makerspace=case["space"], action="devices.label_command_failed",
                                     meta__command_id=str(command_id))
-    if archived:
+    if archived and acknowledged:
+        # A completed acknowledgement replays for an archived batch: the stored answer and no effect.
+        assert (response.status_code, response.data.get("code"), response.content) == (200, None, first.content)
+        assert (command.status, case["label"].result, audit.count()) == ("acknowledged", "pending", 0)
+    elif archived:
         unknown = signed_call(case, "devices:device-command-ack", pk=uuid4(), body=body)
         assert (unknown.status_code, unknown.data.get("code")) == (404, "not_found")
         assert (response.status_code, response.data.get("code"), response.content) == (404, "not_found", unknown.content)
         assert (command.status, case["label"].result, audit.count()) == (
             "acknowledged" if acknowledged else "leased", "pending", 0)
     elif acknowledged:
-        assert (response.status_code, response.data.get("code")) == (409, "printer_conflict")
+        # An exact replay is answered as before and writes nothing, like a printer job's.
+        assert (response.status_code, response.data.get("code"), response.content) == (200, None, first.content)
         assert (command.status, case["label"].result, audits.count()) == ("acknowledged", "pending", audit_count)
         space.enabled_modules, space.enabled_features = enabled_modules, enabled_features
         space.save(update_fields=["enabled_modules", "enabled_features"])
@@ -163,7 +168,8 @@ def test_disabled_ack_replay_does_not_cancel_a_completed_label():
     audits = AuditLog.objects.filter(makerspace=case["space"])
     audit_count = audits.count()
     replay = signed_call(case, "devices:device-command-ack", pk=command_id, body=ack)
-    assert (replay.status_code, replay.data.get("code"), audits.count()) == (409, "printer_conflict", audit_count)
+    assert (replay.status_code, replay.data.get("code"), replay.content) == (200, None, first.content)
+    assert audits.count() == audit_count
     case["label"].refresh_from_db()
     assert (case["label"].result, case["label"].command.status) == ("succeeded", "acknowledged")
     assert LabelPrintResult.objects.filter(label_command=case["label"], outcome="succeeded").count() == 1

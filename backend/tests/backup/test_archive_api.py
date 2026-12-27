@@ -13,6 +13,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.accounts.models import User
+from apps.accounts.models_reauthentication import ReauthenticationSession
 from apps.audit.models import AuditLog
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
@@ -72,8 +73,8 @@ def test_deployment_archive_is_superadmin_only(monkeypatch):
     url = reverse("admin-deployment-backups")
 
     assert authenticated(ordinary).post(url, {}, format="json").status_code == 403
-    stale = APIClient()
-    stale.force_authenticate(admin)
+    stale = authenticated(admin)  # a real session whose proof has run out
+    ReauthenticationSession.objects.filter(user=admin).update(auth_time=timezone.now() - timedelta(minutes=11))
     refused = stale.post(url, {}, format="json")
     assert refused.status_code == 403
     assert refused.data["code"] == "recent_reauth_required"

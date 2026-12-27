@@ -8,7 +8,7 @@ from rest_framework.exceptions import ValidationError
 from apps.machines.models import Machine, MachineConsumablePool, MachineType
 from apps.procurement.models import ToBuyItem
 from apps.procurement.services import move_to_printing
-from tests.return_helpers import make_space, make_user
+from tests.return_helpers import make_member, make_space
 
 
 pytestmark = pytest.mark.django_db
@@ -22,7 +22,7 @@ def _received_item(makerspace, name):
 
 def test_procurement_move_always_uses_kernel_and_records_kernel_destinations():
     makerspace = make_space("b7a-procurement-kernel")
-    actor = make_user("b7a-procurement-kernel-actor")
+    actor = make_member("b7a-procurement-kernel-actor", makerspace)
     printer = move_to_printing(
         actor, _received_item(makerspace, "Printer"), target="printer",
         data={"name": "Kernel MK4", "model": "MK4", "status": "active"},
@@ -45,7 +45,7 @@ def test_procurement_move_always_uses_kernel_and_records_kernel_destinations():
 
     other_space = make_space("b7b-procurement-kernel")
     other_printer = move_to_printing(
-        make_user("b7b-procurement-kernel-actor"), _received_item(other_space, "Other Printer"),
+        make_member("b7b-procurement-kernel-actor", other_space), _received_item(other_space, "Other Printer"),
         target="printer", data={"name": "Other MK4", "model": "MK4"},
     )
     assert isinstance(other_printer, Machine)
@@ -53,7 +53,7 @@ def test_procurement_move_always_uses_kernel_and_records_kernel_destinations():
 
 def test_kernel_procurement_move_validates_pool_material_and_weights():
     makerspace = make_space("b7a-procurement-kernel-validation")
-    actor = make_user("b7a-procurement-kernel-validation-actor")
+    actor = make_member("b7a-procurement-kernel-validation-actor", makerspace)
 
     with pytest.raises(ValidationError) as blank_material:
         move_to_printing(
@@ -74,7 +74,7 @@ def test_kernel_procurement_move_validates_pool_material_and_weights():
 
 def test_typed_procurement_cannot_create_another_machine_type():
     makerspace = make_space("b7a-procurement-type-safety")
-    actor = make_user("b7a-procurement-type-safety-actor")
+    actor = make_member("b7a-procurement-type-safety-actor", makerspace)
     laser_type = MachineType.objects.create(
         makerspace=makerspace, slug="procured-laser", name="Procured laser"
     )

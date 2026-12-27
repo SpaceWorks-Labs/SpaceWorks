@@ -53,7 +53,7 @@ def test_sf15_public_pending_booking_reuses_original(keyed):
     assert Booking.objects.filter(space=room, status="pending").count() == 1
     assert _audit(space, "booking.created").count() == 1
     if keyed:
-        changed = client.post(endpoint, {**body, "note": "Different booking"}, format="json", **headers)
+        changed = client.post(endpoint, {**body, "custom_answers": {"topic": "Different booking"}}, format="json", **headers)
         assert response_pair(changed) == (409, "idempotency_key_reused")
 
 
@@ -232,8 +232,8 @@ def test_sf21_sibling_space_renders_organization_anchor_artwork(monkeypatch):
                                              object_key="anchor-art", content_type="image/png", ready=True)
     document = design.document
     document["front"]["background"] = {"kind": "image", "asset_id": str(artwork.asset_id)}
-    design.published_document = document
-    design.save(update_fields=["published_document"])
+    design.published_document, design.published_revision = document, design.revision
+    design.save(update_fields=["published_document", "published_revision"])
     card = issue(sibling, member(sibling)[1])
     monkeypatch.setattr(cards, "read_optional", lambda key: b"anchor artwork" if key == artwork.object_key else None)
     renderer = Mock(return_value=b"rendered")
@@ -250,6 +250,7 @@ def test_sf22_card_batch_skips_revoked_after_queueing(monkeypatch):
     from tests.card_designs.flow_cd_world import rich_world
 
     w = rich_world("sf22-job")
+    CardJob.objects.filter(makerspace=w.space).update(state=CardJob.State.SUCCEEDED)  # one bulk job at a time
     job = CardJob.objects.create(makerspace=w.space, requested_by=w.sm, kind="zip", scope="member_cards",
                                  targets=[w.mc.pk], total=1, idempotency_key="sf22")
     w.mc.revoked_at = timezone.now()
@@ -775,7 +776,7 @@ def test_sf58_global_machine_type_has_separate_defaults_per_space():
     assert w.client.get(url).data["config"]["max_session_minutes"] == 17
     w.binding.refresh_from_db()
     assert config_of(w.binding)["max_session_minutes"] == 17
-    other = adapter_case("sf58-other", caps=("control",))["space"]
+    other = adapter_case("sf58-other", caps=("status", "control"))["space"]
     _, other_client = staff_client(other, "sf58-other-manager")
     untouched = other_client.get(reverse("devices:admin-adapter-type-profile", args=[other.pk, kind.pk]))
     assert response_pair(untouched) == (200, None)
@@ -994,6 +995,8 @@ def test_sf51_power_off_failure_cannot_undo_max_session_stop(monkeypatch):
     from tests.devices.route_world_cx11b_g3 import world
 
     w = world(False)
+    w.space.enabled_features = sorted(set(w.space.enabled_features) | {"machines.sessions"})
+    w.space.save(update_fields=["enabled_features"])
     w.binding.config = {"max_session_minutes": 1}
     w.binding.save(update_fields=["config"])
     AdapterStatus.objects.create(binding=w.binding, makerspace=w.space, state="running",

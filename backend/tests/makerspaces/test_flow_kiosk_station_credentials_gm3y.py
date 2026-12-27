@@ -88,12 +88,14 @@ def test_a_foreign_station_is_refused_and_an_unknown_token_is_not_found_on_both_
     space, staff, payload, client, token = _signed_in("gm3y-lease-c")
     _space2, _staff2, other_payload, other_client, _other_token = _signed_in("gm3y-lease-d")
     ghost = {"public_token": str(uuid4())}
-    for url_for in (lease_url, lambda p: _session_url(p["public_token"])):
+    # A signed-in delete of the lease names an unknown address as missing (decisions 593, 625, 733, 1204, 1236).
+    # Ending the session takes the station cookie alone, so it gives its one refusal for every address.
+    for url_for, nowhere in ((lease_url, (404, "Not found.")),
+                             (lambda p: _session_url(p["public_token"]), (403, STATION))):
         foreign = client.delete(url_for(other_payload), **HEADERS, **{LEASE: token})
         unknown = client.delete(url_for(ghost), **HEADERS, **{LEASE: token})
         assert (foreign.status_code, _detail(foreign)) == (403, STATION)
-        # An address that names nothing is the plain 404 (decisions 593, 625, 733, 1204, 1236).
-        assert (unknown.status_code, _detail(unknown)) == (404, "Not found.")
+        assert (unknown.status_code, _detail(unknown)) == nowhere
     assert StationOperatorLease.objects.filter(revoked_at__isnull=False).count() == 0
     assert StationSessionRevocation.objects.count() == 0
 

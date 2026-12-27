@@ -52,6 +52,8 @@ def test_the_photo_reminder_task_reminds_one_due_request_once():
 
 @pytest.mark.django_db(transaction=True)
 def test_the_card_sweep_sends_few_mails_at_a_time_and_none_for_an_ended_event(monkeypatch):
+    from django.test import TestCase
+
     from apps.card_designs import designs, resolution
     from apps.events import id_cards, tasks_id_cards
     from apps.events.models import Event, EventIdCard
@@ -64,10 +66,11 @@ def test_the_card_sweep_sends_few_mails_at_a_time_and_none_for_an_ended_event(mo
     _registration(space, event, "second")
     design, _ = resolution.get_or_create(space, "event_card", actor=staff, event=event)
     designs.publish(staff, design)
-    monkeypatch.setattr(tasks_id_cards, "CARDS_PER_PASS", 1)
+    monkeypatch.setattr(tasks_id_cards, "MAILS_PER_PASS", 1)
 
     tasks_id_cards.reconcile_event_id_cards_task()
-    assert EventIdCard.objects.filter(event=event).count() == 1
+    assert EventIdCard.objects.filter(event=event).count() == 2  # staff see every card at once
+    assert _rows(space, "event_card_issued").count() == 1
     tasks_id_cards.reconcile_event_id_cards_task()
     assert _rows(space, "event_card_issued").count() == 2
 
@@ -77,6 +80,10 @@ def test_the_card_sweep_sends_few_mails_at_a_time_and_none_for_an_ended_event(mo
     id_cards.reissue(staff, EventIdCard.objects.get(pk=card.pk))
     assert _rows(space, "event_card_issued").count() == 2
 
+    late, _ = _registration(space, event, "late")
     Event.objects.filter(pk=event.pk).update(starts_at=timezone.now() - timedelta(hours=3),
                                              ends_at=timezone.now() - timedelta(hours=1))
     assert event.pk not in id_cards.reconcile_due()
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        assert id_cards.reconcile_event(event.pk) == (1, 0)  # "issue now" still issues the card
+    assert _rows(space, "event_card_issued").count() == 2  # and mails nobody after the event

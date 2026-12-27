@@ -16,6 +16,7 @@ from rest_framework.exceptions import NotFound, ValidationError
 from apps.audit import services as audit
 
 from apps.events.services_core import lock_event_parent
+from .id_cards_mail import MAILS_PER_REQUEST, send_card_mails
 from .models import Event, EventIdCard, EventRegistration
 
 CONFIRMED = (EventRegistration.Status.REGISTERED, EventRegistration.Status.ATTENDED)
@@ -62,25 +63,20 @@ def _role(event, registration, facts=None):
 
 def _issue_locked(actor, event, registration, facts=None):
     from apps.card_designs.lifecycle import on_issue
-    from apps.card_designs.notifications import card_issued
     card = EventIdCard.objects.create(event=event, makerspace_id=event.makerspace_id, registration=registration,
                                       person_id=registration.member_id, role=_role(event, registration, facts),
                                       printed_name=registration.name or "", valid_until=valid_until(event))
     on_issue("event_card", card)
     audit.record(actor, "event_card.issued", makerspace=event.makerspace, target=card,
                  meta={"card_id": card.pk, "event_id": event.pk, "registration_id": registration.pk})
-    # One mail per person and event: a card issued again (role, transfer back, reissue) is in My cards already.
-    if registration.member_id is None or not EventIdCard.objects.filter(
-            event=event, person_id=registration.member_id).exclude(pk=card.pk).exists():
-        transaction.on_commit(lambda pk=card.pk: card_issued("event_card", pk), robust=True)
-    return card
+    return card  # the mail is sent by `id_cards_mail`, for all ways of issuing
 
 
 @transaction.atomic
-def reconcile_event(event_id, actor=None, issue_limit=None):
+def reconcile_event(event_id, actor=None, mails=MAILS_PER_REQUEST):
     """Issue missing cards and revoke cards of registrations that ended. -> (issued, revoked).
 
-    ``issue_limit`` bounds the new cards (each one sends a mail); the rest are issued by a later run."""
+    All cards are issued at once; at most ``mails`` holders are mailed now, the sweep mails the others."""
     from apps.card_designs.lifecycle import on_revoke
     from apps.card_designs.switches import event_cards_on
     seed = Event.objects.only("makerspace_id", "series_id").filter(pk=event_id).first()
@@ -98,7 +94,6 @@ def reconcile_event(event_id, actor=None, issue_limit=None):
     confirmed = EventRegistration.objects.filter(event=event, status__in=CONFIRMED)
     held = _held_back(event)
     missing = [row for row in confirmed.exclude(pk__in=list(live)) if (row.pk, row.member_id) not in held]
-    missing = missing[:issue_limit]
     issued = 0
     if missing:
         from .id_cards_role_facts import RoleFacts
@@ -114,6 +109,8 @@ def reconcile_event(event_id, actor=None, issue_limit=None):
         on_revoke("event_card", card)
     from .id_cards_roles import redetect  # E-B2: a card keeps its place when its holder's role changes
     redetect(event, actor)
+    if issued and mails:
+        transaction.on_commit(lambda: send_card_mails(event.pk, mails), robust=True)
     return issued, len(ended)
 
 

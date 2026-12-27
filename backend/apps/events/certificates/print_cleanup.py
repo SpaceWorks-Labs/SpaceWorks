@@ -9,6 +9,7 @@ from apps.makerspaces.limits_usage import release_storage_locked
 from apps.tenant_migration.gate_locks import shared_boundary
 from .print_models import BadgePrintJob, BadgePrintResource
 from . import print_storage
+from apps.operations.sweep_isolation import note_failure
 
 
 def cleanup_job(job_id, *, force=False):
@@ -59,7 +60,8 @@ def cleanup_expired(limit=100):
     for pk in bounded.items(ids):
         try:
             cleanup_job(pk)
-        except Exception:
+        except Exception as exc:
+            note_failure("events.cleanup_expired", exc)
             logging.getLogger(__name__).warning("event_badge_cleanup_deferred", extra={"job_id": pk})
     return len(ids)
 

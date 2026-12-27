@@ -24,8 +24,7 @@ BENIGN = {
 }
 # Events jobs that must be admitted to read participant fields, and where no admission call is visible in the code:
 # they work on files, sizes and receipts, or go through a `ports` boundary chosen at run time. A new one is judged here.
-NO_VISIBLE_LOG_LEVELS = {"debug", "info", "warning", "error", "exception", "critical", "log"}
-ADMISSION = {
+NO_VISIBLE_ADMISSION = {
     "apps.events.submissions.storage_reconcile.reconcile_event_storage_task",
     "apps.events.tasks_assets.reconcile_asset_obligations_task",
     "apps.events.tasks_assets.sweep_asset_deadlines_task",

@@ -15,7 +15,7 @@ Status = AdapterCommand.Status
 
 
 def warn(binding, check, now):
-    with keep_going("devices.adapter_safety", binding_id=str(binding.pk), step="off_alert"), transaction.atomic():
+    with keep_going("devices.adapter_off_alert", binding_id=str(binding.pk), step="off_alert"), transaction.atomic():
         check(binding, now)
 
 

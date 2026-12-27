@@ -136,7 +136,7 @@ def sweep(limit=100):
                     continue
                 _escalate(incident)
         except Exception as exc:
-            note_failure("integrations.sweep", exc)
+            note_failure("integrations.escalation_sweep", exc)
             logger.warning("operation_escalation_unavailable", extra={"failure_type": type(exc).__name__})
     return counts
 

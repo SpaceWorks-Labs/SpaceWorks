@@ -81,6 +81,6 @@ def sweep(limit=100):
         try:
             cleanup_receipt(pk)
         except Exception as exc:
-            note_failure("events.sweep", exc)
+            note_failure("events.print_custody_sweep", exc)
             logger.warning("event_print_custody_cleanup_deferred", extra={"receipt_id": pk})
     return len(ids)

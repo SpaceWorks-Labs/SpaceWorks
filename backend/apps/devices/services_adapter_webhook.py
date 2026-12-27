@@ -267,7 +267,7 @@ def sweep(now=None):
                      for space_id in rows.values_list("makerspace_id", flat=True).distinct().order_by()})
     counts, results, pruned, budget = {"skipped": 0}, [], 0, SWEEP_BATCH
     for space_id in spaces:
-        with (keep_going("devices.adapter_webhook", makerspace_id=space_id),
+        with (keep_going("devices.adapter_webhook_space", makerspace_id=space_id),
               fanout_tenant_write(space_id, operation="devices.adapter_webhook", counts=counts) as should_process):
             if not should_process:
                 continue

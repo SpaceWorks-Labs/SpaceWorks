@@ -281,7 +281,7 @@ def sweep_safety(*, now=None):
         if not adapters_enabled(space_id):
             continue
         # One space never keeps the machines of the others running.
-        with keep_going("devices.adapter_safety", makerspace_id=space_id), stops_context(), fanout_tenant_write(
+        with keep_going("devices.adapter_safety_space", makerspace_id=space_id), stops_context(), fanout_tenant_write(
                 space_id, operation="devices.adapter_safety", counts=counts) as should_process:
             if not should_process:
                 continue

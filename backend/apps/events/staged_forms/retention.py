@@ -91,6 +91,6 @@ def sweep(*, limit=100):
         try:
             count += bool(cleanup_one(pk))
         except Exception as exc:
-            note_failure("events.sweep", exc)
+            note_failure("events.stage_file_sweep", exc)
             logger.warning("stage_file_cleanup_retry", extra={"cleanup_id": pk})
     return count

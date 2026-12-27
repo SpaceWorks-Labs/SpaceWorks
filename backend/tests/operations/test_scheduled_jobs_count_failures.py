@@ -136,6 +136,14 @@ def test_a_new_events_job_says_how_it_is_admitted():
     assert unseen == NO_VISIBLE_ADMISSION
 
 
+def test_each_loop_has_its_own_label():
+    """One daily report per label and error type: two loops under one label would lose one of them."""
+    labels = [label for source in (ROOT / "apps").rglob("*.py")
+              for label in re.findall(r'(?:note_failure|keep_going)\("([^"]+)"', source.read_text(encoding="utf-8-sig"))]
+    assert len(labels) > 40
+    assert {label for label in labels if labels.count(label) > 1} == set()
+
+
 def test_one_counted_row_ends_the_run_as_failed():
     note_failure("events.outside_a_run", RuntimeError())  # no run to fail
     with pytest.raises(SweepRunFailed, match="^failed=1 job=events.card first_error=KeyError$"):

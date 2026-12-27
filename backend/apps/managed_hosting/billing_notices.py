@@ -155,11 +155,11 @@ def sweep(now=None):
         existed_for_tomorrow = (row.due_on - created_day).days >= 1
         if days in (7, 1) or 1 < days < 7 and existed_for_week or days == 0 and existed_for_tomorrow:
             lead = 1 if days <= 1 else 7
-            with keep_going("hosting_invoice_notices", invoice_id=row.pk):
+            with keep_going("hosting_invoice_due_soon", invoice_id=row.pk):
                 count += int(notify(row, "due_soon", slot=f"due:{lead}") is not None)
         elif days < 0:
             milestone = max(offset for offset in (1, 8, 15, 22, 29) if offset <= -days)
-            with keep_going("hosting_invoice_notices", invoice_id=row.pk):
+            with keep_going("hosting_invoice_overdue", invoice_id=row.pk):
                 count += int(notify(row, "overdue", slot=f"overdue:{milestone}") is not None)
     return count
 

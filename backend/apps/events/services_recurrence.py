@@ -103,7 +103,7 @@ def _is_real_wall_time(value, zone):
 
 def _duration_error():
     return serializers.ValidationError({
-        "duration_minutes": gettext("This duration is outside the supported date range."),
+        "duration_minutes": [gettext("This duration is outside the supported date range.")],
     }, code="invalid")
 
 

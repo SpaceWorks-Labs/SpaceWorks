@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.evidence.storage import StorageUnavailable
-from apps.hardware_requests.lending_privacy import LENDING_RULES, PRIVATE_REPLAY_CODES, may_see_rules
+from apps.hardware_requests.lending_privacy import shown_code
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.replay_authorization import authenticate
 from apps.hardware_requests.replay_execute import execute
@@ -39,6 +39,15 @@ ERRORS = {code: OpenApiResponse(ErrorSerializer, description=detail) for code, d
     (429, "Replay rate limit exceeded."), (503, "Storage or replay temporarily unavailable."),
 )}
 PARAMETERS = [LEASE_HEADER_PARAM, OpenApiParameter("X-Station-CSRF", str, OpenApiParameter.HEADER, required=True)]
+
+
+def _operator(identity, envelope):
+    return identity.live(envelope["kind"])[2]
+
+
+def _shown_result(result, identity, envelope, station):
+    context = {"viewer": lambda: _operator(identity, envelope), "makerspace_id": station.makerspace_id}
+    return no_store(Response(ReplayResultSerializer(result, context=context).data))
 
 
 class _ReplayView(APIView):
@@ -107,7 +116,8 @@ class KioskReplayPrepareView(_ReplayView):
             identity = authenticate(request, station, public_token)
             serializer = ReplayEnvelopeSerializer(data=request.data)
             serializer.is_valid(raise_exception=True)
-            return no_store(Response(ReplayResultSerializer(prepare(identity, serializer.validated_data)).data))
+            envelope = serializer.validated_data
+            return _shown_result(prepare(identity, envelope), identity, envelope, station)
 
 
 class KioskReplayExecuteView(_ReplayView):
@@ -134,8 +144,8 @@ class KioskReplayExecuteView(_ReplayView):
                 result = execute(identity, envelope)
             except ReplayFailure as exc:
                 # The command keeps the exact rule; the operator hears it only if they may manage members.
-                if exc.code in PRIVATE_REPLAY_CODES and not may_see_rules(
-                        identity.live(envelope["kind"])[2], station.makerspace_id):
-                    raise ReplayFailure(LENDING_RULES) from None
+                shown = shown_code(_operator(identity, envelope), station.makerspace_id, exc.code)
+                if shown != exc.code:
+                    raise ReplayFailure(shown) from None
                 raise
-            return no_store(Response(ReplayResultSerializer(result).data))
+            return _shown_result(result, identity, envelope, station)

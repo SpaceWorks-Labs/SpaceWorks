@@ -1,25 +1,48 @@
-"""Who is told WHY a borrower cannot borrow.
+"""Who is told WHY a borrower cannot borrow. Every answer to a person passes through here.
 
-Membership state, the rules for minors, eligibility and a restriction are personal: only someone who may manage
-members is told which one it is. Everybody else gets one neutral sentence and the same code, on the request list,
-the issue and handout calls, the kiosk and the replay. Audit and stored replay codes keep the exact rule. What the
-handover staff act on themselves (waiver, check-in, deposit, archived item) is not hidden.
+Only someone who may manage members is told an exact rule about the borrower. Everybody else reads the codes named
+in `PUBLIC_CODES` (what the handover staff act on themselves); any other borrower code, including one added later,
+is the same neutral sentence and code: the request panel and kiosk package (`reason_for`), the issue and handout
+calls (`private_refusals`), and replay prepare, result and recovery (`shown_code`). Audit and stored replay codes
+keep the exact rule.
 """
 from contextlib import contextmanager
 
 from django.utils.translation import gettext
-from rest_framework.exceptions import APIException
+from rest_framework.exceptions import APIException, PermissionDenied
 
 from apps.accounts import rbac
+from apps.accounts.account_obligations import AccountDeletionPending
 from apps.groupings.eligibility import EligibilityRefused
+from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.hardware_requests.workflow_errors import RequesterBlocked
 from apps.makerspaces.community_policy import CommunityError
-from apps.presence.guard import MemberPresenceRequired
+from apps.makerspaces.guest_pass_policy import GuestPassError
+from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
 
 LENDING_RULES = "lending_rules"
-PRIVATE_REASONS = frozenset({"membership_required", "membership_paused", "term_lapsed", "minor_rules",
-                             "not_eligible", "borrower_blocked"})
-PRIVATE_REPLAY_CODES = frozenset({"membership_required", "eligibility_refused", "minor_refused", "requester_blocked"})
+# Issue block reasons everybody who hands over may read.
+PUBLIC_REASONS = frozenset({
+    "deposit_due", "guest_pass", "waiver_missing", "not_checked_in", "item_archived", "event_only", "overdue",
+    "borrow_limit", LENDING_RULES,
+})
+# Replay codes: about the command, the operator, the items or the server, or what staff act on themselves.
+PUBLIC_REPLAY_CODES = frozenset({
+    "rate_limited", "invalid_command", "idempotency_conflict", "command_expired", "clock_skew", "lease_expired",
+    "station_revoked", "session_mismatch", "feature_disabled", "module_disabled", "permission_revoked",
+    "predecessor_missing", "predecessor_pending", "predecessor_failed", "evidence_missing", "evidence_invalid",
+    "claim_in_progress", "unsupported_operation_version", "qr_revoked", "qr_mismatch", "request_state_changed",
+    "loan_state_changed", "deposit_unsettled", "guest_pass_required", "guest_pass_no_borrow",
+    "guest_pass_on_site_only", "guest_pass_deposit_required", "presence_expired", "waiver_required",
+    "overdue_block", "event_only_product", "box_scan_required", "box_mismatch", "inventory_unavailable",
+    "storage_unavailable", "server_unavailable", "target_missing", "domain_invalid",
+})
+PUBLIC_CODES = PUBLIC_REASONS | PUBLIC_REPLAY_CODES | {"waiver_acceptance_required", "presence_required"}
+# Refusals that speak about the borrower; their code decides what is shown.
+_BORROWER_REFUSALS = (
+    MemberPresenceRequired, WaiverAcceptanceRequired, PresenceRequired, EligibilityRefused, RequesterBlocked,
+    CommunityError, GuestPassError, AccountDeletionPending, OverdueLoanBlock,
+)
 
 
 def neutral_sentence():
@@ -38,14 +61,30 @@ def may_see_rules(viewer, makerspace_id):
     return viewer is not None and rbac.can(viewer, rbac.Action.MANAGE_MEMBERS, makerspace_id)
 
 
-def reason_for(viewer, makerspace_id, reason):
-    return reason if reason not in PRIVATE_REASONS or may_see_rules(viewer, makerspace_id) else LENDING_RULES
+def shown_code(viewer, makerspace_id, code):
+    """The one decision: `code` itself if it is public or the viewer manages members, otherwise the neutral code."""
+    if not code or code in PUBLIC_CODES or may_see_rules(viewer, makerspace_id):
+        return code
+    return LENDING_RULES
 
 
-def _about_the_borrower(exc):
-    if isinstance(exc, CommunityError):
-        return exc.error_code.startswith(("minor_", "guardian_"))
-    return True
+reason_for = shown_code
+
+
+def _borrower_code(exc):
+    """The code of a refusal that concerns the borrower, or None for any other failure."""
+    if isinstance(exc, PermissionDenied) and getattr(exc.detail, "get", None):
+        code = str(exc.detail.get("code", ""))
+        if code == "member_account_required":
+            return code
+    if not isinstance(exc, _BORROWER_REFUSALS):
+        # An issue gate marked it with the reason it refused for (`require_issue_demands`).
+        return getattr(exc, "block_reason", None) if isinstance(exc, APIException) else None
+    if isinstance(exc, (CommunityError, GuestPassError)):
+        return exc.error_code
+    if isinstance(exc, APIException):
+        return str(exc.default_code)
+    return getattr(exc, "code", "requester_blocked")
 
 
 @contextmanager
@@ -53,7 +92,8 @@ def private_refusals(viewer, makerspace_id):
     """Turn a refusal that says something personal about the borrower into the neutral one."""
     try:
         yield
-    except (MemberPresenceRequired, EligibilityRefused, RequesterBlocked, CommunityError) as exc:
-        if not _about_the_borrower(exc) or may_see_rules(viewer, makerspace_id):
+    except Exception as exc:
+        code = _borrower_code(exc)
+        if code is None or shown_code(viewer, makerspace_id, code) == code:
             raise
         raise LendingRulesNotMet() from exc

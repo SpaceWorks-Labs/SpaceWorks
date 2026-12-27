@@ -8,9 +8,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts import rbac
-from apps.hardware_requests.lending_privacy import (
-    LENDING_RULES, PRIVATE_REPLAY_CODES, may_see_rules, neutral_sentence,
-)
+from apps.hardware_requests.replay_serializers import hide_private_failure
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, subject_context
 from apps.hardware_requests.replay_recovery_subject import subject_summary
@@ -59,8 +57,7 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         request = self.context.get("request")
         viewer = getattr(request, "user", None)
-        if data.get("failure_code") in PRIVATE_REPLAY_CODES and not may_see_rules(viewer, instance.makerspace_id):
-            data.update(failure_code=LENDING_RULES, failure_detail=neutral_sentence())
+        hide_private_failure(data, viewer, instance.makerspace_id)
         return data
 
     def _staff(self, obj, user):

@@ -37,7 +37,9 @@ def _after(payment, w, state):
     payment = Payment.objects.get(pk=payment.pk) if payment else None
     if state == "offered":
         with transaction.atomic():
-            assert open_due_case(payment, reason_code=RefundCase.ReasonCode.STAFF_CANCELLED, actor=w.staff)
+            opened = open_due_case(payment, reason_code=RefundCase.ReasonCode.STAFF_CANCELLED, actor=w.staff)
+        # A member-fault failure already offers the run's difference back, so there may be nothing more to open.
+        assert opened or RefundCase.objects.filter(payment=payment, status__in=RefundCase.ACTIVE_STATUSES).exists()
     elif state == "refunded":
         record_offline_refund(payment, amount=str(payment.amount), reason="Returned", actor=w.staff,
                               receipt={"method": "cash", "reference": "slip", "refunded_at": timezone.now()})

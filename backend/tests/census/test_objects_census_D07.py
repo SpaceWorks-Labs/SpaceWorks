@@ -122,6 +122,14 @@ def object_world(django_db_setup, django_db_blocker):
         transaction.set_rollback(True)
 
 
+def _body(**values):
+    """Replace the generated body with one the HOME objects admit."""
+    def finish(prepared):
+        prepared.body.clear()
+        prepared.body.update(values)
+    return finish
+
+
 def home_state(op, world, local):
     """The state the HOME object must be in before its own request is admitted (rolled back with the test)."""
     from tests.census.adapters.d07_generated_state import State, _no_show
@@ -130,6 +138,21 @@ def home_state(op, world, local):
     if name == "events-programme-admin-shift-signup-no-show":
         return _no_show(local)
     rows = world.rows[world.home.pk]
+    if name == "admin-event-badge-desk" and op.method == "POST":
+        person = rows["makerspaces.MakerspaceMembership"].user
+        entry = create("events.EventRegistration", event=rows["events.Event"], member=person, name="D07 guest",
+                       email=person.email or "d07-guest@example.test", status="registered")
+        return State(finish=_body(checkin_token=str(entry.checkin_token)))
+    if name == "qr-print-batch-items-bulk":
+        return State(finish=_body(product_ids=[rows["inventory.InventoryProduct"].pk]))
+    if name == "request-declare-lost":
+        product = create("inventory.InventoryProduct", makerspace=world.home, name="D07 lent", tracking_mode="quantity",
+                         total_quantity=1, available_quantity=0, issued_quantity=1)
+        loan = rows["hardware_requests.HardwareRequest"]
+        create("hardware_requests.HardwareRequestItem", request=loan, product=product, requested_quantity=1,
+               accepted_quantity=1, issued_quantity=1)
+        type(loan).objects.filter(pk=loan.pk).update(status="issued", issue_evidence=rows["evidence.EvidencePhoto"])
+        return State(finish=_body(reason="other", remark="D07 lost"))
     if name == "admin-bookable-space-reactivate":
         type(rows["bookings.BookableSpace"]).objects.filter(pk=rows["bookings.BookableSpace"].pk).update(is_active=False)
     elif name == "admin-machine-consumption-log":

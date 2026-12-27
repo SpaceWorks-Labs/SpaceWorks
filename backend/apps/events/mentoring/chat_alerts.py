@@ -22,6 +22,7 @@ from django.utils.translation import gettext, ngettext
 from apps.audit.models import AuditLog
 from apps.audit.services import record
 from apps.makerspaces.platform import feature_enabled
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 FEATURE = "events.mentor_chat_alerts"
@@ -81,7 +82,8 @@ def post_help_alert(intent, event, payload, recipient_ids, *, drop_in=False):
                    meta={"destination_id": destination.pk, "channel": destination.channel,
                          "delivered": bool(outcome), "error": error or ""})
             posted += int(bool(outcome))
-        except Exception:
+        except Exception as exc:
+            note_failure("events.post_help_alert", exc)
             logger.warning("mentor_help_room_alert_failed",
                            extra={"intent_id": intent.pk, "destination_id": destination.pk})
     return posted

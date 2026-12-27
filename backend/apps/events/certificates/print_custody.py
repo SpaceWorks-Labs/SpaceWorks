@@ -12,6 +12,7 @@ from apps.makerspaces.limits_usage import release_storage_locked
 from apps.tenant_migration.gate_locks import shared_boundary
 from .print_models import BadgePrintJob, BadgePrintCleanupReceipt
 from . import print_storage
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -79,6 +80,7 @@ def sweep(limit=100):
     for pk in bounded.items(ids):
         try:
             cleanup_receipt(pk)
-        except Exception:
+        except Exception as exc:
+            note_failure("events.sweep", exc)
             logger.warning("event_print_custody_cleanup_deferred", extra={"receipt_id": pk})
     return len(ids)

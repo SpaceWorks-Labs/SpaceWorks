@@ -2,6 +2,7 @@ import logging
 from celery import shared_task
 
 from apps.operations.cloud_jobs import bounded
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,8 @@ def process_batch(batch_id):
             "certificate").order_by("certificate__render_attempts", "pk")[:rows_for(100, heavy=True)]):
         try:
             render_certificate(item.certificate)
-        except Exception:
+        except Exception as exc:
+            note_failure("events.process_batch", exc)
             logger.warning("event_certificate_batch_render_deferred", extra={"certificate_id": item.certificate_id})
     if batch.state != "completed":
         if bounded.active():
@@ -49,7 +51,8 @@ def resume_batches(limit=100):
         if bounded.active():
             try:
                 process_batch(batch.pk)
-            except Exception:
+            except Exception as exc:
+                note_failure("events.resume_batches", exc)
                 logger.warning("event_certificate_batch_resume_failed", extra={"batch_id": batch.pk})
         else:
             dispatch_batch(batch.pk)
@@ -99,5 +102,6 @@ def resume_certificates(limit=100):
             continue
         try:
             render_one.delay(row.pk)
-        except Exception:
+        except Exception as exc:
+            note_failure("events.resume_certificates", exc)
             logger.warning("event_certificate_resume_dispatch_failed", extra={"certificate_id": row.pk})

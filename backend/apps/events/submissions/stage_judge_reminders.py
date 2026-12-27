@@ -9,6 +9,7 @@ from datetime import timedelta
 
 from django.db.models import Q
 from django.utils import timezone
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 OPENED, MIDPOINT, CLOSING = 1, 2, 3
@@ -43,7 +44,8 @@ def remind_judges(now=None, limit=100):
                 for phase in phases_due(fresh, now):
                     notice(ctx.event, "judge_reminder", round.pk, phase)
                     queued += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("events.remind_judges", exc)
             logger.warning("event_judge_reminder_deferred", extra={"round_id": round.pk})
     return queued
 

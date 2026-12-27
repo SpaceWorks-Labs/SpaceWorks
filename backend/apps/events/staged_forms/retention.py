@@ -6,6 +6,7 @@ from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 from .upload_models import StageFileCleanup, StageFormAsset
+from apps.operations.sweep_isolation import note_failure
 
 
 def register_imported_locked(assets):
@@ -89,6 +90,7 @@ def sweep(*, limit=100):
     for pk in bounded.items(list(ids)):
         try:
             count += bool(cleanup_one(pk))
-        except Exception:
+        except Exception as exc:
+            note_failure("events.sweep", exc)
             logger.warning("stage_file_cleanup_retry", extra={"cleanup_id": pk})
     return count

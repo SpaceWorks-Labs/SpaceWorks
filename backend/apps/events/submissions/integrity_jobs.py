@@ -19,6 +19,7 @@ from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.cloud_jobs import bounded
 from apps.separability.registry import runtime_active
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 FEATURE = "events.submission_integrity"
@@ -142,7 +143,8 @@ def sweep_space(space, now=None):
         try:
             if run_check(check, now) is not None:
                 done += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("events.sweep_space", exc)
             logger.exception("submission_integrity_check_crashed", extra={"check_id": check.pk})
     space = Makerspace.objects.get(pk=space.pk)
     if not (feature_enabled(space, FEATURE) and feature_enabled(space, "events.hackathons")):

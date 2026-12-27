@@ -8,6 +8,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.separability.registry import runtime_active
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.operations.cloud_jobs import bounded
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,7 @@ def sweep_admission_deadlines_task():
             processed += 1
         except SourceMigrationGateClosed:  # no alert, and an open one stays open
             logger.info("programme sweep skipped a closed source gate", extra={"event_id": config.event_id})
-        except Exception:  # One frozen/unavailable tenant must not stop the sweep.
+        except Exception as exc:  # One frozen/unavailable tenant must not stop the sweep.
+            note_failure("events.sweep_admission_deadlines_task", exc)
             logger.exception("programme admission sweep failed", extra={"event_id": config.event_id})
     return processed

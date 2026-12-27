@@ -5,6 +5,7 @@ import logging
 from celery import shared_task
 
 from apps.operations.cloud_jobs import bounded
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -21,6 +22,7 @@ def reconcile_event_id_cards_task(limit=50):
             event = Event.objects.get(pk=event_id)
             run_admitted(event, lambda: reconcile_event(event_id))
             done += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("events.reconcile_event_id_cards_task", exc)
             logger.exception("event_id_card_reconcile_failed", extra={"event_id": event_id})
     return done

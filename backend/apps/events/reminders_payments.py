@@ -27,6 +27,7 @@ from apps.operations.cloud_jobs import bounded, rotation
 from .models import EventCheckoutHold, EventOrder
 from .services_write_boundary import event_write
 from apps.payments.constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 REMINDER_AFTER = timedelta(hours=24)
@@ -174,6 +175,7 @@ def sweep_order_checkouts_task(limit=50):
             try:
                 run(order_id)
                 done += 1
-            except Exception:
+            except Exception as exc:
+                note_failure("events.sweep_order_checkouts_task", exc)
                 logger.warning("event_order_sweep_failed", extra={"order_id": order_id, "pass": label})
     return done

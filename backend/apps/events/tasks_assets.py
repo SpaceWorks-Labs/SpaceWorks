@@ -15,6 +15,7 @@ from apps.makerspaces import limits
 from apps.separability.registry import runtime_active
 from apps.tenant_migration.gate_errors import SourceMigrationGateError
 from apps.events.constants import SUBMISSION_ASSET_RETIREMENT_STATES
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -72,7 +73,8 @@ def sweep_asset_deadlines_task():
     for config in bounded.items(HackathonConfig.objects.filter(pk__in=ids)):
         try:
             done += lock_event_submissions(event_id=config.event_id, limit=100)
-        except Exception:
+        except Exception as exc:
+            note_failure("events.sweep_asset_deadlines_task", exc)
             logger.warning("event_asset_deadline_deferred", extra={"event_id": config.event_id})
     from .submissions.stage_notices import remind_due_stages  # #178: stage deadline reminders ride this sweep.
     remind_due_stages()
@@ -110,7 +112,8 @@ def sweep_asset_retention_task():
                 expire_locked(event=event, actor=None, limit=100)
                 rebuild_cleanup_work_locked(event=event, limit=100)
             done += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("events.sweep_asset_retention_task", exc)
             logger.warning("event_asset_retention_deferred", extra={"event_id": usage.event_id})
     return done
 

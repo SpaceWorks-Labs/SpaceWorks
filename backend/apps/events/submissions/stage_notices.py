@@ -9,6 +9,7 @@ import logging
 from datetime import timedelta
 
 from django.utils import timezone
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 REMINDER_WINDOW = timedelta(hours=24)
@@ -103,7 +104,8 @@ def remind_due_stages(now=None, limit=100):
                     continue
                 notice(ctx.event, "stage_deadline_reminder", fresh.pk, reminder_revision(fresh))
                 queued += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("events.remind_due_stages", exc)
             logger.warning("event_stage_reminder_deferred", extra={"event_id": stage.event_id, "stage_id": stage.pk})
     from .stage_judge_reminders import remind_judges  # S15 rides the same sweep.
     return queued + remind_judges(now)

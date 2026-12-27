@@ -489,14 +489,14 @@ def test_e38_card_sweep_moves_past_full_pages_and_errors(monkeypatch, caplog, cl
 
         def run(checkpoint):
             return bounded.invoke(ChunkContext(time.monotonic() + 20, lambda: None, checkpoint, None, 1, 1),
-                                  lambda: reconcile_event_id_cards_task(limit=1))
+                                  lambda: reconcile_event_id_cards_task.run(limit=1))
 
         first_chunk = run({})
         assert first_chunk.checkpoint["cursors"]["event-id-card-events"] == first.pk
         run(first_chunk.checkpoint)
     else:
-        assert reconcile_event_id_cards_task(limit=1) == 0
-        assert reconcile_event_id_cards_task(limit=1) == 1
+        assert reconcile_event_id_cards_task.run(limit=1) == 0
+        assert reconcile_event_id_cards_task.run(limit=1) == 1
     assert calls == [first.pk, target.pk]
     assert target.id_cards.get().registration_id == registration.pk
     assert any(entry.exc_info and entry.event_id == first.pk for entry in caplog.records

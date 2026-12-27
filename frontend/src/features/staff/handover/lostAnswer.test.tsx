@@ -26,10 +26,12 @@ const makerspace = { id: 1, name: "Lab", slug: "lab", public_code: "LAB1", teleg
 const row = (id: number, returned = 0) => ({ id, requester_username: "ada", requester_display: "Ada", status: "issued", requested_for: "Test", return_due_at: null, return_reminder_sent_at: null,
   items: [{ id: 1, product_id: 2, product_name: "Drill", storage_location: "Desk", tracking_mode: "bulk", requires_asset_qr: false, requested_quantity: 2, accepted_quantity: 2, issued_quantity: 2, returned_quantity: returned, damaged_quantity: 0, missing_quantity: 0, needs_fix_quantity: 0 }] }) satisfies HardwareRequest;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>{children}</QueryClientProvider>;
-const posts = (path: string) => request.mock.calls.filter(([url]) => url === path).map(([, init]) => ({ key: init.headers?.["Idempotency-Key"], body: JSON.parse(init.body) }));
+const posts = (path: string) => request.mock.calls.filter(([url, init]) => url === path && init?.method === "POST").map(([, init]) => ({ key: init.headers?.["Idempotency-Key"], body: JSON.parse(init.body) }));
 /** Answers the box scan; every other path answers from `replies`, in order, then `{}`. */
 function serve(replies: Record<string, unknown[]>) {
-  request.mockImplementation(async (path: string) => {
+  request.mockImplementation(async (path: string, init?: RequestInit) => {
+    // Opening the issue panel reads whether it can be handed out; the queued replies are for the writes.
+    if (path.endsWith("/issue") && init?.method !== "POST") return {};
     if (path === "/admin/qr/resolve") return { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } };
     const next = replies[path]?.shift();
     if (next instanceof Error) throw next;

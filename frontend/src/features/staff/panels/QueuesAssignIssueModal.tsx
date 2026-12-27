@@ -2,6 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { RequestFlowDialog } from "./RequestFlowDialog";
 import { useEffect, useState } from "react";
 
+import { IssueReadiness } from "../handover/IssueReadiness";
 import { ErrorText, Field } from "../../../components/ui";
 import QrScanner from "../../../components/ui/QrScanner";
 import { staffRequest } from "../../../lib/api";
@@ -108,6 +109,7 @@ export function AssignIssueModal({ row, open, pending, error, onClose, onSubmit,
   return (
     <RequestFlowDialog open={open} onClose={onClose} title={row ? t`Assign and issue request #${ph({ id: row.id })}` : t`Assign and issue`} formId="assign-issue-form" pending={pending} submitLabel={t`Assign + issue`}>
       <form id="assign-issue-form" className="grid gap-3" onSubmit={(event) => submitForm(event, () => submitAssign())}>
+        {open && row ? <IssueReadiness requestId={row.id} /> : null}
         {row?.assigned_box_label ? <p className="text-xs text-muted">{t`Box: `}<span className="font-medium text-ink">{row.assigned_box_label}</span></p> : null}
         <BoxCodeField value={boxCode} onChange={setBoxCode} makerspaceId={makerspaceId} pending={pending} />
         <div className="grid gap-1 text-sm">

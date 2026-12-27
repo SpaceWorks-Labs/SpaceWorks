@@ -14,6 +14,7 @@ import type { HardwareRequest } from "../panels/Queues";
 import type { Makerspace } from "../panels/shared";
 import { ScanCardBox } from "../panels/memberCards/ScanCardBox";
 import { HandoverBoxScan } from "./HandoverBoxScan";
+import { IssueReadiness } from "./IssueReadiness";
 import { LoanReceipt } from "./LoanReceipt";
 import { HandoverItems, initialResolutions, validResolutions } from "./HandoverItems";
 import { DamageChargeStep, needsDamageCharges } from "../loanCharges/DamageChargeStep";
@@ -129,7 +130,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       // UI-EDIT-A: a request that already moved on can't be retried; close and pick it up from its new queue.
       action: isStaleLendingConflict(mutation.error) ? { label: t`Close`, onClick: onClose }
         : { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: send } } : undefined}
-    work={<><button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
+    work={<>{mode === "issue" && step < 4 ? <IssueReadiness requestId={row.id} /> : null}<button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
     <fieldset className="grid gap-3" disabled={saving || lost}><legend className="sr-only">{stepLabels[step]}</legend>
       {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspace.id} /> : null}
       {mode === "return" && (compact || step === 0) ? <p className="text-sm text-muted">{t`Tool not coming back?`} <button type="button" className="desk-button-ghost" onClick={() => setDeclaring(true)}>{t`Declare it lost`}</button></p> : null}

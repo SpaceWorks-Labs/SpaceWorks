@@ -3,7 +3,6 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.accounts.pii_presentation import mask_data, pii_visible, registry_field_names
-from apps.hardware_requests.issue_block_reasons import ISSUE_BLOCK_REASONS
 from apps.hardware_requests.display import requester_label
 from apps.hardware_requests.due_policy import closed_notice
 from apps.hardware_requests.staff_names import lending_person
@@ -152,15 +151,6 @@ class AdminRequestActorSerializer(serializers.Serializer):
 
 class AdminRequestSerializer(serializers.Serializer):
     has_kit_checklist = serializers.SerializerMethodField()
-    # Staff see in the list, before fetching from the shelf, that an accepted request cannot be issued now.
-    issue_blocked_reason = serializers.SerializerMethodField()
-
-    @extend_schema_field(serializers.ChoiceField(choices=ISSUE_BLOCK_REASONS, allow_blank=True))
-    def get_issue_blocked_reason(self, obj):
-        from .issue_blocks import issue_blocked_reason  # the gates import the workflow, which imports this
-        request = self.context.get("request")
-        return issue_blocked_reason(obj, self.context.get("actor") or getattr(request, "user", None))
-
     def get_has_kit_checklist(self, obj) -> bool:
         return bool(obj.box_issue_checklist or any(item.issue_checklist for item in obj.items.all()))
 

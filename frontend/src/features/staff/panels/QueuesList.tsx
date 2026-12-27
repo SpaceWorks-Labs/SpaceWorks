@@ -6,7 +6,6 @@ import { ActionControl, EmptyState, ListRow, OverflowMenu, RelativeTime, StatusB
 import { requestStatusLabel } from "../../../components/ui/StatusStepper";
 import { formatNumber } from "../../../lib/format";
 import { remaining } from "../handover/HandoverItems";
-import { issueBlockText } from "../handover/issueBlockText";
 import type { HardwareRequest, RequestItem } from "./Queues";
 import { RequestDetail } from "./RequestDetail";
 import { LoanContextPanel } from "../loanContext/LoanContextPanel";
@@ -92,7 +91,6 @@ export function RequestList({ makerspace, rows, canViewAudit = false, actions, p
       <ListRow title={row.requester_display || row.requester_username} identity={identity} onClick={() => open(row)}
         meta={<><span>#{row.id} · {plural(ph({ itemsCount: row.items.length }), { one: "# item", other: "# items" })} · {row.items.slice(0, 2).map(item => `${item.product_name} ${itemQuantityText(item, row.status)}`).join(", ")}{row.items.length > 2 ? t` · +${ph({ itemsCount: row.items.length - 2 })} more` : ""}</span>
           {row.requested_for ? <span className="mt-1 block break-words">{row.requested_for}</span> : null}
-          {row.issue_blocked_reason ? <span className="mt-1 block break-words text-danger">{issueBlockText(row.issue_blocked_reason)}</span> : null}
           {shelf.length ? <span className="mt-1 block break-words">{t`Shelf: ${ph({ shelf: shelf.join(", ") })}`}</span> : null}
           {row.rejection_reason ? <span className="mt-1 block break-words">{t`Rejected: ${ph({ rejectionReason: row.rejection_reason })}`}</span> : null}
           {row.status === "accepted" && row.pickup_until ? <span className="mt-1 block"><Trans>Collect by <RelativeTime inline date={row.pickup_until} /></Trans></span> : null}

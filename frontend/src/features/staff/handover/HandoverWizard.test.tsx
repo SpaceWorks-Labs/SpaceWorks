@@ -23,7 +23,9 @@ function mount(mode: "issue" | "return", requestRow: HardwareRequest = row) {
 // A blocked step with a reason stays focusable (aria-disabled) and ignores clicks (P5-F2).
 const blocked = (element: HTMLElement) => expect(element).toHaveAttribute("aria-disabled", "true");
 const open = (element: HTMLElement) => { expect(element).toBeEnabled(); expect(element).not.toHaveAttribute("aria-disabled"); };
-const paths = () => request.mock.calls.map(call => call[0]);
+// The writes only: opening the issue panel also reads whether the request can be handed out.
+const writes = () => request.mock.calls.filter(call => call[1]?.method === "POST");
+const paths = () => writes().map(call => call[0]);
 async function advanceToPhoto() {
   blocked(screen.getByRole("button", { name: "Next" }));
   fireEvent.change(screen.getByLabelText("Box QR payload"), { target: { value: "BOX:BX01" } });
@@ -39,8 +41,8 @@ it("cannot issue without verified box scan and photo; receipt follows both workf
   expect(paths()).not.toContain("/admin/requests/7/issue");
   fireEvent.click(screen.getByText("Upload photo")); await expectNoA11yViolations(container);
   fireEvent.click(screen.getByText("Confirm issue")); await screen.findByText("Issued to Ada");
-  expect(request.mock.calls.map(call => call[0])).toEqual(["/admin/qr/resolve", "/admin/requests/7/assign-box", "/admin/requests/7/issue"]);
-  expect(JSON.parse(request.mock.calls[2][1].body)).toMatchObject({ evidence_id: 4 });
+  expect(paths()).toEqual(["/admin/qr/resolve", "/admin/requests/7/assign-box", "/admin/requests/7/issue"]);
+  expect(JSON.parse(writes()[2][1].body)).toMatchObject({ evidence_id: 4 });
 });
 it("puts the due date and the tools on the issue receipt, not a photo number (persona-fx-borrowers F2)", async () => {
   request.mockImplementation((path: string) => Promise.resolve(path === "/admin/qr/resolve" ? { qr: { makerspace: 1 }, target: { type: "box", code: "BX01" } }
@@ -90,7 +92,7 @@ it("refuses a container resolved in another tenant without advancing", async () 
   fireEvent.click(screen.getByText("Check box QR"));
   await screen.findByText("Scan a container from this makerspace.");
   blocked(screen.getByText("Next"));
-  expect(request).toHaveBeenCalledTimes(1);
+  expect(writes()).toHaveLength(1);
 });
 
 it("shows continuous scan progress and refusal feedback while the camera stays open", async () => {

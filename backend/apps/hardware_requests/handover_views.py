@@ -1,11 +1,14 @@
 from django.http import Http404
 from django.utils.translation import gettext, gettext_noop
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
+from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, deny_local
+from apps.hardware_requests.issue_block_reasons import ISSUE_BLOCK_REASONS
+from apps.hardware_requests.issue_blocks import issue_blocked_reason
 from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests import workflow
 from apps.hardware_requests.direct_loan_return_details import return_already_recorded
@@ -58,6 +61,18 @@ class AssignBoxView(APIView):
 
 class IssueRequestView(APIView):
     permission_classes = [IsActiveStaff]
+
+    @extend_schema(
+        tags=["Admin requests"],
+        summary="Whether this accepted request can be issued now, and if not why",
+        responses={200: inline_serializer("IssueReadiness", {
+            "issue_blocked_reason": serializers.ChoiceField(choices=ISSUE_BLOCK_REASONS, allow_blank=True)}),
+            **ACTION_ERROR_RESPONSES},
+    )
+    def get(self, request, pk, *args, **kwargs):
+        """Asked when staff open the issue panel, never per list row; the issue call checks everything again."""
+        hardware_request = _scoped_action_request(request, pk, rbac.Action.ISSUE_REQUEST)
+        return Response({"issue_blocked_reason": issue_blocked_reason(hardware_request, request.user)})
 
     @extend_schema(
         tags=["Admin requests"],

@@ -57,3 +57,17 @@ def test_an_ended_membership_and_an_archived_item_stop_the_issue_too():
     InventoryProduct.objects.filter(makerspace=space).update(is_archived=False)
     MakerspaceMembership.objects.filter(makerspace=space, user=borrower).update(status="revoked")
     assert issue_blocked_reason(request) == "lending_rules"  # no viewer: the personal reason stays unnamed
+
+
+def test_the_issue_panel_reads_the_reason_for_one_request_and_the_list_does_not_carry_it():
+    from django.urls import reverse
+
+    from tests.return_helpers import authenticated_client
+
+    space, borrower, request = _accepted("readiness")
+    MakerspaceMembership.objects.filter(makerspace=space, user=borrower).update(status="revoked")
+    client = authenticated_client(make_member("readiness-manager", space))
+    one = client.get(reverse("hardware_requests:request-issue", kwargs={"pk": request.pk}))
+    assert one.status_code == 200 and one.data["issue_blocked_reason"] == "membership_required"
+    listed = client.get(reverse("hardware_requests:accepted-requests", kwargs={"makerspace_id": space.pk}))
+    assert "issue_blocked_reason" not in listed.data["results"][0]

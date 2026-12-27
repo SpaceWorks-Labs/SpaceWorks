@@ -31,3 +31,40 @@ def test_counts_only_what_this_space_has_still_open():
     registration(user("open-cancelled"), here, status="cancelled")
 
     assert open_work(here.pk) == {**NOTHING, "bookings": 1, "event_places": 1}
+
+
+@pytest.mark.parametrize("limited,broken", [(True, False), (False, True)])
+def test_no_number_for_a_limited_reader_or_a_failed_count(monkeypatch, limited, broken):
+    from contextlib import nullcontext
+    from types import SimpleNamespace
+
+    from apps.makerspaces import open_work as module
+
+    def counts(_space):
+        if broken:
+            raise RuntimeError("the database is away")
+        return dict(NOTHING)
+    monkeypatch.setattr(module, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(module, "_limited", lambda reader, makerspace_id: limited)
+    monkeypatch.setattr(module, "_counts", counts)
+    assert module.open_work(1, object()) is None
+    assert open_work_note(None) == "Something may still be open."
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_a_stored_file_goes_to_the_sweep_only_when_it_is_refused(monkeypatch, refused):
+    from apps.makerspaces import purge_object_receipts as receipts
+
+    claimed = []
+    monkeypatch.setattr(receipts, "claim_apart", lambda key, *, public=False: claimed.append((key, public)))
+
+    def attach():
+        with receipts.swept_if_refused("machine/1/a.png", public=True):
+            if refused:
+                raise ValueError("refused")
+    if refused:
+        with pytest.raises(ValueError):
+            attach()
+    else:
+        attach()
+    assert claimed == ([("machine/1/a.png", True)] if refused else [])

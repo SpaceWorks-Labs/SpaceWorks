@@ -30,7 +30,7 @@ export type ModulesResponse = {
   feature_requirements?: Record<string, { modules: string[]; features: string[] }>;
   /** Who would see every member if a limit on staff were switched off (decision 2200). */
   limited_staff?: LimitedStaff;
-  open_work?: OpenWork;
+  open_work?: OpenWork | null;
   deployment: { apps: { app_label: string; label?: string; shipped: boolean; note: string }[]; env_line: string; requires_restart: boolean } | null;
 };
 

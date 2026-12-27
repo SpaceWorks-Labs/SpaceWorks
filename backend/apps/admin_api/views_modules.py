@@ -157,7 +157,7 @@ class ModuleGroupListView(APIView):
                 "feature_locks": feature_locks(),
                 "feature_requirements": feature_requirements(),
                 "limited_staff": limited_staff_names(makerspace, request.user),
-                "open_work": open_work(makerspace.pk),
+                "open_work": open_work(makerspace.pk, request.user),
                 # TOMBSTONED_APPS is a deployment decision: the superadmin's alone.
                 "deployment": deployment_app_status() if is_platform_superadmin(request.user) else None,
                 # The real /control/ URL (reverse on the admin site), never composed by the client.

@@ -12,6 +12,11 @@ describe("decision 2405: what is still open is named before a switch-off", () =>
     expect(openWorkLines(undefined, ["bookings"])).toEqual([]);
   });
 
+  it("gives no number when the server gives none", () => {
+    expect(openWorkLines(null, ["bookings"])).toEqual(["Something may still be open."]);
+    expect(openWorkLines(null, ["reports"])).toEqual([]);
+  });
+
   it("asks even when the switch had no question of its own, and keeps the steps", () => {
     const plan: Plan = { steps: [{ kind: "module", key: "shop", action: "uninstall" }], confirm: null, summary: "Shop switched off.", touched: ["shop"] };
     const warned = warnOpenWork(plan, open);

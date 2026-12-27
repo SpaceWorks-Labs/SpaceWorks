@@ -1,13 +1,20 @@
 """What members still have open in a space, so staff see it BEFORE they switch its area off (decision 2405).
 
 Counts only, and read-only: switching off stays allowed. A kind whose app this deployment does not run counts 0.
+None means "no numbers": the reader is limited to some units, or counting failed. The screen then only says that
+something may still be open.
 """
+import logging
+
+from django.db import transaction
 from django.utils import timezone
-from django.utils.translation import ngettext
+from django.utils.translation import gettext, ngettext
 from rest_framework import serializers
 
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 from apps.separability.registry import runtime_active
+
+logger = logging.getLogger(__name__)
 
 
 class OpenWorkSerializer(serializers.Serializer):
@@ -18,7 +25,28 @@ class OpenWorkSerializer(serializers.Serializer):
     shop_orders = serializers.IntegerField(help_text="Shop orders not yet collected.")
 
 
-def open_work(makerspace_id):
+def open_work(makerspace_id, reader=None):
+    """The counts, or None. `reader` is who sees them; leave it out only for the platform administrator."""
+    try:
+        with transaction.atomic():  # a failed query must not poison the request's transaction
+            if reader is not None and _limited(reader, makerspace_id):
+                return None
+            return _counts(makerspace_id)
+    except Exception:  # noqa: BLE001 -- the numbers are advice; the settings and the switch must still work
+        logger.exception("open_work_count_failed", extra={"makerspace_id": makerspace_id})
+        return None
+
+
+def _limited(reader, makerspace_id):
+    from apps.accounts import rbac
+    from apps.groupings.scope import rules_for
+    from apps.makerspaces.member_unit_scope import unit_paths_for
+    action = rbac.Action.MANAGE_MAKERSPACE
+    return (unit_paths_for(reader, makerspace_id, action) is not None
+            or rules_for(reader, makerspace_id, action) is not None)
+
+
+def _counts(makerspace_id):
     now = timezone.now()
     counts = dict.fromkeys(("loans", "bookings", "event_places", "machine_jobs", "shop_orders"), 0)
     from apps.hardware_requests.models import HardwareRequest
@@ -56,6 +84,8 @@ def open_work(makerspace_id):
 
 def open_work_note(counts):
     """One plain line for the /control/ form; empty when nothing is open."""
+    if counts is None:
+        return gettext("Something may still be open.")
     lines = []
     for key, one, many in (
         ("loans", "%d loan is still out.", "%d loans are still out."),

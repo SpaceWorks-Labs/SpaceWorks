@@ -27,7 +27,7 @@ class SetupAreaSerializer(serializers.Serializer):
 
 class SetupAreasSerializer(serializers.Serializer):
     areas = SetupAreaSerializer(many=True)
-    open_work = OpenWorkSerializer()
+    open_work = OpenWorkSerializer(allow_null=True)
 
 
 class SetupAreasChoiceSerializer(serializers.Serializer):
@@ -54,7 +54,7 @@ class MakerspaceSetupAreasView(APIView):
                    request=None, responses={200: SetupAreasSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
         space = self._space(makerspace_id)
-        response = Response({"areas": area_rows(request.user, space), "open_work": open_work(space.pk)})
+        response = Response({"areas": area_rows(request.user, space), "open_work": open_work(space.pk, request.user)})
         response["Cache-Control"] = "no-store"
         return response
 
@@ -73,10 +73,11 @@ class MakerspaceSetupAreasView(APIView):
         def change(space, areas, actor):
             with staff_limits_confirmed(agreed(values)):
                 return save_areas(actor, space, areas, shown=values.get("shown"))
+        still_open = open_work(space.pk, request.user)  # before the write: nothing may fail once the switch is saved
         try:
             space = _apply_module_change(change, space, values["areas"], request.user)
         except ModuleInstallError as exc:
             return Response({"detail": str(exc), "code": "module_install_refused"}, status=400)
         except ValidationError as exc:
             return Response({"detail": "; ".join(exc.messages), "code": "module_install_refused"}, status=400)
-        return Response({"areas": area_rows(request.user, space), "open_work": open_work(space.pk)})
+        return Response({"areas": area_rows(request.user, space), "open_work": still_open})

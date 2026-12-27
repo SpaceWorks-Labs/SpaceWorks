@@ -144,7 +144,7 @@ export function planArea(areas: AreaModel[], area: AreaModel, turnOn: boolean, l
 }
 
 /** Decision 2405: a switch-off names what members still have open, asking even when the plan did not. */
-export function warnOpenWork(plan: Plan, open?: OpenWork): Plan {
+export function warnOpenWork(plan: Plan, open?: OpenWork | null): Plan {
   const off = plan.steps.flatMap(step => step.kind === "features" ? step.remove ?? [] : step.action === "uninstall" ? [step.key] : []);
   const warning = openWorkLines(open, off).join(" ");
   if (!warning) return plan;

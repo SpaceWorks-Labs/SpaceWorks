@@ -15,7 +15,7 @@ import type { LimitedStaff } from "../units/limitRelease";
 
 type Switches = ReturnType<typeof useModuleSwitches>;
 
-export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff, askLimits, openWork }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff; askLimits: () => Promise<LimitedStaff | undefined>; openWork?: OpenWork }) {
+export function ModulesBody({ areas, roles, switches, unitLimited = false, limitedStaff, askLimits, openWork }: { areas: AreaModel[]; roles: StaffRole[]; switches: Switches; unitLimited?: boolean; limitedStaff?: LimitedStaff; askLimits: () => Promise<LimitedStaff | undefined>; openWork?: OpenWork | null }) {
   const [view, setView] = useState<ViewMode>("area");
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<StateFilter>("all");

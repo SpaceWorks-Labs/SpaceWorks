@@ -63,7 +63,7 @@ class LimitedStaffSerializer(serializers.Serializer):
 
 class ModuleGroupListSerializer(serializers.Serializer):
     groups = ModuleGroupSerializer(many=True)
-    open_work = OpenWorkSerializer(help_text="What members still have open, named before a switch-off.")
+    open_work = OpenWorkSerializer(allow_null=True, help_text="What members still have open, named before a switch-off.")
     deployment = DeploymentStatusSerializer(allow_null=True, help_text="Superadmin only; otherwise null.")
     profiles = ModuleProfileSerializer(many=True)
     limited_staff = LimitedStaffSerializer(help_text="Names of the staff each kind of limit confines now: who would see "

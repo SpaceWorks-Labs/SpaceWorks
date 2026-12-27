@@ -29,7 +29,7 @@ def machine_type_of(row):
     return row.queue.machine_type if row.queue_id else row.bucket.machine.machine_type
 
 
-def require_acceptable(row, *, planned_grams=None, override_length=False):
+def require_acceptable(row, *, planned_grams=None, override_length=False, price_settled=False):
     machine_type = machine_type_of(row)
     policy = job_policy.policy_for(row.makerspace, machine_type)
     if policy.max_job_minutes and row.estimated_minutes > policy.max_job_minutes and not override_length:
@@ -38,7 +38,8 @@ def require_acceptable(row, *, planned_grams=None, override_length=False):
     from apps.makerspaces.platform import feature_enabled
     if not feature_enabled(row.makerspace, job_policy.JOB_QUOTES) or not job_policy.charges_tracked(row.makerspace):
         return
-    if policy.quote_mode == job_policy.Policy.QuoteMode.OFF:
+    # A sent-back job whose charge is still held cannot be quoted again (one charge per job).
+    if price_settled or policy.quote_mode == job_policy.Policy.QuoteMode.OFF:
         return
     from apps.machines.service_workflow_review import quote_preview
     quantity = planned_grams if planned_grams is not None else row.planned_grams

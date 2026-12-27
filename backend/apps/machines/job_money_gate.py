@@ -110,14 +110,15 @@ def require_unsettled(locked):
 
 def release_sent_back_prepay(locked):
     """Decision 2232: a prepaid job sent back for changes needs a new quote and payment before it can be
-    accepted. Only a charge still paid and untouched carries over; with charges off the job is free."""
+    accepted. Only a charge still paid and untouched carries over; with charges off the job is free.
+    True when the price is already settled, so no new quote may be asked for."""
     from apps.machines import job_charges, job_policy
     from apps.machines.service_workflow_review import quote_preview
     if job_policy.charges_tracked(locked.makerspace):
         payment = job_charges.payment_for(locked)
         if job_charges.settled(payment):
             if money_still_held(payment) or ran_free(locked):
-                return
+                return True
             raise ServiceInvalidTransition(gettext(SEND_AGAIN))
         # A job that now prices at nothing cannot be quoted, so it must not be refused either.
         if quote_preview(locked, minutes=locked.estimated_minutes or 0).total > 0:
@@ -125,3 +126,4 @@ def release_sent_back_prepay(locked):
                 "This job is paid in advance and was sent back for changes. Send a new quote; it joins the queue "
                 "once the member approves it and pays."))
     locked.prepay = False
+    return False

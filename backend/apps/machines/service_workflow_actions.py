@@ -103,11 +103,13 @@ def accept(service_request, actor, *, estimated_minutes=None, planned_grams=None
         _lock_scope(locked)
         if estimated_minutes is not None:
             locked.estimated_minutes = _minutes(estimated_minutes, "estimated_minutes")
+        price_settled = False
         if locked.prepay and not locked.reprint_of_id:
             from apps.machines.job_money_gate import release_sent_back_prepay
-            release_sent_back_prepay(locked)
+            price_settled = release_sent_back_prepay(locked)
         from apps.machines.job_rules import require_acceptable
-        require_acceptable(locked, planned_grams=planned_grams, override_length=override_length)
+        require_acceptable(locked, planned_grams=planned_grams, override_length=override_length,
+                           price_settled=price_settled)
         if planned_grams is not None:
             grams = _decimal(planned_grams, "planned_grams")
             if grams < 0:

@@ -18,7 +18,7 @@ class LedgerAuditMovingSpaceTests(SimpleTestCase):
     def test_the_others_are_recorded_and_the_skipped_one_is_noted_on_the_platform(self):
         with patch.object(ledger_audit, "fanout_tenant_write", _gate), \
                 patch.object(ledger_audit.transaction, "atomic", nullcontext), \
-                patch.object(ledger_audit, "lock_makerspaces"), \
+                patch.object(ledger_audit, "lock_makerspaces", autospec=True), \
                 patch.object(ledger_audit.Makerspace.objects, "get", side_effect=lambda pk: f"space-{pk}"), \
                 patch.object(ledger_audit.audit, "record") as record:
             ledger_audit.record_ledger_download(None, [4, 6], "csv", SimpleNamespace(filters={}))

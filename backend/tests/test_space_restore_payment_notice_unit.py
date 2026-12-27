@@ -70,7 +70,7 @@ def test_the_apply_step_reads_before_the_rows_change_and_tells_after_the_gate_op
             patch("apps.makerspaces.loan_context_generations.rotate"), \
             patch("apps.backup.station_revocation.revoke_station_credentials", return_value=0), \
             patch.object(runner.DeploymentRecoveryState, "load", return_value=state), \
-            patch.object(runner, "lock_makerspace", return_value=op.makerspace), \
+            patch.object(runner, "lock_makerspace", return_value=op.makerspace, autospec=True), \
             patch.object(runner, "_progress", return_value=1), \
             patch.object(runner, "_reopen_own_gate", steps.reopen):
         runner._apply_and_restore_objects(op)

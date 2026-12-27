@@ -1,5 +1,6 @@
 """persona-fx-workshop F12: the follow-up assignee's notices. Database-free: the fan-out is captured."""
 
+from unittest.mock import create_autospec
 from datetime import date, datetime, timedelta, timezone as utc
 from types import SimpleNamespace as NS
 
@@ -99,7 +100,7 @@ def test_r2_f4_a_follow_up_goes_only_to_somebody_who_can_open_the_incident(monke
     from apps.maintenance.incidents import services
     row, boss, lee, ana = action().incident, User(pk=1), User(pk=7), User(pk=8)
     made = []
-    monkeypatch.setattr(services, "lock_makerspaces", lambda *_a, **_k: None)
+    monkeypatch.setattr(services, "lock_makerspaces", create_autospec(services.lock_makerspaces, return_value=None))
     monkeypatch.setattr(services, "get_object_or_404", lambda *_a, **_k: row)
     monkeypatch.setattr(services, "require_incidents", lambda space: space)
     monkeypatch.setattr(services, "_require_person", lambda *_a: None)

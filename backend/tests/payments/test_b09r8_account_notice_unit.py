@@ -63,7 +63,7 @@ def test_the_one_settings_writer_reports_who_changed_the_keys():
     stored.save = MagicMock()
     with patch.object(MakerspacePaymentSettings, "objects") as rows, \
             patch.object(credential_validation.transaction, "atomic", nullcontext), \
-            patch("apps.core.lock_order.lock_makerspaces"), \
+            patch("apps.core.lock_order.lock_makerspaces", autospec=True), \
             patch.object(credential_validation, "validate_makerspace_credential_changes"), \
             patch.object(credential_validation, "MAKERSPACE_CREDENTIAL_FIELDS", ()), \
             patch.object(notice, "space_account_changed") as told:

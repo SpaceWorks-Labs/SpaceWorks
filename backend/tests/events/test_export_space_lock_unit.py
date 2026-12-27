@@ -2,6 +2,7 @@
 
 A certificate download still works while the space is copied: the platform's log keeps its row.
 """
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
@@ -57,7 +58,7 @@ def staff_list(monkeypatch):
     from apps.events import staff_list_stream
     spec = NS(pii=(), key="teams", permission="manage_hackathon", columns=["name"], extra_columns=None)
     monkeypatch.setattr(views_staff_lists, "resolve", lambda *args: (EVENT, spec, lambda event, params: [], {}))
-    monkeypatch.setattr(staff_list_stream, "admitted_batches", lambda *args: iter(()))
+    monkeypatch.setattr(staff_list_stream, "admitted_batches", create_autospec(staff_list_stream.admitted_batches, side_effect=lambda *args: iter(())))
     views_staff_lists.EventStaffListExport().get(NS(user=None), 3, "teams")
 
 

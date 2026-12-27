@@ -1,4 +1,5 @@
 """Staff cannot test a guess of an answer they do not see (api-contract-r3 F2)."""
+from unittest.mock import create_autospec
 from types import SimpleNamespace
 from uuid import uuid4
 
@@ -23,7 +24,7 @@ def staff_edit(monkeypatch):
     from apps.events.programme import prepared_forms
     audits = []
     monkeypatch.setattr(services_preflight, "preflight", lambda *a, **k: None)
-    monkeypatch.setattr(services_capabilities, "admit_capabilities", lambda *a, **k: None)
+    monkeypatch.setattr(services_capabilities, "admit_capabilities", create_autospec(services_capabilities.admit_capabilities, return_value=None))
     monkeypatch.setattr(services_registration_receipts, "find_receipt", lambda *a, **k: None)
     monkeypatch.setattr(services_core, "_audit", lambda event, actor, action, target, meta=None: audits.append(action))
 

@@ -60,7 +60,7 @@ class DeviceAuditTests(SimpleTestCase):
     def test_time_nonce_requires_whole_string_after_admission(self):
         principal = SimpleNamespace(makerspace_id=1)
         with (patch.object(services_adapter_config, "require_adapters"),
-              patch.object(services_adapter_config, "signed_read_admission", return_value=nullcontext()) as admit,
+              patch.object(services_adapter_config, "signed_read_admission", return_value=nullcontext(), autospec=True) as admit,
               patch.object(services_adapter_config, "sign") as sign,
               self.assertRaises(AdapterError) as raised):
             services_adapter_config.server_time(principal, "abcdefghijklmnop\n")
@@ -199,7 +199,7 @@ class DeviceAuditTests(SimpleTestCase):
     def test_rollup_reloads_candidates_after_acquiring_tenant_lock(self):
         with (patch.object(services_adapter_history.AdapterTelemetryPoint.objects, "filter") as query,
               patch.object(services_adapter_history.transaction, "atomic", return_value=nullcontext()),
-              patch("apps.core.lock_order.lock_makerspace_rows", return_value=[]) as lock,
+              patch("apps.core.lock_order.lock_makerspace_rows", return_value=[], autospec=True) as lock,
               patch.object(services_adapter_history.AdapterTelemetryPoint.objects, "create") as create):
             rows = query.return_value.filter.return_value
             rows.order_by.return_value.values_list.return_value = [(7, 1)]
@@ -218,7 +218,7 @@ class DeviceAuditTests(SimpleTestCase):
                        lambda: services_adapter_admin.set_config(actor, binding.pk, {})):
             with (patch("apps.devices.adapter_access.scoped_binding", return_value=binding),
                   patch.object(services_adapter_admin.transaction, "atomic", return_value=nullcontext()),
-                  patch.object(services_adapter_admin, "lock_tenant", return_value=makerspace),
+                  patch.object(services_adapter_admin, "lock_tenant", return_value=makerspace, autospec=True),
                   patch.object(services_adapter_admin.Device.objects, "select_for_update"),
                   patch.object(services_adapter_admin.AdapterBinding.objects, "select_for_update") as rows,
                   patch.object(services_adapter_admin, "authorize_staff", side_effect=PermissionDenied) as authorize,
@@ -236,7 +236,7 @@ class DeviceAuditTests(SimpleTestCase):
         with (patch.object(services_adapter_profile, "_type", return_value=machine_type),
               patch.object(services_adapter_profile, "_covers", return_value=True),
               patch.object(services_adapter_profile, "authorize_staff", side_effect=[None, PermissionDenied]),
-              patch.object(services_adapter_profile, "lock_tenant", return_value=tenant) as lock,
+              patch.object(services_adapter_profile, "lock_tenant", return_value=tenant, autospec=True) as lock,
               patch.object(services_adapter_profile.transaction, "atomic", return_value=nullcontext()),
               self.assertRaises(PermissionDenied) as raised):
             services_adapter_profile.set_profile(actor, 1, 2, {})
@@ -245,7 +245,7 @@ class DeviceAuditTests(SimpleTestCase):
 
         with (patch.object(services_integration_bindings, "is_printer_type", return_value=True),
               patch.object(services_integration_bindings, "authorize_type_staff", side_effect=PermissionDenied),
-              patch.object(services_integration_bindings, "lock_tenant", return_value=tenant) as lock,
+              patch.object(services_integration_bindings, "lock_tenant", return_value=tenant, autospec=True) as lock,
               patch.object(services_integration_bindings.transaction, "atomic", return_value=nullcontext()),
               self.assertRaises(PermissionDenied) as raised):
             services_integration_bindings.create_integration(actor, 1, machine_type, kind="printer_agent",
@@ -261,7 +261,7 @@ class DeviceAuditTests(SimpleTestCase):
         with (patch.object(services_adapter_credentials, "authorize_staff", side_effect=[None, NotFound]) as authorize,
               patch("apps.accounts.models.User.objects.filter") as users,
               patch("apps.makerspaces.models.MakerspaceMembership.objects.filter") as memberships,
-              patch.object(services_adapter_credentials, "lock_tenant", return_value=SimpleNamespace(pk=1)),
+              patch.object(services_adapter_credentials, "lock_tenant", return_value=SimpleNamespace(pk=1), autospec=True),
               patch.object(services_adapter_credentials.transaction, "atomic", return_value=nullcontext()),
               self.assertRaises(NotFound) as raised):
             users.return_value.first.return_value = member
@@ -275,7 +275,7 @@ class DeviceAuditTests(SimpleTestCase):
         device = SimpleNamespace(makerspace_id=1)
         with (patch.object(shared_authority, "scoped_adapter", side_effect=[device, PermissionDenied]) as scope,
               patch.object(shared_authority, "require_device_authority") as shared,
-              patch.object(services_adapter_config, "lock_tenant") as lock,
+              patch.object(services_adapter_config, "lock_tenant", autospec=True) as lock,
               patch.object(services_adapter_config.transaction, "atomic", return_value=nullcontext()),
               self.assertRaises(PermissionDenied) as raised):
             actor, device_id = object(), uuid4()
@@ -322,7 +322,7 @@ class DeviceAuditTests(SimpleTestCase):
     def test_shelf_check_only_loads_submitted_locations(self):
         products = Mock()
         products.filter.return_value.values_list.return_value.distinct.return_value = []
-        with (patch.object(services_shelf_check, "authorize"), patch.object(services_shelf_check, "lock_tenant"),
+        with (patch.object(services_shelf_check, "authorize"), patch.object(services_shelf_check, "lock_tenant", autospec=True),
               patch.object(services_shelf_check, "_products", return_value=products),
               self.assertRaises(AdapterError) as raised):
             # Call the body directly: query construction owes no database transaction in this unit test.
@@ -358,7 +358,7 @@ class DeviceAuditTests(SimpleTestCase):
         device = Mock(makerspace_id=1, pk=uuid4())
         with (patch.object(services_adapter_webhook.transaction, "atomic", return_value=nullcontext()),
               patch.object(services_adapter_webhook.transaction, "on_commit") as on_commit,
-              patch.object(services_adapter_webhook, "lock_tenant"),
+              patch.object(services_adapter_webhook, "lock_tenant", autospec=True),
               patch.object(services_adapter_webhook.AdapterWebhook.objects, "filter"),
               patch.object(services_adapter_webhook.AdapterWebhookDelivery.objects, "create") as create):
             self.assertIs(services_adapter_webhook.wake(device, "ping"), create.return_value)

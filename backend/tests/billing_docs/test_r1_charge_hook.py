@@ -168,7 +168,7 @@ def test_sweeper_does_not_issue_into_a_frozen_tenant():
     # Exercise the real boundary without fabricating the gate's custody constraints.
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
     with patch("apps.tenant_migration.gate_runtime.assert_write_allowed",
-               side_effect=SourceMigrationGateClosed("Frozen", purpose="tenant_exit")):
+               side_effect=SourceMigrationGateClosed("Frozen", purpose="tenant_exit"), autospec=True):
         counts = issue_missing_bills(makerspace_id=payment.makerspace_id)
     assert counts["skipped"] == 1 and counts["issued"] == 0
     assert not payment.documents.exists()

@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from io import BytesIO
 from types import SimpleNamespace
@@ -133,7 +134,7 @@ def test_stock_watch_refuses_product_archived_between_lookup_and_lock(monkeypatc
     space = SimpleNamespace(public_inventory_enabled=True)
     monkeypatch.setattr(notify_me, "require_active_member", Mock())
     monkeypatch.setattr(notify_me, "feature_enabled", Mock(return_value=True))
-    monkeypatch.setattr(notify_me, "lock_makerspaces", Mock())
+    monkeypatch.setattr(notify_me, "lock_makerspaces", create_autospec(notify_me.lock_makerspaces))
     missing = type("MissingProduct", (Exception,), {})
     queryset = SimpleNamespace(get=Mock(side_effect=missing), model=SimpleNamespace(
         DoesNotExist=missing, _meta=SimpleNamespace(object_name="InventoryProduct"),

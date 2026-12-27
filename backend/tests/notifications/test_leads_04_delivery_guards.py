@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -52,7 +53,7 @@ def test_browser_firebase_ignores_configuration_outside_platform_singleton(monke
     monkeypatch.setattr(firebase.Base, "space", lambda self, request, pk: SimpleNamespace(pk=pk))
     monkeypatch.setattr(firebase.Base, "throttle_classes", [])
     monkeypatch.setattr(firebase, "tenant_write", lambda _pk: nullcontext())
-    monkeypatch.setattr(firebase, "lock_makerspace", Mock())
+    monkeypatch.setattr(firebase, "lock_makerspace", create_autospec(firebase.lock_makerspace))
     monkeypatch.setattr(firebase, "record", Mock())
     send = Mock(return_value={})
     monkeypatch.setattr(firebase.proof, proof_method, send)

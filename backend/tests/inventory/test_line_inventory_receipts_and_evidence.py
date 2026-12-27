@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
@@ -136,7 +137,7 @@ def test_private_evidence_and_document_urls_are_never_cached(monkeypatch):
     monkeypatch.setattr(views.audit, "record", Mock())
     # The view records who looked under the space lock; neither needs a database here.
     monkeypatch.setattr(views, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(views, "lock_makerspaces", Mock())
+    monkeypatch.setattr(views, "lock_makerspaces", create_autospec(views.lock_makerspaces))
     monkeypatch.setattr(views_receipts, "resolve_receipt", Mock(return_value=SimpleNamespace(pk=3, object_key="receipt.pdf")))
     monkeypatch.setattr(views_documents, "resolve_document", Mock(return_value=SimpleNamespace(
         pk=4, warranty=object(), object_key="warranty.pdf", original_filename="Receipt.pdf",
@@ -249,7 +250,7 @@ def test_unconfirmed_receipt_or_warranty_object_delete_does_not_credit_quota(mon
         monkeypatch.setattr(namespace, "archived_authority", Mock(return_value=None))
         audit = Mock()
         monkeypatch.setattr(namespace, "record", audit)
-        monkeypatch.setattr(namespace, "lock_makerspaces", Mock())  # the failure record takes the space lock
+        monkeypatch.setattr(namespace, "lock_makerspaces", create_autospec(namespace.lock_makerspaces))  # the failure record takes the space lock
         monkeypatch.setattr(storage_module, "delete_object", Mock(return_value=False))
 
         delete(None, receipt, "default")

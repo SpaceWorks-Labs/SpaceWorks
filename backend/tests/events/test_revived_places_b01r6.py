@@ -1,4 +1,5 @@
 """B01 r6 F2: undoing a cancellation or giving a cancelled row to crew drops the old answer (no database)."""
+from unittest.mock import create_autospec
 import inspect
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -33,7 +34,7 @@ def test_undoing_a_cancellation_drops_the_old_reply(monkeypatch):
     monkeypatch.setattr(tools, "require_restorable", lambda *a, **kw: "pending_approval")
     monkeypatch.setattr(tools, "registration_is_open", lambda *a: True)
     monkeypatch.setattr(notice_admission, "home_space_binding", lambda *a: nullcontext())
-    monkeypatch.setattr(organization_audience, "require_queued_admission", lambda *a: None)
+    monkeypatch.setattr(organization_audience, "require_queued_admission", create_autospec(organization_audience.require_queued_admission, return_value=None))
     for name in ("_audit", "notify_event_lifecycle"):
         monkeypatch.setattr(services, name, lambda *a, **kw: None)
     monkeypatch.setattr(services, "_refresh", lambda value: value)

@@ -3,6 +3,7 @@
 Outside ``tests/backup`` on purpose: the fixture of that folder needs ``os.O_NOFOLLOW``, so nothing there runs on Windows.
 """
 
+from unittest.mock import create_autospec
 import hashlib
 import json
 from contextlib import nullcontext
@@ -240,7 +241,7 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     state = SimpleNamespace(mode="normal", active_restore_id=None)
     monkeypatch.setattr(runner, "DeploymentRecoveryState",
                         SimpleNamespace(load=lambda: state, Mode=SimpleNamespace(NORMAL="normal")))
-    monkeypatch.setattr(runner, "lock_makerspace", lambda *_a, **_k: SimpleNamespace(pk=7))
+    monkeypatch.setattr(runner, "lock_makerspace", create_autospec(runner.lock_makerspace, side_effect=lambda *_a, **_k: SimpleNamespace(pk=7)))
     monkeypatch.setattr(runner, "_progress", lambda *_a, **fields: saved.append(fields) or True)
     monkeypatch.setattr(space_restore_preview, "live_fingerprint", lambda _space: "same")
     monkeypatch.setattr(space_restore_preview, "rows_after_restore_point", lambda *_a: [])

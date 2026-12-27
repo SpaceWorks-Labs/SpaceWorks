@@ -1,5 +1,6 @@
 """A confirmed correction replaces the till's mistyped address (backend-B23 r5 F3). No database."""
 
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace
 
@@ -26,7 +27,7 @@ def test_only_a_desk_sale_takes_the_corrected_address(monkeypatch, channel, kept
     Order.objects = SimpleNamespace(select_for_update=lambda of: SimpleNamespace(get=lambda **kwargs: order))
     mailed, audited = [], []
     monkeypatch.setattr(receipts.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(receipts, "lock_makerspaces", lambda *a, **k: None)
+    monkeypatch.setattr(receipts, "lock_makerspaces", create_autospec(receipts.lock_makerspaces, return_value=None))
     monkeypatch.setattr(receipts, "closing_receipt", lambda pk: nullcontext(SimpleNamespace(space=None)))
     monkeypatch.setattr("apps.shop.receipt_mail.send_receipt",
                         lambda row, to: mailed.append(to) or {"sent": True, "reason": ""})

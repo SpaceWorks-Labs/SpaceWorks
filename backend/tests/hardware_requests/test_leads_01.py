@@ -24,10 +24,10 @@ class LoanLeadTests(SimpleTestCase):
             patch.object(handover_workflow.EvidencePhoto.objects, "filter") as photos,
             patch.object(handover_workflow.storage, "finalize_upload", return_value=object()) as finalize,
             patch.object(handover_workflow.transaction, "atomic", return_value=nullcontext()),
-            patch.object(handover_workflow, "lock_makerspace"),
+            patch.object(handover_workflow, "lock_makerspace", autospec=True),
             patch.object(handover_workflow, "locked_request", return_value=locked),
-            patch.object(issue_blocks, "lock_active_borrower"),
-            patch.object(handover_workflow, "lock_issue_box") as inventory,
+            patch.object(issue_blocks, "lock_active_borrower", autospec=True),
+            patch.object(handover_workflow, "lock_issue_box", autospec=True) as inventory,
             self.assertRaises(GuestPassError) as raised,
         ):
             handover_workflow.issue_request(actor, request, evidence_id=4)

@@ -3,6 +3,7 @@
 The real cancellation, assessment, share, sweep and price functions run over a small ledger in memory.
 No database. A new way of lowering a price or returning money is a new row in `ROWS`.
 """
+from unittest.mock import create_autospec
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal as D
 from types import SimpleNamespace as NS
@@ -122,7 +123,8 @@ class World:
         patch(transaction.Atomic, "__enter__", lambda _self: None)
         patch(transaction.Atomic, "__exit__", lambda *_: None)
         for module in (orders_give_back, refund_cancellation, services_refund_cases, service_payments):
-            patch(module, "lock_makerspaces", lambda *_a, **_k: None, raising=False)
+            if hasattr(module, "lock_makerspaces"):
+                patch(module, "lock_makerspaces", create_autospec(module.lock_makerspaces, return_value=None))
         for module in (refund_cancellation, service_payments):
             patch(module, "cancel_pending", lambda **_: self.payments[0], raising=False)
         patch(service_payments, "record_pending_release_failure", self.failed)

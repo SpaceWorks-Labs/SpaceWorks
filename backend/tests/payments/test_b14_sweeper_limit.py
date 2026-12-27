@@ -1,5 +1,6 @@
 """backend-B14 F6: charges the policy owes nothing on do not use up the sweep's limit. No database."""
 
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import datetime, timezone
 from types import SimpleNamespace
@@ -25,7 +26,7 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     monkeypatch.setattr(sweeper, "sweep_since", lambda _now: at)
     monkeypatch.setattr(sweeper, "fanout_tenant_write", lambda *a, **k: nullcontext(True))
     monkeypatch.setattr(sweeper, "_release_cancelled_charges", lambda *a, **k: None)
-    monkeypatch.setattr(sweeper, "missed_admission_cases", lambda *a, **k: [])
+    monkeypatch.setattr(sweeper, "missed_admission_cases", create_autospec(sweeper.missed_admission_cases, side_effect=lambda *a, **k: []))
     monkeypatch.setattr(sweeper, "_open_late_membership_cases", lambda *a, **k: None)
     monkeypatch.setattr(sweeper, "missed_registration_cases", lambda *a, **k: [])  # its own limit: test_b14_r7_*
     monkeypatch.setattr(sweeper, "_repeat_steps", lambda *a, **k: None)  # test_refund_sweep_units.py

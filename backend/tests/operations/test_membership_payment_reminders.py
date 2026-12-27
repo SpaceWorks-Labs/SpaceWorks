@@ -1,5 +1,7 @@
 """F1 owns coordination; the admission family owns applicant email delivery."""
 
+from unittest.mock import create_autospec
+from pkgutil import resolve_name
 from dataclasses import replace
 from datetime import timedelta
 from zoneinfo import ZoneInfo
@@ -91,7 +93,7 @@ def test_module_off_never_sends_payment_reminder(module, monkeypatch):
     calls = []
     monkeypatch.setattr(
         "apps.makerspaces.membership_admission_notifications.notify_admission",
-        lambda *args: calls.append(args),
+        create_autospec(resolve_name("apps.makerspaces.membership_admission_notifications.notify_admission"), side_effect=lambda *args: calls.append(args)),
     )
     assert reminder_sweeper.run_reminder_sweep(now=now)["dispatched"] == 0
     assert calls == []

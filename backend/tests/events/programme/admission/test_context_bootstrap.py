@@ -1,4 +1,5 @@
 """Token bootstrap producer consumes the exact G joint fixture."""
+from unittest.mock import create_autospec
 import json
 from datetime import datetime
 from pathlib import Path
@@ -41,7 +42,7 @@ def setup(monkeypatch):
     monkeypatch.setattr(api_context, "require_registration_access", lambda *args: None)
     monkeypatch.setattr(api_context, "get_object_or_404", lambda *args, **kwargs: SimpleNamespace(revision=5, body="Fixture CoC."))
     monkeypatch.setattr(api_context, "feature_enabled", lambda space, key: current["programme"]["capabilities"][key])
-    monkeypatch.setattr(api_context, "admission_requirements", lambda *args, **kwargs: current["admission_requirements"])
+    monkeypatch.setattr(api_context, "admission_requirements", create_autospec(api_context.admission_requirements, side_effect=lambda *args, **kwargs: current["admission_requirements"]))
     monkeypatch.setattr(api_context, "ports", lambda: SimpleNamespace(context_gate=lambda **kwargs: None, readiness=lambda **kwargs: "ready"))
     return fixture, event, config, actor
 

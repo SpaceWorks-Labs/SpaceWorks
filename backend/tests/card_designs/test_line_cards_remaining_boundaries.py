@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from datetime import timedelta
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -42,7 +43,7 @@ def test_photo_acceptance_checks_expiry_before_reading_storage(monkeypatch):
     card = Mock(pk=1, makerspace_id=2, photo_object_key="source")
     job = SimpleNamespace(pk=3, kind="photo_cleanup", state="succeeded", result_key="cleaned",
                           result_expires_at=timezone.now() - timedelta(seconds=1), params={"source_key": "source"})
-    monkeypatch.setattr(photo_cleanup, "lock_makerspace", Mock())
+    monkeypatch.setattr(photo_cleanup, "lock_makerspace", create_autospec(photo_cleanup.lock_makerspace))
     monkeypatch.setattr(type(card), "objects", Mock(), raising=False)
     type(card).objects.select_for_update.return_value.get.return_value = card
     monkeypatch.setattr(CardJob.objects, "select_for_update", Mock(return_value=Mock(get=Mock(return_value=job))))

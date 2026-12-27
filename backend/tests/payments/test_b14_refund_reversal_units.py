@@ -1,4 +1,5 @@
 """B14-F2 without a database: a settled provider refund answers a late failure with an amendment."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from decimal import Decimal
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ def _settle(monkeypatch, *, recorded, reported):
     monkeypatch.setattr(Refund, "objects", objects)
     monkeypatch.setattr(Payment, "objects", Mock())
     monkeypatch.setattr(services_refunds.transaction, "atomic", lambda *a, **k: nullcontext())
-    monkeypatch.setattr(services_refunds, "lock_makerspace", lambda *a, **k: None)
+    monkeypatch.setattr(services_refunds, "lock_makerspace", create_autospec(services_refunds.lock_makerspace, return_value=None))
     monkeypatch.setattr(services_refund_cases, "approved_cases_for_refund", lambda pk: [])
     record = Mock()
     monkeypatch.setattr(services_refunds, "record_late_failure", record)

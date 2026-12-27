@@ -1,5 +1,6 @@
 """Regression coverage for locked Events commands and historical state."""
 
+from pkgutil import resolve_name
 from contextlib import contextmanager
 from datetime import timedelta
 from decimal import Decimal
@@ -440,7 +441,7 @@ def test_eraser_settings_refusal_precedes_provider_write(monkeypatch):
     space = SimpleNamespace(pk=7)
     actor = SimpleNamespace(pk=4)
     monkeypatch.setattr(view, "_space", lambda *args: space)
-    monkeypatch.setattr("apps.core.lock_order.lock_makerspace", lambda *args, **kwargs: space)
+    monkeypatch.setattr("apps.core.lock_order.lock_makerspace", create_autospec(resolve_name("apps.core.lock_order.lock_makerspace"), side_effect=lambda *args, **kwargs: space))
     monkeypatch.setattr(view, "require_feature", lambda *args: None)
     monkeypatch.setattr(view, "require_action", lambda *args: None)
     monkeypatch.setattr(User.objects, "filter", Mock(return_value=Mock(first=Mock(return_value=actor))))
@@ -559,8 +560,8 @@ def test_volunteering_eligibility_is_rechecked_after_form_preparation(monkeypatc
                         Mock(return_value=Mock(get=Mock(return_value=posting))))
     monkeypatch.setattr(role_workflow, "ports", lambda: Mock())
     monkeypatch.setattr("apps.events.services_preflight.fresh_actor", lambda member: member)
-    monkeypatch.setattr("apps.events.services_capabilities.admit_capabilities", lambda *args, **kwargs: None)
-    monkeypatch.setattr("apps.events.programme.prepared_forms.owning_admission", lambda **kwargs: nullcontext())
+    monkeypatch.setattr("apps.events.services_capabilities.admit_capabilities", create_autospec(resolve_name("apps.events.services_capabilities.admit_capabilities"), return_value=None))
+    monkeypatch.setattr("apps.events.programme.prepared_forms.owning_admission", create_autospec(resolve_name("apps.events.programme.prepared_forms.owning_admission"), side_effect=lambda **kwargs: nullcontext()))
     guard = Mock(side_effect=[None, ProgrammeError("staff_only", "Staff only", status=403)])
     monkeypatch.setattr("apps.events.contributions.volunteer_eligibility.require_volunteer_eligibility", guard)
     monkeypatch.setattr(role_workflow.commands, "run", lambda **kwargs: kwargs["mutate"](event, object()))

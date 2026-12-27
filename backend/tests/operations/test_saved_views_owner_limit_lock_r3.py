@@ -17,7 +17,7 @@ def _call(count):
     actor, space = SimpleNamespace(pk=7), SimpleNamespace(pk=3)
     rows = mock.MagicMock()
     rows.filter.return_value.count.return_value = count
-    with mock.patch.object(views_saved_views, "lock_makerspaces") as lock, \
+    with mock.patch.object(views_saved_views, "lock_makerspaces", autospec=True) as lock, \
             mock.patch.object(views_saved_views.SavedView, "objects", rows):
         views_saved_views.check_owner_view_limit(actor, space)
     return lock, rows
@@ -37,7 +37,7 @@ def test_the_lock_is_taken_before_the_limit_refusal():
     order = []
     rows.filter.side_effect = lambda **kw: order.append("count") or mock.Mock(count=lambda: 2)
     with mock.patch.object(views_saved_views, "lock_makerspaces",
-                           side_effect=lambda *a, **kw: order.append(("lock", kw.get("serialize")))), \
+                           side_effect=lambda *a, **kw: order.append(("lock", kw.get("serialize"))), autospec=True), \
             mock.patch.object(views_saved_views.SavedView, "objects", rows):
         with pytest.raises(ValidationError) as caught:
             views_saved_views.check_owner_view_limit(actor, space)

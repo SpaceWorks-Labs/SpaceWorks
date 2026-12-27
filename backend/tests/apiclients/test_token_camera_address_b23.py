@@ -1,4 +1,5 @@
 """A personal or app token never receives a machine's camera address (decision 2283)."""
+from unittest.mock import create_autospec
 from types import SimpleNamespace
 
 import pytest
@@ -27,8 +28,8 @@ def _machine_serializers():
 def test_a_token_request_is_marked_and_gets_no_camera_address(monkeypatch):
     from apps.machines import serializers_actions  # noqa: F401 -- registers the machine answer subclasses
 
-    monkeypatch.setattr(person_auth, "_admit_session", lambda *args: None)
-    monkeypatch.setattr(person_auth.person_scopes, "admit", lambda *args: None)
+    monkeypatch.setattr(person_auth, "_admit_session", create_autospec(person_auth._admit_session, return_value=None))
+    monkeypatch.setattr(person_auth.person_scopes, "admit", create_autospec(person_auth.person_scopes.admit, return_value=None))
     request = SimpleNamespace()
     person_auth.admit_person(request, None, None, [], None, check_source_gate=False)
     classes = _machine_serializers()

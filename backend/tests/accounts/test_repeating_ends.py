@@ -1,5 +1,6 @@
 """Decision 2264: every model with a repeating column says whether account deletion ends it (no database)."""
 
+from unittest.mock import create_autospec
 import re
 from datetime import date
 from pathlib import Path
@@ -54,6 +55,6 @@ def test_a_pledge_of_a_deleted_account_raises_nothing(monkeypatch):
 
     monkeypatch.setattr(pledges.transaction, "atomic", Atomic)
     monkeypatch.setattr(pledges, "require_fundraising_locked", lambda *a, **k: None)
-    monkeypatch.setattr(pledges, "lock_related_makerspaces", lambda *a, **k: rows)
+    monkeypatch.setattr(pledges, "lock_related_makerspaces", create_autospec(pledges.lock_related_makerspaces, side_effect=lambda *a, **k: rows))
     assert pledges.raise_period(SimpleNamespace(pk=1, makerspace_id=1), date(2026, 1, 2)) is None
     assert row.next_due_on == date(2026, 1, 1)

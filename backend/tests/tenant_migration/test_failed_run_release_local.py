@@ -1,4 +1,5 @@
 """A failed export or capture ends its own write freeze, and only its own (backend-B08 F2). No database."""
+from unittest.mock import create_autospec
 from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
@@ -160,7 +161,7 @@ def test_a_failed_or_dropped_move_attempt_ends_its_freeze(monkeypatch, tmp_path,
     locked.select_for_update.return_value.get.return_value = move
     release, lock = Mock(), Mock()
     monkeypatch.setattr(selfhost_move.transaction, "atomic", lambda: nullcontext())
-    monkeypatch.setattr(selfhost_move, "lock_related_makerspaces", lambda *_a, **_k: locked)
+    monkeypatch.setattr(selfhost_move, "lock_related_makerspaces", create_autospec(selfhost_move.lock_related_makerspaces, side_effect=lambda *_a, **_k: locked))
     monkeypatch.setattr(SelfHostMoveRequest, "objects", Mock())
     monkeypatch.setattr(selfhost_move.audit, "record", Mock())
     monkeypatch.setattr("apps.tenant_migration.selfhost_move_notifications.notify_status", Mock())

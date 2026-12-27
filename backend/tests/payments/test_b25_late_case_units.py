@@ -1,4 +1,5 @@
 """backend-B25-r5 F1: the late branch of the real `settle_refund` closes the released case. No database."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock
@@ -19,7 +20,7 @@ def test_a_released_case_is_closed_by_the_late_refund(monkeypatch):
     monkeypatch.setattr(Refund, "objects", rows)
     monkeypatch.setattr(Payment, "objects", MagicMock())
     monkeypatch.setattr(services_refunds.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(services_refunds, "lock_makerspace", Mock())
+    monkeypatch.setattr(services_refunds, "lock_makerspace", create_autospec(services_refunds.lock_makerspace))
     monkeypatch.setattr(services_refunds.audit, "record", Mock())
     monkeypatch.setattr(services_refunds, "flag_duplicate_refund", Mock())
     monkeypatch.setattr(services_refund_cases, "approved_cases_for_refund", lambda _pk: [])

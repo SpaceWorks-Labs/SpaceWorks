@@ -1,4 +1,5 @@
 """What a screen gets when the questions changed after it loaded the form (api-contract-r2 F5), without a database."""
+from unittest.mock import create_autospec
 from types import SimpleNamespace
 
 import pytest
@@ -33,7 +34,7 @@ def old_revision():
 
 def version_one_request(monkeypatch):
     monkeypatch.setattr(services_preflight, "preflight", lambda *args, **kwargs: None)
-    monkeypatch.setattr(services_capabilities, "admit_capabilities", lambda *args, **kwargs: None)
+    monkeypatch.setattr(services_capabilities, "admit_capabilities", create_autospec(services_capabilities.admit_capabilities, return_value=None))
     monkeypatch.setattr(services_registration_receipts, "find_receipt", lambda *args: None)
     registration = SimpleNamespace(pk=31, member=SimpleNamespace(pk=5), event=event_forms.event(FORM))
     with pytest.raises(Exception) as refused:

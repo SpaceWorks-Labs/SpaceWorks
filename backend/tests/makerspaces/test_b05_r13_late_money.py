@@ -1,5 +1,6 @@
 """Money recorded after somebody left is owed back once; a charge nobody pays ends (backend-B05-r13).
 Without a database: the real functions, stubbed reads. The whole way is `test_b05_r13_leave_then_decide`."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
@@ -49,7 +50,7 @@ def owed(monkeypatch):
     monkeypatch.setattr(left, "over", Mock())
     monkeypatch.setattr(left, "ended_at", lambda _payment: state.ended)
     monkeypatch.setattr(left, "settled_at", lambda _payment: state.settled)
-    monkeypatch.setattr(lock_order, "lock_makerspaces", Mock())
+    monkeypatch.setattr(lock_order, "lock_makerspaces", create_autospec(lock_order.lock_makerspaces))
     monkeypatch.setattr(gate_runtime, "tenant_write", lambda _space: nullcontext())
     monkeypatch.setattr(refund_policy_membership, "term_for_payment", lambda _payment: None)
     monkeypatch.setattr(refund_policy_membership, "membership_policy", lambda *_args: state.policy)

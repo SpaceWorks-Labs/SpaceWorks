@@ -58,7 +58,7 @@ def test_saved_details_prefill_reports_imported_stage_paused(paused):
         patch.object(account_kind_guards, "require_member_account"),
         patch.object(MakerspaceMembership.objects, "filter") as memberships,
         patch.object(prefill_provider, "require_module"),
-        patch.object(prefill_provider, "assert_write_allowed"),
+        patch.object(prefill_provider, "assert_write_allowed", autospec=True),
         patch.object(prefill_provider, "resolve_owner", return_value=response),
         patch.object(prefill_provider.timezone, "now", return_value=now),
     ):
@@ -112,7 +112,7 @@ def test_disabled_admission_cannot_discover_or_deliver_old_rsvp_reminders():
     )
     schedule = SimpleNamespace(subject=rsvp_reminders.identity(row), due_at=row.rsvp_due_at)
     with (
-        patch.object(rsvp_reminders, "admission_enabled", return_value=False),
+        patch.object(rsvp_reminders, "admission_enabled", return_value=False, autospec=True),
         patch.object(rsvp_reminders.HackathonApplication.objects, "select_related") as rows,
         patch.object(rsvp_reminders.HackathonApplication.objects, "filter") as discovery,
     ):

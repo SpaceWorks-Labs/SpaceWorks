@@ -146,7 +146,7 @@ def test_a_return_maps_a_missing_object_a_bad_object_and_no_result_to_their_own_
 def test_return_charges_the_storage_once_and_refuses_expired_or_reused_evidence(stored):
     space, staff, product, request, item, evidence = loan("rmp-evidence")
     args = (staff, request, evidence.pk, "ok", request.assigned_box.code, give_back(item, returned=1))
-    with patch("apps.hardware_requests.return_workflow.lock_evidence_for_attachment", return_value=False):
+    with patch("apps.hardware_requests.return_workflow.lock_evidence_for_attachment", return_value=False, autospec=True):
         with pytest.raises(ReturnValidationError, match="Evidence has expired under the retention policy."):
             workflow.return_items(*args)
     PublicToolLoan.objects.create(makerspace=space, request=request, requester=request.requester,

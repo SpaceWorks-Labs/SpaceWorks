@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from decimal import Decimal
@@ -914,7 +915,7 @@ def test_booking_defaults_read_after_taking_the_tenant_lock(monkeypatch):
     from apps.machines import type_setup
 
     observed = []
-    monkeypatch.setattr(type_setup, "lock_makerspaces", lambda *_, **__: observed.append("locked"))
+    monkeypatch.setattr(type_setup, "lock_makerspaces", create_autospec(type_setup.lock_makerspaces, side_effect=lambda *_, **__: observed.append("locked")))
 
     def defaults(*_):
         assert observed == ["locked"]
@@ -1210,7 +1211,7 @@ def test_repair_photo_attach_refuses_a_foreign_key_before_quota(monkeypatch):
     from apps.core import lock_order
     from apps.maintenance.repairs import photos
 
-    monkeypatch.setattr(lock_order, "lock_makerspace", lambda *_, **__: SimpleNamespace(pk=2))
+    monkeypatch.setattr(lock_order, "lock_makerspace", create_autospec(lock_order.lock_makerspace, side_effect=lambda *_, **__: SimpleNamespace(pk=2)))
     with pytest.raises(ApiValidationError) as error:
         photos.attach(SimpleNamespace(makerspace_id=2), [("repairs/3/upload.jpg", 10, "image/jpeg")], "work", None)
     assert (error.value.status_code, error.value.detail["photos"].code) == (400, "invalid")

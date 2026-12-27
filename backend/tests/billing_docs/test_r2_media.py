@@ -180,7 +180,7 @@ def test_cleanup_skips_frozen_tenant_then_recovers(media):
     expired = model().objects.latest("pk")
     model().objects.filter(pk=expired.pk).update(expires_at=timezone.now() - timedelta(seconds=1))
     with patch("apps.tenant_migration.gate_runtime.assert_write_allowed",
-               side_effect=SourceMigrationGateClosed("Frozen", purpose="tenant_exit")):
+               side_effect=SourceMigrationGateClosed("Frozen", purpose="tenant_exit"), autospec=True):
         counts = cleanup_grants()
     assert counts == {"deleted": 0, "skipped": 1, "failed": 0}
     assert model().objects.filter(pk=expired.pk).exists()

@@ -128,7 +128,7 @@ class DeviceLeadTests(SimpleTestCase):
         with (
             patch.object(services_identity, "_device_makerspace_id", return_value=space.pk),
             patch.object(services_identity.transaction, "atomic", return_value=nullcontext()),
-            patch.object(services_identity, "lock_tenant", return_value=space) as lock,
+            patch.object(services_identity, "lock_tenant", return_value=space, autospec=True) as lock,
             patch.object(services_locks, "require_module"),
             patch.object(services_locks.rbac, "can", return_value=False),
             patch.object(services_identity.Device.objects, "select_for_update") as devices,
@@ -169,7 +169,7 @@ class DeviceLeadTests(SimpleTestCase):
             patch.object(labels.transaction, "atomic", return_value=nullcontext()),
             patch.object(labels, "scoped_batches"),
             patch.object(labels, "get_object_or_404", side_effect=[{"makerspace_id": 4}, device, batch]),
-            patch.object(labels, "lock_tenant", return_value=SimpleNamespace(pk=4)),
+            patch.object(labels, "lock_tenant", return_value=SimpleNamespace(pk=4), autospec=True),
             patch.object(labels, "authorize_staff"),
             patch.object(labels.rbac, "scope_by_action") as scope,
             patch.object(labels, "prints_labels", return_value=True),
@@ -195,7 +195,7 @@ class DeviceLeadTests(SimpleTestCase):
         query = MagicMock()
         query.filter.return_value.order_by.return_value.__getitem__.return_value = [booking]
         with (
-            patch.object(queue, "signed_read_admission", return_value=nullcontext(device)),
+            patch.object(queue, "signed_read_admission", return_value=nullcontext(device), autospec=True),
             patch.object(queue, "device_binding", return_value=(SimpleNamespace(created_at=1), machine, integration)),
             patch.object(queue.MachineServiceRequest.objects, "filter", return_value=query),
             patch.object(queue, "jobs_in_command_scope") as jobs,

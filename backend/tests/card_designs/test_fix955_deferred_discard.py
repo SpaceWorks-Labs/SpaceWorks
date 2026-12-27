@@ -24,7 +24,7 @@ def _applying(slug):
 def _run(space, batch):
     with mock.patch.object(photo_batch_apply.roster, "authorise", return_value=(space, None)), \
             mock.patch.object(photo_batch_apply, "_apply_item", return_value=""), \
-            mock.patch("apps.tenant_migration.gate_runtime.assert_write_allowed"):
+            mock.patch("apps.tenant_migration.gate_runtime.assert_write_allowed", autospec=True):
         return photo_batch_apply.apply_chunk(batch.pk)
 
 

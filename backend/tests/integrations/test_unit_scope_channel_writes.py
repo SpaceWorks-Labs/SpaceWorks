@@ -1,4 +1,5 @@
 """unit-scope-wider-3 r4 F1: staff limited to one unit read the message channels and change none (decision 2252)."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace as NS
@@ -49,13 +50,13 @@ def test_each_write_view_asks_for_the_whole_space_first(view, method, kwargs, li
 def _no_locks(monkeypatch, module, rows):
     monkeypatch.setattr(module, "tenant_write", lambda *a: nullcontext())
     monkeypatch.setattr(module, "transaction", NS(atomic=nullcontext))
-    monkeypatch.setattr(module, "lock_domain_parent", lambda *a, **k: rows)
+    monkeypatch.setattr(module, "lock_domain_parent", create_autospec(module.lock_domain_parent, side_effect=lambda *a, **k: rows))
 
 
 def test_the_writer_asks_again_under_the_lock(limits, monkeypatch):  # noqa: F811
     rows = NS(get_or_create=Mock(side_effect=AssertionError("wrote for a limited manager")))
     _no_locks(monkeypatch, configuration, rows)
-    monkeypatch.setattr(configuration, "lock_makerspace", lambda *a, **k: None)
+    monkeypatch.setattr(configuration, "lock_makerspace", create_autospec(configuration.lock_makerspace, return_value=None))
     monkeypatch.setattr("apps.integrations.messaging.locks.advisory_lock", lambda *a: None)
     monkeypatch.setattr(rbac, "is_space_manager_identity", lambda *a: True)
     limits.narrow = {MANAGE}

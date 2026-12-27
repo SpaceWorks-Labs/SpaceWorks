@@ -159,7 +159,7 @@ def test_tenant_mutations_take_gate_before_whatsapp_sender(space, member, operat
         sender_lock(key)
 
     with patch.object(gate_runtime, "_assert_gate_state", side_effect=gate), \
-            patch.object(module, "lock_whatsapp_sender", side_effect=sender):
+            patch.object(module, "lock_whatsapp_sender", side_effect=sender, autospec=True):
         if operation == "consent":
             consent.grant_consent(user=member, makerspace_id=space.pk, channel="whatsapp", action="opted_in")
         else:

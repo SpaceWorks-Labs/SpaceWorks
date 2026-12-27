@@ -1,5 +1,7 @@
 """An in-flight writer must observe departure after waiting on the owner lock."""
 
+from unittest.mock import create_autospec
+from pkgutil import resolve_name
 from tests.support.concurrency import _BoundedThreadPoolExecutor as ThreadPoolExecutor
 from threading import Event
 from time import monotonic, sleep
@@ -42,7 +44,7 @@ def _writer(kind, space, owner, actor, monkeypatch):
         # Decision 223: the desk admits the borrower (presence, term, guest pass) through guest_lending.
         monkeypatch.setattr(
             "apps.hardware_requests.direct_loan_workflow.guest_lending.admit_borrower",
-            lambda *args, **kwargs: SimpleNamespace(membership=None, guest_pass=None),
+            create_autospec(resolve_name("apps.hardware_requests.direct_loan_workflow.guest_lending.admit_borrower"), side_effect=lambda *args, **kwargs: SimpleNamespace(membership=None, guest_pass=None)),
         )
         return lambda: issue_direct_loan(
             space, actor, borrower=owner, evidence_id=evidence.pk, remark="Handout",

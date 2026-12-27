@@ -60,7 +60,7 @@ def test_a_skipped_run_is_not_recorded_as_a_run_and_tells_the_managers():
     schedule = _schedule()
     with patch.object(services.transaction, "atomic", nullcontext), \
             patch.object(services.rbac, "scope_for_scheduled_work"), \
-            patch.object(services, "lock_audited_rows") as lock, \
+            patch.object(services, "lock_audited_rows", autospec=True) as lock, \
             patch.object(services, "advance_next_run", return_value=9), patch.object(services, "audit"), \
             patch.object(services, "_skip_reason", return_value="creator_not_space_staff"), \
             patch.object(services.holders, "tell_managers") as told:

@@ -15,7 +15,7 @@ class PayoutUnitTests(SimpleTestCase):
     def test_an_out_of_unit_obligation_reads_as_missing_to_staff_but_not_to_its_owner(self):
         row = SimpleNamespace(makerspace=object(), makerspace_id=4, owner_member_id=9)
         with patch.object(http, "get_object_or_404", return_value=row), patch.object(http, "authorize"), \
-                patch.object(http, "assert_write_allowed"), patch.object(http.EventPayoutObligation, "objects"), \
+                patch.object(http, "assert_write_allowed", autospec=True), patch.object(http.EventPayoutObligation, "objects"), \
                 patch.object(unit_scope, "allowed_user_ids", return_value={5}):
             with self.assertRaises(PayoutError) as refused:
                 http.obligation(REQUEST, "x", makerspace_id=4)

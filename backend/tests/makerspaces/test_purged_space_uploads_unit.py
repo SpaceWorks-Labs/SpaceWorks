@@ -1,4 +1,5 @@
 """After a purge the upload clean-up leaves a file that somebody else still names (servability-r4 F1)."""
+from unittest.mock import create_autospec
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -13,6 +14,8 @@ from tests.purge_store_helpers import StoreClient
 
 KEY, STAGED = "member/7/face.png", "staging/public-images/member/7/face.png"
 EVERY_FILE = {("files", STAGED), ("pictures", KEY)}
+
+REAL_LOCK_SPACE = storage_reservation_uploads._lock_space  # read before any case replaces it
 
 
 @pytest.fixture
@@ -34,7 +37,7 @@ def claim(monkeypatch, settings):
             get=found.get, select_for_update=lambda: found,
             extra=lambda **_kw: SimpleNamespace(get=lambda **_kw: SimpleNamespace(claim_version="1"))))
         monkeypatch.setattr(EvidencePhoto, "objects", SimpleNamespace(select_for_update=lambda **_kw: nobody))
-        monkeypatch.setattr(storage_reservation_uploads, "_lock_space", lambda *_args, **_kw: space)
+        monkeypatch.setattr(storage_reservation_uploads, "_lock_space", create_autospec(REAL_LOCK_SPACE, side_effect=lambda *_args, **_kw: space))
         return storage_reservation_uploads._claim_upload.__wrapped__(1, now=now, cancel=False, held=held)
 
     return run

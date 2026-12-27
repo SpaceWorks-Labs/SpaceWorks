@@ -1,4 +1,5 @@
 """B04-r3 F3 (decision 2196): the certificate count and three narrowed surfaces stay inside the actor's unit."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -33,7 +34,7 @@ def test_the_eligible_count_is_the_unit_s(monkeypatch):
 def _issuance(monkeypatch):
     prepared = SimpleNamespace(account_ids=(), revalidate=None,
                                recipient=lambda kind, pk: SimpleNamespace(member_id=pk))
-    monkeypatch.setattr(services_capabilities, "admit_capabilities", lambda *args, **kwargs: None)
+    monkeypatch.setattr(services_capabilities, "admit_capabilities", create_autospec(services_capabilities.admit_capabilities, return_value=None))
     monkeypatch.setattr(batches, "prepare_issuance", lambda *args, **kwargs: prepared)
     monkeypatch.setattr(batches, "event_command", lambda *args, **kwargs: nullcontext((EVENT, object())))
     monkeypatch.setattr(batches, "require_subject", lambda *args, **kwargs: None)

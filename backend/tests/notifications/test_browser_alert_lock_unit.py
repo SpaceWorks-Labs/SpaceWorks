@@ -1,4 +1,5 @@
 """The space is never held while a browser push is on its way, and no push is sent twice."""
+from unittest.mock import create_autospec
 import logging
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -62,7 +63,7 @@ def world(monkeypatch):
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.tenant_write", tenant_write)
     # No database here: the task gate's recovery check is not what is under test.
     monkeypatch.setattr("apps.tenant_migration.task_gate._require_normal_recovery_mode", lambda: None)
-    monkeypatch.setattr(browser_alerts, "lock_makerspaces", lambda *_a, **_k: None)
+    monkeypatch.setattr(browser_alerts, "lock_makerspaces", create_autospec(browser_alerts.lock_makerspaces, return_value=None))
     monkeypatch.setattr(browser_alerts, "_post", post)
     if hasattr(browser_alerts, "is_dead"):
         monkeypatch.setattr(browser_alerts, "is_dead", lambda _row: False)

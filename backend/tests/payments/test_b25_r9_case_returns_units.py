@@ -1,4 +1,5 @@
 """backend-B25-r9 L2: a refund of everything closed the waiting case and then failed: the case comes back."""
+from unittest.mock import create_autospec
 from decimal import Decimal as D
 from types import SimpleNamespace as NS
 
@@ -55,7 +56,7 @@ def test_nothing_reopens_without_money_or_beside_another_case(monkeypatch, chang
 def test_the_closed_case_keeps_which_refund_closed_it(monkeypatch):
     case, kept = _case(status="open"), []
     monkeypatch.setattr(services_refund_cases, "refundable_balance", lambda _payment: D(0))
-    monkeypatch.setattr(services_refund_cases, "lock_makerspaces", lambda *_a, **_k: None)
+    monkeypatch.setattr(services_refund_cases, "lock_makerspaces", create_autospec(services_refund_cases.lock_makerspaces, return_value=None))
     monkeypatch.setattr(services_refund_cases, "record_case", lambda _actor, action, _row, **meta: kept.append((action, meta)))
     monkeypatch.setattr(RefundCase, "objects", NS(select_for_update=lambda **_: NS(filter=lambda **_k: [case])))
 

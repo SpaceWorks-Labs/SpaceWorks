@@ -37,7 +37,7 @@ class MachineLeadTests(SimpleTestCase):
         for duration, percent, field in ((True, 20, "duration_minutes"), (2, False, "percent_complete")):
             with (
                 self.subTest(field=field),
-                patch.object(service_manual_usage, "lock_makerspaces"),
+                patch.object(service_manual_usage, "lock_makerspaces", autospec=True),
                 patch.object(service_manual_usage.Machine.objects, "select_for_update"),
                 patch.object(service_manual_usage, "_retired"),
                 self.assertRaises(ValidationError) as raised,
@@ -95,7 +95,7 @@ class MachineLeadTests(SimpleTestCase):
         job = SimpleNamespace(makerspace_id=4, pk=6, run_consumable_pool_id=7, reserved_quantity=Decimal(0))
         with (
             patch.object(service_metering.transaction, "atomic", return_value=nullcontext()),
-            patch.object(service_metering, "lock_makerspaces"),
+            patch.object(service_metering, "lock_makerspaces", autospec=True),
             patch.object(service_metering.MachineServiceRequest.objects, "select_for_update") as lock,
             patch.object(service_metering, "_apply") as apply,
         ):

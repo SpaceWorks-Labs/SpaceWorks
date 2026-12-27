@@ -1,5 +1,6 @@
 """persona-fx-borrowers F7 without a database: the real token, link and redeem checks with stubbed rows."""
 
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace
 
@@ -75,7 +76,7 @@ def test_password_sign_in_off_stops_the_sending_and_an_older_link(person, monkey
 
 def test_a_switched_off_record_is_refused_before_a_mail(person, monkeypatch):
     monkeypatch.setattr(link.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(link, "lock_makerspace", lambda *_args, **_kwargs: None)
+    monkeypatch.setattr(link, "lock_makerspace", create_autospec(link.lock_makerspace, return_value=None))
     monkeypatch.setattr(link, "_walk_in_of", lambda *_args: 7)
     monkeypatch.setattr(link.User.objects, "select_for_update", lambda: link.User.objects)
     monkeypatch.setattr(link, "_mail", lambda *_args: pytest.fail("a link that can never work"))

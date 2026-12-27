@@ -1,4 +1,5 @@
 """screens-07 F1 (decision 2206), database-free: correcting a minor's record never drops the guardian or the consent."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -43,7 +44,7 @@ def world(monkeypatch):
         select_for_update=lambda: SimpleNamespace(filter=lambda **kw: state.signed.append(kw) or [
             SimpleNamespace(revoked_at=None, revoked_by=None, save=lambda **kw: state.revoked.append(1))]))))
     monkeypatch.setattr(minors, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(minors, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(minors, "lock_makerspace", create_autospec(minors.lock_makerspace, return_value=None))
     monkeypatch.setattr(minors, "_write_gate", lambda *args: None)
     monkeypatch.setattr(minors, "policy_for", lambda space: SimpleNamespace(adult_age=18))
     monkeypatch.setattr(minors, "_local_today", lambda space: minors.date(2026, 12, 23))
@@ -165,7 +166,7 @@ def test_the_connected_account_can_leave_and_staff_are_told(world, monkeypatch):
     told = []
     monkeypatch.setattr(guardian_change, "MinorProfile", minors.MinorProfile)
     monkeypatch.setattr(guardian_change, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(guardian_change, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(guardian_change, "lock_makerspace", create_autospec(guardian_change.lock_makerspace, return_value=None))
     monkeypatch.setattr(notifications_guardian, "notify_declined", told.append)
     world.profile = _profile(**LINKED)
     guardian_change.leave(world.profile.guardian_user, world.profile.makerspace, 6)

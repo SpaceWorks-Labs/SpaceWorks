@@ -1,5 +1,6 @@
 """No database: whoever makes something that outlives a session locks the account of the request before it is stored."""
 
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from inspect import unwrap
 from types import SimpleNamespace
@@ -73,7 +74,7 @@ def test_an_invitation_sent_again(ended, sending, monkeypatch):
 
 def test_the_calendar_of_a_member(ended, monkeypatch):
     membership = SimpleNamespace(pk=4, makerspace_id=3)
-    monkeypatch.setattr(member_feed, "lock_makerspace", lambda *args, **kwargs: None)
+    monkeypatch.setattr(member_feed, "lock_makerspace", create_autospec(member_feed.lock_makerspace, return_value=None))
     monkeypatch.setattr(member_feed, "require_module_locked", lambda *args: SPACE)
     monkeypatch.setattr(member_feed, "feature_enabled", lambda *args: True)
     with mock.patch.object(member_feed.MakerspaceMembership.objects, "select_for_update") as rows, \
@@ -84,7 +85,7 @@ def test_the_calendar_of_a_member(ended, monkeypatch):
 
 
 def test_the_calendar_of_a_person(ended, monkeypatch):
-    monkeypatch.setattr(personal_feed, "lock_makerspaces", lambda *args, **kwargs: None)
+    monkeypatch.setattr(personal_feed, "lock_makerspaces", create_autospec(personal_feed.lock_makerspaces, return_value=None))
     with mock.patch.object(personal_feed.PersonalCalendarFeed, "objects") as feeds:
         _refused(ended, lambda: unwrap(personal_feed.issue_or_rotate)(SPACE, ASKED, "shifts"))
     feeds.create.assert_not_called()
@@ -92,7 +93,7 @@ def test_the_calendar_of_a_person(ended, monkeypatch):
 
 def test_the_calendar_of_the_upkeep(ended, monkeypatch):
     monkeypatch.setattr(maintenance_feed.rbac, "scope_by_makerspace", lambda *args, **kwargs: None)
-    monkeypatch.setattr(maintenance_feed, "lock_makerspace_rows", mock.Mock())
+    monkeypatch.setattr(maintenance_feed, "lock_makerspace_rows", create_autospec(maintenance_feed.lock_makerspace_rows))
     monkeypatch.setattr(maintenance_feed, "feed_space", lambda *args: SPACE)
     monkeypatch.setattr(maintenance_feed.rbac, "scope_verified_tenant", mock.Mock(side_effect=AssertionError("stored")))
     _refused(ended, lambda: unwrap(maintenance_feed.issue)(ASKED, SPACE))

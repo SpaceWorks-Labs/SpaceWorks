@@ -1,4 +1,5 @@
 """screens-07 r2 F1 and F2, database-free: the e-mailed guardian link and an unchanged guardian account."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -85,7 +86,7 @@ def world(monkeypatch):
             row.pk in pk__in if pk__in is not None else row.merged_into_id in merged_into_id__in)))))
     state.others = []
     monkeypatch.setattr(guardian_link, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(guardian_link, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(guardian_link, "lock_makerspace", create_autospec(guardian_link.lock_makerspace, return_value=None))
     monkeypatch.setattr(guardian_link, "policy_for", lambda space: None)
     monkeypatch.setattr(guardian_link.audit, "record", record)
     monkeypatch.setattr(minors, "_write_gate", lambda space: None)
@@ -299,7 +300,7 @@ def _connected(world, monkeypatch):
     monkeypatch.setattr(guardian_change, "MinorProfile", SimpleNamespace(objects=SimpleNamespace(
         select_for_update=lambda: SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: world.profile)))))
     monkeypatch.setattr(guardian_change, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(guardian_change, "lock_makerspace", lambda *args, **kw: None)
+    monkeypatch.setattr(guardian_change, "lock_makerspace", create_autospec(guardian_change.lock_makerspace, return_value=None))
     monkeypatch.setattr(minors, "_revoke_live", lambda *args, **kw: 0)
     monkeypatch.setattr("apps.makerspaces.notifications_guardian.notify_declined", lambda profile: None)
     guardian_link.claim(_account(), SPACE, guardian_link.make_token(world.profile))

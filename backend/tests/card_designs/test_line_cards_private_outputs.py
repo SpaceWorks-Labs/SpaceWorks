@@ -1,3 +1,5 @@
+from unittest.mock import create_autospec
+from pkgutil import resolve_name
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -24,7 +26,7 @@ def test_final_zip_keeps_each_card_when_a_part_has_duplicate_filenames(monkeypat
         warnings.simplefilter("ignore", UserWarning)
         contents.writestr("card.pdf", b"first holder")
         contents.writestr("card.pdf", b"second holder")
-    monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", Mock())
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", create_autospec(resolve_name("apps.tenant_migration.gate_runtime.assert_write_allowed")))
     monkeypatch.setattr(job_outputs, "get_bytes", lambda key: part.getvalue())
     store = Mock()
     monkeypatch.setattr(job_outputs, "put_bytes", store)

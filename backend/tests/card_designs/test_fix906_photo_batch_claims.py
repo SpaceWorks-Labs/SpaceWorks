@@ -54,6 +54,6 @@ def test_apply_chunk_claims_only_an_applying_batch_and_applies_it_through_the_lo
     assert photo_batch_apply.apply_chunk(open_batch.pk) is False  # a draft is never applied
     applying = _batch(space, state=CardPhotoBatch.State.APPLYING)
     with mock.patch.object(photo_batch_apply, "_apply_locked", return_value=True) as body, \
-            mock.patch("apps.tenant_migration.gate_runtime.assert_write_allowed"):
+            mock.patch("apps.tenant_migration.gate_runtime.assert_write_allowed", autospec=True):
         assert photo_batch_apply.apply_chunk(applying.pk) is True
     assert body.call_args.args[0].pk == applying.pk

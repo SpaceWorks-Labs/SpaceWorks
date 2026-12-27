@@ -148,7 +148,7 @@ class BookingLeadTests(SimpleTestCase):
                                  is_active=True)
         with (
             override_settings(BOOKING_REQUIRE_LINKED_MACHINE_TYPE=True),
-            patch.object(services_spaces, "lock_domain_parent") as lock,
+            patch.object(services_spaces, "lock_domain_parent", autospec=True) as lock,
             patch.object(services_spaces, "_machine_type", return_value=SimpleNamespace(pk=7)),
             patch("apps.bookings.booking_authority.require"),
             patch("apps.bookings.booking_authority.can_manage_grants", return_value=True),

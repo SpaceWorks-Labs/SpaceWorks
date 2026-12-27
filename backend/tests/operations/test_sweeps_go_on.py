@@ -1,4 +1,5 @@
 """One space or row that fails never ends a periodic job for the others (no database)."""
+from unittest.mock import create_autospec
 from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace as Row
 
@@ -104,7 +105,7 @@ def test_expired_exports(worked, monkeypatch):
         yield
 
     worked.patch(exports, "report_file_write", write)
-    worked.patch(exports, "lock_makerspace_rows", lambda *args, **kwargs: (_ for _ in ()).throw(NotFound()))
+    worked.patch(exports, "lock_makerspace_rows", create_autospec(exports.lock_makerspace_rows, side_effect=lambda *args, **kwargs: (_ for _ in ()).throw(NotFound())))
     exports.sweep_export_jobs(timezone.now())
     assert worked.seen == [1, 2, 3]
 
@@ -210,7 +211,7 @@ def test_a_move_notice_that_fails_leaves_the_other_notices_going(worked):
     worked.patch(recovery, "interrupted", lambda *args: None)
     worked.patch(recovery, "transaction", Row(atomic=nullcontext, on_commit=lambda run: None))
     worked.patch(recovery, "try_acquire_exclusive", lambda space_id: True)
-    worked.patch(recovery, "lock_makerspace_rows", lambda *args, **kwargs: Row(first=lambda: object()))
+    worked.patch(recovery, "lock_makerspace_rows", create_autospec(recovery.lock_makerspace_rows, side_effect=lambda *args, **kwargs: Row(first=lambda: object())))
     worked.patch(recovery, "export_output_path", lambda *args: None)
     worked.patch(recovery.audit, "record", lambda *args, **kwargs: None)
     worked.patch(recovery, "release_run_of", lambda space_id, attempt: marked.append(space_id))

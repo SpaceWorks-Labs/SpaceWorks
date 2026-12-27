@@ -1,5 +1,6 @@
 """Nobody is charged, or approved, for an application that can never admit them; reminders stay quiet
 where paying is refused (backend-B05 r9). Without a database: the real functions, stubbed reads."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
@@ -39,7 +40,7 @@ def _vouch(monkeypatch, *, managed, access="active", state="requested"):
     valid.return_value.count.return_value = 1
     monkeypatch.setattr(vouching, "valid_vouches", valid)
     monkeypatch.setattr(vouching.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(lock_order, "lock_makerspace", Mock())
+    monkeypatch.setattr(lock_order, "lock_makerspace", create_autospec(lock_order.lock_makerspace))
     monkeypatch.setattr(membership_plan_policy, "plan_policy", lambda _space, _plan, value: value)
     monkeypatch.setattr(notifications_p2_vouches, "notify_vouch", Mock())
     monkeypatch.setattr(membership_join_order, "effective_order", Mock(return_value="direct"))
@@ -82,7 +83,7 @@ def test_approval_the_older_way_refuses_a_restricted_account(monkeypatch):
     requests.objects.select_related.return_value.get.return_value = row
     requests.objects.select_for_update.return_value.get.return_value = row
     monkeypatch.setattr(membership_legacy, "MembershipRequest", requests)
-    monkeypatch.setattr(membership_legacy, "lock_makerspace", Mock())
+    monkeypatch.setattr(membership_legacy, "lock_makerspace", create_autospec(membership_legacy.lock_makerspace))
     monkeypatch.setattr(membership_legacy, "_activate_membership", activate)
     monkeypatch.setattr(membership_legacy.transaction, "atomic", nullcontext)
     with pytest.raises(ValidationError, match="unrestricted"):
@@ -113,7 +114,7 @@ def test_an_applicant_cannot_cancel_while_staff_check_their_payment(monkeypatch)
     row = SimpleNamespace(state="awaiting_payment", admission_payment_id=3, admission_payment=SimpleNamespace(pk=3))
     close = Mock()
     monkeypatch.setattr(views_admission, "own_admission_space", lambda _user, _pk: space)
-    monkeypatch.setattr(views_admission, "lock_makerspace", Mock(return_value=space))
+    monkeypatch.setattr(views_admission, "lock_makerspace", create_autospec(views_admission.lock_makerspace, return_value=space))
     monkeypatch.setattr(views_admission, "require_module", Mock())
     monkeypatch.setattr(views_admission, "get_object_or_404", Mock(return_value=row))
     monkeypatch.setattr(views_admission, "MembershipRequest", MagicMock())
@@ -139,7 +140,7 @@ def test_an_applicant_cannot_cancel_while_their_bank_payment_runs(monkeypatch):
     row = SimpleNamespace(state="awaiting_payment", admission_payment_id=3, admission_payment=SimpleNamespace(pk=3))
     close = Mock()
     monkeypatch.setattr(views_admission, "own_admission_space", lambda _user, _pk: space)
-    monkeypatch.setattr(views_admission, "lock_makerspace", Mock(return_value=space))
+    monkeypatch.setattr(views_admission, "lock_makerspace", create_autospec(views_admission.lock_makerspace, return_value=space))
     monkeypatch.setattr(views_admission, "require_module", Mock())
     monkeypatch.setattr(views_admission, "get_object_or_404", Mock(return_value=row))
     monkeypatch.setattr(views_admission, "MembershipRequest", MagicMock())

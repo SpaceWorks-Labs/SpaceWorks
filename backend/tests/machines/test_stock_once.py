@@ -3,6 +3,7 @@
 The first tests need no database: they call the real functions with a log in memory. The last two go through HTTP.
 """
 
+from unittest.mock import create_autospec
 from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
@@ -110,7 +111,7 @@ def spool(monkeypatch, log):
     chain = SimpleNamespace(get=lambda: machine, first=lambda: row)
     chain.filter = chain.select_for_update = chain.select_related = lambda *args, **kwargs: chain
     monkeypatch.setattr(services_consumables, "Machine", SimpleNamespace(objects=chain))
-    monkeypatch.setattr(services_consumables, "lock_related_makerspaces", lambda *args, **kwargs: chain)
+    monkeypatch.setattr(services_consumables, "lock_related_makerspaces", create_autospec(services_consumables.lock_related_makerspaces, side_effect=lambda *args, **kwargs: chain))
     monkeypatch.setattr(services_consumables, "MachineConsumable", SimpleNamespace(
         objects=chain, Measurement=MachineConsumable.Measurement, _meta=MachineConsumable._meta))
     monkeypatch.setattr(services_consumables.access, "can_operate_machine", lambda *args: True)
@@ -164,7 +165,7 @@ def test_the_shop_says_it_too(monkeypatch, log):
     pens._state.fields_cache["makerspace"] = SimpleNamespace(pk=1)
     rows = SimpleNamespace(get=lambda **_wanted: pens)
     monkeypatch.setattr(gates, "write_allowed", lambda _space: None)
-    monkeypatch.setattr(services_catalogue, "lock_makerspaces", lambda *args, **kwargs: None)
+    monkeypatch.setattr(services_catalogue, "lock_makerspaces", create_autospec(services_catalogue.lock_makerspaces, return_value=None))
     monkeypatch.setattr(services_catalogue, "ShopVariant", SimpleNamespace(
         objects=SimpleNamespace(select_for_update=lambda: rows)))
     monkeypatch.setattr(services_catalogue, "audit", log)

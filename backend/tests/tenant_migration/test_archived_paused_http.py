@@ -1,5 +1,6 @@
 """A space that is archived AND paused: real requests and a job answer as before the /control/ repair, write nothing."""
 
+from unittest.mock import create_autospec
 from datetime import timedelta
 
 import pytest
@@ -146,7 +147,7 @@ def test_a_job_is_stopped_before_its_body(monkeypatch):
     event = Event.objects.create(makerspace=lab, title="Meet", starts_at=now, ends_at=now + timedelta(hours=1),
                                  status=Event.Status.PUBLISHED)
     ran = []
-    monkeypatch.setattr(notice_admission, "run_admitted", lambda *args: ran.append(1))
+    monkeypatch.setattr(notice_admission, "run_admitted", create_autospec(notice_admission.run_admitted, side_effect=lambda *args: ran.append(1)))
     _close(lab)
     before = list(Event.objects.values()), _writes()
 

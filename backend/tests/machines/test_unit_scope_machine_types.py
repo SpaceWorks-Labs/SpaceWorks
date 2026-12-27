@@ -2,6 +2,7 @@
 
 A type has no owner, so none belongs to one unit. The cases marked `django_db` need PostgreSQL; the others do not.
 """
+from unittest.mock import create_autospec
 from types import SimpleNamespace as NS
 
 import pytest
@@ -35,7 +36,7 @@ def test_the_session_limit_is_read_by_everyone_and_changed_by_whole_space_staff_
     from apps.admin_api import views_machine_session_settings as views
     from apps.machines import access, sessions_state
     monkeypatch.setattr(views, "_space", lambda *_a: SPACE)
-    monkeypatch.setattr(views, "lock_makerspace", lambda *_a, **_k: SPACE)
+    monkeypatch.setattr(views, "lock_makerspace", create_autospec(views.lock_makerspace, side_effect=lambda *_a, **_k: SPACE))
     monkeypatch.setattr(views, "get_or_bare_404", lambda *_a, **_k: NS(pk=1))
     monkeypatch.setattr(views, "policy_for", lambda *_a: NS(session_max_minutes=240))
     monkeypatch.setattr(sessions_state, "require_sessions", lambda *_a: None)

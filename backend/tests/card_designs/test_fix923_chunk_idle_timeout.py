@@ -1,4 +1,6 @@
 """FIX-923: apply_chunk bounds how long its transaction may sit idle (a hung storage call) under the batch lock."""
+from unittest.mock import create_autospec
+from pkgutil import resolve_name
 from datetime import timedelta
 
 import pytest
@@ -25,6 +27,6 @@ def test_chunk_sets_a_transaction_local_idle_timeout(monkeypatch):
         return False
 
     monkeypatch.setattr(photo_batch_apply, "_apply_locked", body)
-    monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", lambda *_: None)
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", create_autospec(resolve_name("apps.tenant_migration.gate_runtime.assert_write_allowed"), return_value=None))
     assert photo_batch_apply.apply_chunk(batch.pk) is False
     assert seen == ["2min"]

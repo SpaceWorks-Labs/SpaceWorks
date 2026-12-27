@@ -1,5 +1,6 @@
 """Pre-dispatch tenant admission and URLconf drift coverage (decision 1665)."""
 
+from unittest.mock import create_autospec
 from contextlib import contextmanager, nullcontext
 from dataclasses import replace
 from datetime import time, timedelta
@@ -154,7 +155,7 @@ def test_tenant_route_dispatch_uses_early_gate(route, name, method, declaration,
         filter=lambda **_kwargs: SimpleNamespace(count=lambda: 1),
     ))
     monkeypatch.setattr(locked_request, "_probe_binding", lambda *_args: None)
-    monkeypatch.setattr(locked_request, "admits_station_pin", lambda *_args: False)
+    monkeypatch.setattr(locked_request, "admits_station_pin", create_autospec(locked_request.admits_station_pin, return_value=False))
     monkeypatch.setattr(locked_request, "missing_target", lambda _request, route, _original: (route, Empty))
 
     def absent_refusal(_view, _name):

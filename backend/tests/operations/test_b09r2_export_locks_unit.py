@@ -21,7 +21,7 @@ class ExportLockTests(SimpleTestCase):
         manager.select_for_update.side_effect = lambda **kwargs: (order.append("job-lock"), manager)[1]
         with patch.object(jobs.ReportExportJob, "objects", manager), \
                 patch.object(jobs, "_claim_export", return_value=True, create=True), \
-                patch.object(jobs, "lock_makerspaces", side_effect=lambda *a, **k: order.append("space-lock")), \
+                patch.object(jobs, "lock_makerspaces", side_effect=lambda *a, **k: order.append("space-lock"), autospec=True), \
                 patch.object(jobs, "transaction"), patch.object(jobs, "record"), \
                 patch.object(jobs, "ReportFileCleanup", create=True) as cleanup, \
                 patch.object(jobs, "_render", side_effect=lambda row: order.append("render") or 5):

@@ -1,4 +1,5 @@
 """Every start of a move refuses first what the pause would refuse later (decision 2399). No database."""
+from unittest.mock import create_autospec
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -18,7 +19,7 @@ ROOT = SimpleNamespace(is_superuser=True)
 @pytest.fixture
 def encryption_off(settings, monkeypatch):
     settings.PII_ENCRYPTION_ENABLED = False
-    monkeypatch.setattr(selfhost_move, "lock_makerspace", Mock(side_effect=AssertionError("nothing is recorded")))
+    monkeypatch.setattr(selfhost_move, "lock_makerspace", create_autospec(selfhost_move.lock_makerspace, side_effect=AssertionError("nothing is recorded")))
     monkeypatch.setattr(selfhost_move, "require_move_window", lambda *_: None)
     monkeypatch.setattr(selfhost_move, "_require_superadmin", lambda _actor: None)
     monkeypatch.setattr(selfhost_move, "canonical_one_shot_recipient", lambda _raw: ("age1x", "f"))

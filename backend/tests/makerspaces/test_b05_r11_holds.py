@@ -1,5 +1,6 @@
 """Money on its way is never cancelled under; a member can always leave; an application waits for the
 decision (backend-B05-r11 and r12). Without a database: the real functions, stubbed reads."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
@@ -58,7 +59,7 @@ def test_every_membership_charge_is_kept_not_refused(monkeypatch, subject, state
     charges.filter.return_value = charges.order_by.return_value = charges
     charges.first.return_value = payment
     monkeypatch.setattr(reconciliation, "Payment", model)
-    monkeypatch.setattr(reconciliation, "lock_makerspaces", Mock())
+    monkeypatch.setattr(reconciliation, "lock_makerspaces", create_autospec(reconciliation.lock_makerspaces))
     monkeypatch.setattr(reconciliation.transaction, "atomic", nullcontext)
     result = reconciliation.cancel_pending.__wrapped__(makerspace=SimpleNamespace(pk=1), subject_type=subject,
                                                        subject_id=4, actor=None)

@@ -1,4 +1,5 @@
 """A reversed decision takes its refund back, also when it joined a member's request. No database."""
+from unittest.mock import create_autospec
 from datetime import datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace as NS
@@ -25,11 +26,11 @@ def cases(monkeypatch):
     rows = Table()
     monkeypatch.setattr(RefundCase, "objects", rows)
     for module in (services_refund_cases, services_refund_partial):
-        monkeypatch.setattr(module, "_lock_payment", lambda *_a, **_k: PAYMENT)
+        monkeypatch.setattr(module, "_lock_payment", create_autospec(module._lock_payment, side_effect=lambda *_a, **_k: PAYMENT))
         monkeypatch.setattr(module, "record_case", Mock())
         monkeypatch.setattr(module, "_notify", Mock())
         monkeypatch.setattr(module, "refundable_balance", lambda _payment: Decimal("10.00"))
-    monkeypatch.setattr(services_refund_cases, "lock_makerspaces", Mock())
+    monkeypatch.setattr(services_refund_cases, "lock_makerspaces", create_autospec(services_refund_cases.lock_makerspaces))
     monkeypatch.setattr(services_refund_partial, "add_due_share", services_refund_partial.add_due_share.__wrapped__)
     monkeypatch.setattr(reconciliation, "cancel_pending", lambda **_named: PAYMENT)
     monkeypatch.setattr(programme_charges, "record", Mock())

@@ -45,7 +45,7 @@ def test_submit_runs_the_source_gate_with_the_space_id_before_creating_anything(
     space = space_with("mp-gate")
     product = make_product(space)
     member = make_user("mp-gate-m", access_status="active")
-    with patch("apps.tenant_migration.gate_runtime.assert_write_allowed", side_effect=Boom) as gate:
+    with patch("apps.tenant_migration.gate_runtime.assert_write_allowed", side_effect=Boom, autospec=True) as gate:
         with pytest.raises(Boom):
             submit(space, member, product)
     gate.assert_called_once_with(space.id)
@@ -259,7 +259,7 @@ def test_expire_request_refuses_when_the_pickup_window_switch_is_off():
 
 def test_expire_request_runs_the_source_gate_with_the_space_id():
     space, product, request = _accepted_with_deadline("mp-expire-gate", 1)
-    with patch("apps.tenant_migration.gate_runtime.assert_write_allowed", side_effect=Boom) as gate:
+    with patch("apps.tenant_migration.gate_runtime.assert_write_allowed", side_effect=Boom, autospec=True) as gate:
         with pytest.raises(Boom):
             request_lifecycle.expire_request(request, now=request.pickup_until + timedelta(days=1))
     gate.assert_called_once_with(space.id)

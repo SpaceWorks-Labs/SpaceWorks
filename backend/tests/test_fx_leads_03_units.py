@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import date
 from types import SimpleNamespace
@@ -124,7 +125,7 @@ def pending_checkout(monkeypatch):
     rows.select_for_update.return_value.select_related.return_value.get.return_value = payment
     monkeypatch.setattr(checkout.Payment, "objects", rows)
     monkeypatch.setattr(checkout.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(checkout, "lock_makerspaces", Mock())
+    monkeypatch.setattr(checkout, "lock_makerspaces", create_autospec(checkout.lock_makerspaces))
     monkeypatch.setattr(checkout, "require_payable_subject", Mock())
     monkeypatch.setattr(checkout, "settlement_in_progress", lambda _: False)
     merchant = Mock()
@@ -630,7 +631,7 @@ def test_account_merge_recomputes_reviewed_preview_after_locking_both_accounts(m
     monkeypatch.setattr(User.objects, "get", Mock(side_effect=[before, after]))
     monkeypatch.setattr(account_merge_proofs, "locked_intent", lambda *args: intent)
     monkeypatch.setattr(account_merge, "_spaces", lambda *args: [])
-    monkeypatch.setattr(account_merge, "_lock_spaces", Mock())
+    monkeypatch.setattr(account_merge, "_lock_spaces", create_autospec(account_merge._lock_spaces))
     monkeypatch.setattr(account_merge, "source_refusal", Mock(return_value=None))
     monkeypatch.setattr(account_merge, "require_survivor", Mock())
     monkeypatch.setattr("apps.accounts.account_merge_authority.new_factor", lambda source: False)

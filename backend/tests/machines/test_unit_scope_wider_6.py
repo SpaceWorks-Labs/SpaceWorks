@@ -2,6 +2,7 @@
 
 The cases marked `django_db` need PostgreSQL; the others do not.
 """
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace as NS
@@ -28,7 +29,7 @@ def test_the_public_print_queue_is_switched_by_whole_space_staff_only(limits, mo
     monkeypatch.setattr(queue_views, "require_printer_queue_authority", lambda *_a: None)
     monkeypatch.setattr(queue_views, "enable_public_queue", lambda *_a, **_k: None)
     monkeypatch.setattr(queue_views, "public_queue_setting", lambda *_a: None)
-    monkeypatch.setattr(queue_service, "assert_write_allowed", lambda *_a: None)
+    monkeypatch.setattr(queue_service, "assert_write_allowed", create_autospec(queue_service.assert_write_allowed, return_value=None))
     monkeypatch.setattr(queue_service, "require_module_locked", lambda *_a: SPACE)
     monkeypatch.setattr(queue_service, "require_printer_queue_authority", lambda *_a: None)
     view = queue_views.PublicPrinterQueueView()
@@ -68,7 +69,7 @@ def test_the_check_is_asked_again_on_the_locked_machine(monkeypatch):
     locked = NS(objects=NS(select_for_update=lambda: NS(get=lambda **_k: machine)))
     monkeypatch.setattr(access_views.access, "is_machine_admin", lambda *_a: True)
     monkeypatch.setattr(quiz_views, "is_machine_admin", lambda *_a: True)
-    monkeypatch.setattr(access_views, "lock_makerspaces", lambda *_a, **_k: None)
+    monkeypatch.setattr(access_views, "lock_makerspaces", create_autospec(access_views.lock_makerspaces, return_value=None))
     monkeypatch.setattr(access_views, "transaction", NS(atomic=nullcontext))
     monkeypatch.setattr(access_views, "refuse_if_retired", lambda *_a: None)
     monkeypatch.setattr(quiz_views, "tenant_write", lambda *_a: nullcontext())

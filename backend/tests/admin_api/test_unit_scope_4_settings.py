@@ -2,6 +2,7 @@
 
 The cases marked `django_db` need PostgreSQL; the others do not.
 """
+from unittest.mock import create_autospec
 from types import SimpleNamespace as NS
 
 import pytest
@@ -113,7 +114,7 @@ def test_a_material_price_is_whole_space_work(limits, monkeypatch):
 
 def test_a_room_with_a_price_is_opened_by_whole_space_staff_only(limits, monkeypatch):
     from apps.bookings import booking_authority, services_spaces
-    monkeypatch.setattr(services_spaces, "lock_makerspace", lambda *args, **kwargs: SPACE)
+    monkeypatch.setattr(services_spaces, "lock_makerspace", create_autospec(services_spaces.lock_makerspace, side_effect=lambda *args, **kwargs: SPACE))
     monkeypatch.setattr(booking_authority, "require_tenant", lambda *args: None)
     limits.narrow = {A.MANAGE_BOOKINGS}
     room = dict(makerspace=SPACE, actor=ACTOR, name="Room", kind="meeting", description="", capacity=1, location="",

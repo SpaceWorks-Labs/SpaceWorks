@@ -1,4 +1,5 @@
 """backend-B14-r7 F1, elsewhere: a price drop on a booking or a membership term never hides its cancellation."""
+from unittest.mock import create_autospec
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal as D
 from types import SimpleNamespace as NS
@@ -90,8 +91,8 @@ def test_only_a_cancellation_counts_as_one(case, assessed):
 
 def test_the_cancellation_joins_the_price_drop_once(monkeypatch):
     payment, added = _charge(monkeypatch, [WAITS], percent=50), []
-    monkeypatch.setattr(services_refund_cases, "lock_makerspaces", lambda *_a, **_k: None)
-    monkeypatch.setattr(services_refund_cases, "_lock_payment", lambda *_a, **_k: payment)
+    monkeypatch.setattr(services_refund_cases, "lock_makerspaces", create_autospec(services_refund_cases.lock_makerspaces, return_value=None))
+    monkeypatch.setattr(services_refund_cases, "_lock_payment", create_autospec(services_refund_cases._lock_payment, side_effect=lambda *_a, **_k: payment))
     monkeypatch.setattr(services_refund_cases, "_active", lambda _payment: WAITS)
     monkeypatch.setattr(RefundCase, "objects", NS(filter=lambda **_: NS(exists=lambda: True)))
     monkeypatch.setattr(services_refund_partial, "add_due_share", lambda _payment, **kw: added.append(kw) or "case")

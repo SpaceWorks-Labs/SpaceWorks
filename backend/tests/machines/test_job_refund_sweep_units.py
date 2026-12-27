@@ -1,4 +1,5 @@
 """T5: a stopped prepaid job whose refund case could not be opened is found again. No database."""
+from unittest.mock import create_autospec
 from datetime import datetime, timezone
 from types import SimpleNamespace as NS
 
@@ -34,10 +35,10 @@ def world(monkeypatch):
     patch(job_refund_sweep.MachineServiceRequest, "objects", NS(
         filter=lambda *_a, **found: _Rows(
             state.later if "pk__gt" in found else [NS(pk=5, makerspace_id=1, reprint_of_id=None)])))
-    patch(job_refund_sweep, "lock_makerspaces", lambda *_a, **_k: None)
+    patch(job_refund_sweep, "lock_makerspaces", create_autospec(job_refund_sweep.lock_makerspaces, return_value=None))
     patch(job_refund_sweep, "_assessed", lambda _payment: state.assessed)
     patch(job_charges, "prepaid_payment", lambda _job: state.payment)
-    patch(services_refund_cases, "_lock_payment", lambda *_a, **_k: state.payment)
+    patch(services_refund_cases, "_lock_payment", create_autospec(services_refund_cases._lock_payment, side_effect=lambda *_a, **_k: state.payment))
     patch(job_refunds, "refund_stopped_job", lambda job, actor, *, by_owner: state.seen.append((job.pk, by_owner)) or "case")
     return state
 

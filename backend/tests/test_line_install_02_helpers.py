@@ -233,7 +233,7 @@ class CallersUseTheWalk(Workspace):
                 "--plain", str(plain)]
         metrics = io.StringIO(json.dumps({"database_bytes": 0, "object_bytes": 0}))
         with patch.object(sys, "argv", argv), patch.object(sys, "stdin", metrics), \
-                patch.object(module, "admit") as admit:
+                patch.object(module, "admit", autospec=True) as admit:
             module.main()
         return admit
 

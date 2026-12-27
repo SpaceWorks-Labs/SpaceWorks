@@ -1,6 +1,7 @@
 """backend-B25-r9 L1 and O1: a smaller refund case waits, the desk pays directly. No database.
 
 The rule stands in the ledger, so it holds for every kind of charge, online and offline."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from decimal import Decimal as D
 from types import SimpleNamespace as NS
@@ -29,11 +30,11 @@ def _world(monkeypatch, *, due, balance=200, subject="booking", status="paid_onl
     rows = NS(select_related=lambda *_: NS(get=lambda **_: payment, filter=lambda **_: NS(first=lambda: payment)))
     for module in (services_refunds, services_refunds_offline):
         monkeypatch.setattr(module, "require_payer_in_scope", lambda *_: None)
-    monkeypatch.setattr(services_refunds, "lock_makerspaces", lambda *_a, **_k: None)
+    monkeypatch.setattr(services_refunds, "lock_makerspaces", create_autospec(services_refunds.lock_makerspaces, return_value=None))
     monkeypatch.setattr(services_refunds.transaction, "atomic", lambda *_: nullcontext())
     monkeypatch.setattr(Payment, "objects", NS(select_for_update=lambda **_: rows))
     monkeypatch.setattr(services_refunds_offline, "lock_makerspace_rows",
-                        lambda *_a, **_k: NS(values_list=lambda *_x, **_y: []))
+                        create_autospec(services_refunds_offline.lock_makerspace_rows, side_effect=lambda *_a, **_k: NS(values_list=lambda *_x, **_y: [])))
     monkeypatch.setattr(services_refunds_offline, "offline_refund_queryset", lambda *_: NS(
         select_for_update=lambda **_: rows))
     monkeypatch.setattr(services_refunds_offline.rbac, "can", lambda *_: True)

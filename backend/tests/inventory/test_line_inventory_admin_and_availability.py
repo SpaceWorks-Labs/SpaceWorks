@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock
@@ -108,7 +109,7 @@ def test_count_only_adjustment_checks_the_locked_tracking_mode(monkeypatch):
     locked = SimpleNamespace(tracking_mode=TrackingMode.INDIVIDUAL)
     save = Mock()
     monkeypatch.setattr(availability_quantities.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(availability_quantities, "lock_makerspaces", Mock())
+    monkeypatch.setattr(availability_quantities, "lock_makerspaces", create_autospec(availability_quantities.lock_makerspaces))
     monkeypatch.setattr(InventoryProduct.objects, "select_for_update", Mock(return_value=Mock(
         **{"get.return_value": locked},
     )))

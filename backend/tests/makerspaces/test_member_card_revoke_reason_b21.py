@@ -1,4 +1,5 @@
 """backend-B21 r3 F4: a member card keeps a code for why it was revoked, never somebody's words."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext, suppress
 from importlib import import_module
 from io import StringIO
@@ -33,7 +34,7 @@ def test_only_a_code_reaches_the_row_and_the_audit(monkeypatch, given, kept):
     rows = SimpleNamespace(select_for_update=lambda: SimpleNamespace(get=lambda pk: card))
     written = []
     monkeypatch.setattr(services, "MemberCard", SimpleNamespace(objects=rows))
-    monkeypatch.setattr(services, "lock_makerspace", lambda *a, **kw: None)
+    monkeypatch.setattr(services, "lock_makerspace", create_autospec(services.lock_makerspace, return_value=None))
     monkeypatch.setattr(services, "active_qr", lambda card: None)
     monkeypatch.setattr(services, "redact", lambda card: None)
     monkeypatch.setattr("apps.card_designs.lifecycle.on_revoke", lambda kind, card: None)

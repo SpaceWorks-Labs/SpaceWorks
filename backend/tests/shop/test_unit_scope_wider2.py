@@ -2,6 +2,7 @@
 
 The cases marked `django_db` need PostgreSQL; the others do not.
 """
+from unittest.mock import create_autospec
 from datetime import timedelta
 from decimal import Decimal
 from types import SimpleNamespace as NS
@@ -39,7 +40,7 @@ def test_the_shop_report_is_for_the_whole_space(limits, monkeypatch):
 def test_only_whole_space_staff_confirm_a_count(limits, monkeypatch):
     session = NS(pk=1, status=ShopCashSession.Status.CLOSING, closed_by_id=99, makerspace_id=7)
     locked = NS(select_for_update=lambda **kwargs: NS(get=lambda: session))
-    monkeypatch.setattr(services_cash, "lock_related_makerspaces", lambda *args, **kwargs: locked)
+    monkeypatch.setattr(services_cash, "lock_related_makerspaces", create_autospec(services_cash.lock_related_makerspaces, side_effect=lambda *args, **kwargs: locked))
     monkeypatch.setattr(services_cash, "_finish", lambda row, actor: "closed")
     confirm = services_cash.confirm_cash.__wrapped__
     limits.narrow = {A.MANAGE_SHOP}

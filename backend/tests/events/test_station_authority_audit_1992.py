@@ -17,7 +17,7 @@ def test_station_admin_commands_stop_when_live_authority_is_gone(command):
     arguments = {"current_password": "example"} if command == "reveal" else {}
     with (
         patch.object(services, "_locked_event", return_value=event),
-        patch.object(services_station, "lock_authority", return_value=fresh) as lock,
+        patch.object(services_station, "lock_authority", return_value=fresh, autospec=True) as lock,
         patch.object(services_station.event_authority, "require", side_effect=Http404) as require,
         patch.object(services_station, "binding_for_event") as binding,
         pytest.raises(Http404) as error,

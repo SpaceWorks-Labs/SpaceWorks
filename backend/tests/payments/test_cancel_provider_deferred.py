@@ -1,4 +1,5 @@
 """B03 r2 F7: cancel_pending never calls the provider under its locks. No database."""
+from unittest.mock import create_autospec
 from types import SimpleNamespace
 
 import pytest
@@ -18,7 +19,7 @@ def ledger(monkeypatch):
     later, audits = [], []
     monkeypatch.setattr(reconciliation, "Payment", SimpleNamespace(
         objects=rows, Status=Payment.Status, SubjectType=Payment.SubjectType))
-    monkeypatch.setattr(reconciliation, "lock_makerspaces", lambda *a, **k: None)
+    monkeypatch.setattr(reconciliation, "lock_makerspaces", create_autospec(reconciliation.lock_makerspaces, return_value=None))
     monkeypatch.setattr(reconciliation.transaction, "on_commit", lambda work, robust=False: later.append(work))
     monkeypatch.setattr(reconciliation.audit, "record", lambda actor, action, **_: audits.append(action))
     monkeypatch.setattr(reconciliation, "_restore_membership_credit", lambda *a: None)

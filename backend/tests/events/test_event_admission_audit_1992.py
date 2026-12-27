@@ -19,7 +19,7 @@ def test_restricted_actor_cannot_manage_an_event_through_an_organizer():
 def test_expiry_rechecks_the_switch_after_discovery():
     event = SimpleNamespace(makerspace=object())
     with patch.object(pay_window, "feature_enabled", return_value=False), patch(
-        "apps.events.registration_locks._lock_registration",
+        "apps.events.registration_locks._lock_registration", autospec=True
     ) as lock_registration:
         command = pay_window._expire.__wrapped__.__wrapped__
         assert command(event, registration_id=1, actor=None) is False

@@ -1,4 +1,5 @@
 """A person's picture is remembered until storage has really deleted it (servability-r4 L1). No database."""
+from unittest.mock import create_autospec
 import ast
 import contextlib
 from types import SimpleNamespace
@@ -103,7 +104,7 @@ def test_a_released_key_is_never_taken_again(monkeypatch, settings, call):
     monkeypatch.setattr("apps.accounts.account_obligations.lock_obligation_owner", lambda user: user)
     monkeypatch.setattr(profile_photo_storage.storage, "object_size", lambda _key: pytest.fail("went on"))
     monkeypatch.setattr(profile_images.public_image_storage, "object_size", lambda _key: 5)
-    monkeypatch.setattr(profile_images, "_lock_spaces", lambda *_args, **_kw: None)
+    monkeypatch.setattr(profile_images, "_lock_spaces", create_autospec(profile_images._lock_spaces, return_value=None))
     monkeypatch.setattr(profile_images.public_image_storage, "public_image_key_in_use", lambda *_args, **_kw: False)
     with pytest.raises(ValidationError, match="Upload not found"):
         if call == "face":

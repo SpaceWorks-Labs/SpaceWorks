@@ -1,4 +1,5 @@
 """screens-04-r4 F5: a legal page is saved only over the text its editor was given."""
+from unittest.mock import create_autospec
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from unittest.mock import MagicMock
@@ -29,7 +30,7 @@ def test_the_version_is_optional_and_null_means_no_own_text_yet():
 def test_a_space_text_is_saved_only_over_the_one_that_was_read(monkeypatch, read_at, stored, saved):
     pages = {"terms": {"markdown": "# Theirs", "updated_at": stored.isoformat()}} if stored else {}
     monkeypatch.setattr(legal_pages, "lock_makerspace",
-                        lambda *_args, **_kwargs: SimpleNamespace(branding_config={legal_pages.BRANDING_KEY: pages}))
+                        create_autospec(legal_pages.lock_makerspace, side_effect=lambda *_args, **_kwargs: SimpleNamespace(branding_config={legal_pages.BRANDING_KEY: pages})))
     space = SimpleNamespace(pk=1, branding_config=None, save=MagicMock())
     write = legal_pages.set_space_override.__wrapped__
     if saved:

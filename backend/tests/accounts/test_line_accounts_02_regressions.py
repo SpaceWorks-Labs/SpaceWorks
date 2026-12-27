@@ -1,3 +1,4 @@
+from unittest.mock import create_autospec
 from datetime import timedelta
 from importlib import import_module
 import sys
@@ -388,7 +389,7 @@ def test_invitation_rechecks_the_redeemer_after_locking(monkeypatch):
     space = SimpleNamespace(pk=1)
     row = SimpleNamespace(email=user.email)
     monkeypatch.setattr(staff_invitation_acceptance, "lock_makerspace_rows",
-                        lambda *args, **kwargs: SimpleNamespace(first=lambda: space))
+                        create_autospec(staff_invitation_acceptance.lock_makerspace_rows, side_effect=lambda *args, **kwargs: SimpleNamespace(first=lambda: space)))
     monkeypatch.setattr(staff_invitation_acceptance, "_open", lambda *args, **kwargs: row)
     monkeypatch.setattr(staff_invitation_acceptance, "require_feature", Mock())
     monkeypatch.setattr(staff_invitation_acceptance, "require_module", Mock())

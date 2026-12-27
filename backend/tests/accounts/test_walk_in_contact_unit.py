@@ -1,4 +1,5 @@
 """persona-fx-borrowers F1 without a database: who is mailed, what the link carries, and what ends it."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from types import SimpleNamespace
 
@@ -33,7 +34,7 @@ def desk(monkeypatch, settings):
     monkeypatch.setattr(contact.transaction, "atomic", nullcontext)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.tenant_write", lambda _space_id: nullcontext())
     monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
-    monkeypatch.setattr(contact, "lock_makerspace", lambda *_args, **_kwargs: space)
+    monkeypatch.setattr(contact, "lock_makerspace", create_autospec(contact.lock_makerspace, side_effect=lambda *_args, **_kwargs: space))
     monkeypatch.setattr(contact.User.objects, "select_for_update", lambda: SimpleNamespace(get=lambda pk: user))
     monkeypatch.setattr(contact, "is_person", lambda _user: True)
     monkeypatch.setattr("apps.makerspaces.platform.module_enabled", lambda _space, _key: True)

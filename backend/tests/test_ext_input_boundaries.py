@@ -1,5 +1,6 @@
 """Whole-value and post-normalization validation at import, identity and media boundaries."""
 
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from io import BytesIO
 from types import SimpleNamespace
@@ -194,7 +195,7 @@ def test_private_download_uses_safe_attachment_name_after_normalization(filename
     monkeypatch.setattr(finance_downloads, "boundary_tenant_write", lambda _: nullcontext())
     monkeypatch.setattr(finance_downloads, "record", Mock())
     monkeypatch.setattr(finance_downloads, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(finance_downloads, "lock_makerspaces", Mock())
+    monkeypatch.setattr(finance_downloads, "lock_makerspaces", create_autospec(finance_downloads.lock_makerspaces))
     response = finance_downloads.response(request=request, makerspace_id=2, asset_id=1, storage=storage)
     assert response.status_code == 200
     assert response["Content-Type"] == "application/pdf"

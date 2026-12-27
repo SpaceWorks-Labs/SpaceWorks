@@ -34,7 +34,7 @@ def test_stream_checks_the_guest_pii_window_again_before_reading_the_next_batch(
 
     with (
         patch.object(staff_list_stream, "BATCH", 1),
-        patch.object(services_capabilities, "admit_capabilities", side_effect=admit),
+        patch.object(services_capabilities, "admit_capabilities", side_effect=admit, autospec=True),
         patch.object(services_preflight, "fresh_actor", return_value=actor),
         patch.object(event_authority, "require"),
         patch.object(feature, "require_capability"),
@@ -55,7 +55,7 @@ def test_fresh_authority_copy_preserves_native_session_narrowing():
     locked = SimpleNamespace(pk=31)
     with (
         patch.object(staff_grant_locks, "authority_sources", return_value=(None, None, None, set())),
-        patch.object(resource_grant_locks, "lock_tenant_authority", return_value=locked),
+        patch.object(resource_grant_locks, "lock_tenant_authority", return_value=locked, autospec=True),
     ):
         assert staff_grant_locks.lock_authority(actor, object()) is locked
     assert locked.native_device_session is True

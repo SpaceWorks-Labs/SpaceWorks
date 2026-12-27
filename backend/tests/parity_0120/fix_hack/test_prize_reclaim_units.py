@@ -1,4 +1,6 @@
 """screens-03-r4 F1 (decision 2354) without a database: the real window, claim and forfeit functions, stubbed rows."""
+from unittest.mock import create_autospec
+from pkgutil import resolve_name
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone as dt_timezone
 from types import SimpleNamespace
@@ -117,7 +119,7 @@ def commands(money, monkeypatch):
     monkeypatch.setattr("apps.events.judging.prize_access.event_for_money", lambda actor, pk: EVENT)
     monkeypatch.setattr("apps.events.judging.prize_access.read_key", key)
     monkeypatch.setattr("apps.events.judging.prize_shares.require_claims", lambda event: None)
-    monkeypatch.setattr("apps.events.services_capabilities.admit_capabilities", lambda *a, **kw: None)
+    monkeypatch.setattr("apps.events.services_capabilities.admit_capabilities", create_autospec(resolve_name("apps.events.services_capabilities.admit_capabilities"), return_value=None))
     monkeypatch.setattr("apps.events.judging.payouts._published_award", lambda event, pk: AWARD)
     monkeypatch.setattr(prize_claims, "runtime", lambda: SimpleNamespace(
         snapshot=lambda pk: SimpleNamespace(member_ids=(WINNER, OTHER))))

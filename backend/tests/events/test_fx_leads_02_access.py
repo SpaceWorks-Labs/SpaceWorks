@@ -1,5 +1,6 @@
 """Regression coverage for Events and card access findings."""
 
+from unittest.mock import create_autospec
 from contextlib import contextmanager
 from dataclasses import replace
 from datetime import timedelta
@@ -83,7 +84,7 @@ def test_sponsor_consent_stops_at_new_disclosure_revision(monkeypatch):
 @pytest.mark.parametrize("keys", [None, [], "not-a-key-map"])
 def test_invalid_credential_key_mapping_has_typed_refusal(settings, monkeypatch, keys):
     settings.EVENT_REGISTRATION_CREDENTIAL_KEYS = keys
-    monkeypatch.setattr(crypto, "require_admitted", lambda **kwargs: None)
+    monkeypatch.setattr(crypto, "require_admitted", create_autospec(crypto.require_admitted, return_value=None))
     with pytest.raises(CredentialKeyUnavailable) as error:
         crypto.prepare(10, 20, 1)
     assert (error.value.status_code, error.value.get_codes()) == (503, "credential_key_unavailable")

@@ -1,5 +1,6 @@
 """Decision 1672: write concealment and coverage from the live URLconf."""
 
+from unittest.mock import create_autospec
 from dataclasses import replace
 import hashlib
 import hmac
@@ -261,7 +262,7 @@ def test_tenant_writes_conceal_before_dispatch(operation, locked_tenant, setting
     monkeypatch.setattr(view_class, "handle_exception", APIView.handle_exception)
     monkeypatch.setattr(view_class, "finalize_response", APIView.finalize_response)
     monkeypatch.setattr(locked_request, "refuse_missing_target", Mock(side_effect=NotFound()))
-    monkeypatch.setattr(locked_request, "admits_station_pin", lambda *_args: False)
+    monkeypatch.setattr(locked_request, "admits_station_pin", create_autospec(locked_request.admits_station_pin, return_value=False))
     if match.url_name in {"kiosk-replay-prepare", "kiosk-replay-execute"}:
         monkeypatch.setattr(view_class, "locked_admission_actor", lambda view, targets: view.request.user)
     if operation.authority is not None:

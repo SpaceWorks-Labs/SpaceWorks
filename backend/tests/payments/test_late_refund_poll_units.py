@@ -1,4 +1,5 @@
 """K-13: a provider refund that is still pending after 30 days is asked for weekly, and staff hear of it. No database."""
+from unittest.mock import create_autospec
 from datetime import timedelta
 from types import SimpleNamespace as NS
 
@@ -24,7 +25,7 @@ def world(monkeypatch):
     monkeypatch.setattr(resolution, "source_for_payment", lambda _payment: object())
     monkeypatch.setattr("apps.payments_rail.provider_poll.poll_refund",
                         lambda refund, _source: state.asked.append(refund.pk) or state.status)
-    monkeypatch.setattr(gateway_poll, "lock_makerspace", lambda *_a, **_k: None)
+    monkeypatch.setattr(gateway_poll, "lock_makerspace", create_autospec(gateway_poll.lock_makerspace, return_value=None))
     monkeypatch.setattr(gateway_poll, "AuditLog", NS(objects=NS(filter=lambda **_: NS(exists=lambda: True))))
     monkeypatch.setattr(gateway_poll, "_flag_pending_refund", gateway_poll._flag_pending_refund.__wrapped__)
     monkeypatch.setattr(notifications_l5, "notify_refund_needs_check", lambda _payment, marker: state.told.append(marker))

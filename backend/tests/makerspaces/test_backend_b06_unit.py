@@ -1,4 +1,5 @@
 """Audit backend-B06, database-free: self-approval refusal, credit splitting, unshipped pack keys."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from decimal import Decimal
 from types import SimpleNamespace
@@ -28,7 +29,7 @@ def test_f1_nobody_approves_their_own_pending_entry_read_under_the_lock(monkeypa
     row = SimpleNamespace(member_id=7, status="pending")
     locked = SimpleNamespace(select_for_update=lambda **kw: SimpleNamespace(get=lambda: row))
     monkeypatch.setattr(volunteer_hours, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(volunteer_hours, "lock_related_makerspaces", lambda *args, **kw: locked)
+    monkeypatch.setattr(volunteer_hours, "lock_related_makerspaces", create_autospec(volunteer_hours.lock_related_makerspaces, side_effect=lambda *args, **kw: locked))
     # The stale object handed in names somebody else: only the locked row counts.
     stale = SimpleNamespace(pk=3, member_id=99)
     _refused(lambda: volunteer_hours.review_entry(SimpleNamespace(pk=7), stale, approve=True))

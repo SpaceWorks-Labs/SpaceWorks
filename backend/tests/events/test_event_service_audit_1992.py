@@ -63,7 +63,7 @@ def test_rotation_rechecks_feed_switch_after_locking_membership():
     membership = SimpleNamespace(pk=3, makerspace_id=4)
     space = object()
     with (
-        patch.object(services_calendar_feeds, "lock_makerspace"),
+        patch.object(services_calendar_feeds, "lock_makerspace", autospec=True),
         patch.object(services_calendar_feeds.MakerspaceMembership.objects, "select_for_update") as lock,
         patch.object(services_calendar_feeds, "require_module_locked", return_value=space),
         patch.object(services_calendar_feeds, "feature_enabled", return_value=False),
@@ -108,7 +108,7 @@ def test_cover_removal_rechecks_permission_under_the_event_lock():
     actor, refreshed_actor = object(), object()
     with (
         patch.object(services_images, "_locked_event", return_value=event),
-        patch.object(services_images, "lock_authority", return_value=refreshed_actor),
+        patch.object(services_images, "lock_authority", return_value=refreshed_actor, autospec=True),
         patch.object(services_images, "require", side_effect=PermissionDenied) as require,
         pytest.raises(PermissionDenied) as error,
     ):

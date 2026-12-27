@@ -1,4 +1,5 @@
 """screens-04 F1 (decision 2200): saving the plan a space already has never restarts its trial."""
+from unittest.mock import create_autospec
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
@@ -23,7 +24,7 @@ def unit_world(monkeypatch):
     monkeypatch.setattr(plans, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(plans, "require_platform_superadmin", Mock())
     monkeypatch.setattr(plans, "require_plans_enabled", Mock())
-    monkeypatch.setattr(plans, "lock_makerspace", Mock(return_value=SimpleNamespace(pk=7)))
+    monkeypatch.setattr(plans, "lock_makerspace", create_autospec(plans.lock_makerspace, return_value=SimpleNamespace(pk=7)))
     monkeypatch.setattr(hosting_type, "require_hosted", Mock())
     monkeypatch.setattr(plans, "HostingPlan", plan_model)
     monkeypatch.setattr(plans, "SpacePlanAssignment", row_model)

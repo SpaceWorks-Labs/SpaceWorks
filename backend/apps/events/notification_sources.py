@@ -22,7 +22,6 @@ def deliver_addressed(envelope, send):
     """Fresh admission for an outbox worker, including eager delivery after commit."""
     from apps.encryption.events_admission import current_grant, strict_scope
     from apps.encryption.preparation import fresh_preparation
-    from apps.integrations.notification_outbox import mark_processed
     from apps.integrations.notification_sources import source_eligible
     from apps.tenant_rls.context import capability_context, tenant_context
     from .notice_admission import run_admitted
@@ -33,7 +32,9 @@ def deliver_addressed(envelope, send):
     with capability_context("notification_fanout", label="events.addressed_notice"):
         event = _event(envelope)
     if event is None:
-        return mark_processed(envelope)
+        # The space or its events module is gone or closed: end the waiting legs, as below.
+        with tenant_context({envelope.makerspace_id}, label="events.addressed_notice"):
+            return _drop(envelope)
     tenant_ids = {event.makerspace_id, envelope.makerspace_id}
 
     admitted = []

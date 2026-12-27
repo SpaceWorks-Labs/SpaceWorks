@@ -205,6 +205,7 @@ def test_machine_list_query_count_is_constant_as_machines_increase(
     client = authenticated_client(manager)
     url = reverse('admin-machines', kwargs={'makerspace_id': makerspace.id})
 
+    client.get(url)  # the first request of a session does one-off work
     with CaptureQueriesContext(connection) as captured:
         first_response = client.get(url)
     assert first_response.status_code == 200
@@ -492,7 +493,7 @@ def test_full_operator_can_delegate_non_full_and_retire_but_cannot_grant_full():
     assert retired.data["status"] == "offline"
 
 
-def test_assigning_non_member_as_operator_returns_400():
+def test_assigning_non_member_as_operator_is_not_found():
     makerspace = enable_machines(make_space("machines-nonmember"))
     manager = make_member("machines-nonmember-manager", makerspace)
     outsider = make_user(
@@ -505,7 +506,7 @@ def test_assigning_non_member_as_operator_returns_400():
         authenticated_client(manager), machine, outsider, "operate"
     )
 
-    assert response.status_code == 400
+    assert response.status_code == 404  # another account reads like an unknown id
 
 
 def test_machine_types_custom_create_scope_permissions_and_global_uniqueness():

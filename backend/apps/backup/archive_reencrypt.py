@@ -33,6 +33,7 @@ from .artifact_ledger import mark_managed_bytes_deleted
 from .models import BackupArchive, BackupArtifactLedger
 from .platform_key_rotation import KeyRotationError, archive_fingerprints, fingerprint_of, stale_archives
 from .services_access import archives_without_active_restores
+from apps.operations.sweep_isolation import note_failure
 
 BATCH = 5
 logger = logging.getLogger(__name__)
@@ -161,7 +162,8 @@ def run_requested_reencryption(limit=BATCH):
         try:
             reencrypt_archive(row)
             done += 1
-        except Exception:
+        except Exception as exc:
+            note_failure("backup.run_requested_reencryption", exc)
             logger.warning("backup_archive_reencrypt_failed", extra={"archive_id": str(row.pk)})
     PlatformBackupSettings.objects.filter(pk=1, reencrypt_requested_at=requested_at).update(reencrypt_requested_at=None)
     return done

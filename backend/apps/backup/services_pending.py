@@ -13,6 +13,7 @@ from apps.backup.models import BackupArchive, BackupRun, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.backup.services_archive_failures import _fail_archive
 from apps.operations.sweep_isolation import keep_going
+from apps.operations.sweep_isolation import note_failure
 
 
 logger = logging.getLogger(__name__)
@@ -64,6 +65,7 @@ def _send_again(archive_ids):
         try:
             run_backup_archive_task.delay(str(archive_id))
             sent = True
-        except Exception:  # the broker is away for this one: the next tick tries again
+        except Exception as exc:  # the broker is away for this one: the next tick tries again
+            note_failure("backup.send_again", exc)
             logger.warning("backup_archive_requeue_failed", exc_info=True, extra={"archive_id": str(archive_id)})
     return sent

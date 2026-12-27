@@ -16,6 +16,7 @@ from apps.backup.models import BackupArchive, BackupArtifactLedger
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.backup.promotion import promote_verified_artifact
 from apps.backup.services_archive_failures import _fail_archive
+from apps.operations.sweep_isolation import note_failure
 
 
 logger = logging.getLogger(__name__)
@@ -57,7 +58,8 @@ def _reconcile_artifact_uploads(limit):
                 extra={"artifact_id": str(artifact_id)},
             )
             _tombstone(artifact_id, exc)
-        except Exception:
+        except Exception as exc:
+            note_failure("backup.reconcile_artifact_uploads", exc)
             logger.exception(
                 "backup_artifact_reconciliation_retryable_failure",
                 extra={"artifact_id": str(artifact_id)},

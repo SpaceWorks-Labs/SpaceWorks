@@ -119,6 +119,8 @@ def test_retention_and_reverify_transport_failures_preserve_verified_facts(offsi
 
 
 def test_offsite_task_continues_after_a_step_failure_and_dispatch_is_fail_safe(monkeypatch):
+    from apps.operations.sweep_isolation import collect
+
     calls = []
 
     def broken():
@@ -128,7 +130,9 @@ def test_offsite_task_continues_after_a_step_failure_and_dispatch_is_fail_safe(m
     monkeypatch.setattr(offsite_push, "push_due_uploads", lambda: calls.append("push") or 2)
     monkeypatch.setattr("apps.backup.offsite_retention.prune_offsite_copies", lambda: 3)
     monkeypatch.setattr("apps.backup.offsite_reverify.reverify_offsite_copies", lambda: 4)
-    assert tasks_offsite.push_offsite_backups_task() == {"enqueued": 0, "pushed": 2, "pruned": 3, "reverified": 4}
+    with collect() as failures:
+        assert tasks_offsite.push_offsite_backups_task.run() == {"enqueued": 0, "pushed": 2, "pruned": 3, "reverified": 4}
+    assert failures.count == 1
     assert calls == ["push"]
     monkeypatch.setattr(tasks_offsite.push_offsite_backups_task, "delay", broken)
     assert tasks_offsite.dispatch_offsite_push() is False

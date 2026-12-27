@@ -18,6 +18,7 @@ from django.db import transaction
 from django.urls import reverse
 
 from apps.audit import services as audit
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 SALT = "backup.archive_ready_notice"
@@ -44,7 +45,8 @@ def notify_superadmins(subject, text, *, event, wait=0, emails=None):
             logs.append(dispatch_email(to_email=email, subject=subject, text_body=text, makerspace=None,
                            connection="platform", stream="governance", event=event, audience="superadmin",
                            persist_body=False, sync=True))
-        except Exception:  # no exception text: provider errors can carry addresses
+        except Exception as exc:  # no exception text: provider errors can carry addresses
+            note_failure("backup.notify_superadmins", exc)
             logger.warning(f"{event}_failed")
     until = time.monotonic() + wait
     while any(_waiting(log) for log in logs) and time.monotonic() < until:

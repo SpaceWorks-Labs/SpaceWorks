@@ -8,6 +8,7 @@ never surface as a failed backup task.
 import logging
 
 from celery import shared_task
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,8 @@ def push_offsite_backups_task(self):
     ):
         try:
             result[name] = step()
-        except Exception:
+        except Exception as exc:
+            note_failure("backup.push_offsite_backups_task", exc)
             logger.exception("backup_offsite_step_failed", extra={"step": name})
     return result
 

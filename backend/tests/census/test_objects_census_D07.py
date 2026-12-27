@@ -122,6 +122,26 @@ def object_world(django_db_setup, django_db_blocker):
         transaction.set_rollback(True)
 
 
+def home_state(op, world, local):
+    """The state the HOME object must be in before its own request is admitted (rolled back with the test)."""
+    from tests.census.adapters.d07_generated_state import State, _no_show
+
+    name = op.bare_name
+    if name == "events-programme-admin-shift-signup-no-show":
+        return _no_show(local)
+    rows = world.rows[world.home.pk]
+    if name == "admin-bookable-space-reactivate":
+        type(rows["bookings.BookableSpace"]).objects.filter(pk=rows["bookings.BookableSpace"].pk).update(is_active=False)
+    elif name == "admin-machine-consumption-log":
+        type(rows["inventory.InventoryProduct"]).objects.filter(pk=rows["inventory.InventoryProduct"].pk).update(
+            tracking_mode="quantity")
+    elif name == "stocktake-count-line-delete":
+        local.objects["operations.StocktakeLine"] = create(
+            "operations.StocktakeLine", stocktake=rows["operations.StocktakeSession"],
+            product=rows["inventory.InventoryProduct"])
+    return State()
+
+
 def snapshot(world):
     return ({(tenant, model): row.__class__._base_manager.filter(pk=row.pk).values().get()
              for tenant, models in world.rows.items() for model, row in models.items()}, domain_audit_count())
@@ -138,11 +158,15 @@ def test_foreign_object_and_missing_id_have_identical_404_without_writes(op, tra
     if early_answer(op) is None:
         local = from_objects(object_world.home, object_world.actor,
                              object_world.rows[object_world.home.pk], object_world.clients)
-        prepared = prepare(op, local, transport=transport)
+        state = home_state(op, object_world, local)
+        prepared = prepare(op, local, transport=transport, bindings=state.bindings or None)
+        if state.finish:
+            state.finish(prepared)
         path = prepared.path if hasattr(prepared, "path") else prepared.url
         bindings = resolve(path).kwargs
     selector = "pk" if any(name == "pk" for _conv, name in PARAM.findall(op.path)) else "product_pk"
-    if prepared is not None and not platform_only(op):
+    from tests.census.oracles_census_D07 import native_session_only
+    if prepared is not None and not platform_only(op) and native_session_only(op, transport) is None:
         # Review R1 finding 3: the identical HOME request must be admitted before
         # the foreign/missing equality may count (rolled back; no world change).
         from tests.census.assertions_census_D07 import home_control

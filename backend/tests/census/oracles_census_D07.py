@@ -45,6 +45,8 @@ SESSION_ONLY_READS = frozenset({
     # round 7 lane 5: the remaining finance payout commands and payee reads share authority.authorize (line 23), so a native grant is refused too
     ("finance-event-payout-record", "POST"), ("finance-event-payout-release-hold", "POST"), ("finance-event-payout-amend", "POST"),
     ("finance-event-payout-export", "POST"), ("finance-event-payout-export-download", "GET"),
+    # A booking's sensitive answers share that authority too (payments.event_payouts.authority.authorize).
+    ("admin-booking-private-answers", "GET"),
     ("finance-event-payee-verify", "POST"), ("finance-event-payee-request-correction", "POST"), ("finance-event-payee-reveal", "POST"),
     # 1290 sweep: require a full session before the stage-response finance role check; backend/apps/events/staged_forms/views_admin.py:142-147 and backend/apps/payments/event_payouts/authority.py:23
     ("admin-event-stage-response-finance-detail", "GET"),

@@ -95,8 +95,10 @@ def _send_invite(row, email, token):
         email_accepted = False
     if not email_accepted:
         logger.error("booking_staff_invitation_email_failed", extra={"invite_id": row.pk})
-        audit.record(row.created_by, "booking.staff_grant_email_failed", makerspace=row.makerspace,
-                     target=row, meta={"invite_id": row.pk})
+        from apps.tenant_migration.gate_runtime import boundary_tenant_write
+        with boundary_tenant_write(row.makerspace_id):  # after the commit: the row is a write of its own
+            audit.record(row.created_by, "booking.staff_grant_email_failed", makerspace=row.makerspace,
+                         target=row, meta={"invite_id": row.pk})
     if dispatched:
         try:
             from apps.integrations.invite_chat import dispatch_invite_chat  # X37: chat beside email

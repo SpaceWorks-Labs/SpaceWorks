@@ -185,8 +185,8 @@ website, the API-only edge and Caddy all refuse more than 10 MiB. A slow sender 
 
 - **nginx** takes in a whole body (on disk) before passing it on and drops a sender that pauses for 30 seconds; it has no
   limit on the total time. The generated configuration also allows 100 requests in flight per client address.
-- **Caddy** gives a body 5 minutes and holds its first 1 MiB in memory, so an ordinary request reaches the app only
-  when it is complete. It has no limit per address.
+- **Caddy** holds the first 1 MiB of a body in memory, so an ordinary request reaches the app only when it is complete.
+  A body may take up to 1 hour there, because uploads to storage share the same port. It has no limit per address.
 
 Two limits remain with Caddy. A signed-in person with upload rights who stalls a large upload on purpose keeps one of
 the app's 3 workers until the app's own 60 second timeout, and an honest upload over 1 MiB has to arrive within those

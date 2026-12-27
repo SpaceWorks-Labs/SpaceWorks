@@ -9229,7 +9229,8 @@ Rules that must hold:
   new file or big-text input that is neither listed nor shown to stay under 1 MiB). `/control/` takes a large form only
   from a signed-in console session. No webhook or device route is listed. Every shipped nginx, Caddy and chart setting
   says 10 MiB; nginx takes in a whole body before the app sees it, and Caddy buffers the first 1 MiB (so an ordinary
-  request reaches a worker only complete) and gives a body 5 minutes. Known limits, in `docs/self-hosting.md`: a
+  request reaches a worker only complete); its only body time limit is the global `read_body 1h`, shared with storage
+  uploads (`request_body` accepts only `max_size` and `set`). Known limits, in `docs/self-hosting.md`: a
   signed-in uploader stalling on purpose, and about 200 slow connections filling Caddy's memory. Larger things go in
   several requests or straight to storage. Never add a proxy exception.
   A move upload is refused when the disk cannot take what is left, the same again to unpack and a reserve

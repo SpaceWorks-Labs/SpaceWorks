@@ -21,17 +21,12 @@
         }
     }
 }
-# Decision 2402: the app takes no request over 10 MiB. A body has 5 minutes to arrive (about 35 KB/s for the
-# largest). Only the first 1 MiB is held here, in memory, so ordinary requests reach the app complete; the rest of a
-# larger one is passed on as it comes. Caddy has no limit per address without extra modules.
+# Decision 2402: the app takes no request over 10 MiB. Only the first 1 MiB is held here, in memory, so ordinary
+# requests reach the app complete; the rest of a larger one is passed on as it comes. The time a body may take is the
+# global read_body. Caddy has no limit per address without extra modules.
 (app_limit) {
     request_body {
         max_size 10MiB
-    }
-    # Only where a body is sent: a deadline on a read-only request would end a long live stream.
-    @app_upload method POST PUT PATCH
-    request_body @app_upload {
-        read_timeout 5m
     }
 }
 (app_buffer) {

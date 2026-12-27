@@ -42,7 +42,10 @@ def test_every_caddy_edge_limits_and_buffers_what_it_passes_to_the_app():
     for name in ("Caddyfile", "Caddyfile.saas", "Caddyfile.saas-install"):
         source = _read(f"deploy/{name}")
         assert "max_size 10MiB" in source and "    import app_limit\n" in source, name
-        assert "read_header 10s" in source and "read_timeout 5m" in source, name
+        assert "read_header 10s" in source and "read_body 1h" in source, name
+        # caddy 2.11.9 takes only these inside request_body; anything else stops it from starting.
+        for block in re.findall(r"request_body[^{\n]*\{(.*?)\n\s*\}", source, re.S):
+            assert {line.split()[0] for line in block.splitlines() if line.strip()} <= {"max_size", "set"}, name
         # Held in memory for every upload, signed in or not.
         assert re.findall(r"request_buffers (\S+)", source) == ["1MiB"], name
 

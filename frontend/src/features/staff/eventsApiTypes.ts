@@ -1,4 +1,4 @@
-import type { ApiPath } from "../../generated/api";
+import type { ApiPath, EventAdmin } from "../../generated/api";
 import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 import type { PaymentSummary } from "./PaymentReconcileActions";
 
@@ -14,9 +14,8 @@ export type EventRegistrationCounts = Record<EventRegistrationStatus, number>;
 
 export type EventAccent = "" | "maker_teal" | "workshop_orange" | "citron" | "sky_blue" | "warm_yellow";
 
-export type StaffEvent = {
-  /** Why part of the registration form is not asked on this server. */
-  custom_form_notice?: string | null;
+/** `custom_form_notice`: why part of the registration form is not asked on this server. */
+export type StaffEvent = Partial<Pick<EventAdmin, "custom_form_notice">> & {
   accent_preset?: EventAccent;
   staff_permissions?: import("./eventStaffPermissions").EventPermission[];
   can_manage_staff?: boolean;

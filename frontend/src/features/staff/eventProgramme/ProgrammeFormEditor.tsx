@@ -1,3 +1,4 @@
+import type { Form as ServerForm } from "../../../generated/api";
 import { t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -16,7 +17,7 @@ import { LogoLoader } from "../../../components/LogoLoader";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { draftAfterSave } from "../../../lib/keepTyped";
 
-type FormDocument = { version: number; schema: VersionedCustomFormSchema; form_notice?: string | null };
+type FormDocument = { version: number; schema: VersionedCustomFormSchema } & Pick<ServerForm, "form_notice">;
 type Selector = { posting_id?: number; round_id?: number; track_id?: number };
 function editorSchema(schema: VersionedCustomFormSchema) {
   if (!schema || Array.isArray(schema)) return schema;

@@ -1,3 +1,4 @@
+import type { Batch as ServerBatch } from "../../../generated/api";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { staffRequest, staffRequestBlob } from "../../../lib/api";
 
@@ -5,7 +6,7 @@ export type IssueGroup = "attendance" | "participants" | "awards" | "roles";
 export type PlannedRow = { subject_kind: "registration" | "role_assignment"; subject_id: number; kind: string;
   award_id: number | null; result_revision_id: number | null; name: string; kind_title: string; award?: string; reason?: string };
 export type IssuePlan = { event_version: number; recipients: PlannedRow[]; skipped: PlannedRow[]; counts: Record<string, number> };
-export type Batch = { notice?: string; id: number; state: string; total: number; completed: number; failed: number;
+export type Batch = Pick<ServerBatch, "notice"> & { id: number; state: string; total: number; completed: number; failed: number;
   failures: { id: number; error_code: string; reason: string; name: string; subject_id: number }[] };
 export type IssuedRow = { id: number; recipient_name: string; kind: string; kind_title: string; award: string; status: string;
   revision: number; issued_at: string; public_verification_enabled: boolean; revocation_reason: string };

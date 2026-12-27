@@ -1,10 +1,11 @@
+import type { CertificateSignatory } from "../../../generated/api";
 import { t } from "@lingui/core/macro";
 import { uploadToStorage } from "../../../lib/storageUpload";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { memberRequest, staffRequest, staffRequestBlob } from "../../../lib/api";
 
 export type Signatory = { id: number; slot: 1 | 2 | 3; name: string; title: string; member_id: number | null;
-  member_name: string | null; signature_artwork_id: number | null; version: number; can_change: boolean };
+  member_name: string | null; signature_artwork_id: number | null; version: number } & Pick<CertificateSignatory, "can_change">;
 export type DesignApproval = { template_revision_id: number; certificate_kind: string; released: boolean;
   slots: { slot: number; signatory_id: number | null; approved: boolean }[] };
 export type SignatoryState = { approval_required: boolean; signatories: Signatory[]; designs: DesignApproval[] };

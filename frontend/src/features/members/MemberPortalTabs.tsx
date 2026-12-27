@@ -4,7 +4,7 @@ import { Home, Package, CalendarClock, Calendar, Wallet, Inbox, User } from "luc
 import { AppShell, type ShellUser, type ShellWorkspace } from "../../components/shell";
 import { useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import type { OwnBorrowingPage } from "./borrowingHistoryApi";
+import type { PaginatedOwnBorrowingHistoryList } from "../../generated/api";
 import { ThemeToggle } from "../../components/ThemeToggle";
 import { ErrorText } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
@@ -28,7 +28,7 @@ export function lendingOn(modules: readonly string[], features?: readonly string
 export function useHeldWhileLendingOff(makerspaceId: number | undefined, modules: readonly string[] | undefined, features: readonly string[] | undefined, signedIn: boolean) {
   const off = Boolean(signedIn && modules && makerspaceId && makerspaceId > 0 && !lendingOn(modules, features));
   const held = useQuery({ queryKey: ["member", "borrowing-history", makerspaceId, "held"], enabled: off, retry: false,
-    queryFn: () => memberRequest<OwnBorrowingPage>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=1`) });
+    queryFn: () => memberRequest<PaginatedOwnBorrowingHistoryList>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=1`) });
   return off && Boolean(held.data?.results?.length);
 }
 

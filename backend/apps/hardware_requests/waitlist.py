@@ -21,6 +21,7 @@ from apps.audit import services as audit
 from apps.hardware_requests.models_loans import LoanReservationPolicy, LoanWaitlistEntry as Entry
 from apps.inventory import availability
 from apps.makerspaces.platform import feature_enabled
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 FEATURE = "loans.waitlist"
@@ -170,7 +171,8 @@ def lapse_due_offers(*, now=None, limit=200):
                     _release(entry, Entry.Status.LAPSED)
                     schedule_offers(entry.product_id)
                 lapsed += 1
-            except Exception:
+            except Exception as exc:
+                note_failure("hardware_requests.lapse_due_offers", exc)
                 logger.exception("Waitlist lapse failed for entry %s", entry.pk)
     return lapsed
 

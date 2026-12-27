@@ -102,6 +102,7 @@ class SchedulerTests(TestCase):
         good = SimpleNamespace(key="good", discover=Mock(return_value=()), hands_over_in_claim=True,
                                waits_for_quiet_hours=False)
         with patch.object(sweeper.reminder_registry, "registered_sources", return_value=(failed, good)), \
+             patch.object(sweeper.handover, "close_if_settled"), \
              patch.object(sweeper.transaction, "get_connection", return_value=SimpleNamespace(in_atomic_block=False)), \
              patch.object(sweeper.transaction, "get_autocommit", return_value=True), \
              patch.object(sweeper.rbac, "scope_for_scheduled_work", return_value=tenant_rows), \

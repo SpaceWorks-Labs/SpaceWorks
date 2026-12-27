@@ -77,7 +77,12 @@ def run_reminder_sweep(*, now=None, limit=None, tz_resolver=None, source_keys=No
                         counts["skipped"] += 1
                         continue
                     try:
+                        before = dict(counts)
                         _run_source(makerspace, source, now, local_tz, limit, counts)
+                        if counts["failed"] == before["failed"]:
+                            sent = counts["dispatched"] > before["dispatched"]
+                            handover.close_if_settled(makerspace, source, now,
+                                                      closed="sent" if sent else "no_longer_due")
                     except JobsUnavailable:
                         raise
                     except Exception as exc:
@@ -155,7 +160,6 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
             makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
             now=now, failed=outcome == "failed",
         )
-        handover.settle(makerspace, source, row, outcome)
 
 
 def _one_step(makerspace, source, row_id, now, local_tz, counts):

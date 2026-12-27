@@ -14,12 +14,12 @@ import pytest
 
 from apps.bookings import notification_sources as booking_mail, reminders as bookings
 from apps.event_reimbursements import reminders as reimbursements
-from apps.events import reminders as events
+from apps.events import notification_sources as event_mail, reminders as events
 from apps.events.staged_forms import reminders as stage_forms
 from apps.hardware_requests import loan_reminders as loans
 from apps.integrations.reminder_nudges import reminder_sources
 from apps.maintenance import reminders as maintenance
-from apps.operations import reminder_handover as handover, reminder_services
+from apps.operations import reminder_handover as handover, reminder_registry, reminder_services, reminder_sweeper
 from apps.payments.event_payouts import reminders as payouts
 
 AT = datetime(2026, 3, 10, 12, tzinfo=utc.utc)
@@ -163,14 +163,15 @@ def test_a_failing_step_backs_off_gives_up_and_closes_its_incident():
     row, reported, finished = _Row(), [], []
     rows = MagicMock()
     rows.select_for_update.return_value.filter.return_value.first.return_value = row
-    rows.filter.return_value.exclude.return_value.exists.return_value = False
+    rows.alias.return_value.filter.return_value.exists.return_value = False
     source = NS(key="loans.return")
     delays, now = [], AT  # the first try may come long after the step was planned: a paused space
     with patch.object(handover, "_reminder_write", return_value=nullcontext()), \
             patch.object(handover, "lock_makerspaces"), patch.object(handover, "_reminders", return_value=rows), \
             patch.object(handover, "complete_reminder", side_effect=lambda **kw: finished.append(kw["failed"])), \
+            patch("apps.integrations.operation_failure_policy.is_open", return_value=True), \
             patch("apps.integrations.operation_failure_policy.safely",
-                  side_effect=lambda **kw: reported.append(kw["closed_reason"])):
+                  side_effect=lambda **kw: reported.append(kw.get("closed_reason", ""))):
         while not finished:
             handover.keep_due(SPACE, source, row.pk, now)
             delays.append(row.remind_at - now)
@@ -186,3 +187,72 @@ def test_discovery_keeps_the_retry_time_of_a_step_whose_due_time_did_not_move():
             patch.object(reminder_services, "_reminders", return_value=rows):
         reminder_services.schedule_reminders(makerspace=SPACE, source="s", subject="7", kind="k", due_at=AT)
     rows.filter.return_value.exclude.assert_called_once_with(due_at=AT)
+
+
+@pytest.mark.parametrize("now,kept", [(AT + timedelta(seconds=EARLY + 60), True),
+                                      (AT + timedelta(seconds=LATE + 60), False)])
+def test_an_event_mail_held_over_the_quiet_hours_gives_way_to_the_later_step(now, kept):
+    event = NS(status="published", starts_at=AT)
+    envelope = NS(audience="requester", recipient_id=3, makerspace=SPACE, makerspace_id=1, source_id=7, event="r",
+                  context={"offset_seconds": EARLY, "registration_id": 7, "starts_at": AT.isoformat()})
+    with patch.object(event_mail, "_event", return_value=event), \
+            patch.object(event_mail, "_owner_space", return_value=1), \
+            patch("django.utils.timezone.now", return_value=now), \
+            patch("apps.events.notification_envelopes._owner_allowed", return_value=True), \
+            patch("apps.makerspaces.reminder_policy.reminder_offsets", return_value=(EARLY, LATE)), \
+            patch("apps.events.reminders.fresh_signup", return_value=False), \
+            patch("apps.events.models.EventRegistration", NS(objects=_rows(NS(pk=7)), Status=MagicMock())):
+        assert event_mail.reminder_eligible(envelope) is kept
+
+
+# Every registered source and how it keeps to one mail per item. A new source fails here until it is listed.
+LATEST_STEP = {"loans.return": "loans", "bookings.booking": "bookings", "events.registration": "events",
+               "stage_forms": "stage_forms", "event_reimbursements.award_accept": "reimbursements",
+               "event_reimbursements.claim_due": "reimbursements", "finance.event_payout_details": "payout_details"}
+OWN_RULE = {"payments.due", "membership.renewal", "maintenance.due"}  # see their own tables
+ONE_STEP = {"notifications.deferred", "inventory.back_available", "stocktake.scheduled", "loans.escalation",
+            "membership.admission_payment", "membership.grace_ending", "membership.payment_pending",
+            "membership.application_waiting", "machines.certification_expiry", "machines.certification_digest",
+            "maintenance.meter", "maintenance.incident_actions", "events.rsvp_deadline"}
+
+
+def _keys():
+    return [source.key for source in reminder_registry.registered_sources()]
+
+
+def test_every_source_says_how_it_keeps_to_the_latest_step():
+    listed = set(LATEST_STEP) | OWN_RULE | ONE_STEP
+    other = {key for key in _keys() if key not in listed and not key.startswith(("events.", "maintenance."))}
+    assert not other and set(LATEST_STEP.values()) == set(PATHS)
+
+
+@pytest.mark.parametrize("source", reminder_registry.registered_sources(), ids=lambda source: source.key)
+@pytest.mark.parametrize("left,closes", [(False, True), (True, False)], ids=["nothing_due", "a_step_still_due"])
+def test_every_source_closes_its_incident_by_what_is_left_due(source, left, closes):
+    rows, reported = MagicMock(), []
+    rows.alias.return_value.filter.return_value.exists.return_value = left
+    with patch.object(handover, "_reminders", return_value=rows), \
+            patch("apps.integrations.operation_failure_policy.is_open", return_value=True), \
+            patch("apps.integrations.operation_failure_policy.safely",
+                  side_effect=lambda **kw: reported.append((kw["integration"], kw["closed_reason"]))):
+        handover.close_if_settled(SPACE, source, AT, closed="no_longer_due")
+    assert reported == ([(f"reminder:{source.key}", "no_longer_due")] if closes else [])
+
+
+def test_a_sweep_pass_closes_without_any_step_being_handed_over():
+    """A moved or pre-counter step never settles by itself: the pass looks at the incident."""
+    source = NS(key="machines.certification_expiry", waits_for_quiet_hours=False)
+    with patch.object(reminder_sweeper, "_run_source"), \
+            patch.object(reminder_sweeper, "_source_enabled", return_value=True), \
+            patch.object(reminder_sweeper.reminder_registry, "registered_sources", return_value=(source,)), \
+            patch.object(reminder_sweeper, "fanout_tenant_write", return_value=nullcontext(True)), \
+            patch.object(reminder_sweeper.bounded, "page", return_value=[SPACE]), \
+            patch.object(reminder_sweeper.bounded, "items", side_effect=list), \
+            patch.object(reminder_sweeper.bounded, "limit", side_effect=lambda value: value), \
+            patch.object(reminder_sweeper.rbac, "scope_for_scheduled_work"), \
+            patch.object(reminder_sweeper, "to_local", return_value=AT), \
+            patch.object(reminder_sweeper.transaction, "get_connection", return_value=NS(in_atomic_block=False)), \
+            patch.object(reminder_sweeper.transaction, "get_autocommit", return_value=True), \
+            patch.object(handover, "close_if_settled") as close:
+        reminder_sweeper.run_reminder_sweep(now=AT, limit=5, source_keys=[source.key])
+    close.assert_called_once_with(SPACE, source, AT, closed="no_longer_due")

@@ -95,6 +95,14 @@ def observe(*, space=None, integration, kind, event="delivery_attention_required
     return opened
 
 
+def is_open(space, integration, kind):
+    """Whether this incident is still open."""
+    key = sha256(f"{integration}:{kind}".encode()).hexdigest()
+    latest = _rows(space, key).filter(
+        action__in=["operations.failure_opened", "operations.failure_recovered"]).order_by("-pk").first()
+    return bool(latest and latest.action == "operations.failure_opened")
+
+
 def safely(**kwargs):
     # Savepoint keeps an alert failure from poisoning the owning workflow transaction.
     try:

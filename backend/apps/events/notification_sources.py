@@ -125,6 +125,7 @@ def reminder_eligible(envelope):
     from .models import Event, EventRegistration
     from .notification_envelopes import _owner_allowed
     from apps.makerspaces.reminder_policy import reminder_offsets
+    from apps.operations.reminder_types import superseded
     event = _event(envelope)
     if event is None or event.status != Event.Status.PUBLISHED or event.starts_at <= timezone.now():
         return False
@@ -134,6 +135,9 @@ def reminder_eligible(envelope):
         return False
     if (type(envelope.context.get("offset_seconds")) is not int
             or envelope.context["offset_seconds"] not in reminder_offsets(envelope.makerspace, "event")):
+        return False
+    if superseded(envelope.context["offset_seconds"],  # held over the quiet hours: one mail
+                  reminder_offsets(envelope.makerspace, "event"), event.starts_at, timezone.now()):
         return False
     row = EventRegistration.objects.filter(
         pk=envelope.source_id, event=event, member_id=envelope.recipient_id,

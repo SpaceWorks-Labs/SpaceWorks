@@ -10,7 +10,7 @@ from dataclasses import asdict
 from datetime import timedelta
 from uuid import uuid4
 
-from django.db.models import CharField, Exists, OuterRef, Q
+from django.db.models import CharField, DateTimeField, Exists, ExpressionWrapper, F, OuterRef, Q, Value
 from django.db.models.functions import Cast
 
 from apps.core.lock_order import lock_makerspaces
@@ -47,20 +47,24 @@ def _claim(row, now):
     row.save(update_fields=["state", "claim_token", "claimed_at"])
 
 
-def _incident(makerspace, source, row, *, closed=""):
-    """Report a failure, or close the source's incident once none of its steps is still being retried."""
+def _incident(makerspace, source, row):
     from apps.integrations.operation_failure_policy import safely
-    if closed and _reminders(makerspace).filter(
-            source=source.key, state=ReminderSchedule.State.PENDING, attempts__gt=0).exclude(pk=row.pk).exists():
+    safely(space=makerspace, integration=f"reminder:{source.key}", kind="delivery", source=row)
+
+
+def close_if_settled(makerspace, source, now, *, closed):
+    """Close the source's open incident once none of its due steps is left, whatever their counters say."""
+    from apps.integrations.operation_failure_policy import is_open, safely
+    integration = f"reminder:{source.key}"
+    if not is_open(makerspace, integration, "delivery"):
         return
-    safely(space=makerspace, integration=f"reminder:{source.key}", kind="delivery", source=row,
-           recovered=bool(closed), closed_reason=closed)
-
-
-def settle(makerspace, source, row, outcome):
-    """A step that had failed before is over now."""
-    if row.attempts and outcome != "failed":
-        _incident(makerspace, source, row, closed="sent" if outcome == "dispatched" else "no_longer_due")
+    planned = ExpressionWrapper(F("due_at") + F("offset_seconds") * Value(timedelta(seconds=1)),
+                                output_field=DateTimeField())
+    if _reminders(makerspace).alias(planned=planned).filter(
+            source=source.key, planned__lte=now,
+            state__in=(ReminderSchedule.State.PENDING, ReminderSchedule.State.CLAIMED)).exists():
+        return
+    safely(space=makerspace, integration=integration, kind="delivery", recovered=True, closed_reason=closed)
 
 
 def deliver(makerspace, source, row, now, local_tz, *, current, enabled):
@@ -95,7 +99,6 @@ def hand_over(makerspace, source, row_id, now, local_tz, *, current, enabled):
         outcome = deliver(makerspace, source, row, now, local_tz, current=current, enabled=enabled)
         complete_reminder(makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
                           now=now, failed=outcome == "failed")
-        settle(makerspace, source, row, outcome)
         return outcome
 
 
@@ -119,7 +122,7 @@ def keep_due(makerspace, source, row_id, now, *, claim_token=None):
             _claim(row, now)
             complete_reminder(makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
                               now=now, failed=True)
-            _incident(makerspace, source, row, closed="gave_up")
+            close_if_settled(makerspace, source, now, closed="gave_up")
 
 
 def take_over(makerspace, source, now):

@@ -33,6 +33,7 @@ def test_staff_360_membership_area_mirrors_the_member_page_and_follows_the_switc
     block = _area(off)
     assert block is not None and "lost_found_claims" not in block  # capability off: no misleading zero
     _enable(w.space, "membership.lost_found")
+    _enable(w.space, "membership.freeze")  # "paused" is stated only while pausing exists
     block = _area(staff.get(url))
     assert block["lost_found_claims"] == 1 and block["paused"] is False
     assert block["rows_visible"] is True

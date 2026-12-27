@@ -63,7 +63,7 @@ def test_restore_decision_is_immutable_and_the_same_decision_is_idempotent():
     actor = make_actor()
     restore = _restore(_archive(), stage="preflight", requested_by=actor)
     enter_quiescence(restore.pk)
-    record_restore_diff(restore.pk, {"tables": 19})
+    record_restore_diff(restore.pk, {"tables": [], "recorded": 19})
     client = APIClient()
     force_recent_authenticate(client, user=actor)  # proceed/reset are behind the recovery step-up
     path = reverse("admin-restore-decision", args=[restore.pk])
@@ -74,9 +74,9 @@ def test_restore_decision_is_immutable_and_the_same_decision_is_idempotent():
     response = client.post(path, {"decision": "reset"}, format="json")
     assert (response.status_code, response.data["code"]) == (400, "restore_decision_recorded")
 
-    record_restore_diff(restore.pk, {"tables": 99})
+    record_restore_diff(restore.pk, {"tables": [], "recorded": 99})
     restore.refresh_from_db()
-    assert (restore.decision, restore.restore_diff) == ("proceed", {"tables": 19})
+    assert (restore.decision, restore.restore_diff) == ("proceed", {"tables": [], "recorded": 19})
     event = _audit("backup.restore_decided", restore).get()
     assert (event.meta["before"], event.meta["after"]) == ("pending", "proceed")
     stage = _audit("backup.restore_stage_changed", restore).get()
@@ -502,6 +502,8 @@ def test_download_storage_open_failure_leaves_the_same_token_usable(monkeypatch,
         path = reverse("backup-archive-download", args=[job.pk, token])
         store, error, failure_status, code = backup_storage, backup_storage.BackupStorageError, 404, "not_found"
     else:
+        # A redacted export is fetched by a whole-space role; a superadmin would need an open access window.
+        actor = make_staff(space, username="fx-l-download-manager")
         job = _export(actor, space, status="available")
         token, _ = services.issue_download_token(job, actor)
         path = download_path(job, token)

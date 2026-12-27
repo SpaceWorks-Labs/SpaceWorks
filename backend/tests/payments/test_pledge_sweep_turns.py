@@ -5,6 +5,7 @@ from decimal import Decimal
 import pytest
 from django.utils import timezone
 
+from apps.operations.sweep_isolation import collect
 from apps.payments.donations import tasks
 from apps.payments.donations.models import DonationPledge
 from tests.l18_local.helpers import setup
@@ -27,7 +28,9 @@ def test_a_failing_pledge_does_not_hold_back_the_next(monkeypatch):
 
     monkeypatch.setattr("apps.payments.donations.pledges.raise_one", fail_first)
 
-    assert [tasks.raise_pledges_task(limit=1) for _ in range(2)] == [0, 1]
+    with collect() as failures:
+        assert [tasks.raise_pledges_task.run(limit=1) for _ in range(2)] == [0, 1]
+    assert failures.count == 1
     assert tried == [row.pk for row in rows]
 
 

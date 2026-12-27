@@ -1,5 +1,6 @@
 """PostgreSQL: loan mail for a walk-in who confirmed the address, and returning walk-ins (persona-fx-borrowers F1, F5)."""
 import pytest
+from django.contrib.auth import get_user_model
 from django.urls import reverse
 from rest_framework.test import APIClient
 
@@ -11,6 +12,7 @@ from apps.integrations.models_contract import NotificationEnvelope
 from apps.makerspaces.models import Makerspace
 from tests.accounts.account_factories import make_staff
 from tests.hardware_requests.handout_support_cx11b_g4 import handout_world
+from tests.p3_fixbe_helpers import staff_presence
 
 pytestmark = pytest.mark.django_db
 
@@ -37,6 +39,7 @@ def test_a_walk_in_confirms_once_and_loan_mail_then_reaches_that_address_only(
     with django_capture_on_commit_callbacks(execute=True):
         added = _add(client, space, display_name="Walk In", email="walkin-2133@example.test")
     assert added.status_code == 201, added.data
+    staff_presence(get_user_model().objects.get(pk=added.data["user_id"]), space)  # a handout needs them there
     with django_capture_on_commit_callbacks(execute=True):
         made = client.post(reverse("hardware_requests:direct-loans", args=[space.pk]), {
             "borrower_id": added.data["user_id"], "evidence_id": evidence.pk,

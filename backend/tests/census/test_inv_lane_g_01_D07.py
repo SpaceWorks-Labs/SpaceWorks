@@ -4,24 +4,32 @@ Each case builds a home and an away space through the real writers, sends the ro
 value and once with a value that names nothing, and requires the same status and body with no audit row. The home call
 then has to get past the lookup, so an identical refusal is never the whole route being closed.
 """
+from datetime import timedelta
 from uuid import uuid4
 
 import pytest
+from cryptography.fernet import Fernet
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
 from apps.events.models import EventOrder
 from apps.machines.models import Machine, MachineType
+from apps.managed_hosting.models import HostingInvoice
 from apps.makerspaces.models import GuestPassInvite, MakerspaceMembership, MinorProfile, ShowcaseHide
 from apps.payments.donations.models_sponsors import Sponsor
+from apps.space_controls.models import PlatformAnnouncement
 from tests.census.inv_lane_g_01_D07 import CASES
 from tests.events.checkin_helpers import make_event, register
 from tests.events.collab_helpers import client_for
 from tests.events.orders_helpers import place, ticketed_event, verified
+from tests.hosting_requests.helpers import invited_row
 from tests.makerspaces.test_guest_pass_api import _member
 from tests.modules.switch_matrix_helpers import LIVE_FEATURES, MODULE_KEYS, live_space
+from tests.return_helpers import authenticated_client
 from tests.return_helpers import make_member as make_manager
+from tests.tenant_migration.protocol_helpers import superadmin
 
 pytestmark = pytest.mark.django_db(transaction=True)
 MISSING = 2_000_000_000
@@ -293,7 +301,133 @@ def seat_claim_read(home, away):
     admitted(client.get(home.url(name, **own)))
 
 
+def _walk_in(side, tag):
+    from django.contrib.auth import get_user_model
+
+    person = get_user_model().objects.create_user(username=f"d07g1-walk-in-{tag}", email=f"walk-{tag}@example.test",
+                                                  is_walk_in=True)
+    role = MakerspaceMembership.objects.get(makerspace=side.space, user=side.member).assigned_role
+    MakerspaceMembership.objects.create(makerspace=side.space, user=person, assigned_role=role, role="custom",
+                                        status="active")
+    return person
+
+
+def data_export_download(home, away):
+    jobs = {}
+    for side, tag in ((home, "home"), (away, "away")):
+        person = _walk_in(side, tag)
+        url = side.url("admin-member-data-export", user_id=person.pk)
+        assert side.client.post(url, {"reason": "Asked at the desk"}, format="json").status_code == 202
+        jobs[tag] = (person, side.client.get(url).data["latest"]["id"])
+    (mine, job), (theirs, far_job) = jobs["home"], jobs["away"]
+    name, fixed = "admin-member-data-export-download", {"makerspace_id": home.space.pk}
+    nothing = str(uuid4())
+    alike("POST", home.client, tuple(reverse(name, kwargs={**fixed, "user_id": mine.pk, "job_id": value})
+                                     for value in (far_job, nothing)))
+    alike("POST", home.client, tuple(reverse(name, kwargs={**fixed, "user_id": value, "job_id": far_job})
+                                     for value in (theirs.pk, MISSING)))
+    admitted(home.client.post(home.url(name, user_id=mine.pk, job_id=job), {}, format="json"))
+
+
+def walk_in_link(home, away):
+    mine, theirs = _walk_in(home, "home"), _walk_in(away, "away")
+    name = "admin-walk-in-account-link"
+    alike("POST", home.client, by_slot(home, name, {"makerspace_id": home.space.pk}, "user_id", theirs.pk))
+    admitted(home.client.post(home.url(name, user_id=mine.pk), {}, format="json"))
+
+
+def guardian_claim(home, away):
+    """The claim takes a mailed token: an unknown one answers the same in another space as in one's own."""
+    client, name = client_for(home.member), "member-guardian-consents"
+    shown = alike("POST", client, (away.url(name), home.url(name)), {"token": "d07-unknown-token-value"})
+    assert shown[1]["code"] == "guardian_link_invalid"
+
+
+def station_session(home, away):
+    from django.core.cache import cache
+    from tests.events.test_event_checkin_station import STATION_HEADERS, rotate_station, start_station, station_url
+
+    home.settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode("ascii")
+    home.settings.EVENT_STATION_PIN_PEPPER = "d07-station-pepper"
+    home.settings.CORS_ALLOWED_ORIGINS = [STATION_HEADERS["HTTP_ORIGIN"]]
+    cache.clear()
+    soon = {"starts_at": timezone.now() - timedelta(hours=1), "ends_at": timezone.now() + timedelta(hours=1)}
+    mine, theirs = (rotate_station(make_event(side.space, **soon), side.staff) for side in (home, away))
+    client, started = start_station(mine)
+    assert started.status_code < 300, started.data
+    name = "event-check-in-station-session"
+    alike("GET", client, (station_url(name, theirs["public_token"]), station_url(name, uuid4())), **STATION_HEADERS)
+    admitted(client.get(station_url(name, mine["public_token"]), **STATION_HEADERS))
+
+
+def _platform_only(home, name, pk):
+    """Space staff learn nothing about a platform row; the platform owner gets past the lookup."""
+    urls = tuple(reverse(name, kwargs={"pk": value}) for value in (pk, MISSING))
+    assert alike("POST", home.client, urls)[0] == 403
+    admitted(authenticated_client(superadmin(f"d07g1-root-{name}")).post(urls[0], {}, format="json"))
+
+
+def announcement_retry(home, away):
+    row = PlatformAnnouncement.objects.create(title="D07", body="D07", starts_at=timezone.now())
+    _platform_only(home, "admin-platform-announcement-retry-email", row.pk)
+
+
+def extra_refund(home, away):
+    row = HostingInvoice.objects.create(
+        number="D07G1-1", makerspace=away.space, makerspace_id_snapshot=away.space.pk,
+        makerspace_name=away.space.name, description="Hosting", amount_minor=100, currency="INR",
+        due_on=timezone.localdate())
+    _platform_only(home, "admin-platform-hosting-invoice-extra-refund", row.pk)
+
+
+def resend_link(home, away):
+    home.monkeypatch.setattr("apps.hosting_requests.views_staff.admin_available", lambda: True)
+    row, _raw = invited_row()
+    _platform_only(home, "admin-platform-hosting-request-resend-link", row.pk)
+
+
+def email_test(home, away):
+    url = reverse("admin-platform-email-test")
+    assert home.client.post(url, {}, format="json").status_code == 403
+    admitted(authenticated_client(superadmin("d07g1-root-mail")).post(url, {}, format="json"))
+
+
+def _refuses(name, client, body):
+    response = client.post(reverse(name), body, format="json")
+    assert response.status_code in (400, 401, 403, 404, 410), (response.status_code, response.data)
+
+
+def email_change(home, away):
+    _refuses("auth-email-change", APIClient(), {"new_email": "new@example.test"})
+    _refuses("auth-email-change", client_for(home.member), {})
+
+
+def email_change_confirm(home, away):
+    _refuses("auth-email-change-confirm", APIClient(), {"token": "d07-unknown"})
+    _refuses("auth-email-change-confirm", client_for(home.member), {"token": "d07-unknown"})
+
+
+def security_sign_in(home, away):
+    _refuses("auth-security-alerts-sign-in", APIClient(), {"token": "d07-unknown"})
+
+
+def walk_in_contact(home, away):
+    _refuses("auth-walk-in-contact-confirm", APIClient(), {"token": "d07-unknown"})
+
+
 PROBES = {
+    "data-export-download": data_export_download,
+    "walk-in-link": walk_in_link,
+    "guardian-claim": guardian_claim,
+    "station-session": station_session,
+    "announcement-retry": announcement_retry,
+    "extra-refund": extra_refund,
+    "resend-link": resend_link,
+    "email-test": email_test,
+    "email-change": email_change,
+    "email-change-confirm": email_change_confirm,
+    "security-sign-in": security_sign_in,
+    "walk-in-contact": walk_in_contact,
     "minor-list-id": minor_list_id,
     "join-prefill-registration": join_prefill_registration,
     "join-prefill-guest-pass": join_prefill_guest_pass,
@@ -327,5 +461,7 @@ def test_every_declared_case_has_a_probe():
 
 
 @pytest.mark.parametrize("ident", sorted(CASES))
-def test_foreign_answers_like_missing(ident):
-    PROBES[ident](Side("home"), Side("away"))
+def test_foreign_answers_like_missing(ident, settings, monkeypatch):
+    home, away = Side("home"), Side("away")
+    home.settings, home.monkeypatch = settings, monkeypatch
+    PROBES[ident](home, away)

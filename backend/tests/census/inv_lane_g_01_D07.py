@@ -60,6 +60,24 @@ CASES = {
     "seat-claim-read": _case("member-order-seat-claim", "GET",
                              _M + "/orders/<int:order_id>/seats/<int:seat_id>/claim/",
                              "makerspace_id", "order_id", "seat_id"),
+    "data-export-download": _case("admin-member-data-export-download", "POST",
+                                  _A + "/members/<int:user_id>/data-export/<uuid:job_id>/download", "user_id", "job_id"),
+    "walk-in-link": _case("admin-walk-in-account-link", "POST",
+                          _A + "/walk-in-members/<int:user_id>/account-link", "user_id"),
+    "guardian-claim": _case("member-guardian-consents", "POST", _M + "/guardian-consents", "makerspace_id"),
+    "station-session": _case("event-check-in-station-session", "GET",
+                             "/api/v1/event-checkin-stations/<uuid:public_token>/session/", "public_token"),
+    "announcement-retry": _case("admin-platform-announcement-retry-email", "POST",
+                                "/api/v1/admin/platform/announcements/<int:pk>/retry-email", "pk"),
+    "extra-refund": _case("admin-platform-hosting-invoice-extra-refund", "POST",
+                          "/api/v1/admin/platform/hosting-invoices/<int:pk>/refund-extra-payment", "pk"),
+    "resend-link": _case("admin-platform-hosting-request-resend-link", "POST",
+                         "/api/v1/admin/platform/hosting-requests/<int:pk>/resend-link", "pk"),
+    "email-test": _case("admin-platform-email-test", "POST", "/api/v1/admin/platform/email-settings/test"),
+    "email-change": _case("auth-email-change", "POST", "/api/v1/auth/email-change"),
+    "email-change-confirm": _case("auth-email-change-confirm", "POST", "/api/v1/auth/email-change/confirm"),
+    "security-sign-in": _case("auth-security-alerts-sign-in", "POST", "/api/v1/auth/security-alerts/sign-in"),
+    "walk-in-contact": _case("auth-walk-in-contact-confirm", "POST", "/api/v1/auth/walk-in-contact/confirm"),
 }
 
 
@@ -69,4 +87,5 @@ def _key(case):
 
 SOURCE_INPUT_HTTP_CASES = {read: f"{TEST}[{ident}]" for ident, case in CASES.items() for read in case["scalar"]}
 SLOT_PAIRS = {(_key(case), selector) for case in CASES.values() for selector in case["selectors"]}
-OPERATION_KEYS = {_key(case) for case in CASES.values() if case["selectors"]}
+# The two id reads ride operations other inventories already cover.
+OPERATION_KEYS = {_key(case) for case in CASES.values() if not case["scalar"]}

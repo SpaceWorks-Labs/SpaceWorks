@@ -8775,6 +8775,15 @@ msgstr "An induction lets you certify the attendees who checked in, in one step.
 msgid "An invitation or import for this person is already open"
 msgstr "An invitation or import for this person is already open"
 
+msgid "An item on this handover is lent only through an event. Record it through the event."
+msgstr "An item on this handover is lent only through an event. Record it through the event."
+
+msgid "An item on this request is lent only through an event. Reconnect to check it again."
+msgstr "An item on this request is lent only through an event. Reconnect to check it again."
+
+msgid "An item on this request was archived. Reconnect to check it again."
+msgstr "An item on this request was archived. Reconnect to check it again."
+
 msgid "An offer needs your RSVP before you have a confirmed place. Saved details remain private until you submit them to an event."
 msgstr "An offer needs your RSVP before you have a confirmed place. Saved details remain private until you submit them to an event."
 
@@ -13508,6 +13517,45 @@ msgstr "Can vouch for a new member."
 msgid "Can we take payments?"
 msgstr "Can we take payments?"
 
+msgid "Can't hand out yet: the borrower has an overdue loan."
+msgstr "Can't hand out yet: the borrower has an overdue loan."
+
+msgid "Can't hand out yet: the borrower has no active membership. Someone who manages members can add or reactivate it."
+msgstr "Can't hand out yet: the borrower has no active membership. Someone who manages members can add or reactivate it."
+
+msgid "Can't hand out yet: the borrower has to accept the current waiver, in the app or on paper at the desk."
+msgstr "Can't hand out yet: the borrower has to accept the current waiver, in the app or on paper at the desk."
+
+msgid "Can't hand out yet: the borrower's guest pass does not allow this."
+msgstr "Can't hand out yet: the borrower's guest pass does not allow this."
+
+msgid "Can't hand out yet: the deposit is not paid."
+msgstr "Can't hand out yet: the deposit is not paid."
+
+msgid "Can't hand out yet: the membership is paused. Someone who manages members can resume it."
+msgstr "Can't hand out yet: the membership is paused. Someone who manages members can resume it."
+
+msgid "Can't hand out yet: the membership term has ended. Someone who manages members can renew it."
+msgstr "Can't hand out yet: the membership term has ended. Someone who manages members can renew it."
+
+msgid "Can't hand out yet: the rules for people under age are not met. Someone who manages members can check."
+msgstr "Can't hand out yet: the rules for people under age are not met. Someone who manages members can check."
+
+msgid "Can't hand out: an item is lent only through an event."
+msgstr "Can't hand out: an item is lent only through an event."
+
+msgid "Can't hand out: an item was archived. Restore it or cancel the request."
+msgstr "Can't hand out: an item was archived. Restore it or cancel the request."
+
+msgid "Can't hand out: the borrower does not meet the lending rules for an item. Someone who manages members can check."
+msgstr "Can't hand out: the borrower does not meet the lending rules for an item. Someone who manages members can check."
+
+msgid "Can't hand out: the borrower's account is restricted."
+msgstr "Can't hand out: the borrower's account is restricted."
+
+msgid "Can't hand out: this would go over the loan limit."
+msgstr "Can't hand out: this would go over the loan limit."
+
 msgid "Can't judge this one "
 msgstr "Can't judge this one "
 
@@ -15046,6 +15094,9 @@ msgstr "Check the amount and try again."
 msgid "Check the borrower against this request to continue."
 msgstr "Check the borrower against this request to continue."
 
+msgid "Check the borrower in before handing out."
+msgstr "Check the borrower in before handing out."
+
 msgid "Check the chosen participants."
 msgstr "Check the chosen participants."
 
@@ -15419,6 +15470,9 @@ msgstr "Checking what is waiting…"
 
 msgid "Checking what this change would do…"
 msgstr "Checking what this change would do…"
+
+msgid "Checking whether this can be handed out…"
+msgstr "Checking whether this can be handed out…"
 
 msgid "Checking who is eligible…"
 msgstr "Checking who is eligible…"
@@ -19082,6 +19136,9 @@ msgstr "Couldn't check that card. Try again."
 
 msgid "Couldn’t check the existing station session. Retry or enter the station PIN."
 msgstr "Couldn’t check the existing station session. Retry or enter the station PIN."
+
+msgid "Couldn't check whether this can be handed out. The issue step still checks it."
+msgstr "Couldn't check whether this can be handed out. The issue step still checks it."
 
 msgid "Couldn't check your details."
 msgstr "Couldn't check your details."
@@ -69528,17 +69585,35 @@ msgstr "the bookings in this time"
 msgid "The Bookings module is not enabled for this makerspace."
 msgstr "The Bookings module is not enabled for this makerspace."
 
+msgid "The borrower does not meet the lending rules for an item. Someone who manages members can check before recording this handover online."
+msgstr "The borrower does not meet the lending rules for an item. Someone who manages members can check before recording this handover online."
+
+msgid "The borrower doesn't meet the lending rules. Someone who manages members can check before recording this handover online."
+msgstr "The borrower doesn't meet the lending rules. Someone who manages members can check before recording this handover online."
+
+msgid "The borrower doesn't meet the lending rules. Someone who manages members can check."
+msgstr "The borrower doesn't meet the lending rules. Someone who manages members can check."
+
+msgid "The borrower doesn't meet the lending rules. Someone who manages members can check. Then reconnect to check it again."
+msgstr "The borrower doesn't meet the lending rules. Someone who manages members can check. Then reconnect to check it again."
+
 msgid "The borrower has an overdue loan, so nothing more can be handed out. Reconnect to check it again."
 msgstr "The borrower has an overdue loan, so nothing more can be handed out. Reconnect to check it again."
 
 msgid "The borrower has an overdue loan. Record its return first, then record this handover online."
 msgstr "The borrower has an overdue loan. Record its return first, then record this handover online."
 
+msgid "The borrower has no active membership here. Someone who manages members can add or reactivate it. Then reconnect to check it again."
+msgstr "The borrower has no active membership here. Someone who manages members can add or reactivate it. Then reconnect to check it again."
+
 msgid "The borrower has no confirmed contact details."
 msgstr "The borrower has no confirmed contact details."
 
 msgid "The borrower has no email address or other channel."
 msgstr "The borrower has no email address or other channel."
+
+msgid "The borrower has to accept the current waiver first: in the app, or on paper at the desk. Then reconnect to check it again."
+msgstr "The borrower has to accept the current waiver first: in the app, or on paper at the desk. Then reconnect to check it again."
 
 msgid "The borrower is inactive or restricted, so the loan can't be renewed."
 msgstr "The borrower is inactive or restricted, so the loan can't be renewed."
@@ -69569,6 +69644,9 @@ msgstr "The borrower's membership is paused in this space. Resume it under Membe
 
 msgid "The borrower's membership isn't active, so the loan can't be renewed."
 msgstr "The borrower's membership isn't active, so the loan can't be renewed."
+
+msgid "The borrower's membership term has ended. Someone who manages members can renew it. Then reconnect to check it again."
+msgstr "The borrower's membership term has ended. Someone who manages members can renew it. Then reconnect to check it again."
 
 msgid "The bot people open to connect, without the @."
 msgstr "The bot people open to connect, without the @."
@@ -71629,6 +71707,9 @@ msgstr "The roster is locked, so members cannot change now."
 
 msgid "The row for {rejectingName} is cancelled and no invitation is sent. To add this person later, import them again."
 msgstr "The row for {rejectingName} is cancelled and no invitation is sent. To add this person later, import them again."
+
+msgid "The rules for people under age are not met. Someone who manages members can check before recording this handover online."
+msgstr "The rules for people under age are not met. Someone who manages members can check before recording this handover online."
 
 msgid "The same alerts for communities that live on Discord."
 msgstr "The same alerts for communities that live on Discord."
@@ -74405,6 +74486,9 @@ msgstr "This reprint is new work: it is charged when it completes, if the space 
 
 msgid "this request"
 msgstr "this request"
+
+msgid "This request can't be handed out right now."
+msgstr "This request can't be handed out right now."
 
 msgid "This request can't be issued right now. Reconnect to check it again."
 msgstr "This request can't be issued right now. Reconnect to check it again."

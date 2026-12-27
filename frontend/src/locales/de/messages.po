@@ -8775,6 +8775,15 @@ msgstr "Mit einer Einweisung kannst du die eingecheckten Teilnehmenden in einem 
 msgid "An invitation or import for this person is already open"
 msgstr "Für diese Person ist bereits eine Einladung oder ein Import offen"
 
+msgid "An item on this handover is lent only through an event. Record it through the event."
+msgstr "Ein Artikel dieser Übergabe wird nur über eine Veranstaltung verliehen. Erfasse ihn über die Veranstaltung."
+
+msgid "An item on this request is lent only through an event. Reconnect to check it again."
+msgstr "Ein Artikel dieser Anfrage wird nur über eine Veranstaltung verliehen. Verbinde dich neu, um erneut zu prüfen."
+
+msgid "An item on this request was archived. Reconnect to check it again."
+msgstr "Ein Artikel dieser Anfrage wurde archiviert. Verbinde dich neu, um erneut zu prüfen."
+
 msgid "An offer needs your RSVP before you have a confirmed place. Saved details remain private until you submit them to an event."
 msgstr "Ein Angebot braucht deine Zusage, bevor du einen bestätigten Platz hast. Gespeicherte Angaben bleiben privat, bis du sie für eine Veranstaltung einreichst."
 
@@ -13508,6 +13517,45 @@ msgstr "Darf für ein neues Mitglied bürgen."
 msgid "Can we take payments?"
 msgstr "Können wir Zahlungen annehmen?"
 
+msgid "Can't hand out yet: the borrower has an overdue loan."
+msgstr "Ausgabe noch nicht möglich: Die ausleihende Person hat eine überfällige Ausleihe."
+
+msgid "Can't hand out yet: the borrower has no active membership. Someone who manages members can add or reactivate it."
+msgstr "Ausgabe noch nicht möglich: Die ausleihende Person hat keine aktive Mitgliedschaft. Wer Mitglieder verwaltet, kann sie anlegen oder wieder aktivieren."
+
+msgid "Can't hand out yet: the borrower has to accept the current waiver, in the app or on paper at the desk."
+msgstr "Ausgabe noch nicht möglich: Die ausleihende Person muss zuerst die aktuelle Haftungserklärung annehmen, in der App oder auf Papier an der Theke."
+
+msgid "Can't hand out yet: the borrower's guest pass does not allow this."
+msgstr "Ausgabe noch nicht möglich: Der Gastpass der ausleihenden Person erlaubt das nicht."
+
+msgid "Can't hand out yet: the deposit is not paid."
+msgstr "Ausgabe noch nicht möglich: Die Kaution ist nicht bezahlt."
+
+msgid "Can't hand out yet: the membership is paused. Someone who manages members can resume it."
+msgstr "Ausgabe noch nicht möglich: Die Mitgliedschaft ruht. Wer Mitglieder verwaltet, kann sie fortsetzen."
+
+msgid "Can't hand out yet: the membership term has ended. Someone who manages members can renew it."
+msgstr "Ausgabe noch nicht möglich: Die Mitgliedschaftslaufzeit ist abgelaufen. Wer Mitglieder verwaltet, kann sie verlängern."
+
+msgid "Can't hand out yet: the rules for people under age are not met. Someone who manages members can check."
+msgstr "Ausgabe noch nicht möglich: Die Regeln für Minderjährige sind nicht erfüllt. Wer Mitglieder verwaltet, kann das prüfen."
+
+msgid "Can't hand out: an item is lent only through an event."
+msgstr "Ausgabe nicht möglich: Ein Artikel wird nur über eine Veranstaltung verliehen."
+
+msgid "Can't hand out: an item was archived. Restore it or cancel the request."
+msgstr "Ausgabe nicht möglich: Ein Artikel wurde archiviert. Stelle ihn wieder her oder storniere die Anfrage."
+
+msgid "Can't hand out: the borrower does not meet the lending rules for an item. Someone who manages members can check."
+msgstr "Ausgabe nicht möglich: Die ausleihende Person erfüllt die Ausleihregeln für einen Artikel nicht. Wer Mitglieder verwaltet, kann das prüfen."
+
+msgid "Can't hand out: the borrower's account is restricted."
+msgstr "Ausgabe nicht möglich: Das Konto der ausleihenden Person ist eingeschränkt."
+
+msgid "Can't hand out: this would go over the loan limit."
+msgstr "Ausgabe nicht möglich: Damit würde das Ausleihlimit überschritten."
+
 msgid "Can't judge this one "
 msgstr "Kann das nicht bewerten "
 
@@ -15046,6 +15094,9 @@ msgstr "Prüfe den Betrag und versuche es erneut."
 msgid "Check the borrower against this request to continue."
 msgstr "Gleiche die ausleihende Person mit dieser Anfrage ab, um fortzufahren."
 
+msgid "Check the borrower in before handing out."
+msgstr "Checke die ausleihende Person vor der Ausgabe ein."
+
 msgid "Check the chosen participants."
 msgstr "Prüfe die ausgewählten Teilnehmenden."
 
@@ -15419,6 +15470,9 @@ msgstr "Es wird geprüft, was ansteht …"
 
 msgid "Checking what this change would do…"
 msgstr "Es wird geprüft, was diese Änderung bewirken würde …"
+
+msgid "Checking whether this can be handed out…"
+msgstr "Es wird geprüft, ob ausgegeben werden kann…"
 
 msgid "Checking who is eligible…"
 msgstr "Berechtigte Personen werden ermittelt …"
@@ -19082,6 +19136,9 @@ msgstr "Dieser Ausweis konnte nicht geprüft werden. Versuche es erneut."
 
 msgid "Couldn’t check the existing station session. Retry or enter the station PIN."
 msgstr "Die bestehende Stationssitzung konnte nicht geprüft werden. Versuche es erneut oder gib die Stations-PIN ein."
+
+msgid "Couldn't check whether this can be handed out. The issue step still checks it."
+msgstr "Ob ausgegeben werden kann, ließ sich nicht prüfen. Bei der Ausgabe wird es trotzdem geprüft."
 
 msgid "Couldn't check your details."
 msgstr "Deine Angaben konnten nicht geprüft werden."
@@ -69528,17 +69585,35 @@ msgstr "die Buchungen in diesem Zeitraum"
 msgid "The Bookings module is not enabled for this makerspace."
 msgstr "Das Modul Buchungen ist für diesen Makerspace nicht aktiviert."
 
+msgid "The borrower does not meet the lending rules for an item. Someone who manages members can check before recording this handover online."
+msgstr "Die ausleihende Person erfüllt die Ausleihregeln für einen Artikel nicht. Wer Mitglieder verwaltet, kann das prüfen, bevor die Übergabe online erfasst wird."
+
+msgid "The borrower doesn't meet the lending rules. Someone who manages members can check before recording this handover online."
+msgstr "Die ausleihende Person erfüllt die Ausleihregeln nicht. Wer Mitglieder verwaltet, kann das prüfen, bevor die Übergabe online erfasst wird."
+
+msgid "The borrower doesn't meet the lending rules. Someone who manages members can check."
+msgstr "Die ausleihende Person erfüllt die Ausleihregeln nicht. Wer Mitglieder verwaltet, kann das prüfen."
+
+msgid "The borrower doesn't meet the lending rules. Someone who manages members can check. Then reconnect to check it again."
+msgstr "Die ausleihende Person erfüllt die Ausleihregeln nicht. Wer Mitglieder verwaltet, kann das prüfen. Verbinde dich danach neu, um erneut zu prüfen."
+
 msgid "The borrower has an overdue loan, so nothing more can be handed out. Reconnect to check it again."
 msgstr "Die ausleihende Person hat eine überfällige Ausleihe, daher kann nichts mehr ausgegeben werden. Verbinde dich erneut, um das noch einmal zu prüfen."
 
 msgid "The borrower has an overdue loan. Record its return first, then record this handover online."
 msgstr "Die ausleihende Person hat eine überfällige Ausleihe. Erfasse zuerst die Rückgabe und erfasse diese Übergabe dann online."
 
+msgid "The borrower has no active membership here. Someone who manages members can add or reactivate it. Then reconnect to check it again."
+msgstr "Die ausleihende Person hat hier keine aktive Mitgliedschaft. Wer Mitglieder verwaltet, kann sie anlegen oder wieder aktivieren. Verbinde dich danach neu, um erneut zu prüfen."
+
 msgid "The borrower has no confirmed contact details."
 msgstr "Die ausleihende Person hat keine bestätigten Kontaktdaten."
 
 msgid "The borrower has no email address or other channel."
 msgstr "Die ausleihende Person hat keine E-Mail-Adresse und keinen anderen Kanal."
+
+msgid "The borrower has to accept the current waiver first: in the app, or on paper at the desk. Then reconnect to check it again."
+msgstr "Die ausleihende Person muss zuerst die aktuelle Haftungserklärung annehmen: in der App oder auf Papier an der Theke. Verbinde dich danach neu, um erneut zu prüfen."
 
 msgid "The borrower is inactive or restricted, so the loan can't be renewed."
 msgstr "Die ausleihende Person ist inaktiv oder eingeschränkt, daher kann die Ausleihe nicht verlängert werden."
@@ -69569,6 +69644,9 @@ msgstr "Die Mitgliedschaft der ausleihenden Person ist in diesem Space pausiert.
 
 msgid "The borrower's membership isn't active, so the loan can't be renewed."
 msgstr "Die Mitgliedschaft der ausleihenden Person ist nicht aktiv, daher kann die Ausleihe nicht verlängert werden."
+
+msgid "The borrower's membership term has ended. Someone who manages members can renew it. Then reconnect to check it again."
+msgstr "Die Mitgliedschaftslaufzeit der ausleihenden Person ist abgelaufen. Wer Mitglieder verwaltet, kann sie verlängern. Verbinde dich danach neu, um erneut zu prüfen."
 
 msgid "The bot people open to connect, without the @."
 msgstr "Der Bot, den Leute zum Verbinden öffnen, ohne das @."
@@ -71629,6 +71707,9 @@ msgstr "Die Teilnehmerliste ist gesperrt, daher können Mitglieder jetzt nichts 
 
 msgid "The row for {rejectingName} is cancelled and no invitation is sent. To add this person later, import them again."
 msgstr "Die Zeile für {rejectingName} ist storniert und es wird keine Einladung gesendet. Um diese Person später hinzuzufügen, importiere sie erneut."
+
+msgid "The rules for people under age are not met. Someone who manages members can check before recording this handover online."
+msgstr "Die Regeln für Minderjährige sind nicht erfüllt. Wer Mitglieder verwaltet, kann das prüfen, bevor die Übergabe online erfasst wird."
 
 msgid "The same alerts for communities that live on Discord."
 msgstr "Dieselben Benachrichtigungen für Communitys auf Discord."
@@ -74405,6 +74486,9 @@ msgstr "Dieser Neudruck ist neue Arbeit: Er wird berechnet, wenn er abgeschlosse
 
 msgid "this request"
 msgstr "diese Anfrage"
+
+msgid "This request can't be handed out right now."
+msgstr "Diese Anfrage kann gerade nicht ausgegeben werden."
 
 msgid "This request can't be issued right now. Reconnect to check it again."
 msgstr "Diese Anfrage kann gerade nicht ausgegeben werden. Verbinde dich erneut, um das noch einmal zu prüfen."

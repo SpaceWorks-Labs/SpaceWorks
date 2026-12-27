@@ -41,9 +41,14 @@ def deliver_envelope(envelope_id):
     try:
         # Refuse an already-published freeze before waiting for its lock.
         with http_boundary_tenant_write(envelope.makerspace_id):
-            if envelope.source_kind in {"events.lifecycle", "events.grant_staff", "event.stage_form"}:
-                from apps.separability.registry import runtime_active
+            from apps.separability.registry import runtime_active
 
+            if runtime_active("events"):
+                from apps.events.paused_host import hold
+
+                if hold(envelope):
+                    return
+            if envelope.source_kind in {"events.lifecycle", "events.grant_staff", "event.stage_form"}:
                 if runtime_active("events"):
                     from apps.events.notification_sources import deliver_addressed
 

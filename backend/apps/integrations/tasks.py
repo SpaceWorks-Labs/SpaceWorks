@@ -17,6 +17,7 @@ from apps.integrations.models import (
     NotificationDeliveryLog,
     NotificationDeliveryStatus,
 )
+from apps.separability.registry import runtime_active
 from apps.integrations.smtp_validation import (
     email_task_hard_limit,
     email_task_soft_limit,
@@ -57,6 +58,10 @@ def _claim_log(log_id):
     from .dispatch_admit import quota_refusal_is_terminal
     from .dispatch_outbox import admit_held_email
     candidate = EmailLog.objects.filter(pk=log_id).first()
+    if candidate is not None and runtime_active("events"):
+        from apps.events.paused_host import mail_waits
+        if mail_waits(candidate):
+            return None
     if candidate is not None and not admit_held_email(candidate):
         return None
     with transaction.atomic():

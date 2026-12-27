@@ -119,7 +119,7 @@ class PlatformMoveRejectView(PlatformMoveDecisionView):
 
 class PlatformMoveExportView(_MoveAction):
     @extend_schema(tags=TAGS, summary="Run the move export, encrypted to the target server's key",
-                   request=ExportSerializer, responses={200: PlatformMoveSerializer, **errors(400, 401, 403, 404, 409)})
+                   request=ExportSerializer, responses={200: PlatformMoveSerializer, **errors(400, 401, 403, 404, 409, 423)})
     def post(self, request, pk):
         body = ExportSerializer(data=request.data)
         body.is_valid(raise_exception=True)

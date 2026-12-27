@@ -10,6 +10,7 @@ from tests.census.r18_support_census_D13 import (
     space_case, value_case,
 )
 from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from tests.census.r15_support_census_D13 import expected_answer
 
 
 def seed_product(space):
@@ -63,6 +64,7 @@ def _renewal(space, key):
     try:
         check_renewal(loan, policy, actor=actor(), staff=True)
     except Exception as exc:  # noqa: BLE001 - the refusal code is the observation
+        expected_answer(exc)
         detail = getattr(exc, 'detail', None)
         return 'membership_required' if isinstance(detail, dict) and detail.get('code') == 'membership_required' else 'other'
     return 'other'

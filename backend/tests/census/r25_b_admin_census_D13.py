@@ -9,6 +9,7 @@ from tests.census.r18_dual_census_D13 import both, dual_case, seed_member_staff
 from tests.census.r18_support_census_D13 import (
     APPS, actor, fresh, gated, gated_any, member_row, ns, queried, request_of, seed_member, space_case, value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 ADMIN = APPS + 'admin_api/'
 MEMBERSHIP = ('membership',)
@@ -56,8 +57,8 @@ def _attach(space, key):
         try:
             attach_staff_membership(actor=actor(), makerspace=fresh(space), username='d13-r25b-%s-%s' % (
                 space.pk, space._d13_r25b_count), role=role)
-        except Exception:  # noqa: BLE001 - only which branch ran matters
-            pass
+        except Exception as exc:  # noqa: BLE001 - only which branch ran matters
+            expected_answer(exc)
     return bool(activate.called)
 
 
@@ -202,7 +203,8 @@ def _recipient_access(space, key):
     from apps.admin_api.views_recipient_rules import _access
     try:
         _access(ns(user=space._d13_staff), space.pk)
-    except Exception:  # noqa: BLE001 - the refusal IS the answer
+    except Exception as exc:  # noqa: BLE001 - the refusal IS the answer
+        expected_answer(exc)
         return 'denied'
     return 'allowed'
 

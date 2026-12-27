@@ -10,6 +10,7 @@ from tests.census.r18_extra_census_D13 import seed_registration
 from tests.census.r18_support_census_D13 import (
     APPS, actor, fresh, gated, http_status, ns, queried, request_of, seed_member, space_case, value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 
 def seed_asset(space):
@@ -111,8 +112,11 @@ def _emit_digest(space, key):
              audience='member', dedup_key='d13-r18-digest', source_kind='d13.r18', source_id='1',
              timing_policy='digest')
     except ValueError as exc:
-        return 'refused' if str(exc) == 'Email digests are disabled' else 'reached'
-    except Exception:  # noqa: BLE001 - raised after the switch was read
+        if str(exc) != 'Email digests are disabled':
+            raise
+        return 'refused'
+    except Exception as exc:  # noqa: BLE001 - raised after the switch was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'
 

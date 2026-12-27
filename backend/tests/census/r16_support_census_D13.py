@@ -35,7 +35,8 @@ def invalid(function):
         function()
     except ValidationError:
         return 'refused'
-    except Exception:  # noqa: BLE001 - raised after the switch was read
+    except Exception as exc:  # noqa: BLE001 - raised after the switch was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'
 
@@ -44,7 +45,8 @@ def empty_list(function):
     """'refused' when the reader short-circuits to [] without touching anything else; any failure means it went on."""
     try:
         result = function()
-    except Exception:  # noqa: BLE001 - the on-phase body ran against a stand-in row and failed past the switch
+    except Exception as exc:  # noqa: BLE001 - the on-phase body ran against a stand-in row and failed past the switch
+        expected_answer(exc)
         return 'reached'
     return 'refused' if result == [] else 'reached'
 

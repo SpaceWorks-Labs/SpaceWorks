@@ -8,6 +8,7 @@
   `membership` first). A shadow pair: on / restored the real service runs and reads line 34; off the imported guard refuses.
 """
 from tests.census.r18_support_census_D13 import APPS, actor, gated, space_case
+from tests.census.r15_support_census_D13 import expected_answer
 
 ADMIN = APPS + 'admin_api/'
 
@@ -34,7 +35,8 @@ def _approve(space, key):
     body = {'role_id': space._d13_r26_role.pk, 'plan_id': space._d13_r26_plan.pk}
     try:
         response = space._d13_settings_client.post(url, body, format='json', HTTP_X_MAKERSPACE_ID=str(space.pk))
-    except Exception:  # noqa: BLE001 - the approval service failed AFTER line 198 passed the switch
+    except Exception as exc:  # noqa: BLE001 - the approval service failed AFTER line 198 passed the switch
+        expected_answer(exc)
         return 'reached'
     return 'refused' if response.status_code == 404 and _refusal(getattr(response, 'data', None), key) else 'reached'
 

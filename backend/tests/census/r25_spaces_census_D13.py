@@ -6,6 +6,7 @@ name and reports whether it ran. Django is imported lazily.
 """
 from tests.census.r18_support_census_D13 import APPS, actor, event_row, fresh, gated, made_event, ns, space_case, value_case
 from tests.census.r25_hr_census_D13 import _member, _person
+from tests.census.r15_support_census_D13 import expected_answer
 
 M = APPS + 'makerspaces/'
 
@@ -17,8 +18,8 @@ def _join_prefill(space, key):
     with mock.patch('apps.events.join_funnel_adapter.registration_prefill', return_value={}) as prefill:
         try:
             join_prefill(_person(space, 'd13-r25-joiner'), fresh(space), registration_id=1)
-        except Exception:  # noqa: BLE001 - only whether the events seam was asked
-            pass
+        except Exception as exc:  # noqa: BLE001 - only whether the events seam was asked
+            expected_answer(exc)
     return bool(prefill.called)
 
 

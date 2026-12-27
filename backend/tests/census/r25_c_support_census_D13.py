@@ -9,6 +9,7 @@ from tests.census.r18_support_census_D13 import (  # noqa: F401 - re-exported
     value_case,
 )
 from tests.census.r14_support_census_D13 import reached_or_refused, truthy  # noqa: F401
+from tests.census.r15_support_census_D13 import expected_answer
 
 
 def person(space, name):
@@ -35,8 +36,8 @@ def ran(function):
     """Always 'reached': a core module has no off phase; the case only needs the real line to run and read its switch."""
     try:
         function()
-    except Exception:  # noqa: BLE001 - raised after the switch line was read
-        pass
+    except Exception as exc:  # noqa: BLE001 - raised after the switch line was read
+        expected_answer(exc)
     return 'reached'
 
 
@@ -47,7 +48,8 @@ def surface(function):
         function()
     except SurfaceOff:
         return 'refused'
-    except Exception:  # noqa: BLE001 - raised after the switch line was read
+    except Exception as exc:  # noqa: BLE001 - raised after the switch line was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'
 

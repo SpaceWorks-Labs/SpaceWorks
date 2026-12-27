@@ -16,6 +16,7 @@ from tests.census.r17_support_census_D13 import (  # noqa: F401 - re-exported
     made_room, made_staff, ns, not_found, quiet, reach, reached_or_refused, request_of, seed_event, sentinel, space_case,
     stand_in, truthy, value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 
 def queried(function, table):
@@ -25,8 +26,8 @@ def queried(function, table):
     with CaptureQueriesContext(connection) as captured:
         try:
             function()
-        except Exception:  # noqa: BLE001 - raised after the switch was read; only the SQL matters
-            pass
+        except Exception as exc:  # noqa: BLE001 - raised after the switch was read; only the SQL matters
+            expected_answer(exc)
     return 'reached' if any(quoted in row['sql'] for row in captured.captured_queries) else 'refused'
 
 
@@ -52,7 +53,8 @@ def touched(function, table, logger_name):
 def branch(function):
     try:
         function()
-    except Exception:  # noqa: BLE001 - the identity guard of the member branch
+    except Exception as exc:  # noqa: BLE001 - the identity guard of the member branch
+        expected_answer(exc)
         return 'raised'
     return 'ok'
 
@@ -60,7 +62,8 @@ def branch(function):
 def payload_has(function, *keys):
     try:
         result = function()
-    except Exception:  # noqa: BLE001 - an exception is never a present section
+    except Exception as exc:  # noqa: BLE001 - an exception is never a present section
+        expected_answer(exc)
         return 'refused'
     return 'reached' if all(key in result for key in keys) else 'refused'
 

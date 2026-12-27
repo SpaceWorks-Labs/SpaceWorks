@@ -9,6 +9,7 @@ from tests.census.r18_support_census_D13 import (
     APPS, actor, branch, event_row, fresh, gated, http_gated, made_event, member_row, ns, payload_has, queried,
     raised_or_ok, seed_member, seed_person, space_case, touched, value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 LIMITS = 'apps.managed_hosting.limit_notices'
 LINK_LOG = 'apps.bookings.event_link_notices'
@@ -60,7 +61,8 @@ def _room_step(space, key):
     from apps.events.venue_step import run_room_step
     try:
         result = run_room_step(actor(), fresh(space), event_row(space), {'mode': 'link'})
-    except Exception:  # noqa: BLE001 - the on-phase link step failed past the switch
+    except Exception as exc:  # noqa: BLE001 - the on-phase link step failed past the switch
+        expected_answer(exc)
         return 'reached'
     return 'refused' if isinstance(result, dict) and result.get('code') == 'module_disabled' else 'reached'
 

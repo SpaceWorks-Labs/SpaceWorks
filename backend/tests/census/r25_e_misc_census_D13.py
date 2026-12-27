@@ -10,6 +10,7 @@ from tests.census.r25_c_accounts_census_D13 import _profile_patch, _session_dele
 from tests.census.r25_c_support_census_D13 import (
     APPS, D, actor, fresh, gated, made_staff_member, member_row, ns, queried, seed_member, space_case, value_case,
 )
+from tests.census.r15_support_census_D13 import CaseStop, expected_answer
 
 
 GROUPINGS = ('membership.groupings', 'membership.grouping_scoped_staff')
@@ -47,7 +48,7 @@ def _export(space, key):
 
     def build(job):
         seen.append(job.pk)
-        raise RuntimeError('r25e: stop after the switch lines')
+        raise CaseStop('r25e: stop after the switch lines')
     job = DataExportJob.objects.create(
         id=identifier, makerspace=fresh(space), requested_by=member_row(space).user, fidelity=services.SUBJECT_FIDELITY,
         object_key='data-exports/%d/subjects/%s.zip' % (space.pk, identifier),
@@ -132,7 +133,8 @@ def _panel(space, key):
         panel(actor(), token)
     except NotFound:
         return 'refused'
-    except Exception:  # noqa: BLE001 - raised after the switch line was read
+    except Exception as exc:  # noqa: BLE001 - raised after the switch line was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'
 

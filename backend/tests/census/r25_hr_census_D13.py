@@ -6,6 +6,7 @@ earlier unconditional guard of the same reader answers first while the key is of
 at the reader's own imported name and reports which one ran. Django is imported lazily.
 """
 from tests.census.r18_support_census_D13 import APPS, actor, fresh, gated, http_gated, ns, space_case, value_case
+from tests.census.r15_support_census_D13 import expected_answer
 
 HR = APPS + 'hardware_requests/'
 
@@ -53,7 +54,8 @@ def _charge(space, key):
             charge_accountability(row, actor(), amount=1)
     except PricingDisabled:
         return 'refused'
-    except Exception:  # noqa: BLE001 - raised after the pricing switch was read
+    except Exception as exc:  # noqa: BLE001 - raised after the pricing switch was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'
 

@@ -53,12 +53,14 @@ def refusal(function):
 
 def reach(function, key):
     """'refused' only when the surface answers its own `module_disabled` for THIS key, else 'reached'."""
+    from tests.census.r15_support_census_D13 import expected_answer
     from apps.makerspaces.guards import SurfaceOff
     try:
         function()
     except SurfaceOff as exc:
         return 'refused' if exc.key == feat(key) else 'reached'
-    except Exception:  # noqa: BLE001 - any other refusal happens AFTER the switch was read
+    except Exception as exc:  # noqa: BLE001 - any other refusal happens AFTER the switch was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'
 

@@ -2,6 +2,7 @@
 from tests.census.r17_support_census_D13 import (
     APPS, actor, empty_list, fresh, gated, made_event, made_room, ns, quiet, sentinel, space_case, value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 TERM = 'd13zz'
 
@@ -11,6 +12,7 @@ def coded(function, code):
     try:
         function()
     except Exception as exc:  # noqa: BLE001 - the on-phase body runs against a stand-in programme and fails past the gate
+        expected_answer(exc)
         detail = getattr(exc, 'detail', None)
         return 'refused' if isinstance(detail, dict) and detail.get('code') == code else 'reached'
     return 'reached'

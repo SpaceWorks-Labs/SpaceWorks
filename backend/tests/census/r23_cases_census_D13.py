@@ -5,6 +5,7 @@ Same contract as rounds 15-18: the REAL reader runs for a `world` tenant on / of
 guards, the off phase returns before touching it. Django is imported lazily.
 """
 from tests.census.r18_support_census_D13 import APPS, actor, fresh, made_event, ns, queried, space_case, truthy, value_case
+from tests.census.r15_support_census_D13 import expected_answer
 
 
 def _presence_items(space, key):
@@ -29,8 +30,8 @@ def _warranty_sweep(space, key):
     with mock.patch('apps.operations.notice_wiring.notify_warranty_expiring', side_effect=asked.append):
         try:
             run_warranty_notices()
-        except Exception:  # noqa: BLE001 - only the notification requests matter
-            pass
+        except Exception as exc:  # noqa: BLE001 - only the notification requests matter
+            expected_answer(exc)
     host = 'machine' if key == 'feature:machines.warranty' else 'asset'
     return 'reached' if any(row.makerspace_id == space.pk and (row.machine_id if host == 'machine' else row.asset_id)
                             for row in asked) else 'refused'
@@ -78,8 +79,8 @@ def _price_drop(space, key):
     asked = []
     try:
         on_price_change(actor(), fresh(space), 'machines', target=fresh(space), find=lambda: asked.append(1) or [])
-    except Exception:  # noqa: BLE001 - past the switch only the call to `find` matters
-        pass
+    except Exception as exc:  # noqa: BLE001 - past the switch only the call to `find` matters
+        expected_answer(exc)
     return bool(asked)
 
 

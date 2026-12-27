@@ -9,6 +9,7 @@ from tests.census.r18_donations_census_D13 import FEATURES as DONATION_FEATURES,
 from tests.census.r18_support_census_D13 import (
     APPS, actor, fresh, gated, made_event, ns, queried, request_of, seed_member, space_case, value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 PAY = APPS + 'payments/'
 DON = PAY + 'donations/'
@@ -124,18 +125,14 @@ def _gift_token(space):
 
 def _invalid_link(function):
     """'refused' only for the donation views' own typed `donation_link_invalid` 404, else 'reached'."""
-    try:
-        function()
-    except Exception as exc:  # noqa: BLE001 - what the view does after the switch is not this case's concern
-        detail = getattr(exc, 'detail', None)
-        return 'refused' if isinstance(detail, dict) and str(detail.get('code')) == 'donation_link_invalid' else 'reached'
-    return 'reached'
+    return _coded(function, 'donation_link_invalid')
 
 
 def _coded(function, code):
     try:
         function()
     except Exception as exc:  # noqa: BLE001 - what the view does after the switch is not this case's concern
+        expected_answer(exc)
         detail = getattr(exc, 'detail', None)
         return 'refused' if isinstance(detail, dict) and str(detail.get('code')) == code else 'reached'
     return 'reached'

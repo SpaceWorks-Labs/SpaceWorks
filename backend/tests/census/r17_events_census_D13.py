@@ -3,6 +3,7 @@ from tests.census.r17_support_census_D13 import (
     APPS, actor, empty_list, fresh, gated, made_event, made_room, ns, quiet, request_of, sentinel, space_case,
     value_case,
 )
+from tests.census.r15_support_census_D13 import expected_answer
 
 
 def _live_event(space, key):
@@ -108,7 +109,8 @@ def _enabled(call):
     def run(space, key):
         try:
             return call(space).data['enabled']
-        except Exception:  # noqa: BLE001 - raised after the switch was read
+        except Exception as exc:  # noqa: BLE001 - raised after the switch was read
+            expected_answer(exc)
             return True
     return run
 

@@ -34,12 +34,17 @@ def _refusal(detail, key):
     return named is None or str(named) in _names(key)
 
 
+class CaseStop(Exception):
+    """A case's own stop once the line under test has run."""
+
+
 def expected_answer(exc):
     """Re-raise what no route answers with: a crash after the gate proves nothing about the switch."""
     from django.db import Error
     crashes = (ArithmeticError, AssertionError, AttributeError, ImportError, LookupError, NameError, RuntimeError,
                TypeError, ValueError, Error)
-    if isinstance(exc, crashes):
+    domain = type(exc).__module__.startswith('apps.') and not isinstance(exc, RuntimeError)
+    if isinstance(exc, crashes) and not domain:
         raise exc
     return exc
 

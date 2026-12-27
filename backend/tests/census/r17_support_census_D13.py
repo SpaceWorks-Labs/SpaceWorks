@@ -18,6 +18,7 @@ from tests.census.r16_support_census_D13 import (  # noqa: F401 - re-exported
     seed_event, space_case, stand_in, truthy, value_case,
 )
 from tests.census.r14_support_census_D13 import reach, reached_or_refused  # noqa: F401
+from tests.census.r15_support_census_D13 import expected_answer
 
 APPS = 'apps/'
 
@@ -25,7 +26,8 @@ APPS = 'apps/'
 def sentinel(function, off):
     try:
         result = function()
-    except Exception:  # noqa: BLE001 - the on-phase body failed past the switch the case is about
+    except Exception as exc:  # noqa: BLE001 - the on-phase body failed past the switch the case is about
+        expected_answer(exc)
         return 'reached'
     return 'refused' if result == off else 'reached'
 
@@ -33,7 +35,8 @@ def sentinel(function, off):
 def quiet(function):
     try:
         function()
-    except Exception:  # noqa: BLE001 - raised after the switch was read
+    except Exception as exc:  # noqa: BLE001 - raised after the switch was read
+        expected_answer(exc)
         return 'reached'
     return 'refused'
 
@@ -73,6 +76,7 @@ def from_gate(function, name):
         while tb.tb_next is not None:
             tb = tb.tb_next
         return 'refused' if tb.tb_frame.f_code.co_name == name else 'reached'
-    except Exception:  # noqa: BLE001 - raised after the switch was read
+    except Exception as exc:  # noqa: BLE001 - raised after the switch was read
+        expected_answer(exc)
         return 'reached'
     return 'reached'

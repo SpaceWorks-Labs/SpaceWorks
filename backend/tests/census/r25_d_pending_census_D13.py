@@ -13,6 +13,7 @@ line (True on, False off), the typed refusal proves the second.
 """
 from tests.census.r14_support_census_D13 import reach
 from tests.census.r18_support_census_D13 import APPS, fresh, gated, http_gated, space_case, value_case
+from tests.census.r15_support_census_D13 import CaseStop, expected_answer
 
 HR = APPS + 'hardware_requests/'
 EXECUTION = HR + 'contextual_equipment_execution.py'
@@ -83,14 +84,14 @@ def _membership_branch(space, key):
     def record(name):
         def stop(*args, **kwargs):
             seen.append(name)
-            raise RuntimeError('stop after the branch')
+            raise CaseStop('stop after the branch')
         return stop
     with mock.patch.object(execution, 'admit_borrower', side_effect=record('admit')), \
             mock.patch.object(execution, 'require_active_account', side_effect=record('account')):
         try:
             pending(space)
-        except Exception:  # noqa: BLE001 - the recorded branch is the observation
-            pass
+        except Exception as exc:  # noqa: BLE001 - the recorded branch is the observation
+            expected_answer(exc)
     return seen[0] if seen else 'none'
 
 

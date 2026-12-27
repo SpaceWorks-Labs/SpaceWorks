@@ -9,6 +9,7 @@ from tests.census.r25_c_support_census_D13 import (
     surface, value_case,
 )
 from tests.census.r22_support_census_D13 import seed_scoped_staff
+from tests.census.r15_support_census_D13 import expected_answer
 
 MEMBERSHIP = ('membership',)
 GROUPINGS = ('membership.groupings', 'membership.grouping_scoped_staff')
@@ -100,7 +101,8 @@ def _renewal(space, key):
              event_registration_id=registration.pk)
     try:
         renewal_expiry(row, fresh(space), now=now, duration_minutes=10)
-    except Exception:  # noqa: BLE001 - the refusal is what the off phase observes
+    except Exception as exc:  # noqa: BLE001 - the refusal is what the off phase observes
+        expected_answer(exc)
         return 'refused'
     return 'reached'
 

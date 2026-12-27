@@ -60,8 +60,9 @@ def test_reclaimed_lease_rejects_stale_failure(attempts, monkeypatch, finish_cal
         assert working.wait(timeout=10)
         try:
             claimed = CardJob.objects.get(pk=job.pk)
+            # An attempt is counted when it starts, so a killed worker still uses one up.
             assert (claimed.state, claimed.lease_until, claimed.attempts) == (
-                CardJob.State.RUNNING, first_lease, attempts,
+                CardJob.State.RUNNING, first_lease, attempts + 1,
             )
             clock.return_value = first_lease
             return job_runner._claim(job.pk)
@@ -69,12 +70,22 @@ def test_reclaimed_lease_rejects_stale_failure(attempts, monkeypatch, finish_cal
             reclaimed.set()
 
     stale_result, new_claim = race(worker)
-    assert new_claim is not None
-    assert new_claim.lease_until == first_lease + job_runner.LEASE
     assert stale_result is False
     job.refresh_from_db()
+    if attempts + 1 >= job_runner.MAX_ATTEMPTS:
+        # The last attempt was lost: the reclaim ends the job, and the stale worker adds nothing to that.
+        assert new_claim is None
+        assert (job.state, job.error_code, job.lease_until, job.attempts) == (
+            CardJob.State.FAILED, "worker_lost", None, job_runner.MAX_ATTEMPTS,
+        )
+        assert _audit_actions(job) == ["card_job.failed"]
+        for callback in finish_callbacks:
+            callback.assert_called_once_with(job.pk)
+        return
+    assert new_claim is not None
+    assert new_claim.lease_until == first_lease + job_runner.LEASE
     assert (job.state, job.lease_until, job.attempts) == (
-        CardJob.State.RUNNING, new_claim.lease_until, attempts,
+        CardJob.State.RUNNING, new_claim.lease_until, attempts + 2,
     )
     assert job.error_code == ""
     assert job.finished_at is None
@@ -218,7 +229,9 @@ def test_reclaimed_lease_rejects_stale_completion(direct_result, monkeypatch, fi
     assert (job.state, job.error_code, job.lease_until, job.finished_at) == (
         CardJob.State.RUNNING, "", new_claim.lease_until, None,
     )
-    assert (job.done, job.failed, job.attempts, job.parts, job.result_key) == (1, 0, 0, new_claim.parts, "")
+    # A finished chunk resets the count; the fixed-output job made no chunk, so both claims stay counted.
+    attempts = 2 if direct_result else 1
+    assert (job.done, job.failed, job.attempts, job.parts, job.result_key) == (1, 0, attempts, new_claim.parts, "")
     finish.assert_not_called()
     assert _audit_actions(job) == []
     for callback in finish_callbacks:

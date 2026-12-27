@@ -93,7 +93,7 @@ def test_an_import_stores_its_images_without_a_lock_and_cleans_up_when_refused_a
     monkeypatch.setattr(templates_files, "_import_rows", rows)
     with pytest.raises(ValidationError):
         templates_files.import_file(actor, space, {})
-    assert gone == [image["key"]] and _claim(image["key"]).next_reconcile_at != DONE
+    assert gone == [] and _claim(image["key"]).next_reconcile_at != DONE
     templates_files.import_file(actor, space, {})
     claims = TenantPurgeObjectReceipt.objects.filter(object_key=image["key"]).values_list("next_reconcile_at", flat=True)
     assert set(claims) == {DONE}

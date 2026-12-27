@@ -170,15 +170,12 @@ def import_file(actor, space, value):
     for key, _png in pending:
         claim_key(key)  # until a row names it, the released-file sweep owns the key
     _store(space, pending, charge=False)
-    try:
-        with transaction.atomic():
-            row = write()
-            for key, _png in pending:
-                keep_photo(key)
-    except Exception:  # refused meanwhile, e.g. somebody took the last free template
+    # Refused now, e.g. somebody took the last free template: the sweep deletes the images. Not here: an error may also
+    # come after the commit, when the template already names them.
+    with transaction.atomic():
+        row = write()
         for key, _png in pending:
-            delete_quietly(key)
-        raise
+            keep_photo(key)
     return row
 
 

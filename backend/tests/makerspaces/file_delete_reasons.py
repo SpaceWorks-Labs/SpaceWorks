@@ -91,7 +91,7 @@ backup/managed/staging.py::cleanup
 backup/offsite_client.py::probe
 backup/space_restore_objects.py::restore_objects
 bookings/services_images.py::cleanup_unattached_space_image
-card_designs/assets.py::finalize
+card_designs/assets.py::_attach
 card_designs/cutouts.py::run
 card_designs/job_outputs.py::assemble
 card_designs/job_outputs.py::discard_part

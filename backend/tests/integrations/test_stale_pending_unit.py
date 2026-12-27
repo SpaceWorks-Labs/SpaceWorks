@@ -163,6 +163,14 @@ def test_staff_get_one_summary_per_space_and_none_for_rows_from_before_the_updat
     assert calls.told == [(4, 1, 2), (5, 3, 1)]
 
 
+def test_a_tried_row_does_not_head_or_join_the_summary(waiting):
+    rows, calls = waiting
+    rows[EmailLog] += [_row(pk=1, makerspace_id=4, attempts=1, age=9 * DAY),
+                       _row(pk=2, makerspace_id=4, age=9 * DAY)]
+    assert stale_pending.recover()["closed"] == 2
+    assert calls.told == [(4, 2, 1)]
+
+
 def test_a_stopped_pass_still_tells_about_what_it_closed(waiting, monkeypatch):
     from apps.operations.cloud_jobs.contracts import BudgetExpired
 

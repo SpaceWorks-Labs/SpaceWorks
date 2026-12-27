@@ -109,14 +109,17 @@ def send_again(log):
 
 
 def _tell(closed):
-    """One staff alert per space and pass. Rows from before the update that brought this outbox raise none."""
+    """One staff alert per space and pass. Rows from before the update that brought this outbox raise none.
+
+    Only never-tried rows: a tried one had its own alert, and the summary is checked against its first row."""
     from apps.operations.notifications_p2_alerts import notify_not_sent
 
     from .notification_cutover import state
 
     since, spaces = state().activated_at, {}
     for log in closed:
-        if log.makerspace_id and log.event != "email.failed" and since and log.created_at >= since:
+        if (log.makerspace_id and log.event != "email.failed" and not log.attempts
+                and since and log.created_at >= since):
             spaces.setdefault(log.makerspace_id, []).append(log)
     for logs in spaces.values():
         notify_not_sent(logs[0], len(logs))

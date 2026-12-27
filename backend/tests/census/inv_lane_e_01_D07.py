@@ -263,18 +263,18 @@ RELATED_DECLARATIONS = _declarations()
 # Obligation 3, reviewed N/A: resolver-internal reads. The origin-scope resolver compares the named space with the caller's
 # selected makerspace and refuses a mismatch (uniform refusal, decision 625); the value selects no object.
 SOURCE_INPUT_EXEMPTIONS = {
-    ("apps/makerspaces/origin_scope_routes.py", 144, "makerspace_id"):
+    ("apps/makerspaces/origin_scope_routes.py", 149, "makerspace_id"):
         "resolver-internal read: the body-scoped space id is compared with the selected makerspace by the origin-scope resolver, which refuses a mismatch; selects no object",
-    ("apps/makerspaces/origin_scope_routes.py", 221, "makerspace_id"):
+    ("apps/makerspaces/origin_scope_routes.py", 226, "makerspace_id"):
         "resolver-internal read: a pinned space id bounds the QR payload lookup and is compared with the selected makerspace by the origin-scope resolver; selects no object",
 }
 
 
 PROOF = "tests/census/test_inv_lane_e_01_D07.py::test_scalar_id_read_gives_foreign_and_missing_the_same_answer[%s]"
 SOURCE_INPUT_HTTP_CASES = {
-    ("apps/hardware_requests/direct_loan_views.py", 75, "id"): PROOF % "browser-direct-loans:id",
-    ("apps/shop/views_staff_catalogue.py", 148, "variant_id"): PROOF % "browser-admin-shop-movements:variant_id",
-    ("apps/shop/views_staff_catalogue.py", 149, "variant_id"): PROOF % "native-admin-shop-movements:variant_id",
+    ("apps/hardware_requests/direct_loan_views.py", 76, "id"): PROOF % "browser-direct-loans:id",
+    ("apps/hardware_requests/direct_loan_views.py", 86, "id"): PROOF % "browser-direct-loans:id",
+    ("apps/shop/views_staff_catalogue.py", 162, "variant_id"): PROOF % "browser-admin-shop-movements:variant_id",
 }
 
 

@@ -74,7 +74,7 @@ from tests.census.inv_lane_b_03_D07 import firebase_facts, issue_report_facts, p
 
 # Obligation 3 (scalar request-id reads) and obligation 4 (serializer relations) proved by this lane's probes.
 SOURCE_INPUT_HTTP_CASES = {
-    ("apps/devices/views_adapter_admin_more.py", 101, "user_id"):
+    ("apps/devices/views_adapter_admin_more.py", 111, "user_id"):
         "tests/census/test_inv_lane_b_03_D07.py::test_adapter_credential_list_user_filter_reads_nothing_of_another_tenant",
 }
 RUNTIME_RELATIONS = {("apps.procurement.serializers.ToBuyItemSerializer", "machine_type")}

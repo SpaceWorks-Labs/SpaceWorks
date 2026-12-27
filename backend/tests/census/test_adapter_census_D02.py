@@ -113,6 +113,42 @@ def test_disabled_signed_batch_conceals_nul_payload(adapter_world, path, feature
     unchanged(before, signed=True)
 
 
+@pytest.mark.parametrize("path,feature,caps", [
+    ("status", adapter_access.DIAGNOSTICS_SWITCH, ("status",)),
+    ("events", adapter_access.DETECTIONS_SWITCH, ("status", "detection.report")),
+    ("sessions/start", "machines.sessions", ("status", "session.start")),
+])
+def test_unstorable_text_answers_alike_switched_off_unknown_and_foreign(path, feature, caps):
+    """The 400 is decided before the switch and any lookup, so it tells a device nothing about either."""
+    world = adapter_case("d02-alike-own", caps=caps)
+    foreign = adapter_case("d02-alike-foreign", caps=caps)
+
+    def body(binding_id):
+        item = {"binding_id": binding_id, "observed_at": int(time.time()), "state": "idle"}
+        if path == "status":
+            return {"items": [{**item, "error_detail": "bad\x00"}]}
+        if path == "events":
+            return {"events": [{"operation_id": "00000000-0000-4000-8000-000000000d02", "binding_id": binding_id,
+                                "type": "detection.reported", "observed_at": item["observed_at"],
+                                "data": {"message": "bad\x00"}}]}
+        return {"binding_id": binding_id, "credential": {"type": "nfc", "value": "bad\x00"}}
+
+    def answer(binding_id):
+        before = effects(signed=True)
+        response = world["sim"].post(path, body(binding_id))
+        unchanged(before, signed=True)
+        return response.status_code, response.content
+
+    unknown, other = answer(str(uuid4())), answer(foreign["binding_id"])
+    space = world["space"]
+    space.enabled_features = [key for key in space.enabled_features if key != feature]
+    space.save(update_fields=["enabled_features"])
+    switched_off = answer(world["binding_id"])
+
+    assert switched_off == unknown == other
+    assert switched_off[0] == 400
+
+
 @pytest.mark.parametrize("path", ["status", "events"])
 def test_signed_batch_rechecks_feature_after_taking_tenant_lock(adapter_world, monkeypatch, path):
     original_lock = adapter_access.lock_tenant

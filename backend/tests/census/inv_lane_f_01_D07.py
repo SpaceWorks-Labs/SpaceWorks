@@ -142,11 +142,12 @@ SCALARS = {
 SOURCE_ITEMS = {
     ("apps/events/judging/views_l21b.py", 31, "snapshot_ids"): "views_l21b.py:31:snapshot_ids",
     ("apps/events/views_accessible_events.py", 30, "makerspace_id"): "views_accessible_events.py:30:makerspace_id",
-    ("apps/events/views_badge_prints.py", 49, "registration_id"): "views_badge_prints.py:49:registration_id",
-    ("apps/events/views_badge_prints.py", 51, "registration_id"): "views_badge_prints.py:49:registration_id",
-    ("apps/events/views_checkin_lists.py", 75, "registration_id"): "views_checkin_lists.py:75:registration_id",
+    ("apps/events/views_badge_prints.py", 72, "registration_id"): "views_badge_prints.py:49:registration_id",
+    ("apps/events/views_badge_prints.py", 74, "registration_id"): "views_badge_prints.py:49:registration_id",
+    ("apps/events/views_badge_prints.py", 76, "registration_id"): "views_badge_prints.py:49:registration_id",
+    ("apps/events/views_checkin_lists.py", 74, "registration_id"): "views_checkin_lists.py:75:registration_id",
     ("apps/events/views_equipment_window.py", 70, "product_ids"): "views_equipment_window.py:70:product_ids",
-    ("apps/events/views_loan_context.py", 26, "intended_event_id"): "views_loan_context.py:26:intended_event_id",
+    ("apps/events/views_loan_context.py", 31, "intended_event_id"): "views_loan_context.py:26:intended_event_id",
     # decision 1098: a mapping UUID with no model is probed as "unknown value refused" (test_inv_lane_f_03_D07), not exempted
     ("apps/events/mentoring/views_completion.py", 39, "practice_run_id"): "views_completion.py:39:practice_run_id",
 }

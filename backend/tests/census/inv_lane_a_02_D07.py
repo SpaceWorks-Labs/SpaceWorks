@@ -22,36 +22,32 @@ CASES = [
      "relation": ("apps.admin_api.serializers_certifications.CertificationTypeSerializer", "machine_type"), "scalar": []},
     {"id": "volunteer-hours-member-id", "op": "admin-volunteer-hours", "method": "GET", "field": "member_id", "where": "query",
      "expect": "filter", "pair": "volunteer", "relation": None,
-     "scalar": [("apps/admin_api/views_community_volunteer.py", 50, "member_id"),
-                ("apps/admin_api/views_community_volunteer.py", 51, "member_id")]},
+     "scalar": [("apps/admin_api/views_community_volunteer.py", 42, "member_id")]},
     {"id": "volunteer-credits-member-id", "op": "admin-volunteer-credits", "method": "GET", "field": "member_id",
      "where": "query", "expect": "filter", "pair": "volunteer", "relation": None,
-     "scalar": [("apps/admin_api/views_community_volunteer.py", 113, "member_id"),
-                ("apps/admin_api/views_community_volunteer.py", 114, "member_id")]},
+     "scalar": [("apps/admin_api/views_community_volunteer.py", 42, "member_id")]},
     {"id": "guest-passes-id", "op": "admin-guest-passes", "method": "GET", "field": "id", "where": "query",
      "expect": "filter", "pair": "row:makerspaces.GuestPass", "relation": None,
-     "scalar": [("apps/admin_api/views_guest_passes.py", 88, "id")]},
+     "scalar": [("apps/admin_api/views_guest_passes.py", 107, "id")]},
     {"id": "job-board-machine-type-id", "op": "admin-machine-job-board", "method": "GET", "field": "machine_type_id",
      "where": "query", "expect": "conceal", "pair": "row:machines.MachineType", "relation": None,
-     "scalar": [("apps/admin_api/views_machine_job_board.py", 78, "machine_type_id")]},
+     "scalar": [("apps/admin_api/views_machine_job_board.py", 94, "machine_type_id")]},
     {"id": "membership-roster-makerspace-id", "op": "admin-memberships-roster", "method": "GET", "field": "makerspace_id",
      "where": "query", "expect": "tenant", "pair": "space", "relation": None,
-     "scalar": [("apps/admin_api/views_member_memberships.py", 110, "makerspace_id")]},
+     "scalar": [("apps/admin_api/views_member_memberships.py", 95, "makerspace_id")]},
     {"id": "membership-requests-makerspace-id", "op": "admin-membership-requests", "method": "GET", "field": "makerspace_id",
      "where": "query", "expect": "tenant", "pair": "space", "relation": None,
-     "scalar": [("apps/admin_api/views_member_memberships.py", 152, "makerspace_id")]},
+     "scalar": [("apps/admin_api/views_member_memberships.py", 138, "makerspace_id")]},
     {"id": "loan-context-intended-booking-id", "op": "admin-request-booking-context", "method": "GET", "field": "intended_booking_id",
      "where": "query", "expect": "conceal", "pair": "row:bookings.Booking", "relation": None,
-     "scalar": [("apps/bookings/views_loan_context.py", 24, "intended_booking_id")]},
+     "scalar": [("apps/bookings/views_loan_context.py", 26, "intended_booking_id")]},
     {"id": "accessible-spaces-makerspace-id", "op": "admin-accessible-booking-spaces", "method": "GET", "field": "makerspace_id",
      "where": "query", "expect": "tenant", "pair": "space", "relation": None,
-     "scalar": [("apps/bookings/views_accessible_spaces.py", 29, "makerspace_id")]},
+     "scalar": [("apps/bookings/views_accessible_spaces.py", 31, "makerspace_id")]},
 ]
 
 # Reviewed N/A: the read is not client input.
 SOURCE_INPUT_EXEMPTIONS = {
-    ("apps/admin_api/views_machine_operators.py", 90, "user_id"):
-        "payload['user_id'] is ASSIGNED from the path kwarg user_pk (the slot `admin-machine-operator` probes), never read from client data",
 }
 
 # (case id, transport) -> strict-xfail reason: a product defect confirmed by an executed run (CENSUS-D07-2 family)

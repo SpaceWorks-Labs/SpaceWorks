@@ -25,9 +25,9 @@ SOURCE_INPUT_EXEMPTIONS = {
         "Validates a client retry UUID after member_event authorizes the event; it selects no object.",
     ("apps/events/judging/api_common.py", 120, "operation_id"):
         "Command UUID must match Idempotency-Key; it is not a domain object selector.",
-    ("apps/events/submissions/views_base.py", 37, "operation_id"):
+    ("apps/events/submissions/views_base.py", 38, "operation_id"):
         "Command UUID must match Idempotency-Key; it is not a domain object selector.",
-    ("apps/events/staged_forms/views_member.py", 55, "creation_operation_id"):
+    ("apps/events/staged_forms/views_member.py", 68, "creation_operation_id"):
         "Client UUID identifies virtual creation context after event/owner checks, not an existing object's pk.",
 }
 SOURCE_INPUT_EXEMPTIONS.update(inv_lane_merged("SOURCE_INPUT_EXEMPTIONS"))

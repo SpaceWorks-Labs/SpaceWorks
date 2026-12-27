@@ -171,13 +171,17 @@ def tax_detail_for(space, pan, address):
     return row
 
 
-@transaction.atomic
 def checkout_url(payment):
-    """A hosted checkout for the gift's charge, or "" when the rail is off or failed (debt kept)."""
+    """A hosted checkout for the gift's charge, or "" when the rail is off or failed (debt kept).
+
+    Without the fundraising lock: it stops every write of the space, and the provider may take seconds.
+    `create_checkout_url` checks the switches again under its own shared lock.
+    """
+    from apps.makerspaces.models import Makerspace
     from apps.payments.availability import online_payments_enabled
     from apps.payments.services import create_checkout_url
 
-    space = require_fundraising_locked(payment.makerspace_id, key=None)
+    space = Makerspace.objects.get(pk=payment.makerspace_id)
     if payment.status != "pending" or not online_payments_enabled(space, "donations"):
         return ""
     try:

@@ -24,12 +24,11 @@ LOCKED = {"atomic", "tenant_write", "donation_write", "write_boundary", "makersp
 LATER = {"on_commit", "delay", "apply_async"}
 AFTER_COMMIT = {("apps.integrations.dispatch_outbox", "dispatch_email"),  # both wait for the commit: tested below
                 ("apps.integrations.dispatch_channels", "dispatch_channel")}
-CHECKOUT = "the row is held so one charge gets one page or intent; the provider call has a deadline and a fixed key"
+CHECKOUT = "the row is held so one charge gets one page or intent; all provider calls get 8 s together, a fixed key"
 KNOWN = {
     "accounts.apple_revocation::revoke_one": "background job of an account deletion; holds that one person, 10 s",
     "card_designs.job_runner::_process_direct_chunk": "not reached: photo clean-up and pass jobs make no web call",
     "payments.checkout_coordination::_create_checkout_url_atomic": CHECKOUT,
-    "payments.donations.services::checkout_url": CHECKOUT,
     "payments.donations.views_guest::GuestGiftCheckoutView.post": CHECKOUT,
     "payments.donations.views_public::_gift_response": CHECKOUT,
     "payments.services_mobile::create_mobile_intent": CHECKOUT,

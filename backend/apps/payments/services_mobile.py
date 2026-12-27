@@ -16,6 +16,7 @@ from apps.payments.resolution import source_for_payment
 from apps.payments.services import PaymentRailConflict
 from apps.payments.services_checkout import _claim_provider
 from apps.payments.checkout_coordination import PaymentSettlementPending, settlement_in_progress
+from apps.payments.provider_time import locked_provider_time
 from apps.payments.provider_values import provider_value as _value
 from apps.payments.services_mobile_razorpay import create_mobile_order
 
@@ -29,7 +30,7 @@ def create_mobile_intent(payment_id, *, actor):
     ).get(pk=payment_id)
     if snapshot.status == Payment.Status.PENDING:
         require_payable_subject(snapshot)
-    with transaction.atomic():
+    with locked_provider_time(), transaction.atomic():
         # An unclaimed row's rail is unknown until the source resolves and may turn out
         # to be Connect, so the platform lock is taken speculatively to preserve the
         # platform -> makerspace -> Payment order. Its absence only matters for a row

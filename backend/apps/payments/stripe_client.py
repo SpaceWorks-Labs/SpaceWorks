@@ -3,6 +3,7 @@
 from importlib import import_module
 
 from apps.payments.models import MakerspacePaymentSettings
+from apps.payments.provider_time import CONNECT_SECONDS, is_bounded, seconds_left
 from apps.payments.resolution import PaymentSource, resolve_payment_source
 
 
@@ -33,8 +34,12 @@ def new_client(api_key):
     options = {}
     requests_client = getattr(stripe, "RequestsClient", None)
     if requests_client is not None:  # absent only on a test double
-        options = {"http_client": requests_client(timeout=STRIPE_TIMEOUT_SECONDS),
-                   "max_network_retries": STRIPE_NETWORK_RETRIES}
+        timeout = seconds_left(STRIPE_TIMEOUT_SECONDS, PaymentsUnavailable)
+        if is_bounded():  # requests counts connecting and reading apart: together they stay inside the time left
+            connect = min(CONNECT_SECONDS, timeout / 2)
+            timeout = (connect, timeout - connect)
+        options = {"http_client": requests_client(timeout=timeout),
+                   "max_network_retries": 0 if is_bounded() else STRIPE_NETWORK_RETRIES}
     return stripe.StripeClient(api_key=api_key, **options)
 
 

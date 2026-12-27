@@ -17,11 +17,8 @@ from apps.payments.checkout_subject import require_payable_subject
 from apps.payments.money import AmountNotCapturable, to_provider_minor_units
 from apps.payments.pay_links import checkout_return_url, payer_return_url
 from apps.payments.connect import restrict_account_status
-from apps.payments.models import (
-    MakerspacePaymentSettings,
-    Payment,
-    PlatformStripeConnectSettings,
-)
+from apps.payments.provider_time import locked_provider_time
+from apps.payments.models import MakerspacePaymentSettings, Payment, PlatformStripeConnectSettings
 from apps.payments.resolution import resolve_payment_source, source_for_payment
 from apps.payments.services_checkout_audit import record_checkout_created
 from apps.payments.subjects import resolve_subject_labels, subject_label
@@ -164,7 +161,7 @@ def _create_checkout_url_atomic(payment_id, *, actor=None, pay_link_token=None):
     ).get(pk=payment_id)
     if payment_snapshot.status == Payment.Status.PENDING:
         require_payable_subject(payment_snapshot)
-    with transaction.atomic():
+    with locked_provider_time(), transaction.atomic():
         # Platform settings (Connect only) -> makerspace -> merchant settings
         # -> Payment. Credential updates take their corresponding
         # settings lock before checking Payment rows. Payment-only reconciliation

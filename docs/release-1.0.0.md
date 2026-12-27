@@ -248,6 +248,9 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **While a space is being moved,** people can look but not change anything. Most downloads that are written to the audit
   log (reports, accounting, cards, tickets, quiz results, donations) are refused too, so download what you need before.
   Members who try to change something mostly read "Not found" instead of the reason. Tell them beforehand.
+- **A slow payment provider can hold up other online payments.** While a payment page is being opened, other people who open
+  one in the same space wait, and with Stripe Connect so do those in the other spaces of the server. The server gives the
+  provider about 8 seconds in all, then says that online payment is not available. Trying again never charges twice.
 - The notice about a machine that could not be switched off is dropped when sending it fails six times. Do not rely on it
   alone for a machine that must not run unattended.
 - If opening the refund case for a prepaid machine job that finished below its quote fails, it is not tried again.

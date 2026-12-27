@@ -106,13 +106,14 @@ def test_a_failing_logo_store_is_asked_once_a_minute_and_a_good_one_once(monkeyp
 
 
 def test_the_calls_that_stay_under_a_lock_keep_their_time_limit():
-    """The named exceptions for 1.0.0: checkout and mobile intent (Stripe 20 s and one retry, Razorpay 15 s),
+    """The named exceptions for 1.0.0: checkout and mobile intent (8 s for all calls, no retry),
     Apple revocation (10 s) and the pictures of an organisation's default card (20 s, between pictures)."""
     from apps.card_designs.org_default_home import MOVE_SECONDS
-    from apps.payments.providers.razorpay import TIMEOUT_SECONDS
-    from apps.payments.stripe_client import STRIPE_NETWORK_RETRIES, STRIPE_TIMEOUT_SECONDS
+    from apps.payments.provider_time import LOCKED_SECONDS
 
-    assert STRIPE_TIMEOUT_SECONDS <= 20 and STRIPE_NETWORK_RETRIES <= 1 and TIMEOUT_SECONDS <= 15
+    assert LOCKED_SECONDS <= 8
+    for path in ("payments/checkout_coordination.py", "payments/services_mobile.py"):
+        assert "with locked_provider_time(), transaction.atomic():" in (APPS / path).read_text(encoding="utf-8")
     assert MOVE_SECONDS <= 20
     assert "timeout=10" in (APPS / "accounts/apple_credentials.py").read_text(encoding="utf-8")
 

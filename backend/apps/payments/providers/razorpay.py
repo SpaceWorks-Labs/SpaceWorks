@@ -22,6 +22,7 @@ from urllib.parse import quote, urlencode
 
 from apps.local_standins import standin
 from apps.payments.method_labels import razorpay_label
+from apps.payments.provider_time import seconds_left
 from apps.payments.providers.base import (
     CheckoutRequest,
     CheckoutResult,
@@ -82,6 +83,7 @@ class RazorpayProvider:
             f"{source.publishable_key}:{source.secret_key}".encode()
         ).decode()
         data = json.dumps(body).encode() if body is not None else None
+        limit = seconds_left(TIMEOUT_SECONDS, PaymentsUnavailable)
         request = urllib.request.Request(
             f"{standin('RAZORPAY_API_ROOT') or API_ROOT}{path}",
             data=data,
@@ -95,7 +97,7 @@ class RazorpayProvider:
             },
         )
         try:
-            with urllib.request.urlopen(request, timeout=TIMEOUT_SECONDS) as response:
+            with urllib.request.urlopen(request, timeout=limit) as response:
                 raw = response.read()
         except urllib.error.HTTPError as exc:
             # The body can echo back the description and notes, which carry a member's

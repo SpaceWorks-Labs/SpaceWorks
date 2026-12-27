@@ -54,6 +54,13 @@ LOCKED_BY_CALLER = {
                                        {"payments/reconciliation_settlement.py"}),
 }
 
+# Slow outside calls that must not hold the exclusive space lock: {(function, call): why it is safe before the fence}.
+BEFORE_THE_FENCE = {
+    ("services.checkout_url", "create_checkout_url"): "checks the switches again under its own shared lock",
+    ("views_sponsor_logo.SponsorLogoView.put", "images.finalize_upload"): "the caller's own upload; no row names it yet",
+    ("views_sponsor_logo._discard", "images.delete_object"): "the same upload, refused as not a picture",
+}
+
 
 @lru_cache(maxsize=1)
 def url_entries():
@@ -86,8 +93,21 @@ def test_no_unreviewed_fundraising_route_or_service_entry():
 def test_every_resolved_handler_and_service_fences_before_effects():
     held = {PACKAGE + "." + name for name in LOCKED_BY_CALLER}
     entries = (set(url_entries().values()) | service_entries()) - held
-    failures = {entry: errors for entry in sorted(entries) if (errors := violations(entry))}
-    assert failures == {}
+    found = {(name.removeprefix(PACKAGE + "."), call) for entry in entries for name, _line, call in violations(entry)}
+    assert found == set(BEFORE_THE_FENCE)
+
+
+def test_what_runs_before_the_fence_reads_the_switch_first_and_writes_rows_behind_it():
+    donations = Path(apps.__file__).parent / "payments/donations"
+    logo = (donations / "views_sponsor_logo.py").read_text(encoding="utf-8").split("    def put(")[1].split("    def delete(")[0]
+    steps = ("_row(request, Sponsor", "images.finalize_upload(", "require_fundraising_locked(", "charge_upload(",
+             "sponsor.save(", "audit.record(")
+    assert [logo.index(step) for step in steps] == sorted(logo.index(step) for step in steps)
+    assert "gate(request.user, makerspace_id, SPONSORS" in (donations / "views_sponsors.py").read_text(encoding="utf-8")
+    checkout = (donations.parent / "checkout_coordination.py").read_text(encoding="utf-8").split(
+        "def _create_checkout_url_atomic(")[1]
+    assert checkout.index("lock_makerspaces(") < checkout.index("online_payments_enabled_for(payment)")
+    assert checkout.index("online_payments_enabled_for(payment)") < checkout.index("_claim_provider(payment)")
 
 
 def test_paths_locked_by_their_caller_have_only_the_reviewed_callers():
@@ -153,7 +173,7 @@ def test_only_reviewed_core_paths_may_bypass_fundraising_admission():
                     bypasses.add((name.removeprefix(PACKAGE + "."), ast.unparse(keyword.value)))
     # Failure auditing and settlement finish existing obligations even when fundraising is off.
     assert bypasses == {
-        ("services.checkout_url", "None"), ("tax_receipts.freeze", "None"),
+        ("tax_receipts.freeze", "None"),
         ("settlement.mark_gift", "None"), ("settlement.mark_sponsorship", "None"),
         ("settlement.resume_settlement", "None"),
         ("notices._send", "None if event == 'donation_received' else PLEDGES"),

@@ -157,7 +157,7 @@ def lease_command(principal, *, now=None, kinds=None, gate=None, serializer=None
     return None
 
 
-def _require_ack_target(makerspace, device, command, *, adapter_job):
+def _require_ack_target(makerspace, device, command, *, adapter_job, lease_token):
     if command.device_key_version != device.key_version:
         raise NotFound()
     if command.kind == "label_print" and not adapter_job:
@@ -169,7 +169,10 @@ def _require_ack_target(makerspace, device, command, *, adapter_job):
             raise NotFound()
         if device.kind == Device.Kind.ADAPTER:
             require_label_binding(device, label, check_feature=False)
-        if locked_batch(label, device, check_contents=False) is None:
+        # Repeating a completed acknowledgement of an archived batch changes nothing and is still answered.
+        done = (command.status == DeviceCommand.Status.ACKNOWLEDGED and label.batch_id is not None
+                and _owns_lease(command, lease_token))
+        if locked_batch(label, device, check_contents=False) is None and not done:
             raise NotFound()
         return
     kind = "adapter_job" if adapter_job else "printer_job"
@@ -182,9 +185,13 @@ def _require_ack_target(makerspace, device, command, *, adapter_job):
     live_target(job, device, require_running=False, conceal=True, check_modules=False)
 
 
+def _owns_lease(command, lease_token):
+    return isinstance(lease_token, str) and bool(command.lease_token_digest) and secrets.compare_digest(
+        command.lease_token_digest, protocol.sha256_hex(lease_token.encode("utf-8")))
+
+
 def require_command_lease(command, lease_token):
-    if not isinstance(lease_token, str) or not command.lease_token_digest or not secrets.compare_digest(
-            command.lease_token_digest, protocol.sha256_hex(lease_token.encode("utf-8"))):
+    if not _owns_lease(command, lease_token):
         raise PrinterConflict(gettext("Lease token does not own this command."))
 
 
@@ -205,7 +212,7 @@ def acknowledge(principal, command_id, lease_token=None, *, serializer=None, now
             live_target(candidate, device, require_running=False, conceal=True, check_modules=False, lock=False)
             lock_job_parents(device, jobs)
         command = owned_command(device, command_id, conceal_previous_key=True)
-        _require_ack_target(makerspace, device, command, adapter_job=gate is not None)
+        _require_ack_target(makerspace, device, command, adapter_job=gate is not None, lease_token=lease_token)
         if gate is not None:
             gate(makerspace.pk)
         require_command_lease(command, lease_token)

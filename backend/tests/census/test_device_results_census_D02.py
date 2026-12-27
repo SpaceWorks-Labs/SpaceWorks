@@ -1072,12 +1072,12 @@ def test_label_replay_conceals_unavailable_command_like_an_unknown_command(scope
         device.refresh_from_db()
     before = effects(signed=True)
     replay = signed_call(case, route, body=body)
-    assert (replay.status_code, replay.data.get("code"), replay.data) == (
-        404, "not_found", {"detail": "Not found.", "code": "not_found"})
-    unchanged(before, signed=True)
-    before = effects(signed=True)
     missing = signed_call(case, route, body=body, pk=uuid4())
-    assert (missing.status_code, missing.data.get("code"), missing.content) == (404, "not_found", replay.content)
+    assert (missing.status_code, missing.data) == (404, {"detail": "Not found.", "code": "not_found"})
+    if scope_change == "archived":  # the stored answer, as released label printers got it
+        assert (replay.status_code, replay.data) == (200, first.data)
+    else:
+        assert (replay.status_code, replay.content) == (404, missing.content)
     unchanged(before, signed=True)
     before = effects(signed=True)
     malformed = signed_call(case, route, body={})

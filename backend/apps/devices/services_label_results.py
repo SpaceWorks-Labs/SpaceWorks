@@ -32,9 +32,6 @@ def report_payload(principal, label_id, data, *, now=None, conceal_previous_key=
             require_label_binding(device, label)
         batch = locked_batch(label, device, check_contents=False)
         # An archived or removed batch is gone only for a fresh result of an open command (410, released label printers).
-        if batch is None and (command.status != DeviceCommand.Status.ACKNOWLEDGED
-                              or label.result != LabelPrintCommand.Result.PENDING):
-            raise NotFound()
         operation_id = None
         if isinstance(data, dict):
             try:
@@ -42,8 +39,15 @@ def report_payload(principal, label_id, data, *, now=None, conceal_previous_key=
             except ValidationError:
                 pass  # Report a malformed identity through the full serializer for a fresh result.
         receipts = LabelPrintResult.objects.filter(makerspace=makerspace, operation_id=operation_id)
+        # A stored result of an archived batch still replays (released label printers); a removed batch stays hidden.
+        removed = batch is None and label.batch_id is None
+        stored = not removed and operation_id is not None and receipts.filter(label_command=label).exists()
+        if batch is None and not stored and (command.status != DeviceCommand.Status.ACKNOWLEDGED
+                                             or label.result != LabelPrintCommand.Result.PENDING):
+            raise NotFound()
+
         def current(rechecking):
-            if batch is None or command.status == DeviceCommand.Status.CANCELLED or operation_id is None:
+            if removed or command.status == DeviceCommand.Status.CANCELLED or operation_id is None:
                 return None
             return scoped_receipt(receipts.filter(label_command=label), rechecking)
 

@@ -25,7 +25,7 @@ class TenantDumpCatalogError(AssertionError):
 # Updating it is an explicit review act; runtime introspection never blesses drift. Before re-pinning: reproduce the
 # old value without your change, classify every new model and field, and let validate_field_coverage pass. Why each
 # re-pin happened is in this file's git history, not here.
-CATALOG_SCHEMA_SHA256 = "4cfdb24f647e8d6875c263546f61e6706c5a7a93709bf7d4e286b8cd6ab30d2e"
+CATALOG_SCHEMA_SHA256 = "3600bbae554cccfba2435b8838caafbdb507cc0940529b00fab4b02a6797e5a1"
 
 
 DIGEST_DRIFT_HELP = (

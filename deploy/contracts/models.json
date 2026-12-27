@@ -147,7 +147,7 @@
   "replaces_step1_provisional_names": true,
   "migration_heads": {
     "backup": "0045_rollback_defaults",
-    "operations": "0029_rollback_defaults",
+    "operations": "0030_reminderschedule_attempts",
     "integrations": "0067_rollback_defaults",
     "makerspaces": "0180_guest_erasure_requests"
   },

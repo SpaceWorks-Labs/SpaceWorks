@@ -69,13 +69,18 @@ def _issue_locked(actor, event, registration, facts=None):
     on_issue("event_card", card)
     audit.record(actor, "event_card.issued", makerspace=event.makerspace, target=card,
                  meta={"card_id": card.pk, "event_id": event.pk, "registration_id": registration.pk})
-    transaction.on_commit(lambda pk=card.pk: card_issued("event_card", pk), robust=True)
+    # One mail per person and event: a card issued again (role, transfer back, reissue) is in My cards already.
+    if registration.member_id is None or not EventIdCard.objects.filter(
+            event=event, person_id=registration.member_id).exclude(pk=card.pk).exists():
+        transaction.on_commit(lambda pk=card.pk: card_issued("event_card", pk), robust=True)
     return card
 
 
 @transaction.atomic
-def reconcile_event(event_id, actor=None):
-    """Issue missing cards and revoke cards of registrations that ended. -> (issued, revoked)."""
+def reconcile_event(event_id, actor=None, issue_limit=None):
+    """Issue missing cards and revoke cards of registrations that ended. -> (issued, revoked).
+
+    ``issue_limit`` bounds the new cards (each one sends a mail); the rest are issued by a later run."""
     from apps.card_designs.lifecycle import on_revoke
     from apps.card_designs.switches import event_cards_on
     seed = Event.objects.only("makerspace_id", "series_id").filter(pk=event_id).first()
@@ -93,6 +98,7 @@ def reconcile_event(event_id, actor=None):
     confirmed = EventRegistration.objects.filter(event=event, status__in=CONFIRMED)
     held = _held_back(event)
     missing = [row for row in confirmed.exclude(pk__in=list(live)) if (row.pk, row.member_id) not in held]
+    missing = missing[:issue_limit]
     issued = 0
     if missing:
         from .id_cards_role_facts import RoleFacts
@@ -164,7 +170,7 @@ def set_role(actor, card, role=None, locked=None):
 
 
 def reconcile_due(limit=50):
-    """Events with a published card design that are live or upcoming."""
+    """Events with a published card design that have not ended."""
     from apps.card_designs.models import CardDesign
     from apps.operations.cloud_jobs import bounded
     from .tasks_sweeps import take_ids
@@ -172,7 +178,7 @@ def reconcile_due(limit=50):
     now = timezone.now()
     from apps.makerspaces.scheduled_scope import live_space_ids
     # Event ID cards are their own capability (#183B): no reconcile while it is off.
-    events = Event.objects.filter(ends_at__gte=now - VALID_AFTER_END,
+    events = Event.objects.filter(ends_at__gt=now,
                                   makerspace_id__in=live_space_ids("events.id_cards"),
                                   status__in=LIVE_EVENT_STATUSES)
     designs = CardDesign.objects.filter(

@@ -26,3 +26,57 @@ def test_the_print_cleanup_task_deletes_one_due_file(monkeypatch):
 
     row.refresh_from_db()
     assert deleted == [row.object_key] and row.released and row.cleaned_at
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_photo_reminder_task_reminds_one_due_request_once():
+    from apps.card_designs.models import CardPhotoRequest
+    from apps.card_designs.photos import REMINDER_AFTER, request_update
+    from apps.card_designs.tasks import remind_photo_requests
+    from apps.makerspaces import member_card_services as services
+    from tests.card_designs.test_notice_proofs_d15_cards_b import _rows, card_space, manager, member
+
+    space = card_space("job-effect-photo")
+    staff = manager(space)
+    holder, membership = member(space, "holder")
+    request = request_update(staff, "member_card", services.issue_card(staff, membership), "Blurry")
+    CardPhotoRequest.objects.filter(pk=request.pk).update(created_at=timezone.now() - REMINDER_AFTER)
+    before = _rows(space, "card_photo_requested").count()
+
+    assert remind_photo_requests() == 1
+    assert remind_photo_requests() == 0
+
+    request.refresh_from_db()
+    assert request.reminded_at and _rows(space, "card_photo_requested").count() == before + 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_card_sweep_sends_few_mails_at_a_time_and_none_for_an_ended_event(monkeypatch):
+    from apps.card_designs import designs, resolution
+    from apps.events import id_cards, tasks_id_cards
+    from apps.events.models import Event, EventIdCard
+    from tests.card_designs.test_notice_proofs_d15_cards_b import _rows, manager
+    from tests.l3_local.test_event_cards import _event, _registration
+
+    space, event = _event("job-effect-cards")
+    staff = manager(space)
+    holder, _ = _registration(space, event, "first")
+    _registration(space, event, "second")
+    design, _ = resolution.get_or_create(space, "event_card", actor=staff, event=event)
+    designs.publish(staff, design)
+    monkeypatch.setattr(tasks_id_cards, "CARDS_PER_PASS", 1)
+
+    tasks_id_cards.reconcile_event_id_cards_task()
+    assert EventIdCard.objects.filter(event=event).count() == 1
+    tasks_id_cards.reconcile_event_id_cards_task()
+    assert _rows(space, "event_card_issued").count() == 2
+
+    # A card issued again to the same person is in My cards already.
+    card = EventIdCard.objects.get(event=event, person_id=holder.pk)
+    id_cards.revoke(staff, card, "Wrong name")
+    id_cards.reissue(staff, EventIdCard.objects.get(pk=card.pk))
+    assert _rows(space, "event_card_issued").count() == 2
+
+    Event.objects.filter(pk=event.pk).update(starts_at=timezone.now() - timedelta(hours=3),
+                                             ends_at=timezone.now() - timedelta(hours=1))
+    assert event.pk not in id_cards.reconcile_due()

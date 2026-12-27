@@ -68,7 +68,7 @@ def test_reopening_a_fence_twice_is_one_audited_reopen_and_then_the_same_typed_r
     assert fence.state == PiiMakerspaceWriteFence.State.OPEN and fence.operation_id is None
     audited = AuditLog.objects.filter(action="encryption.write_fence_opened").count()
     for _ in range(2):  # a rerun is the same refusal and moves nothing
-        with pytest.raises(CommandError, match="Could not reopen the PII write fence."):
+        with pytest.raises(CommandError, match="No closed PII write fence matches this operation."):
             call_command("open_pii_write_fence", "--operation", str(operation), "--actor-id", actor.id,
                          stdout=io.StringIO())
     assert PiiMakerspaceWriteFence.objects.get(makerspace=space).state == PiiMakerspaceWriteFence.State.OPEN

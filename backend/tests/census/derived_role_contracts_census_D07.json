@@ -9837,14 +9837,6 @@
      "manage_makerspace"
     ]
    ]
-  ],
-  "POST": [
-   [
-    "all",
-    [
-     "manage_makerspace"
-    ]
-   ]
   ]
  },
  "apps.integrations.reminder_views.ReminderMessagingView": {

@@ -24,6 +24,21 @@ def _new_person(space):
     return person('d13-r25k-%s-%s' % (space.pk, _next(space)))
 
 
+def _issue_demands(space, key):
+    """A reviewed issue asks the borrower for membership (and its waiver) only where memberships exist."""
+    from apps.hardware_requests import borrower_demands
+    from apps.separability import equipment_context_bridge
+    items = mock.Mock()
+    items.filter.return_value.select_related.return_value = []
+    request = ns(makerspace=fresh(space), requester=space._d13_member.user, items=items,
+                 anonymous_idempotency_key_fingerprint='', anonymous_payload_fingerprint='')
+    with mock.patch.object(borrower_demands, 'admit_handout_borrower') as asked, \
+            mock.patch.object(borrower_demands, 'require_handout_items'), \
+            mock.patch.object(equipment_context_bridge, 'has_event_context', return_value=False):
+        borrower_demands._demands(request)
+    return 'asked' if asked.called else 'not asked'
+
+
 def _walk_in_offer(space, key):
     from django.db import transaction
     from apps.accounts import walk_in_contact
@@ -221,4 +236,6 @@ CASES = {
     'r25k_busy_machine': D((APPS + 'presence/public_feed.py', '_busy_ids'), ('feature:machines.time_booking',),
                            _busy, truthy, modules=('machines', 'bookings'), features=('machines.time_booking',),
                            seed=seed_booked_machine),
+    'r25k_issue_demands': D((HR + 'borrower_demands.py', '_demands'), ('membership',), _issue_demands,
+                            lambda key, on: 'asked' if on else 'not asked', modules=('membership',), seed=seed_member),
 }

@@ -150,7 +150,7 @@ CASES = {
     'r17_crew_claims': space_case(APPS + 'event_reimbursements/eligibility.py', 'validate_request',
                                   ('feature:events.crew_claims',), _claims('crew'),
                                   modules=('events', 'event_reimbursements')),
-    'r17_event_return_due': space_case(APPS + 'separability/equipment_context_bridge.py', 'event_return_due',
+    'r17_event_return_due': space_case(APPS + 'separability/equipment_context_bridge.py', '_event_links',
                                        ('events',), _event_return_due),
     'r17_bookings_authorize': space_case(APPS + 'bookings/broadcasts.py', 'authorize', ('notifications', 'email'),
                                          _booking_authorize, modules=('bookings', 'notifications', 'email'),

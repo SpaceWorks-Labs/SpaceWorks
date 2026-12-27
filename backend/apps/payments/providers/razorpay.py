@@ -33,6 +33,7 @@ from apps.payments.providers.base import (
     WebhookEvent,
     WebhookVerificationError,
 )
+from apps.payments.providers.razorpay_links import open_link
 from apps.payments.providers.razorpay_statuses import PAID_EVENTS, REFUND_STATUSES
 from apps.payments.constants import RAZORPAY
 
@@ -57,6 +58,13 @@ class RazorpayRequestError(PaymentsUnavailable):
             and "receipt" in description
             and any(word in description for word in ("unique", "duplicate", "already"))
         )
+
+    @property
+    def is_duplicate_reference(self):
+        """Documented as "payment link creation with reference ID already attempted"."""
+        text = self.description.lower()
+        return self.status == 400 and "reference" in text and any(
+            word in text for word in ("already", "exist", "unique", "duplicate"))
 
 
 class RazorpayUnreadableResponse(ProviderOutcomeUnknown):
@@ -179,7 +187,7 @@ class RazorpayProvider:
             "notify": {"sms": False, "email": False},
             "reminder_enable": False,
         }
-        result = self._request(source, "POST", "/payment_links", payload)
+        result = open_link(self, source, payload)
         order_id, checkout_url = result.get("id"), result.get("short_url")
         if not order_id or not checkout_url:
             raise PaymentsUnavailable("Razorpay did not return a payment link.")

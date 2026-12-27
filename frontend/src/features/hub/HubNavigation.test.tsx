@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Suspense } from "react";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { expectNoA11yViolations } from "../../test/axe";
 import { HubHeader } from "./HubHeader";
 import { HubFooter } from "./HubFooter";
@@ -34,6 +34,8 @@ function show(path = "/", gate = false) {
     </Routes></Suspense></MemoryRouter>
   </QueryClientProvider>);
 }
+// LandingGate loads this page lazily; a cold load on a busy machine takes longer than findBy waits.
+beforeAll(async () => { await import("../discover/spaces/SpacesPage"); }, 60_000);
 beforeEach(() => { state.enabled = true; state.owner = ""; state.count = 0; state.accountId = 1; });
 
 it.each([0, 3])("keeps the hub destinations reachable from / with %s spaces", async count => {

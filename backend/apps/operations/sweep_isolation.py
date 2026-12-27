@@ -86,6 +86,16 @@ def _closed_space(exc):
         isinstance(exc, NotFound) and hasattr(exc, "admission_tenant_id"))
 
 
+def note_failure(job, exc):
+    """For a loop that handles and logs its own row error: count it too, so the run says it failed.
+
+    The loop goes on as before. A space closed since the job chose it is no failure.
+    """
+    failures = _collecting.get()
+    if failures is not None and not _closed_space(exc):
+        failures.add(job, exc)
+
+
 @contextmanager
 def keep_going(job, **ids):
     """Log and count what failed inside and let the loop go on. A run that must stop still stops."""

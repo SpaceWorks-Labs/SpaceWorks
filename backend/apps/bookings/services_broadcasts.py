@@ -76,5 +76,5 @@ def change(campaign, actor, action):
     campaign.save(update_fields=["status", "queued_at", "completed_at", "updated_at"])
     record(actor, f"booking.broadcast.{campaign.status}", makerspace=space.makerspace, target=campaign)
     if action == "queue":
-        transaction.on_commit(lambda: enqueue("booking_broadcast", campaign.pk))
+        transaction.on_commit(lambda: enqueue("booking_broadcast", campaign.pk), robust=True)
     return campaign

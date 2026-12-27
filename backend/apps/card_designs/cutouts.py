@@ -123,7 +123,7 @@ def request(actor, kind, card, *, by_holder=False, consent=False):
                                          source_key=_current_key(okind, ocard), **{okind: ocard})
     _audit(actor, "card.photo_cutout_requested", row, okind, {"by_holder": by_holder})
     from .tasks import dispatch_cutout
-    transaction.on_commit(lambda: dispatch_cutout(row.pk))
+    transaction.on_commit(lambda: dispatch_cutout(row.pk), robust=True)
     return row
 
 
@@ -218,7 +218,7 @@ def run(cutout_id):
         card = getattr(fresh, kind) if fresh else None
         if fresh is None or card is None or fresh.source_key != _current_key(kind, card):
             record_released_files(key)
-            transaction.on_commit(lambda: (delete_quietly(key), limits_usage.free_storage(space, len(png))))
+            transaction.on_commit(lambda: (delete_quietly(key), limits_usage.free_storage(space, len(png))), robust=True)
             return None
         fresh.state, fresh.cutout_key, fresh.content_type = CardPhotoCutout.State.DONE, key, "image/png"
         fresh.size_bytes, fresh.width, fresh.height = len(png), width, height
@@ -282,7 +282,7 @@ def release_deleted(instance, **_kwargs):
         delete_quietly(key)
         if space := Makerspace.objects.filter(pk=space_id).first():
             limits_usage.free_storage(space, size)
-    transaction.on_commit(_release)
+    transaction.on_commit(_release, robust=True)
 
 def resume_stuck(limit=50):
     """Sweep for broker loss: re-dispatch queued rows nobody is working and abandoned running ones."""

@@ -129,7 +129,7 @@ def _attach_upload(actor, card, object_key, png, source, consent_version, consen
     old_key, old_size = card.photo_object_key, card.photo_size_bytes or 0
     charge_upload(card.makerspace, len(png), object_key=object_key)
     keep_photo(object_key)
-    transaction.on_commit(lambda: _purge_stale_cutout(card))
+    transaction.on_commit(lambda: _purge_stale_cutout(card), robust=True)
     card.photo_object_key = object_key
     card.photo_content_type = "image/png"
     card.photo_size_bytes = len(png)
@@ -187,7 +187,7 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None, prepared=None):
         else:
             add_storage(card.makerspace, len(png))
         keep_photo(key)
-        transaction.on_commit(lambda: _purge_stale_cutout(card))
+        transaction.on_commit(lambda: _purge_stale_cutout(card), robust=True)
         card.photo_object_key, card.photo_content_type, card.photo_size_bytes = key, "image/png", len(png)
         card.photo_consent_at = card.photo_consent_at or timezone.now()
         card.photo_consent_version = card.photo_consent_version or PHOTO_CONSENT_VERSION

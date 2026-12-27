@@ -121,7 +121,7 @@ def release_due(campaign_id):
         row.status, row.completed_at = "cancelled", timezone.now()
     else:
         row.status = "queued"
-        transaction.on_commit(lambda: enqueue("event_broadcast", row.pk))
+        transaction.on_commit(lambda: enqueue("event_broadcast", row.pk), robust=True)
     row.version += 1
     row.save(update_fields=["status", "completed_at", "version", "updated_at"])
     record(None, f"event.broadcast.{row.status}", makerspace=row.makerspace, target=row,

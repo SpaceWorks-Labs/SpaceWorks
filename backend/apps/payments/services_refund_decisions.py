@@ -150,7 +150,7 @@ def _send_after_commit(refund, actor):
         from apps.payments.services_refunds import dispatch_refund
         dispatch_refund(refund, actor=actor)
 
-    transaction.on_commit(send)
+    transaction.on_commit(send, robust=True)
 
 
 @transaction.atomic

@@ -257,7 +257,7 @@ def dispatch_email(
             transaction.on_commit(lambda: _deliver(log), robust=True)
             return log
         return _deliver(log)
-    transaction.on_commit(lambda lid=log.id: _enqueue(lid))
+    transaction.on_commit(lambda lid=log.id: _enqueue(lid), robust=True)
     return log
 
 

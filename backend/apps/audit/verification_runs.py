@@ -206,7 +206,7 @@ def request_run(actor, makerspace_id, validated):
         )
         append_event(run, State.QUEUED, 0)
         audit.record(actor, "audit.verification_requested", makerspace=makerspace, target=run)
-        transaction.on_commit(lambda: _enqueue(run.pk))
+        transaction.on_commit(lambda: _enqueue(run.pk), robust=True)
     return run, False
 
 

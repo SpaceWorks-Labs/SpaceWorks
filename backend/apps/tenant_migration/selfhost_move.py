@@ -148,7 +148,7 @@ def start_export(actor, move, recipient):
             locked.save(update_fields=["status", "recipient_fingerprint", "failure_code", "export_attempt", "updated_at"])
             audit.record(actor, "selfhost_move.export_started", makerspace=locked.makerspace, target=locked,
                          meta={"status": locked.status, "recipient_fingerprint": fingerprint})
-            transaction.on_commit(lambda: _dispatch(locked.pk, value, actor.pk, attempt))
+            transaction.on_commit(lambda: _dispatch(locked.pk, value, actor.pk, attempt), robust=True)
     except IntegrityError:
         raise MoveConflict("move_request_exists", gettext("This space already has another open move request.")) from None
     return locked

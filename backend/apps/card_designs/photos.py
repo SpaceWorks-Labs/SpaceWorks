@@ -96,7 +96,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
             keep_photo(key)
         else:
             put_bytes(key, png, "image/png")
-        transaction.on_commit(lambda: _purge_stale_cutout(kind, row))
+        transaction.on_commit(lambda: _purge_stale_cutout(kind, row), robust=True)
         row.photo_object_key, row.photo_content_type, row.photo_size_bytes = key, "image/png", len(png)
         row.photo_consent_at, row.photo_consent_version = timezone.now(), consent_version
         row.save(update_fields=["photo_object_key", "photo_content_type", "photo_size_bytes", "photo_consent_at",
@@ -111,7 +111,7 @@ def attach_bytes(actor, kind, card, data, *, consent, is_upload=True, upload_key
         if old_key:
             record_released_files(old_key)
             free_storage(row.makerspace, old_size)  # with the row; the receipt covers a failed delete
-            transaction.on_commit(lambda: delete_quietly(old_key))
+            transaction.on_commit(lambda: delete_quietly(old_key), robust=True)
     return row
 
 
@@ -203,7 +203,7 @@ def remove(actor, kind, card):
         purge_for_card(kind, card)  # D314c: the derived cut-out goes with its original
         record_released_files(key)
         # Bucket delete is an outbound call: run it after commit so the holder lock is not held across it.
-        transaction.on_commit(lambda: delete_quietly(key))
+        transaction.on_commit(lambda: delete_quietly(key), robust=True)
         free_storage(card.makerspace, size)
         if kind == "programme_card":
             audit.record(actor, "id_programme.card_photo_removed", makerspace=card.makerspace, target=card,

@@ -250,7 +250,7 @@ def cancel(actor, batch, space):
 def release_item_file(instance, **_kwargs):
     """post_delete on CardPhotoBatchItem: a batch removed by a space purge must not leave its photos behind."""
     if instance.file_key:
-        transaction.on_commit(lambda: discard_file(instance.file_key))
+        transaction.on_commit(lambda: discard_file(instance.file_key), robust=True)
 
 
 def _drop_objects(batch):

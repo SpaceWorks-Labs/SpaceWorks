@@ -138,7 +138,7 @@ def _purge_module(makerspace, plan, actor):
     # bucket confirmed are gone -- a failed delete must free nothing, or the makerspace
     # stops being charged for storage it still holds.
     transaction.on_commit(lambda: _free_private_storage(
-        makerspace, private_sizes, _delete_private_keys(private_keys)))
+        makerspace, private_sizes, _delete_private_keys(private_keys)), robust=True)  # never drops the public part
     # Storage HEADs cannot run inside the purge transaction: network failures must not
     # roll back deleted rows or hold the makerspace lock across one round trip per key.
     transaction.on_commit(lambda: _delete_public_images_and_free_storage(makerspace, public_keys))

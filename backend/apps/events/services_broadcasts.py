@@ -112,7 +112,7 @@ def change_admitted(campaign, actor, action):
     campaign.save(update_fields=["status", "queued_at", "completed_at", "updated_at", "version"])
     record(actor, f"event.broadcast.{campaign.status}", makerspace=event.makerspace, target=campaign)
     if action == "queue":
-        transaction.on_commit(lambda: enqueue("event_broadcast", campaign.pk))
+        transaction.on_commit(lambda: enqueue("event_broadcast", campaign.pk), robust=True)
     return campaign
 
 

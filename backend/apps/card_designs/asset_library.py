@@ -52,6 +52,7 @@ def list_assets(space, kind=None):
 @transaction.atomic
 def delete_asset(actor, space, asset_id):
     from apps.makerspaces.limits_usage import free_storage
+    from apps.makerspaces.purge_object_receipts import record_released_files
     from apps.tenant_migration.gate_runtime import assert_write_allowed
     assert_write_allowed(space.pk)
     lock_makerspaces((space.pk,), role="write", serialize=True)
@@ -66,4 +67,7 @@ def delete_asset(actor, space, asset_id):
     audit.record(actor, "card_design.asset_deleted", makerspace=space, target=space,
                  meta={"asset_id": str(row.asset_id), "kind": row.kind, "size_bytes": size})
     row.delete()
-    transaction.on_commit(lambda: (delete_quietly(key), free_storage(space, size) if size else None))
+    # The storage goes back with the row; the receipt covers a delete that fails or never runs.
+    free_storage(space, size)
+    record_released_files(key)
+    transaction.on_commit(lambda: delete_quietly(key), robust=True)

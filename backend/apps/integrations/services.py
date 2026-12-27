@@ -83,7 +83,7 @@ def retry_email_log(actor, log):
             meta={"email_log_id": locked.pk, "event": locked.event, "stream": locked.stream,
                   "previous_status": previous_status, "attempts": attempts},
         )
-        transaction.on_commit(lambda: enqueue_email(locked.pk))
+        transaction.on_commit(lambda: enqueue_email(locked.pk), robust=True)
         return locked
 
 

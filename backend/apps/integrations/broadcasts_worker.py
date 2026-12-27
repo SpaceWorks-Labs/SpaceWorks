@@ -91,7 +91,7 @@ def broadcast_batch(kind, pk):
         record(None, f"{adapter.audit_prefix}.batch_queued", makerspace=campaign.makerspace,
                target=campaign, meta={"count": len(accounts)})
         if not campaign.recipients_complete and not bounded.active():
-            transaction.on_commit(lambda: enqueue(kind, pk))
+            transaction.on_commit(lambda: enqueue(kind, pk), robust=True)
     reconcile(kind, pk)
     return len(accounts)
 

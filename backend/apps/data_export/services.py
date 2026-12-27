@@ -205,7 +205,7 @@ def _fail_job(job, code, detail, manifest=None, *, queryset=None, delete_on_comm
         if delete_on_commit:
             # Caller holds a row lock and writes an audit row after this: the bucket call runs only once that commits.
             key = job.object_key
-            transaction.on_commit(lambda: storage.delete_failed_upload(key))
+            transaction.on_commit(lambda: storage.delete_failed_upload(key), robust=True)
         else:
             storage.delete_failed_upload(job.object_key)
     return bool(claimed)

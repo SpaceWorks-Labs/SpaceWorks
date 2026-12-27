@@ -60,7 +60,7 @@ def test_no_route_limit_of_the_app_exceeds_the_request_limit():
 def test_the_app_refuses_a_larger_request_without_reading_it():
     reached = []
     middleware = RequestSizeLimitMiddleware(lambda request: reached.append(request) or "passed")
-    request = RequestFactory().post("/api/v1/anything", data=b"x", content_type="application/octet-stream")
+    request = RequestFactory().post("/api/v1/admin/platform/tenant-migrations/imports", data=b"x", content_type="application/octet-stream")
     request.META["CONTENT_LENGTH"] = str(REQUEST_MAX_BYTES + 1)
     refused = middleware(request)
     assert refused.status_code == 413 and b"request_too_large" in refused.content and not reached

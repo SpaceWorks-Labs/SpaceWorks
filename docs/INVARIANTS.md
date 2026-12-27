@@ -9222,11 +9222,16 @@ Rules that must hold:
   remains for small archives only: at most
   10 MiB (`import_upload.SINGLE_REQUEST_MAX_BYTES`), refused before any byte is stored. No shipped proxy may take a
   larger body on that route: a proxy stores it before anyone is signed in.
-- **One request to the app is at most 10 MiB (decision 2402).** `apps.core.request_limit.REQUEST_MAX_BYTES`;
-  the middleware refuses more with 413 before reading, every shipped nginx, Caddy and chart setting says the same,
-  nginx takes in a whole body before the app sees it, and Caddy gives a body 5 minutes and buffers only its first 1 MiB
-  (memory per unauthenticated request; its remaining limits are written in `docs/self-hosting.md`). Larger things go in
-  several requests (card photos, move archives) or straight to storage. Never add a route or proxy exception.
+- **One request to the app is at most 1 MiB; listed upload routes 10 MiB (decisions 2402, 2403).**
+  `apps.core.request_limit`: the middleware refuses more (and a chunked body without a length) with 413 before anything
+  reads it, except on the URL names in `UPLOAD_ROUTES`. A listed view must be CSRF-exempt and check sign-in and right
+  from the headers before it touches `request.data`/`FILES` (`tests/test_upload_routes_2403.py`, which also fails for a
+  new file or big-text input that is neither listed nor shown to stay under 1 MiB). `/control/` takes a large form only
+  from a signed-in console session. No webhook or device route is listed. Every shipped nginx, Caddy and chart setting
+  says 10 MiB; nginx takes in a whole body before the app sees it, and Caddy buffers the first 1 MiB (so an ordinary
+  request reaches a worker only complete) and gives a body 5 minutes. Known limits, in `docs/self-hosting.md`: a
+  signed-in uploader stalling on purpose, and about 200 slow connections filling Caddy's memory. Larger things go in
+  several requests or straight to storage. Never add a proxy exception.
   A move upload is refused when the disk cannot take what is left, the same again to unpack and a reserve
   (`import_disk.require_room`), and a managed upload's parts are put together by the staging job, not by the
   `complete` request. A passing fault there (disk, storage) keeps the parts and leaves the job pending with the

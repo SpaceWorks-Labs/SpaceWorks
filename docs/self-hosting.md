@@ -178,16 +178,22 @@ The generated configuration redirects HTTP to HTTPS and forwards `<domain>` to `
 It keeps `/api/v1/live/` SSE streams unbuffered and keeps calendar subscription `.ics` URLs out of
 access and error logs because those URLs are bearer credentials. With bundled storage only, it also
 forwards `files.<domain>` to `127.0.0.1:9000`, preserving the Host header for presigned uploads.
-No request to the app is larger than 10 MiB: the app, the generated configuration, the bundled website, the API-only
-edge and Caddy all refuse more. How far a slow sender is held off depends on the proxy:
+A request to the app is at most 1 MiB. Only the upload routes (card photo batches, space moves, spreadsheet imports,
+page and notice pictures, space packs, and the server admin for a signed-in superadmin) take up to 10 MiB, and they
+check the sign-in and the right before they read the upload. The app, the generated configuration, the bundled
+website, the API-only edge and Caddy all refuse more than 10 MiB. A slow sender is held off like this:
 
 - **nginx** takes in a whole body (on disk) before passing it on and drops a sender that pauses for 30 seconds; it has no
   limit on the total time. The generated configuration also allows 100 requests in flight per client address.
-- **Caddy** gives a body 5 minutes and holds only its first 1 MiB, in memory. It has no limit per address. A sender
-  who passes 1 MiB and then stalls keeps one of the app's 3 workers until the app's own 60 second timeout, and about
-  200 such uploads at once would use up Caddy's 256 MB and restart it. An upload over 1 MiB also has to arrive within
-  those 60 seconds. Use a proxy or a CDN that limits connections in front if this matters to you. Larger files
-go in several requests (card photos, space move archives) or straight to storage through a presigned URL
+- **Caddy** gives a body 5 minutes and holds its first 1 MiB in memory, so an ordinary request reaches the app only
+  when it is complete. It has no limit per address.
+
+Two limits remain with Caddy. A signed-in person with upload rights who stalls a large upload on purpose keeps one of
+the app's 3 workers until the app's own 60 second timeout, and an honest upload over 1 MiB has to arrive within those
+60 seconds. About 200 slow connections at once, signed in or not, would use up Caddy's 256 MB and restart it. Use a
+proxy or a CDN that limits connections in front if this matters to you.
+
+Larger files go in several requests (card photos, space move archives) or straight to storage through a presigned URL
 (`files.<domain>` allows those). A space move archive is sent from the move screen in 8 MiB parts into the
 `tenant-imports` folder of the operations directory (`/var/lib/spaceworks/ops` by default; on a managed host,
 the temporary directory), which needs free space for the whole archive, up to 20 GiB, plus room to unpack it.

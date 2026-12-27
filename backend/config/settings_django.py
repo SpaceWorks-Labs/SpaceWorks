@@ -104,7 +104,7 @@ MIDDLEWARE = [
     # Phase 8 i18n: a fresh locale context per request, OUTSIDE every layer below that can
     # answer early, so no refusal inherits another request's locale (config/locale_context.py).
     "config.locale_context.LocaleContextResetMiddleware",
-    # Decision 2402: no request over 10 MiB reaches a view, whatever proxy is in front.
+    # Decisions 2402, 2403: over 1 MiB only on the listed upload routes, never over 10 MiB.
     "apps.core.request_limit.RequestSizeLimitMiddleware",
     # #189/#191: with CONTROL_PLANE_PROXY off, /control/ answers only the server and its
     # SSH tunnel; the public origin gets a plain 404 before any session or login layer runs.
@@ -131,6 +131,8 @@ MIDDLEWARE = [
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
     "config.admin_access.AdminSuperuserOnlyMiddleware",
+    # Decision 2403: a large admin upload needs a signed-in console session before the form is read.
+    "apps.core.request_limit.ControlPlaneUploadMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     # Platform IP rules, automatic blocks and Turnstile on sign-in views only (S-C); before

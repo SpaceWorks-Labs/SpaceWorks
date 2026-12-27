@@ -137,10 +137,12 @@ def test_object_and_sql_readers_refuse_uncommitted_corruption(corruption):
 
 
 def test_valid_combined_roles_and_member_delegation_survive():
+    from apps.core.lock_order import lock_makerspace
     from apps.makerspaces.role_membership_writes import replace_membership_roles
     a = Makerspace.objects.create(name="Valid", slug="valid")
     user, membership = staff(a, role="inventory_manager")
     with transaction.atomic():
+        lock_makerspace(a.pk, role="write", no_key=True)  # the lock every caller of the role writer holds
         replace_membership_roles(membership=membership,
             roles=[a.roles.get(slug="inventory_manager"), a.roles.get(slug="handover")], actor=user, reason="test")
     membership.refresh_from_db()

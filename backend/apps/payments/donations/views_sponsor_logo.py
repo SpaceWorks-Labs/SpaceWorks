@@ -25,6 +25,7 @@ from apps.evidence.responses import storage_unavailable_response
 from apps.evidence.storage import StorageUnavailable
 from apps.inventory import public_image_storage as images
 from apps.makerspaces.limits import charge_upload, check_upload_headroom
+from apps.makerspaces.purge_object_receipts import swept_if_refused
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from .models import Sponsor
@@ -89,23 +90,24 @@ class SponsorLogoView(APIView):
                 raise ValidationError({"object_key": gettext("Uploaded file is not a valid image.")})
         except StorageUnavailable:
             return storage_unavailable_response()
-        # The space is locked only now: a slow storage must not hold up everybody else in it.
-        require_fundraising_locked(makerspace_id, SPONSORS)
-        sponsor = _row(request, Sponsor, makerspace_id, pk, record=True)  # it may be gone, or the right to it
-        if Sponsor.objects.filter(logo_key=key).exclude(pk=sponsor.pk).exists():
-            raise ValidationError({"object_key": gettext("This image is already in use.")})
-        sponsor = lock_related_makerspaces(
-            Sponsor.objects.select_related('makerspace')
-            .filter(pk=sponsor.pk, makerspace_id=makerspace_id), role="write", no_key=True,
-        ).select_for_update(of=('self',)).get()
-        if key != sponsor.logo_key:
-            charge_upload(sponsor.makerspace, result.size, object_key=key)
-            if sponsor.logo_key:
-                images.release_public_image_on_commit(sponsor.makerspace, sponsor.logo_key)
-        sponsor.logo_key = key
-        sponsor.save(update_fields=["logo_key", "updated_at"])
-        audit.record(request.user, "sponsor.logo_updated", makerspace=sponsor.makerspace, target=sponsor,
-                     meta={"sponsor_id": sponsor.pk})
+        with swept_if_refused(key, public=True):
+            # The space is locked only now: a slow storage must not hold up everybody else in it.
+            require_fundraising_locked(makerspace_id, SPONSORS)
+            sponsor = _row(request, Sponsor, makerspace_id, pk, record=True)  # it may be gone, or the right to it
+            if Sponsor.objects.filter(logo_key=key).exclude(pk=sponsor.pk).exists():
+                raise ValidationError({"object_key": gettext("This image is already in use.")})
+            sponsor = lock_related_makerspaces(
+                Sponsor.objects.select_related('makerspace')
+                .filter(pk=sponsor.pk, makerspace_id=makerspace_id), role="write", no_key=True,
+            ).select_for_update(of=('self',)).get()
+            if key != sponsor.logo_key:
+                charge_upload(sponsor.makerspace, result.size, object_key=key)
+                if sponsor.logo_key:
+                    images.release_public_image_on_commit(sponsor.makerspace, sponsor.logo_key)
+            sponsor.logo_key = key
+            sponsor.save(update_fields=["logo_key", "updated_at"])
+            audit.record(request.user, "sponsor.logo_updated", makerspace=sponsor.makerspace, target=sponsor,
+                         meta={"sponsor_id": sponsor.pk})
         return Response(SponsorSerializer(sponsor, context={"request": request}).data)
 
     @extend_schema(tags=TAG, summary="Clear a sponsor's logo", description="Audited `sponsor.logo_removed`.",

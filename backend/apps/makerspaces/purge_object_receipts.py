@@ -1,14 +1,16 @@
 """Reconcile the exact storage keys retained by committed tenant purges, and single files whose last row went."""
 
 from datetime import datetime, timedelta, timezone as datetime_timezone
+from contextlib import closing, contextmanager
 import logging
 import time
 
 from botocore.exceptions import ClientError
 from django.conf import settings
-from django.db import DatabaseError, connection, transaction
+from django.db import DatabaseError, connection, connections, router, transaction
 from django.db.models import Case, Value, When
 from django.utils import timezone
+import psycopg2
 
 from apps.backup.models import DeploymentRecoveryState
 from apps.evidence import storage
@@ -81,6 +83,33 @@ def record_released_files(*keys, public=False):
                                  bucket=bucket, object_key=key, next_reconcile_at=due)
         for key in sorted({key for key in keys if key})
     ])
+
+
+def claim_apart(key, *, public=False):
+    """Give `key` to the sweep from inside a transaction that may be undone: committed on a connection of its own.
+    The sweep keeps a file that a row names."""
+    alias, now = router.db_for_write(TenantPurgeObjectReceipt), timezone.now()
+    table = connections[alias].ops.quote_name(TenantPurgeObjectReceipt._meta.db_table)
+    bucket = settings.PUBLIC_IMAGE_BUCKET if public else settings.AWS_STORAGE_BUCKET_NAME
+    with closing(psycopg2.connect(**connections[alias].get_connection_params())) as own:
+        own.autocommit = True
+        with own.cursor() as cursor:
+            cursor.execute(f"""INSERT INTO {table} (source_makerspace_id_snapshot, storage_endpoint, bucket,
+                object_key, next_reconcile_at, created_at) VALUES (%s, %s, %s, %s, %s, %s)""",
+                           [NO_SPACE, settings.AWS_S3_ENDPOINT_URL or "", bucket, key, now + timedelta(hours=1), now])
+
+
+@contextmanager
+def swept_if_refused(key, *, public=False):
+    """`key` is stored already: if what follows refuses or fails, the released-file sweep gets the file."""
+    try:
+        yield
+    except Exception:
+        try:
+            claim_apart(key, public=public)
+        except Exception:  # noqa: BLE001 -- the refusal is the answer; a lost claim leaves one stray file
+            logger.exception("released_file_claim_failed", extra={"object_key": key})
+        raise
 
 
 def was_released(object_key, *, public=False):

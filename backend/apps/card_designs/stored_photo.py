@@ -1,14 +1,11 @@
 """A server-made card photo written with no row lock: claim the key, write, then settle it with the row."""
-from contextlib import closing
 from datetime import timedelta
 
-import psycopg2
 from django.conf import settings
-from django.db import connections, router
 from django.utils import timezone
 
 from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
-from apps.makerspaces.purge_object_receipts import DONE, NO_SPACE, record_released_files
+from apps.makerspaces.purge_object_receipts import DONE, claim_apart, record_released_files
 
 from .images import normalise
 
@@ -22,17 +19,9 @@ def claim_key(key):
 
 
 def claim_new_key(key):
-    """`claim_key` for a caller that is inside a transaction already: committed on a connection of its own, so the
-    file is still cleaned up when that transaction is undone. For a key never used before; `keep_photo` settles it."""
-    alias, now = router.db_for_write(TenantPurgeObjectReceipt), timezone.now()
-    table = connections[alias].ops.quote_name(TenantPurgeObjectReceipt._meta.db_table)
-    with closing(psycopg2.connect(**connections[alias].get_connection_params())) as own:
-        own.autocommit = True
-        with own.cursor() as cursor:
-            cursor.execute(f"""INSERT INTO {table} (source_makerspace_id_snapshot, storage_endpoint, bucket,
-                object_key, next_reconcile_at, created_at) VALUES (%s, %s, %s, %s, %s, %s)""",
-                           [NO_SPACE, settings.AWS_S3_ENDPOINT_URL or "", settings.AWS_STORAGE_BUCKET_NAME, key,
-                            now + timedelta(hours=1), now])
+    """`claim_key` for a caller that is inside a transaction already: the file is still cleaned up when that
+    transaction is undone. For a key never used before; `keep_photo` settles it."""
+    claim_apart(key)
 
 
 def store_new_photo(data, key):

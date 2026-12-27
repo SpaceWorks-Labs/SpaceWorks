@@ -20,6 +20,7 @@ class LoanLeadTests(SimpleTestCase):
         with (
             patch.object(issue_blocks.loan_payments, "require_deposit_settled"),
             patch.object(issue_blocks.guest_lending, "require_checked_in"),
+            patch.object(issue_blocks, "require_issue_demands", autospec=True),  # decision 2401: its own cases
             patch.object(handover_workflow.guest_lending, "guest_issue_gate", side_effect=[None, refusal]) as admit,
             patch.object(handover_workflow.EvidencePhoto.objects, "filter") as photos,
             patch.object(handover_workflow.storage, "finalize_upload", return_value=object()) as finalize,

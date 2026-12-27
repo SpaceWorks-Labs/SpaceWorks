@@ -100,6 +100,7 @@ def test_a_reminder_is_not_sent_for_a_charge_nobody_may_pay(monkeypatch, refused
     monkeypatch.setattr(reminders, "_eligible", lambda _space: True)
     monkeypatch.setattr(reminders, "_payments", lambda _space: found)
     monkeypatch.setattr(reminders, "_steps", lambda _space, _payment: (now, (0,)))
+    monkeypatch.setattr(reminders, "_days", lambda _space: [0])  # one reminder, on the due day
     monkeypatch.setattr(reminders, "to_local", lambda _space, at: at)
     monkeypatch.setattr(checkout_subject, "subject_is_cancelled", lambda _payment: refused)
     monkeypatch.setattr(checkout_coordination, "settlement_in_progress", lambda _payment: False)

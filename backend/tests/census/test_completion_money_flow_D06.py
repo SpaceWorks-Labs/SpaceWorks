@@ -7,7 +7,7 @@ from django.utils import timezone
 from apps.audit.models import AuditLog
 from apps.payments.models import ManualSettlement, Payment, Refund
 from tests.census.cases_census_D06 import sites_for
-from tests.census.faults_census_D06 import FAULTS
+from tests.census.faults_census_D06 import FAULTS, assert_sanitized
 from tests.census.test_completion_payment_flow_D06 import checkout_context  # noqa: F401
 from tests.census.test_stripe_census_D06 import sdk_for
 
@@ -109,5 +109,8 @@ def test_gateway_poll_keeps_unknown_checkout_and_ledger_unchanged(fault, checkou
     selected.assert_called_once()
     assert {model._meta.label: list(model.objects.order_by("pk").values()) for model in models} == before
     # The one line names the failure's class and code, never the provider's message.
-    assert [(r.getMessage().split(" ")[0], r.__dict__.get("payment_id")) for r in caplog.records
-            if r.name == provider_poll.__name__] == [("gateway_poll_checkout_failed", payment.pk)]
+    lines = [r for r in caplog.records if r.name == provider_poll.__name__]
+    assert [(r.getMessage(), r.__dict__.get("payment_id")) for r in lines] == [
+        (f"gateway_poll_checkout_failed payment_id={payment.pk} error_class={lines[0].error_class} "
+         f"error_code={lines[0].error_code}", payment.pk)]
+    assert_sanitized(caplog.records)

@@ -23,6 +23,7 @@ from apps.makerspaces.guest_pass_issue import create_pass, day_window, issuing_i
 from apps.makerspaces.guest_pass_policy import GuestPassError, policy_for
 from apps.makerspaces.membership_features import require_membership_feature_locked
 from apps.makerspaces.models import GuestPass, GuestPassInvite
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 SWEEP_AFTER = timedelta(minutes=5)
@@ -166,15 +167,18 @@ def invite_and_issue(sponsor, makerspace, guest, *, address=None, operation_id=N
 
 
 def sweep_missed(makerspace, now):
-    """Settle what the queue missed."""
-    missed = GuestPassInvite.objects.filter(makerspace=makerspace, settled_at__isnull=True).filter(
+    """Settle what the queue missed since the space is here: after a restore an older one may have been settled."""
+    from apps.tenant_migration.space_history import only_from_here
+
+    missed = only_from_here(GuestPassInvite.objects.filter(makerspace=makerspace, settled_at__isnull=True), "created_at").filter(
         Q(created_at__lt=now - SWEEP_AFTER) | Q(withdrawn_at__lt=now - SWEEP_AFTER))
     count = 0
     for invite_id in list(missed.order_by("pk").values_list("pk", flat=True)[:500]):
         try:
             settle_invite(invite_id, now=now)
             count += 1
-        except Exception:  # noqa: BLE001 - one row that keeps failing must not stop the others
+        except Exception as exc:  # noqa: BLE001 - one row that keeps failing must not stop the others
+            note_failure("makerspaces.sweep_missed", exc)
             logger.exception("guest_invite_settle_failed", extra={"invite_id": invite_id})
     return count
 

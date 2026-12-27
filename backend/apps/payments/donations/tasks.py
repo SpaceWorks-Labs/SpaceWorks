@@ -16,6 +16,7 @@ from django.utils import timezone
 from apps.makerspaces.local_time import to_local
 from apps.operations.cloud_jobs import bounded, rotation
 from apps.payments.constants import PAID_PAYMENT_STATUSES
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 PERK_NOTICE_DAYS = 7
@@ -28,6 +29,7 @@ def sweep_paid_donations(space, *, limit=100):
 
     from apps.audit.models import AuditLog
     from apps.payments.models import Payment
+    from apps.tenant_migration.space_history import here_since
     from .models import Donation, SponsorshipCharge
     from .settlement import resume_settlement
 
@@ -41,9 +43,13 @@ def sweep_paid_donations(space, *, limit=100):
         makerspace=space, target_type=Payment._meta.label_lower, action="donation.settlement_failed",
         target_id=Cast(OuterRef("pk"), CharField()), created_at__gt=timezone.now() - timedelta(minutes=15),
     )
+    # Whether a sponsor charge was settled is only in the log, which a move or a restore may leave incomplete.
+    here = here_since(space)
+    fresh = Q() if here is None else Q(updated_at__gte=here)
     payments = Payment.objects.filter(makerspace=space, status__in=PAID_PAYMENT_STATUSES).filter(
         Q(subject_type=Payment.SubjectType.DONATION, subject_id__in=pending)
-        | (Q(subject_type=Payment.SubjectType.SPONSORSHIP, subject_id__in=sponsor_charges) & ~Exists(sponsor_done)),
+        | (Q(subject_type=Payment.SubjectType.SPONSORSHIP, subject_id__in=sponsor_charges)
+           & fresh & ~Exists(sponsor_done)),
     ).exclude(Exists(backoff)).order_by("pk")
     for payment in bounded.page(payments[:limit], f"paid-donations:{space.pk}"):
         resume_settlement(payment)
@@ -89,6 +95,7 @@ def raise_pledges_task(limit=100):
         try:
             done += bool(raise_one(pledge_id, today))
         except Exception as exc:  # noqa: BLE001 - one bad pledge never stops the batch
+            note_failure("payments.raise_pledges_task", exc)
             logger.warning("pledge_raise_failed", extra={"pledge_id": pledge_id, "failure_type": type(exc).__name__})
     return done
 
@@ -141,5 +148,6 @@ def remind_perks_task(limit=100):
         try:
             done += remind_perk(perk_id, today)
         except Exception as exc:  # noqa: BLE001
+            note_failure("payments.remind_perks_task", exc)
             logger.warning("perk_reminder_failed", extra={"perk_id": perk_id, "failure_type": type(exc).__name__})
     return done

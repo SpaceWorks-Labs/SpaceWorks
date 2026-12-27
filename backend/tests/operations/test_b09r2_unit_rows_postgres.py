@@ -28,7 +28,7 @@ from apps.payments.models import Payment, Refund
 from apps.payments.reconciliation import mark_offline, waive
 from apps.payments.services_refunds_offline import record_offline_refund
 from tests.operations.test_b10_unit_scope_postgres import _open_everything
-from tests.admin_api.test_member_scope_b15 import World
+from tests.admin_api.test_member_scope_b15 import World, features_on
 from tests.return_helpers import settlement_details
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -100,6 +100,7 @@ def test_every_finance_total_holds_only_the_leads_members_money():
 
 def test_each_requests_hub_source_holds_only_the_leads_members():
     world = _world("b09r2-hub")
+    features_on(world.space, "events.volunteering")  # a role application is listed only while its role is on
     space, now = world.space, timezone.now()
     event = Event.objects.create(makerspace=space, title="Workshop", status=Event.Status.PUBLISHED,
                                  starts_at=now + timedelta(days=1), ends_at=now + timedelta(days=1, hours=2))

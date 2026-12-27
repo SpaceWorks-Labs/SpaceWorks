@@ -64,6 +64,7 @@ def test_deployment_backup_projects_staff_in_three_sovereign_tenants(
         tempdir.cleanup()
 
 
+@pytest.mark.allow_lock_inversion(reason="three purges nested on purpose; the app never purges two spaces in one transaction")
 @pytest.mark.parametrize("managed", [False, True])
 def test_three_purges_in_one_outer_transaction_finish_each_tenants_guards(settings, monkeypatch, managed):
     settings.MANAGED_POSTGRES = managed

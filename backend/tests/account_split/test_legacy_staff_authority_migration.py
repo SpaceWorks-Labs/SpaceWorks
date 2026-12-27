@@ -106,6 +106,7 @@ def assert_stash_absent():
         assert cursor.fetchone() == (None,)
 
 
+@pytest.mark.allow_lock_inversion(reason="data migrations share one process; an upgrade runs with the app stopped")
 def test_upgrade_retains_reviewed_staff_grants_on_the_same_accounts(capsys):
     with legacy_database():
         legacy = migrate(PRE_FIXED_ROLES)

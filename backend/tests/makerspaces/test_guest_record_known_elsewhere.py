@@ -1,4 +1,6 @@
 """A guest's record stays while any other space knows the person, whatever the asking request can see (decision 2363)."""
+from unittest.mock import create_autospec
+from pkgutil import resolve_name
 import importlib
 from contextlib import nullcontext
 from datetime import timedelta
@@ -208,7 +210,7 @@ def test_nothing_of_the_guest_that_was_left_out_ends(monkeypatch):
     monkeypatch.setattr("apps.payments.models.DonationPledge.objects", manager)
     monkeypatch.setattr("apps.operations.models.ReportSchedule.objects", manager)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", lambda *_a, **_kw: nullcontext(True))
-    monkeypatch.setattr("apps.core.lock_order.lock_makerspace_rows", lambda *_a, **_kw: SimpleNamespace(get=lambda: None))
+    monkeypatch.setattr("apps.core.lock_order.lock_makerspace_rows", create_autospec(resolve_name("apps.core.lock_order.lock_makerspace_rows"), side_effect=lambda *_a, **_kw: SimpleNamespace(get=lambda: None)))
     monkeypatch.setattr(repeating_ends, "end_repeating", lambda people, spaces, actor: ended.append((people, spaces)))
     repeating_ends.end_for_deleted_accounts({}, without={8})
     assert ended == [({9}, (4,))]
@@ -252,7 +254,8 @@ def test_undoing_the_migration_never_drops_a_guest_request_or_the_proof_of_a_not
 def _pass_in(space, issuer, holder):
     return GuestPass.objects.create(
         makerspace=space, holder=holder, kind=GuestPass.Kind.SPONSORED, issued_by=issuer, status=GuestPass.Status.ACTIVE,
-        valid_from=timezone.now(), valid_until=timezone.now() + timedelta(hours=4), entitlements={})
+        valid_from=timezone.now(), valid_until=timezone.now() + timedelta(hours=4), pass_date=timezone.localdate(),
+        entitlements={})
 
 
 @pytest.mark.django_db(transaction=True)

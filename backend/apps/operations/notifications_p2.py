@@ -237,8 +237,6 @@ def direct_mail_unless_routed(*, space, source_kind, row, revision, event, owner
         if not document_intent and reason in DISABLED_EMAIL_REASONS and previous.filter(status="skipped", error=reason).exists():
             return  # Re-emitting while still disabled keeps the original suppression record.
         metadata = {"p2_direct": key, "address_owner": address_owner}
-        if getattr(row, "starts_at", None):
-            metadata["starts_at"] = row.starts_at.isoformat()  # how late it may still go (stale_pending)
         if document_reference:
             metadata["document"] = document_reference
         if document_intent:

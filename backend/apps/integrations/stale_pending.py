@@ -25,11 +25,32 @@ from .models import EmailLog, NotificationDeliveryLog
 logger = logging.getLogger(__name__)
 STALE_AFTER = timedelta(minutes=20)  # longer than a sealed code lives and than one send may take
 NOT_SENT_IN_TIME = "delivery_not_sent_in_time"
-MAIL_LIMIT = timedelta(hours=24)
-SHORT_LIMIT = timedelta(hours=6)  # room messages and reminders speak about now
-LASTING_LIMIT = timedelta(days=7)  # still true later; the source checks again before it goes
-INVITES = frozenset({"id_programmes.invite", "events.ticket_claim", "event_invitation"})
+SHORT_LIMIT = timedelta(hours=6)  # the default: nothing checks a stored notice again, so it may be superseded
+LASTING_LIMIT = timedelta(days=7)
+# The only mail that may go that late, by source kind or event, each with why it cannot mislead then (2404).
+# A kind that is not listed is short and ends in the staff summary.
+LASTING = {
+    "document_issued": "invoice or receipt; its source checks the document and the payer again",
+    "payments.document": "invoice or receipt; checked again",
+    "payment_received": "receipt: the payment happened",
+    "refund_issued": "refund decision: the money was returned",
+    "refund_request_approved": "refund decision already taken",
+    "refund_request_declined": "refund decision already taken",
+    "hosting_invoice_issued": "invoice; checked to be still open",
+    "hosting_invoice_overdue": "invoice; checked to be still open",
+    "hosting_invoice_paid": "receipt; the invoice is checked again",
+    "hosting_invoice_voided": "invoice notice; checked to be still void",
+    "accounts.authority_change": "security notice; checked against the account",
+    "accounts.platform_authority": "security notice; the authority is checked to be still held",
+    "organization.authority_operational": "security notice; the authority is checked again",
+    "id_programmes.invite": "the card and invitation are checked again",
+    "events.ticket_claim": "the place is checked to be still held",
+    "event_invitation": "the invitation and its sender are checked again",
+}
+# A confirmed booking: late only while it is ahead, and its source checks that it still stands.
+BOOKED = frozenset({"bookings.guest_mailbox"})
 OWN_RECOVERY = "notification.envelope"
+SECURITY_WAIT = timedelta(hours=24)
 SECURITY = "accounts.security_alert"  # its own recovery mints a new link; the sweep only closes what that left behind
 SCAN_FACTOR = 20  # rows examined per row handled: a paused space's refused rows do not hold up the rest
 
@@ -46,16 +67,19 @@ def too_late(log, now=None):
     if isinstance(log, EmailLog):
         if not has_retry_content(log):
             return True
-        limit = SHORT_LIMIT if "reminder" in log.event else LASTING_LIMIT if _stays_true(log, now) else MAIL_LIMIT
+        limit = LASTING_LIMIT if _stays_true(log, now) else SHORT_LIMIT
     else:
         limit = SHORT_LIMIT
     return log.created_at < (now or timezone.now()) - limit
 
 
 def _stays_true(log, now=None):
-    """An invitation, a receipt or invoice, an account or billing notice, or news of a date still ahead."""
-    if log.source_kind in INVITES or log.event == "document_issued" or "receipt_id" in log.source_metadata:
+    if "reminder" in log.event:  # speaks about now, whatever sent it
+        return False
+    if log.source_kind in LASTING or log.event in LASTING:
         return True
+    if log.source_kind not in BOOKED:
+        return False
     try:
         return datetime.fromisoformat(log.source_metadata["starts_at"]) > (now or timezone.now())
     except (KeyError, TypeError, ValueError):
@@ -68,7 +92,7 @@ def _rows(model, now):
     if model is EmailLog:
         rows = rows.filter(Q(email_retry_at=None) | Q(email_retry_at__lte=now)).exclude(
             source_kind__in=[OWN_RECOVERY, *ADAPTERS]).exclude(
-            source_kind=SECURITY, created_at__gte=now - MAIL_LIMIT)
+            source_kind=SECURITY, created_at__gte=now - SECURITY_WAIT)
     return rows.order_by("updated_at", "pk")
 
 

@@ -38,7 +38,7 @@ def test_a_row_that_may_have_left_is_never_stale(status):
 
 
 @pytest.mark.parametrize("model,values,hours,late", [
-    (EmailLog, {}, 23, False), (EmailLog, {}, 25, True),
+    (EmailLog, {}, 5, False), (EmailLog, {}, 7, True),
     (EmailLog, {"event": "return_reminder"}, 5, False), (EmailLog, {"event": "return_reminder"}, 7, True),
     (NotificationDeliveryLog, {}, 5, False), (NotificationDeliveryLog, {}, 7, True),
 ])
@@ -141,13 +141,20 @@ def _starts(ahead):
     return {"source_metadata": {"starts_at": (timezone.now() + ahead).isoformat()}}
 
 
+def _booked(ahead):
+    return {"source_kind": "bookings.guest_mailbox", "event": "confirmed", **_starts(ahead)}
+
+
 @pytest.mark.parametrize("values,days,late", [
     ({"event": "document_issued"}, 6, False), ({"event": "document_issued"}, 8, True),
-    ({"source_metadata": {"receipt_id": 1}}, 6, False),
-    ({"event": "confirmed", **_starts(DAY)}, 6, False),
-    ({"event": "confirmed", **_starts(-HOUR)}, 2, True),
-    ({"event": "reminder", **_starts(DAY)}, 1, True),
-    ({"event": "confirmed", "source_metadata": {"starts_at": "soon"}}, 2, True),
+    ({"event": "payment_received"}, 6, False), ({"event": "refund_request_declined"}, 6, False),
+    ({"source_kind": "accounts.authority_change"}, 6, False),
+    (_booked(DAY), 6, False), (_booked(-HOUR), 1, True),
+    ({**_booked(DAY), "event": "reminder"}, 1, True),
+    ({**_booked(DAY), "source_metadata": {"starts_at": "soon"}}, 1, True),
+    ({"event": "confirmed", **_starts(DAY)}, 1, True),  # nothing checks that it still stands
+    ({"source_metadata": {"receipt_id": 1}}, 1, True),  # an audit receipt says nothing about the message
+    ({"event": "hosting_invoice_due_soon"}, 1, True),
 ])
 def test_mail_that_stays_true_may_go_for_seven_days(values, days, late):
     assert stale_pending.too_late(_row(age=days * DAY, **values)) is late
@@ -213,3 +220,15 @@ def test_a_security_alert_that_never_left_is_tried_again(status, attempts, error
     row = _row(attempts=attempts, error=error)
     row.status = status
     assert _never_left(row) is never and not _never_left(None)
+
+
+def test_a_new_kind_is_short_until_somebody_lists_it_with_a_reason():
+    new = _row(age=7 * HOUR, source_kind="some.new_source", event="some_new_event", **_starts(DAY))
+    assert stale_pending.too_late(new)
+    assert all(reason.strip() for reason in stale_pending.LASTING.values())
+    assert set(stale_pending.LASTING) == {  # adding a kind is a decision: it needs a recheck or a fact that stays
+        "document_issued", "payments.document", "payment_received", "refund_issued", "refund_request_approved",
+        "refund_request_declined", "hosting_invoice_issued", "hosting_invoice_overdue", "hosting_invoice_paid",
+        "hosting_invoice_voided", "accounts.authority_change", "accounts.platform_authority",
+        "organization.authority_operational", "id_programmes.invite", "events.ticket_claim", "event_invitation"}
+    assert stale_pending.BOOKED == {"bookings.guest_mailbox"}

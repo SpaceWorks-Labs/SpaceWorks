@@ -56,7 +56,7 @@ def _areas(area, *names):
 
 NAMESPACE_AREAS = {
     **_areas((LENDING,), "asset", "asset_units", "category", "container", "equipment", "inventory",
-             "kiosk", "loan", "problem_report", "public_problem", "public_tool", "qr", "qr_print_batch",
+             "bulk_import", "kiosk", "loan", "problem_report", "public_problem", "public_tool", "qr", "qr_print_batch",
              "request", "stock_transfer", "stocktake"),
     # Counter work: the handover rows themselves (direct handouts, boxes, evidence, kits).
     **_areas((LENDING, HANDOVER), "admin_direct", "box", "evidence", "item", "kit"),

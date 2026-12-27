@@ -8,7 +8,7 @@ from django.core.cache import cache
 from apps.audit.models import AuditLog
 from apps.maintenance.incidents import services
 from apps.maintenance.incidents.models import Incident, IncidentAction
-from tests.accounts.account_factories import make_staff
+from tests.accounts.account_factories import make_membership, make_staff
 from tests.census.adapters.d10_completion_routes import (
     INCIDENT_METHODS, INCIDENT_OWNER, concrete_path, family_routes,
 )
@@ -118,6 +118,9 @@ def test_incident_other_commands_keep_exact_effects_in_every_state(incident_worl
             values = ({"done": True} if name == "IncidentActionDetailView" else
                       {"description": "D10 new follow-up"} if name == "IncidentActionListView" else
                       {"title": "D10 new incident"})
+            if name == "MemberIncidentView":
+                make_membership(w.actor, w.space)  # the member route takes members only
+                before, audits = snapshot(authenticated_read=True), AuditLog.objects.count()
             response = getattr(w.client, route.method.lower())(path, values, format="json")
             expected_status = 200 if route.method == "PATCH" else 201
             assert response_pair(response) == (expected_status, None)

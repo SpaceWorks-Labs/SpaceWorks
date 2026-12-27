@@ -8,6 +8,7 @@ from datetime import timedelta
 from apps.accounts import rbac
 from apps.operations.cloud_jobs import bounded, rotation
 from apps.payments.models import Payment, PaymentClaim, SettlementConfirmation
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 WEEK = timedelta(days=7)
@@ -36,7 +37,8 @@ def cancel_left_behind(*, limit, counts):
                 cancel_pending(makerspace=row.makerspace, subject_type=row.subject_type,
                                subject_id=row.subject_id, actor=None, payment_id=row.pk,
                                may_cancel=rows.filter(pk=row.pk).exists)
-            except Exception:  # noqa: BLE001 -- one charge never stops the others
+            except Exception as exc:  # noqa: BLE001 -- one charge never stops the others
+                note_failure("makerspaces.cancel_left_behind", exc)
                 logger.exception("membership_left_charge_failed", extra={"payment_id": row.pk})
 
 
@@ -65,7 +67,8 @@ def remind_undecided(*, now, limit, counts):
                     continue
                 try:
                     remind(row, (now - row.created_at) // WEEK)  # one notice per row and week
-                except Exception:  # noqa: BLE001 -- one notice never stops the others
+                except Exception as exc:  # noqa: BLE001 -- one notice never stops the others
+                    note_failure("makerspaces.remind_undecided", exc)
                     logger.exception("membership_undecided_reminder_failed", extra={"row_id": row.pk})
 
 
@@ -75,5 +78,6 @@ def after_the_sweep(*, now, limit, counts):
                       ("remind_undecided", lambda: remind_undecided(now=now, limit=limit, counts=counts))):
         try:
             run()
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            note_failure("makerspaces.after_the_sweep", exc)
             logger.exception("membership_claim_step_failed", extra={"step": name})

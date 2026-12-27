@@ -15,6 +15,7 @@ from apps.member_answers import completeness
 from apps.member_answers.models import MemberDetailsReminder
 from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
 from apps.makerspaces.constants import MEMBER_ANSWERS_FEATURE
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 MAX_ROUNDS = 3
@@ -80,6 +81,7 @@ def remind_space(space, now):
                 except (BudgetExpired, GuardLost):
                     raise
                 except Exception as exc:
+                    note_failure("member_answers.remind_space", exc)
                     logger.warning("member_details_reminder_failed", extra={
                         "membership_id": membership.pk, "error_class": type(exc).__name__,
                     })

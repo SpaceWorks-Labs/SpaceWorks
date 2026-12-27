@@ -19,6 +19,7 @@ from apps.tenant_migration.gate_runtime import tenant_write
 from .limit_notices import notify_threshold
 from .limit_overview import overview_rows
 from .models import SpaceLimitThreshold
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 LEVELS = {"ok": 0, "warning": 80, "limit": 100}
@@ -80,7 +81,8 @@ def sweep_all():
         except (NotFound, SourceMigrationGateClosed):
             logger.debug("limit_threshold_sweep_skipped", extra={"makerspace_id": space.pk})
             continue
-        except Exception:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001
+            note_failure("managed_hosting.sweep_all", exc)
             logger.warning("limit_threshold_sweep_failed", extra={"makerspace_id": space.pk}, exc_info=True)
             continue
         totals["spaces"] += 1

@@ -25,6 +25,7 @@ from apps.tenant_migration.gate_runtime import boundary_tenant_write
 from apps.tenant_rls.context import tenant_context
 from .access import personal_space
 from .models_browser_firebase import BrowserFirebaseInstallation, BrowserFirebaseRegistration
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 CLAIM_SECONDS = 120  # longer than the provider timeout, so a live send is never claimed twice
@@ -177,7 +178,8 @@ def sweep_pending(limit=100):
                 _deliver(pk)
             else:
                 dispatch(deliver_registration, pk)
-        except Exception:
+        except Exception as exc:
+            note_failure("notifications.sweep_pending", exc)
             logger.warning("browser_firebase_recovery_failed")
 
 def drain_chunk(context, cursor):

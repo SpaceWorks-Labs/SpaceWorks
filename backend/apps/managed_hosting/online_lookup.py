@@ -16,6 +16,7 @@ from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillin
 from .online_release import release_failed_checkout
 from .online_verify import _PaidEvent
 from .unclosed_pages import close_page, forget
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 15
@@ -208,6 +209,7 @@ def unpaid_pages():
                         if should_process:
                             _apply(settings_row, invoice, provider, handle, unpaid, kind)
         except Exception as exc:  # noqa: BLE001 - one invoice must not stop the others
+            note_failure("managed_hosting.unpaid_pages", exc)
             logger.warning("hosting_payment_lookup_failed", extra={
                 "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
     return unpaid

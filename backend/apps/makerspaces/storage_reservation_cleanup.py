@@ -15,6 +15,7 @@ from .models import Makerspace
 from .models_storage_reservations import StorageQuotaReservation as Reservation
 from .purge_object_references import ObjectUseUnknown, held_objects
 from .storage_reservation_uploads import FAILURE_BACKOFF_MINUTES, RECHECK_MINUTES, cleanup_upload
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,8 @@ def sweep(limit=None):
                 if not admitted:
                     continue
                 released += _attempt(row_id, now)
-        except Exception:
+        except Exception as exc:
+            note_failure("makerspaces.sweep", exc)
             logger.exception("storage_upload_reservation_cleanup_failed", extra={"reservation_id": row_id})
     return released
 

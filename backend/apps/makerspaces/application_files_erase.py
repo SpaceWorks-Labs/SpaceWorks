@@ -22,6 +22,7 @@ from apps.space_controls.write_policy import require_open_space
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from apps.tenant_rls.context import tenant_context
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 TERMINAL = ("expired", "canceled", "revoked")  # a request that never became (or no longer is) a membership
@@ -74,7 +75,8 @@ def purge_pending(*, makerspace_id=None, limit=200):
             done += bool(_delete_row(file_id, tenant_id))
         except (SourceMigrationGateClosed, NotFound):
             continue
-        except Exception:  # noqa: BLE001 -- storage trouble is retried by the sweep; it never fails the request
+        except Exception as exc:  # noqa: BLE001 -- storage trouble is retried by the sweep; it never fails the request
+            note_failure("makerspaces.purge_pending", exc)
             logger.warning("application_file_delete_failed", extra={"file_id": file_id})
     return done
 

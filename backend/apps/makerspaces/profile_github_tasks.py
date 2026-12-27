@@ -7,6 +7,7 @@ from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from .models_account_profile import AccountProfile
 from .profile_github import refresh_calendar
 from .profile_github_fetch import configured
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -33,6 +34,7 @@ def refresh_public_calendars():
                 bounded.check()
                 refresh_calendar(claim_id)
                 bounded.check()
-        except Exception:
+        except Exception as exc:
+            note_failure("makerspaces.refresh_public_calendars", exc)
             logger.exception("public_profile.github_refresh_failed", extra={"profile_id": claim_id})
     logger.info("public_profile.github_refresh_finished", extra=counts)

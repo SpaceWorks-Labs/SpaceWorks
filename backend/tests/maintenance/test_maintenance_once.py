@@ -1,5 +1,6 @@
 """money-once: a maintenance log with a cost, and a schedule run, are booked once per Idempotency-Key (no database)."""
 
+from unittest.mock import create_autospec
 from datetime import date, datetime, timezone
 from decimal import Decimal
 from types import SimpleNamespace
@@ -19,7 +20,7 @@ def world(monkeypatch):
     machine._state.fields_cache["makerspace"] = SimpleNamespace(pk=1)
     rows = Rows(MaintenanceLog)
     log, spent = Log(monkeypatch), []
-    monkeypatch.setattr(services_workflows, "lock_machine", lambda *args: machine)
+    monkeypatch.setattr(services_workflows, "lock_machine", create_autospec(services_workflows.lock_machine, side_effect=lambda *args: machine))
     monkeypatch.setattr(services_workflows, "prepare_machine", lambda *args, **kwargs: None)
     monkeypatch.setattr(services_workflows, "notify_maintenance_lifecycle", lambda *args, **kwargs: None)
     monkeypatch.setattr(services_workflows, "MaintenanceLog", SimpleNamespace(objects=rows))
@@ -60,8 +61,8 @@ def test_a_repeated_item_or_room_run_is_booked_once(monkeypatch):
     rows, spent = Rows(SubjectMaintenanceLog), []
     monkeypatch.setattr(schedule, "save", lambda **_kwargs: None)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", lambda _space: None)
-    monkeypatch.setattr(maintenance_subjects, "lock_related_makerspaces", lambda *args, **kwargs: SimpleNamespace(
-        select_for_update=lambda **_of: SimpleNamespace(get=lambda: schedule)))
+    monkeypatch.setattr(maintenance_subjects, "lock_related_makerspaces", create_autospec(maintenance_subjects.lock_related_makerspaces, side_effect=lambda *args, **kwargs: SimpleNamespace(
+        select_for_update=lambda **_of: SimpleNamespace(get=lambda: schedule))))
     monkeypatch.setattr(maintenance_subjects, "_require_switch", lambda *args: None)
     monkeypatch.setattr(maintenance_subjects, "_subject", lambda _schedule: None)
     monkeypatch.setattr(maintenance_subjects, "_name", lambda _subject: "Room")

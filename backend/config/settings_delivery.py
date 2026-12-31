@@ -1,5 +1,8 @@
 """Integration delivery, mail and worker transport."""
 
+from django.core.exceptions import ImproperlyConfigured
+
+from config.mail_security import smtp_security
 from config.settings_runtime import env, sys
 
 # Read-only token for the GitHub GraphQL API, used only to cache a member's public
@@ -36,6 +39,11 @@ TELEGRAM_API_URL = env("TELEGRAM_API_URL", default="https://api.telegram.org")
 # callbacks.
 TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
 
+try:  # decision 2416: STARTTLS unless EMAIL_USE_SSL asks for SSL (port 465); both on is refused at start
+    EMAIL_USE_TLS, EMAIL_USE_SSL = smtp_security(
+        env("EMAIL_USE_TLS", default="auto"), env("EMAIL_USE_SSL", default="False"))
+except ValueError as exc:
+    raise ImproperlyConfigured(str(exc)) from None
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
     default="django.core.mail.backends.console.EmailBackend",
@@ -44,7 +52,6 @@ EMAIL_HOST = env("EMAIL_HOST", default="")
 EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
-EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 # Django waits for a silent SMTP server without limit unless this is set. It covers every send that opens no
 # connection of its own; the 1 to 30 second bounds are those of `mail_providers.connections`.
 EMAIL_TIMEOUT = min(max(env.int("EMAIL_TIMEOUT", default=10), 1), 30)

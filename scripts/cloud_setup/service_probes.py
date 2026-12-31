@@ -78,12 +78,24 @@ def scanner_probe(values, answers):
     return {"status": "passed", "signature_and_stream_checks": "required"}
 
 
+def _both_on(values):
+    """The app's rule (backend/config/mail_security.py): TLS left unset gives way to SSL."""
+    def on(name):
+        value = values.get(name, "")
+        try:
+            return int(value) != 0
+        except ValueError:
+            return value.lower().strip() in ("true", "on", "ok", "y", "yes", "1")
+
+    return on("EMAIL_USE_TLS") and on("EMAIL_USE_SSL")
+
+
 def email_probe(values, answers, *, send=False):
     provider = answers["email_provider"]
     if answers["provider"] == "render" and answers["profile"] == "free" and provider == "smtp":
         raise SetupError("render_smtp_blocked", "Select an HTTP email provider for Render Free.")
     if provider == "smtp":
-        if not values.get("EMAIL_HOST") or values.get("EMAIL_USE_TLS", "True").lower() == "true" and values.get("EMAIL_USE_SSL", "False").lower() == "true":
+        if not values.get("EMAIL_HOST") or _both_on(values):
             raise SetupError("smtp_configuration", "Supply a real SMTP host and select TLS or SSL, never both.")
     else:
         from .secret_files import read_config

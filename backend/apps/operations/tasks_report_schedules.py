@@ -10,7 +10,12 @@ logger = logging.getLogger(__name__)
 
 @shared_task(name="apps.operations.tasks_report_schedules.run_report_schedules_task")
 def run_report_schedules_task():
+    from .report_delivery_mail import settle_waiting_deliveries
     from .report_export_jobs import sweep_export_jobs
+    try:
+        settle_waiting_deliveries()  # before the file sweep below gives up rows that wait too long
+    except Exception:
+        logger.exception("report_waiting_sweep_failed")
     try:
         sweep_export_jobs(timezone.now())
     except Exception:  # a broken export job must not stop this tick's schedules

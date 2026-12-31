@@ -8,12 +8,16 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 from django.utils import timezone
 from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.makerspaces.local_time import to_local
+from apps.operations.cloud_jobs import bounded
+from apps.operations.sweep_isolation import keep_going
+from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from config.locale_resolution import override_for
 
 from .models_report_schedules import ReportDelivery
@@ -79,10 +83,18 @@ def prepare(log):
     return True
 
 
+def lock_delivery(pk, space_id):
+    """Both writers of a delivery's status hold this row first: space, then delivery. Mail logs are only read."""
+    return ReportDelivery.objects.select_for_update(of=("self",)).select_related("schedule__makerspace").filter(
+        pk=pk, schedule__makerspace_id=space_id).first()
+
+
 def settle(delivery, errors, *, actor=None, final=False):
     """Write what is known now; the audit row comes with the final answer (`final` = the run
     itself, whose row still says "interrupted"). Call inside a transaction."""
     from apps.integrations.models_email import EmailLog
+    # Held to commit: a mail that answers after this read waits here, then settles the row again.
+    lock_delivery(delivery.pk, delivery.schedule.makerspace_id)
     logs = list(EmailLog.objects.filter(
         source_kind=SOURCE, source_id=delivery.pk, makerspace_id=delivery.schedule.makerspace_id,
     ).values_list("status", flat=True))
@@ -111,9 +123,9 @@ def record_answer(delivery, actor=None):
 def finished(log):
     """One mail has its answer, also a later retry. While the run itself still sends, the run settles the row."""
     lock_makerspaces((log.makerspace_id,), role="write")
-    delivery = ReportDelivery.objects.select_for_update(of=("self",)).select_related("schedule__makerspace").filter(
-        pk=log.source_id, schedule__makerspace_id=log.makerspace_id).exclude(error=INTERRUPTED).first()
-    if delivery is not None:
+    # Tested after the lock: a query that filtered on it would pass the row by while the run still writes it.
+    delivery = lock_delivery(log.source_id, log.makerspace_id)
+    if delivery is not None and delivery.error != INTERRUPTED:
         settle(delivery, [error for error in delivery.error.split("; ") if error])
 
 
@@ -128,6 +140,32 @@ def give_up(delivery):
         delivery.error = "; ".join(filter(None, [delivery.error, "email:not_sent"]))[:2000]
         delivery.save(update_fields=["status", "error"])
         record_answer(delivery)
+
+
+def settle_waiting_deliveries():
+    """Record the answers of rows left "waiting" although no mail of theirs is still open. Sends nothing."""
+    from apps.integrations.models_email import EmailLog
+    logs = EmailLog.objects.filter(source_kind=SOURCE, source_id=OuterRef("pk"))
+    unanswered = logs.filter(status__in=(EmailLog.Status.PENDING, EmailLog.Status.SENDING))
+    # A row whose logs are gone is left to `give_up`: nothing says whether its mail left.
+    rows = ReportDelivery.objects.filter(Exists(logs), ~Exists(unanswered), status=Status.WAITING).select_related(
+        "schedule").order_by("pk")
+    counts = {"skipped": 0}
+    for delivery in bounded.page(rows, "report-waiting-answers"):
+        space_id = delivery.schedule.makerspace_id
+        with keep_going("report_delivery_answers", delivery_id=delivery.pk), fanout_tenant_write(
+            space_id, operation="report_schedule", counts=counts,
+        ) as admitted:
+            if admitted:
+                _settle_waiting(delivery.pk, space_id)
+
+
+@transaction.atomic
+def _settle_waiting(pk, space_id):
+    list(lock_makerspace_rows((space_id,), role="write", no_key=True, archived_cleanup=(space_id,)))
+    delivery = lock_delivery(pk, space_id)
+    if delivery is not None and delivery.status == Status.WAITING:
+        settle(delivery, [error for error in delivery.error.split("; ") if error])
 
 
 def register():

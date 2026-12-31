@@ -17,6 +17,7 @@ def _settle(monkeypatch, statuses, errors=(), *, before="failed", final=True):
     audited = []
     monkeypatch.setattr(EmailLog, "objects", Mock(**{"filter.return_value.values_list.return_value": statuses}))
     monkeypatch.setattr(mail, "record_answer", lambda delivery, actor=None: audited.append(delivery.status))
+    monkeypatch.setattr(mail, "lock_delivery", lambda _pk, _space_id: None)
     delivery = SimpleNamespace(pk=3, status=before, error="interrupted", save=Mock(), schedule=SimpleNamespace(makerspace_id=1))
     mail.settle(delivery, list(errors), final=final)
     return delivery.status, delivery.error, audited

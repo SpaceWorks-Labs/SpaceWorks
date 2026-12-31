@@ -89,6 +89,7 @@ FANOUT_GATE_PARTICIPANTS = {
         "Membership term expiry and renewal charges."
     ),
     "apps.operations.report_schedule_services.run_report_schedules": "Due scheduled report deliveries.",
+    "apps.operations.report_delivery_mail.settle_waiting_deliveries": "Late answers of scheduled report mail.",
     "apps.integrations.sender_change_notice.tell_spaces": "A changed sender tells each space it serves.",
     "apps.operations.report_delivery_retention.sweep_report_files": "Expired scheduled objects are journalled per tenant.",
     "apps.makerspaces.station_lease_cleanup.purge_expired_operator_leases": (

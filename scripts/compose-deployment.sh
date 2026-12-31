@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
 
-# Every key that saved data depends on: the names of deploy/contracts/continuity.json, and the number of the event key
-# in use. Compose lets a value in the shell win over the settings file. So one that the file does not hold would encrypt
+# Every key that saved data depends on: the names of deploy/contracts/continuity.json. Compose lets a value in the shell win over the settings file. So one that the file does not hold would encrypt
 # data now and be gone at the next start.
 SAVED_KEY_NAMES=(SECRET_KEY API_CLIENT_ENC_KEY PII_MASTER_KEY PII_MASTER_KEY_PREVIOUS PII_SEARCH_HASH_KEY HMAC_SECRET
   PUSH_TOKEN_HMAC_KEY CRON_SECRET AUDIT_MAC_MASTER_KEY EVENT_STATION_PIN_PEPPER ACCOUNT_PII_MASTER_KEY

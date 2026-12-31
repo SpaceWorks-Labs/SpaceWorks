@@ -7,7 +7,7 @@ from cloud_contracts.continuity import ACCEPTED_CONTINUITY_KEY_SETS
 
 
 def accepted_continuity_names(payload):
-    """The set of this release, or the smaller version-3 or version-2 set of an older archive."""
+    """The set of this release, or the smaller set (version 4, 3 or 2) of an older archive."""
     return isinstance(payload, dict) and frozenset(payload) in ACCEPTED_CONTINUITY_KEY_SETS
 
 
@@ -30,6 +30,9 @@ def validate_continuity_secrets(payload):
         raise ValueError("The archived recipient hash key is malformed.")
     if "\\" in payload.get("SECRET_KEY_FALLBACKS", "") + payload.get("MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS", ""):
         raise ValueError("The archived signing-key fallbacks cannot be restored safely.")
+    version = payload.get("EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION", "")
+    if version and not (version.isascii() and version.isdecimal()):
+        raise ValueError("The archived number of the event key in use is malformed.")
     # Optional legacy values stay optional; an archived nonempty value must be a
     # usable key rather than silently accepted corruption or replacement bytes.
     for name in ("API_CLIENT_ENC_KEY", "AUDIT_MAC_MASTER_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS", "PII_SEARCH_HASH_KEY"):

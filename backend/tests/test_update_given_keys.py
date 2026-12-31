@@ -15,7 +15,7 @@ from tests.test_update_interrupted import JOURNAL
 from tests.update_harness import NEW, OLD, ROOT, Server, posix
 
 pytestmark = pytest.mark.skipif(not BASH or not (ROOT / "scripts/update.sh").exists(), reason="requires bash and repository scripts")
-NAMES = [*KEYS, "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"]
+NAMES = KEYS
 MASTER = base64.urlsafe_b64encode(b"m" * 32).decode()
 
 

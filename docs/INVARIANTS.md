@@ -8859,8 +8859,8 @@ build's readiness gate checking the *resolved* binaries rather than `PATH`.
 `apps.backup.import_preflight.validate_import_preflight` is the shared, side-effect-free admission path for both
 the validate-only management command and `import_backup_archive`. It binds the optional caller digest to the
 encrypted outer artifact; verifies the host-trusted signer, signature, compound format/version, declared
-component paths/sizes/digests and member allowlist; validates the exact nine-name single-line continuity-key
-shape; and requires source-build plus exact pg_dump/source-server/target-server major compatibility. The
+component paths/sizes/digests and member allowlist; validates the exact names (`cloud_contracts/continuity.py`,
+this version or an older one) and the single-line shape of the continuity keys; and requires source-build plus exact pg_dump/source-server/target-server major compatibility. The
 host wrapper holds its existing `flock` while it decrypts into the operation-owned temporary directory and
 runs that validator through `docker compose run --rm --no-deps`; only success permits the `.env` backup and
 rewrite or recreation of backend, worker and beat. Refusal writes no restore intent or audit, calls no object

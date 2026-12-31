@@ -8,4 +8,4 @@ KEYS = json.loads((ROOT / "deploy/contracts/continuity.json").read_text(encoding
 
 
 def without_keys(**extra):
-    return {**{name: value for name, value in os.environ.items() if name not in {*KEYS, "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"}}, **extra}
+    return {**{name: value for name, value in os.environ.items() if name not in KEYS}, **extra}

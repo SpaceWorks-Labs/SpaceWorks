@@ -335,7 +335,7 @@ def test_both_setup_profiles_use_a_given_key_for_every_key_they_make():
     assert set(made) == set(names[:6]) and script.count("$(given_or_new ") == 8
     continuity = re.search(r"^CONTINUITY_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", script, re.M)[1].split()
     # These two are ordinary settings of environment-continuity.sh, also written with the older keys.
-    assert {*names, *continuity, "ACCOUNT_PII_MASTER_KEY_PREVIOUS", "TRUSTED_EDGE_INGRESS_SECRET"} == set(KEYS)
+    assert {*names, *continuity, "ACCOUNT_PII_MASTER_KEY_PREVIOUS", "TRUSTED_EDGE_INGRESS_SECRET", VERSION} == set(KEYS)
 
 
 def test_aws_broker_does_not_generate_an_unused_local_master(tmp_path):

@@ -70,6 +70,7 @@ def make_import_fixture(tmp_path, *, restore_facts=None):
     (root / "database.dump").write_bytes(database)
     secrets = {name: __import__("base64").urlsafe_b64encode(bytes([index + 1]) * 32).decode()
                for index, name in enumerate(CONTINUITY_KEYS)}
+    secrets["EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"] = "1"
     secrets_bytes = json.dumps(secrets, sort_keys=True).encode()
     members = {"database.dump": database}
     if restore_facts is not None:

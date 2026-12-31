@@ -141,7 +141,8 @@ def make_import_fixture(tmp_path):
         manifest_file=manifest_file,
         secrets_file=secrets_file,
         manifest=manifest,
-        secrets={name: __import__("base64").urlsafe_b64encode(bytes([index + 1]) * 32).decode() for index, name in enumerate(CONTINUITY_KEYS)},
+        secrets={**{name: __import__("base64").urlsafe_b64encode(bytes([index + 1]) * 32).decode() for index, name in enumerate(CONTINUITY_KEYS)},
+                 "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "1"},
         members={
             "database.dump": database,
             slice_path: slice_bytes,

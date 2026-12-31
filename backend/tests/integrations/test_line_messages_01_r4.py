@@ -34,19 +34,25 @@ K2 = "target-hash-key-" + "b" * 48
 PHONE = "+14155550123"
 NEW = ("MESSAGING_RECIPIENT_HASH_KEY", "SECRET_KEY_FALLBACKS")
 OLD_KEYS = "MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS"  # version 4 (persona-fx-backup-r2 F1)
+KEY_IN_USE, EVENT_KEYS = "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION", "EVENT_REGISTRATION_CREDENTIAL_KEYS"  # version 5
+TWO_KEYS = json.dumps({number: base64.b64encode(number.encode() * 32).decode() for number in ("1", "2")})
 
 
 def _payload(names, **overrides):
     # Every value a usable 32-byte urlsafe key, as the archive fixtures use.
     values = {name: base64.urlsafe_b64encode(bytes([index + 1]) * 32).decode()
               for index, name in enumerate(contract.CONTINUITY_KEYS)}
-    values.update({"SECRET_KEY": "source-django-key", "SECRET_KEY_FALLBACKS": "", OLD_KEYS: ""})
+    values.update({"SECRET_KEY": "source-django-key", "SECRET_KEY_FALLBACKS": "", OLD_KEYS: "", KEY_IN_USE: "1"})
     values.update(overrides)
     return {name: values[name] for name in names}
 
 
-def _v4(**overrides):
+def _v5(**overrides):
     return _payload(contract.CONTINUITY_KEYS, **overrides)
+
+
+def _v4(**overrides):
+    return _payload(contract.CONTINUITY_KEYS_V4, **overrides)
 
 
 def _v3(**overrides):
@@ -74,15 +80,17 @@ def _restored(payload):
 # F1: the contract and its mirror.
 
 def test_schema_three_adds_the_hash_key_and_fallbacks_and_the_mirror_matches():
-    assert contract.CONTINUITY_SCHEMA_VERSION == 4
+    assert contract.CONTINUITY_SCHEMA_VERSION == 5
     assert set(NEW) <= set(contract.CONTINUITY_KEYS)
-    assert set(contract.CONTINUITY_KEYS_V3) == set(contract.CONTINUITY_KEYS) - {OLD_KEYS}
+    assert set(contract.CONTINUITY_KEYS_V4) == set(contract.CONTINUITY_KEYS) - {KEY_IN_USE}
+    assert set(contract.CONTINUITY_KEYS_V3) == set(contract.CONTINUITY_KEYS_V4) - {OLD_KEYS}
+    assert MERGE.CONTINUITY_KEYS_V4 == contract.CONTINUITY_KEYS_V4
     assert set(contract.CONTINUITY_KEYS_V2) == set(contract.CONTINUITY_KEYS_V3) - set(NEW)
     assert MERGE.CONTINUITY_KEYS_V3 == contract.CONTINUITY_KEYS_V3
     assert MERGE.CONTINUITY_KEYS == contract.CONTINUITY_KEYS
     assert MERGE.CONTINUITY_KEYS_V2 == contract.CONTINUITY_KEYS_V2
     escrow = json.loads((ROOT / "deploy/contracts/continuity.json").read_text(encoding="utf-8"))["keys"]
-    assert {*NEW, OLD_KEYS} <= set(escrow)
+    assert {*NEW, OLD_KEYS, KEY_IN_USE} <= set(escrow)
 
 
 def test_version_four_carries_the_old_opt_out_keys_and_an_older_archive_keeps_the_targets():
@@ -91,6 +99,37 @@ def test_version_four_carries_the_old_opt_out_keys_and_an_older_archive_keeps_th
     assert f"{OLD_KEYS}='mine'\n" in MERGE.merge(TARGET + f"{OLD_KEYS}='mine'\n", MERGE.validated(_v3()))
     with pytest.raises(ValueError):
         validate_continuity_secrets(_v4(**{OLD_KEYS: "old\\key"}))
+
+
+@pytest.mark.parametrize("payload,expected", [
+    (_v5(**{EVENT_KEYS: TWO_KEYS, KEY_IN_USE: "2"}), "2"),
+    (_v5(**{EVENT_KEYS: TWO_KEYS, KEY_IN_USE: "1"}), "1"),  # key 2 is prepared, key 1 is still in use
+    # An older archive does not say it: the highest number of its keys, never the number of the new server.
+    (_v4(**{EVENT_KEYS: TWO_KEYS}), "2"), (_v2(**{EVENT_KEYS: TWO_KEYS}), "2"),
+    (_v4(**{EVENT_KEYS: json.dumps({"9": "a", "10": "b"})}), "10"),
+    (_v4(**{EVENT_KEYS: ""}), "7"), (_v5(**{EVENT_KEYS: "", KEY_IN_USE: ""}), "7"),
+])
+def test_a_restore_uses_the_event_key_that_the_source_used(payload, expected):
+    text = MERGE.merge(TARGET + f"{KEY_IN_USE}='7'\n", MERGE.validated(dict(payload)))
+    assert re.findall(rf"^{KEY_IN_USE}=(.*)$", text, re.M) == [f"'{expected}'"]
+
+
+def test_a_malformed_number_of_the_event_key_is_refused():
+    with pytest.raises(ValueError):
+        validate_continuity_secrets(_v5(**{KEY_IN_USE: "two"}))
+
+
+def test_the_archive_carries_the_number_of_the_event_key_in_use(tmp_path, monkeypatch, settings):
+    for name in contract.CONTINUITY_KEYS:
+        monkeypatch.setenv(name, "")
+    monkeypatch.setenv("SECRET_KEY", "source-django-key")
+    monkeypatch.setenv(EVENT_KEYS, TWO_KEYS)
+    monkeypatch.setenv(KEY_IN_USE, "2")
+    settings.EVENT_STATION_PIN_PEPPER = "p" * 40
+    archive_payload._write_continuity_keys(tmp_path / "keys" / "env.json")
+    written = json.loads((tmp_path / "keys" / "env.json").read_text(encoding="utf-8"))
+    assert (written[EVENT_KEYS], written[KEY_IN_USE]) == (TWO_KEYS, "2")
+    assert MERGE.validated(written)
 
 
 def test_archive_writer_carries_the_hash_key_and_the_fallbacks(tmp_path, monkeypatch, settings):

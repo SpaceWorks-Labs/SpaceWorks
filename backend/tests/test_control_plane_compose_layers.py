@@ -10,7 +10,7 @@ import pytest
 from tests.cloud.installer.clean_environment import KEYS
 from tests.update_harness import posix
 
-SAVED_KEYS = [*KEYS, "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"]
+SAVED_KEYS = KEYS
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")

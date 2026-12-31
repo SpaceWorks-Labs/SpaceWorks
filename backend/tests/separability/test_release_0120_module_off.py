@@ -12,6 +12,7 @@ from django.urls import resolve, reverse
 from apps.accounts.models import User
 from apps.makerspaces.module_install import install_module
 from tests.events.checkin_helpers import make_event
+from tests.makerspaces.guest_invite_help import known_here
 from tests.module_helpers import disable_module
 from tests.return_helpers import authenticated_client, make_member, make_space, make_user
 
@@ -117,6 +118,7 @@ def test_equipment_window_plan_and_unlink_routes_answer_typed_404_with_events_of
 def test_member_event_equipment_answers_typed_404_with_events_off():
     space = _space("rel0120-member-equipment")
     member = make_user("rel0120-member-equipment-user", access_status=User.AccessStatus.ACTIVE)
+    known_here(space, member)  # the switch is told to people of the space only
     disable_module(space, "events")
     response = authenticated_client(member).get(
         reverse("member-event-equipment", kwargs={"makerspace_id": space.pk, "pk": 999999}))

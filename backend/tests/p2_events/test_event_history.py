@@ -39,7 +39,11 @@ def test_revoked_member_and_stranger_are_refused():
     registration(event(home), member)
     MakerspaceMembership.objects.filter(user=member, makerspace=home).update(status="revoked")
     assert client_for(member).get(f"/api/v1/member/makerspaces/{home.pk}/event-history/").status_code == 403
-    assert client_for(stranger).get(f"/api/v1/member/makerspaces/{home.pk}/event-history/").status_code == 403
+    # Somebody with nothing there gets the answer of a space that does not exist.
+    unrelated, missing = (client_for(stranger).get(f"/api/v1/member/makerspaces/{number}/event-history/")
+                          for number in (home.pk, 2147483647))
+    assert (unrelated.status_code, unrelated.data["code"]) == (404, "not_found")
+    assert (unrelated.status_code, unrelated.content) == (missing.status_code, missing.content)
 
 
 def test_staff_drawer_block_needs_events_or_members_authority():

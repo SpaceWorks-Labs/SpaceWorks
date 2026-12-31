@@ -14,6 +14,7 @@ from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.models_loans import LoanReservationPolicy, LoanWaitlistEntry
 from apps.hardware_requests.request_workflow import RequesterSnapshot
 from tests.account_split.p1_helpers import staff
+from tests.makerspaces.guest_invite_help import known_here
 from tests.return_helpers import authenticated_client, make_product, make_space, make_user
 
 pytestmark = pytest.mark.django_db
@@ -185,6 +186,7 @@ def test_the_waitlist_is_gated_by_its_capability_and_the_loans_master_with_typed
     assert client.get(waitlist_base(space)).status_code == 200
     space.enabled_features = [key for key in space.enabled_features if key != "loans.enabled"]  # the Inventory master (decision 254)
     space.save(update_fields=["enabled_features"])
+    known_here(space, user)  # with lending off the space offers a stranger nothing, and only somebody it knows hears why
     off = client.get(waitlist_base(space))
     assert off.status_code == 404 and off.data["code"] == "module_disabled"  # the loans master answers as the workflow module (decision 254)
 

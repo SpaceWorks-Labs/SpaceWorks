@@ -119,7 +119,9 @@ def accept(*, event_id, team_id, actor, data):
             request = get_object_or_404(team.memberships.select_related("member"), pk=data["request_id"], state="requested")
             member = request.member
             from apps.events.registration_access import require_registration_access
-            require_registration_access(ctx.event, member)
+            from apps.hardware_requests.lending_privacy import refusals_about
+            with refusals_about(actor, ctx.event.makerspace_id, member):  # the leader decides for them (2408)
+                require_registration_access(ctx.event, member)
         else:
             invitation = team.invites.select_for_update().filter(token_digest=digest(data["token"], purpose="token")).first()
             if not invitation or invitation.revoked_at or invitation.redeemed_at or invitation.expires_at <= timezone.now():

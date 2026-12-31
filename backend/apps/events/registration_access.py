@@ -87,6 +87,15 @@ def require_staff_registration_access(event, member, actor, **kwargs):
         require_registration_access(event, member, staff=True, **kwargs)
 
 
+def require_confirmable(event, member, *, actor):
+    """What an applicant needs when `actor` confirms their place, told to `actor` the same way."""
+    from .hackathons.admission_transactions import require_member
+    from apps.hardware_requests.lending_privacy import refusals_about
+    with refusals_about(actor, event.makerspace_id, member):
+        require_member(member)
+        require_registration_access(event, member)
+
+
 def has_active_event_membership(user, makerspace):
     return bool(
         module_enabled(makerspace, "membership")

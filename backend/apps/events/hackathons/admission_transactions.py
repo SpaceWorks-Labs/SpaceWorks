@@ -15,7 +15,7 @@ from apps.events.models import Event
 from apps.events.registration_access import require_registration_access
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
-from .admission_errors import fail
+from .admission_errors import ProgrammeError, fail
 from .admission_models import HackathonApplication, HackathonConfig
 from .admission_ports import ports
 
@@ -40,7 +40,9 @@ def require_member(actor):
     from apps.accounts.account_kind_guards import require_member_account
     require_member_account(actor)
     if not actor.is_active or actor.access_status != "active" or getattr(actor, "is_tenant_dump_stub", False):
-        fail("account_inactive", gettext("An active member account is required."), status=403)
+        from apps.hardware_requests.lending_privacy import about_person
+        raise about_person(ProgrammeError("account_inactive", gettext("An active member account is required."),
+                                          status=403), "account_inactive")
 
 
 def admission_enabled(makerspace):

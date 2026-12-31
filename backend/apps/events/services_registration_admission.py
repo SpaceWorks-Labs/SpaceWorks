@@ -175,10 +175,8 @@ def transition_locked(*, application_id, registration_id, transition, actor, rea
         from .organization_audience import require_queued_admission
         require_queued_admission(event, row)
     if transition == "confirm":
-        from .registration_access import require_registration_access
-        from .hackathons.admission_transactions import require_member
-        require_member(row.member)
-        require_registration_access(event, row.member)
+        from .registration_access import require_confirmable
+        require_confirmable(event, row.member, actor=actor)
         if event.status != "published" or timezone.now() >= event.ends_at or app.date_review_required:
             fail("invalid_transition", gettext("This application cannot be confirmed."))
         available = registration_spots_left(event, row.ticket_type)
@@ -238,6 +236,7 @@ def admit_contributor_locked(*, request, actor_id, operation_id, locks):
     from .event_authority import require
     from .registration_access import require_registration_access
     from .services_registration import _quote, _record_registration
+    from apps.hardware_requests.lending_privacy import refusals_about
 
     assert_lock_context(locks)
     if request.event_id != locks.event_id or request.member_id not in locks.account_ids or actor_id not in locks.account_ids:
@@ -249,7 +248,8 @@ def admit_contributor_locked(*, request, actor_id, operation_id, locks):
                             member_id=request.member_id, state="approved", imported_inert=False)
     member, actor = User.objects.get(pk=request.member_id), User.objects.get(pk=actor_id)
     require(actor, event, None)
-    require_registration_access(event, member)
+    with refusals_about(actor, event.makerspace_id, member):
+        require_registration_access(event, member)
     require_requirements(actor_id=member.pk, assignment_id=role.pk, shift_id=None)
     if event.status != "published" or timezone.now() >= event.ends_at:
         fail("invalid_transition", gettext("This event no longer admits contributors."))

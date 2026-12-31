@@ -44,11 +44,13 @@ def rsvp(*, event_id, actor, data, application_id=None):
         if data["decision"] != "accept":
             return
         from apps.events.registration_access import require_registration_access
+        from apps.hardware_requests.lending_privacy import refusals_about
         rows = HackathonApplication.objects.filter(event=event)
         app = get_object_or_404(rows, pk=application_id) if staff else get_object_or_404(rows, member=actor)
         subjects = rows.filter(cohort_id=app.cohort_id) if app.cohort_id else rows.filter(pk=app.pk)
         for subject in subjects.select_related("member"):
-            require_registration_access(event, subject.member)
+            with refusals_about(actor, event.makerspace_id, subject.member):  # staff, or a cohort (2408)
+                require_registration_access(event, subject.member)
 
     with command(event_id=event_id, actor=actor, data=data,
                  action=f"application.staff_rsvp:{application_id}" if staff else "application.rsvp",

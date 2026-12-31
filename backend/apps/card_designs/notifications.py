@@ -205,7 +205,12 @@ def _eligible_card(envelope):
     card = spec.model().objects.filter(pk=envelope.source_id, makerspace_id=envelope.makerspace_id).first() if spec else None
     if (envelope.context or {}).get("removed"):  # a deleted request (d15 S3): true while it stays deleted
         return spec is not None and card is None
-    return bool(card and spec.account_id(card) == envelope.recipient_id and spec.standing(card) is not None)
+    if not card or spec.account_id(card) != envelope.recipient_id:
+        return False
+    standing = spec.standing(card)
+    if envelope.event == "programme_card_decided":  # also the answer "no": a rejected card has no standing (R2)
+        return standing is not None or card.status == "rejected"
+    return standing not in (None, "revoked")  # "your card is ready" is not said of a revoked one
 
 
 def _eligible_design(envelope):

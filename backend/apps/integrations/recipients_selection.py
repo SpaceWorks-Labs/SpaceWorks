@@ -82,6 +82,7 @@ def feature_available(makerspace, feature, *, source_kind="", event="") -> bool:
     overrides = {"machines.service": "machine_service", "operations.stocktake": "stocktake",
                  "finance.event_payout": None, "finance.event_payout.review": None,
                  "accounts.staff_role": None,
+                 "payments.price_drop": None,  # money owed is recorded and told without any module
                  "inventory.threshold": None, "inventory.watch": "request_workflow",
                  "machines.procurement": "inventory.tobuy|machines.tobuy"}
     from .notification_catalog_wiring import SOURCE_MODULES  # decision 976

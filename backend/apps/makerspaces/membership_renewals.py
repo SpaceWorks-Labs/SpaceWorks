@@ -162,8 +162,7 @@ def _process(term_id, now, counts):
             # moves on resume, so there is nothing to decide until then.
             counts["skipped"] += 1
             return
-        local_today = to_local(membership.makerspace, now).date()
-        days_left = (to_local(membership.makerspace, term.ends_at).date() - local_today).days
+        days_left = (to_local(membership.makerspace, term.ends_at).date() - to_local(membership.makerspace, now).date()).days
         window = term.plan.renewal_open_days if auto else 7
         if auto and term.grace_until is None:
             term.grace_until = grace_end(term)
@@ -201,6 +200,7 @@ def _process(term_id, now, counts):
                         term.save(update_fields=["renewal_retry_at"])
                     transaction.on_commit(lambda: attempt_checkout(term.pk, now))
             elif auto and now < grace_end(term) and term.renewal_retry_at and term.renewal_retry_at <= now:
+                counts["retried"] += 1  # it asks the payment provider, so it is work the limit counts
                 transaction.on_commit(lambda: attempt_checkout(term.pk, now))
         if term.status == "active" and now >= grace_end(term):
             _expire(term)
@@ -239,7 +239,7 @@ def _record_renewal_backoff(term_id, now):
 def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
     from apps.tenant_migration.gate_runtime import _boundary_shared_locks, fanout_tenant_write
     now = now or timezone.now()
-    counts = {key: 0 for key in ("expired", "charged", "skipped", "failed", "opened")}
+    counts = {key: 0 for key in ("expired", "charged", "skipped", "failed", "opened", "retried")}
     # Read via RBAC's internal tenant boundary, including expired-in-grace candidates.
     rows = rbac.scope_for_scheduled_work(
         MembershipTerm.objects.filter(membership__status="active").filter(
@@ -282,7 +282,7 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         rows = rows.exclude(Exists(paused), membership__makerspace_id__in=live_freeze_spaces)
     closed = set()  # Soonest first. The limit counts terms acted on: one that waits, or of a closed space, blocks nobody.
     for term in bounded.page(rows, "membership-renewals"):
-        if sum(counts[key] for key in ("expired", "charged", "failed", "opened")) >= limit:
+        if sum(counts.values()) - counts["skipped"] >= limit:
             break
         space = term.membership.makerspace
         if space.pk in closed or not module_enabled(space, "membership"):
@@ -292,9 +292,9 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         if space.pk in _boundary_shared_locks.get():
             _run_one(term.pk, now, counts)
             continue
+        closed.add(space.pk)  # until its gate lets this run in
         with fanout_tenant_write(space.pk, operation="membership_renewal", counts=counts) as permitted:
             if permitted:
+                closed.discard(space.pk)
                 _run_one(term.pk, now, counts)
-            else:
-                closed.add(space.pk)
     return counts

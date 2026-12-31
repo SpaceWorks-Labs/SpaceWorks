@@ -51,16 +51,17 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
         if hardware_request.makerspace_id in closed:
             counts["skipped"] += 1
             continue
+        closed.add(hardware_request.makerspace_id)  # until its gate lets this run in
         finished = False
         with keep_going("return_reminder", request_id=hardware_request.pk), fanout_tenant_write(
             hardware_request.makerspace_id,
             operation="return_reminder",
             counts=counts,
         ) as should_process:
-            if should_process:
-                attempted += _remind(hardware_request, now, counts)
-            else:
-                closed.add(hardware_request.makerspace_id)
+            if not should_process:
+                continue
+            closed.discard(hardware_request.makerspace_id)
+            attempted += _remind(hardware_request, now, counts)
             finished = True
         if not finished:
             failed += 1

@@ -235,15 +235,16 @@ def sweep(*, limit=100):
         if (job.owner_kind, job.owner_id) in closed:
             counts["skipped"] += 1
         elif job.owner_kind in {"makerspace", "event"} and Makerspace.objects.filter(pk=job.owner_id).exists():
+            closed.add((job.owner_kind, job.owner_id))  # until its gate lets this run in
             with (_collect_owner(counts, job.owner_kind, job.owner_id),
                   fanout_tenant_write(job.owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed):
                 if not allowed:
-                    closed.add((job.owner_kind, job.owner_id))
                     continue
+                closed.discard((job.owner_kind, job.owner_id))
+                tried += 1  # before the call: one that raises was tried too
                 counts["deleted"] += int(clean_object(pk))
-                tried += 1
         else:
             with _collect_owner(counts, job.owner_kind, job.owner_id):
-                counts["deleted"] += int(clean_object(pk))
                 tried += 1
+                counts["deleted"] += int(clean_object(pk))
     return counts

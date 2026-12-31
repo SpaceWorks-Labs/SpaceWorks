@@ -44,10 +44,11 @@ def _each(rows, operation, counts, work):
         if row.makerspace_id in closed:  # it refused in this run: asked once, not once per job
             counts["skipped"] = counts.get("skipped", 0) + 1
             continue
+        closed.add(row.makerspace_id)  # until its gate lets this run in
         with fanout_tenant_write(row.makerspace_id, operation=operation, counts=counts) as go:
             if not go:
-                closed.add(row.makerspace_id)
                 continue
+            closed.discard(row.makerspace_id)
             tried += 1
             try:
                 counts[operation] = counts.get(operation, 0) + int(bool(work(row)))

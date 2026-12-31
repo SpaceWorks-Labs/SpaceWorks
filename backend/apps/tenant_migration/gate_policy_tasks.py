@@ -256,6 +256,7 @@ TASK_INTERNAL_PARTICIPANTS["apps.makerspaces.tasks.cleanup_public_page_assets_ta
     "Typed tenant cleanup uses per-tenant fanout and repeats the write fence under owner locks; organization cleanup is global."
 )
 FANOUT_GATE_PARTICIPANTS["apps.makerspaces.public_page_asset_cleanup.sweep"] = "Typed private-page byte cleanup."
+FANOUT_GATE_PARTICIPANTS["apps.hardware_requests.services_return_reminders._move_back"] = "One loan that raised goes back."
 from .source_gate_reimbursements import gate_tasks as gate_reimbursement_tasks
 gate_reimbursement_tasks(TASK_INTERNAL_PARTICIPANTS)
 from .gate_policy_r2 import gate_tasks as gate_r2_tasks  # noqa: E402

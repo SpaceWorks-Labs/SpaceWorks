@@ -11,6 +11,7 @@ from .source_gate_ast import APPS_DIR, all_functions, parents
 # only if the same tenant remains writable.
 SINGLE_TENANT_FAILURE_CALLBACKS = frozenset({
     "apps.shop.tasks._record_sweep_failure",
+    "apps.hardware_requests.services_return_reminders._move_back",
 })
 
 

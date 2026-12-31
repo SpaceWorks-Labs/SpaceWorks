@@ -107,9 +107,11 @@ def sweep_sale_costs(*, limit):
             break
         if move.makerspace_id in closed:
             continue
+        closed.add(move.makerspace_id)  # until its gate lets this run in
         with (keep_going("shop_sale_cost_recovery", movement_id=move.pk),
               fanout_tenant_write(move.makerspace_id, operation="shop_sale_cost_recovery", counts={}) as allowed):
             if allowed:
+                closed.discard(move.makerspace_id)
                 from .models import ShopOrder
 
                 with transaction.atomic():
@@ -119,8 +121,6 @@ def sweep_sale_costs(*, limit):
                     if order is not None and _record_sale_cost(move, move.snapshot["price"], actor=None) is not None:
                         reverse_return_costs(order, actor=None)
                 worked += 1
-            else:
-                closed.add(move.makerspace_id)
 
 
 def reverse_return_costs(order, *, actor):

@@ -1,6 +1,7 @@
 """A limit counts rows worked on, not rows read: rows that wait, or whose space refuses the write, never end the run for
-the rows behind them (R31 L5-L7, L15). No database."""
+the rows behind them (R31 L5-L7, L15, N5, N6). No database."""
 from contextlib import contextmanager, nullcontext
+from datetime import timedelta
 from types import SimpleNamespace as Row
 
 import pytest
@@ -98,3 +99,73 @@ def test_prepaid_quotes_that_ran_out(monkeypatch, due, spaces, done):
     rows = job_sweeps._rows(job_sweeps.Job.objects.all(), "prepaid_expired", "quote_expires_at")
     job_sweeps._each(rows, "prepaid_expired", {}, lambda row: declined.append(row.pk))
     assert declined == done
+
+
+def test_a_deletion_that_raises_counts_as_tried(monkeypatch, due):
+    """One shared fault must not try every deletion in one run (N6), in a space and in an organization."""
+    from apps.makerspaces import public_page_asset_cleanup as cleanup
+
+    def broken(pk):
+        tried.append(pk)
+        raise RuntimeError("shared fault")
+
+    real = cleanup.Cleanup
+    monkeypatch.setattr(QuerySet, "_fetch_all", lambda found: setattr(found, "_result_cache", [1, 2, 3, 4]))
+    monkeypatch.setattr(QuerySet, "iterator", lambda *_a, **_k: iter(()))
+    monkeypatch.setattr(QuerySet, "exists", lambda _found: True)
+    monkeypatch.setattr(cleanup, "clean_object", broken)
+    for kind in ("makerspace", "organization"):
+        tried = []
+        monkeypatch.setattr(cleanup, "Cleanup", Row(objects=Row(
+            filter=real.objects.filter, get=lambda pk, kind=kind: Row(owner_kind=kind, owner_id=OPEN))))
+        assert cleanup.sweep(limit=2) == {"deleted": 0, "skipped": 0, "failed": 2} and tried == [1, 2]
+
+
+def test_a_repeated_checkout_counts_as_work(monkeypatch):
+    """It asks the payment provider, so it counts towards the limit like a first one (N5)."""
+    from apps.makerspaces import membership_renewals as renewals
+
+    asked, now = [], timezone.now()
+    space = Row(pk=OPEN, timezone="UTC")
+    member = Row(pk=1, user=Row(is_active=True), user_id=1, makerspace=space, makerspace_id=OPEN, status="active",
+                 renewal_cancelled_at=None)
+    term = Row(pk=9, membership=member, membership_id=1, status="active", ends_at=now, grace_until=now + timedelta(days=3),
+               renewal_credit_review_at=None, renewal_covered_at=None, renewal_payment=None, renewal_payment_id=4,
+               renewal_attempts=1, renewal_retry_at=now,
+               plan=Row(is_active=True, renews=True, renewal_open_days=7, renewal_retries=3))
+    rows = Row(get=lambda **_k: term, select_for_update=lambda: Row(get=lambda **_k: term))
+    member_rows = Row(select_for_update=lambda: Row(get=lambda **_k: member))
+    monkeypatch.setattr(renewals, "renewal_terms", lambda *_a: rows)
+    monkeypatch.setattr(renewals.rbac, "scope_for_scheduled_work", lambda *_a, **_k: member_rows)
+    monkeypatch.setattr(renewals, "transaction", Row(atomic=nullcontext, on_commit=lambda call: call()))
+    monkeypatch.setattr(renewals, "lock_obligation_owner", lambda user: user)
+    monkeypatch.setattr(renewals, "automatic", lambda _term: True)
+    monkeypatch.setattr(renewals, "to_local", lambda _space, moment: moment)
+    monkeypatch.setattr(renewals, "attempt_checkout", lambda pk, _now: asked.append(pk))
+    monkeypatch.setattr("apps.makerspaces.guards.require_module_locked", lambda *_a: None)
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", lambda *_a: None)
+    monkeypatch.setattr("apps.makerspaces.membership_freeze.is_frozen", lambda _member: False)
+    monkeypatch.setattr("apps.makerspaces.membership_renewal_conditions.target_plan", lambda *_a: Row(renewal_price=5))
+    monkeypatch.setattr("apps.makerspaces.membership_plan_payment_mode.is_free", lambda _plan: False)
+    monkeypatch.setattr("apps.payments.availability.charge_tracking_enabled", lambda *_a: True)
+    counts = dict.fromkeys(("expired", "charged", "skipped", "failed", "opened", "retried"), 0)
+    renewals._process(9, now, counts)
+    assert asked == [9]
+    assert counts["retried"] == 1 and sum(counts.values()) == 1
+
+
+def test_repeated_checkouts_end_the_run_at_the_limit(monkeypatch, due):
+    from apps.makerspaces import membership_renewals as renewals
+
+    asked = []
+
+    def run_one(term_id, _now, counts):
+        asked.append(term_id)
+        counts["retried"] += 1
+
+    due.extend(Row(pk=pk, membership=Row(makerspace=Row(pk=OPEN))) for pk in range(1, 5))
+    monkeypatch.setattr(renewals.rbac, "scope_for_scheduled_work", lambda found, **_k: found)
+    monkeypatch.setattr(renewals, "module_enabled", lambda *_a: True)
+    monkeypatch.setattr(renewals, "_run_one", run_one)
+    assert renewals.run_membership_renewals(now=timezone.now(), limit=2)["retried"] == 2
+    assert asked == [1, 2]

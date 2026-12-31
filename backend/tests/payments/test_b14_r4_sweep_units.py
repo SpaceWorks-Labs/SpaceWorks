@@ -73,7 +73,7 @@ def test_each_report_is_a_notice_of_its_own(monkeypatch):
     keys, events = [], []
     monkeypatch.setattr(notifications_l5, "fanout",
                         lambda **kwargs: (keys.append(kwargs["revision"]), events.append(kwargs["event"])))
-    monkeypatch.setattr(notifications_l5, "_rendered", lambda *a: "")
+    monkeypatch.setattr(notifications_l5, "_rendered", lambda *a, **k: "")
     monkeypatch.setattr(notifications_l5, "bag", lambda **_: {})
     payment = SimpleNamespace(pk=4, makerspace=SimpleNamespace(name="Lab"), member=None)
     for report in (11, 12, 12):

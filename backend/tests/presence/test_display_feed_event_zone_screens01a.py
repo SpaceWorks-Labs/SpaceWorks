@@ -6,7 +6,7 @@ from apps.presence import public_feed
 
 
 class _Rows(list):
-    def filter(self, **kwargs):
+    def filter(self, *args, **kwargs):
         return self
 
     exclude = only = select_related = filter

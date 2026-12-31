@@ -1,0 +1,129 @@
+"""D06: failure tests for outbound calls added up to 31 December 2026 that had none. No database, no network.
+
+Each case makes the provider time out (or refuse) and checks what is left behind: the caller gets a typed refusal or
+carries on, and nothing is released, deleted or counted as done that was not.
+"""
+from contextlib import nullcontext
+from datetime import timedelta
+from types import SimpleNamespace as NS
+from unittest.mock import Mock
+
+import pytest
+from botocore.exceptions import ConnectTimeoutError, ReadTimeoutError
+from django.utils import timezone
+
+TIMEOUTS = (ConnectTimeoutError(endpoint_url="http://storage.invalid"),
+            ReadTimeoutError(endpoint_url="http://storage.invalid"))
+
+
+def test_storage_clients_carry_both_time_limits():
+    from apps.evidence import storage
+
+    assert storage.TRANSPORT["connect_timeout"] > 0 and storage.TRANSPORT["read_timeout"] > 0
+
+
+@pytest.mark.parametrize("failure", TIMEOUTS)
+def test_an_unanswered_head_is_unavailable_storage_and_not_a_missing_file(failure):
+    from apps.evidence import storage
+
+    client = Mock()
+    client.head_object.side_effect = failure
+    with pytest.raises(storage.StorageUnavailable):
+        storage._object_head("evidence/one", client=client)
+
+
+@pytest.mark.parametrize("failure", TIMEOUTS)
+def test_a_staged_photo_sweep_that_cannot_list_deletes_nothing(monkeypatch, failure):
+    from apps.accounts import profile_photo_sweep as sweep
+
+    client, delete = Mock(), Mock()
+    client.get_paginator.return_value.paginate.side_effect = failure
+    monkeypatch.setattr(sweep.storage, "_client", lambda: client)
+    monkeypatch.setattr(sweep.storage, "delete_object", delete)
+    assert sweep.sweep_staged_profile_uploads(timezone.now() + timedelta(days=30)) == 0
+    delete.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", TIMEOUTS)
+def test_an_unsignable_artwork_upload_is_a_typed_refusal(monkeypatch, failure):
+    from apps.events import certificate_artwork_storage as artwork
+
+    signer = Mock()
+    signer.generate_presigned_url.side_effect = failure
+    monkeypatch.setattr(artwork, "_client", lambda endpoint: signer)
+    monkeypatch.setattr(artwork, "direct_upload", lambda *a, **k: nullcontext())
+    with pytest.raises(artwork.ArtworkUnavailable):
+        artwork.upload_url(NS(object_key="events/artwork/one"), content_type="image/png", content_length=10)
+
+
+@pytest.mark.parametrize("failure", TIMEOUTS)
+def test_a_version_check_that_times_out_is_not_read_as_gone(failure):
+    from apps.makerspaces.purge_object_receipts import still_stored
+
+    client = Mock()
+    client.head_object.side_effect = failure
+    with pytest.raises(type(failure)):
+        still_stored(client, "bucket", "key")
+
+
+def _claim(monkeypatch, store):
+    from apps.makerspaces import claimed_copies as module
+
+    released = Mock()
+    monkeypatch.setattr(module.reservations, "reserve", Mock())
+    monkeypatch.setattr(module.reservations, "release", released)
+    copies = module.ClaimedCopies()
+    image = NS(source_key="from/one.png", source_prefix="from/", destination_prefix="to/", max_bytes=100)
+    return copies, released, lambda: copies.claim(NS(pk=1), image, storage=store, bucket="bucket")
+
+
+def test_a_copy_that_times_out_is_still_remembered_and_removed(monkeypatch):
+    from apps.evidence.storage import StorageUnavailable
+
+    store = Mock()
+    store.is_safe_object_key.return_value = True
+    store.object_size.return_value = 10
+    store.copy_object.side_effect = StorageUnavailable("timed out")
+    store.delete_object.return_value = True
+    copies, released, claim = _claim(monkeypatch, store)
+    with pytest.raises(StorageUnavailable):
+        claim()
+    (key,) = (entry[1] for entry in copies.created)
+    copies.cleanup()
+    store.delete_object.assert_called_once_with(key)
+    assert released.call_count == 1
+
+
+def test_a_removal_that_times_out_keeps_the_reservation_for_the_sweep(monkeypatch):
+    from apps.evidence.storage import StorageUnavailable
+
+    store = Mock()
+    store.is_safe_object_key.return_value = True
+    store.object_size.return_value = 10
+    store.delete_object.side_effect = StorageUnavailable("timed out")
+    copies, released, claim = _claim(monkeypatch, store)
+    claim()
+    copies.cleanup()  # never raises over the caller's own failure
+    released.assert_not_called()
+
+
+def test_an_operator_alert_nobody_accepted_gives_the_day_back(monkeypatch):
+    from apps.operations import operator_alerts
+
+    release, claimed = Mock(), timezone.now()
+    monkeypatch.setattr(operator_alerts, "_release", release)
+    operator_alerts._send([NS(send=Mock(side_effect=TimeoutError("smtp")))], claimed)
+    release.assert_called_once_with(claimed)
+
+
+def test_a_payment_page_lookup_that_times_out_blocks_a_second_page(monkeypatch):
+    import requests
+
+    from apps.managed_hosting import online, online_lookup
+
+    get = Mock(side_effect=requests.Timeout("slow"))
+    monkeypatch.setattr(online_lookup.requests, "get", get)
+    settings_row = NS(razorpay_key_id="id", secret=lambda name: "secret")
+    with pytest.raises(online.ProviderUnavailable):
+        online._live(settings_row, "razorpay", "plink_1", NS())
+    assert get.call_args.kwargs["timeout"] == online_lookup.TIMEOUT > 0

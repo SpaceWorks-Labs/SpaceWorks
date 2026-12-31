@@ -109,6 +109,13 @@ def shared_booking(case, patch):
         patch.setattr(Booking, "objects", Rows([booking(departed, ends)]))
         yield (NS(), "space", session, started + HOUR), {}, wanted, lambda got: got is not None
 
+    window_end = started + HOUR  # and a visit does not see an arrival after its own end
+    for arrived, wanted in ((window_end - EDGE, True), (window_end, True), (window_end + EDGE, False)):
+        row = booking(None, window_end + HOUR)
+        row.arrived_at = arrived
+        patch.setattr(Booking, "objects", Rows([row]))
+        yield (NS(), "space", session, window_end), {}, wanted, lambda got: got is not None
+
 
 def reminder_steps(scenario, patch):
     """Each step is due from its day after payment, and only for three days."""

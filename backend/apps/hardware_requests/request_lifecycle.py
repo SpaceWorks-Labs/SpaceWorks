@@ -19,6 +19,7 @@ from apps.hardware_requests.workflow_utils import locked_request
 from apps.inventory import availability
 from apps.inventory.availability_stock import product_stock, stock_changes
 from apps.makerspaces.platform import feature_enabled
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 CANCELLABLE = (HardwareRequest.Status.PENDING_APPROVAL, HardwareRequest.Status.ACCEPTED)
@@ -121,8 +122,9 @@ def expire_due_requests(*, now=None, limit=200):
                 continue
             try:
                 counts["expired"] += int(expire_request(row, now=now) is not None)
-            except Exception:
+            except Exception as exc:
                 counts["skipped"] += 1
+                note_failure("hardware_requests.expire_due_requests", exc)
                 logger.exception("Pickup expiry failed for request %s", row.pk)
     from apps.hardware_requests.waitlist import lapse_due_offers
     counts["lapsed"] = lapse_due_offers(now=now)

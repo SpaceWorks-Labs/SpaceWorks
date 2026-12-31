@@ -21,27 +21,22 @@ class _Creating(Rows):
 def called_back_jobs(invoke, case, patch):
     from apps.devices import tagout_hold as module
     from apps.devices.services_commands import JOB_COMMAND_KINDS
-    seen = []
-    patch.setattr(module, "lock_job_parents", lambda device, jobs: seen.append(device))
-    patch.setattr(module, "_job_stopped", lambda *a: True)
-    machine = NS(pk=4, makerspace_id=1, makerspace=NS())
-    commands, jobs = [], []
+    machine = NS(pk=4, makerspace_id=1)
+    jobs = []
     for i, step in enumerate(STEPS, 1):
-        command = row(i, status=module.JOB.CANCELLED, last_error_code=module.SUPERSEDED, attempts=1,
-                      kind=sorted(JOB_COMMAND_KINDS)[0])
-        commands.append(command)
-        jobs.append(row(i, makerspace_id=1, machine_id=4, device=i, command=command, command_id=i, state="",
+        command = NS(status=module.JOB.CANCELLED, last_error_code=module.SUPERSEDED, attempts=1,
+                     kind=sorted(JOB_COMMAND_KINDS)[0])
+        jobs.append(row(i, makerspace_id=1, machine_id=4, command=command, state="",
                         created_at=case.now - timedelta(days=7) + step))
     table(patch, module.PrinterJob, *jobs)
-    table(patch, module.DeviceCommand, *commands)
-    assert invoke(machine, None, case.now) == ([], 0) and seen == [2, 3], (case.name, seen)
+    assert [job.pk for job in invoke(machine, case.now)] == [2, 3], case.name  # called back within a week
 
 
 def queued_stop(invoke, case, patch):
-    from apps.devices import services_adapter_commands as commands, services_adapter_webhook as webhook
+    from apps.devices import services_adapter_webhook as webhook
     from apps.devices import tagout_hold as module
     no_db(patch)
-    patch.setattr(commands, "supersede_starts", nothing)
+    patch.setattr(module, "reachable", lambda *a: True)
     patch.setattr(webhook, "wake", nothing)
     patch.setattr(module.audit, "record", nothing)
     machine = NS(makerspace=None)
@@ -49,7 +44,7 @@ def queued_stop(invoke, case, patch):
     binding = NS(pk=3, device=device, device_id=2, enabled=True)
     since = case.now - timedelta(minutes=1)
     for step, already in zip(STEPS, (False, True, True)):  # a stop made at or after `since` is not repeated
-        earlier = row(1, binding=binding, capability="control", command="pause", created_at=since + step)
+        earlier = row(1, binding=binding, capability="control", command="pause", params={}, created_at=since + step)
         rows = table(patch, module.AdapterCommand, earlier, kind=_Creating)
         assert invoke(machine, None, case.now, since, binding, "control", "pause", {}) is True
         made = rows.store[1:]
@@ -67,8 +62,9 @@ def held_machine(invoke, case, patch):
                 params={"on": True}, status=module.Status.QUEUED, device="d")
     table(patch, module.AdapterCommand, start)
     patch.setattr(commands, "_fail_delivery", lambda *a: failed.append(a[-1]))
-    patch.setattr(module, "_owed_stops", lambda machine: [("b", "control", "pause", {}, False)])
-    patch.setattr(module, "_hold_jobs", lambda machine, actor, now: (failed.append(now) or ([], 0)))
+    patch.setattr(module, "_owed_stops", lambda machine, now: [("b", "control", "pause", {}, False)])
+    patch.setattr(module, "reachable", lambda *a: True)
+    patch.setattr(module, "_held_jobs", lambda machine, now: failed.append(now) or [])
     patch.setattr(module, "_queue_stop", lambda *a: queued.append(a[2:4]) or True)
     since = case.now - timedelta(hours=1)
     assert invoke(NS(pk=4, makerspace_id=1), None, since=since)["stop_queued"] is True
@@ -170,7 +166,7 @@ def reminder_subject(invoke, case, patch):
 
 
 CASES = dict((
-    case_of("devices.tagout_hold", "_hold_jobs", called_back_jobs),
+    case_of("devices.tagout_hold", "_held_jobs", called_back_jobs),
     case_of("devices.tagout_hold", "_queue_stop", queued_stop),
     case_of("devices.tagout_hold", "hold_machine", held_machine),
     case_of("devices.tagout_hold", "retry_failed_holds", retried_holds),

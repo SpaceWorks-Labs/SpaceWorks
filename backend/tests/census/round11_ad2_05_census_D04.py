@@ -225,14 +225,6 @@ def adapter_release(case, patch):
         AdapterCommand.objects.all().delete()
 
 
-def adapter_next(case, patch):
-    world, device, binding = adapter_world(case)
-    end = case.bounds[1]
-    row = adapter_command(world, device, binding, expires_at=end)
-    for at, found in zip(edges(case), (True, False, False), strict=True):  # a command is deliverable strictly before its TTL
-        yield (device, at), {}, (row.pk if found else None), lambda command: command and command.pk
-
-
 TABLE = (
     ("backup.services_access", "issue_download_token", download_issue),
     ("backup.services_access", "consume_download_token", download_consume),
@@ -244,7 +236,7 @@ TABLE = (
     ("devices.services_commands", "expire_lease", lease_expiry),
     ("devices.services_enrollment", "open_enrollment", open_enrollment),
     ("devices.services_adapter_commands", "_release_expired", adapter_release),
-    ("devices.services_adapter_commands", "_next_queued", adapter_next),
+    # The TTL rule of the next command moved to devices.command_fetch.fetch_rows: proven with it in round11_r42_09.
 )
 CASES = register(TABLE)
 DATABASE_CASES = set(CASES)

@@ -3,9 +3,12 @@ from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace as NS
 
+import pytest
+
+from tests.census.adapters.d04_callables import callable_case
 from tests.census.ad_common_census_D04 import DAY, freeze, register
 from tests.census.r40de_rows_census_D04 import Rows, no_transactions
-from tests.census.scenarios_census_D04 import EDGE
+from tests.census.scenarios_census_D04 import EDGE, key
 
 _OPEN_ZONE = {"spring": "EDT"}
 
@@ -204,19 +207,47 @@ def machine_row(case, patch):
         yield (row(next_due), day, False, calendar_due), {}, overdue, lambda got: got["overdue"]
 
 
-def unknown_refund(case, patch):
-    """A refund the provider does not know is taken as failed an hour after it was asked for."""
+def refund_reading(invoke, case, patch):
+    """A refund the provider does not list is unconfirmed after an hour; a list unreadable for a day since the last
+    good reading is told; a made refund is read once a day for 45 days."""
     from apps.managed_hosting import extra_payments as module
     end = case.bounds[1]
-    finished = []
-    patch.setattr(module, "_read", lambda settings_row, item: "none")
-    patch.setattr(module, "_finish", lambda actor, invoice, reference, outcome: finished.append(outcome))
+    finished, locks, readings = [], [], {}
+    patch.setattr(module, "_finish", lambda actor, invoice, reference, outcome, **kw: finished.append(outcome))
+    patch.setattr(module, "cache", NS(add=lambda key, value, timeout: locks.append(timeout) or True,
+                                      get=readings.get, set=lambda key, value, timeout: readings.update({key: value})))
     freeze(patch, end)
-    hour = timedelta(hours=1)
-    for asked, outcome in ((end - hour - EDGE, "failed"), (end - hour, "failed"), (end - hour + EDGE, "none")):
-        patch.setattr(module, "_item", lambda invoice, reference, asked=asked: {"pending": True,
-                                                                              "requested_at": asked})
-        yield ("settings", "invoice", "ref"), {}, [outcome], _drain(finished)
+
+    def follow(item, read):
+        finished.clear()
+        patch.setattr(module, "_item", lambda invoice, reference: item)
+        patch.setattr(module, "_read", read)
+        invoke("settings", NS(pk=1), "ref")
+        return list(finished)
+
+    def unreadable(settings_row, item):
+        raise RuntimeError("no list")
+
+    steps = (-EDGE, timedelta(0), EDGE)
+    for step, outcome in zip(steps, ("unconfirmed", "unconfirmed", "none")):
+        silent = {"pending": True, "requested_at": end - timedelta(hours=1) + step}
+        assert follow(silent, lambda *a: "none") == [outcome], (case.name, step)
+    for step, told in zip(steps, (True, True, False)):  # a day without an answer since the request
+        with pytest.raises(RuntimeError):
+            follow({"pending": True, "requested_at": end - timedelta(days=1) + step}, unreadable)
+        assert finished == (["unreadable"] if told else []), (case.name, step)
+    for step, told in zip(steps, (True, True, False)):  # and since the last good reading, when there was one
+        readings["hosting-extra-read:a1"] = end - timedelta(days=1) + step
+        with pytest.raises(RuntimeError):
+            follow({"pending": True, "attempt": "a1", "requested_at": end - timedelta(days=9)}, unreadable)
+        assert finished == (["unreadable"] if told else []), (case.name, step)
+    assert follow({"pending": True, "attempt": "a2", "requested_at": end}, lambda *a: "done") == ["done"]
+    assert readings["hosting-extra-read:a2"] == end, case.name  # a good reading is remembered
+    for step, read in zip(steps, (False, True, True)):
+        made = {"refunded": True, "reference": "ref", "own_failed": True,
+                "refunded_at": end - timedelta(days=45) + step}
+        assert follow(made, lambda *a: "failed") == (["reversed"] if read else []), (case.name, step)
+    assert locks == [23 * 60 * 60] * 2, (case.name, locks)
 
 
 CASES = register((
@@ -233,5 +264,6 @@ CASES = register((
     ("maintenance.repairs.room_outage_notices", "_back", room_back),
     ("maintenance.repairs.views_maintenance", "MyMaintenanceView.get", my_maintenance),
     ("maintenance.repairs.views_maintenance", "_machine_due", machine_row),
-    ("managed_hosting.extra_payments", "follow_refund", unknown_refund),
 ))
+CASES[key("managed_hosting.extra_payments", "follow_refund")] = callable_case(
+    key("managed_hosting.extra_payments", "follow_refund"), refund_reading)

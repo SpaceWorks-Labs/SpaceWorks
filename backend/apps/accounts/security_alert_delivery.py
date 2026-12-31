@@ -9,7 +9,7 @@ from uuid import uuid4
 
 from django.conf import settings
 from django.db import transaction
-from django.utils import timezone
+from django.utils import dateformat, timezone
 from django.utils.translation import gettext
 from django.template.loader import render_to_string
 
@@ -152,17 +152,28 @@ def notice_source(account_id, notice):
     return {"source_kind": NOTICE_SOURCE, "source_id": str(account_id), "source_metadata": {"notice": notice}}
 
 
+def _dated(parts, at):
+    """A late text with no time of its own must not read as if it had just happened."""
+    subject, text = parts
+    when = gettext("When: %(sent_at)s") % {"sent_at": dateformat.format(timezone.localtime(at), "j M Y, H:i e")}
+    return subject, f"{text}\n\n{when}", ""
+
+
 def _notice_again(log):
     """(subject, text, HTML) of an interrupted notice, or None when it is no longer true."""
     from . import account_merge_mail, email_change_mail as change, superadmin_recovery
     from .models import User
 
+    from apps.integrations.stale_pending import LASTING_LIMIT
+
+    if log.created_at < timezone.now() - LASTING_LIMIT:  # a retry by hand keeps the limit of the sweep
+        return None
     user = User.objects.filter(pk=log.source_id, is_tenant_dump_stub=False).first()
     notice, address = log.source_metadata.get("notice"), (log.to_email or "").lower()
     if user is None or not address:
         return None
     if notice == "account_merged":
-        return (*account_merge_mail.linked_notice(), "")
+        return _dated(account_merge_mail.linked_notice(), log.created_at)
     if notice == superadmin_recovery.NOTICE_EVENT:
         from apps.backup.operator_notice import superadmin_emails
         from config.locale_resolution import override_for
@@ -170,7 +181,7 @@ def _notice_again(log):
         if address not in {email.lower() for email in superadmin_emails()}:
             return None
         with override_for():
-            return (*superadmin_recovery.notice_text(user), "")
+            return _dated(superadmin_recovery.notice_text(user), log.created_at)
     if notice == change.DELETION:  # it points at the undo link mailed there, which must still be open
         from .email_change_undo import _links
 

@@ -6,7 +6,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from django.utils import timezone
+from django.utils import dateformat, timezone
 
 from apps.accounts import account_merge_mail, email_change_mail as change, superadmin_recovery
 from apps.accounts.models import User
@@ -81,10 +81,14 @@ def test_the_rebuilt_texts_are_the_ones_first_sent(monkeypatch):
     user = _account(monkeypatch, deleting=True)
     merged = _row("account_merged")
     assert prepare_notice(merged)
-    assert (content(merged).subject, content(merged).text_body) == account_merge_mail.linked_notice()
+    subject, body = account_merge_mail.linked_notice()
+    when = "When: " + dateformat.format(timezone.localtime(merged.created_at), "j M Y, H:i e")
+    assert (content(merged).subject, content(merged).text_body) == (subject, f"{body}\n\n{when}")
     recovered = _row("superadmin_recovered", to="admin@example.test")
     assert prepare_notice(recovered)
-    assert (content(recovered).subject, content(recovered).text_body) == superadmin_recovery.notice_text(user)
+    subject, body = superadmin_recovery.notice_text(user)
+    when = "When: " + dateformat.format(timezone.localtime(recovered.created_at), "j M Y, H:i e")
+    assert (content(recovered).subject, content(recovered).text_body) == (subject, f"{body}\n\n{when}")
     deletion = _row(change.DELETION)
     assert prepare_notice(deletion)
     assert (content(deletion).subject, content(deletion).text_body,
@@ -132,3 +136,10 @@ def test_a_worker_that_comes_back_late_leaves_a_waiting_notice_to_the_sweep(monk
         exists=lambda: all(row[name] == value for name, value in wanted.items())))
     tasks_transient.deliver_transient_email_task.apply(args=(7, "sealed")).get(disable_sync_subtasks=False)
     assert marked == (["transient_payload_expired"] if failed else [])
+
+
+@pytest.mark.parametrize("notice", ["account_merged", change.UNDONE, "superadmin_recovered"])
+def test_a_retry_by_hand_keeps_the_seven_days(monkeypatch, notice):
+    _account(monkeypatch)
+    to = "admin@example.test" if notice == "superadmin_recovered" else "old@example.test"
+    assert prepare_notice(_row(notice, to=to, created_at=timezone.now() - timedelta(days=8))) is False

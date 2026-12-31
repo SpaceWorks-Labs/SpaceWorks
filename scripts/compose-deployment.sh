@@ -21,13 +21,23 @@ refuse_unknown_key() {
 command again without $1. If the data of this server needs it, first add it to that file by hand."
 }
 
+# NAME ONE OTHER: the app reads these keys in both base64 alphabets (+/ or -_), so two spellings can be one key.
+same_key() {
+  local one="$2" other="$3"
+  case "$1" in
+    API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_*|ACCOUNT_PII_*)
+      one="${one%=}"; one="${one//+/-}"; one="${one//\//_}"; other="${other%=}"; other="${other//+/-}"; other="${other//\//_}" ;;
+  esac
+  [[ "$one" == "$other" ]]
+}
+
 # FILE belongs to a server that is given no key here: each one in the shell must be the stored one.
 check_only_stored_keys() {
   local file="$1" name stored
   for name in "${SAVED_KEY_NAMES[@]}"; do
     [[ -n "${!name:-}" ]] || continue
     stored="$(env_file_value "$name" "$file")" || return
-    [[ "$stored" != "${!name}" ]] || continue
+    ! same_key "$name" "$stored" "${!name}" || continue
     [[ -n "$stored" ]] || refuse_unknown_key "$name" "$file"
     refuse_other_stored_key "$name" "$file"
   done

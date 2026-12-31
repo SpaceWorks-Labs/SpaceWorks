@@ -45,8 +45,8 @@ check_key_form() {
     EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY) [[ "$2" =~ ^[A-Za-z0-9+/]{43}=$ ]] ;;
     EVENT_REGISTRATION_CREDENTIAL_KEYS) [[ "$2" =~ ^\{$ring(,$ring)*\}$ ]] ;;
     API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_MASTER_KEY_PREVIOUS|ACCOUNT_PII_MASTER_KEY|ACCOUNT_PII_MASTER_KEY_PREVIOUS)
-      [[ "$2" =~ ^[A-Za-z0-9_-]{43}=$ ]] ;;
-    PII_SEARCH_HASH_KEY) [[ "$2" =~ ^[A-Za-z0-9_-]{43}=?$ ]] ;;
+      [[ "$2" =~ ^[A-Za-z0-9+/_-]{43}=$ ]] ;;
+    PII_SEARCH_HASH_KEY) [[ "$2" =~ ^[A-Za-z0-9+/_-]{43}=?$ ]] ;;
     EVENT_STATION_PIN_PEPPER) (( ${#2} >= 32 )) ;;
   esac || die "$1 is not a complete key. Copy the whole value from your saved settings, without the quotes around it. Nothing was changed."
   [[ "$2" != *\\* ]] || die "$1 contains a backslash; a restore could not put it back. Nothing was changed."
@@ -55,12 +55,12 @@ check_key_form() {
 
 # Without FILE: a new server, which takes every key in the right form. FILE is never given another key.
 check_recovered_keys() {
-  local file="${1:-}" name stored search
+  local file="${1:-}" name stored
   for name in "${RECOVERED_KEY_NAMES[@]}"; do
     [[ -n "${!name:-}" ]] || continue
     if [[ -n "$file" ]]; then
       stored="$(env_file_value "$name" "$file")" || return
-      [[ "$stored" != "${!name}" ]] || continue
+      ! same_key "$name" "$stored" "${!name}" || continue
       [[ -z "$stored" ]] || refuse_other_stored_key "$name" "$file"
       # These two are added by apply_key_backfill, once it is proven that no data needs another one.
       [[ "$name" == PII_MASTER_KEY || "$name" == PII_SEARCH_HASH_KEY ]] || refuse_unknown_key "$name" "$file"
@@ -72,13 +72,12 @@ check_recovered_keys() {
   if [[ -n "${!name:-}" ]]; then
     if [[ -n "$file" ]] && env_file_has "$name" "$file"; then
       stored="$(env_file_value "$name" "$file")" || return
-      [[ "$stored" == "${!name}" ]] || refuse_other_stored_key "$name" "$file"
+      same_key "$name" "$stored" "${!name}" || refuse_other_stored_key "$name" "$file"
     else
       check_key_form "$name" "${!name}"
     fi
   fi
-  search="${PII_SEARCH_HASH_KEY:-}"
-  [[ -z "${PII_MASTER_KEY:-}" || "${PII_MASTER_KEY%=}" != "${search%=}" ]] \
+  [[ -z "${PII_MASTER_KEY:-}" ]] || ! same_key PII_MASTER_KEY "$PII_MASTER_KEY" "${PII_SEARCH_HASH_KEY:-}" \
     || die 'PII_MASTER_KEY and PII_SEARCH_HASH_KEY must be two different keys. Nothing was changed.'
 }
 

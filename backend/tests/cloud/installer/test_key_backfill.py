@@ -6,6 +6,7 @@ import shutil
 import subprocess
 
 import pytest
+from cryptography.fernet import Fernet
 
 from tests.cloud.installer.clean_environment import KEYS, without_keys
 
@@ -217,6 +218,66 @@ def test_a_damaged_key_is_refused_before_anything_is_saved(tmp_path, step, name,
     result = run(tmp_path, steps=step, **{name: value})
     assert result.returncode != 0 and f"{name} is not a complete key" in result.stderr
     assert value not in result.stderr and (tmp_path / ".env").read_bytes() == b"SECRET_KEY=existing\n"
+
+
+def app_reads(name, value):
+    """The way the app reads this key (brokers/local.py, audit/keys.py, apiclients/crypto.py, blind_index.py)."""
+    if name == "PII_SEARCH_HASH_KEY":
+        return base64.urlsafe_b64decode(value + "=" * (-len(value) % 4))
+    Fernet(value)
+    return base64.urlsafe_b64decode(value)
+
+
+# The same 32 bytes in the two base64 alphabets: `openssl rand -base64 32` writes the first one.
+PLAIN = base64.b64encode(b"\xfb\xff\xbf" * 10 + b"\xfb\xff").decode()
+URL_SAFE = PLAIN.replace("+", "-").replace("/", "_")
+EITHER = ["API_CLIENT_ENC_KEY", "AUDIT_MAC_MASTER_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS", "PII_SEARCH_HASH_KEY",
+          "ACCOUNT_PII_MASTER_KEY", "ACCOUNT_PII_MASTER_KEY_PREVIOUS"]
+ALL_KEYS_OF_A_NEW_SERVER = '''keys() {
+  check_recovered_keys
+  for made in API_CLIENT_ENC_KEY AUDIT_MAC_MASTER_KEY PII_MASTER_KEY PII_SEARCH_HASH_KEY; do
+    env_setting "$made" "$(given_or_new "$made" fernet_key)"
+  done
+  write_given_older_keys
+  write_continuity_keys .env
+}
+SETTINGS_FILE=.env; : > .env
+keys
+'''
+
+
+@pytest.mark.parametrize("name", EITHER)
+def test_a_new_server_saves_a_key_in_either_base64_alphabet_as_it_was_given(tmp_path, name):
+    assert "+" in PLAIN and "/" in PLAIN and app_reads(name, PLAIN) == app_reads(name, URL_SAFE)
+    result = run(tmp_path, steps=ALL_KEYS_OF_A_NEW_SERVER, **{name: PLAIN})
+    assert result.returncode == 0, result.stderr
+    assert f"{name}='{PLAIN}'\n" in (tmp_path / ".env").read_text()
+
+
+@pytest.mark.parametrize("name", EITHER)
+def test_a_stored_key_given_in_the_other_alphabet_is_the_same_key(tmp_path, name):
+    original = f"SECRET_KEY=existing\n{name}='{URL_SAFE}'\n".encode()
+    (tmp_path / ".env").write_bytes(original)
+    for step in ('check_recovered_keys "$ROOT/.env"; check_supplied_continuity_keys "$ROOT/.env"\n', 'check_only_stored_keys "$ROOT/.env"\n'):
+        same = run(tmp_path, steps=step, **{name: PLAIN})
+        assert same.returncode == 0, same.stderr
+        other = run(tmp_path, steps=step, **{name: MASTER})
+        assert other.returncode != 0 and f"{name}: " in other.stderr and "already holds another value" in other.stderr
+    assert (tmp_path / ".env").read_bytes() == original
+
+
+def test_one_key_in_two_alphabets_is_not_two_keys(tmp_path):
+    result = run(tmp_path, steps="check_recovered_keys\n", PII_MASTER_KEY=PLAIN, PII_SEARCH_HASH_KEY=URL_SAFE.rstrip("="))
+    assert result.returncode != 0 and "must be two different keys" in result.stderr
+
+
+@pytest.mark.parametrize("name,value", [("EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", URL_SAFE), (RING, f'{{"1":"{URL_SAFE}"}}')])
+def test_the_event_keys_keep_the_one_alphabet_the_app_reads(tmp_path, name, value):
+    with pytest.raises(ValueError):
+        base64.b64decode(URL_SAFE, validate=True)  # apps/events/credentials/crypto.py
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, **{name: value})
+    assert result.returncode != 0 and f"{name} is not a complete key" in result.stderr
 
 
 def test_a_stored_key_in_another_form_does_not_stop_the_same_given_one(tmp_path):

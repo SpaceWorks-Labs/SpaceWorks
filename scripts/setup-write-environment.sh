@@ -182,7 +182,7 @@ check_supplied_continuity_keys() {
     refuse_malformed_recipient_hash_key "$name" "${!name}" || return
     env_file_has "$name" "$file" || { check_key_form "$name" "${!name}"; continue; }
     stored="$(env_file_value "$name" "$file")" || return
-    [[ "$stored" == "${!name}" ]] || refuse_other_stored_key "$name" "$file"
+    same_key "$name" "$stored" "${!name}" || refuse_other_stored_key "$name" "$file"
   done
   check_key_ring_version "$file"
 }

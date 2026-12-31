@@ -25,7 +25,7 @@ from .models import Event
 from .models_venue_fees import EventVenueFee
 from .orders_errors import OrderRefused
 from .venue_fee_notice import notify_blocked
-from .venue_fee_stopped import stop_over_events
+from .venue_fee_stopped import resume_moved_events, stop_over_events
 
 logger = logging.getLogger(__name__)
 GRACE = timedelta(minutes=10)
@@ -74,7 +74,13 @@ def retry_unraised_venue_fees(*, limit=50):
             with fanout_tenant_write(space.pk, operation="retry_venue_fees", counts=counts) as allowed:
                 if not allowed:
                     continue
-                stop_over_events(space, before=now - GRACE, now=now)
+                try:  # its own savepoints: a fault here must not stop this space's charges
+                    resume_moved_events(space, now=now)
+                    stop_over_events(space, before=now - GRACE, now=now)
+                except Exception as exc:
+                    counts["failed"] += 1
+                    logger.error("event_venue_fee_stop_failed", extra={
+                        "makerspace_id": space.pk, "failure_type": type(exc).__name__})
                 fees = EventVenueFee.objects.filter(
                     makerspace=space, status=EventVenueFee.Status.CONFIGURED, updated_at__lt=now - GRACE,
                     charge_retry_blocked=False,

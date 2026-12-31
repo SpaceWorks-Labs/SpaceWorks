@@ -7,7 +7,8 @@ from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.events import venue_fees
+from apps.events import unit_scope, venue_fee_retry, venue_fee_stopped, venue_fees
+from apps.events.models import Event
 from apps.events.models_venue_fees import EventVenueFee
 from apps.events.orders_errors import OrderRefused
 from apps.events.venue_fee_retry import GRACE, attempt_charge, retry_unraised_venue_fees
@@ -129,10 +130,65 @@ def test_a_backlog_is_one_summary_with_count_total_and_the_newest_events(count, 
     assert EventVenueFee.objects.filter(makerspace=space, charge_retry_blocked=True).count() == count
     # Apart from each fee's own audit row, the queries do not grow with the backlog.
     reads = [query for query in queries.captured_queries if "audit_auditlog" not in query["sql"].lower()]
-    assert len(reads) <= 65, len(reads)  # 58 for 6 fees and for 300
+    assert len(reads) <= 75, len(reads)  # 68 for 6 fees and for 300
     with django_capture_on_commit_callbacks(execute=True):
         stop_over_events(space, before=timezone.now(), now=timezone.now())
     type(fees[0]).objects.filter(makerspace=space).update(charge_retry_blocked=False)
     with django_capture_on_commit_callbacks(execute=True):
         stop_over_events(space, before=timezone.now(), now=timezone.now())
     assert rows.count() == 1
+
+
+def test_where_no_one_sees_every_payer_single_notices_go_out_a_few_per_sweep(monkeypatch,
+                                                                             django_capture_on_commit_callbacks):
+    space = _space("n1-units")
+    staff = make_staff(space)
+    fees = [_fee(_event(space, ends_in=timedelta(hours=-1 - index)), verified(f"n1-unit-{index}")) for index in range(7)]
+    mine = {fee.payer_id for fee in fees[:6]}  # limited to a unit that lacks one payer
+    monkeypatch.setattr(unit_scope, "allowed_ids", lambda actor, makerspace_id: mine)
+    monkeypatch.setattr(venue_fee_stopped, "SINGLES_PER_SWEEP", 3)
+    rows = NotificationInboxRow.objects.filter(makerspace=space, event="events.venue_fee_stopped")
+
+    def sweep():
+        with django_capture_on_commit_callbacks(execute=True):
+            stop_over_events(space, before=timezone.now(), now=timezone.now())
+
+    sweep()
+    assert rows.count() == 3 and set(rows.values_list("user_id", flat=True)) == {staff.pk}
+    assert EventVenueFee.objects.filter(makerspace=space, charge_retry_blocked=True).count() == 3
+    sweep()
+    sweep()
+    assert rows.count() == 6  # each fee they may see, once; the seventh has no reader
+    assert len(set(rows.values_list("link", flat=True))) == 6
+    assert EventVenueFee.objects.filter(makerspace=space, charge_retry_blocked=True).count() == 7
+
+
+def test_a_fault_in_the_stopped_step_does_not_stop_the_charges(monkeypatch):
+    space = _space("n1-fault")
+    _fee(_event(space), verified("n1-fault"))
+    calls = []
+    monkeypatch.setattr(venue_fees, "charge", lambda event, *, actor: calls.append(event.pk))
+
+    def broken(*args, **kwargs):
+        raise RuntimeError("rate card")
+
+    monkeypatch.setattr(venue_fee_retry, "stop_over_events", broken)
+    assert retry_unraised_venue_fees() == {"charged": 1, "failed": 1}
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("mode", ["inherit", "custom"])
+def test_an_end_moved_later_is_retried_again(monkeypatch, mode):
+    space = _space(f"n1-moved-{mode}")
+    fee = _fee(_event(space, ends_in=timedelta(hours=-1)), verified(f"n1-moved-{mode}"))
+    if mode == "inherit":  # no rate card: nothing owed, so it was stopped without a notice
+        type(fee).objects.filter(pk=fee.pk).update(mode="inherit", amount=None)
+    calls = []
+    monkeypatch.setattr(venue_fees, "charge", lambda event, *, actor: calls.append(event.pk))
+    retry_unraised_venue_fees()
+    fee.refresh_from_db()
+    assert fee.charge_retry_blocked and not calls
+    type(fee).objects.filter(pk=fee.pk).update(updated_at=timezone.now() - GRACE * 2)
+    Event.objects.filter(pk=fee.event_id).update(ends_at=timezone.now() + timedelta(days=1))
+    assert retry_unraised_venue_fees() == {"charged": 1, "failed": 0}
+    assert calls == [fee.event_id]

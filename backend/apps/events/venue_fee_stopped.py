@@ -2,7 +2,7 @@
 
 The pass only picks up published events that have not ended. A fee left behind is money the space
 is owed, so its event-money staff are told: one notice each, or one summary when a space has more
-than `BUNDLE_OVER`. The rows are marked blocked in the same transaction, which keeps them out of
+than `BUNDLE_OVER` (single ones again where no one may see every payer). The rows are marked blocked in the same transaction, which keeps them out of
 later passes without a new field; "once" also survives a later save, through the audit row.
 
 One space's fees are read in one go (not in `limit` batches), so a backlog makes one summary.
@@ -20,11 +20,27 @@ from apps.payments.availability import charge_tracking_enabled
 from .models import Event
 from .models_booking_decision import EventBookingDecision
 from .models_venue_fees import EventVenueFee
-from .venue_fee_notice import notify_stopped, notify_stopped_many
+from .venue_fee_notice import notify_stopped, notify_stopped_many, someone_sees_all
 
 CODE = "event_over"
 ACTION = "event.venue_fee_charge_failed"
 BUNDLE_OVER = 5
+SINGLES_PER_SWEEP = 20  # where no one may see a summary; the rest wait for the next sweep
+
+
+@transaction.atomic
+def resume_moved_events(space, *, now):
+    """An event whose end was moved later is retried again. Only this module leaves these marks."""
+    rows = EventVenueFee.objects.filter(
+        Q(last_charge_error=CODE) | Q(last_charge_error=""), makerspace=space,
+        status=EventVenueFee.Status.CONFIGURED, charge_retry_blocked=True,
+        event__status=Event.Status.PUBLISHED, event__ends_at__gt=now,
+    )
+    if not rows.exists():
+        return
+    lock_makerspaces((space.pk,), role="write")
+    # `updated_at` is left alone, so this same pass may already pick the fee up.
+    rows.update(charge_retry_blocked=False, last_charge_error="")
 
 
 @transaction.atomic
@@ -46,13 +62,17 @@ def stop_over_events(space, *, before, now):
     told = set(AuditLog.objects.filter(
         makerspace_id=space.pk, action=ACTION, meta__code=CODE, target_id__in=[str(row.pk) for row, _ in priced],
     ).values_list("target_id", flat=True))
-    _mark(space, [row.pk for row, _ in priced], CODE)
-    _mark(space, [row.pk for row in fees if row.pk not in {fee.pk for fee, _ in priced}], "")
     fresh = [(row, quote) for row, quote in priced if str(row.pk) not in told]
+    summary = len(fresh) > BUNDLE_OVER and someone_sees_all(space, {row.payer_id for row, _ in fresh})
+    if not summary:
+        fresh = fresh[:SINGLES_PER_SWEEP]  # the others stay unmarked
+    owed_ids = {row.pk for row, _ in priced}
+    _mark(space, [row.pk for row, _ in fresh] + [row.pk for row, _ in priced if str(row.pk) in told], CODE)
+    _mark(space, [row.pk for row in fees if row.pk not in owed_ids], "")
     for row, _quote in fresh:
         record(None, ACTION, makerspace=space, target=row,
                meta={"event_id": row.event_id, "code": CODE, "retry_blocked": True})
-    if len(fresh) > BUNDLE_OVER:
+    if summary:
         notify_stopped_many(space, fresh)
         return
     for row, _quote in fresh:

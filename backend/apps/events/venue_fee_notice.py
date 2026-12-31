@@ -3,9 +3,12 @@
 from django.utils.translation import gettext
 
 from apps.accounts import rbac
+from apps.accounts.models import User
 from apps.events import unit_scope
 from apps.integrations.notification_links import local_link
+from apps.makerspaces.models import MakerspaceMembership
 from apps.notifications.emit import emit_notification
+from apps.notifications.preferences import personal_enabled
 from apps.payments.money import money_text
 from config.locale_resolution import override_for
 
@@ -16,6 +19,26 @@ def _may_handle(user, space_id, payer_id):
         return False
     allowed = unit_scope.allowed_ids(user, space_id)
     return allowed is None or payer_id in allowed
+
+
+def _may_handle_all(user, space_id, payers):
+    if not rbac.can(user, rbac.Action.MANAGE_EVENTS, space_id):
+        return False
+    allowed = unit_scope.allowed_ids(user, space_id)
+    return allowed is None or payers <= set(allowed)
+
+
+def someone_sees_all(space, payers):
+    """Would a summary over these payers reach anyone? The inbox's own recipient rules."""
+    staff = rbac.scope_for_scheduled_work(MakerspaceMembership.staff_tracks.filter(
+        makerspace=space, status="active", receives_notifications=True, user__is_active=True,
+        user__access_status=User.AccessStatus.ACTIVE, user__is_tenant_dump_stub=False,
+    )).select_related("user")
+    return any(
+        _may_handle_all(row.user, space.pk, payers)
+        and personal_enabled(space, row.user_id, "events", "in_app", event="events.venue_fee_stopped")
+        for row in staff
+    )
 
 
 def _send(row, event_key, title, text):
@@ -60,12 +83,6 @@ def notify_stopped_many(space, priced):
             totals[quote.currency] = totals.get(quote.currency, 0) + quote.total
     unpriced = sum(1 for _row, quote in priced if quote is None)
 
-    def may_handle_all(user):
-        if not rbac.can(user, rbac.Action.MANAGE_EVENTS, space.pk):
-            return False
-        allowed = unit_scope.allowed_ids(user, space.pk)
-        return allowed is None or payers <= set(allowed)
-
     with override_for(makerspace=space):
         total = ", ".join(f"{currency} {money_text(amount)}" for currency, amount in sorted(totals.items()))
         if unpriced:
@@ -79,5 +96,5 @@ def notify_stopped_many(space, priced):
                          "ticketing page shows under Venue fee that it could not be charged. Charge now works "
                          "there unless the event is marked completed; then collect the amount yourself.") % {
                 "total": total, "events": "; ".join(row.event.title for row in rows[:3])},
-            url_path=local_link(space, "admin", "events"), readers=may_handle_all, family="events",
+            url_path=local_link(space, "admin", "events"), readers=lambda user: _may_handle_all(user, space.pk, payers), family="events",
         )

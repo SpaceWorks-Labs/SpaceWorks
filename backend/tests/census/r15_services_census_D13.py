@@ -120,7 +120,7 @@ def _pack_apply(space, key):
 
 def _donation_member_space(space, key):
     from apps.payments.donations.views_member import member_space
-    return gated(lambda: member_space(space.pk, feat(key)), key)
+    return gated(lambda: member_space(actor(), space.pk, feat(key)), key)
 
 
 def _subject_makerspace(space, key):

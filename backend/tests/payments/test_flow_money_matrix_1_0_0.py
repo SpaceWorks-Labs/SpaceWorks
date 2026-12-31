@@ -251,12 +251,6 @@ def test_money_member_routes_need_sign_in_and_hide_other_spaces(world):
             if set(_GAP.findall(route)) - {"makerspace_id"} or home.status_code == NO_STANDING:
                 unproven.add(name)
                 continue
-            if name == "member-pledge":
-                # Open decision (report): this route words the two 404s differently ("Pledge not found." for an existing
-                # space vs "Makerspace not found."), so only the status is compared. A space id is not a secret.
-                if real.status_code != none.status_code or real.status_code != NO_STANDING:
-                    bad.append((name, method, "other-space member", real.status_code, none.status_code))
-                continue
             if (real.status_code, real.content) != (none.status_code, none.content) or real.status_code != NO_STANDING:
                 bad.append((name, method, "other-space member", real.status_code, none.status_code))
     assert unproven == MEMBER_UNPROVEN and not bad, _report(unproven, MEMBER_UNPROVEN, bad)

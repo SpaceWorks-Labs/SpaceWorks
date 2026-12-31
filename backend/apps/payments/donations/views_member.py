@@ -22,10 +22,23 @@ from .views_public import ERRORS
 TAG = ["Donations"]
 
 
-def member_space(makerspace_id, key=DONATIONS):
-    from apps.makerspaces.models import Makerspace
-    from apps.makerspaces.servability import servable_queryset
+def gives_in_public(space):
+    from apps.makerspaces.platform import feature_enabled
 
+    return space.public_site_enabled and feature_enabled(space, DONATIONS)
+
+
+def member_space(user, makerspace_id, key=DONATIONS, *, listing=False):
+    """The space, for whoever gave to it. ``listing``: a list may be empty where anybody may give."""
+    from apps.makerspaces.models import Makerspace
+    from apps.accounts.staff_identity import actor_ids_for
+    from apps.makerspaces.servability import servable_queryset
+    from apps.makerspaces.space_relation_rows import hide_unless_offered
+
+    ids = actor_ids_for(user)
+    hide_unless_offered(user, makerspace_id, gives_in_public if listing else lambda space: False,
+                        Donation.objects.filter(makerspace_id=makerspace_id, donor_id__in=ids),
+                        DonationPledge.objects.filter(makerspace_id=makerspace_id, donor_id__in=ids))
     space = servable_queryset(Makerspace.objects.filter(pk=makerspace_id)).first()
     if space is None:
         raise NotFound(gettext("Makerspace not found."))
@@ -38,7 +51,7 @@ class MemberDonationListView(APIView):
     @extend_schema(tags=TAG, summary="My gifts to this space", responses={200: s.GiftStatusSerializer(many=True),
                                                                         **ERRORS})
     def get(self, request, makerspace_id):
-        space = member_space(makerspace_id)
+        space = member_space(request.user, makerspace_id, listing=True)
         from apps.accounts.staff_identity import actor_ids_for
 
         rows = Donation.objects.filter(makerspace=space, donor_id__in=actor_ids_for(request.user)).select_related(
@@ -54,7 +67,7 @@ class MemberTaxReceiptView(APIView):
     def get(self, request, makerspace_id, pk):
         from .tax_receipt_pdf import pdf_response
 
-        space = member_space(makerspace_id, key=None)
+        space = member_space(request.user, makerspace_id, key=None)
         from apps.accounts.staff_identity import actor_ids_for
 
         donation = Donation.objects.filter(makerspace=space, donor_id__in=actor_ids_for(request.user), pk=pk).first()
@@ -76,7 +89,7 @@ class MemberPledgeListView(APIView):
     def get(self, request, makerspace_id):
         from .serializers_staff import pledge_status
 
-        space = member_space(makerspace_id, PLEDGES)
+        space = member_space(request.user, makerspace_id, PLEDGES, listing=True)
         rows = DonationPledge.objects.filter(makerspace=space, donor=request.user).select_related("makerspace",
                                                                                                   "campaign")
         return Response(s.PledgeStatusSerializer([pledge_status(row) for row in rows[:100]], many=True).data)
@@ -93,7 +106,7 @@ class MemberPledgeActionView(APIView):
         from .serializers_staff import pledge_status
         from .services import clean_amount
 
-        space = member_space(makerspace_id, key=None)
+        space = member_space(request.user, makerspace_id, key=None)
         pledge = DonationPledge.objects.filter(makerspace=space, donor=request.user, pk=pk).first()
         if pledge is None:
             raise NotFound(gettext("Pledge not found."))

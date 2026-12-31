@@ -169,7 +169,7 @@ def check_route_refusal(view, name):
         from apps.payments.donations.serializers_public import PledgeActionSerializer
         from apps.payments.donations.views_member import member_space
 
-        space = member_space(view.kwargs["makerspace_id"], key=None)
+        space = member_space(request.user, view.kwargs["makerspace_id"], key=None)
         if not DonationPledge.objects.filter(makerspace=space, donor=request.user, pk=view.kwargs["pk"]).exists():
             raise NotFound(gettext("Pledge not found."))
         require_feature(space, PLEDGES)
@@ -198,7 +198,7 @@ def refuse_missing_target(view, name):
     if name == "member-pledge":
         from apps.payments.donations.views_member import member_space
 
-        member_space(view.kwargs["makerspace_id"], key=None)
+        member_space(view.request.user, view.kwargs["makerspace_id"], key=None)
     if name in {"member-refund-request", "member-refund-withdraw"}:
         from apps.payments.views_refund_member import _require_member
 

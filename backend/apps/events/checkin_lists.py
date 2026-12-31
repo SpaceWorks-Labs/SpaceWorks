@@ -187,8 +187,10 @@ def scan(event, *, actor, list_id, registration_id=None, token=None, operation_i
               else {"checkin_token": token, "credential_mode": "legacy"})
     registration = get_object_or_404(EventRegistration.objects.select_for_update(), event=event, **lookup)
     if registration.member_id:  # consent that lapsed after registration stops collection too (decision 291)
+        from apps.hardware_requests.lending_privacy import neutral_person_sentence, private_refusals
         from apps.makerspaces.minors_guard import require_minor_clearance
-        require_minor_clearance(registration.member, event.makerspace, "event")
+        with private_refusals(actor, event.makerspace_id, registration.member_id, sentence=neutral_person_sentence()):
+            require_minor_clearance(registration.member, event.makerspace, "event")  # who reads it: decision 2408
     allowed, taken, reason = eligibility(row, registration, override=override)
     if reason:
         fail(reason, REFUSALS[reason], fields={"allowed": [str(allowed)], "used": [str(taken)]})

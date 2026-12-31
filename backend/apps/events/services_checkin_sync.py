@@ -20,6 +20,7 @@ from apps.events.exceptions import (
 from apps.events.models import Event, EventCheckInEvent, EventRegistration
 from apps.events.programme.commands import ProgrammeConflict, fingerprint
 from apps.events.services_checkin import mark_attended_with_event
+from apps.hardware_requests.lending_privacy import LENDING_RULES, LendingRulesNotMet
 from apps.makerspaces.community_policy import CommunityError
 from apps.payments.event_payouts.errors import PayoutError
 
@@ -274,6 +275,8 @@ def _process(event, item, *, lease, actor, source, session_id, station_version, 
     except CommunityError as exc:
         # EV-27: a minor's guardian consent is missing, expired or withdrawn; report the typed code.
         return {**base, "outcome": exc.error_code}
+    except LendingRulesNotMet:  # the same, for staff who may not read the guest's rule (decision 2408)
+        return {**base, "outcome": LENDING_RULES}
     except IntegrityError as exc:
         # Match the constraint without querying another tenant for the colliding row.
         if getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None) not in OPERATION_UNIQUE_NAMES:

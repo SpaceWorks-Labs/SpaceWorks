@@ -12,6 +12,10 @@ describe("offline check-in outcome labels (EV-27)", () => {
     }
     expect(offlineSyncOutcomeLabel("guardian_consent_required")).toBe("A guardian's consent is needed first");
   });
+
+  it("says who can help when the rule itself is not for this reader (decision 2408)", () => {
+    expect(offlineSyncOutcomeLabel("lending_rules")).toBe("This person doesn't meet the rules for this. Someone who manages members can check.");
+  });
 });
 
 describe("webhook endpoint limit copy (LM-3)", () => {

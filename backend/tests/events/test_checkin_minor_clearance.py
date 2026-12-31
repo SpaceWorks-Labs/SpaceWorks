@@ -10,6 +10,7 @@ import pytest
 from apps.events.models import EventRegistration
 from apps.events.services_checkin import mark_attended
 from apps.events.services_checkin_sync import _process
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 from apps.makerspaces.community_policy import CommunityError
 from tests.events.checkin_helpers import make_event, make_member, make_space, register
 
@@ -25,9 +26,11 @@ def test_online_check_in_refused_when_guardian_consent_lapsed():
     space = make_space("minor-checkin")
     registration = register(make_event(space), make_member(space))
     with mock.patch(HELPER, side_effect=_refuse) as guard:
-        with pytest.raises(CommunityError) as caught:
+        with pytest.raises(LendingRulesNotMet) as caught:
             mark_attended(registration, actor=None)
-    assert caught.value.error_code == "guardian_consent_expired"
+    # Decision 2408: without a member manager to read it, the answer is neutral; the rule itself is unchanged.
+    assert caught.value.detail["code"] == "lending_rules"
+    assert caught.value.__cause__.error_code == "guardian_consent_expired"
     guard.assert_called_once()
     assert guard.call_args.args[2] == "event"
     registration.refresh_from_db()

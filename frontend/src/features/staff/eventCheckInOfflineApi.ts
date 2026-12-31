@@ -43,7 +43,7 @@ export type QueuedCheckIn = {
 export type SyncOutcome = {
   operation_id: string;
   outcome: "applied" | "duplicate_operation" | "already_attended" |
-    "registration_changed" | "event_unavailable" | "invalid_token" | "outside_window" | "stage_incomplete" | "stage_policy_invalid";
+    "registration_changed" | "event_unavailable" | "invalid_token" | "outside_window" | "stage_incomplete" | "stage_policy_invalid" | "lending_rules";
   registration_id?: number;
   attended_at?: string;
 };

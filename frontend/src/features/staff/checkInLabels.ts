@@ -29,6 +29,8 @@ export function offlineSyncOutcomeLabel(outcome: string): string {
     case "guardian_terms_missing": return t`The guardian has not accepted the current terms`;
     case "minor_not_admitted": return t`This space does not admit people under the adult age`;
     case "minor_below_minimum_age": return t`Below this space's minimum age`;
+    // Decision 2408: a personal rule of the guest, named only to somebody who manages members.
+    case "lending_rules": return t`This person doesn't meet the rules for this. Someone who manages members can check.`;
     default: return outcome.replace(/_/g, " ");
   }
 }

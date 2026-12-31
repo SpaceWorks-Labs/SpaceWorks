@@ -84,6 +84,7 @@ class OfflineCheckInResultSerializer(serializers.Serializer):
             "outside_window",
             "stage_incomplete",
             "stage_policy_invalid",
+            "lending_rules",
             "guardian_consent_required",
             "guardian_consent_expired",
             "guardian_terms_missing",

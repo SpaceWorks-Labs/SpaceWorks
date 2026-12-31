@@ -125,8 +125,11 @@ def mark_attended_locked(event, locked, *, actor, source=EventCheckInEvent.Sourc
         require_action_locked(event=event, member_id=locked.member_id, action="check_in")
         # EV-27: consent that expired or was withdrawn after registration stops attendance on every
         # source, with the same helper registration uses (a typed CommunityError, e.g. guardian_consent_expired).
+        # Decision 2408: only member managers and the guest are told that rule; a venue station has no actor.
+        from apps.hardware_requests.lending_privacy import neutral_person_sentence, private_refusals
         from apps.makerspaces.minors_guard import require_minor_clearance
-        require_minor_clearance(locked.member, event.makerspace, "event")
+        with private_refusals(actor, event.makerspace_id, locked.member_id, sentence=neutral_person_sentence()):
+            require_minor_clearance(locked.member, event.makerspace, "event")
 
     occurred_at = attended_at or timezone.now()
     check_in = EventCheckInEvent(

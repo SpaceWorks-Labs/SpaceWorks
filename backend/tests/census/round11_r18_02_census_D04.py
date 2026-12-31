@@ -58,6 +58,8 @@ def export_journal(invoke, case, patch):
 
 
 def journal_range(invoke, case, patch):
+    from apps.payments.accounting_export import MAX_DAYS
+    assert MAX_DAYS == 366  # the length itself: a changed number fails
     from rest_framework.serializers import ValidationError
     from apps.payments import accounting_export
     from apps.payments.views_accounting_export import JournalQuerySerializer
@@ -104,6 +106,8 @@ def month_events(invoke, case, patch):
 
 
 def resume_instant(invoke, case, patch):
+    from apps.makerspaces.membership_freeze import MAX_PAUSE_DAYS
+    assert MAX_PAUSE_DAYS == 366  # the length itself: a changed number fails
     from rest_framework.exceptions import ValidationError
     from apps.makerspaces import local_time
     from apps.makerspaces.membership_freeze import MAX_PAUSE_DAYS

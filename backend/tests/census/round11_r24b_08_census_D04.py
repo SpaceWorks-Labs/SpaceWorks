@@ -43,6 +43,9 @@ def watch_world(invoke, case, patch):
 
 
 def arrival(invoke, case, patch):
+    from datetime import timedelta
+    from apps.bookings.services_departure import EARLIEST_BEFORE_START
+    assert EARLIEST_BEFORE_START == timedelta(minutes=30)  # the length itself: a changed number fails
     from types import SimpleNamespace as NS
     from apps.bookings import arrival_projection
     from apps.bookings.services_departure import EARLIEST_BEFORE_START

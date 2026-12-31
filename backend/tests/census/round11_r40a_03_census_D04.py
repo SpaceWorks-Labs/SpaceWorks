@@ -190,7 +190,7 @@ def pass_instants(invoke, case, patch):
     seen = []
     patch.setattr(module, "_correct_live", lambda space, here: 0)
     patch.setattr(module, "_issue_missing", lambda space, **kw: seen.append(kw) or 0)
-    floor = case.now - module.LOOKBACK
+    floor = case.now - timedelta(days=7)  # the lookback, as a number: a changed length fails too
     for here, since in ((None, floor), (floor - EDGE, floor), (floor + EDGE, floor + EDGE)):
         patch.setattr(space_history, "here_since", lambda space: here)
         assert invoke("own") == 0 and seen.pop() == {"now": case.now, "since": since, "limit": 200}, (case.name, here)

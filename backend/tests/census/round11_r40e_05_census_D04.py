@@ -74,6 +74,8 @@ def held_mail(case, patch):
 
 def unknown_mail(case, patch):
     """A send with no result is closed once it is as old as the task's hard limit plus the buffer."""
+    from apps.integrations.smtp_validation import SENDING_CLAIM_STALE_BUFFER_SECONDS
+    assert SENDING_CLAIM_STALE_BUFFER_SECONDS == 5  # the length itself: a changed number fails
     from apps.integrations.models import EmailLog
     from apps.integrations.smtp_validation import SENDING_CLAIM_STALE_BUFFER_SECONDS, email_task_hard_limit
     from apps.space_controls import held_mail as held

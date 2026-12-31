@@ -52,6 +52,9 @@ DATABASE_CASES = set(CASES)
 
 def _github_sync(operation):
     def exercise(invoke, case, patch):
+        from datetime import timedelta
+        from apps.makerspaces.github_contributions import SYNC_INTERVAL
+        assert SYNC_INTERVAL == timedelta(days=1)  # the length itself: a changed number fails
         from apps.makerspaces import github_contributions as module
         from apps.makerspaces import profile_github
         interval = module.SYNC_INTERVAL

@@ -27,6 +27,9 @@ def member_cancel(case, patch):
 
 
 def member_checkout(case, patch):
+    from datetime import timedelta
+    from apps.bookings.services_departure import MEMBER_GRACE_AFTER_END
+    assert MEMBER_GRACE_AFTER_END == timedelta(days=2)  # the length itself: a changed number fails
     from apps.bookings.services_departure import MEMBER_GRACE_AFTER_END
 
     end = case.bounds[1]
@@ -37,6 +40,9 @@ def member_checkout(case, patch):
 
 
 def staff_depart(case, patch):
+    from datetime import timedelta
+    from apps.bookings.services_departure import EARLIEST_BEFORE_START
+    assert EARLIEST_BEFORE_START == timedelta(minutes=30)  # the length itself: a changed number fails
     from apps.bookings.services_departure import EARLIEST_BEFORE_START
 
     end = case.bounds[1]

@@ -25,6 +25,9 @@ def dated(invoke, case, patch):
 
 
 def notice_again(invoke, case, patch):
+    from datetime import timedelta
+    from apps.integrations.stale_pending import LASTING_LIMIT
+    assert LASTING_LIMIT == timedelta(days=7)  # the length itself: a changed number fails
     from apps.integrations.stale_pending import LASTING_LIMIT
     asked = []
     user = NS(pk=7)

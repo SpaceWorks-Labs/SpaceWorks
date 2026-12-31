@@ -78,6 +78,9 @@ def _end_of(day):
 
 
 def pay_deadline(invoke, case, patch):
+    from datetime import timedelta
+    from apps.makerspaces.membership_plan_promise import PROMISE
+    assert PROMISE == timedelta(days=14)  # the length itself: a changed number fails
     from apps.makerspaces.membership_plan_promise import PROMISE
     created = case.date
     for at in (case.bounds[0], case.bounds[1] - EDGE):
@@ -89,11 +92,17 @@ def pay_deadline(invoke, case, patch):
 
 
 def last_payable(invoke, case, patch):
+    from datetime import timedelta
+    from apps.makerspaces.membership_plan_promise import PROMISE
+    assert PROMISE == timedelta(days=14)  # the length itself: a changed number fails
     from apps.makerspaces.membership_plan_promise import PROMISE
     assert invoke(_payment(case)) == _end_of(case.date + PROMISE) - timedelta(seconds=1), case.name
 
 
 def promise(invoke, case, patch):
+    from datetime import timedelta
+    from apps.makerspaces.membership_plan_promise import PROMISE
+    assert PROMISE == timedelta(days=14)  # the length itself: a changed number fails
     from apps.makerspaces.membership_plan_promise import PROMISE
     payment = _payment(case)
     limit = _end_of(case.date + PROMISE)
@@ -103,6 +112,9 @@ def promise(invoke, case, patch):
 
 
 def lapsed(invoke, case, patch):
+    from datetime import timedelta
+    from apps.makerspaces.membership_plan_promise import PROMISE
+    assert PROMISE == timedelta(days=14)  # the length itself: a changed number fails
     from apps.makerspaces import membership_plan_promise as module, models
     from apps.payments import debits
     freeze(case, patch)
@@ -148,6 +160,9 @@ def reask(invoke, case, patch):
 
 
 def due_step(invoke, case, patch):
+    from datetime import timedelta
+    from apps.makerspaces.membership_renewal_reminders import LAPSE_TIMELY
+    assert LAPSE_TIMELY == timedelta(days=30)  # the length itself: a changed number fails
     from apps.makerspaces import membership_renewal_reminders as module
     space = case.space()
 
@@ -187,6 +202,10 @@ def _waiting(case, patch, at, terms_left=True):
 
 
 def wait_until(invoke, case, patch):
+    from datetime import timedelta
+    from apps.makerspaces.membership_renewal_reminders import LAPSE_TIMELY, RETRY
+    assert LAPSE_TIMELY == timedelta(days=30)  # the length itself: a changed number fails
+    assert RETRY == timedelta(minutes=15)  # the length itself: a changed number fails
     space = NS(pk=1)
     for step, waits in zip(STEPS, (False, False, True)):
         at = case.now + step

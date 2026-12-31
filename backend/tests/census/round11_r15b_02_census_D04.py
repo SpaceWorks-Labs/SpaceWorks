@@ -76,6 +76,8 @@ def _capture(operation):
 
 def _asset_payload(operation):
     def exercise(invoke, case, patch):
+        from apps.presence.anthias_sync import ASSET_YEARS
+        assert ASSET_YEARS == 10  # the length itself: a changed number fails
         from apps.presence import anthias_sync as sync
         patch.setattr(sync, "display_url", lambda row: "https://example.test/screen")
         patch.setattr(sync, "cycle_seconds", lambda row: 30)
@@ -129,6 +131,8 @@ def _project(operation):
 
 def _networks(operation):
     def exercise(invoke, case, patch):
+        from apps.presence.anthias_networks import CACHE_SECONDS
+        assert CACHE_SECONDS == 300  # the length itself: a changed number fails
         from apps.presence import anthias_networks as networks
         calls = []
         for name in ("_configured", "_connected", "_own_addresses"):

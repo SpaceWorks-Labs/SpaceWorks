@@ -101,6 +101,8 @@ def answers_locked(case, invoke, patch):
 
 
 def hosted_window(case, invoke, patch):
+    from apps.events.programme.analytics_org import WINDOW_DAYS
+    assert WINDOW_DAYS == 180  # the length itself: a changed number fails
     from apps.events.programme import analytics_org
     swap(patch, "apps.events.programme.analytics_org", returning_share=lambda window: {})
 

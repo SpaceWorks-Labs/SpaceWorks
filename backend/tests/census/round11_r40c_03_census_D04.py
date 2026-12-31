@@ -110,6 +110,9 @@ def push_back(invoke, case, patch):
 
 
 def photo_sweep(invoke, case, patch):
+    from datetime import timedelta
+    from apps.accounts.profile_photo_sweep import KEEP_FOR
+    assert KEEP_FOR == timedelta(days=1)  # the length itself: a changed number fails
     from apps.accounts import profile_photo_sweep as sweep
     from apps.accounts.profile_photo_sweep import KEEP_FOR
     now = case.bounds[1]

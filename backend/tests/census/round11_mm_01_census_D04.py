@@ -103,6 +103,8 @@ def session_minutes(case, invoke, patch):
 def answered_anchor(case, invoke, patch):
     """``answered_anchor``: a place is kept for exactly ``KEEP_PLACE_DAYS`` of ABSOLUTE time, then moves to ``now``."""
     from apps.machines.job_policy import KEEP_PLACE_DAYS
+    assert KEEP_PLACE_DAYS == 3  # the length itself: a changed number fails
+    from apps.machines.job_policy import KEEP_PLACE_DAYS
 
     now, created = case.bounds[1], case.bounds[0]
     row = SimpleNamespace(queued_at=None, created_at=created)

@@ -140,6 +140,9 @@ def renewal_steps(case, invoke, patch):
 
 def display_online(case, invoke, patch):
     """``_row``: a display screen is ``online`` while its last heartbeat is within ``ONLINE_WITHIN`` ELAPSED time (inclusive)."""
+    from datetime import timedelta
+    from apps.presence.views_display_admin import ONLINE_WITHIN
+    assert ONLINE_WITHIN == timedelta(seconds=60)  # the length itself: a changed number fails
     from apps.presence.views_display_admin import ONLINE_WITHIN
 
     now = case.now

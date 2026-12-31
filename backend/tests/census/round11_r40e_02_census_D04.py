@@ -47,6 +47,9 @@ def same_mail(case, patch):
 
 
 def waiting(case, patch):
+    from datetime import timedelta
+    from apps.integrations.stale_pending import STALE_AFTER
+    assert STALE_AFTER == timedelta(minutes=20)  # the length itself: a changed number fails
     from apps.integrations.stale_pending import STALE_AFTER
     end = case.bounds[1]
 
@@ -69,6 +72,10 @@ def booked_ahead(case, patch):
 
 
 def age_limit(case, patch):
+    from datetime import timedelta
+    from apps.integrations.stale_pending import LASTING_LIMIT, SHORT_LIMIT
+    assert SHORT_LIMIT == timedelta(hours=6)  # the length itself: a changed number fails
+    assert LASTING_LIMIT == timedelta(days=7)  # the length itself: a changed number fails
     from apps.integrations import stale_pending
     from apps.integrations.models import EmailLog, NotificationDeliveryLog
     end = case.bounds[1]
@@ -176,6 +183,9 @@ def moved_schedule(case, patch):
 
 
 def stuck_claim(case, patch):
+    from datetime import timedelta
+    from apps.space_controls.announcement_claims import STUCK_AFTER
+    assert STUCK_AFTER == timedelta(hours=1)  # the length itself: a changed number fails
     from apps.space_controls import announcement_claims as claims
     now = case.bounds[1]
     limit = now - claims.STUCK_AFTER

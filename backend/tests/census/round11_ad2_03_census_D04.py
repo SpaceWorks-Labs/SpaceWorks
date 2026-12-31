@@ -90,6 +90,10 @@ def terms(case, patch):
 
 
 def departure(case, patch):
+    from datetime import timedelta
+    from apps.bookings.services_departure import EARLIEST_BEFORE_START, MEMBER_GRACE_AFTER_END
+    assert EARLIEST_BEFORE_START == timedelta(minutes=30)  # the length itself: a changed number fails
+    assert MEMBER_GRACE_AFTER_END == timedelta(days=2)  # the length itself: a changed number fails
     from apps.bookings.exceptions import BookingInvalidTransition
     from apps.bookings.models_departure import BookingDepartureEvent, DepartureOutcome, DepartureSource
     from apps.bookings.services_departure import EARLIEST_BEFORE_START, MEMBER_GRACE_AFTER_END

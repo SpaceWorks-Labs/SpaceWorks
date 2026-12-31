@@ -251,6 +251,9 @@ def label_report(invoke, case, patch):
 
 
 def lit_bindings(invoke, case, patch):
+    from apps.devices.services_shelf_pointer import COMMAND_TTL_SECONDS, MAX_LIGHT_SECONDS
+    assert MAX_LIGHT_SECONDS == 600  # the length itself: a changed number fails
+    assert COMMAND_TTL_SECONDS == 120  # the length itself: a changed number fails
     from apps.devices import services_shelf_pointer as module
     freeze(case, patch)
     since = case.now - timedelta(seconds=module.MAX_LIGHT_SECONDS + module.COMMAND_TTL_SECONDS)

@@ -143,6 +143,9 @@ def page_age(case, patch):
 
 
 def late_refund(case, patch):
+    from datetime import timedelta
+    from apps.payments.gateway_poll import REFUND_POLL_FOR
+    assert REFUND_POLL_FOR == timedelta(days=30)  # the length itself: a changed number fails
     from apps.payments.gateway_poll import REFUND_POLL_FOR
     from apps.payments.models import Refund
     seen = {}

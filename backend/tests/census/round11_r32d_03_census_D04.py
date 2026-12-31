@@ -68,6 +68,8 @@ def parse_apple(case, patch):
 
 
 def group(case, patch):
+    from apps.card_designs.wallet.credential_parsing import EXPIRY_WARNING_DAYS
+    assert EXPIRY_WARNING_DAYS == 30  # the length itself: a changed number fails
     from apps.card_designs.wallet import credential_parsing as parsing
     from apps.card_designs.wallet.credential_service import _group
     days = timedelta(days=parsing.EXPIRY_WARNING_DAYS)

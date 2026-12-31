@@ -8,6 +8,9 @@ from django.test import override_settings
 from django.utils import timezone
 
 from apps.accounts import email_change_mail as change, security_alerts
+from apps.accounts.account_merge_mail import send_linked
+from apps.accounts.account_purge_scrub import scrub_email_logs
+from apps.accounts.address_ownership import OwnAddresses
 from apps.accounts.models import SecurityAlert, User
 from apps.accounts.security_alert_delivery import notice_source, prepare_notice
 from apps.integrations.models import EmailLog
@@ -68,3 +71,14 @@ def test_a_notice_without_an_address_is_closed_as_failed():
     assert recover() == {"sent": 0, "closed": 1, "refused": 0}
     row.refresh_from_db()
     assert (row.status, row.error) == ("failed", NOT_SENT_IN_TIME)
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_erasing_the_remaining_account_blanks_the_linked_row(django_capture_on_commit_callbacks):
+    survivor = User.objects.create_user(username="kept", email="kept@example.test", password="x")
+    with django_capture_on_commit_callbacks(execute=True):
+        send_linked(["gone@example.test"], survivor)
+    row = EmailLog.objects.get(event="account_merged")
+    scrub_email_logs(survivor, None, OwnAddresses(survivor))
+    row.refresh_from_db()
+    assert (row.to_email, row.subject) == ("", "")

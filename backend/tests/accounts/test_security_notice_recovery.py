@@ -9,6 +9,7 @@ import pytest
 from django.utils import dateformat, timezone, translation
 
 from apps.accounts import account_merge_mail, email_change_mail as change, superadmin_recovery
+from apps.accounts.account_purge_scrub import scrub_email_logs
 from apps.accounts.models import User
 from apps.accounts.security_alert_delivery import NOTICE_SOURCE, notice_source, prepare_notice
 from apps.integrations import notification_cutover, stale_pending, tasks_transient, transient_mail
@@ -172,3 +173,20 @@ def test_a_notice_without_an_address_is_closed_as_failed_not_handed_on():
     row = _row(change.UNDONE, to="", created_at=timezone.now())
     assert stale_pending.too_late(row) is True
     assert stale_pending.too_late(_row(change.UNDONE, created_at=timezone.now())) is False
+
+
+def test_an_erasure_blanks_the_linked_row_of_the_other_address(monkeypatch):
+    """The row names the remaining account as its recipient, so an address it never proved is cleared too."""
+    saved = []
+    log = SimpleNamespace(pk=1, save=lambda update_fields: saved.append(update_fields))
+
+    class Rows:
+        def values_list(self, *names):
+            return SimpleNamespace(iterator=lambda: iter([(1, 7, "other@example.test", timezone.now())]))
+
+        def filter(self, **wanted):
+            return [log]
+
+    monkeypatch.setattr("apps.accounts.account_purge_scrub._rows", lambda *a, **k: Rows())
+    scrub_email_logs(User(pk=7), None, None)
+    assert (log.to_email, log.subject, log.text_body) == ("", "", "") and saved

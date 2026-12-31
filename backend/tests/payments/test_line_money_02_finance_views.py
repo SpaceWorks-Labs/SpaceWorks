@@ -26,7 +26,7 @@ class FinanceViewTests(TestCase):
     def test_invalid_numeric_event_filters_cannot_return_other_entries(self):
         for event in ("²", "9223372036854775808", "1" * 5000):
             with self.subTest(event=event[:20]), patch(
-                "apps.payments.views_ledger.finance_space", return_value=(object(), object())
+                "apps.payments.views_ledger.space_finance", return_value=(object(), object())
             ), patch("apps.payments.views_ledger.ledger_entries.scoped_entries") as scoped, patch(
                 "apps.payments.views_ledger.StaffListPagination"
             ) as pagination:

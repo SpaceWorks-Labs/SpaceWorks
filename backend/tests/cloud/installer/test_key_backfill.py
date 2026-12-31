@@ -368,6 +368,17 @@ def test_both_setup_profiles_use_a_given_key_for_every_key_they_make():
     assert {*names, *continuity, "ACCOUNT_PII_MASTER_KEY_PREVIOUS", "TRUSTED_EDGE_INGRESS_SECRET", VERSION} == set(KEYS)
 
 
+def test_a_settings_file_that_is_a_link_or_of_the_free_profile_is_refused_with_the_reason(tmp_path):
+    (tmp_path / "elsewhere").write_bytes(b"SECRET_KEY=existing\n")
+    (tmp_path / ".env").symlink_to(tmp_path / "elsewhere")
+    result = run(tmp_path, steps="plan_installer_environment\n")
+    assert result.returncode != 0 and "must be a regular file, not a link" in result.stderr
+    (tmp_path / ".env").unlink()
+    (tmp_path / ".env").write_bytes(b"SPACEWORKS_DEPLOYMENT_PROFILE=free\n")
+    result = run(tmp_path, steps="plan_installer_environment\n")
+    assert result.returncode != 0 and "free profile" in result.stderr
+
+
 def test_aws_broker_does_not_generate_an_unused_local_master(tmp_path):
     (tmp_path / ".env").write_text("PII_KEY_BROKER=aws_kms\n")
     result = run(tmp_path)

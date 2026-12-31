@@ -156,11 +156,16 @@ preserve_installer_environment() {
 # Check every setting given on the command line and collect the new ones in INSTALLER_ADDED; writes nothing.
 plan_installer_environment() {
   local name value ENV_QUOTED file="${SETTINGS_FILE:-$ROOT/.env}"
-  [[ -f "$file" && ! -L "$file" ]] || return 1
+  [[ -f "$file" && ! -L "$file" ]] || {
+    echo "$file must be a regular file, not a link: a rewrite would replace the link and leave the file behind it unchanged. \
+Put the settings themselves there, then run the command again." >&2; return 1;
+  }
   [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" == full ]] || {
     echo 'VPS installer accepts the full profile only.' >&2; return 1;
   }
-  [[ "$(deployment_value SPACEWORKS_DEPLOYMENT_PROFILE)" != free ]] || return 1
+  [[ "$(deployment_value SPACEWORKS_DEPLOYMENT_PROFILE)" != free ]] || {
+    echo 'These settings are for the free profile, which this script does not run; see docs/deploy/cloud-free.md.' >&2; return 1;
+  }
   INSTALLER_ADDED=()
   while IFS= read -r name; do
     env_file_has "$name" "$file" && continue

@@ -103,12 +103,14 @@ def claim_redeem_request(_key, _settings, _monkeypatch):
     return reverse("auth-claim-redeem"), body, space, None, 200
 
 
-def password_reset_request(_key, _settings, _monkeypatch):
+def password_reset_request(_key, _settings, monkeypatch):
     from django.utils import timezone
 
     from tests.events.checkin_helpers import make_member as make_plain_member
     from tests.return_helpers import make_member, make_space
 
+    # A confirmed address is reset by mail, which the test settings leave unconfigured.
+    monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
     space = make_space("race-password-reset")
     actor = make_member("race-reset-manager", space)
     target = make_plain_member(space, username="race-reset-target")

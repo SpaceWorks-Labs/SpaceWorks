@@ -1,6 +1,8 @@
 """Lot D, shard 05: presence, shop reminder, counter-sale and incident limits, no database."""
+from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace as NS
+from uuid import UUID
 
 from django.db.models import F, Q, Value
 
@@ -195,8 +197,39 @@ def incident_closes(case, patch):
         yield (space, NS(key="s"), now), {"closed": "done"}, 0 if still_due else 1, pick
 
 
+def reopened_outbox(case, patch):
+    """A reconciled outbox attempt is due again at the exact instant of the decision."""
+    from django.conf import settings
+
+    from apps.backup import cloud_continuity
+    from apps.backup.managed import writers
+    from apps.backup.managed.models import ManagedCaptureState
+    from apps.operations import models
+    from apps.operations.cloud_jobs import reconciliation as module
+    from apps.operations.cloud_quotas import operator
+    token = UUID(int=1)
+    patch.setattr(operator, "require_operator", lambda actor: actor)
+    patch.setattr(settings, "SPACEWORKS_DEPLOYMENT_MODE", "managed", raising=False)
+    patch.setattr(cloud_continuity, "current_operation", lambda: "op")
+    patch.setattr(writers, "assert_capture_drained", lambda *a: None)
+    patch.setattr(ManagedCaptureState, "objects", NS(get=lambda **k: NS(paused_by="p")))
+    patch.setattr(module, "task_guard", lambda *a: nullcontext(NS(check=lambda: None)))
+    patch.setattr(module, "transaction", NS(atomic=nullcontext))
+    patch.setattr(module, "_require_domain_reconciled", lambda: None)
+    patch.setattr(module, "record", lambda *a, **k: None)
+    for at in _around(case):
+        freeze(patch, at)
+        state = NS(status="uncertain", token=token, generation=1, next_due_at=None, failure_code="x",
+                   checkpoint={}, save=lambda **k: None)
+        patch.setattr(models.CloudTaskState, "objects",
+                      NS(select_for_update=lambda state=state: NS(get=lambda **k: state)))
+        yield ("actor", str(token), "0" * 64), {}, ("deferred", at), \
+            lambda _result, state=state: (state.status, state.next_due_at)
+
+
 CASES = register((
     ("operations.reminder_handover", "close_if_settled", incident_closes),
+    ("operations.cloud_jobs.reconciliation", "reconcile_outbox", reopened_outbox),
     ("presence.guest_guard", "registration_consent", waiver_consent),
     ("presence.public_feed", "_busy_ids", busy_machines),
     ("presence.public_feed", "machines_now", wall_now),

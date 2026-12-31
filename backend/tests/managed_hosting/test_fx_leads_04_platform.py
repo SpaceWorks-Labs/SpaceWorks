@@ -37,8 +37,8 @@ def test_invoice_sweep_continues_after_invalid_zone_and_uses_hosted_scope(monkey
     monkeypatch.setattr(billing_notices, "hosting_active", lambda: True)
     now = datetime(2026, 1, 2, 2, tzinfo=UTC)
     created = datetime(2025, 12, 1, 2, tzinfo=UTC)
-    invalid = SimpleNamespace(makerspace_id=1, makerspace=SimpleNamespace(timezone=invalid_zone))
-    valid = SimpleNamespace(makerspace_id=2, makerspace=SimpleNamespace(timezone="America/New_York"),
+    invalid = SimpleNamespace(pk=11, makerspace_id=1, makerspace=SimpleNamespace(timezone=invalid_zone))
+    valid = SimpleNamespace(pk=12, makerspace_id=2, makerspace=SimpleNamespace(timezone="America/New_York"),
                             due_on=date(2026, 1, 2), created_at=created)
 
     def page(rows, label):

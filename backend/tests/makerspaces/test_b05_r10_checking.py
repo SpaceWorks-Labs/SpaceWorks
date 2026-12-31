@@ -49,6 +49,7 @@ def test_no_ledger_reminder_while_the_payment_is_checked(monkeypatch, checking):
     found = MagicMock()
     found.filter.return_value.first.return_value = payment
     monkeypatch.setattr(reminders, "_eligible", lambda _space: True)
+    monkeypatch.setattr(reminders, "_days", lambda _space: [0])
     monkeypatch.setattr(reminders, "_payments", lambda _space: found)
     monkeypatch.setattr(reminders, "_steps", lambda _space, _payment: (now, (0,)))
     monkeypatch.setattr(reminders, "to_local", lambda _space, at: at)

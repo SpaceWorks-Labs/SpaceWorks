@@ -314,6 +314,7 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/admin/makerspaces/<int:makerspace_id>/maintenance/feed',
     ),
     (403, 'pii_access_required', None): (
+        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/metabase/login/rotate',  # names need the window first
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/active-loans',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/returns',
         'GET /api/v1/admin/makerspace/<int:makerspace_id>/analytics/top-borrowers',
@@ -454,9 +455,6 @@ REVIEWED_ON_GROUPS = {
         'POST /api/v1/public/<slug:makerspace_slug>/events/<uuid:public_token>/feedback/',
         'POST /api/v1/public/<slug:makerspace_slug>/events/<uuid:public_token>/register/',
         'POST /api/v1/public/<slug:makerspace_slug>/spaces/<uuid:public_token>/book/',
-    ),
-    (409, 'analytics_login_missing', None): (
-        'POST /api/v1/admin/makerspaces/<int:makerspace_id>/metabase/login/rotate',
     ),
     (409, 'analytics_not_configured', None): (
         'GET /api/v1/admin/makerspaces/<int:makerspace_id>/metabase/dashboards/<int:dashboard_id>/embed',

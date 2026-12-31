@@ -10,7 +10,7 @@ CASES = [
     ('apps/makerspaces/member_card_views.py', 'MemberCardPhotoView.delete', (
         'require_module_locked(self.card(request, makerspace_id).makerspace_id, "membership")\n'
         '        card = self.card(request, makerspace_id)',)),
-    ('apps/makerspaces/member_card_storage.py', 'finalize_photo', (
+    ('apps/makerspaces/member_card_storage.py', '_attach_upload', (
         'lock_makerspace(card.makerspace_id, role="write", no_key=True)', 'objects.select_for_update()')),
     ('apps/makerspaces/membership_erasure.py', 'anonymise', ('update_fields=["application_answers", "updated_at"]',)),
 ]

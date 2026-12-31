@@ -71,8 +71,7 @@ check_recovered_keys() {
   name=ACCOUNT_PII_MASTER_KEY_PREVIOUS
   if [[ -n "${!name:-}" ]]; then
     if [[ -n "$file" ]] && env_file_has "$name" "$file"; then
-      stored="$(env_file_value "$name" "$file")" || return
-      same_key "$name" "$stored" "${!name}" || refuse_other_stored_key "$name" "$file"
+      check_stored_key "$name" "$file" || return
     else
       check_key_form "$name" "${!name}"
     fi
@@ -87,7 +86,7 @@ check_key_ring_version() {
   local given="${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-}" stored version
   [[ -n "$ring$given" ]] || return 0
   stored="$(env_file_value "$name" "$file")" || return
-  [[ -z "$given" || "$given" == "$stored" ]] || ! env_file_has "$name" "$file" || refuse_other_stored_key "$name" "$file"
+  [[ -z "$given" ]] || ! env_file_has "$name" "$file" || check_stored_key "$name" "$file" || return
   [[ -n "$ring" ]] || ring="$(env_file_value EVENT_REGISTRATION_CREDENTIAL_KEYS "$file")" || return
   version="${given:-${stored:-1}}"
   [[ -n "$ring" || "$version" != 1 ]] || return 0

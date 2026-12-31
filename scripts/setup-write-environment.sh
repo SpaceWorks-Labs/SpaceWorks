@@ -176,13 +176,12 @@ CONTINUITY_KEY_NAMES=(PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIP
 
 # Every key that was given, before the first is written: a refused run leaves the settings as they were.
 check_supplied_continuity_keys() {
-  local file="$1" name stored ENV_QUOTED
+  local file="$1" name ENV_QUOTED
   for name in "${CONTINUITY_KEY_NAMES[@]}"; do
     [[ -n "${!name:-}" ]] || continue
     refuse_malformed_recipient_hash_key "$name" "${!name}" || return
-    env_file_has "$name" "$file" || { check_key_form "$name" "${!name}"; continue; }
-    stored="$(env_file_value "$name" "$file")" || return
-    same_key "$name" "$stored" "${!name}" || refuse_other_stored_key "$name" "$file"
+    if env_file_has "$name" "$file"; then check_stored_key "$name" "$file" || return
+    else check_key_form "$name" "${!name}"; fi
   done
   check_key_ring_version "$file" && check_account_key_is_its_own "$file"
 }

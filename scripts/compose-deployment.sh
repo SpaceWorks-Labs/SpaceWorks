@@ -31,15 +31,20 @@ same_key() {
   [[ "$one" == "$other" ]]
 }
 
+# NAME was given, and FILE is the only place that may hold it: the same key goes on, any other one is refused.
+check_stored_key() {
+  local stored
+  stored="$(env_file_value "$1" "$2")" || return
+  ! same_key "$1" "$stored" "${!1}" || return 0
+  [[ -n "$stored" ]] || refuse_unknown_key "$1" "$2"
+  refuse_other_stored_key "$1" "$2"
+}
+
 # FILE belongs to a server that is given no key here: each one in the shell must be the stored one.
 check_only_stored_keys() {
-  local file="$1" name stored
+  local name
   for name in "${SAVED_KEY_NAMES[@]}"; do
-    [[ -n "${!name:-}" ]] || continue
-    stored="$(env_file_value "$name" "$file")" || return
-    ! same_key "$name" "$stored" "${!name}" || continue
-    [[ -n "$stored" ]] || refuse_unknown_key "$name" "$file"
-    refuse_other_stored_key "$name" "$file"
+    [[ -z "${!name:-}" ]] || check_stored_key "$name" "$1" || return
   done
 }
 

@@ -305,6 +305,18 @@ def test_the_account_key_must_be_a_key_of_its_own(tmp_path, name):
     assert stored.returncode == 0, stored.stderr
 
 
+@pytest.mark.parametrize("name,value", [("PUSH_TOKEN_HMAC_KEY", "p" * 64), ("ACCOUNT_PII_MASTER_KEY", MASTER),
+                                        ("ACCOUNT_PII_MASTER_KEY_PREVIOUS", MASTER), (VERSION, "1")])
+def test_a_key_that_is_declared_but_empty_is_not_called_another_value(tmp_path, name, value):
+    original = f"SECRET_KEY=existing\n{name}=\n".encode()
+    (tmp_path / ".env").write_bytes(original)
+    given = {name: value, **({RING: f'{{"1":"{OLD}"}}'} if name == VERSION else {})}
+    result = run(tmp_path, **given)
+    assert result.returncode != 0 and (tmp_path / ".env").read_bytes() == original
+    assert f"{name}: " in result.stderr and "does not hold this key" in result.stderr
+    assert "another value" not in result.stderr and value not in result.stderr.replace(f"{name}: ", "").split()
+
+
 def test_a_stored_key_in_another_form_does_not_stop_the_same_given_one(tmp_path):
     (tmp_path / ".env").write_text("ACCOUNT_PII_MASTER_KEY=older-form\n")
     result = run(tmp_path, ACCOUNT_PII_MASTER_KEY="older-form")

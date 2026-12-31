@@ -24,7 +24,7 @@ STORAGE_METHODS = {
     "get_bucket_cors", "put_bucket_cors", "put_bucket_versioning", "create_bucket",
     "create_multipart_upload", "upload_part", "upload_part_copy",
     "complete_multipart_upload", "abort_multipart_upload", "list_multipart_uploads",
-    "download_file", "download_fileobj", "upload_file", "upload_fileobj", "paginate",
+    "download_file", "download_fileobj", "upload_file", "upload_fileobj", "paginate", "list_parts",
 }
 LOCAL_SDK_METHODS = {"generate_presigned_url", "generate_presigned_post", "get_paginator"}
 SDK_ROOTS = ("stripe.", "boto3.", "botocore.", "firebase_admin.", "google.auth.")
@@ -176,6 +176,8 @@ class Inventory(ast.NodeVisitor):
 
     def classify(self, callee, method):
         # Framework object lookup and PDF indirect-reference dereferencing are local.
+        if callee == "self.list_parts":  # our own method; the SDK call is inside it
+            return None
         if method == "get_object" and (callee in {"self.get_object", "super().get_object", "node.get_object"}
                                        or "document" in callee):
             return None

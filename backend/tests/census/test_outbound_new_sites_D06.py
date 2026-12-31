@@ -184,3 +184,27 @@ def test_the_hosting_stripe_client_carries_a_time_limit(monkeypatch):
     online_lookup.stripe_api(NS(secret=lambda name: "sk_census"))
     assert sdk.RequestsClient.call_args.kwargs["timeout"]
     assert sdk.StripeClient.call_args.kwargs["http_client"] is sdk.RequestsClient.return_value
+
+
+@pytest.mark.parametrize("failure", TIMEOUTS)
+def test_an_upload_whose_parts_cannot_be_listed_is_not_completed(failure):
+    from apps.events.submissions.storage import EventAssetStorage, SubmissionError
+
+    client = Mock()
+    client.list_parts.side_effect = failure
+    asset = NS(staging_key="staging/one", multipart_upload_id="upload")
+    with pytest.raises(SubmissionError) as refused:
+        EventAssetStorage(client, client, "bucket").complete(asset)
+    assert "storage_unavailable" in str(refused.value.args) + str(getattr(refused.value, "code", ""))
+    client.complete_multipart_upload.assert_not_called()
+
+
+@pytest.mark.parametrize("failure", TIMEOUTS)
+def test_parts_that_cannot_be_listed_are_not_counted_as_zero(failure):
+    from apps.operations.cloud_quotas import sampling
+
+    client = Mock()
+    client.list_parts.side_effect = failure
+    cursor = {"uploads": [{"Key": "one", "UploadId": "upload"}]}
+    with pytest.raises(type(failure)):  # sample_chunk catches it and records the usage as unknown
+        sampling._multipart(client, NS(identity=NS(bucket="bucket")), cursor)

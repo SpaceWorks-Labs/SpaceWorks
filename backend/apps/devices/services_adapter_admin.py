@@ -18,7 +18,7 @@ from apps.devices.services_adapter_core import AdapterError
 from apps.devices.services_adapter_hello import binding_payload, bump_config
 from apps.devices.services_adapter_safety import config_view
 from apps.devices.services_locks import lock_tenant
-from apps.devices.stop_marks import last_stop_id
+from apps.devices.stop_marks import stop_note
 from apps.devices.shared_authority import require_bind_in_unit, require_whole_space
 
 
@@ -86,7 +86,7 @@ def unbind(actor, binding):
         bump_config(device)
 
 
-def adapter_summary(device, visible=None):
+def adapter_summary(device, visible=None, actor=None):
     """``visible``: binding ids the reader's machine scope reaches (``None`` = all, decision 336i)."""
     from apps.devices.telemetry_drops import dropped_since
 
@@ -105,12 +105,12 @@ def adapter_summary(device, visible=None):
         "health_at": profile.health_at if profile else None,
         "online": online, "offline_since": None if online else device.offline_since,
         "telemetry_dropped_7d": dropped_since(device.makerspace_id, 7),
-        "bindings": [{**binding_payload(row), "last_stop_id": _last_stop(row), "enabled": row.enabled, "status": binding_status(row),
+        "bindings": [{**binding_payload(row), **_note(row, actor), "enabled": row.enabled, "status": binding_status(row),
                       **config_view(row), "offline_cache": _cache(row)} for row in bindings]}
 
 
-def _last_stop(binding):
-    return last_stop_id(binding.makerspace_id, machine_id=binding.machine_id, binding_id=binding.pk)
+def _note(binding, actor):
+    return stop_note(actor, binding.makerspace_id, machine_id=binding.machine_id, binding_id=binding.pk)
 
 
 def _cache(binding):

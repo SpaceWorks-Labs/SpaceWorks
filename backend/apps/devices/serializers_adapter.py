@@ -5,6 +5,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.devices.adapters.registry import CAPABILITIES
+from apps.devices.stop_commands import is_stop
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterCredential, AdapterEvent, AdapterPose, AdapterWatch
 from apps.devices.serializers_identity import StrictSerializer
 from apps.core.input_bounds import MaxItemsValidator, bounded_json_dict
@@ -72,6 +73,15 @@ class CommandCreateSerializer(StrictSerializer):
     command = serializers.CharField(max_length=32)
     params = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
     after_stop = after_stop_field()
+
+    def to_internal_value(self, data):
+        """A stop is never refused for what it says about an earlier stop (decision 2328): drop it unread."""
+        if isinstance(data, dict) and "after_stop" in data:
+            params = data.get("params")
+            if is_stop(data.get("capability"), data.get("command"), params if isinstance(params, dict) else {}):
+                data = data.copy()
+                del data["after_stop"]
+        return super().to_internal_value(data)
 
 
 @extend_schema_serializer(component_name="AdapterCommand")

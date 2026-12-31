@@ -1,10 +1,13 @@
 """A start pressed before the last stop, arriving after it, is refused (decision 2411). No database."""
 import uuid
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.utils import timezone
 
+from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.devices import services_adapter_commands as commands
 from apps.devices import services_adapter_jobs, services_printer_jobs, stop_jobs, stop_marks
@@ -17,6 +20,7 @@ from apps.machines.models import MachineServiceRequest
 from tests.devices.adapter_command_store import Bridge, _holds
 
 MACHINE = 7
+_MAY_READ = stop_marks._may_read_who  # the real one: the fixture replaces the name
 STOPS = [("control", "pause", {}), ("control", "cancel", {}), ("control", "power", {"on": False}),
          ("job.dispatch", "cancel_job", {"job_id": str(uuid.uuid4())})]
 STARTS = [("resume", {}), ("power", {"on": True})]
@@ -92,16 +96,76 @@ def test_the_name_is_only_for_who_may_read_it(bridge, monkeypatch):
     assert str(refused(lambda: start(bridge, after_stop=None))["stopped_by"]) == "bina"
 
 
-@pytest.mark.parametrize(("audit", "confined", "known", "may"), [
-    (True, None, True, True), (False, None, True, False), (True, "q", True, False), (True, None, False, False)])
-def test_who_stopped_follows_the_audit_log(monkeypatch, audit, confined, known, may):
-    from apps.audit import member_scope
+#: A view_audit role without the space itself reads no ``devices.*`` row of the log, so it gets no name either.
+VIEWER = {rbac.Action.VIEW_AUDIT, rbac.Action.MANAGE_DEVICES, rbac.Action.MANAGE_MACHINES}
+MANAGER = VIEWER | {rbac.Action.MANAGE_MAKERSPACE}
 
-    monkeypatch.setattr(stop_marks.rbac, "can", lambda actor, action, space: audit)
-    monkeypatch.setattr(member_scope, "member_scope_q", lambda actor, space: confined)
+
+@pytest.mark.parametrize(("actions", "unit_members", "knows", "may"), [
+    (MANAGER, None, True, True), (VIEWER, None, True, False), (MANAGER, {3}, True, False),
+    (MANAGER, None, False, False)])
+def test_who_stopped_follows_the_audit_log(monkeypatch, actions, unit_members, knows, may):
+    from apps.audit import member_scope
+    from apps.makerspaces import member_unit_scope
+
+    monkeypatch.setattr(rbac, "effective_actions", lambda actor, space: actions)
+    monkeypatch.setattr(member_unit_scope, "allowed_member_ids", lambda actor, space, action: unit_members)
     monkeypatch.setattr(member_scope, "known_actors",
-                        lambda context, space: SimpleNamespace(knows_staff=lambda user: known))
-    assert stop_marks._may_read_who(User(pk=5), 1, 9) is may
+                        lambda context, space: SimpleNamespace(knows_staff=lambda user: knows))
+    assert _MAY_READ(User(pk=5), 1, 9) is may
+
+
+@pytest.mark.parametrize("unreadable", ["", "none", [], {}, "\x00"])
+@pytest.mark.parametrize(("capability", "command", "params"), STOPS + [("locate.calibrate", "clear", {})])
+def test_a_stop_is_valid_whatever_it_says_about_an_earlier_stop(capability, command, params, unreadable):
+    checked = CommandCreateSerializer(data={"capability": capability, "command": command, "params": params,
+                                            "after_stop": unreadable})
+    assert checked.is_valid(), checked.errors
+    assert "after_stop" not in checked.validated_data
+
+
+@pytest.mark.parametrize("unreadable", ["", "none", [], {}])
+def test_a_start_with_an_unreadable_value_is_still_refused(unreadable):
+    checked = CommandCreateSerializer(data={"capability": "control", "command": "resume", "params": {},
+                                            "after_stop": unreadable})
+    assert not checked.is_valid() and set(checked.errors) == {"after_stop"}
+
+
+def note(bridge, actor=5):
+    return stop_marks.stop_note(User(pk=actor), 1, machine_id=MACHINE)
+
+
+def stopped(bridge, seconds_ago, by):
+    row = bridge.send("control", "pause")
+    row.created_at = timezone.now() - timedelta(seconds=seconds_ago)
+    row.created_by_id = by
+    return row
+
+
+def test_the_screen_is_told_of_a_stop_of_the_last_hour_by_the_servers_clock(bridge):
+    assert note(bridge) == {"last_stop_id": None, "last_stop_at": None, "last_stop_age_seconds": None,
+                            "last_stop_before_yours": False}
+    old = stopped(bridge, 3700, 9)
+    assert (note(bridge)["last_stop_id"], note(bridge)["last_stop_at"]) == (str(old.pk), None)
+    recent = stopped(bridge, 120, 9)
+    told = note(bridge)
+    assert (told["last_stop_id"], told["last_stop_at"]) == (str(recent.pk), recent.created_at)
+    assert 120 <= told["last_stop_age_seconds"] < 150 and told["last_stop_before_yours"] is False
+
+
+@pytest.mark.parametrize("by", [9, None])
+def test_the_readers_own_later_stop_does_not_hide_the_one_before(bridge, by):
+    theirs = stopped(bridge, 300, by)
+    mine = stopped(bridge, 10, 5)
+    told = note(bridge)
+    assert (told["last_stop_id"], told["last_stop_at"], told["last_stop_before_yours"]) == (
+        str(mine.pk), theirs.created_at, True)
+    assert note(bridge, actor=9 if by else 8)["last_stop_at"] == mine.created_at  # to anybody else, mine is the news
+
+
+def test_an_own_stop_alone_is_still_told(bridge):
+    mine = stopped(bridge, 10, 5)
+    assert (note(bridge)["last_stop_at"], note(bridge)["last_stop_before_yours"]) == (mine.created_at, False)
 
 
 def test_another_machine_does_not_count_and_a_new_binding_of_this_one_does(bridge):
@@ -145,6 +209,36 @@ def test_absent_is_not_the_same_as_none_known(serializer):
         assert checked.is_valid(), checked.errors
         assert ("after_stop" in checked.validated_data) is present
     assert not serializer(data={**body, "after_stop": "12:00"}).is_valid()
+
+
+def _recorded(monkeypatch, bridge, module):
+    """Record when the transaction opens and ends, the lock is taken and the last stop is read."""
+    calls, read = [], stop_marks.last_stop
+
+    @contextmanager
+    def atomic():
+        calls.append("begin")
+        try:
+            yield
+        finally:
+            calls.append("end")
+
+    def lock(pk):
+        calls.append("lock")
+        return bridge.space
+
+    monkeypatch.setattr(module, "transaction", SimpleNamespace(atomic=atomic, on_commit=lambda run, robust=False: None))
+    monkeypatch.setattr(module, "lock_tenant" if module is commands else "lock_printer_tenant", lock)
+    monkeypatch.setattr(stop_marks, "last_stop", lambda *args, **kw: (calls.append("read"), read(*args, **kw))[1])
+    return calls
+
+
+def test_a_command_reads_the_last_stop_inside_the_lock_that_writes_it(monkeypatch, bridge):
+    calls = _recorded(monkeypatch, bridge, commands)
+    create = AdapterCommand.objects.create
+    monkeypatch.setattr(AdapterCommand.objects, "create", lambda **kw: (calls.append("create"), create(**kw))[1])
+    start(bridge, after_stop=None)
+    assert calls == ["begin", "lock", "read", "create", "end"]
 
 
 class Passed(Exception):
@@ -198,6 +292,22 @@ def _printer_job(monkeypatch, bridge):
     monkeypatch.setattr(module, "PrinterDeviceBinding", SimpleNamespace(objects=SimpleNamespace(
         all=lambda: None, filter=rows.filter, select_for_update=lambda: rows)))
     return lambda **body: module.create_job(User(pk=5), 1, binding_id=1, service_request_id=1, external_job_id="a", **body)
+
+
+@pytest.mark.parametrize(("route", "module"), [(_adapter_job, services_adapter_jobs),
+                                               (_printer_job, services_printer_jobs)])
+def test_a_job_route_reads_the_last_stop_inside_the_lock_that_writes_the_job(monkeypatch, bridge, route, module):
+    create = route(monkeypatch, bridge)
+    calls = _recorded(monkeypatch, bridge, module)
+
+    def written(**kwargs):
+        calls.append("create")
+        raise Passed
+
+    monkeypatch.setattr(DeviceCommand, "objects", SimpleNamespace(create=written))
+    with pytest.raises(Passed):
+        create(after_stop=None)
+    assert calls == ["begin", "lock", "read", "create", "end"]
 
 
 @pytest.mark.parametrize("route", [_adapter_job, _printer_job])

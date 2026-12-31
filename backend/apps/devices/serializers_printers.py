@@ -37,17 +37,39 @@ class BindingUpdateSerializer(StrictSerializer):
 
 class BindingSerializer(serializers.ModelSerializer):
     last_stop_id = serializers.SerializerMethodField(help_text="The machine's newest stop; send it as `after_stop`.")
+    last_stop_at = serializers.SerializerMethodField(help_text="A stop of the last hour to point out, else null.")
+    last_stop_age_seconds = serializers.SerializerMethodField(help_text="Its age by the server's clock.")
+    last_stop_before_yours = serializers.SerializerMethodField(help_text="Your own stop came after that one.")
 
     class Meta:
         model = PrinterDeviceBinding
         fields = ["id", "makerspace", "device", "machine", "enabled", "auto_apply_terminal", "created_at", "updated_at",
-                  "last_stop_id"]
+                  "last_stop_id", "last_stop_at", "last_stop_age_seconds", "last_stop_before_yours"]
         read_only_fields = fields
 
     @extend_schema_field(serializers.UUIDField(allow_null=True))
     def get_last_stop_id(self, row):
-        from apps.devices.stop_marks import last_stop_id
-        return last_stop_id(row.makerspace_id, machine_id=row.machine_id)
+        return self._note(row)["last_stop_id"]
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_last_stop_at(self, row):
+        return self._note(row)["last_stop_at"]
+
+    @extend_schema_field(serializers.IntegerField(allow_null=True))
+    def get_last_stop_age_seconds(self, row):
+        return self._note(row)["last_stop_age_seconds"]
+
+    @extend_schema_field(serializers.BooleanField())
+    def get_last_stop_before_yours(self, row):
+        return self._note(row)["last_stop_before_yours"]
+
+    def _note(self, row):
+        from apps.devices.stop_marks import stop_note
+        notes = self.context.setdefault("_stop_notes", {})
+        if row.pk not in notes:
+            request = self.context.get("request")
+            notes[row.pk] = stop_note(getattr(request, "user", None), row.makerspace_id, machine_id=row.machine_id)
+        return notes[row.pk]
 
 
 class JobCreateSerializer(StrictSerializer):

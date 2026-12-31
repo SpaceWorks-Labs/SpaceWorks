@@ -42,7 +42,7 @@ class AdapterListView(APIView):
     def get(self, request, makerspace_id):
         authorize_staff(request.user, makerspace_id)
         devices = Device.objects.filter(makerspace_id=makerspace_id, kind=Device.Kind.ADAPTER).order_by("name", "id")
-        return Response({"results": [admin.adapter_summary(device, visible_binding_ids(request.user, device))
+        return Response({"results": [admin.adapter_summary(device, visible_binding_ids(request.user, device), request.user)
                                      for device in devices]})
 
 
@@ -53,7 +53,7 @@ class AdapterDetailView(APIView):
                    responses={200: DOC["adapter"], **ERRORS})
     def get(self, request, pk):
         device = scoped_adapter(request.user, pk)
-        return Response(admin.adapter_summary(device, visible_binding_ids(request.user, device)))
+        return Response(admin.adapter_summary(device, visible_binding_ids(request.user, device), request.user))
 
 
 class AdapterBindingCreateView(APIView):

@@ -5,10 +5,12 @@ it knew none. Under the tenant lock, which also orders every new command, a star
 stored. A client that does not send the field is not checked. A stop itself never asks this: it cannot be delayed
 or refused by it. A stop counts once it is stored, whether or not the machine has carried it out.
 """
+from datetime import timedelta
+
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext
 
-from apps.accounts import rbac
 from apps.devices.models import AdapterCommand
 from apps.devices.services_adapter_core import AdapterError
 
@@ -30,14 +32,39 @@ def last_stop(makerspace_id, *, machine_id, binding_id=None):
     """The newest stored stop of the machine (of the binding when it has no machine), by any adapter, or None."""
     if machine_id is None and binding_id is None:
         return None
+    return _stops(makerspace_id, machine_id, binding_id).order_by("-created_at", "-id").first()
+
+
+def _stops(makerspace_id, machine_id, binding_id):
     target = {"binding__machine_id": machine_id} if machine_id is not None else {"binding_id": binding_id}
-    return AdapterCommand.objects.filter(STOPS, makerspace_id=makerspace_id, **target).order_by(
-        "-created_at", "-id").first()
+    return AdapterCommand.objects.filter(STOPS, makerspace_id=makerspace_id, **target)
 
 
-def last_stop_id(makerspace_id, *, machine_id, binding_id=None):
-    stop = last_stop(makerspace_id, machine_id=machine_id, binding_id=binding_id)
-    return None if stop is None else str(stop.pk)
+#: How long the screens point at a stop. Long enough for somebody who was not told to still be surprised by it; a fault
+#: that lasts is what a tag-out is for, and an older line on every page would no longer be read.
+SHOWN_FOR = timedelta(hours=1)
+
+
+def stop_note(actor, makerspace_id, *, machine_id, binding_id=None):
+    """What a screen is told about the last stop: ``last_stop_id`` for ``after_stop``, and the stop to point at.
+
+    That is the newest stop somebody else (or the system) made in the last hour, so the reader's own later stop does
+    not hide it, and otherwise their own. The age is counted here: no browser clock takes part.
+    """
+    newest = last_stop(makerspace_id, machine_id=machine_id, binding_id=binding_id)
+    note = {"last_stop_id": None if newest is None else str(newest.pk),
+            "last_stop_at": None, "last_stop_age_seconds": None, "last_stop_before_yours": False}
+    now = timezone.now()
+    if newest is None or newest.created_at < now - SHOWN_FOR:
+        return note
+    shown = newest
+    if actor is not None and newest.created_by_id == actor.pk:
+        others = _stops(makerspace_id, machine_id, binding_id).filter(created_at__gte=now - SHOWN_FOR).exclude(
+            created_by_id=actor.pk).order_by("-created_at", "-id").first()
+        shown = others or newest
+    note.update(last_stop_at=shown.created_at, last_stop_before_yours=shown is not newest,
+                last_stop_age_seconds=max(0, int((now - shown.created_at).total_seconds())))
+    return note
 
 
 def refuse_stale_start(actor, makerspace_id, after_stop, *, machine_id, binding_id=None):
@@ -58,9 +85,8 @@ def refuse_stale_start(actor, makerspace_id, after_stop, *, machine_id, binding_
 
 
 def _may_read_who(actor, makerspace_id, user_id):
-    """The audit log's rule: the reader reads it, unconfined to a member unit, and may know this colleague."""
-    from apps.audit.member_scope import known_actors, member_scope_q
+    """Only who reads the audit log's rows about devices (the whole space) and may know this colleague."""
+    from apps.audit.member_scope import known_actors, reads_whole_space
 
-    return (rbac.can(actor, rbac.Action.VIEW_AUDIT, makerspace_id)
-            and member_scope_q(actor, makerspace_id) is None
+    return (reads_whole_space(actor, makerspace_id)
             and known_actors({"actor": actor}, makerspace_id).knows_staff(user_id))

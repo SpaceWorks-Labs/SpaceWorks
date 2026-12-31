@@ -24,7 +24,7 @@ from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result, require_result_command, telemetry
 from apps.devices.stop_commands import SUPERSEDED
 from apps.devices.stop_marks import NOT_SENT, refuse_stale_start
-from apps.devices.tagout_hold import TAGGED_OUT
+from apps.devices.tagout_hold import TAGGED_OUT, held_out
 from apps.machines.models import Machine, MachineServiceRequest
 
 KIND = "adapter_job"
@@ -283,6 +283,7 @@ def files(principal, job_id):
     from apps.evidence.storage import StorageUnavailable
     with signed_read_admission(principal, gate=require_adapters, source_guard=True, writes=True) as device:
         _, job, command = _own_job(principal, job_id, device=device)
+        if held_out(job.machine_id): raise superseded()  # noqa: E701 - no file for a tagged-out machine
         if command.status != DeviceCommand.Status.ACKNOWLEDGED or job.state != PrinterJob.State.AWAITING:
             raise AdapterError("job_not_active", "Files are served only for a live, acknowledged job.", status_code=409)
         live_target(job, device)

@@ -8,6 +8,7 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts.models import User
+from apps.devices import command_fetch
 from apps.devices import services_adapter_commands as commands
 from apps.devices import services_adapter_jobs, services_commands, services_printer_jobs, stop_jobs, stop_marks, tagout_hold
 from apps.devices.errors_printers import PrinterConflict
@@ -113,7 +114,9 @@ class Hold:
         monkeypatch.setattr(services_commands, "cancel_command",
                             lambda space, device, command, **kw: self.cancelled.append((command.pk, kw["code"])))
         monkeypatch.setattr(tagout_hold, "audit", commands.audit)
-        monkeypatch.setattr(tagout_hold, "transaction", SimpleNamespace(on_commit=lambda run, robust=False: None))
+        monkeypatch.setattr(tagout_hold, "transaction",
+                            SimpleNamespace(on_commit=lambda run, robust=False: None, atomic=nullcontext))
+        monkeypatch.setattr(command_fetch, "adapters_enabled", lambda *args: True)
         monkeypatch.setattr(commands, "supersede_starts", lambda row, now: None)
         monkeypatch.setattr("apps.devices.services_adapter_webhook.wake", lambda *args, **kwargs: None)
 
@@ -182,7 +185,7 @@ def test_a_tag_out_cancels_a_waiting_start_and_sends_nothing_else(monkeypatch, b
     row = start(bridge)
     told = Hold(monkeypatch, bridge).run()
     assert (row.status, row.result_code) == ("failed", "machine_tagged_out")
-    assert told == {"stop_queued": False, "may_still_run": False} and queued_stops(bridge) == []
+    assert told == {"stop_queued": False, "may_still_run": False, "unreachable": False} and queued_stops(bridge) == []
 
 
 @pytest.mark.parametrize(("command", "stop"), [(("resume", {}), ("control", "pause", {})),
@@ -194,7 +197,7 @@ def test_what_an_adapter_fetched_gets_a_stop_and_is_reported_as_maybe_running(mo
     if carried_out:
         bridge.ack(leased)
     told = Hold(monkeypatch, bridge).run()
-    assert told == {"stop_queued": True, "may_still_run": True} and queued_stops(bridge) == [stop]
+    assert told == {"stop_queued": True, "may_still_run": True, "unreachable": False} and queued_stops(bridge) == [stop]
     assert row.status == ("succeeded" if carried_out else "failed")
 
 
@@ -204,7 +207,7 @@ def test_after_a_stop_that_was_carried_out_no_further_stop_is_owed(monkeypatch, 
     bridge.later(1)
     bridge.send("control", "power", {"on": False})
     bridge.ack(bridge.lease())
-    assert Hold(monkeypatch, bridge).run() == {"stop_queued": False, "may_still_run": False}
+    assert Hold(monkeypatch, bridge).run() == {"stop_queued": False, "may_still_run": False, "unreachable": False}
 
 
 @pytest.mark.parametrize(("status", "attempts", "cancelled", "fetched"), [
@@ -215,7 +218,7 @@ def test_a_tag_out_calls_back_the_jobs_and_stops_what_was_fetched(monkeypatch, b
     hold = Hold(monkeypatch, bridge, jobs=[waiting])
     told = hold.run()
     assert hold.cancelled == ([(waiting.command_id, "machine_tagged_out")] if cancelled else [])
-    assert told == {"stop_queued": fetched, "may_still_run": fetched}
+    assert told == {"stop_queued": fetched, "may_still_run": fetched, "unreachable": False}
     assert queued_stops(bridge) == ([("job.dispatch", "cancel_job", {"job_id": str(waiting.pk)})] if fetched else [])
 
 
@@ -223,7 +226,7 @@ def test_without_an_adapter_that_can_fetch_the_stop_it_is_only_reported(monkeypa
     start(bridge)
     bridge.lease()
     bridge.device.status = "revoked"
-    assert Hold(monkeypatch, bridge).run() == {"stop_queued": False, "may_still_run": True}
+    assert Hold(monkeypatch, bridge).run() == {"stop_queued": False, "may_still_run": True, "unreachable": True}
 
 
 def test_tagging_out_holds_the_adapters_in_the_same_transaction(monkeypatch):
@@ -343,7 +346,7 @@ def test_a_second_tag_out_after_a_failed_stop_sends_it_again(monkeypatch, bridge
     bridge.lease()
     Hold(monkeypatch, bridge).run()
     bridge.ack(bridge.lease(), "failed")
-    assert Hold(monkeypatch, bridge).run() == {"stop_queued": True, "may_still_run": True}
+    assert Hold(monkeypatch, bridge).run() == {"stop_queued": True, "may_still_run": True, "unreachable": False}
     assert queued_stops(bridge) == [("control", "power", {"on": False})]
 
 
@@ -363,7 +366,7 @@ def test_one_target_without_a_stop_is_not_called_stopped(monkeypatch, bridge):
     bridge.lease()
     printer = job(bridge, "acknowledged", 1)
     printer.device = SimpleNamespace(pk=uuid.uuid4())  # a printer: no binding, so no stop
-    assert Hold(monkeypatch, bridge, jobs=[printer]).run() == {"stop_queued": False, "may_still_run": True}
+    assert Hold(monkeypatch, bridge, jobs=[printer]).run() == {"stop_queued": False, "may_still_run": True, "unreachable": False}
 
 
 @pytest.mark.parametrize("failed", [True, False])

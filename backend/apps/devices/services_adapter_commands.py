@@ -20,6 +20,7 @@ from apps.devices import protocol
 from apps.devices.adapter_access import adapter_device, adapters_enabled, authorize_staff, locked_report_binding, require_adapters, scoped_binding, switch_for
 from apps.devices.adapters.registry import command_schema
 from apps.devices.adapters.schema import CODE, obj, text
+from apps.devices.command_fetch import fetch_rows
 from apps.devices.models import AdapterBinding, AdapterCommand, Device
 from apps.devices.report_replay import intent_sha256, target_audits
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, SubmissionKey
@@ -134,10 +135,8 @@ def _release_expired(device, now):
 
 def _next_queued(device, now, *, stops_only=False):
     """The oldest waiting stop of any target, else the oldest command: a stop never waits behind other machines' work."""
-    waiting = AdapterCommand.objects.select_for_update(skip_locked=True, of=("self",)).select_related("binding").filter(
-        device=device, status=Status.QUEUED, device_key_version=device.key_version, binding__enabled=True,
-        expires_at__gt=now,
-    ).order_by("created_at", "id")
+    waiting = fetch_rows(device, now).select_for_update(skip_locked=True, of=("self",)).select_related(
+        "binding").filter(status=Status.QUEUED).order_by("created_at", "id")
     stop = next((row for row in waiting if is_stop(row.capability, row.command, row.params)), None)
     return stop if stop is not None or stops_only else waiting.first()
 

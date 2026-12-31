@@ -176,7 +176,8 @@ What an agent is expected to do, using only these routes:
 3. Pull the queue. It lists requests accepted for the machine's type (or the machine's legacy bucket)
    and the request in progress on that machine, oldest accepted first. Each job carries only ids,
    status, estimates and timestamps: no requester, title, file or storage location. It lists nothing
-   while the machine is tagged out for safety.
+   while the machine is tagged out for safety. After the release it lists the request that was running again: an
+   agent must wait for a new press at the machine before it starts it.
 4. After staff start a request on its machine, report `started` with its own `external_job_id`. The
    device cannot start a request itself; starting picks the material pool, which is a staff decision.
 5. Report `completed` or `failed` with a stable `operation_id`, `actual_minutes` and explicit

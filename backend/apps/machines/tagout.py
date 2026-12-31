@@ -115,14 +115,30 @@ def tag_out(machine, actor, reason):
                                          reason=reason[:300], started_by=actor)
     record(actor, "machine_downtime.started", makerspace=machine.makerspace, target=machine,
            meta={"downtime_id": row.pk, "kind": KIND, "reason": reason[:300]})
+    # The tag-out is saved; every later step has its own savepoint, so none of them can take it back.
     # Unsafe means unsafe now: live sessions stop here, flagged so staff confirm the charge.
     from .out_of_service import stop_open_sessions
-    stop_open_sessions(machine, actor, cause="machine_tagged_out")
     from .supervised_close import close_for_outage
-    close_for_outage(machine, actor=actor, cause="machine_tagged_out")
-    row.adapter_hold = _hold_adapters(machine, actor)  # never undoes the tag-out, whatever happens in it
-    _notify(machine, "tagged_out", row)
+    closed = [
+        _step(machine, "sessions", lambda: stop_open_sessions(machine, actor, cause="machine_tagged_out"))[0],
+        _step(machine, "supervised", lambda: close_for_outage(machine, actor=actor, cause="machine_tagged_out"))[0],
+    ]
+    row.adapter_hold = _hold_adapters(machine, actor)
+    if not all(closed):
+        row.adapter_hold = {**(row.adapter_hold or {}), "session_not_closed": True}
+    _step(machine, "notify", lambda: _notify(machine, "tagged_out", row))
     return row
+
+
+def _step(machine, step, run):
+    """Run one step after the save in a savepoint: ``(it worked, its result)``. A failure is logged, never raised."""
+    try:
+        with transaction.atomic():
+            return True, run()
+    except Exception as exc:  # noqa: BLE001 - the machine stays tagged out whatever a later step does
+        logger.error("tagout_step_failed",
+                     extra={"machine_id": machine.pk, "step": step, "error_type": type(exc).__name__})
+        return False, None
 
 
 def _hold_adapters(machine, actor):
@@ -131,14 +147,14 @@ def _hold_adapters(machine, actor):
     if not runtime_active("devices"):
         return None
     from apps.devices.tagout_hold import FAILED_STEP, hold_machine
-    try:
-        with transaction.atomic():  # a savepoint: the tag-out above stays
-            return hold_machine(machine, actor)
-    except Exception as exc:  # noqa: BLE001 - the machine is held out in any case; the safety sweep tries again
-        logger.error("tagout_hold_failed", extra={"machine_id": machine.pk, "error_type": type(exc).__name__})
-        record(actor, "devices.adapter_safety_failed", makerspace=machine.makerspace, target=machine,
-               meta={"step": FAILED_STEP, "machine_id": machine.pk})
-        return {"stop_queued": False, "may_still_run": True}
+    worked, told = _step(machine, "adapters", lambda: hold_machine(machine, actor))
+    if worked:
+        return told
+    # The safety sweep reads this row and tries the clean-up again.
+    _step(machine, "adapters_audit", lambda: record(
+        actor, "devices.adapter_safety_failed", makerspace=machine.makerspace, target=machine,
+        meta={"step": FAILED_STEP, "machine_id": machine.pk}))
+    return {"stop_queued": False, "may_still_run": True}
 
 
 @transaction.atomic

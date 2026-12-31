@@ -5,6 +5,7 @@
 tag-out and every enqueue, lease and ack take first, so a start and a tag-out cannot both win. None of this is ever
 asked on the way of a stop, pause or power off, and nothing here claims that a machine is off.
 """
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -12,6 +13,7 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.devices.command_fetch import reachable, still_fetchable
 from apps.devices.models import AdapterAccessCache, AdapterBinding, AdapterCommand, Device, DeviceCommand, PrinterJob
 from apps.devices.printer_access import lock_job_parents
 from apps.devices.services_locks import lock_tenant
@@ -28,6 +30,11 @@ CLOSED_HERE = (SUPERSEDED, TAGGED_OUT, "attempts_exhausted", "capability_switche
 CALLED_BACK_FOR = timedelta(days=7)
 RETRY_FOR = timedelta(hours=24)
 FAILED_STEP = "tagout_hold"
+#: A report older than this says nothing about now.
+REPORT_FRESH = timedelta(minutes=5)
+#: A fetched job of an adapter that has no way to cancel it.
+NO_STOP = "no_stop"
+logger = logging.getLogger(__name__)
 
 Status = AdapterCommand.Status
 JOB = DeviceCommand.Status
@@ -63,12 +70,13 @@ def is_motion_start(command):
 def hold_machine(machine, actor, *, since=None):
     """Cancel every waiting start and job of the machine, and queue a stop for what an adapter already fetched.
 
-    Returns ``stop_queued`` (every target that needs one has a stop on its way) and ``may_still_run``. The second is
-    true until an adapter confirmed a stop; it says nothing about a machine started at its own buttons, so false never
-    means "it is off". ``since`` (the retry of a failed clean-up) keeps a stop made since then from being repeated.
+    Control stops go first and each job has its own savepoint, so one broken job costs no other stop. Returns
+    ``stop_queued`` (every target that needs one has a stop on its way), ``may_still_run`` (something fetched has no
+    confirmed stop) and ``unreachable`` (an adapter that would need a stop cannot be asked). False never means "it is
+    off". ``since`` (the retry of a failed clean-up) keeps a stop made since then from being repeated.
     """
     now = timezone.now()
-    owed = _owed_stops(machine)  # before cancelling, which would make a fetched start look like a failed one
+    owed = _owed_stops(machine, now)  # before cancelling, which would make a fetched start look like a failed one
     waiting = AdapterCommand.objects.select_for_update(of=("self",)).select_related("device").filter(
         makerspace_id=machine.makerspace_id, binding__machine_id=machine.pk, capability="control",
         status__in=(Status.QUEUED, Status.LEASED))
@@ -76,11 +84,30 @@ def hold_machine(machine, actor, *, since=None):
     for start in waiting:
         if is_motion_start(start):
             _fail_delivery(start.device, start, TAGGED_OUT, now)
-    job_stops, unstoppable = _hold_jobs(machine, actor, now)
-    targets = [*owed, *job_stops]
-    sent = [on_its_way or _queue_stop(machine, actor, now, since, *stop) for *stop, on_its_way in targets]
-    return {"stop_queued": bool(sent) and all(sent) and not unstoppable,
-            "may_still_run": bool(targets) or bool(unstoppable)}
+    sent, unreachable, unstoppable, failed = [], [], 0, False
+
+    def send(binding, capability, command, params, on_its_way):
+        if not reachable(binding, capability):
+            unreachable.append(binding.pk)
+        sent.append(on_its_way or _queue_stop(machine, actor, now, since, binding, capability, command, params))
+
+    for target in owed:
+        send(*target)
+    for job in _held_jobs(machine, now):
+        try:
+            with transaction.atomic():
+                target = _hold_job(machine, actor, job, now)
+                if target == NO_STOP:
+                    unstoppable += 1
+                elif target is not None:
+                    send(*target)
+        except Exception as exc:  # noqa: BLE001 - the other jobs still get their stop; the sweep tries this one again
+            failed = True
+            logger.error("tagout_job_failed", extra={"job_id": str(job.pk), "error_type": type(exc).__name__})
+            audit.record(actor, "devices.adapter_safety_failed", makerspace=machine.makerspace, target=job.device,
+                         meta={"step": FAILED_STEP, "machine_id": machine.pk})
+    return {"stop_queued": bool(sent) and all(sent) and not unstoppable and not failed,
+            "may_still_run": bool(sent) or bool(unstoppable) or failed, "unreachable": bool(unreachable)}
 
 
 def _bindings(machine, capability):
@@ -88,11 +115,11 @@ def _bindings(machine, capability):
         makerspace_id=machine.makerspace_id, machine_id=machine.pk, capabilities__contains=[capability])
 
 
-def _owed_stops(machine):
+def _owed_stops(machine, now):
     """``(binding, capability, command, params, on_its_way)`` where the machine of a control binding may run."""
     owed = []
     for binding in _bindings(machine, "control"):
-        stop = _stop_for(binding)
+        stop = _stop_for(binding, now)
         if stop is not None:
             owed.append((binding, "control", *stop))
     return owed
@@ -105,22 +132,33 @@ def _reached(row):
     return bool(row.attempts) and (row.status in (Status.QUEUED, Status.EXPIRED) or row.result_code in CLOSED_HERE)
 
 
-def _stop_for(binding):
-    """``(command, params, on_its_way)``, or None when nothing reached the machine that no confirmed stop followed."""
+def _reported_off(status, start, now):
+    """A fresh report, later than the start, that the adapter's target is off (or idle and not powered)."""
+    if status is None or now - status.received_at > REPORT_FRESH:
+        return False
+    if status.observed_at <= (start.completed_at or start.created_at):
+        return False
+    power = status.payload.get("power")
+    return power == "off" or (status.state == "idle" and power != "on")
+
+
+def _stop_for(binding, now):
+    """``(command, params, on_its_way)``, or None when nothing reached the machine that nothing settled since."""
     rows = AdapterCommand.objects.filter(binding=binding, capability="control").order_by("-created_at", "-id")
+    status = getattr(binding, "status", None)  # what the adapter reported
     waiting, confirmed, owed = [], None, None
     for row in rows.iterator(chunk_size=50):
         if is_motion_start(row):
             if _reached(row):
-                owed = ("pause", {}) if row.command == "resume" else ("power", {"on": False})
+                if not _reported_off(status, row, now):
+                    owed = ("pause", {}) if row.command == "resume" else ("power", {"on": False})
                 break
         elif row.status == Status.SUCCEEDED:
             confirmed = row  # carried out after every start seen so far
             break
         elif row.status in (Status.QUEUED, Status.LEASED):
-            waiting.append((row.command, row.params))
-    status = getattr(binding, "status", None)  # what the adapter reported: maybe started at the machine itself
-    if owed is None and status is not None and (
+            waiting.append(row)
+    if owed is None and status is not None and (  # maybe started at the machine itself
             confirmed is None or confirmed.completed_at is None or status.observed_at > confirmed.completed_at):
         if status.payload.get("power") == "on":
             owed = ("power", {"on": False})
@@ -128,36 +166,39 @@ def _stop_for(binding):
             owed = ("pause", {})
     if owed is None:
         return None
-    return (*owed, any(stop == owed or stop == ("power", {"on": False}) for stop in waiting))
+    return (*owed, any((row.command, row.params) in (owed, ("power", {"on": False}))
+                       and still_fetchable(binding, row, now) for row in waiting))
 
 
-def _hold_jobs(machine, actor, now):
-    """Cancel the waiting jobs. Return the stops owed for fetched ones, and how many of those cannot be stopped."""
-    from apps.devices.services_commands import JOB_COMMAND_KINDS, cancel_command
+def _held_jobs(machine, now):
+    """The machine's live jobs, and the fetched ones a stop or tag-out called back lately."""
+    from apps.devices.services_commands import JOB_COMMAND_KINDS
     live = Q(state=PrinterJob.State.AWAITING, command__status__in=(JOB.QUEUED, JOB.LEASED, JOB.ACKNOWLEDGED))
     called_back = Q(command__status=JOB.CANCELLED, command__last_error_code__in=(SUPERSEDED, TAGGED_OUT),
                     command__attempts__gt=0, created_at__gte=now - CALLED_BACK_FOR)
-    jobs = list(PrinterJob.objects.select_related("command", "device").filter(
+    return list(PrinterJob.objects.select_related("command", "device").filter(
         live | called_back, makerspace_id=machine.makerspace_id, machine_id=machine.pk,
         command__kind__in=JOB_COMMAND_KINDS).order_by("created_at", "id"))
-    stops, unstoppable = [], 0
-    for job in jobs:
-        lock_job_parents(job.device, PrinterJob.objects.filter(pk=job.pk))
-        command = DeviceCommand.objects.select_for_update(of=("self",)).get(pk=job.command_id)
-        reached = command.status != JOB.QUEUED or command.attempts > 0
-        if command.status in (JOB.QUEUED, JOB.LEASED):
-            cancel_command(machine.makerspace, job.device, command, job=job, code=TAGGED_OUT, actor=actor)
-        if not reached or _job_stopped(machine, job, command):
-            continue
-        binding = _bindings(machine, "job.dispatch").filter(device=job.device).first()
-        if binding is None:  # the printer protocol itself has no stop
-            unstoppable += 1
-            continue
-        on_its_way = AdapterCommand.objects.filter(
-            binding=binding, capability="job.dispatch", command="cancel_job", params__job_id=str(job.pk),
-            status__in=(Status.QUEUED, Status.LEASED)).exists()
-        stops.append((binding, "job.dispatch", "cancel_job", {"job_id": str(job.pk)}, on_its_way))
-    return stops, unstoppable
+
+
+def _hold_job(machine, actor, job, now):
+    """Cancel a waiting job. Return the stop owed for a fetched one, ``NO_STOP`` where there is none, else None."""
+    from apps.devices.services_commands import cancel_command
+    lock_job_parents(job.device, PrinterJob.objects.filter(pk=job.pk))
+    command = DeviceCommand.objects.select_for_update(of=("self",)).get(pk=job.command_id)
+    reached = command.status != JOB.QUEUED or command.attempts > 0
+    if command.status in (JOB.QUEUED, JOB.LEASED):
+        cancel_command(machine.makerspace, job.device, command, job=job, code=TAGGED_OUT, actor=actor)
+    if not reached or _job_stopped(machine, job, command):
+        return None
+    binding = _bindings(machine, "job.dispatch").filter(device=job.device).first()
+    if binding is None:  # the printer protocol itself has no stop
+        return NO_STOP
+    waiting = AdapterCommand.objects.filter(
+        binding=binding, capability="job.dispatch", command="cancel_job", params__job_id=str(job.pk),
+        status__in=(Status.QUEUED, Status.LEASED))
+    on_its_way = any(still_fetchable(binding, row, now) for row in waiting)
+    return (binding, "job.dispatch", "cancel_job", {"job_id": str(job.pk)}, on_its_way)
 
 
 def _job_stopped(machine, job, command):
@@ -198,17 +239,16 @@ def offline_access_until(machine_id, now):
 
 def _queue_stop(machine, actor, now, since, binding, capability, command, params):
     if since is not None and AdapterCommand.objects.filter(
-            binding=binding, capability=capability, command=command, created_at__gte=since).exists():
+            binding=binding, capability=capability, command=command, params=params, created_at__gte=since).exists():
         return True
-    if not binding.enabled or binding.device.status != Device.Status.ACTIVE:
+    if not reachable(binding, capability):
         return False  # nothing would ever fetch it
-    from apps.devices.services_adapter_commands import COMMAND_TTL_SECONDS, supersede_starts
+    from apps.devices.services_adapter_commands import COMMAND_TTL_SECONDS
     from apps.devices.services_adapter_webhook import wake
     row = AdapterCommand.objects.create(
         makerspace=machine.makerspace, device=binding.device, binding=binding,
         device_key_version=binding.device.key_version, capability=capability, command=command, params=params,
         created_by=actor, expires_at=now + timedelta(seconds=COMMAND_TTL_SECONDS))
-    supersede_starts(row, now)
     audit.record(actor, "devices.adapter_command_queued", makerspace=machine.makerspace, target=binding.device, meta={
         "device_id": str(binding.device_id), "binding_id": str(binding.pk), "capability": capability,
         "command": command, "command_id": str(row.pk)})

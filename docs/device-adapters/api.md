@@ -168,6 +168,12 @@ Tagging out also does the following, in the same transaction:
   sends a failed stop again. `stop_queued` is true only when everything that needs a stop has one on its way.
   `may_still_run: false` does not mean the machine is off: somebody may have started it at its own buttons. Look at the
   machine.
+- A stop counts as sent only while the adapter can still fetch it. `unreachable: true` says an adapter that would need
+  one is revoked, switched off or without its binding: go to the machine and switch it off by hand.
+- A start the adapter later reported as `off`, or `idle` without power, in a report of the last five minutes, no longer
+  counts.
+- No job file is served for a tagged-out machine (`409 command_superseded`).
+- `session_not_closed: true` says a session on the machine could not be closed; the tag-out stands.
 - The tag-out is saved even when this clean-up fails. The answer then says `may_still_run`, the failure is in the audit
   log, and the adapter safety sweep does the clean-up again.
 - The offline access list (`access.cache`) of the machine is empty. A list an adapter fetched before stays valid until

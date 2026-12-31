@@ -48,6 +48,10 @@ class TagOutStateSerializer(serializers.Serializer):
     stop_queued = serializers.BooleanField(required=False, help_text="Everything that needs a stop has one on its way.")
     may_still_run = serializers.BooleanField(
         required=False, help_text="Something had already reached the machine: check it. False never means it is off.")
+    unreachable = serializers.BooleanField(
+        required=False, help_text="An adapter that would need a stop is revoked or switched off.")
+    session_not_closed = serializers.BooleanField(
+        required=False, help_text="The machine is tagged out, but a session on it could not be closed.")
     offline_access_until = serializers.DateTimeField(
         required=False, allow_null=True,
         help_text="A list already on an adapter may let people in without a connection until then.")

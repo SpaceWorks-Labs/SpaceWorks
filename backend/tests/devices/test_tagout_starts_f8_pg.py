@@ -122,5 +122,6 @@ def test_a_job_file_fetch_beside_a_tag_out_neither_deadlocks_nor_fails():
     for thread in threads:
         thread.join(timeout=30)
     assert errors == [] and not any(thread.is_alive() for thread in threads)
-    assert answers == [200]  # an acknowledged job is the adapter's; its stop is queued, its files stay readable
+    assert answers in ([200], [409])  # before the tag-out the files are given, after it never
+    assert case["sim"].get(f"jobs/{job['job_id']}/file").status_code == 409
     assert AdapterCommand.objects.filter(binding_id=case["binding_id"], command="cancel_job").exists()

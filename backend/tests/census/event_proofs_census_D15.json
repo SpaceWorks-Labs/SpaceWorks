@@ -893,6 +893,12 @@
     "once_or_absence": false
    }
   ],
+  "prize_split_changed": [
+   {
+    "citation": "tests/events/test_prize_split_change_notices.py::test_a_dropped_member_is_told_once_also_on_a_replay",
+    "once_or_absence": true
+   }
+  ],
   "problem_report.filed": [
    {
     "citation": "tests/p3_wire/test_notifications.py::test_followup_events_are_available_in_catalog",

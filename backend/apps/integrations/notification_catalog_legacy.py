@@ -75,7 +75,7 @@ ROWS = (
     *group("events", "events.order", "order_confirmed order_payment_reminder order_abandoned ticket_type_changed pass_occurrence_cancelled", ("requester",)),
     *group("events", "events.pay_window", "pay_window_opened pay_window_expired", ("requester",)),
     *group("events", "events.prize_payout", "prize_payout_recorded", ("requester",)),
-    *group("events", "events.prize_step", "prize_split_proposed prize_claim_verified prize_forfeited prize_recovery_opened prize_recovery_closed prize_claim_reopened prize_fulfilled", ("requester",)),
+    *group("events", "events.prize_step", "prize_split_proposed prize_claim_verified prize_forfeited prize_recovery_opened prize_recovery_closed prize_claim_reopened prize_fulfilled prize_split_changed", ("requester",)),
     *group("events", "events.feedback_survey", "feedback_survey_opened", ("requester",)),
     *group("events", "events.removal", "registration_removed", ("requester",)),
     *group("events", "events.ticket_resend", "ticket_resent", ("requester",)),

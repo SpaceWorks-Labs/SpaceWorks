@@ -36,11 +36,19 @@ KINDS = {
     "prize_claim_reopened": (gettext_noop("You can claim your prize for %(title)s again"),
                              gettext_noop("Your earlier payment for %(title)s did not stand, so you can be paid again. "
                                      "Open your prizes, check your payee details and give them again.")),
+    "prize_split_changed": (gettext_noop("Your share of the prize for %(title)s changed"),
+                            gettext_noop("How the prize for %(title)s is shared changed. Open your prizes to see "
+                                    "your share.")),
 }
+# `prize_split_changed` with the member's own amounts: never anybody else's.
+SPLIT_REMOVED = gettext_noop("How the prize for %(title)s is shared changed, and you no longer have a share in it. "
+                             "Your share was %(old)s.")
+SPLIT_NEW = gettext_noop("Your share of the prize for %(title)s was recorded as %(new)s.")
+SPLIT_AMOUNT = gettext_noop("Your share of the prize for %(title)s was recorded as %(new)s. It was %(old)s.")
 
 
 @deferred_fanout()
-def send_prize_step(event, recipient_id, kind, ref_id):
+def send_prize_step(event, recipient_id, kind, ref_id, old="", new=""):
     from django.db import transaction
     from apps.events.notice_admission import run_admitted
     from apps.accounts.models import User
@@ -53,12 +61,14 @@ def send_prize_step(event, recipient_id, kind, ref_id):
         if user is None:
             return
         subject, text = KINDS[kind]
+        if old or new:
+            text = SPLIT_REMOVED if not new else SPLIT_AMOUNT if old and old != new else SPLIT_NEW
         emit(makerspace=event.makerspace, recipient=user, feature="events", stream="events", event=kind,
              audience="requester", dedup_key=f"ev:{PRIZE_STEP_SOURCE}:{kind}:{ref_id}:{recipient_id}",
              source_kind=PRIZE_STEP_SOURCE, source_id=str(ref_id), revision="1", subject=event,
              context={"event_id": event.pk, "ref_id": ref_id},
              rendered=lambda: {"subject": gettext(subject) % {"title": event.title},
-                               "text": gettext(text) % {"title": event.title}, "html": "",
+                               "text": gettext(text) % {"title": event.title, "old": old, "new": new}, "html": "",
                                "link": local_link(event.makerspace, "member", "events/history")})
     transaction.on_commit(lambda: run_admitted(event, send))
 
@@ -67,11 +77,12 @@ def send_prize_step(event, recipient_id, kind, ref_id):
 send_prize_step.__wrapped__.fanout_autonomous = True
 
 
-def prize_step_notice(event, recipient_id, kind, ref_id):
-    """Plain function so the call sites pass ids; the fan-out job carries only ids."""
+def prize_step_notice(event, recipient_id, kind, ref_id, **amounts):
+    """Plain function so the call sites pass ids; the fan-out job carries only ids (and, for a changed split,
+    the recipient's own amounts, which no row keeps once the share is deleted)."""
     if kind not in KINDS:
         raise ValueError("Unknown prize notice.")
-    send_prize_step(event, recipient_id, kind, ref_id)
+    send_prize_step(event, recipient_id, kind, ref_id, **amounts)
 
 
 def step_eligible(envelope):

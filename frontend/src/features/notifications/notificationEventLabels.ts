@@ -97,6 +97,7 @@ export function notificationEventLabel(key: string): string {
     prize_claim_verified: t`Prize claim verified`, prize_forfeited: t`Prize forfeited`,
     prize_fulfilled: t`Prize handed over`, prize_payout_recorded: t`Prize payout recorded`,
     prize_recovery_opened: t`Prize recovery opened`, prize_split_proposed: t`Prize split proposed`,
+    prize_split_changed: t`Prize share changed`,
     order_abandoned: t`Ticket order abandoned`, order_confirmed: t`Ticket order confirmed`,
     order_payment_reminder: t`Ticket order payment reminder`, pass_occurrence_cancelled: t`Pass occurrence cancelled`,
     ticket_claim_invite: t`Invitation to claim a ticket`, ticket_pay_link: t`Ticket payment link available`,

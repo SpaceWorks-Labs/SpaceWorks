@@ -27,6 +27,34 @@ from .serializers import validated
 from .serializers_prize import ShareRespondInput, SplitInput
 
 
+def _held(award):
+    """{member: amount} of the shares that are not declined; the value is (amount, state)."""
+    from .payout_split import lineage_shares
+    return {row.member_id: (row.amount, row.state) for row in lineage_shares(award)
+            if row.member_id is not None and row.state != "declined"}
+
+
+def _tell_changes(event, before, after, *, actor, ref_id, recorded):
+    """Tell each member whose share was taken away, and (when staff recorded the split) whose share was set.
+
+    A member proposed a new share is asked to confirm it by the proposal notice instead. The one who made the
+    change is not told. ``ref_id`` is the change's audit row, so a replayed command tells nobody twice.
+    """
+    from apps.payments.money import money_text
+    from .options import currency
+    from .prize_notices import prize_step_notice
+    money = currency(event.makerspace).upper()
+
+    def text(held):
+        return f"{money} {money_text(held[0])}" if held else ""
+
+    for member_id in set(before) | (set(after) if recorded else set()):
+        old, new = before.get(member_id), after.get(member_id)
+        if member_id == actor.pk or old == new or (new and not recorded):
+            continue
+        prize_step_notice(event, member_id, "prize_split_changed", ref_id, old=text(old), new=text(new))
+
+
 def require_claims(event):
     from .feature import require_capability
     require_capability(event, "events.prize_payouts")
@@ -167,14 +195,18 @@ def propose(event_id, award_id, *, actor, data):
             if leader_of(snapshot) != actor.pk:
                 raise ProgrammeError("leader_required", gettext("Only the team leader proposes the split."), status=403)
             _validate_rows(award, snapshot, values["shares"])
+            held = _held(award)
             shares, before, after = _replace(event, award, values["shares"], actor=actor, confirmed_for={actor.pk})
-            record(actor, "event.prize.split_proposed", makerspace=event.makerspace, target=award,
+            receipt = record(actor, "event.prize.split_proposed", makerspace=event.makerspace, target=award,
                    meta={"event_id": event.pk, "award_id": award.pk, "shares": len(after),
                          "before": before, "after": after})
             from .prize_notices import prize_step_notice
             for share in shares:  # each other member is asked to confirm their share
                 if share.state == "proposed":
-                    prize_step_notice(event, share.member_id, "prize_split_proposed", share.pk)
+                    # A share kept for its payout record is proposed again under the same id: key it by version too.
+                    ref = share.pk if share.version == 1 else f"{share.pk}.{share.version}"
+                    prize_step_notice(event, share.member_id, "prize_split_proposed", ref)
+            _tell_changes(event, held, _held(award), actor=actor, ref_id=receipt.pk, recorded=False)
             return award_projection(award)
         return command(event, actor, values, path=f"prize-awards/{award_id}/split", run=run)
 
@@ -193,10 +225,12 @@ def record_split(event_id, award_id, *, actor, data):
             snapshot = runtime().snapshot(award.submission_snapshot_id)
             _validate_rows(award, snapshot, values["shares"])
             members = {row["member_id"] for row in values["shares"]}
+            held = _held(award)
             _, before, after = _replace(event, award, values["shares"], actor=actor, confirmed_for=members)
-            record(actor, "event.prize.split_recorded", makerspace=event.makerspace, target=award,
+            receipt = record(actor, "event.prize.split_recorded", makerspace=event.makerspace, target=award,
                    meta={"event_id": event.pk, "award_id": award.pk, "shares": len(after),
                          "before": before, "after": after})
+            _tell_changes(event, held, _held(award), actor=actor, ref_id=receipt.pk, recorded=True)
             return award_projection(award)
         return command(event, actor, values, path=f"prize-awards/{award_id}/split", run=run)
 

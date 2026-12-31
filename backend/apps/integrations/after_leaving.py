@@ -8,7 +8,8 @@ switch of the matter itself still counts.
 """
 from django.utils.translation import gettext
 
-from .recipients_owners import eligible_owner, owner_accounts, owner_membership
+from . import recipients_owners
+from .recipients_owners import owner_accounts, owner_membership
 
 MONEY = "money"  # also past a personal mute of membership notices
 OWN = "own"  # an active member's own mute still counts
@@ -36,7 +37,7 @@ def still_told(space, envelope):
 
 
 def admits(space, envelope):
-    return eligible_owner(space, envelope.recipient_id) or still_told(space, envelope)
+    return recipients_owners.eligible_owner(space, envelope.recipient_id) or still_told(space, envelope)
 
 
 def _listed(envelope):

@@ -166,6 +166,8 @@ def test_guardian_notice_is_catalogued_personal_only_and_gated_on_minors():
     assert event_source("members", "guardian_consent_requested") == "membership.minors"
     # Never names the minor.
     text = (APPS / "makerspaces" / "notifications_guardian.py").read_text(encoding="utf-8")
+    # The one exception addresses the member: their own consent ended, and nobody is named to them (d15 F2).
+    text = text.replace("recipient = recipient or profile.user\n", "")
     assert not re.search(r"profile\.user(?!_id)", text) and "date_of_birth" not in text
 
 

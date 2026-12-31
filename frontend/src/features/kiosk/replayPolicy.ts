@@ -12,8 +12,11 @@ const DOMAIN_403 = new Set(["presence_expired", "membership_required", "waiver_r
   "overdue_block", "eligibility_refused", "minor_refused", "lending_rules", "guest_pass_required", "guest_pass_no_borrow", "guest_pass_on_site_only", "guest_pass_deposit_required"]);
 // A module or feature turned off is kept pending by the server until it is back (decision 537), so it retries too
 // (persona-fx-lending-r3 F5); the queue deadline still ends it and the evidence is kept afterwards.
+// The server's 423 codes for a space that is closed for a while: read-only, paused, or frozen for a move or a backup.
+// It answers 404 for a space that has moved away or is archived, so that one is never retried.
+export const CLOSED_SPACE = new Set(["space_read_only", "space_suspended", "tenant_migration_quiesced"]);
 const RETRY = new Set(["claim_in_progress", "predecessor_pending", "rate_limited", "storage_unavailable", "server_unavailable",
-  "module_disabled", "feature_disabled"]);
+  "module_disabled", "feature_disabled", ...CLOSED_SPACE]);
 
 export function classifyReplayError(error: unknown) {
   // An upload address outside the storage allow-list is a deployment fault, not a lost connection: retrying cannot
@@ -44,6 +47,8 @@ export function runnableCommands(commands: LocalCommand[], now = Date.now()) {
   return [...streams.values()].flatMap((stream) => {
     stream.sort((a, b) => a.envelope.sequence - b.envelope.sequence);
     const first = stream.find((cmd) => cmd.status !== "succeeded");
-    return first && first.status !== "failed" && first.nextRetryAt <= now ? [first] : [];
+    // An older version marked a closed space as failed for good; such a handover is sent again.
+    const failed = first?.status === "failed" && !CLOSED_SPACE.has(first.lastFailure ?? "");
+    return first && !failed && first.nextRetryAt <= now ? [first] : [];
   });
 }

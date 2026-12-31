@@ -67,9 +67,19 @@ export function replayFailureLabel(code: string | null): string {
   }
 }
 
+const closedGuidance = () => t`The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open.`;
+
+/** Next step of a handover that waits because the space is closed (423). */
+export const closedSpaceWaiting = () => t`The space is not accepting changes right now. This handover is kept on this device and sent by itself once the space accepts changes again. If this shift ends first, record it online.`;
+
 // Failures the Station decides on its own, before the server sees the command (decision 2158). Kept apart from the
 // server catalogue above, which mirrors the server's failure codes one to one.
 const CLIENT_GUIDANCE = (): Record<string, string> => ({
+  // Only reached when the shift's offline time ran out before the space opened again.
+  space_read_only: closedGuidance(),
+  space_suspended: closedGuidance(),
+  tenant_migration_quiesced: closedGuidance(),
+  not_found: t`The server no longer takes this handover from this Station. The space may have been archived or moved to another server. Keep this evidence and ask a Space Manager where to record it.`,
   storage_destination_refused: t`This Station refused the evidence storage address, so the photo was not sent. Keep this evidence and ask the platform team to check the storage settings.`,
 });
 

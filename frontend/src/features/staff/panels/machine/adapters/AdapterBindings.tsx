@@ -53,6 +53,7 @@ function BindForm({ makerspaceId, adapter, switches }: { makerspaceId: number; a
         <input type="checkbox" checked={caps.includes(cap.name)} onChange={event => setCaps(event.target.checked ? [...caps, cap.name] : caps.filter(name => name !== cap.name))} />
         {capabilityLabel(cap)}</label>)}</div>
         : <p className="text-sm text-muted">{t`This adapter has not said what it can do yet. Once the bridge connects, its capabilities appear here.`}</p>}
+      {caps.includes("control") ? <p className="text-sm text-muted">{t`A plug bound for control can be switched off by a tag-out, by idle switch-off and at the end of a session. Connect only one machine to it, and none that must not lose power suddenly, such as a laser cooler or a printer that is cooling down.`}</p> : null}
     </fieldset>
     {bind.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(bind.error)}</p> : null}
     <button type="submit" className="desk-button-primary justify-self-start" disabled={!ready || bind.isPending}>{bind.isPending ? <><BoxArt size={16} mono />{t`Binding…`}</> : t`Bind`}</button>

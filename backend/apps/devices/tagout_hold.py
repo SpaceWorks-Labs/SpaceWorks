@@ -139,23 +139,30 @@ def _reached(row):
 # TWO RULES, NEVER ONE (review F24). ``_stop_for`` decides whether a stop is SENT and reads no report that could hold
 # it back: one stop too many does no harm, one too few leaves a machine running. ``_note_cleared`` decides only whether
 # staff are still warned "may still be running". Never call the second from the first.
+def _is_power_off(row):
+    return row.command == "power" and row.params == {"on": False}
+
+
 def _stop_for(binding, now):
     """``(command, params, on_its_way)``, or None when no start reached the adapter since a confirmed stop."""
     rows = AdapterCommand.objects.filter(binding=binding, capability="control").order_by("-created_at", "-id")
     status = getattr(binding, "status", None)  # what the adapter reported
-    waiting, confirmed, owed = [], None, None
+    waiting, confirmed, owed, paused = [], None, None, False
     for row in rows.iterator(chunk_size=50):
         if is_motion_start(row):
-            if _reached(row):
+            if _reached(row) and not (paused and row.command == "resume"):  # a pause ends a resume, no more
                 owed = ("pause", {}) if row.command == "resume" else ("power", {"on": False})
                 break
         elif row.status == Status.SUCCEEDED:
-            confirmed = row  # carried out after every start seen so far
-            break
+            confirmed = confirmed or row  # the latest stop carried out
+            if _is_power_off(row):
+                break
+            paused = True  # only a power off settles an earlier power on
         elif row.status in (Status.QUEUED, Status.LEASED):
             waiting.append(row)
     if owed is None and status is not None and (  # maybe started at the machine itself: a report only ADDS a stop
-            confirmed is None or confirmed.completed_at is None or status.observed_at > confirmed.completed_at):
+            confirmed is None or confirmed.completed_at is None or max(filter(None, (  # an adapter's clock may be slow
+                status.observed_at, status.received_at))) > confirmed.completed_at):
         if status.payload.get("power") == "on":
             owed = ("power", {"on": False})
         elif status.state == "running":
@@ -174,14 +181,16 @@ def _note_cleared(binding, now):
     power = status.payload.get("power")
     if power == "on":
         return False
-    fetched = False
+    fetched, paused = False, False
     rows = AdapterCommand.objects.filter(binding=binding, capability="control").order_by("-created_at", "-id")
     for row in rows.iterator(chunk_size=50):
         if not is_motion_start(row):
             if row.status == Status.SUCCEEDED:
-                break
+                if _is_power_off(row):
+                    break
+                paused = True
             continue
-        if not _reached(row):
+        if not _reached(row) or (paused and row.command == "resume"):
             continue
         fetched = True
         # A confirmed start was done by then; any other fetched one may be done until its time to run out has passed.

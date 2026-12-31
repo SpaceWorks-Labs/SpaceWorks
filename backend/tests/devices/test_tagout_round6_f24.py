@@ -115,3 +115,24 @@ def test_nobody_is_charged_for_the_time_after_the_tag_out(monkeypatch, held_from
         objects=SimpleNamespace(filter=lambda *a, **k: chain)))
     end = tagout_sessions.billable_end(3, started, started + timedelta(minutes=60))
     assert end == started + timedelta(minutes=billed)
+
+
+def test_a_slow_adapter_clock_does_not_hide_a_machine_started_by_hand(monkeypatch, bridge):
+    row = start(bridge, "power", {"on": True})
+    bridge.ack(bridge.lease())
+    bridge.later(1)
+    bridge.send("control", "power", {"on": False})
+    bridge.ack(bridge.lease())
+    stop = bridge.commands[-1]
+    row.completed_at = stop.completed_at = timezone.now() - timedelta(seconds=120)
+    status = report("running", "on", ago=5, observed_ahead=-200)  # arrives now, stamped before the stop
+    check(monkeypatch, bridge, status)
+
+
+def test_a_confirmed_pause_does_not_settle_an_earlier_power_on(monkeypatch, bridge):
+    confirmed(bridge, "power", {"on": True}, ago=600)
+    bridge.later(1)
+    bridge.send("control", "pause")
+    bridge.ack(bridge.lease())
+    told = Hold(monkeypatch, bridge).run()
+    assert told["may_still_run"] and told["stop_queued"] and len(offs(bridge)) == 1

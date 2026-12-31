@@ -65,5 +65,9 @@ means every check passed. The kit imports only `apps.devices.protocol` and `apps
 - Answer `cancel_job` for a job you do not have, or that has ended, with `succeeded`: nothing of it runs.
 - Expect a stop after a safety tag-out whatever you reported: the server always queues one for a start you fetched until
   you confirmed a stop. A report only clears the warning staff see, never the stop. One stop too many does no harm.
+- **Sudden loss of power.** A plug that serves power control can be switched off by a safety tag-out, by idle
+  switch-off and at the end of a session. Connect only one machine to it, and none that must not lose power suddenly (a
+  laser cooler, a printer that is cooling down). An adapter for such a machine cools or shuts it down first, or answers
+  `failed`.
 - The server's memory is limited: a job you fetched and that was called back counts for 7 days, and a tag-out whose
   clean-up failed is tried again for 24 hours. Do not keep a fetched start or job for later; act now or drop it.

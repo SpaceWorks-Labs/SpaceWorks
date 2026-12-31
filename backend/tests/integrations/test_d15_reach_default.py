@@ -30,42 +30,52 @@ TOLD_AFTER_LEAVING = [
     ("members.guardian_consent", "guardian_consent_ended", "members", "membership",
      ("membership",), ("membership.minors",)),
 ]
-MEMBERSHIP_MATTERS = [
-    ("card_designs.card_notice", "programme_card_decided", "members", "membership",
-     ("membership",), ("membership.id_programmes",)),
+STAYS_OFF = [
     ("card_designs.card_notice", "event_card_issued", "members", "membership",
      ("membership", "events"), ("events.id_cards",)),
     ("members.capability", "member_capability_changed", "members", "membership", ("membership",), ()),
 ]
+CARD = ("card_designs.card_notice", "programme_card_decided", "members", "membership",
+        ("membership",), ("membership.id_programmes",))
+# (row, context): the two staff queues of the list, then what stays off in the same families.
 STAFF = [
-    ("payments.l5", "refund_needs_check", "payments", "payments", (), ()),
-    ("event.reimbursement.queue", "reimbursement.deadline_failed", "events", "events",
-     ("events", "event_reimbursements"), ()),
+    (("payments.l5", "refund_needs_check", "payments", "payments", (), ()), {"duplicate": True}),
+    (("event.reimbursement.queue", "reimbursement.queue", "events", "events",
+      ("events", "event_reimbursements"), ()), {"kind": "deadline_failed"}),
+]
+OTHER_STAFF = [
+    (STAFF[0][0], {}),
+    (STAFF[1][0], {"kind": "queue"}),
+    (("payments.ledger", "refund_issued", "payments", "payments", (), ()), {}),
 ]
 PEOPLE = {"member": SimpleNamespace(status="active", receives_notifications=True),
           "former": SimpleNamespace(status="revoked", receives_notifications=True),
           "never": None, "no account": None}
 
 
-def _empty_database(monkeypatch):
+def _empty_database(monkeypatch, stored):
+    """``stored`` maps a model label to the saved row a query for that model finds."""
     def fetch(self):
         if self._result_cache is None:
-            self._result_cache = []
+            row = stored.get(self.model._meta.label)
+            fields = self._fields or ()
+            self._result_cache = [] if row is None else [
+                getattr(row, fields[0]) if len(fields) == 1 else row]
 
     def missing(self, *args, **kwargs):
         raise self.model.DoesNotExist
 
     monkeypatch.setattr(QuerySet, "_fetch_all", fetch)
-    monkeypatch.setattr(QuerySet, "exists", lambda self: False)
+    monkeypatch.setattr(QuerySet, "exists", lambda self: self.model._meta.label in stored)
     monkeypatch.setattr(QuerySet, "count", lambda self: 0)
     monkeypatch.setattr(QuerySet, "get", missing)
 
 
-def _world(monkeypatch, row, who, *, audience="requester", drop=()):
+def _world(monkeypatch, row, who, *, audience="requester", drop=(), stored=None):
     from apps.integrations import recipients_owners
 
     source_kind, event, feature, stream, modules, capabilities = row
-    _empty_database(monkeypatch)
+    _empty_database(monkeypatch, stored or {})
     enabled = [key for key in {*default_enabled_modules(), "email", "notifications", *modules} if key not in drop]
     space = Makerspace(pk=1, name="Rivera", slug="rivera", enabled_modules=enabled,
                        enabled_features=[*default_enabled_features(), *capabilities])
@@ -90,44 +100,111 @@ def _channels(envelope):
     return [target.channel for target in notification_resolution.resolve(envelope)]
 
 
+LISTED = [*TOLD_AFTER_LEAVING, CARD]
+MATRIX = "integrations.NotificationPreference"
+
+
+def _stored_off(row):
+    return {MATRIX: SimpleNamespace(feature=row[2], enabled=False)}
+
+
 @pytest.mark.parametrize("who", list(PEOPLE))
 @pytest.mark.parametrize("row", TOLD_AFTER_LEAVING, ids=lambda row: row[1])
-def test_own_money_and_claims_reach_who_left_or_never_joined_by_email(monkeypatch, row, who):
-    expected = ["email"] if who in ("former", "never") else []
+def test_own_money_and_claims_are_emailed_when_the_space_chose_nothing(monkeypatch, row, who):
+    expected = [] if who == "no account" else ["email"]
 
     assert _channels(_world(monkeypatch, row, who)) == expected
 
 
-@pytest.mark.parametrize("row", TOLD_AFTER_LEAVING, ids=lambda row: row[1])
+@pytest.mark.parametrize("who", list(PEOPLE))
+def test_an_id_card_decision_is_emailed_except_after_leaving(monkeypatch, who):
+    expected = ["email"] if who in ("member", "never") else []
+
+    assert _channels(_world(monkeypatch, CARD, who)) == expected
+
+
+@pytest.mark.parametrize("who", ["member", "former", "never"])
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_a_stored_off_is_respected(monkeypatch, row, who):
+    assert _channels(_world(monkeypatch, row, who, stored=_stored_off(row))) == []
+
+
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_a_stored_email_channel_setting_takes_over(monkeypatch, row):
+    off = SimpleNamespace(enabled=False, personal_enabled=False, email_fallback=True)
+
+    assert _channels(_world(monkeypatch, row, "member", stored={"integrations.ChannelConfiguration": off})) == []
+
+
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_a_personal_choice_without_email_is_respected(monkeypatch, row):
+    chosen = SimpleNamespace(channels=["in_app"], email_fallback=False, event_overrides={})
+    stored = {"notifications.NotificationPreference": chosen}
+
+    assert _channels(_world(monkeypatch, row, "member", stored=stored)) == []
+
+
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_with_the_member_inbox_on_it_goes_both_ways(monkeypatch, row):
+    with_inbox = (*row[:5], (*row[5], "notifications.member_inbox"))
+
+    assert sorted(_channels(_world(monkeypatch, with_inbox, "member"))) == ["email", "in_app"]
+
+
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
 def test_the_email_module_and_the_module_of_the_matter_still_count(monkeypatch, row):
     with monkeypatch.context() as patch:
-        assert _channels(_world(patch, row, "former", drop=("email",))) == []
+        assert _channels(_world(patch, row, "member", drop=("email",))) == []
     if row[4]:
-        assert _channels(_world(monkeypatch, row, "former", drop=(row[4][-1],))) == []
+        assert _channels(_world(monkeypatch, row, "member", drop=(row[4][-1],))) == []
 
 
-@pytest.mark.parametrize("row", TOLD_AFTER_LEAVING, ids=lambda row: row[1])
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
 def test_an_unproven_address_gets_nothing(monkeypatch, row):
-    envelope = _world(monkeypatch, row, "former")
+    envelope = _world(monkeypatch, row, "member")
     envelope.recipient.email_verified_at = None
 
     assert _channels(envelope) == []
 
 
 @pytest.mark.parametrize("who", list(PEOPLE))
-@pytest.mark.parametrize("row", MEMBERSHIP_MATTERS, ids=lambda row: row[1])
-def test_membership_matters_are_silent_in_a_default_space(monkeypatch, row, who):
+@pytest.mark.parametrize("row", STAYS_OFF, ids=lambda row: row[1])
+def test_the_other_membership_matters_stay_off(monkeypatch, row, who):
     assert _channels(_world(monkeypatch, row, who)) == []
 
 
-@pytest.mark.parametrize("row", STAFF, ids=lambda row: row[0])
-def test_staff_notices_of_these_families_are_silent_in_a_default_space(monkeypatch, row):
+def _staff(monkeypatch, row, context, **options):
     from apps.integrations import staff_notifications
 
-    envelope = _world(monkeypatch, row, "member", audience="staff")
+    envelope = _world(monkeypatch, row, "member", audience="staff", **options)
+    envelope.context = context
     monkeypatch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda *_: [8])
+    return envelope
 
-    assert _channels(envelope) == []
+
+@pytest.mark.parametrize(("row", "context"), STAFF, ids=["duplicate refund", "travel step"])
+def test_the_two_staff_queues_are_emailed_unless_the_space_said_no(monkeypatch, row, context):
+    with monkeypatch.context() as patch:
+        assert _channels(_staff(patch, row, context)) == ["email"]
+    assert _channels(_staff(monkeypatch, row, context, stored=_stored_off(row))) == []
+
+
+@pytest.mark.parametrize(("row", "context"), OTHER_STAFF, ids=["refund check", "queue count", "refund copy"])
+def test_other_staff_notices_stay_off(monkeypatch, row, context):
+    assert _channels(_staff(monkeypatch, row, context)) == []
+
+
+@pytest.mark.parametrize(("stored", "expected"), [
+    ({}, ["payments", "members", "events"]),
+    ({MATRIX: SimpleNamespace(feature="payments", enabled=True)}, ["members", "events"]),
+    ({"integrations.ChannelConfiguration": SimpleNamespace()}, []),
+])
+def test_the_settings_screen_is_told_which_families_are_sent_by_default(monkeypatch, stored, expected):
+    from apps.integrations.default_email import FEATURES, unchosen
+
+    _empty_database(monkeypatch, stored)
+
+    assert unchosen(SimpleNamespace(pk=1), FEATURES) == expected
 
 
 @pytest.mark.parametrize("row", TOLD_AFTER_LEAVING, ids=lambda row: row[1])

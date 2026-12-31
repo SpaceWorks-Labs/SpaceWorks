@@ -40,21 +40,8 @@ def admits(space, envelope):
     return recipients_owners.eligible_owner(space, envelope.recipient_id) or still_told(space, envelope)
 
 
-def _listed(envelope):
-    return (envelope.source_kind, envelope.event) in KEEPS and envelope.audience != "staff"
-
-
-def outside(envelope):
-    """A listed message to somebody with no active membership here, who left or never joined. Neither has this
-    space's inbox as a matter of course, so the space's e-mail cell and channel switch are not asked (2426)."""
-    if not _listed(envelope):
-        return False
-    membership = owner_membership(envelope.makerspace, envelope.recipient_id)
-    return membership is None or membership.status != "active"
-
-
 def _left(envelope):
-    if not _listed(envelope):
+    if (envelope.source_kind, envelope.event) not in KEEPS or envelope.audience == "staff":
         return False
     membership = owner_membership(envelope.makerspace, envelope.recipient_id)
     return membership is not None and membership.status != "active"

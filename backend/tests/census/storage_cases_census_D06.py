@@ -3,8 +3,6 @@
 # Each tuple is a real function that reaches the discovered SDK call, not a mock
 # of that function. Preconditions (HEAD length, file path) are prepared by the test.
 STORAGE_CASES = {
-    ("apps/evidence/storage.py", "object_exists"): "evidence",
-    ("apps/evidence/storage.py", "object_size"): "evidence",
     ("apps/bookings/storage.py", "copy_object"): "evidence",
     ("apps/bookings/storage.py", "object_size"): "evidence",
     ("apps/bookings/storage.py", "sniff_is_valid_image"): "evidence",
@@ -26,7 +24,6 @@ STORAGE_CASES = {
     ("apps/inventory/public_image_storage.py", "object_exists"): "evidence",
     ("apps/inventory/public_image_storage.py", "object_size"): "evidence",
     ("apps/inventory/public_image_storage.py", "put_bytes"): "evidence",
-    ("apps/inventory/public_image_sniff.py", "sniff_is_valid_image"): "evidence",
     ("apps/card_designs/storage.py", "get_bytes"): "evidence",
     ("apps/card_designs/storage.py", "put_bytes"): "evidence",
     ("apps/data_export/storage.py", "open_archive"): "export",

@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.census.cases_census_D06 import PROOFS, RUNNERS, runner_for
+from tests.census.cases_census_D06 import NEW_SITE_PROOFS, PROOFS, RUNNERS, runner_for
 from tests.census.exemptions_census_D06 import EXEMPTIONS, FAULT_EXEMPTIONS
 from tests.census.faults_census_D06 import FAULTS
 from tests.census.observed_sites_census_D06 import OBSERVED_SITES
@@ -63,6 +63,7 @@ FLOW_PROOFS = {
     "certificate_storage_completion": "test_completion_certificate_storage_D06.py::test_certificate_render_failure_keeps_owner_and_immutable_pdf",
     "bucket_migration_completion": "test_completion_bucket_migration_D06.py::test_failed_migration_retains_binding_and_operator_pause",
 }
+FLOW_PROOFS.update(NEW_SITE_PROOFS)
 
 
 def test_outbound_inventory_has_no_unreviewed_drift():
@@ -80,7 +81,8 @@ def test_every_exemption_is_specific_live_and_explained():
     for key, reason in EXEMPTIONS.items():
         assert len(reason.strip()) > 30 and "\n" not in reason
         # 1290 sweep: keep the refusal lookup exempt only at its exact identity; backend/apps/tenant_migration/locked_request.py:63
-        if key == "apps/tenant_migration/locked_request.py:_check_target_authority:view.get_object#1":
+        if key in {"apps/tenant_migration/locked_request.py:_check_target_authority:view.get_object#1",
+                   "apps/payments/admin.py:_release_closed_pages:model_admin.get_object#1"}:
             assert sites[key].kind == "internal_read"
         else:
             assert sites[key].kind == "local_sdk"

@@ -22,7 +22,8 @@ OWNERS = {
     "apps/integrations/push_fcm.py": ("fcm_access_token", "send_fcm"),
     "apps/integrations/push_firebase_browser.py": ("send_challenge", "send_inbox_hint"),
     "apps/audit/anchors_http.py": ("HttpCollectorAnchorSink._get", "HttpCollectorAnchorSink._post"),
-    "apps/managed_hosting/online.py": ("_razorpay_link", "_razorpay_live", "_razorpay_close"),
+    "apps/managed_hosting/online.py": ("_razorpay_link", "_razorpay_close"),
+    "apps/managed_hosting/online_lookup.py": ("_razorpay_page",),
 }
 
 
@@ -90,11 +91,12 @@ def _prepare(site, fault, monkeypatch, settings):
                                "signer_fingerprint": "signer", "batch_seq": 1}}
         call = (lambda: sink.fetch(identity)) if site.owner.endswith("_get") else (lambda: sink.publish(envelope))
     else:
-        expected = module.ProviderUnavailable
-        invoice = NS(pk=1, currency="INR", amount_minor=100, number="INV-1")
+        from apps.managed_hosting import online
+        expected = online.ProviderUnavailable
+        invoice = NS(pk=1, currency="INR", amount_minor=100, number="INV-1", checkout_marker="census")
         row = NS(razorpay_key_id="public", secret=lambda _: "secret")
-        if site.owner == "_razorpay_live":  # decision 1119: reads the open link; an unreachable provider refuses, never reuses
-            call = lambda: module._razorpay_live(row, "plink_census", invoice)
+        if site.owner == "_razorpay_page":  # decision 1119: reads the open link; an unreachable provider refuses, never reuses
+            call = lambda: online._live(row, "razorpay", "plink_census", invoice)
         elif site.owner == "_razorpay_close":  # best-effort cancel of a superseded link: logged, never raised
             expected = None
             call = lambda: module._razorpay_close(row, "plink_census")
@@ -127,6 +129,6 @@ def test_requests_completion_refuses_selected_call(site, fault, monkeypatch, set
             assert error.invalid_token is False
         if site.owner == "check_whatsapp":
             assert (error.status_code, str(error.detail["code"])) == (503, "provider_test_failed")
-        if site.path.endswith("online.py"):
+        if site.path.endswith(("online.py", "online_lookup.py")):
             assert (error.status_code, str(error.detail["code"])) == (409, "online_billing_unavailable")
     assert_no_secret(caplog.records)

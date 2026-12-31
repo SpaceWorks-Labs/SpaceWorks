@@ -64,6 +64,7 @@ def test_a_version_check_that_times_out_is_not_read_as_gone(failure):
     client.head_object.side_effect = failure
     with pytest.raises(type(failure)):
         still_stored(client, "bucket", "key")
+    assert client.head_object.call_count == 1
 
 
 def _claim(monkeypatch, store):
@@ -105,6 +106,7 @@ def test_a_removal_that_times_out_keeps_the_reservation_for_the_sweep(monkeypatc
     claim()
     copies.cleanup()  # never raises over the caller's own failure
     released.assert_not_called()
+    assert store.delete_object.call_count == 1
 
 
 def test_an_operator_alert_nobody_accepted_gives_the_day_back(monkeypatch):
@@ -114,6 +116,7 @@ def test_an_operator_alert_nobody_accepted_gives_the_day_back(monkeypatch):
     monkeypatch.setattr(operator_alerts, "_release", release)
     operator_alerts._send([NS(send=Mock(side_effect=TimeoutError("smtp")))], claimed)
     release.assert_called_once_with(claimed)
+    assert release.call_count == 1
 
 
 def test_a_payment_page_lookup_that_times_out_blocks_a_second_page(monkeypatch):
@@ -181,6 +184,7 @@ def test_a_refund_lookup_that_times_out_writes_no_answer(monkeypatch):
     with pytest.raises(TimeoutError):  # unpaid_pages catches it and asks again next hour
         extra_payments.follow_refund(NS(), NS(pk=1), "pi_1")
     finish.assert_not_called()
+    assert finish.call_count == 0
 
 
 def test_a_delayed_debit_that_cannot_be_read_blocks_a_second_page(monkeypatch):
@@ -194,6 +198,25 @@ def test_a_delayed_debit_that_cannot_be_read_blocks_a_second_page(monkeypatch):
     monkeypatch.setattr(online_lookup, "stripe_api", lambda row: api)
     with pytest.raises(SpaceControlConflict):
         online_lookup._read_old_page(NS(), NS(pk=1), "stripe", "cs_1")
+    assert api.payment_intents.retrieve.call_count == 1
+
+
+def test_an_email_change_mail_nobody_accepted_is_a_typed_refusal(monkeypatch, caplog):
+    from apps.accounts import email_change, email_change_mail
+    from apps.integrations import dispatch, email
+
+    provider = Mock(side_effect=TimeoutError("smtp"))
+    monkeypatch.setattr(dispatch, "dispatch_email", provider)
+    monkeypatch.setattr(email, "email_enabled", lambda: True)
+    monkeypatch.setattr(email_change_mail, "_render", lambda *a: ("subject", "text", "html"))
+    for name, value in (("_require_own_account", None), ("_holder", None), ("_blocks", True)):
+        monkeypatch.setattr(email_change, name, lambda *a, _value=value: _value)
+    monkeypatch.setattr(email_change.audit_events, "record_auth_event", Mock())
+    monkeypatch.setattr(email_change, "reserve_platform_otp_quota", lambda: True)
+    with pytest.raises(email_change.EmailChangeUnavailable):
+        email_change.request_change(NS(pk=1, email="old@example.test"), "new@example.test")
+    assert provider.call_count == 1
+    assert [r.getMessage() for r in caplog.records if r.name == email_change_mail.__name__] == ["email_change_mail_failed"]
 
 
 def test_the_hosting_stripe_client_carries_a_time_limit(monkeypatch):

@@ -147,6 +147,10 @@ class Inventory(ast.NodeVisitor):
                     and key == ("_check_target_authority", "view.get_object") and ordinal == 1
                     and not node.args and not node.keywords):
                 kind = "internal_read"
+            # 2423 renewal: ModelAdmin.get_object is a database read; apps/payments/admin.py:_release_closed_pages
+            if (self.path == "apps/payments/admin.py"
+                    and key == ("_release_closed_pages", "model_admin.get_object") and ordinal == 1):
+                kind = "internal_read"
             self.sites.append(Site(self.path, owner, callee, node.lineno, kind, ordinal))
         self.generic_visit(node)
 

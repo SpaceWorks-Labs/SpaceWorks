@@ -81,7 +81,10 @@ def test_evidence_fault_maps_to_exact_503(site, fault, monkeypatch, settings, re
         raise EvidenceContractFailure(f"Expected StorageUnavailable, got {type(error).__name__}")
     response = workflow_exception_handler(error, {})
     assert (response.status_code, response.data) == (503, {
-        "detail": "Evidence storage is unavailable.", "code": "evidence_storage_unavailable"})
+        # A head that answers without a usable size has its own message; the status and code are the same.
+        "detail": ("Evidence object size is invalid." if fault == "malformed" and method == "head_object"
+                   else "Evidence storage is unavailable."),
+        "code": "evidence_storage_unavailable"})
     selected.assert_called_once()
     assert sdk.put_object.call_count == 0
     assert sdk.copy_object.call_count == 0

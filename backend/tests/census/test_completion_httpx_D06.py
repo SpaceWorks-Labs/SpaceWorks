@@ -18,7 +18,7 @@ pytestmark = [pytest.mark.area_auth, pytest.mark.area_notifications, pytest.mark
 OWNERS = {
     "apps/accounts/password_breach.py": ("breach_count",),
     "apps/accounts/turnstile.py": ("verify",),
-    "apps/admin_api/import_sources_sheets.py": ("fetch_sheet",),
+    "apps/admin_api/import_sources_sheets.py": ("_pinned_stream",),
     "apps/analytics/grafana_client.py": ("fetch",),
     # 1290 sweep: the catalogue CSS request still uses HTTPX; backend/apps/card_designs/font_fetch.py:67
     "apps/card_designs/font_fetch.py": ("_css",),
@@ -63,7 +63,7 @@ def _prepare(site, fault, monkeypatch, settings, tmp_path):
         # Only a real outage is "unavailable"; an answer that cannot be read refuses the token.
         value = "invalid" if fault.fault == "malformed" else "unavailable"
         call = lambda: module.verify(request, "login", "space.invalid", "203.0.113.1")
-    elif site.owner == "fetch_sheet":
+    elif site.owner == "_pinned_stream":
         # A deterministic public DNS answer still passes the real address checks.
         monkeypatch.setattr(module, "_getaddrinfo", lambda _: [(2, 1, 6, "", ("8.8.8.8", 443))])
         expected = module.SheetImportError
@@ -139,7 +139,7 @@ def test_httpx_completion_keeps_failure_boundary(site, fault, monkeypatch, setti
     if expected is not None:
         exact_error(error, expected)
         assert result is None
-        if site.owner == "fetch_sheet":
+        if site.owner == "_pinned_stream":
             assert (error.status_code, error.code) == (502, "sheet_unreachable")
         if site.owner == "send_apns":
             assert error.invalid_token is False

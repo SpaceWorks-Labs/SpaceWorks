@@ -10,7 +10,7 @@ RUNNERS = {
     ("apps/integrations/sms/twilio.py", "TwilioSmsProvider.send", "urlopen"): "otp_sms",
     ("apps/integrations/notification_telegram_transport.py", "call", "urlopen"): "telegram",
     ("apps/integrations/notification_slack_http.py", "api", "request"): "chat_api",
-    ("apps/integrations/notification_wa_twilio_http.py", "call", "open"): "wa_twilio",
+    ("apps/integrations/notification_wa_twilio_http.py", "_call", "open"): "wa_twilio",
     ("apps/integrations/notification_wa_meta_http.py", "graph", "request"): "wa_meta",
     ("apps/integrations/messaging/transport.py", "send_request", "open"): "messaging",
     ("apps/payments/providers/razorpay.py", "RazorpayProvider._request", "urlopen"): "razorpay",
@@ -86,6 +86,35 @@ PROOFS = {
     "certificate_storage_completion": "test_completion_certificate_storage_D06.py::test_certificate_render_failure_keeps_owner_and_immutable_pdf",
     "bucket_migration_completion": "test_completion_bucket_migration_D06.py::test_empty_bucket_failure_never_rebinds_or_releases_pause",
 }
+
+# Calls added up to 1 January 2027: one failure test each, database-free; it is also the caller-state proof.
+NEW_SITE_PROOFS = {
+    "new_email_change_mail": ("test_outbound_new_sites_D06.py::"
+        "test_an_email_change_mail_nobody_accepted_is_a_typed_refusal"),
+    "new_photo_sweep": ("test_outbound_new_sites_D06.py::"
+        "test_a_staged_photo_sweep_that_cannot_list_deletes_nothing"),
+    "new_claimed_copy": ("test_outbound_new_sites_D06.py::"
+        "test_a_copy_that_times_out_is_still_remembered_and_removed"),
+    "new_claimed_removal": ("test_outbound_new_sites_D06.py::"
+        "test_a_removal_that_times_out_keeps_the_reservation_for_the_sweep"),
+    "new_purge_version_check": ("test_outbound_new_sites_D06.py::"
+        "test_a_version_check_that_times_out_is_not_read_as_gone"),
+    "new_operator_alert": ("test_outbound_new_sites_D06.py::"
+        "test_an_operator_alert_nobody_accepted_gives_the_day_back"),
+    "new_hosting_refund_send": ("test_outbound_new_sites_D06.py::"
+        "test_an_unanswered_refund_stays_sent_and_is_not_read_as_refused"),
+    "new_hosting_refund_read": ("test_outbound_new_sites_D06.py::"
+        "test_a_refund_lookup_that_times_out_writes_no_answer"),
+    "new_hosting_refund_razorpay": ("test_outbound_new_sites_D06.py::"
+        "test_an_empty_refund_list_means_unknown_unless_the_provider_refused"),
+    "new_hosting_delayed_debit": ("test_outbound_new_sites_D06.py::"
+        "test_a_delayed_debit_that_cannot_be_read_blocks_a_second_page"),
+    "new_upload_parts": ("test_outbound_new_sites_D06.py::"
+        "test_an_upload_whose_parts_cannot_be_listed_is_not_completed"),
+    "new_usage_parts": ("test_outbound_new_sites_D06.py::"
+        "test_parts_that_cannot_be_listed_are_recorded_as_unknown_usage"),
+}
+PROOFS.update(NEW_SITE_PROOFS)
 
 
 # Status is scoped: sibling event/notification pins and older malformed-metadata

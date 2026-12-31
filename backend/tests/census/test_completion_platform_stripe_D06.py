@@ -17,7 +17,8 @@ from tests.census.test_completion_account_flow_D06 import account_world  # noqa:
 pytestmark = [pytest.mark.django_db, pytest.mark.area_payments, pytest.mark.area_platform]
 OWNERS = {
     "apps/payments/connect.py": ("exchange_oauth_code", "deauthorize_account", "fetch_account"),
-    "apps/managed_hosting/online.py": ("_stripe_session", "_stripe_live", "_stripe_close"),
+    "apps/managed_hosting/online.py": ("_stripe_session", "_stripe_close"),
+    "apps/managed_hosting/online_lookup.py": ("_stripe_page",),
 }
 
 
@@ -79,12 +80,12 @@ def test_platform_stripe_refuses_failed_exchange(site, fault, monkeypatch, accou
         assert {model._meta.label: list(model.objects.order_by("pk").values()) for model in models} == before
         assert [(r.getMessage(), r.__dict__.get("provider")) for r in caplog.records
                 if r.name == online.__name__] == [("hosting_checkout_failed", "stripe")]
-    elif site.owner in {"_stripe_live", "_stripe_close"}:
+    elif site.owner in {"_stripe_page", "_stripe_close"}:
         # Decision 1119: the reuse probe refuses on an unreachable provider; the superseded-session close is best-effort and only logs.
         from apps.managed_hosting import online
         from apps.managed_hosting.models import HostingInvoice, HostingInvoiceReceipt
         selected = Mock()
-        monkeypatch.setattr(stripe.checkout.Session, "retrieve" if site.owner == "_stripe_live" else "expire", selected)
+        monkeypatch.setattr(stripe.checkout.Session, "retrieve" if site.owner == "_stripe_page" else "expire", selected)
         _sdk_fault(selected, fault, status_only=site.owner == "_stripe_close")
         row = NS(secret=lambda _: "sk_census")
         invoice = NS(pk=1, currency="INR", amount_minor=100, number="INV-1")
@@ -92,19 +93,19 @@ def test_platform_stripe_refuses_failed_exchange(site, fault, monkeypatch, accou
         before = {model._meta.label: list(model.objects.order_by("pk").values()) for model in models}
         result, error = None, None
         try:
-            result = (online._stripe_live(row, "cs_census", invoice) if site.owner == "_stripe_live"
+            result = (online._live(row, "stripe", "cs_census", invoice) if site.owner == "_stripe_page"
                       else online._stripe_close(row, "cs_census"))
         except Exception as exc:
             error = exc
         selected.assert_called_once()
-        if site.owner == "_stripe_live":
+        if site.owner == "_stripe_page":
             assert result is None
             exact_error(error, online.ProviderUnavailable)
             assert (error.status_code, error.detail["code"]) == (409, "online_billing_unavailable")
         else:
             assert result is False and error is None
         assert {model._meta.label: list(model.objects.order_by("pk").values()) for model in models} == before
-        logged = "hosting_checkout_failed" if site.owner == "_stripe_live" else "hosting_checkout_close_failed"
+        logged = "hosting_checkout_failed" if site.owner == "_stripe_page" else "hosting_checkout_close_failed"
         assert [(r.getMessage(), r.__dict__.get("provider")) for r in caplog.records
                 if r.name == online.__name__] == [(logged, "stripe")]
     else:

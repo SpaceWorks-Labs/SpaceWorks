@@ -1,9 +1,10 @@
 """Only concrete non-network and protocol-body exceptions are admitted."""
 EXEMPTIONS = {
+    'apps/accounts/profile_photo_sweep.py:sweep_staged_profile_uploads:apps.evidence.storage._client().get_paginator#1': 'Constructs a local paginator; its paginate network call remains an independent obligation.',
     'apps/accounts/saved_details/storage.py:initialize:client().generate_presigned_post#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/card_designs/storage.py:signed_url:apps.evidence.storage._public_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/data_export/storage.py:signed_archive_url:_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
-    'apps/events/certificate_artwork_storage.py:upload_url:_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
+    'apps/events/certificate_artwork_storage.py:upload_url:signer.generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/events/certificate_storage.py:presigned_download:_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/events/staged_forms/storage.py:StageStorage.initialize:self.browser_client.generate_presigned_post#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/events/submissions/storage.py:EventAssetStorage.initialize:self.browser_client.generate_presigned_post#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
@@ -18,6 +19,7 @@ EXEMPTIONS = {
     'apps/maintenance/storage.py:presigned_get_url:_public_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/operations/report_delivery_storage.py:signed_download_url:apps.evidence.storage._public_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     "apps/payments/event_payouts/attachment_storage.py:FinanceStorage.initialize:bool_or(self.browser,client()).generate_presigned_post#1": 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
+    'apps/payments/admin.py:_release_closed_pages:model_admin.get_object#1': "A database read through Django's ModelAdmin.get_object; this function's provider call is closed_sessions.release.",
     'apps/procurement/storage.py:presigned_get_url:_public_client().generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/storage_capabilities/delivery_probes.py:probe_delivery:signing_client.generate_presigned_post#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',
     'apps/storage_capabilities/delivery_probes.py:probe_delivery:signing_client.generate_presigned_url#1': 'Computes a local signature with configured credentials; remote use is a separate HTTP/SDK site.',

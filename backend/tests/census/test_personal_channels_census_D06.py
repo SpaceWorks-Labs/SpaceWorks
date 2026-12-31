@@ -92,7 +92,8 @@ def test_whatsapp_twilio_failure(site, fault, monkeypatch, caplog):
     data, result = twilio.call(credentials, "https://api.twilio.com/messages", {"Body": "Test"})
     code = {"timeout": "timeout", "connection": "unavailable", "http_503": "unavailable",
             "malformed": "provider_error"}[fault]
-    _assert_result(result, code, fault != "malformed", fault != "http_503")
+    # A 5xx without a Twilio error code may still have been accepted, so it is held as unknown too.
+    _assert_result(result, code, fault != "malformed", True)
     assert data is None
     send.assert_called_once()
     assert send.call_args.kwargs["timeout"] == 10

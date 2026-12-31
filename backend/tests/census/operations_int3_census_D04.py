@@ -1,6 +1,5 @@
 """INTEGRATE-3: fingerprints of the feature-lane time operations that a registered proof or a derived inert premise covers."""
 OPERATIONS = {
-    'apps/accounts/profile_photo_storage.py::finalize': '3c8bbb650920dc350c5a0f0012114708b5b654500fbde15d0876c725bd71faca',
     'apps/accounts/social_hosted_idp.py::_assert_fresh': '0cf521fd256d76822d4372ce88db49b241e845d810ad44634f9f62687d656ba9',
     'apps/accounts/social_hosted_idp.py::spend_token': 'dc934592f525a9737f6e80aa5ca5353b799ef1fc7b12d7ab7e01fe768d758f60',
     'apps/accounts/views_hosted_idp.py::_verified': '4183823d7830f6b89f568500e4bc1a82b8de14189899d295cd2e9fb3e2234991',
@@ -20,7 +19,6 @@ OPERATIONS = {
     # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof evaluates local calendar dates and age at tests/census/round11_r18_01_census_D04.py:53
     'apps/groupings/smart.py::evaluate': '24d1fec30ad9d45a11be69c429aaa83a29075f386e3569e5f74f60f75d569e8f',
     # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof age facts use the space-local date at tests/census/round11_r18_01_census_D04.py:77
-    'apps/groupings/smart.py::facts_for': 'fafbd923e9146a54f4a2ed0925f069aed97cd50ff87d1ab1d0077aba6b920b2f',
     # 1290 sweep: translates the cross-space error; time rule unchanged, proof queryset applies the same local date and age rules at tests/census/round11_r18_01_census_D04.py:53
     'apps/groupings/smart.py::smart_group_queryset': '96051835b3e9447058fbb616ecc7657f3f5a2be9f5e4e94f3c8292ac89608b57',
     'apps/groupings/smart_facts.py::date_window': '22920b6ffd769e91d32d3d2010f68c8e8a74b2d42f31bff96c2d638e3607d95f',
@@ -68,7 +66,6 @@ OPERATIONS = {
     'apps/makerspaces/membership_join_order.py::approve_automatically': '0d5a8299591c3ef605bff263583f5e6236e5d97a95c2131108b44c9cf7768e12',
     'apps/makerspaces/membership_join_order.py::complete_form': '6a97a73a8fe696385f418286e165b2fc5d3e15e6771a9957e264d76eb13990a7',
     'apps/makerspaces/membership_join_order.py::mark_form_complete': '72e2c8f4c239ac4c3707b3286b8474419d8d4329896703a3f11390fffa7584c7',
-    'apps/makerspaces/membership_renewal_conditions.py::apply_renewal_photo': 'baf94e493bce22b1f10844582970b51e6c445e506233fdad814fd0a3fb32f82c',
     'apps/makerspaces/membership_renewal_conditions.py::approve_renewal': '089c7eec276cecd85c76384d9889707c8da50bb03eb761564a355329e78a532b',
     'apps/makerspaces/membership_renewal_conditions.py::confirm_renewal': '2da9f5f6a9ed965ec4dcdaaae658e98b3c7516000eaf7b0d47190b2b334c05a5',
     'apps/makerspaces/membership_renewal_conditions.py::renewal_group_eligible': '39e5d75cac8c66f7038fe337600a61affe4c2e9edab87710d43f389f1ca2a9b1',

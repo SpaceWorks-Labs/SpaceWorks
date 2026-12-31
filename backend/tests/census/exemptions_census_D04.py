@@ -42,9 +42,6 @@ EXEMPTIONS = {
     "apps/events/judging/peoples_choice_votes.py::ballot": (
         "9491088299d560d0ab67ceed341f8505ee97845a4b6bbbe63cbe32a42a5a2ac8",
         "Only call:require_live then ballot_projection; the voting window is decided in peoples_choice.state, proven by round11_el_02_census_D04."),
-    "apps/events/submissions/entry_fees.py::on_reinstated": (
-        "87ee8c7ae99a61b9d961362485f21b2b006ec708844048d588a4f583f053a97f",
-        "Only temporal-comparison is the callee NAME void_reversed_due_case compared to None; no clock, window or date is read (refund balance and case status only)."),
     'apps/integrations/delivery_lease.py::lease_save': ('8fcebdaa415ed6e0e58b0d15c3672ba97b5534fff737427fde695f350a48ad21',
         'Only call:now stamps updated_at on a conditional (pk, lease_token) UPDATE; no comparison, window or boundary decision.'),
     'apps/operations/models_report_schedules.py::validate_schedule_filters': ('f99aa7ee8ae11c7c45dbddc66ac924153ad2a84f6cebf54ba713c9460ac1e09c',
@@ -116,9 +113,6 @@ EXEMPTIONS = {
     "apps/makerspaces/membership_renewals.py::renewal_prepaid": (
         "d7767badf0f9235a67c9be60c725e0319d8d97320be988f9ba21554b3425d725",
         "Only a name match on renewal_covered_at; the body tests that the stored coverage stamp is set or that the renewal payment status is paid/waived; no clock is read and no instant is compared."),
-    "apps/makerspaces/minors.py::_revoke_for_new_guardian": (
-        "601351c7ee1c60c0db2519f65c2c8b7b637f9b8e7b94e49d3a0a94df999e72f6",
-        "Only call:now stamps revoked_at on the live consents; which consents are revoked is decided by guardian identity (user id or name), not by any comparison, window or boundary on time."),
     "apps/payments/event_pass_attribution.py::allocate": (
         "dcdaa46cea2dec2cd864ccc388167753704d5ef28c9598cfdb298528e99b01b3",
         "Only temporal-comparison is money arithmetic (a refund amount against the pinned dues, signs of minor units); no clock, date or window is read (persona-fx-events-r2 F2; arithmetic proven DB-free in tests/events/test_persona_fx_events_r2_money.py)."),

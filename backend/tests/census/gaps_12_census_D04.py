@@ -1,7 +1,6 @@
 """Frozen missing behavioral proofs; these entries are NOT product defects."""
 GAPS = {
     'config/cloud_database/locks.py::session_locks': ('dc4f3bb8982e5080f634d5093b87cf11058d8a992392e425828719d0f98cf113', 'CENSUS-D04-PROOF-2641', 'No executable DST/month/year boundary adapter; signals: temporal-comparison.'),
-    'config/control_dashboard.py::dashboard_callback': ('a6d589e87af1928c961d21cf304f655821464307f97bfa35789009791f56d9b2', 'CENSUS-D04-PROOF-2642', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'beat::apps.accounts.saved_details.tasks.process_saved_details': ('334bb4cb3c524e9790aaa0d1e06cd4f987bb740760dd160ac730c5b8932755be', 'CENSUS-D04-PROOF-2643', 'No executable DST/month/year boundary adapter; signals: beat.'),
     'beat::apps.accounts.tasks.drain_password_reset_envelopes_task': ('b4344e989fa2c0446c03379bd6ca3672c029ca3de0c31aa96b3df3f848a2e568', 'CENSUS-D04-PROOF-2644', 'No executable DST/month/year boundary adapter; signals: beat.'),
     'beat::apps.accounts.tasks.expire_pii_access_windows_task': ('9baf56c4e4e433019fe2a6b2424d8bf884845732e51b8c8324edad6cd0e23c49', 'CENSUS-D04-PROOF-2645', 'No executable DST/month/year boundary adapter; signals: beat.'),
@@ -117,10 +116,8 @@ GAPS = {
     'apps/events/services_broadcasts.py::change_admitted': ('c3426beb936b7deb073babfba027216af98832f4f9b7c5e4adb172b918d9978a', 'CENSUS-D04-PROOF-2755', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta, temporal-comparison.'),
     'apps/events/services_preflight.py::preflight': ('a66e68a2e733843bca69062af9d2a557fe11d2532bd02f36ad7e48f8d6a3249f', 'CENSUS-D04-PROOF-2756', 'No executable DST/month/year boundary adapter; signals: call:now, query:expires_at__gt.'),
     'apps/events/services_staff_grants.py::_redeem_admission': ('ce4b0d1ed88f203ac278f1485dbc0d28aaffcc9d7c84c601a20935f3fd5878fa', 'CENSUS-D04-PROOF-2757', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison.'),
-    'apps/hardware_requests/notification_outcome_contact.py::_row': ('371aa92a802ea6dc45166820b85b82b72ce3f312da1bcc673c6c361d9de3fa2e', 'CENSUS-D04-PROOF-2758', 'No executable DST/month/year boundary adapter; signals: temporal-comparison.'),
     'apps/hardware_requests/notification_outcomes.py::_date': ('bf7d959d1d1b72ab746303dac3cca9746f349a90a0a24be6e2b56ac66dc5c159', 'CENSUS-D04-PROOF-2759', 'No executable DST/month/year boundary adapter; signals: call:ZoneInfo.'),
     'apps/hardware_requests/notification_outcomes.py::due_changed': ('225e543000c4efa05806d23b8a9a966f5256ba02d40d6a88c9bca5271121907c', 'CENSUS-D04-PROOF-2760', 'No executable DST/month/year boundary adapter; signals: name.'),
-    'apps/hardware_requests/notification_outcomes.py::eligible': ('41b55ba809c3552ca68f53442d15ea94d44fe954d05e075cef8cf1f86a7c43c5', 'CENSUS-D04-PROOF-2761', 'No executable DST/month/year boundary adapter; signals: temporal-comparison.'),
     'apps/integrations/notification_delivery_claim.py::claim': ('91fbc5806b87025c197f62742a5cb8630ce7750ec9a7648e2db69943c9046d63', 'CENSUS-D04-PROOF-2762', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta, temporal-comparison.'),
     'apps/integrations/notification_email_source.py::_finish_locked': ('7a8925f2710b996ae53ddbc5b18243f430b96c35fb9cb0f97c604e6591b34dfb', 'CENSUS-D04-PROOF-2763', 'No executable DST/month/year boundary adapter; signals: call:now.'),
     'apps/integrations/notification_personal_quiet.py::defer': ('2734c08d778541af9026cb1c9e85726aebfc745eeffabbfc0613a562c497df9a', 'CENSUS-D04-PROOF-2764', 'No executable DST/month/year boundary adapter; signals: call:now.'),

@@ -31,7 +31,6 @@ OPERATIONS = {
     # 1290 sweep: scopes the card lookup and resolves the public name; time rule unchanged, proof stamps checked_at and delegates card standing at apps/card_designs/verification.py:62
     "apps/card_designs/verification.py::check": "8f03490e9ab35d9b7cea2c61797d27e13d55366d5286616a8826441d9827f6a8",
     "apps/card_designs/views_holder.py::MyCardSettingsView.patch": "cdfaf37ccbbcf3abbe8528465d2a72c091abbe5aa4ffcfbf47e266e63ffc34ba",
-    "apps/card_designs/views_jobs.py::member_card_targets": "9d501f770ba6ec0b3abfcd45ad34762328ae1ff12c6b482bda095bd9266e9bfd",
     # Wallet helpers still only record the clock. The sweep owns the expiry and pending-void effects.
     "apps/card_designs/wallet/service.py::enqueue_update": "fc3d6273c2d8076eb55a680e3edeaa49cee73ca60721f1b5af5955be7585c7ff",
     "apps/card_designs/wallet/service.py::issue_from_job": "9bec27439e962e34bdb6835df7aad79c06c86c05860fd145d515b9ea70850e9e",
@@ -40,10 +39,8 @@ OPERATIONS = {
     # Only the name matches. The body scopes rows by actor/tenant without a clock or window.
     "apps/hardware_requests/renewal_workflow.py::scope_member_renewal": "ad1f0796f8706b91bf72813db183a6a4c577d60a85f6198230021c101b97e04a",
     "apps/id_programmes/cards.py::decide": "790e09fa9d16c264585a5cb55c24a70d6ab175754dd23076ff0a7568797bfbf9",
-    "apps/id_programmes/invites.py::_send_invite": "81a8963299a979c29d3edefe16544514222eb2e92f8dea9ae00e8681e785f7a7",
     "apps/machines/serializers_actions.py::validate_expected_back_at": "582e73b4d28e65bc9c8a8b44579e0dc99b54919189b30edaf4596a4b2a2693e2",
     "apps/maintenance/incidents/serializers.py::MemberIncidentReportSerializer.validate": "a30cd5f7abaae16a9180a5ac10193b97aeb9c6da2f7f041a85c4f40680289bb5",
-    "apps/makerspaces/guest_pass_issue.py::issue_sponsored_pass": "92e4d3e50c95e2a5db79a0ab66e98c61bc9dae1292cb5d26b789240ee40f0bb9",
     "apps/notifications/broadcasts.py::segment_members": "019e71e5ce8800175c5126fd5082dd4eb75229aeace4797bd17ef084ca0e1ad3",
     "apps/notifications/broadcasts.py::send_broadcast": "f6715a198426f5f0b81ed695035f6bc9ba675cb4d6da76970706280a2401dee2",
     "apps/operations/deployment_projection.py::_managed_scheduler_stale": "7dfacd204b1a058824905833b02243c566e465abfaae66bac5b8555620e60108",

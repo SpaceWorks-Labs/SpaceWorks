@@ -42,5 +42,4 @@ OPERATIONS = {
     'apps/events/submissions/stage_projection.py::deadline_warning': '5e410c554fd684c50c96655cb01bea1a5a875930474cb441425cfa54473aa325',
     'apps/devices/telemetry_drops.py::record_drop': '97eb91dbdbebea40ff2154434abfd822fe63042cd589c7e7a7e57bc268b2e850',
     'apps/devices/telemetry_drops.py::dropped_since': '861058cbbee6987a6c457448a962016dd53c8685ff9d12f1e61e210c9b8a8a8a',
-    'apps/events/notices_pay_window.py::_copy': '89039129b87b899085eaed679b6d24e52c60c30d2fed818d17814c8921bee6c8',
 }

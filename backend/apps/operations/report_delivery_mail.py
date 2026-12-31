@@ -130,12 +130,19 @@ def finished(log):
 
 
 def give_up(delivery):
-    """The file is about to go, so a mail that still waits can no longer carry a link."""
+    """The file is about to go, so a mail that still waits can no longer carry a link. When every mail already
+    has its answer, the row says that instead: a read-only space reaches this step, not the settling one."""
+    from apps.integrations.models_email import EmailLog
     space_id = delivery.schedule.makerspace_id
     list(lock_makerspace_rows((space_id,), role="write", no_key=True, archived_cleanup=(space_id,)))
     delivery = ReportDelivery.objects.select_for_update(of=("self",)).select_related("schedule__makerspace").filter(
         pk=delivery.pk).first()
     if delivery is not None and delivery.status == Status.WAITING:
+        answers = list(EmailLog.objects.filter(
+            source_kind=SOURCE, source_id=delivery.pk, makerspace_id=space_id).values_list("status", flat=True))
+        if answers and not {EmailLog.Status.PENDING, EmailLog.Status.SENDING}.intersection(answers):
+            settle(delivery, [error for error in delivery.error.split("; ") if error])
+            return
         delivery.status = Status.FAILED
         delivery.error = "; ".join(filter(None, [delivery.error, "email:not_sent"]))[:2000]
         delivery.save(update_fields=["status", "error"])

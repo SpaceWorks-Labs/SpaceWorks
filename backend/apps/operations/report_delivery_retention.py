@@ -49,7 +49,9 @@ def delete_schedule(actor, schedule):
     now = timezone.now()
     makerspace = schedule.makerspace
     receipt_ids = []
-    for key in schedule.deliveries.exclude(object_key="").values_list("object_key", flat=True):
+    # Delivery rows first, then the file keys: retention takes them in this order, so the two cannot deadlock.
+    held = list(schedule.deliveries.select_for_update(of=("self",)).order_by("pk"))
+    for key in (row.object_key for row in held if row.object_key):
         receipt, _ = queue_report_file(makerspace, key, now)
         receipt_ids.append(receipt.pk)
     audit.record(actor, "report_schedule.deleted", makerspace=makerspace, target=schedule,

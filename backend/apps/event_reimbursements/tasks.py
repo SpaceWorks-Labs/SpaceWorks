@@ -24,6 +24,7 @@ from .award_models import GrantAward
 from .claim_models import ReimbursementClaim, ReimbursementWorkItem
 from .transactions import Context, prepared_boundary
 from .claim_workflow import advance_deadlines_locked
+from .failure_notices import gave_up
 from .request_workflow import expire_locked
 from .work_items import schedule_award_locked, schedule_claim_locked
 
@@ -191,6 +192,7 @@ def defer_failed_work(work_id):
                     from apps.audit.services import record
                     record(None, "event.reimbursement.deadline_failed", makerspace=event.makerspace, target=work,
                            meta={"event_id": event.pk, "attempts": work.attempts, "kind": work.kind})
+                    gave_up(work.claim or work.award, key=f"gave-up:work:{work.pk}")
                 else:
                     work.due_at = timezone.now() + timedelta(minutes=min(60, 5 * 2 ** min(work.attempts, 4)))
                 work.save(update_fields=["attempts", "due_at", "state"])
@@ -220,5 +222,7 @@ def defer_failed_grant(request_id):
                       else "event.reimbursement.deadline_deferred")
             record(None, action, makerspace=event.makerspace, target=seed,
                    meta={"event_id": event.pk, "request_id": seed.pk, "attempts": attempts})
+            if action == "event.reimbursement.deadline_failed":
+                gave_up(seed, key=f"gave-up:request:{seed.pk}")
     except Exception:
         logger.warning("reimbursement_reconciliation_deferred_by_gate", extra={"request_id": request_id})

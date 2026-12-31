@@ -71,6 +71,10 @@ def work_count(programme_id, kind):
 def render(envelope):
     from apps.integrations.notification_catalog_money import render as private_template
     rendered = private_template(envelope, f"/admin/events/{envelope.context['event_id']}/reimbursements")
+    if envelope.context.get("kind") == "deadline_failed":
+        rendered["text"] += " " + gettext("A deadline could not be applied after several tries and will not be tried "
+                                          "again. Check the queue and settle it by hand.")
+        return rendered
     rendered["text"] += " " + gettext("{count} items are awaiting review.").format(
         count=work_count(envelope.source_id, envelope.context.get("kind")))
     return rendered

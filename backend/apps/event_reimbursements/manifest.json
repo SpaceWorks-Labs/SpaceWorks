@@ -2685,6 +2685,7 @@
       "reimbursement.claim_reminder",
       "reimbursement.returned_for_info",
       "reimbursement.decision",
+      "reimbursement.deadline_failed",
       "reimbursement.queue",
       "reimbursement.staff_claim_filed"
     ],

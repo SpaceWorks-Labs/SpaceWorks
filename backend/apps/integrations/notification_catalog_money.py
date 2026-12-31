@@ -7,7 +7,7 @@ from django.utils.translation import gettext_noop
 
 REIMBURSEMENT_KINDS = (
     "requested", "awarded", "forfeited", "award_accepted", "award_reminder",
-    "claim_open", "claim_reminder", "staff_claim_filed", "returned_for_info", "decision",
+    "claim_open", "claim_reminder", "staff_claim_filed", "returned_for_info", "decision", "deadline_failed",
 )
 REVIEW_KINDS = ("queue", "claim_submitted", "claim_appealed")
 PAYOUT_KINDS = (
@@ -29,6 +29,7 @@ LABELS = {
     "reimbursement.staff_claim_filed": gettext_noop("Staff filed a claim"),
     "reimbursement.returned_for_info": gettext_noop("More claim information needed"),
     "reimbursement.decision": gettext_noop("Claim decision"),
+    "reimbursement.deadline_failed": gettext_noop("A travel support step could not be completed"),
     "reimbursement.queue": gettext_noop("Reimbursement review queue"),
     "reimbursement.claim_submitted": gettext_noop("Claim submitted for review"),
     "reimbursement.claim_appealed": gettext_noop("Claim appeal awaiting review"),

@@ -14,6 +14,7 @@ from apps.admin_api.serializers_notification_rules import (
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 from apps.integrations import notification_catalog, notification_rules
+from apps.integrations.default_email import FEATURES as DEFAULT_EMAIL_FEATURES, unchosen
 from apps.integrations.dispatch_channels import channel_module_blocks
 from apps.integrations.models import (
     EmailNotificationMute,
@@ -117,6 +118,9 @@ class NotificationRulesView(APIView):
             "channels": channels,
             "features": features,
             "preferences": preferences,
+            # Families with messages e-mailed although their box is unticked: no choice stored yet (2430).
+            "sent_by_default": (unchosen(makerspace, DEFAULT_EMAIL_FEATURES)
+                                if NotificationChannel.EMAIL in available else []),
         }
 
     def _validation_error(self, change):

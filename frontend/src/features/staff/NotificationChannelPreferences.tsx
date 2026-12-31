@@ -8,6 +8,7 @@ import { DELIVERY_SETTINGS_KEY } from "./MakerspaceWebhookSettings";
 import { useChannels } from "../notifications/channelsApi";
 import { channelLabel } from "../notifications/channelCatalog";
 import { MATRIX_TOGGLE_CELL, STICKY_FIRST_COLUMN } from "./matrixColumns";
+import { NotificationDefaultEmails } from "./NotificationDefaultEmails";
 import type {
   NotificationPreferenceCell,
   NotificationRulesResponse,
@@ -101,6 +102,9 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
             </label>;
           } })),
       ]} caption={t`Notification channels enabled per feature. Checked means enabled.`} emptyTitle={t`No notification channels yet.`} />
+      <NotificationDefaultEmails features={rules.features} unchosen={rules.sent_by_default ?? []}
+        busy={updatePreference.isPending}
+        onStop={feature => updatePreference.mutate({ feature, channel: "email", enabled: false })} />
       {warnings.length ? (
         <LiveStatus as="div"
           className="mt-3 rounded-md border border-warn bg-warn-soft p-3 text-sm text-warn-ink"

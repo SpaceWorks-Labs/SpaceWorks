@@ -36,6 +36,7 @@ export type NotificationRulesResponse = {
   channels: NotificationChannel[];
   features: NotificationFeature[];
   preferences: NotificationPreferenceCell[];
+  sent_by_default?: string[];
 };
 
 export type MuteChange = RuleMute & {

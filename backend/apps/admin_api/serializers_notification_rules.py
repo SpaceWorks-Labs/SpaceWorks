@@ -42,6 +42,7 @@ class NotificationRulesResponseSerializer(serializers.Serializer):
     channels = NotificationChannelSerializer(many=True)
     features = NotificationFeatureSerializer(many=True)
     preferences = NotificationPreferenceCellSerializer(many=True)
+    sent_by_default = serializers.ListField(child=serializers.CharField())
 
 
 class NotificationRuleChangeSerializer(serializers.Serializer):

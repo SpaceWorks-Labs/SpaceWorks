@@ -7,11 +7,10 @@ import { usePrintReceipts } from "../../components/card-print";
 import { ActionControl, DangerZone, ScanWorkbench } from "../../components/ui";
 import { isSurfaceOff, StructuredApiError } from "../../lib/api";
 import { DeskPrintSheet } from "./eventBadges/DeskPrintSheet";
-import type { BadgeReceipt, DeskBadge, DeskBundle, DeskResponse } from "./eventBadges/deskBadgeApi";
+import type { BadgeReceipt, DeskResponse } from "./eventBadges/deskBadgeApi";
 import { waiverStateLabel } from "./checkInLabels";
 import type {
   OfflineRoster,
-  ScannedGuest,
   QueuedCheckIn,
   SyncResponse,
 } from "./eventCheckInOfflineApi";
@@ -38,6 +37,7 @@ import { hasLeftovers, withoutNames } from "./eventCheckInOfflineRecords";
 import { namesStillHere } from "./offlineAttendeeCleanup";
 import { findScanned } from "./offlineScanMatch";
 import { useNamesDeadline } from "./useNamesDeadline";
+import { useOfflineScan } from "./useOfflineScan";
 import { CheckInAgain, NotCheckedIn, RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
@@ -69,12 +69,9 @@ export function OfflineCheckInOperator({
 }) {
   const scope = resourceScope.startsWith("staff:") ? offlineAccountScope(resourceScope) : resourceScope;
   const [state, setState] = useState<OfflineCheckInState | null>(null);
-  const [resolved, setResolved] = useState<ScannedGuest | null>(null);
-  const [printing, setPrinting] = useState<{ badge: DeskBadge; bundle: DeskBundle } | null>(null);
+  const { resolved, show, scanning, setScanning, missed, setMissed, printing, setPrinting, card, confirming, turn, endScan } = useOfflineScan();
   const receipts = usePrintReceipts<{ registration_id: number; method: "offline"; stock?: string; role?: string }>({
     queue: async (receipt) => setState(await queueBadgeReceipt(scope, receipt as BadgeReceipt)) });
-  const [scanning, setScanning] = useState(false);
-  const [missed, setMissed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storageProblem, setStorageProblem] = useState<string | null>(null);
@@ -84,7 +81,6 @@ export function OfflineCheckInOperator({
   const [loaded, setLoaded] = useState(false);
   /** Null until the store was read: nothing is said about it before that (screens-01b-r5 F1). */
   const [others, setOthers] = useState<number | null>(null);
-  const confirming = useRef(false);
   const resolvedRef = useRef<HTMLDivElement>(null);
   const workbenchRef = useRef<HTMLDivElement>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
@@ -103,16 +99,17 @@ export function OfflineCheckInOperator({
     let problem: string | null = null;
     const namesStay = () => { problem = namesStillHere(); };
     await pruneExpiredOfflineStates().catch(namesStay);
-    if (switchedOff) { setResolved(null); setScanning(false); await removeOfflineNames(scope).catch(namesStay); }
+    if (switchedOff) { endScan(); await removeOfflineNames(scope).catch(namesStay); }
     try {
       const stored = await loadOfflineState(scope);
       setState(!switchedOff || !stored ? stored : hasLeftovers(stored) ? withoutNames(stored) : null);
+      if (!stored) endScan(); // removed in another tab (P1 F17)
       setLoaded(true);
       setOthers(await countUnsentOfOtherAccounts(scope));
     } catch { problem = t`The check-ins stored on this device could not be read. Reload the page to try again.`; }
     setStorageProblem(problem);
     return problem === null;
-  }, [scope, switchedOff]);
+  }, [endScan, scope, switchedOff]);
 
   const downloadNow = useCallback(async () => {
     setBusy(true); setError(null);
@@ -125,17 +122,17 @@ export function OfflineCheckInOperator({
     } catch (cause) {
       if (cause instanceof UnsentCheckInsError) setState(cause.state);
       else if (turnedAway(cause) || (cause instanceof StructuredApiError && cause.status === 400)) {
-        setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message)); setResolved(null); setScanning(false);
+        endScan(); setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message));
       }
       setError(explain(cause, "download") ?? t`Could not download roster.`);
     }
     finally { setBusy(false); }
-  }, [download, explain, isCurrent, scope]);
+  }, [download, endScan, explain, isCurrent, scope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
   useNamesDeadline(state, () => {
     // A refusal's deadline takes its own name only; the scan goes on until the list itself has ended (P1 F15).
-    if (state && isSendOnly(state) && !confirming.current) endScan();
+    if (state && isSendOnly(state)) endScan();
     return refresh();
   });
   useEffect(() => {
@@ -151,12 +148,6 @@ export function OfflineCheckInOperator({
     }
   }, [autoAttempted, autoDownload, busy, downloadNow, loaded, state]);
 
-  /** The list has ended: a guest scanned but not confirmed was not checked in, and staff must know it. */
-  function endScan() {
-    if (resolved) setMissed(true);
-    setResolved(null); setScanning(false);
-  }
-
   async function handleScan(value: string) {
     setScanning(false); setError(null); setMissed(false);
     if (!state || isSendOnly(state)) {
@@ -167,21 +158,17 @@ export function OfflineCheckInOperator({
       // Someone added after the roster was downloaded: refresh it, but only when nothing is waiting to sync
       // (a new lease would strand queued check-ins and prints).
       if (state.operations.length || state.badgeReceipts?.length) { setError(t`Synchronize first, then refresh the roster to include people added since it was downloaded.`); return; }
-      try { const fresh = await saveOfflineRoster(scope, await download(), isCurrent); if (!fresh) return; setState(fresh); match = await findScanned(fresh.roster, value); } catch (cause) { if (turnedAway(cause)) { setResolved(null); setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message)); setError(explain(cause, "download") ?? cause.message); return; } }
+      try { const fresh = await saveOfflineRoster(scope, await download(), isCurrent); if (!fresh) return; setState(fresh); match = await findScanned(fresh.roster, value); } catch (cause) { if (turnedAway(cause)) { endScan(); setState(await refuseOfflineState(scope, explain(cause, "download") ?? cause.message)); setError(explain(cause, "download") ?? cause.message); return; } }
     }
     if (!match) { setError(t`That is not a check-in code for this event.`); return; }
-    setResolved(match);
+    show(match);
   }
 
   /** One person, one operation: a double tap must not queue a second check-in (screens-01b F18). */
-  async function confirmOnce() {
-    if (confirming.current) return;
-    confirming.current = true;
-    try { await confirm(); } finally { confirming.current = false; }
-  }
-
   async function confirm() {
-    if (!resolved || !state) return;
+    const guest = card.current;
+    if (!guest || confirming.current) return;
+    if (!state) { endScan(); return; }
     const now = new Date();
     if (now < new Date(state.roster.issued_at) || now < new Date(state.roster.scan_opens_at)) {
       setError(t`Check the device time and download a current roster before recording attendance.`); return;
@@ -192,22 +179,24 @@ export function OfflineCheckInOperator({
     if (now > new Date(state.roster.scan_closes_at)) {
       setError(t`The event check-in window has closed.`); return;
     }
-    const operation: QueuedCheckIn = {
-      operation_id: crypto.randomUUID(),
-      checkin_token: resolved.checkin_token,
-      reported_occurred_at: now.toISOString(),
-    };
+    const mine = turn.current += 1;
+    confirming.current = true;
     try {
-      setState(await queueOfflineCheckIn(scope, operation));
-      // The roster carries the badge and the designs when the badge desk is on: print offline.
-      if (resolved.badge && state.roster.badges) setPrinting({ badge: resolved.badge, bundle: state.roster.badges });
-      else if (fetchBadge && navigator.onLine) {
-        // The roster has no badge for this person (card issued after the download): ask the server.
-        try { const fresh = await fetchBadge(resolved.registration_id, resolved.checkin_token); if (fresh.badge) setPrinting({ badge: fresh.badge, bundle: fresh }); } catch { /* no badge desk or quota: skip printing */ }
-      }
-      setResolved(null);
+      setState(await queueOfflineCheckIn(scope, { operation_id: crypto.randomUUID(), checkin_token: guest.checkin_token, reported_occurred_at: now.toISOString() }));
+      // Saved: the card goes now, not after the badge, or its Confirm button would do nothing (P1 F16).
+      if (card.current === guest) show(null);
+      confirming.current = false;
     } catch (cause) {
-      if (isSendOnly(state)) endScan(); else setError(explain(cause, "save") ?? t`Could not queue attendance.`);
+      confirming.current = false;
+      if (isSendOnly(state) || turn.current !== mine) endScan(); else setError(explain(cause, "save") ?? t`Could not queue attendance.`);
+      return;
+    }
+    if (turn.current !== mine) return;
+    // The roster carries the badge and the designs when the badge desk is on: print offline.
+    if (guest.badge && state.roster.badges) setPrinting({ badge: guest.badge, bundle: state.roster.badges });
+    else if (fetchBadge && navigator.onLine) {
+      // The roster has no badge for this person (card issued after the download): ask the server.
+      try { const fresh = await fetchBadge(guest.registration_id, guest.checkin_token); if (fresh.badge && turn.current === mine) setPrinting({ badge: fresh.badge, bundle: fresh }); } catch { /* no badge desk or quota: skip printing */ }
     }
   }
 
@@ -219,7 +208,7 @@ export function OfflineCheckInOperator({
     try {
       // The stored queue also holds what a second tab recorded.
       const queued = await loadOfflineState(scope);
-      if (!queued) { setState(null); throw new Error(t`The offline roster expired. Download it again.`); }
+      if (!queued) { endScan(); setState(null); throw new Error(t`The offline roster expired. Download it again.`); }
       const queuedReceipts = queued.badgeReceipts ?? [];
       // The server refuses more than 200 operations or receipts per request, so a long offline queue goes in
       // sequential batches. Each confirmed batch is removed from local state at once: a later failure keeps
@@ -236,7 +225,7 @@ export function OfflineCheckInOperator({
     } catch (cause) {
       // Only a revoked or expired lease invalidates the whole device; a refused batch (400) keeps the queue.
       if (turnedAway(cause) || (cause instanceof StructuredApiError && cause.code === "checkin_lease_window_changed")) {
-        setState(await refuseOfflineState(scope, explain(cause, "send") ?? cause.message)); setResolved(null); setScanning(false); setPrinting(null);
+        endScan(); setState(await refuseOfflineState(scope, explain(cause, "send") ?? cause.message));
       }
       setError(explain(cause, "send") ?? t`Could not synchronize check-ins.`);
       if (results.length || sentReceipts.length) void onSynchronized?.();
@@ -256,7 +245,7 @@ export function OfflineCheckInOperator({
 
   async function wipe() {
     await wipeOfflineState(scope);
-    setResolved(null); setScanning(false); setError(null); setMissed(false);
+    endScan(); setError(null); setMissed(false);
     await refresh();
   }
 
@@ -288,7 +277,7 @@ export function OfflineCheckInOperator({
       other: "# check-ins recorded under another account are still on this device. Sign in with that account to send them." })}</p> : null}
     {/* The guest is standing at the door: name large, Confirm full-width on a phone, and the card
         scrolled into view because the scan happens further down the page. */}
-    {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name || t`The ticket is valid. This guest is outside your unit, so no name is shown.`}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={() => { void confirmOnce(); }}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
+    {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name || t`The ticket is valid. This guest is outside your unit, so no name is shown.`}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={() => { void confirm(); }}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => show(null)}>{t`Cancel`}</button></div></div> : null}
     {missed ? <NotCheckedIn /> : null}
     {printing ? <DeskPrintSheet badge={printing.badge} bundle={printing.bundle} onSkip={() => setPrinting(null)}
       onPrinted={(info) => receipts.record({ registration_id: printing.badge.registration_id, method: "offline", ...info })} /> : null}

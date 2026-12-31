@@ -52,9 +52,9 @@ export function CheckInAgain({ state, onDone, panelHeading }: { state: OfflineCh
   </div>;
 }
 
-/** Without the name: the list it came from has ended. */
+/** Without the name: the list it came from has ended, was removed or was withdrawn by the server. */
 export function NotCheckedIn() {
-  return <p role="alert" className="mt-3 rounded-md border border-warn bg-warn-soft p-2 font-semibold text-warn-ink">{t`The guest you scanned last was NOT checked in: the attendee list on this device ended before you confirmed. Download it again and scan the ticket once more.`}</p>;
+  return <p role="alert" className="mt-3 rounded-md border border-warn bg-warn-soft p-2 font-semibold text-warn-ink">{t`The guest you scanned last was NOT checked in: the attendee list on this device can no longer be used. Download a new list and scan the ticket again. If that is not possible, ask the event organizer.`}</p>;
 }
 
 /** Roster expiry, queued count (bold) and last sync, each as one whole message. */

@@ -590,6 +590,85 @@ describe("leftovers stay in sight (screens-01b-r3)", () => {
       expect(screen.queryByText(/was NOT checked in/)).toBeNull();
     });
   });
+  describe("a scanned guest never waits behind a button that does nothing (P1 F16 to F18)", () => {
+    const missed = /The guest you scanned last was NOT checked in/;
+    const queued: QueuedCheckIn = { operation_id: "op-1", checkin_token: "OTHER", reported_occurred_at: "2026-11-01T00:00:00Z" };
+    const tokens = () => (store.get(SCOPE) as OfflineCheckInState).operations.map(item => item.checkin_token);
+    const confirmButton = () => screen.queryByRole("button", { name: "Confirm attendance" });
+    async function scanned(value: string) {
+      await scan(value);
+      await waitFor(() => expect(confirmButton()).toBeVisible());
+    }
+
+    it("the card goes with the save, not with the badge, and the next guest can be confirmed (F16)", async () => {
+      seed();
+      const answers: Array<(value: unknown) => void> = [];
+      await mount({ fetchBadge: vi.fn(() => new Promise(resolve => { answers.push(resolve); })) as never });
+      await scanned("TOKEN-ONE");
+      await act(async () => { fireEvent.click(confirmButton()!); });
+      expect(tokens()).toEqual(["TOKEN-ONE"]);
+      expect(confirmButton()).toBeNull();
+      await scanned("TOKEN-TWO");
+      await act(async () => { fireEvent.click(confirmButton()!); });
+      expect(tokens()).toEqual(["TOKEN-ONE", "TOKEN-TWO"]);
+      expect(screen.queryByText(missed)).toBeNull();
+      await act(async () => { answers[1]({ badge: { registration_id: 2 } }); });
+      await act(async () => { answers[0]({ badge: { registration_id: 1 } }); });
+      expect(screen.getByText("print sheet for 2")).toBeVisible();
+    });
+    it.each([["open", true], ["still on its way", false]])("a badge %s when the list ends is not shown any more (F16)", async (_how, early) => {
+      vi.useFakeTimers({ now: new Date("2026-11-02T00:00:00Z") });
+      try {
+        const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+        seed({}, { expires_at: "2026-11-02T01:00:00Z", sync_deadline: "2026-11-04T00:00:00Z" });
+        let answer: (value: unknown) => void = () => {};
+        await mount({ fetchBadge: vi.fn(() => new Promise(resolve => { answer = resolve; })) as never });
+        fireEvent.click(screen.getByRole("button", { name: "Scan offline" }));
+        await pass(0);
+        fireEvent.change(screen.getByLabelText("Find an offline check-in code"), { target: { value: "TOKEN-ONE" } });
+        fireEvent.click(screen.getByRole("button", { name: "Find" }));
+        await pass(0);
+        fireEvent.click(confirmButton()!);
+        await pass(0);
+        if (early) { answer({ badge: { registration_id: 1 } }); await pass(0); expect(screen.getByText("print sheet for 1")).toBeVisible(); }
+        await pass(3_662_000);
+        if (!early) { answer({ badge: { registration_id: 1 } }); await pass(0); }
+        expect(screen.queryByText(/print sheet/)).toBeNull();
+        expect(screen.queryByText(missed)).toBeNull();
+      } finally { vi.useRealTimers(); }
+    });
+    it("a list removed in another tab closes the card and says so (F17)", async () => {
+      seed();
+      await mount();
+      await scanned("TOKEN-ONE");
+      store.delete(SCOPE);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      expect(await screen.findByText(missed)).toBeVisible();
+      expect(confirmButton()).toBeNull();
+    });
+    it.each([403, 404, 410])("a %s on sending says it beside the reason (F18)", async (status) => {
+      seed({ operations: [queued] });
+      synchronize.mockRejectedValue(new StructuredApiError(status, { detail: "Lease unavailable", code: "refused" }));
+      await mount({ explain: () => "the reason" });
+      await scanned("TOKEN-ONE");
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Synchronize" })); });
+      expect(await screen.findByText(missed)).toBeVisible();
+      expect(screen.getByText("the reason")).toBeVisible();
+      expect(confirmButton()).toBeNull();
+      expect(tokens()).toEqual(["OTHER"]);
+    });
+    it.each([["Refresh roster", async () => { fireEvent.click(screen.getByRole("button", { name: "Refresh roster" })); }], ["a scan of an unknown code", () => scan("UNKNOWN")]])(
+      "a refused download by %s says it too (F18)", async (_how, start) => {
+      seed();
+      download.mockRejectedValue(new StructuredApiError(403, { detail: "Lease revoked", code: "refused" }));
+      await mount();
+      await scanned("TOKEN-ONE");
+      await act(async () => { await start(); });
+      expect(await screen.findByText(missed)).toBeVisible();
+      expect(screen.getByText("Lease revoked")).toBeVisible();
+      expect(confirmButton()).toBeNull();
+    });
+  });
   describe("the deadline is held against the clock (P1 F14)", () => {
     const START = new Date("2026-11-02T00:00:00Z").getTime(), HOUR = 3_600_000;
     beforeEach(() => { vi.useFakeTimers({ now: START }); });

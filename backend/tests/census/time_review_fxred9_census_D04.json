@@ -235,7 +235,7 @@
       "reason": "Current scanner signals: name."
     },
     "apps/operations/reports_shop.py::_currency_summary": {
-      "fingerprint": "4c0e28a5f50fe9d3923bacd59b62fa1512fd85905515644799c91d12a8c57e83",
+      "fingerprint": "3fa3882e1a458c88787d4352cfb3fd185d5dfa568f5717f9d018140de7ec0575",
       "reason": "Current boundary expressions: to_local(space, order.paid_at); to_local(space, refund.settled_at or refund.created_at)"
     },
     "apps/operations/stocktake_discipline.py::_advance_failed_schedule": {
@@ -2530,8 +2530,8 @@
       "reason": "Current boundary expressions: left <= term.ends_at < right; timezone.now()"
     },
     "apps/operations/reports_shop.py::build_shop_sales": {
-      "previous": "c18d6b2bc176b676dbc662fe08b623adef54624eef47dd827c5f0622aeca15a9",
-      "fingerprint": "567b2045dc8d759f9c3c540909613d663d3800849bb4522ffbc18ac10a0ebe7d",
+      "previous": "567b2045dc8d759f9c3c540909613d663d3800849bb4522ffbc18ac10a0ebe7d",
+      "fingerprint": "11d53d154554c7e324d57ca958f0e264242156a8b7bf61e263ac18c3cf2fcdbd",
       "reason": "Current boundary expressions: to_local(space, at); to_local(space, order.paid_at)"
     },
     "apps/operations/requests_hub/listing.py::_collect": {

@@ -76,7 +76,9 @@ def _machine_jobs(actor, space, low, high):
         actor, rbac.scope_by_makerspace(actor, MachineServiceRequest.objects.filter(
             makerspace=space, started_at__isnull=False, started_at__lt=high)), [space.pk])
     running = MachineServiceRequest.Status.IN_PROGRESS
-    jobs = jobs.filter(Q(completed_at__gte=low) | Q(completed_at__isnull=True, started_at__gte=low)
+    # What ended at `low` belongs to the day before, as `falls_within` has it for events.
+    jobs = jobs.filter(Q(completed_at__gt=low) | Q(completed_at=low, started_at__gte=low)
+                       | Q(completed_at__isnull=True, started_at__gte=low)
                        | Q(completed_at__isnull=True, status=running))  # still on the machine: it shows until now
     now = timezone.now()
     return [entry("machine_jobs", "machines", job.pk, gettext("Job #{id}").format(id=job.pk), job.started_at,

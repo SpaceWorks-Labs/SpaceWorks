@@ -11,6 +11,7 @@ rail, no module.
 """
 
 from collections import defaultdict
+from datetime import timedelta
 from decimal import Decimal
 
 from apps.accounts.models import User
@@ -49,7 +50,7 @@ def _collectors(space, end, actor=None):
     handovers = LedgerEntry.objects.filter(makerspace=space, source_kind=SOURCE_KIND, voided_at__isnull=True,
                                            reference__startswith=REFERENCE_PREFIX)
     if end is not None:
-        handovers = handovers.filter(entry_date__lt=to_local(space, end).date())
+        handovers = handovers.filter(entry_date__lte=to_local(space, end - timedelta(microseconds=1)).date())
     for reference, currency, amount in handovers.values_list("reference", "currency", "amount"):
         user_id = reference[len(REFERENCE_PREFIX):]
         if user_id.isdigit() and (payers is None or int(user_id) == actor.pk):

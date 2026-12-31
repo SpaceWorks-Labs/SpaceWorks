@@ -1,5 +1,5 @@
 """Round 42 shard 07: venue fees of events that are over or were moved later, and the date in the mail about a
-changed payment account.
+changed payment account and who it goes to.
 """
 from datetime import timedelta
 from types import SimpleNamespace as NS
@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 
 from django.utils import formats
 
-from tests.census.round11_r40a_00_census_D04 import Rows, STEPS, case_of, no_db, nothing, row, table
+from tests.census.round11_r40a_00_census_D04 import Rows, STEPS, case_of, freeze, no_db, nothing, row, table
 
 
 class _Annotated(Rows):
@@ -62,8 +62,23 @@ def changed_account_mail(invoke, case, patch):
         assert f"{formats.date_format(at, 'DATETIME_FORMAT')} {at.tzname()}" in body, (case.name, zone, body)
 
 
+def told_of_the_change(invoke, case, patch):
+    from apps.payments import account_change_mail as module
+    freeze(case, patch)
+    person = lambda pk, held: NS(pk=pk, email="a@example.test", email_verified_at=case.now, held_since=held)
+    patch.setattr(module, "_platform_admins", lambda: [person(9, case.now)])
+    for step, settled in zip(STEPS, (True, True, False)):  # another manager counts once the role is a week old
+        manager = person(2, case.now - timedelta(days=7) + step)
+        patch.setattr(module, "_manager_accounts", lambda space: [manager])
+        assert [u.pk for u in invoke(NS(), NS(pk=1))] == ([2] if settled else [2, 9]), (case.name, step)
+    settled = person(2, case.now - timedelta(days=30))
+    patch.setattr(module, "_manager_accounts", lambda space: [settled])
+    assert [u.pk for u in invoke(NS(), NS(pk=2))] == [2, 9], case.name  # the manager who made the change
+
+
 CASES = dict((
     case_of("events.venue_fee_stopped", "stop_over_events", stopped),
     case_of("events.venue_fee_stopped", "resume_moved_events", resumed),
     case_of("payments.account_change_mail", "_text", changed_account_mail),
+    case_of("payments.account_change_mail", "recipients", told_of_the_change),
 ))

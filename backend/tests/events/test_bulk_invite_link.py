@@ -14,7 +14,8 @@ def _prepared_body(monkeypatch, settings, status):
     space = Makerspace(slug="lab", frontend_domain="events.lab.example", frontend_domain_status=status)
     event = SimpleNamespace(makerspace=space, title="Talk", public_token="tok123", is_public=True,
                             page_state=bulk.Event.PageState.LIVE, status=bulk.Event.Status.PUBLISHED,
-                            ends_at=timezone.now() + timedelta(days=1))
+                            ends_at=timezone.now() + timedelta(days=1),
+                            registration_cutoff_at=None, registration_cutoff_lead_minutes=None)
     invite = SimpleNamespace(event=event, makerspace_id=1, revoked_at=None, uses=0, max_uses=1, expires_at=None,
                              email_digest=bulk.code_digest("guest@example.org", "email"))
     event.makerspace_id = 1

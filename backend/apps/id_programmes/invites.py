@@ -202,6 +202,18 @@ def _refuse_superseded(log, actor):
         raise ValidationError({"detail": gettext("A newer invite was sent. Only the newest one can be retried.")})
 
 
+def _over(card):
+    """Past its expiry, or still waiting for approval after the programme's last day on the SPACE's clock."""
+    from apps.makerspaces.local_time import to_local
+
+    if card.expires_at:
+        return card.expires_at <= timezone.now()
+    programme = card.programme
+    if card.status != "pending" or programme.validity_mode != "fixed_date" or not programme.valid_until:
+        return False
+    return to_local(programme.makerspace, timezone.now()).date() > programme.valid_until
+
+
 def _may_send(log):
     """Send only while the card still waits for a holder. A retry has no stored body, so it writes a new one."""
     from apps.card_designs.switches import programmes_on
@@ -213,6 +225,8 @@ def _may_send(log):
         user__isnull=True, status__in=("pending", "approved")).first()
     if card is None or not is_servable(card.programme.makerspace) or not programmes_on(card.programme.makerspace):
         return False
+    if _over(card):
+        return False  # an invite that waited must not offer a card that is over
     if log.text_body:  # a copy that is still in memory or came from its sealed task
         return True
     if _superseded(log) or (card.email or "").strip().lower() != (log.to_email or "").strip().lower():

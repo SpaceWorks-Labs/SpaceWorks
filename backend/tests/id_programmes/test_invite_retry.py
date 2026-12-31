@@ -15,9 +15,9 @@ from apps.integrations.delivery_content import content
 def card(monkeypatch):
     space = SimpleNamespace(pk=1)
     programme = SimpleNamespace(pk=7, name="Alumni", makerspace=space,
-                                organization=SimpleNamespace(name="College"))
+                                organization=SimpleNamespace(name="College"), validity_mode="none", valid_until=None)
     row = SimpleNamespace(pk=3, name="One", email="One@example.test", programme=programme,
-                          invite_digest="old", save=MagicMock())
+                          invite_digest="old", save=MagicMock(), status="pending", expires_at=None)
     cards = MagicMock()
     cards.select_related.return_value.filter.return_value.first.return_value = row
     monkeypatch.setattr(invites.IdProgrammeCard, "objects", cards)

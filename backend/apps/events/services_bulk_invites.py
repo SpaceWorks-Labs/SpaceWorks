@@ -83,6 +83,11 @@ def prepare_invitation(log):
     event = invite.event
     if not _email_navigation_available(event):
         return False
+    from .capacity import effective_registration_cutoff
+    cutoff = effective_registration_cutoff(event)
+    # It asks the reader to register: not sent when registration closed while it waited.
+    if cutoff and cutoff <= timezone.now() and log.created_at < cutoff:
+        return False
     render(log, subject=gettext("You're invited: {title}").format(title=event.title),
            text_body=(gettext("You're invited to {title}. Sign in and verify your email to register.\n{url}").format(
                title=event.title, url=public_url(event.makerspace, "events", event.public_token))))

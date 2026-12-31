@@ -71,6 +71,15 @@ def render_attachment(reference, *, makerspace_id, recipient_id):
     return get_valid_filename(document.number) + ".pdf", pdf, "application/pdf"
 
 
+def bill_overtaken(log, document):
+    """A bill that waited past the short limit is not sent for a charge already paid or waived (2404)."""
+    from django.utils import timezone
+    from apps.integrations.stale_pending import SHORT_LIMIT
+    from .constants import PAID_OR_WAIVED_PAYMENT_STATUSES
+    return bool(document.kind == "bill" and document.payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES
+                and log.created_at and log.created_at < timezone.now() - SHORT_LIMIT)
+
+
 def prepare_document_email(log):
     """Compatibility mail without an envelope still reloads the payer on retry."""
     from apps.integrations.document_email_dispatch import allow_document_attempt
@@ -84,6 +93,8 @@ def prepare_document_email(log):
     try:
         document = authorized_document(reference, makerspace_id=log.makerspace_id, recipient_id=log.recipient_id)
     except DocumentDeliveryError:
+        return False
+    if bill_overtaken(log, document):
         return False
     address = document.payment.member.email
     if not address:

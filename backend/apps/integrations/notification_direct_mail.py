@@ -63,7 +63,14 @@ def prepare(log):
         return False
     if not envelope.recipient.email and address_owner:
         return False
-    from apps.payments.document_delivery import attachment_references
+    from apps.payments.document_delivery import attachment_references, bill_overtaken
+    if document_mail:
+        from apps.operations.notifications_p2 import scoped
+        from apps.payments.models import PaymentDocument
+        document = scoped(PaymentDocument, log.makerspace_id).select_related("payment").filter(
+            pk=envelope.source_id).first()
+        if document is None or bill_overtaken(log, document):
+            return False
     content = external_links(envelope.makerspace, render(envelope))
     set_content(log, to_email=envelope.recipient.email if address_owner else log.to_email,
                 subject=content["subject"], text_body=content["text"],

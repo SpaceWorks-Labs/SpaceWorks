@@ -11,6 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from apps.accounts import rbac
 from apps.devices.models import AdapterCommand, PrinterJob
 from apps.devices.services_adapter_core import AdapterError
 
@@ -103,16 +104,19 @@ def refuse_stale_start(actor, makerspace_id, after_stop, *, machine_id, binding_
     extra = {}
     if stop.created_by_id is None:
         extra["automatic"] = "true"
-    elif _may_read_who(actor, makerspace_id, stop.created_by_id):
-        extra["stopped_by"] = stop.created_by.get_full_name() or stop.created_by.get_username()
+    elif _may_read_who(actor, makerspace_id):
+        from apps.makerspaces.colleague_names import staff_name  # decision 2375: "A colleague" to who may not know
+
+        extra["stopped_by"] = staff_name(
+            {"actor": actor}, makerspace_id, (rbac.Action.MANAGE_DEVICES, rbac.Action.MANAGE_MACHINES), stop.created_by,
+            stop.created_by.get_full_name() or stop.created_by.get_username())
     raise AdapterError("machine_stopped", gettext(
         "The machine was stopped after this screen was loaded. Look at the machine, then start it again."),
         status_code=409, **extra)
 
 
-def _may_read_who(actor, makerspace_id, user_id):
-    """Only who reads the audit log's rows about devices (the whole space) and may know this colleague."""
-    from apps.audit.member_scope import known_actors, reads_whole_space
+def _may_read_who(actor, makerspace_id):
+    """Only who reads the audit log's rows about devices (the whole space) is told who it was at all."""
+    from apps.audit.member_scope import reads_whole_space
 
-    return (reads_whole_space(actor, makerspace_id)
-            and known_actors({"actor": actor}, makerspace_id).knows_staff(user_id))
+    return reads_whole_space(actor, makerspace_id)

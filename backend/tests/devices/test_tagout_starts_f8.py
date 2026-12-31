@@ -25,7 +25,7 @@ def bridge(monkeypatch):
     bridge = Bridge(monkeypatch, ["control", "job.dispatch"])
     bridge.on_machine(MACHINE)
     monkeypatch.setattr(stop_jobs, "cancel_waiting_jobs", lambda stop: None)
-    monkeypatch.setattr(stop_marks, "_may_read_who", lambda actor, space, user: False)
+    monkeypatch.setattr(stop_marks, "_may_read_who", lambda actor, space: False)
     return bridge
 
 

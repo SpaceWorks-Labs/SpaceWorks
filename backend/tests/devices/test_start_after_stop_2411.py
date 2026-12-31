@@ -16,6 +16,7 @@ from apps.devices.serializers_adapter import CommandCreateSerializer, JobCreateS
 from apps.devices.serializers_printers import JobCreateSerializer as PrinterJobCreateSerializer
 from apps.devices.services_adapter_core import AdapterError
 from apps.devices.stop_commands import is_stop
+from apps.makerspaces import colleague_names
 from apps.machines.models import MachineServiceRequest
 from tests.devices.adapter_command_store import Bridge, _holds
 
@@ -31,7 +32,7 @@ def bridge(monkeypatch):
     bridge = Bridge(monkeypatch, ["control", "job.dispatch"])
     bridge.on_machine(MACHINE)
     monkeypatch.setattr(stop_jobs, "cancel_waiting_jobs", lambda stop: None)  # its own tests cover it
-    monkeypatch.setattr(stop_marks, "_may_read_who", lambda actor, space, user: False)
+    monkeypatch.setattr(stop_marks, "_may_read_who", lambda actor, space: False)
     return bridge
 
 
@@ -92,27 +93,27 @@ def test_the_name_is_only_for_who_may_read_it(bridge, monkeypatch):
     stop = bridge.send("control", "pause")
     stop.created_by = User(pk=9, username="bina")
     assert "stopped_by" not in refused(lambda: start(bridge, after_stop=None))
-    monkeypatch.setattr(stop_marks, "_may_read_who", lambda actor, space, user: user == 9)
+    monkeypatch.setattr(stop_marks, "_may_read_who", lambda actor, space: True)
+    monkeypatch.setattr(colleague_names, "visible_user_ids", lambda actor, space, action: None)
+    monkeypatch.setattr(rbac, "can", lambda actor, action, space: True)
     assert str(refused(lambda: start(bridge, after_stop=None))["stopped_by"]) == "bina"
+    monkeypatch.setattr(colleague_names, "visible_user_ids", lambda actor, space, action: {3})  # one unit only
+    assert str(refused(lambda: start(bridge, after_stop=None))["stopped_by"]) == "A colleague"
 
 
-#: A view_audit role without the space itself reads no ``devices.*`` row of the log, so it gets no name either.
+#: A view_audit role without the space itself reads no ``devices.*`` row of the log, so it is told of no name at all.
 VIEWER = {rbac.Action.VIEW_AUDIT, rbac.Action.MANAGE_DEVICES, rbac.Action.MANAGE_MACHINES}
 MANAGER = VIEWER | {rbac.Action.MANAGE_MAKERSPACE}
 
 
-@pytest.mark.parametrize(("actions", "unit_members", "knows", "may"), [
-    (MANAGER, None, True, True), (VIEWER, None, True, False), (MANAGER, {3}, True, False),
-    (MANAGER, None, False, False)])
-def test_who_stopped_follows_the_audit_log(monkeypatch, actions, unit_members, knows, may):
-    from apps.audit import member_scope
+@pytest.mark.parametrize(("actions", "unit_members", "may"), [(MANAGER, None, True), (VIEWER, None, False),
+                                                              (MANAGER, {3}, False)])
+def test_who_stopped_follows_the_audit_log(monkeypatch, actions, unit_members, may):
     from apps.makerspaces import member_unit_scope
 
     monkeypatch.setattr(rbac, "effective_actions", lambda actor, space: actions)
     monkeypatch.setattr(member_unit_scope, "allowed_member_ids", lambda actor, space, action: unit_members)
-    monkeypatch.setattr(member_scope, "known_actors",
-                        lambda context, space: SimpleNamespace(knows_staff=lambda user: knows))
-    assert _MAY_READ(User(pk=5), 1, 9) is may
+    assert _MAY_READ(User(pk=5), 1) is may
 
 
 @pytest.mark.parametrize("unreadable", ["", "none", [], {}, "\x00"])

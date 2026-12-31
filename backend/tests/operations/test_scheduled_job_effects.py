@@ -51,6 +51,35 @@ def test_the_photo_reminder_task_reminds_one_due_request_once():
 
 
 @pytest.mark.django_db(transaction=True)
+def test_photo_requests_of_a_read_only_space_do_not_hold_back_an_open_one():
+    from apps.card_designs.models import CardPhotoRequest
+    from apps.card_designs.photos import REMINDER_AFTER, request_update
+    from apps.card_designs.tasks import remind_photo_requests
+    from apps.makerspaces import member_card_services as services
+    from apps.space_controls.models import SpaceControlState
+    from tests.card_designs.test_notice_proofs_d15_cards_b import _rows, card_space, manager, member
+
+    rows = []
+    for slug in ("job-effect-photo-closed", "job-effect-photo-open"):
+        space = card_space(slug)
+        staff = manager(space)
+        _, membership = member(space, "holder")
+        rows.append((space, request_update(staff, "member_card", services.issue_card(staff, membership), "Blurry")))
+    CardPhotoRequest.objects.update(created_at=timezone.now() - REMINDER_AFTER)
+    (closed, waiting), (space, request) = rows
+    SpaceControlState.objects.update_or_create(
+        makerspace=closed, defaults={"read_only_at": timezone.now(), "read_only_source": "manual"})
+    before = _rows(space, "card_photo_requested").count()
+
+    assert remind_photo_requests(limit=1) == 1
+
+    waiting.refresh_from_db()
+    request.refresh_from_db()
+    assert waiting.reminded_at is None and request.reminded_at
+    assert _rows(space, "card_photo_requested").count() == before + 1
+
+
+@pytest.mark.django_db(transaction=True)
 def test_the_card_sweep_sends_few_mails_at_a_time_and_none_for_an_ended_event(monkeypatch):
     from django.test import TestCase
 

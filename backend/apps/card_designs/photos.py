@@ -240,22 +240,37 @@ def resolve_requests(kind, card):
     CardPhotoRequest.objects.filter(**{kind: card}, resolved_at__isnull=True).update(resolved_at=timezone.now())
 
 
+class ReminderNotWritten(Exception):
+    """The notice of a photo reminder could not be written; the request stays due."""
+
+
 def send_due_reminders(*, limit=200):
+    from apps.accounts import rbac
+    from apps.operations.cloud_jobs import bounded
     from .notifications import photo_requested
     from .switches import live_holder_q
     # Only card kinds switched on for their space (#183B); an off kind keeps its request.
-    due = CardPhotoRequest.objects.filter(live_holder_q(), resolved_at__isnull=True, reminded_at__isnull=True,
-                                          created_at__lte=timezone.now() - REMINDER_AFTER).order_by("pk")[:limit]
+    due = rbac.scope_for_scheduled_work(CardPhotoRequest.objects.filter(
+        live_holder_q(), resolved_at__isnull=True, reminded_at__isnull=True,
+        created_at__lte=timezone.now() - REMINDER_AFTER)).order_by("pk")
     sent, counts = 0, {}
-    for row in due:
+    # The limit counts reminders, not rows read: requests that must wait may not hold back the others.
+    for row in bounded.page(due, "card-photo-reminders"):
+        if sent >= limit:
+            break
         # Each row under its own space's gate: a frozen or moved space waits, and nothing is stamped there.
         with keep_going("card_designs.photo_reminder", request_id=row.pk), fanout_tenant_write(
                 row.makerspace_id, operation="card_designs.photo_reminder", counts=counts) as allowed:
             if not allowed:
                 continue
-            claimed = CardPhotoRequest.objects.filter(live_holder_q(), pk=row.pk, resolved_at__isnull=True,
-                                                      reminded_at__isnull=True).update(reminded_at=timezone.now())
-            if claimed:
-                photo_requested(row.pk, reminder=True)
-                sent += 1
+            # The stamp and the notice are saved together or not at all, so the one reminder is never lost.
+            with transaction.atomic():
+                lock_makerspace(row.makerspace_id, role="write", no_key=True)
+                claimed = CardPhotoRequest.objects.filter(live_holder_q(), pk=row.pk, resolved_at__isnull=True,
+                                                          reminded_at__isnull=True).update(reminded_at=timezone.now())
+                if claimed:
+                    result = photo_requested(row.pk, reminder=True)
+                    if result is not None and result.failed_counts:
+                        raise ReminderNotWritten
+            sent += bool(claimed)
     return sent

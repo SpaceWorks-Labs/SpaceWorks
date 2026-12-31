@@ -1,3 +1,4 @@
+from contextlib import contextmanager
 from unittest.mock import create_autospec
 from datetime import timedelta
 from types import SimpleNamespace
@@ -9,6 +10,8 @@ from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.card_designs import holder_access, numbering, photo_cleanup, photo_names, photos, rendering_text, views_badges
 from apps.card_designs.models import CardJob
+from apps.integrations.notify import NotificationResult
+from apps.operations.sweep_isolation import collect
 
 
 def test_photo_matching_preserves_non_latin_names_and_marks():
@@ -55,16 +58,78 @@ def test_photo_acceptance_checks_expiry_before_reading_storage(monkeypatch):
     read.assert_not_called()
 
 
-def test_overlapping_photo_reminder_caller_needs_to_win_the_claim(monkeypatch):
+CLOSED_SPACE = 9
+
+
+@pytest.fixture
+def reminders(monkeypatch):
+    """The reminder sweep without a database: due requests of given spaces, and what it does in which order."""
+    seen = SimpleNamespace(steps=[], due=[], claimed=1, result=NotificationResult(True))
+
+    def update(**values):
+        assert set(values) == {"reminded_at"}
+        seen.steps.append("claim")
+        return seen.claimed
+
+    @contextmanager
+    def atomic():
+        seen.steps.append("begin")
+        try:
+            yield
+        except BaseException:
+            seen.steps.append("undo")
+            raise
+        seen.steps.append("save")
+
+    @contextmanager
+    def gate(space_id, *, operation, counts):
+        assert operation == "card_designs.photo_reminder"
+        yield space_id != CLOSED_SPACE
+
+    def notify(pk, *, reminder):
+        assert reminder is True
+        seen.steps.append(f"notice {pk}")
+        return seen.result
+
     rows = Mock()
-    rows.filter.return_value.order_by.return_value = [SimpleNamespace(pk=1)]
-    rows.filter.return_value.update.return_value = 0
+    rows.filter.return_value.update.side_effect = update
     monkeypatch.setattr(photos, "CardPhotoRequest", SimpleNamespace(objects=rows))
+    monkeypatch.setattr(photos, "transaction", SimpleNamespace(atomic=atomic))
+    monkeypatch.setattr(photos, "lock_makerspace", lambda pk, **kw: seen.steps.append(f"space {pk}"))
+    monkeypatch.setattr(photos, "fanout_tenant_write", gate)
+    monkeypatch.setattr("apps.accounts.rbac.scope_for_scheduled_work",
+                        lambda found: SimpleNamespace(order_by=lambda *_a: list(seen.due)))
     monkeypatch.setattr("apps.card_designs.switches.live_holder_q", lambda: object())
-    notify = Mock()
     monkeypatch.setattr("apps.card_designs.notifications.photo_requested", notify)
+    return seen
+
+
+def test_overlapping_photo_reminder_caller_needs_to_win_the_claim(reminders):
+    reminders.due, reminders.claimed = [SimpleNamespace(pk=1, makerspace_id=2)], 0
     assert photos.send_due_reminders() == 0
-    notify.assert_not_called()
+    assert reminders.steps == ["begin", "space 2", "claim", "save"]
+
+
+def test_a_won_photo_reminder_saves_the_stamp_and_the_notice_together(reminders):
+    reminders.due = [SimpleNamespace(pk=1, makerspace_id=2)]
+    assert photos.send_due_reminders() == 1
+    assert reminders.steps == ["begin", "space 2", "claim", "notice 1", "save"]
+
+
+def test_a_photo_reminder_whose_notice_failed_stays_due_and_the_run_says_so(reminders):
+    reminders.due = [SimpleNamespace(pk=1, makerspace_id=2)]
+    reminders.result = NotificationResult(False, failed_counts={"outbox": 1})
+    with collect() as failures:
+        assert photos.send_due_reminders() == 0
+    assert reminders.steps == ["begin", "space 2", "claim", "notice 1", "undo"]
+    assert failures.count == 1
+
+
+def test_photo_requests_of_a_closed_space_are_not_stamped_and_do_not_use_up_the_limit(reminders):
+    reminders.due = [SimpleNamespace(pk=pk, makerspace_id=CLOSED_SPACE) for pk in (1, 2, 3)] + [
+        SimpleNamespace(pk=pk, makerspace_id=2) for pk in (4, 5)]
+    assert photos.send_due_reminders(limit=1) == 1
+    assert reminders.steps == ["begin", "space 2", "claim", "notice 4", "save"]
 
 
 def test_role_badge_detail_routes_share_the_role_feature_gate(monkeypatch):

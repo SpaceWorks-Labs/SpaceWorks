@@ -9,7 +9,7 @@ from rest_framework.views import APIView
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import feature_off
-from apps.presence.guard import require_active_member
+from apps.bookings.access import require_member_booked_for
 
 from .serializers_staff_booking import StaffBookingQuoteInputSerializer, StaffBookingQuoteSerializer
 from .staff_price_confirmation import preview
@@ -39,7 +39,7 @@ class StaffBookingQuoteView(APIView):
         body.is_valid(raise_exception=True)
         values = body.validated_data
         membership = get_object_or_404(_members(request.user, space), user_id=values['member_id'])
-        require_active_member(membership.user, space.makerspace)
+        require_member_booked_for(request.user, membership.user, space.makerspace)
         from .included_hours import event_venue_exempt
         from .models import Booking
         original = None

@@ -14,6 +14,7 @@ from apps.audit.models import AuditLog
 from apps.bookings import services as bookings
 from apps.events import services as events
 from apps.events.models import EventRegistration
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 from apps.hardware_requests.loan_payments import on_request_closed
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_issue import checkout_tool
@@ -52,11 +53,13 @@ def test_booking_create_and_restore_refuse_archived_owner(monkeypatch, restore):
         w.row = bookings.cancel_booking(w.row, actor=w.grantee)
     archive(w.member)
     before = snapshot(w)
-    with pytest.raises(AccountDeletionPending):
+    # The grantee runs the room but manages no members: they hear the neutral refusal, whose cause is the exact one.
+    with pytest.raises(LendingRulesNotMet if restore else AccountDeletionPending) as refused:
         if restore:
             bookings.restore_booking(w.row, actor=w.grantee)
         else:
             reserve(w)
+    assert isinstance(refused.value.__cause__ if restore else refused.value, AccountDeletionPending)
     assert snapshot(w) == before
 
 

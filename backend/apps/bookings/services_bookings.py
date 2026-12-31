@@ -8,7 +8,7 @@ from django.utils import timezone
 from rest_framework import serializers
 
 from apps.audit import services as audit
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.accounts.account_obligations import lock_owner_for
 from apps.bookings import notifications
 from apps.bookings.answer_disclosure import stored_form_answers
 from apps.bookings.exceptions import BookingInvalidTransition
@@ -101,13 +101,13 @@ def create_booking(
 
     assert_mapped_write_allowed(space.makerspace_id)
     locked_space = _locked_space(space.pk)
-    member = lock_obligation_owner(member)
+    member = lock_owner_for(actor, locked_space.makerspace_id, member)
     if house:
         from .booking_authority import require
         require(actor, locked_space, "manage_reservations")
     elif organization is not None or (actor is not None and getattr(member, "pk", None) != actor.pk):
         from .booking_authority import require
-        from apps.presence.guard import require_active_member
+        from .access import require_member_booked_for
         from apps.makerspaces.member_unit_scope import require_user_in_scope
         from apps.makerspaces.models import MakerspaceMembership
         require(actor, locked_space, "manage_reservations")
@@ -117,7 +117,7 @@ def create_booking(
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied(gettext("Staff booking requires an active local member."))
         require_user_in_scope(actor, locked_space.makerspace_id, member.pk, "manage_bookings")
-        require_active_member(member, locked_space.makerspace)
+        require_member_booked_for(actor, member, locked_space.makerspace)
         if organization is not None:
             from .organization_booking import validate_organization_contact
             validate_organization_contact(locked_space, organization, member)
@@ -199,13 +199,13 @@ def create_booking(
         create_for_confirmed_booking(booking, actor, priced=verified)
     save_result(locked_space, submission, {"booking_id": booking.pk})
     return _refresh(booking)
-def _locked_booking(booking, *, lock_owner=False):
+def _locked_booking(booking, *, lock_owner=False, viewer=None):
     from apps.encryption.write_fence import assert_mapped_write_allowed
     assert_mapped_write_allowed(booking.space.makerspace_id)
     space = _locked_space(booking.space_id)
     if lock_owner:
         candidate = Booking.objects.select_related("member").get(pk=booking.pk, space=space)
-        owner = lock_obligation_owner(candidate.member)
+        owner = lock_owner_for(viewer, space.makerspace_id, candidate.member)
     locked = Booking.objects.select_for_update().get(pk=booking.pk)
     if locked.space_id != space.pk:
         raise BookingInvalidTransition(gettext("Booking no longer belongs to this space."), code="booking_space_mismatch")

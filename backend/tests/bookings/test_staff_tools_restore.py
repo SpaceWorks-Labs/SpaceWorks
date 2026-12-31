@@ -11,6 +11,7 @@ from apps.audit.models import AuditLog
 from apps.bookings import services
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 from apps.bookings.models import Booking
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.operations.cancellation_restore import RestoreRefused
 from apps.payments.availability import charge_tracking_enabled
@@ -19,7 +20,7 @@ from apps.payments.reconciliation import mark_offline, waive
 from apps.payments.services import create_payment
 from apps.payments.services_webhooks import apply_webhook_event
 from apps.payments.services_refunds_offline import record_offline_refund
-from apps.presence.guard import MemberPresenceRequired, WaiverAcceptanceRequired
+from apps.presence.guard import WaiverAcceptanceRequired
 from tests.bookings.test_staff_tools_helpers import NOW, reserve, snapshot, world
 from tests.bookings.staff_grant_helpers import service_manager
 from tests.return_helpers import settlement_details
@@ -228,7 +229,9 @@ def test_restore_repeats_current_admission_and_rolls_back_on_refusal(monkeypatch
         setattr(w.resource, field, value)
         w.resource.save(update_fields=[field])
     before = snapshot(w)
-    with pytest.raises((BookingInvalidTransition, ValidationError, MemberPresenceRequired, WaiverAcceptanceRequired)):
+    # Someone who runs the room but manages no members never hears what is wrong with the person.
+    with pytest.raises(LendingRulesNotMet if gate in ("owner", "membership", "dump_stub") else (
+            BookingInvalidTransition, ValidationError, WaiverAcceptanceRequired)):
         services.restore_booking(w.row, actor=w.grantee)
     assert snapshot(w) == before
 

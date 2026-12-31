@@ -13,7 +13,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import NotFound
 
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.accounts.account_obligations import lock_owner_for
 from apps.audit import services as audit
 
 from .exceptions import BookingInvalidTransition
@@ -35,7 +35,7 @@ def replace_booking(original, *, space, member, starts_at, ends_at, actor, price
         raise NotFound()
     for room in rooms.values():
         require(actor, room, "manage_reservations")
-    member = lock_obligation_owner(member)
+    member = lock_owner_for(actor, space.makerspace_id, member)
     _original_space, locked = _locked_booking(original)
     if locked.status not in REPLACEABLE:
         raise BookingInvalidTransition(gettext("Only a rejected or cancelled booking can be replaced."), code="replacement_status_ineligible")

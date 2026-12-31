@@ -8,11 +8,12 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.bookings import services
 from apps.bookings.exceptions import BookingConflict, BookingInvalidTransition
 from apps.bookings.models import Booking
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.waiver_services import publish_waiver
 from apps.operations.reports_bookings import build_booking_utilization
 from apps.payments.models import Payment
-from apps.presence.guard import MemberPresenceRequired, WaiverAcceptanceRequired
+from apps.presence.guard import WaiverAcceptanceRequired
 from tests.bookings.test_staff_tools_helpers import NOW, reserve, snapshot, world
 from tests.machines.certification_helpers import _certification, _machine_type
 
@@ -161,7 +162,9 @@ def test_staff_grant_cannot_override_owner_eligibility_waiver_or_training(monkey
     else:
         Booking.objects.filter(pk=w.row.pk).update(member=None)
     before = snapshot(w)
-    with pytest.raises((PermissionDenied, BookingInvalidTransition, MemberPresenceRequired, WaiverAcceptanceRequired)):
+    # Someone who runs the room but manages no members never hears what is wrong with the person.
+    with pytest.raises(LendingRulesNotMet if gate in ("account", "membership", "dump_stub") else (
+            PermissionDenied, BookingInvalidTransition, WaiverAcceptanceRequired)):
         move(w)
     assert snapshot(w) == before
     assert not Payment.objects.filter(makerspace=w.tenant).exists()

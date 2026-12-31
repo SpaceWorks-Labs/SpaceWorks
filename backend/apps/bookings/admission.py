@@ -7,6 +7,7 @@ from .access import require_booking_account
 from .exceptions import BookingConflict, BookingInvalidTransition
 from .models import BookableSpace, Booking
 from .services_schedule import confirmed_overlap
+from apps.hardware_requests.lending_privacy import refusals_about
 from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 
 
@@ -34,8 +35,9 @@ def validate_admission(space, booking, *, now, actor, override_reason="", check_
     if booking.member_id:
         # Reload account standing rather than trusting a caller's cached relation.
         booking.member = type(booking.member).objects.get(pk=booking.member_id)
-        require_booking_account(booking.member, space.makerspace)
-        _require_machine_person(space, booking, now)
+        with refusals_about(actor, space.makerspace_id, booking.member):
+            require_booking_account(booking.member, space.makerspace)
+            _require_machine_person(space, booking, now)
     _require_certification(space, booking.member, actor, override_reason)
     if not at_approval:
         _validate(booking)

@@ -26,7 +26,7 @@ from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, Su
 from apps.makerspaces.member_search import person_search_q, search_term
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
-from apps.presence.guard import require_active_member
+from apps.bookings.access import require_member_booked_for
 
 
 ERRORS = {
@@ -84,7 +84,7 @@ class StaffBookingCreateMixin:
         else:
             membership = get_object_or_404(_members(request.user, space), user_id=values.pop('member_id'))
             # Booking ahead is allowed; membership, active standing and current waiver remain mandatory.
-            require_active_member(membership.user, space.makerspace)
+            require_member_booked_for(request.user, membership.user, space.makerspace)
             booking = services.create_booking(space, member=membership.user, actor=request.user, **values)
             if not getattr(booking, "_submission_replayed", False):
                 event_use.staff_attach(request.user, booking, event_id)

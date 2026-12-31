@@ -9,7 +9,7 @@ from apps.bookings.serializers_staff_booking import StaffBookingInputSerializer
 from apps.bookings.services_recurrence import create_recurring_bookings
 from apps.bookings.views_admin_booking_create import _members
 from apps.bookings.views_admin_spaces import manageable_space
-from apps.presence.guard import require_active_member
+from apps.bookings.access import require_member_booked_for
 from apps.openapi_errors import errors
 from apps.hardware_requests.submission_idempotency import IDEMPOTENCY_HEADER, SubmissionKey
 
@@ -49,6 +49,6 @@ class StaffRecurringBookingView(APIView):
         submission = SubmissionKey.parse(request.headers.get("Idempotency-Key"), actor=request.user,
                                          operation="booking.recurrence", payload=values)
         membership = get_object_or_404(_members(request.user, space), user_id=values.pop('member_id'))
-        require_active_member(membership.user, space.makerspace)
+        require_member_booked_for(request.user, membership.user, space.makerspace)
         result = create_recurring_bookings(space, actor=request.user, member=membership.user, submission=submission, **values)
         return Response(RecurrenceResultSerializer({'occurrences': result}).data)

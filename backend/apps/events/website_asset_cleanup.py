@@ -53,7 +53,10 @@ def collect_unattached(page_id):
     eligible = page.assets.filter(created_at__lte=timezone.now() - timedelta(hours=24),
                                  eventpagerevisionasset__isnull=True, eventpagesection__isnull=True).exclude(
                                      pk__in=draft_asset_ids(page))
-    for asset in eligible.order_by("pk")[:50]:
+    # The limit counts files removed: files this page does not own stay, and must not hold back the ones after them.
+    for asset in eligible.order_by("pk"):
+        if len(removed) >= 50:
+            break
         if not website_assets.owns(asset.object_key, "events", page.makerspace_id, page.pk, asset=asset):
             continue
         job_id = schedule(asset)

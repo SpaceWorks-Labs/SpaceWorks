@@ -162,11 +162,44 @@ def rows_to_json(rows, skip):
     return out
 
 
-if __name__ == "__main__":  # python d07_derive.py --write
+REMOVE_LIVE = "--remove-live-rows"
+
+
+def live_routes():
+    """{(class path, VERB)} of every mounted view: a row for one of these still has a route to guard."""
+    from tests.census.inventory_census_D07 import operations
+    return {(f"{op.cls.__module__}.{op.cls.__qualname__}", op.method) for op in operations() if op.cls}
+
+
+def main(argv):
+    """`--write` regenerates the table. It names every row it would remove, and writes nothing when one of them is a
+    mounted route (unless REMOVE_LIVE): that is how 34 contracts were once lost. A new hand row is not a removal."""
     import json
+    derived, gaps = derive()
+    skip = hand_reviewed()
+    fresh = rows_to_json(derived, skip)
+    if "--write" in argv:
+        committed = json.loads(DATA.read_text(encoding="utf-8"))
+        removed = sorted((cls, verb) for cls, verbs in committed.items() for verb in verbs
+                         if verb not in fresh.get(cls, {}) and (cls, verb) not in skip)
+        live = live_routes() if removed else set()
+        for cls, verb in removed:
+            why = "; ".join(gaps.get((cls, verb), ["no longer derived"]))
+            print("remove", verb, cls, "(route exists)" if (cls, verb) in live else "(no route)", why)
+        if live.intersection(removed) and REMOVE_LIVE not in argv:
+            print(f"Nothing written: add a hand row for each existing route, or repeat with {REMOVE_LIVE}.")
+            return 1
+        DATA.write_text(json.dumps(fresh, indent=1, sort_keys=True) + chr(10), encoding="utf-8", newline=chr(10))
+    print(len(derived), "derived verbs;", len(gaps), "named gaps")
+    return 0
+
+
+if __name__ == "__main__":  # cd backend && python -m tests.census.adapters.d07_derive --write
+    import os
     import sys
-    derived, _gaps = derive()
-    text = json.dumps(rows_to_json(derived, hand_reviewed()), indent=1, sort_keys=True) + chr(10)
-    if "--write" in sys.argv:
-        DATA.write_text(text, encoding="utf-8", newline=chr(10))
-    print(len(derived), "derived verbs;", len(_gaps), "named gaps")
+
+    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
+    import django
+
+    django.setup()
+    sys.exit(main(sys.argv))

@@ -37,8 +37,12 @@ def _live(queryset):
     from apps.makerspaces.servability import servable_queryset
 
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate
     spaces = servable_queryset(Makerspace.objects.filter(pk__in=live_space_ids("shop"))).values("pk")
-    return queryset.filter(makerspace_id__in=spaces)
+    # A space frozen for a move refuses every order, also the note that would let the others go first. It stays
+    # frozen until a person switches over or reopens it; its orders are due again right after that.
+    frozen = SourceMigrationGate.objects.exclude(state=SourceMigrationGate.State.OPEN).values("makerspace_id")
+    return queryset.filter(makerspace_id__in=spaces).exclude(makerspace_id__in=frozen)
 
 
 def _without_recent_failure(rows, stage):

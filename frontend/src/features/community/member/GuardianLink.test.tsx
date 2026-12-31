@@ -54,6 +54,17 @@ it("says why another account cannot use the link and keeps it for the right one"
   expect(pendingGuardianLink()).toBe("token-1");
 });
 
+it("says that a damaged link does not work instead of a bare not found", async () => {
+  vi.mocked(memberRequest).mockImplementation(async (_path, options) => {
+    if (options?.method === "POST") throw new StructuredApiError(404, { code: "not_found", detail: "Not found." });
+    return { terms, dependents: [] };
+  });
+  open("/m/lab/member#guardian=tok");
+  fireEvent.click(await screen.findByRole("button", { name: "Continue as guardian" }));
+  expect(await screen.findByText("This link is invalid or has expired. Ask the space for a new one.")).toBeVisible();
+  expect(screen.queryByText("Not found.")).toBeNull();
+});
+
 // screens-07 r3 F1 (decision 2291): a stranger connected through a mistyped address had no way out.
 it("lets the connected account say it is not the guardian", async () => {
   vi.mocked(memberRequest).mockImplementation(async (_path, options) => ({ terms, dependents: options?.method === "POST" ? [] : dependents }));

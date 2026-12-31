@@ -6,7 +6,6 @@ New York space (``fill`` builds every required relation).
 * ``correlation.claim_canonical_probe / claim_probe``  a probe is ``expired`` once ``probe_started_at <= now - 72 h`` (inclusive)
 * ``correlation.confirm_canonical_probe / confirm_probe``  ``confirmed_at`` is the clock (kept when already set)
 * ``notification_delivery_claim.claim``  a leg is claimed when ``next_attempt_at <= now`` (inclusive) for ``now + 5 min``; a lapsed lease of an addressed channel is held
-* ``notification_delivery.record_result``  a retry is re-armed ``retry_after`` seconds after the clock; an accepted leg stamps ``accepted_at`` with the clock
 * ``notification_addressed.prepare_whatsapp``  a waiting identity probe retries ``5 min`` after the clock
 * ``messaging.worker.complete``          a retry is re-armed ``60 * 2 ** (attempts - 1)`` seconds after the clock
 * ``senders.reserve_sender``             a retired sender stays reserved while ``retired_at > now - 14 d`` (strict)
@@ -117,17 +116,6 @@ def claim_leg(invoke, case, patch):
         assert (leg.state == "held") is held, (case.name, at)  # a lapsed lease on an addressed channel is held, never re-sent
 
 
-def record_result(invoke, case, patch):
-    end = case.bounds[1]
-    freeze(patch, end)
-    retry = NS(error_code="timeout", accepted=False, ambiguous=False, retryable=True, retry_after=600, provider_id="", message="x")
-    leg = _leg(mk_world(case), channel="slack", provider="slack", state="retrying", retryable=True, attempt_count=1, claim_until=end + FIVE)
-    assert invoke(leg, retry).next_attempt_at == end + timedelta(seconds=600), case.name  # max(retry_after, backoff) seconds, elapsed
-    accepted = NS(error_code="", accepted=True, ambiguous=False, retryable=False, retry_after=0, provider_id="r22a-" + uuid4().hex[:8], message="")
-    leg = _leg(mk_world(case), channel="slack", provider="slack", state="retrying", retryable=True, attempt_count=1, claim_until=end + FIVE)
-    assert invoke(leg, accepted).accepted_at == end, case.name
-
-
 def prepare_whatsapp(invoke, case, patch):
     end = case.bounds[1]
     world = mk_world(case)
@@ -202,7 +190,6 @@ CASES = dict((
     _case(_C, "confirm_canonical_probe", probe_confirmed(_leg, "probe_notification_delivery")),
     _case(_C, "confirm_probe", probe_confirmed(_legacy, "probe_delivery")),
     _case("integrations.notification_delivery_claim", "claim", claim_leg),
-    _case("integrations.notification_delivery", "record_result", record_result),
     _case("integrations.notification_addressed", "prepare_whatsapp", prepare_whatsapp),
     _case("integrations.messaging.worker", "complete", worker_complete),
     _case("integrations.messaging.senders", "reserve_sender", reserve),

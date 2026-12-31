@@ -83,23 +83,34 @@ def due_perks(case, patch):
 
 
 def payee_delete(case, patch):
-    """The erase of a payee's details is judged at the instant of the request."""
-    from apps.payments.event_payouts import payee_workflow as workflow
-    seen = []
-    obligation = NS(version=4, save=lambda **kwargs: None)
+    """A payee's details are erased from the instant ``purge_due_at`` is reached, and no hold is in the way."""
+    from apps.payments.event_payouts import eligibility_workflow, payee_workflow as workflow, queries
+    patch.setattr(workflow, "record", lambda *a, **k: None)
+    patch.setattr(queries, "paid", lambda obligation: 0)
+    due = case.bounds[1]
+    obligation = NS(pk=1, state="open", approved_minor=0, makerspace=None, version=4, save=lambda **kwargs: None)
     context = NS(replay=None, cas=lambda: None, obligation=obligation, actor="owner", finish=lambda: "done")
     patch.setattr(workflow, "command", lambda **kwargs: nullcontext(context))
-    patch.setattr(workflow, "current", lambda obligation, lock=False: "row")
-    patch.setattr(workflow, "purge_locked", lambda obligation, **kwargs: seen.append((kwargs["row"], kwargs["now"])))
+    state = {}
+    patch.setattr(workflow, "current", lambda obligation, lock=False: state["row"])
 
-    def pick(result):
-        got = list(seen)
-        seen.clear()
-        return result, got
+    def outcome(row):
+        def pick(result):
+            return result, row.state, row.details, row.purged_at
+        return pick
 
-    for at in _around(case):
-        freeze(patch, at)
-        yield (), {"request": "r", "obligation_id": 1, "data": {}}, ("done", [("row", at)]), pick
+    for now, held, purged in ((due - EDGE, False, False), (due, False, True), (due + EDGE, False, True),
+                              (due + DAY, True, False)):
+        patch.setattr(eligibility_workflow, "retention_held", lambda obligation, held=held: held)
+        freeze(patch, now)
+        state["row"] = row = NS(pk=2, obligation_id=1, state="revoked", entries=NS(exists=lambda: False),
+                                purge_due_at=due, details="secret", version=0, purged_at=None, save=lambda **k: None)
+        data = {"request": "r", "obligation_id": 1, "data": {}}
+        if purged:
+            yield (), data, ("done", "purged", "", now), outcome(row)
+        else:
+            yield (), data, Exception, None
+            assert (row.state, row.details) == ("revoked", "secret"), (case.name, now)
 
 
 def owner_actions(case, patch):

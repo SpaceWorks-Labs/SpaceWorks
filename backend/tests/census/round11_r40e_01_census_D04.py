@@ -166,7 +166,7 @@ def sent_refund(case, patch):
     end, window = case.bounds[1], timedelta(hours=24)
     patch.setattr(lookup, "look_up_sent_refund", lambda refund, **kwargs: (True, None))
     calls = []
-    patch.setattr(lookup, "_back_off", lambda refund, actor, now, reason, **marks: calls.append(marks))
+    patch.setattr(lookup, "_back_off", lambda refund, actor, now, reason, **marks: calls.append((reason, marks)))
     patch.setattr(services_refunds, "settle_refund", lambda refund, **kwargs: NS(status="failed"))
     status = services_refunds.Refund.Status
 
@@ -177,7 +177,8 @@ def sent_refund(case, patch):
     def outcome(result):
         got, marks = result, list(calls)
         calls.clear()
-        return "resend" if got is None else "released" if got[1] else ("noted" if marks[0] else "waits")
+        assert all(reason == "provider_key_window_elapsed" for reason, _ in marks), marks
+        return "resend" if got is None else "released" if got[1] else ("noted" if marks[0][1] else "waits")
 
     hour = timedelta(hours=1)
     # Nothing is sent again once the window since the first send has passed.

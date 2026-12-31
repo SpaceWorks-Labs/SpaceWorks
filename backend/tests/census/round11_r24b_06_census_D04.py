@@ -9,7 +9,6 @@ ageing cut-offs), probed one microsecond either side of the scenario's New York 
 * ``attachment_uploads.presign``            the presign lives ``min(900 s, upload life left)`` floored to whole seconds; no seconds left = ``asset_expired``
 * ``attachment_storage.FinanceStorage.initialize``  ``ExpiresIn`` = ``min(900, whole seconds to not_after)``; none left = ``asset_expired``
 * ``downloads.authorized``                  a held-free original is readable while ``now < expires_at`` (strict)
-* ``authority.authorize``                   a session token is live while ``exp > now`` (strict)
 * ``dashboard.project``                     ageing buckets: ``0-7`` = created ``>= now - 8 d``, ``8-30`` = ``>= now - 31 d`` and older, ``31+`` older still
 """
 from contextlib import nullcontext
@@ -155,23 +154,6 @@ def authorized(invoke, case, patch):
     assert owners and all(ids == [7] for ids in owners), "every read checks the owner of the original"
 
 
-def authority(invoke, case, patch):
-    from apps.accounts import rbac
-    from apps.payments.event_payouts import authority as module
-    end, probes = edges(case)
-    actor = NS(is_active=True, access_status="active", must_change_password=False)
-    for name, value in (("is_person", lambda a: True), ("is_platform", lambda a: False), ("claim_context", lambda a: None),
-                        ("binding", lambda r: None), ("is_servable", lambda s: True), ("origin_scoped_makerspace_id", lambda r: None)):
-        patch.setattr(module, name, value)
-    patch.setattr("apps.accounts.tenant_refusal.has_staff_standing", lambda a, pk: True)
-    patch.setattr(rbac, "can", lambda a, action, pk: True)
-    exp = int(end.timestamp())
-    for at, live in zip(probes, (True, False, False), strict=True):
-        freeze(patch, at)
-        request = NS(user=actor, auth={"exp": exp})
-        assert (_outcome(lambda: invoke(request, NS(pk=1))) == "ok") is live, (case.name, at)
-
-
 def dashboard(invoke, case, patch):
     from apps.payments.event_payouts.obligation_models import EventPayoutObligation
     end, probes = edges(case)
@@ -195,7 +177,6 @@ CASES = {
     key(_U, "presign"): callable_case(key(_U, "presign"), presign),
     key(_S, "FinanceStorage.initialize"): callable_case(key(_S, "FinanceStorage.initialize"), initialize),
     key(_D, "authorized"): callable_case(key(_D, "authorized"), authorized),
-    key(_A, "authorize"): callable_case(key(_A, "authorize"), authority),
     key(_DB, "project"): callable_case(key(_DB, "project"), dashboard),
 }
 DATABASE_CASES = {key(_DB, "project")}

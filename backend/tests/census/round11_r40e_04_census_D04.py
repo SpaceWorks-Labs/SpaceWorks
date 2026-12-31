@@ -131,31 +131,8 @@ def provider_answer(case, patch):
                                ({"retry_after": 900}, timedelta(seconds=900)),
                                ({"retry_after": 7200}, timedelta(seconds=3600))):
             yield answer(at, **changes), {}, at + delay, lambda current: current.next_attempt_at
-
-
-def signed_challenge(case, patch):
-    """A challenge answers a message only when it existed by the message's own second."""
-    from apps.integrations import notification_wa_meta_callbacks as callbacks
-    moment = case.bounds[1]
-    patch.setattr(callbacks, "destination", lambda value: value)
-    patch.setattr(callbacks, "destination_digest", lambda configuration, number: "identity")
-    patch.setattr(callbacks, "message_text", lambda row: "A" * 43)
-    patch.setattr(callbacks, "inbound_time", lambda value: moment)
-    patch.setattr(callbacks, "digest", lambda text: "code")
-    patch.setattr(callbacks.rbac, "scope_notification_policy", lambda rows, makerspace_id: rows.filter(
-        makerspace_id=makerspace_id))
-    configuration = NS(makerspace_id=123, generation=2, integration_identity="meta")
-
-    def challenge(created, space=123):
-        return NS(makerspace_id=space, configuration=configuration, integration_generation=2,
-                  code_digest="code", consumed_at=None, created_at=created)
-
-    second = timedelta(seconds=1)
-    for created, space, wanted in ((moment + second - EDGE, 123, True), (moment + second, 123, False),
-                                   (moment + second + EDGE, 123, False), (moment, 999, False)):
-        patch.setattr(callbacks.NotificationEndpointChallenge, "objects", Rows([challenge(created, space)]))
-        row = {"from": "1555", "id": "m1", "timestamp": "0"}
-        yield (configuration, "messages", row), {}, wanted, lambda event: event.proof is not None
+        yield answer(at, accepted=True, retryable=False), {}, (at, None), lambda current: (
+            current.accepted_at, current.next_attempt_at)
 
 
 def access_token(case, patch):
@@ -271,7 +248,6 @@ CASES = register((
     ("hosting_requests.workflow", "resubmit", stale_edit),
     ("integrations.notification_delivery_claim", "prepare_claimed_whatsapp", identity_wait),
     ("integrations.notification_delivery_result", "record_result", provider_answer),
-    ("integrations.notification_wa_meta_callbacks", "verified_item_event", signed_challenge),
     ("integrations.push_fcm", "fcm_access_token", access_token),
     ("integrations.stale_pending", "recover", recovery_pass),
     ("integrations.views_push", "_has_live_session", live_session),

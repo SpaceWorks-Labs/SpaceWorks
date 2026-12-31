@@ -8,7 +8,6 @@ days a terminal anchor adds), never a calendar day; the function must therefore 
 * ``attachment_workflow.attach_locked``       an unattached asset attaches while ``created_at + 24 h > now`` (an attached one never expires here)
 * ``attachment_workflow.hold_locked``         a hold needs a review date STRICTLY after now; a release needs none
 * ``payee_workflow.close_locked``             purge_due_at = terminal anchor + exact elapsed days; a closed row is never re-anchored
-* ``payee_workflow.purge_locked``             a payee purges once ``purge_due_at <= now`` (inclusive) and no retention hold
 * ``portable.import_payee``                   an imported payee purges once ``purge_due_at <= now`` unless held / owed
 * ``retention.expire_asset``                  abandoned = unattached and ``created + 24 h <= now``; else expired once ``expires_at <= now``
 """
@@ -94,25 +93,6 @@ def hold(invoke, case, patch):
     assert released.legal_hold_until is None and released.legal_hold_reason_code == ""
 
 
-def purge_locked(invoke, case, patch):
-    from apps.payments.event_payouts import eligibility_workflow, payee_workflow as module, queries
-    silence(patch, module, "record")
-    patch.setattr(eligibility_workflow, "retention_held", lambda obligation: False)
-    patch.setattr(queries, "paid", lambda obligation: 0)
-    due = case.bounds[1]
-    obligation = NS(pk=1, state="open", approved_minor=0, makerspace=None)
-
-    def payee(**given):
-        return NS(obligation_id=1, state="revoked", entries=NS(exists=lambda: False), purge_due_at=due, details="secret", version=0,
-                  purged_at=None, pk=2, save=lambda **k: None, **given)
-    for now, want in ((due - EDGE, "payee_retention_active"), (due, "ok"), (due + EDGE, "ok")):
-        row = payee()
-        assert _outcome(lambda: invoke(obligation, row=row, now=now)) == want, (case.name, now)
-        assert (row.state == "purged" and row.details == "" and row.purged_at == now) is (want == "ok"), (case.name, now)
-    patch.setattr(eligibility_workflow, "retention_held", lambda obligation: True)
-    assert _outcome(lambda: invoke(obligation, row=payee(), now=due + DAY)) == "payee_retention_active"
-
-
 def close_payee(invoke, case, patch):
     from apps.payments.event_payouts import payee_workflow as module
     silence(patch, module, "record")
@@ -176,7 +156,6 @@ CASES = dict([
     _case("attachment_processing", "complete_locked", complete),
     _case("attachment_workflow", "attach_locked", attach),
     _case("attachment_workflow", "hold_locked", hold),
-    _case("payee_workflow", "purge_locked", purge_locked),
     _case("payee_workflow", "close_locked", close_payee),
     _case("portable", "import_payee", import_payee),
     _case("retention", "expire_asset", expire_asset),

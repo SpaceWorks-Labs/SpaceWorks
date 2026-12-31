@@ -77,7 +77,7 @@ def actor():
 
 def request_of():
     from types import SimpleNamespace
-    return SimpleNamespace(user=actor())
+    return SimpleNamespace(user=actor(), data={}, query_params={})  # past the switch, views read both
 
 
 def seed_machine(space):

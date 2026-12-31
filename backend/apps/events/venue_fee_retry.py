@@ -23,6 +23,7 @@ from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from .models import Event
 from .models_venue_fees import EventVenueFee
 from .orders_errors import OrderRefused
+from .venue_fee_notice import notify_blocked
 
 logger = logging.getLogger(__name__)
 GRACE = timedelta(minutes=10)
@@ -50,11 +51,14 @@ def _record_failure(fee, actor, code, blocked):
     ).first()
     if row is None:
         return
+    newly_blocked = blocked and not row.charge_retry_blocked
     row.charge_attempts += 1
     row.last_charge_error, row.charge_retry_blocked = code, blocked
     row.save(update_fields=["charge_attempts", "last_charge_error", "charge_retry_blocked", "updated_at"])
     record(actor, "event.venue_fee_charge_failed", makerspace=row.makerspace, target=row,
            meta={"event_id": row.event_id, "code": code, "attempt": row.charge_attempts, "retry_blocked": blocked})
+    if newly_blocked:
+        notify_blocked(row)
 
 
 def retry_unraised_venue_fees(*, limit=50):

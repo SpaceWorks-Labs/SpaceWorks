@@ -135,6 +135,9 @@ def rollback_oauth_mapping(
             for field, value in previous.items():
                 setattr(merchant, field, value)
             merchant.save(update_fields=list(previous))
+            # The new account was announced when it was mapped; so is the return of the old one.
+            from apps.payments.account_change_notice import space_account_changed
+            space_account_changed(makerspace.pk, actor, "connect")
         audit.record(
             actor,
             "payments.connect_authorization_revoked",

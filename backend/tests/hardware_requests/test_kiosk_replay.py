@@ -15,7 +15,7 @@ from apps.hardware_requests.models import HardwareRequest, ReplayCommand
 from apps.hardware_requests.replay_fingerprint import fingerprint
 from apps.hardware_requests.workflow_errors import DepositRequired
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
-from tests.events.checkin_helpers import make_member
+from tests.events.checkin_helpers import add_membership, make_member
 from tests.hardware_requests.replay_helpers import envelope, execute, prepare, replay_env, validated
 from tests.return_helpers import make_accepted_request, make_product
 
@@ -93,7 +93,8 @@ def test_predecessor_pending_failed_and_cross_aggregate_refusals(replay_env):
     assert prepare(env, wrong).data["code"] == "predecessor_missing"
     from apps.hardware_requests import workflow
     from tests.return_helpers import make_issue_evidence
-    # Another live handover moves accepted -> issued before this queued assign.
+    # Another live handover moves accepted -> issued before this queued assign. An online issue needs a member.
+    add_membership(env.space, env.request.requester)
     workflow.assign_box(env.user, env.request, env.box.code)
     workflow.issue_request(env.user, env.request, make_issue_evidence(env.space, env.user).pk)
     assert execute(env, first).data["code"] == "request_state_changed"

@@ -14,7 +14,7 @@ shows a summary and changes nothing until you confirm.
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
 ```
 
-Run it on a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`. A Mac
+Run it on a 64-bit Linux server (Ubuntu 24.04 is the supported target) as a user with `sudo`. A Mac
 cannot run a SpaceWorks server: the installer refuses it. On Windows, use Ubuntu inside WSL2: see
 [Windows with WSL2](#windows-with-wsl2).
 

@@ -17,7 +17,7 @@ The shared policy lives in the [design-system product rules, rule 8.3](https://g
 
 ## Install in one line
 
-On a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo` (a Mac cannot
+On a 64-bit Linux server (Ubuntu 24.04 is the supported target) as a user with `sudo` (a Mac cannot
 run a SpaceWorks server):
 
 ```sh

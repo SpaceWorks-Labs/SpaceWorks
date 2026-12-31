@@ -59,7 +59,7 @@ About five minutes of your time from a fresh server to a working staff console, 
 it builds the database, which can take up to 45 minutes on a small server. The log of the `migrate`
 service counts the steps.
 
-1. **Run one command** on a 64-bit Linux server (Ubuntu 24.04 is the tested target):
+1. **Run one command** on a 64-bit Linux server (Ubuntu 24.04 is the supported target; the 1.0.0 installer tests on it are part of the release gates):
 
    ```sh
    curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
@@ -324,7 +324,7 @@ providers may have their own operating costs. [Full feature list](docs/FEATURES.
 
 ### The one-line installer
 
-On a 64-bit Linux server (Ubuntu 24.04 is the tested target) as a user with `sudo`:
+On a 64-bit Linux server (Ubuntu 24.04 is the supported target) as a user with `sudo`:
 
 ```sh
 curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
@@ -451,7 +451,7 @@ linked spaces without conferring membership. Staff roles, invitations and machin
 ## Design system
 
 Space Works follows the [Space Works design system](https://spaceworks-labs.github.io/SpaceWorks-Design-System/),
-which this repository carries as the `design-system/` submodule pinned to a release tag (v2.5.1 at 1.0.0), and the
+which this repository carries as the `design-system/` submodule (at 1.0.0 pinned to commit `27a91b2`, two commits after its v2.5.1 tag), and the
 [Space Works brand v1](docs/brand/): neutral first, accent second, and one bold moment per layout.
 
 | | Colour | Hex | Used for |

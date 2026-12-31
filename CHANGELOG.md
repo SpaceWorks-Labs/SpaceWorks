@@ -27,8 +27,8 @@ minutes. Ages are collected only with protected-data encryption on (off by defau
 guide](docs/upgrade-to-1.0.0.md#review-changed-behavior-and-settings) lists refund follow-up and known limits.
 
 **Images.** 1.0.0 publishes exactly two images, `spaceworks-backend` and `spaceworks-frontend` (amd64 and arm64).
-The all-in-one image is retired and `ghcr.io/spaceworks-labs/spaceworks-allinone` has been removed from the
-registry (no installation used it). A single-box install must move to standard containers before updating —
+The all-in-one image is retired: it is no
+longer built or published. A single-box install must move to standard containers before updating —
 [switch steps](docs/update-recovery.md#moving-off-a-single-box-install); setup and update refuse the old choice.
 
 - **Printing folded into Machine service** — the separate `printing` module is retired; Machine service handles

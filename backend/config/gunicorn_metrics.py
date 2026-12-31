@@ -8,6 +8,16 @@ access_log_format = (
 )
 
 
+def when_ready(server):
+    # Once per server start, in the master: recycled workers do not repeat it (decision 2416).
+    from config.mail_security import UNSET, smtp_security
+
+    warning = smtp_security(os.environ.get("EMAIL_USE_TLS", UNSET), os.environ.get("EMAIL_USE_SSL", ""),
+                            os.environ.get("EMAIL_PORT") or "587")[2]
+    if warning:
+        server.log.warning(warning)
+
+
 def child_exit(server, worker):
     if os.environ.get("PROMETHEUS_MULTIPROC_DIR"):
         from prometheus_client import multiprocess

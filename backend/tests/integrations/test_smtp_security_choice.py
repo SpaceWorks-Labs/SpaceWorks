@@ -5,6 +5,7 @@ import re
 import subprocess
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -44,23 +45,32 @@ def test_only_a_direct_ssl_port_changes_what_a_running_server_does(tls, ssl, por
     assert probe()._ignored_ssl(values) is bool(warning)  # a new setup is refused exactly the warned pairs
 
 
-def test_a_running_server_with_an_ignored_ssl_is_warned_at_start_and_by_the_check(settings, caplog):
-    from apps.integrations.mail_security_check import tls_and_ssl_check, warn_at_start
+def test_a_running_server_with_an_ignored_ssl_is_warned_at_web_start_and_by_the_check_command(settings, monkeypatch):
+    from apps.integrations.mail_security_check import tls_and_ssl_check
+    from config.gunicorn_metrics import when_ready
 
+    said = []
+    server = SimpleNamespace(log=SimpleNamespace(warning=said.append))
+    for name, value in {"EMAIL_USE_TLS": "auto", "EMAIL_USE_SSL": "True", "EMAIL_PORT": ""}.items():
+        monkeypatch.setenv(name, value)
+    when_ready(server)
+    monkeypatch.setenv("EMAIL_PORT", "465")
+    when_ready(server)  # SSL applies there: nothing to say
+    assert said == [OTHER_PORT]
+    settings.EMAIL_SECURITY_WARNING = BOTH
+    monkeypatch.setattr(sys, "argv", ["manage.py", "check"])
+    assert [(found.id, found.msg) for found in tls_and_ssl_check()] == [("integrations.W2416", BOTH)]
+    monkeypatch.setattr(sys, "argv", ["manage.py", "run_scheduled_tasks"])  # Django checks before every command
+    assert tls_and_ssl_check() == []
     settings.EMAIL_SECURITY_WARNING = ""
-    warn_at_start()
-    assert tls_and_ssl_check() == [] and "EMAIL_USE_SSL" not in caplog.text
-    for warning in (BOTH, OTHER_PORT):
-        settings.EMAIL_SECURITY_WARNING = warning
-        warn_at_start()
-        assert [(found.id, found.msg) for found in tls_and_ssl_check()] == [("integrations.W2416", warning)]
-        assert warning in caplog.text
+    monkeypatch.setattr(sys, "argv", ["manage.py", "check"])
+    assert tls_and_ssl_check() == []
 
 
 @pytest.mark.parametrize(("tls", "ssl", "port", "expected"), [
     ("False", "True", "465", ["SMTP_SSL"]), ("", "1", "2465", ["SMTP_SSL"]), ("true", "True", "587", ["SMTP", "starttls"]),
     ("1", "", "587", ["SMTP", "starttls"]), ("", "", "587", ["SMTP", "starttls"]),
-    ("", "True", "587", ["SMTP", "starttls"]), ("False", "True", "25", ["SMTP"])])
+    ("", "True", "587", ["SMTP", "starttls"]), ("False", "True", "25", ["SMTP"]), ("", "", "", ["SMTP", "starttls"])])
 def test_the_installer_check_connects_the_way_the_app_will(monkeypatch, tls, ssl, port, expected):
     spec = importlib.util.spec_from_file_location("probe_external_ssl", ROOT / "scripts/installer/probe-external.py")
     module = importlib.util.module_from_spec(spec)
@@ -74,12 +84,13 @@ def test_the_installer_check_connects_the_way_the_app_will(monkeypatch, tls, ssl
         def __getattr__(self, name):
             return lambda *args, **kwargs: opened.append(name) if name == "starttls" else None
 
-    monkeypatch.setattr(module.smtplib, "SMTP", lambda *a, **k: Server("SMTP"))
-    monkeypatch.setattr(module.smtplib, "SMTP_SSL", lambda *a, **k: Server("SMTP_SSL"))
+    ports = []
+    monkeypatch.setattr(module.smtplib, "SMTP", lambda *a, **k: ports.append(a[1]) or Server("SMTP"))
+    monkeypatch.setattr(module.smtplib, "SMTP_SSL", lambda *a, **k: ports.append(a[1]) or Server("SMTP_SSL"))
     for name, value in {"HOST": "smtp.example.org", "PORT": port, "TLS": tls, "SSL": ssl}.items():
         monkeypatch.setenv("SW_PROBE_SMTP_" + name, value)
     module.check_email()
-    assert opened == expected
+    assert opened == expected and ports == [int(port or 587)]
 
 
 def installer(script, **env):

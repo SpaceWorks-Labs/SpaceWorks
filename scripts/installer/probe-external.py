@@ -196,7 +196,7 @@ def check_email():
     if not (use_tls or use_ssl) and not is_private(host) and (env("SMTP_USER") or env("SMTP_PASSWORD")):
         raise Fail("A mail server on another network must use STARTTLS when login credentials are set.")
     try:
-        port = int(env("SMTP_PORT", "587"))
+        port = int(env("SMTP_PORT") or "587")  # an empty EMAIL_PORT= is 587, as in the app
         if use_ssl:
             smtp = smtplib.SMTP_SSL(host, port, timeout=15, context=ssl.create_default_context())
         else:

@@ -124,3 +124,43 @@ def test_an_event_invitation_stops_when_registration_closed_while_it_waited(monk
     log = SimpleNamespace(source_id=1, makerspace_id=1, to_email="a@example.org", source_metadata={},
                           created_at=now + written)
     assert services_bulk_invites.prepare_invitation(log) is sent
+
+
+@pytest.mark.parametrize("kind,status,age,sent", [
+    ("bill", "pending", 2 * DAY, True), ("bill", "waived", 2 * DAY, False), ("bill", "paid_online", 2 * DAY, False),
+    ("bill", "paid_offline", timedelta(hours=1), True), ("receipt", "paid_offline", 2 * DAY, True),
+    ("bill", "canceled", 2 * DAY, False), ("bill", "canceled", timedelta(hours=1), False),
+    ("receipt", "canceled", 2 * DAY, True), ("credit_note", "canceled", 2 * DAY, True),
+])
+def test_a_late_bill_is_not_sent_for_a_settled_charge(monkeypatch, kind, status, age, sent):
+    document = SimpleNamespace(kind=kind, payment=SimpleNamespace(
+        status=status, member=SimpleNamespace(email="a@example.org")))
+    monkeypatch.setattr(document_email_dispatch, "allow_document_attempt", lambda log: True)
+    monkeypatch.setattr(document_delivery, "authorized_document", lambda *args, **kwargs: document)
+    monkeypatch.setattr(notifications_p2, "document_body", lambda row: {"subject": "s", "text": "t"})
+    monkeypatch.setattr(delivery_content, "render", lambda *args, **kwargs: None)
+    log = SimpleNamespace(source_id="4", makerspace_id=2, recipient_id=9, event="document_issued",
+                          source_metadata={"document": {"document_id": 4, "kind": kind}},
+                          created_at=timezone.now() - age)
+    assert document_delivery.prepare_document_email(log) is sent
+
+
+@pytest.mark.parametrize("status,age,sent", [
+    ("pending", 2 * DAY, True), ("waived", 2 * DAY, False), ("canceled", timedelta(hours=1), False),
+])
+def test_a_bill_mail_of_an_envelope_is_checked_right_before_it_goes(monkeypatch, status, age, sent):
+    document = SimpleNamespace(kind="bill", payment=SimpleNamespace(status=status))
+    envelope = SimpleNamespace(
+        source_id=4, source_kind="payments.document", event="document_issued", recipient_id=9, makerspace=None,
+        recipient=SimpleNamespace(email="a@example.org", refresh_from_db=lambda: None))
+    monkeypatch.setattr(document_email_dispatch, "allow_document_attempt", lambda log: True)
+    monkeypatch.setattr(NotificationEnvelope, "objects", _Query(row=envelope))
+    monkeypatch.setattr(notification_resolution, "eligible", lambda row: True)
+    monkeypatch.setattr(operations_p2, "scoped", lambda *args, **kwargs: _Query(row=document))
+    monkeypatch.setattr(notification_sources, "render", lambda row: {"subject": "s", "text": "t"})
+    monkeypatch.setattr(notification_links, "external_links", lambda space, content: content)
+    monkeypatch.setattr(document_delivery, "attachment_references", lambda row: ())
+    monkeypatch.setattr(delivery_content, "render", lambda *args, **kwargs: None)
+    log = SimpleNamespace(source_id=4, makerspace_id=2, recipient_id=9, event="document_issued", to_email="",
+                          source_metadata={}, created_at=timezone.now() - age)
+    assert notification_direct_mail.prepare(log) is sent

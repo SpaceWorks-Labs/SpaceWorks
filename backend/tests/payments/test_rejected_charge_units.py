@@ -72,6 +72,7 @@ def test_the_payment_reminder_stops_and_comes_back(registration, monkeypatch):
     monkeypatch.setattr(reminders, "_eligible", lambda _space: True)
     monkeypatch.setattr(reminders, "_payments", lambda _space: NS(filter=lambda **_: NS(first=lambda: charge)))
     monkeypatch.setattr(reminders, "_steps", lambda *_: asked.append(1) or (None, ()))
+    monkeypatch.setattr(reminders, "_days", lambda _space: (0,))  # the space's ladder is a database row
     reminder = NS(subject="8", due_at="another day", offset_seconds=0)
     assert reminders._current_payment(SPACE, reminder, None) is None and asked == []
     registration.status = "registered"

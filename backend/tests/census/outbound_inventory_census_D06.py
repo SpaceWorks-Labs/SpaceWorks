@@ -156,15 +156,19 @@ class Inventory(ast.NodeVisitor):
         for node, stack, method, spelled in self.unclassified:
             for callee in reversed(found.get(id(node), [])):
                 partial = spelled == "functools.partial"
-                # Only a client that some call built (or a partial): a plain function of ours is not one.
-                if callee == spelled or "?" in callee or callee.startswith("apps.") or not (partial or "()" in callee):
+                # A client function handed in as an argument is called by the parameter's bare name.
+                handed = "." not in spelled and callee.startswith(("requests.", "httpx.", "urllib.request."))
+                # Else only a client that some call built (or a partial): a plain function of ours is not one.
+                if callee == spelled or "?" in callee or callee.startswith("apps.") \
+                        or not (handed or partial or "()" in callee):
                     continue
-                kind = self.classify(callee, callee.rpartition(".")[2] if partial else method)
+                kind = self.classify(callee, callee.rpartition(".")[2] if partial or handed else method)
                 if kind:
                     owner = ".".join(stack) or "<module>"
                     self.ordinals[owner, callee] += 1
                     self.sites.append(Site(self.path, owner, callee, node.lineno, kind, self.ordinals[owner, callee]))
-                    break
+                    if not handed:  # a handed-in function: each one passed is its own call
+                        break
 
     def _console_mail(self, node):
         receiver = node.func.value if isinstance(node.func, ast.Attribute) else None

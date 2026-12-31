@@ -6,7 +6,7 @@ carries on, and nothing is released, deleted or counted as done that was not.
 from contextlib import nullcontext
 from datetime import timedelta
 from types import SimpleNamespace as NS
-from unittest.mock import Mock
+from unittest.mock import MagicMock, Mock
 
 import pytest
 from botocore.exceptions import ConnectTimeoutError, ReadTimeoutError
@@ -148,6 +148,28 @@ def test_an_unanswered_refund_stays_sent_and_is_not_read_as_refused(monkeypatch)
     assert api.refunds.create.call_args.kwargs["options"]["idempotency_key"] == "hosting-extra-1-pi_1-0"
 
 
+@pytest.mark.parametrize("method", ["online_stripe", "online_razorpay"])
+@pytest.mark.parametrize(("refusal", "outcome"), [(None, "unknown"), (400, "failed")])
+def test_an_empty_refund_list_means_unknown_unless_the_provider_refused(monkeypatch, method, refusal, outcome):
+    import requests
+
+    from apps.managed_hosting import extra_payments
+
+    fault = requests.Timeout("slow")
+    if refusal:
+        fault = Exception("refused")
+        fault.http_status = refusal
+    api = _stripe_refunds(monkeypatch, create=fault)
+    api.refunds.list.return_value = {"data": []}
+    monkeypatch.setattr(requests, "post", Mock(side_effect=fault))
+    monkeypatch.setattr(requests, "get", Mock(return_value=Mock(json=lambda: {"items": []})))
+    settings_row = NS(razorpay_key_id="id", secret=lambda name: "s")
+    item = {"reference": "p_1", "method": method, "amount_minor": 100, "failures": 0}
+    assert extra_payments._send(settings_row, NS(pk=1), item) == outcome
+    if method == "online_razorpay":
+        assert requests.post.call_args.kwargs["timeout"] > 0 and requests.get.call_args.kwargs["timeout"] > 0
+
+
 def test_a_refund_lookup_that_times_out_writes_no_answer(monkeypatch):
     from apps.managed_hosting import extra_payments
 
@@ -200,11 +222,24 @@ def test_an_upload_whose_parts_cannot_be_listed_is_not_completed(failure):
 
 
 @pytest.mark.parametrize("failure", TIMEOUTS)
-def test_parts_that_cannot_be_listed_are_not_counted_as_zero(failure):
-    from apps.operations.cloud_quotas import sampling
+def test_parts_that_cannot_be_listed_are_recorded_as_unknown_usage(monkeypatch, failure):
+    """Through `sample_storage_chunk`: red if it stops catching the provider's failure."""
+    from apps.operations.cloud_quotas import sampling, storage, storage_clients
 
-    client = Mock()
+    client, rows = Mock(), MagicMock()
     client.list_parts.side_effect = failure
-    cursor = {"uploads": [{"Key": "one", "UploadId": "upload"}]}
-    with pytest.raises(type(failure)):  # sample_chunk catches it and records the usage as unknown
-        sampling._multipart(client, NS(identity=NS(bucket="bucket")), cursor)
+    cursor = {"configuration": "f", "phase": "multipart", "uploads": [{"Key": "one", "UploadId": "upload"}]}
+    row = NS(started_at=timezone.now(), cursor=cursor, generation=1, observed=0)
+    rows.objects.get_or_create.return_value = (row, False)
+    rows.objects.select_for_update.return_value.get.return_value = row
+    monkeypatch.setattr(sampling, "CloudObjectAccount", rows)
+    monkeypatch.setattr(sampling, "transaction", NS(atomic=nullcontext))
+    monkeypatch.setattr(sampling, "storage_budget", lambda **_: nullcontext())
+    contract = NS(identity=NS(fingerprint="i", bucket="bucket"), fingerprint="f")
+    monkeypatch.setattr(sampling, "configured_contracts", lambda: {"evidence": contract})
+    monkeypatch.setattr(storage, "enabled", lambda: True)
+    monkeypatch.setattr(storage_clients, "binding_client", lambda *_: client)
+    result = sampling.sample_storage_chunk(NS(checkpoint={}, check=lambda: None, deadline=None))
+    assert result.checkpoint == {"role": 0}
+    rows.objects.filter.return_value.update.assert_called_once_with(reason="storage_usage_unknown")
+    client.close.assert_called_once()

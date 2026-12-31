@@ -188,6 +188,8 @@ OBSERVED_SITES = {
     'apps/makerspaces/resource_clone.py:AssetCopies.copy_image:storage.copy_object#1': 'storage',
     'apps/makerspaces/website_assets.py:_put:apps.evidence.storage._client().put_object#1': 'storage',
     'apps/makerspaces/website_serving.py:private_image_response:apps.evidence.storage._client().get_object#1': 'storage',
+    'apps/managed_hosting/extra_payments.py:_razorpay:requests.get#1': 'http',
+    'apps/managed_hosting/extra_payments.py:_razorpay:requests.post#1': 'http',
     'apps/managed_hosting/extra_payments.py:_read:stripe.StripeClient().v1.refunds.list#1': 'stripe',
     'apps/managed_hosting/extra_payments.py:_send:stripe.StripeClient().v1.refunds.create#1': 'stripe',
     'apps/managed_hosting/online_lookup.py:_delayed:stripe.StripeClient().v1.payment_intents.retrieve#1': 'stripe',

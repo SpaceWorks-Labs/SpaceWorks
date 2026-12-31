@@ -170,6 +170,8 @@ def test_completion_bindings_are_exact_live_nonexempt_sites():
     ("import stripe\ndef api():\n return stripe.StripeClient('k').v1\n"
      "def go():\n api().refunds.list()", ("stripe",)),
     ("def go(rows):\n requests = {row: 1 for row in rows}\n requests.get(1)", ()),
+    ("import requests\ndef send(method):\n method('u', timeout=1)\n"
+     "def go():\n send(requests.post)\n send(requests.get)", ("http", "http")),
 ])
 def test_detector_recognizes_aliases_sessions_sdk_and_local_lookup(source, expected):
     assert tuple(site.kind for site in scan_source("fixture.py", source)) == expected

@@ -5,7 +5,7 @@ sites and never changes or loses one. A value is a list of possible dotted names
 several classify, the last one wins (the `else` branch of a conditional, which is the normal path).
 
 * factory: `f(...)` stands for what `f` returns, followed into the `apps` module that defines it;
-* parameter: what callers in the same module pass in;
+* parameter: what callers in the same module pass in, a client or a client function (`requests.post`);
 * partial: `partial(requests.request, ...)` is the call, counted where it is built.
 
 Not followed: a client kept on `self`, or passed in only from another module.
@@ -17,6 +17,7 @@ from pathlib import Path
 BACKEND = Path(__file__).resolve().parents[2]
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 DEPTH = 5
+NETWORK = ("requests.", "httpx.", "urllib.request.")
 
 
 class Module:
@@ -141,9 +142,11 @@ class Callers(Reader):
             positional = [arg.arg for arg in (*function.args.posonlyargs, *function.args.args)]
             given = [*zip(positional, node.args), *((word.arg, word.value) for word in node.keywords if word.arg)]
             for parameter, value in given:
-                found = [item for item in self.values(value) if item.endswith(("()", ".v1", ".v2"))]
-                if found:
-                    self.passed[(function.name, parameter)] = found
+                found = [item for item in self.values(value)
+                         if item.endswith(("()", ".v1", ".v2")) or "()." in item or item.startswith(NETWORK)]
+                if found:  # every caller counts: two may pass different functions
+                    before = self.passed.get((function.name, parameter), [])
+                    self.passed[(function.name, parameter)] = list(dict.fromkeys([*before, *found]))
         self.generic_visit(node)
 
 

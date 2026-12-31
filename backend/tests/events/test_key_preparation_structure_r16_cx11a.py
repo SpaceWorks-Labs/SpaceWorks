@@ -80,6 +80,23 @@ EXPECTED.update({
 })
 
 
+# A ticket offer whose mail was never sent goes again, from the maintenance sweep and without a caller. `run_admitted`
+# admits the read of the event before `_replace` reads the stored address; `_replace` prepares and creates no key. It
+# locks the space, then the offer, and asks the checks of the acceptance before `send_offer` reads the address.
+EXPECTED.update({
+    'transfer_resend._replace': ('transfers.send_offer',),
+    'transfer_resend.resend_unsent_offers': ('transfer_resend._replace',),
+})
+
+
+def test_a_resent_ticket_offer_is_replaced_only_inside_its_admission():
+    node = source("transfer_resend.py", "resend_unsent_offers")
+    admitted = next(child for child in ast.walk(node) if isinstance(child, ast.Call) and dotted(child.func) == "run_admitted")
+    inside = [child for child in ast.walk(admitted) if isinstance(child, ast.Call) and dotted(child.func) == "_replace"]
+    every = [child for child in ast.walk(node) if isinstance(child, ast.Call) and dotted(child.func) == "_replace"]
+    assert inside == every and len(every) == 1
+
+
 def test_no_unreviewed_key_preparation_entrypoints_or_wrappers():
     assert inventory() == EXPECTED
 
@@ -139,6 +156,8 @@ ORDER = (
     ("hackathons/admission_workflow.py", "save_application", "require_preparation_gates", "prepare"),
     ("contributions/role_workflow.py", "apply", "require_role_audience", "prepare"),
     ("contributions/role_workflow.py", "edit", "require_role_audience", "prepare"),
+    ("transfer_resend.py", "_replace", "lock_audited_rows", "send_offer"),
+    ("transfer_resend.py", "_replace", "_acceptable", "send_offer"),
 )
 
 

@@ -193,6 +193,7 @@ export function notificationEventLabel(key: string): string {
     "platform.hosting_invoice_voided": t`Hosting invoice voided`,
     "platform.hosting_invoice_due_soon": t`Hosting invoice due soon`,
     "platform.hosting_invoice_overdue": t`Hosting invoice overdue`,
+    "platform.hosting_invoice_refund_failed": t`Hosting refund failed`,
     staff_role_granted: t`Staff role granted or restored`, staff_role_changed: t`Staff role or machine scope changed`,
     staff_role_revoked: t`Staff role revoked summary`, access_restricted: t`Account restriction summary`,
     access_restored: t`Account restoration summary`, authority_changed: t`Organization authority summary`,

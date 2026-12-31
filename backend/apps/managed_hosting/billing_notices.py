@@ -21,11 +21,17 @@ from .models import HostingInvoice
 logger = logging.getLogger(__name__)
 SOURCE = "platform.hosting_invoice"
 ACTION = "platform.hosting_invoice_notice"
-KINDS = ("issued", "paid", "voided", "due_soon", "overdue")
+KINDS = ("issued", "paid", "voided", "due_soon", "overdue", "refund_failed")
+# A refund of an extra payment that the provider refused after first accepting it: what is true for each side.
+REFUND_FAILED_PAYER = gettext_noop("A refund of an extra payment on hosting invoice {number} did not go through, "
+                                   "so that money has not been returned yet. Contact the platform operator.")
+REFUND_FAILED_OPERATOR = gettext_noop("Platform billing: the refund of an extra payment on hosting invoice "
+                                      "{number} failed. Open platform billing and send it again.")
 SUBJECT = gettext_noop("Hosting invoice {number}: {kind}")
 BODY = gettext_noop("Hosting invoice {number}: {amount} {currency}. Due: {due_on}. Sign in to review billing.")
 LABELS = {"issued": gettext_noop("issued"), "paid": gettext_noop("paid"), "voided": gettext_noop("voided"),
-          "due_soon": gettext_noop("due soon"), "overdue": gettext_noop("overdue")}
+          "due_soon": gettext_noop("due soon"), "overdue": gettext_noop("overdue"),
+          "refund_failed": gettext_noop("refund failed")}
 
 
 def recipients(invoice):
@@ -46,6 +52,8 @@ def recipients(invoice):
 def _live(invoice, kind):
     if not plans_enabled() or not invoice.makerspace_id or not is_hosted(invoice.makerspace_id):
         return False
+    if kind == "refund_failed":  # extra money exists only on a closed invoice
+        return invoice.status != "open"
     expected = "paid" if kind == "paid" else "void" if kind == "voided" else "open"
     return invoice.status == expected
 
@@ -95,7 +103,11 @@ def eligible(envelope):
 
 
 def render(envelope):
-    return {"subject": gettext("Hosting billing update"), "text": gettext("Sign in to review your hosting invoice."),
+    text = gettext("Sign in to review your hosting invoice.")
+    if envelope.event == "hosting_invoice_refund_failed":
+        number = HostingInvoice.objects.filter(pk=envelope.source_id).values_list("number", flat=True).first()
+        text = gettext(REFUND_FAILED_PAYER).format(number=number)
+    return {"subject": gettext("Hosting billing update"), "text": text,
             "link": f"/m/{envelope.makerspace.slug}/admin/usage?invoice={envelope.source_id}"}
 
 
@@ -124,6 +136,11 @@ def prepare(log):
     templates = configured.get(variant, configured).get(receipt.meta["kind"], {})
     with override_for(user=user):
         values["kind"] = gettext(LABELS[receipt.meta["kind"]])
+        if receipt.meta["kind"] == "refund_failed":  # no configured wording and no amount: the invoice's is not the refund's
+            wording = REFUND_FAILED_OPERATOR if variant == "operator" else REFUND_FAILED_PAYER
+            mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),
+                         text_body=gettext(wording).format(**values))
+            return True
         mail_content(log, to_email=user.email, subject=templates.get("subject", gettext(SUBJECT)).format(**values),
             text_body=templates.get("body", gettext("Platform billing: hosting invoice {number}: {amount} {currency}. "
                 "Due: {due_on}. Open platform billing to review.") if variant == "operator" else gettext(BODY)).format(**values))

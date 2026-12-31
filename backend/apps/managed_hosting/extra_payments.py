@@ -108,6 +108,19 @@ def _finish(actor, invoice, reference, outcome):
             audit.record(actor, "managed_hosting.invoice_extra_refund_failed", makerspace=invoice.makerspace,
                          target=invoice, meta={
                 "reference": reference, "amount_minor": item["amount_minor"], "currency": item["currency"]})
+    # A refusal at the press is on the operator's screen; one found later is told, after the record is saved.
+    if outcome == "failed" and actor is None:
+        _tell_failed(invoice, f"refund:{reference}:{item['failures']}")
+
+
+def _tell_failed(invoice, slot):
+    from .billing_notices import notify
+
+    try:
+        notify(invoice, "refund_failed", slot=slot)
+    except Exception as exc:  # noqa: BLE001 - the recorded failure stands; the billing screen shows it
+        logger.error("hosting_extra_refund_notice_failed", extra={
+            "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})
 
 
 def pending_refunds():

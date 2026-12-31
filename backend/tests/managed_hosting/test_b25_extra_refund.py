@@ -116,3 +116,24 @@ def test_a_page_paid_while_it_was_being_closed_gives_no_new_page(monkeypatch):
     with pytest.raises(online_lookup.InvoicePaid):
         online_lookup.clear_unclosed(None, SimpleNamespace(pk=5, unclosed_pages=[["stripe", "cs_0"]]))
     assert settled.called
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refund_that_fails_later_is_told_once_to_the_operator_and_the_payer(world, monkeypatch):
+    from apps.integrations.models import EmailLog
+    from apps.managed_hosting.billing_notices import recipients
+
+    _, invoice, _, _ = world
+    actor = get_user_model().objects.create_superuser("b25-d15", "b25-d15@example.invalid", "x")
+    billing.record_payment(actor, invoice.pk, method="cash", reference="R1", received_on=invoice.due_on)
+    online.settle({"invoice_id": str(invoice.pk), "amount_minor": invoice.amount_minor,
+                   "currency": invoice.currency, "reference": "pi_x", "method": "online_stripe"})
+    monkeypatch.setattr(extra_payments, "_send", Mock(return_value="pending"))
+    extra_payments.refund_extra_payment(actor, invoice.pk, "pi_x")
+    invoice.refresh_from_db()
+    monkeypatch.setattr(extra_payments, "_read", lambda *_: "failed")
+    for _ in range(2):
+        online_lookup.unpaid_pages()
+    told = list(EmailLog.objects.filter(event="hosting_invoice_refund_failed").values_list("recipient_id", flat=True))
+    managers, operators = recipients(invoice)
+    assert actor.pk in operators and sorted(told) == sorted(managers | operators)

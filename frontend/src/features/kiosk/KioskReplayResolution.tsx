@@ -14,6 +14,8 @@ export function KioskReplayResolution({ row }: { row: RecoveryReplay }) {
   const [error, setError] = useState<string | null>(null);
   const mutation = useResolveReplay(row.makerspace_id);
   if (row.resolution_code) return null;
+  // A queued return that met a return entered meanwhile: staff say whether it is the same one (offline-423).
+  const meanwhile = row.failure_code === "return_recorded_meanwhile";
 
   function openStation() {
     try {
@@ -28,11 +30,13 @@ export function KioskReplayResolution({ row }: { row: RecoveryReplay }) {
   }
   return <div className="mt-3 grid gap-3">
     <div className="flex flex-wrap gap-2">
-      <button type="button" className="desk-button" aria-expanded={confirm} disabled={mutation.isPending} onClick={() => setConfirm(true)}>{t`Acknowledge — no change occurred`}</button>
-      <button type="button" className="desk-button" aria-expanded={correct} onClick={() => setCorrect(true)}>{t`Correct online`}</button>
+      <button type="button" className="desk-button" aria-expanded={confirm} disabled={mutation.isPending} onClick={() => setConfirm(true)}>{meanwhile ? t({ id: "offline423.already", message: "Already entered" }) : t`Acknowledge — no change occurred`}</button>
+      <button type="button" className="desk-button" aria-expanded={correct} onClick={() => setCorrect(true)}>{meanwhile ? t({ id: "offline423.another", message: "It is another part" }) : t`Correct online`}</button>
     </div>
     {confirm ? <section className="grid gap-2" aria-label={t`Confirm no physical change`}>
-      <p className="text-sm">{t`Confirm you verified that no physical change occurred. This records review only and does not alter inventory, the request or the failed evidence.`}</p>
+      <p className="text-sm">{meanwhile
+        ? t({ id: "offline423.already_confirm", message: "Confirm that the entry above is this same return. The queued entry is cleared and nothing else is recorded. Its photo stays with this record." })
+        : t`Confirm you verified that no physical change occurred. This records review only and does not alter inventory, the request or the failed evidence.`}</p>
       <button type="button" className="desk-button-primary" disabled={mutation.isPending} onClick={() => {
         setError(null);
         mutation.mutate({ id: row.id, resolution_code: "acknowledged_no_change" }, {

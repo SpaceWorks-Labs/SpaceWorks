@@ -38,6 +38,8 @@ CATALOG = {
     "qr_mismatch": (400, "The scanned QR does not match this handover."),
     "request_state_changed": (409, "The request is no longer in the required state."),
     "loan_state_changed": (409, "The direct loan is no longer in the required state."),
+    "return_recorded_meanwhile": (409, "A return for this handover was recorded after this one was made."),
+    "handout_recorded_meanwhile": (409, "A handout to this borrower was recorded after this one was made."),
     "deposit_unsettled": (409, "The blocking deposit must be settled before issue."),
     "guest_pass_required": (403, "The borrower needs an active guest pass."),
     "guest_pass_no_borrow": (403, "The guest pass does not allow borrowing."),

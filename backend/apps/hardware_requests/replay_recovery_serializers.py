@@ -11,6 +11,7 @@ from apps.accounts import rbac
 from apps.hardware_requests.replay_serializers import hide_private_failure
 from apps.hardware_requests.models_replay import ReplayCommand
 from apps.hardware_requests.replay_recovery_policy import OPERATION_ACTIONS, subject_context
+from apps.hardware_requests.replay_recovery_meanwhile import recorded_meanwhile
 from apps.hardware_requests.replay_recovery_subject import subject_summary
 from apps.makerspaces.colleague_names import staff_name
 
@@ -18,6 +19,12 @@ from apps.makerspaces.colleague_names import staff_name
 class ReplaySubjectSummarySerializer(serializers.Serializer):
     borrower = serializers.CharField(allow_null=True)
     items = serializers.ListField(child=serializers.CharField())
+
+
+class ReplayMeanwhileReturnSerializer(serializers.Serializer):
+    recorded_at = serializers.DateTimeField()
+    quantity = serializers.IntegerField(allow_null=True)
+    recorded_by = serializers.CharField()
 
 
 class ReplayRecoverySerializer(serializers.ModelSerializer):
@@ -41,6 +48,7 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
     resolved_by_display = serializers.SerializerMethodField()
     retained_until = serializers.SerializerMethodField()
     subject_summary = serializers.SerializerMethodField()
+    recorded_meanwhile = serializers.SerializerMethodField()
 
     class Meta:
         model = ReplayCommand
@@ -51,7 +59,7 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
                   "recovery_request_id", "recovery_loan_id", "result_request_id", "result_loan_id",
                   "result_return_event_id", "predecessor_id", "predecessor_state", "evidence_id",
                   "can_view_evidence", "resolution_code", "resolved_at", "resolved_by_display",
-                  "replacement_command_id", "subject_summary")
+                  "replacement_command_id", "subject_summary", "recorded_meanwhile")
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
@@ -83,6 +91,10 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
     @extend_schema_field(ReplaySubjectSummarySerializer(allow_null=True))
     def get_subject_summary(self, obj):
         return subject_summary(obj, self.context["request"].user)
+
+    @extend_schema_field(ReplayMeanwhileReturnSerializer(many=True))
+    def get_recorded_meanwhile(self, obj):
+        return recorded_meanwhile(obj, self.context, self._staff)
 
     def get_retained_until(self, obj) -> str:
         return (obj.completed_at + timedelta(seconds=settings.KIOSK_REPLAY_RETENTION_SECONDS)).isoformat()

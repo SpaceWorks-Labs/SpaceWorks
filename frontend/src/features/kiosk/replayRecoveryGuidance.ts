@@ -25,6 +25,8 @@ const SERVER_GUIDANCE = (): Record<string, string> => ({
   qr_mismatch: t`Verify the tool or box belongs to this handover and scan its current QR.`,
   request_state_changed: t`Review the current request. If another operator completed it, verify no change occurred here.`,
   loan_state_changed: t`Review the current loan. If already returned, verify no change occurred here.`,
+  return_recorded_meanwhile: t({ id: "offline423.return_guidance", message: "A return was recorded while this one waited. If it is the same return, mark it as already entered. If it is another part, record it again." }),
+  handout_recorded_meanwhile: t({ id: "offline423.handout_guidance", message: "A handout to this borrower was recorded while this one waited. Check what they have before recording anything else." }),
   deposit_unsettled: t`Have authorized staff settle the blocking deposit before a new issue.`,
   presence_expired: t`Have the borrower establish current presence before correcting online.`,
   membership_required: t`Have authorized staff review the borrower's membership before correcting online.`,
@@ -52,6 +54,8 @@ export function replayFailureLabel(code: string | null): string {
   switch (code) {
     case "qr_revoked": case "qr_mismatch": return t`Wrong or retired QR label`;
     case "request_state_changed": return t`The request changed meanwhile`;
+    case "return_recorded_meanwhile": return t({ id: "offline423.return_label", message: "Another return was recorded meanwhile" });
+    case "handout_recorded_meanwhile": return t({ id: "offline423.handout_label", message: "Another handout was recorded meanwhile" });
     case "loan_state_changed": return t`The loan changed meanwhile`;
     case "evidence_missing": case "evidence_invalid": return t`Photo missing or unreadable`;
     case "command_expired": case "lease_expired": case "clock_skew": return t`Saved too long offline`;

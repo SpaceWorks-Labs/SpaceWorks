@@ -1,11 +1,20 @@
 import { formatLocale } from "../../lib/format";
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { useState } from "react";
 import { staffRequest } from "../../lib/api";
 import { evidenceErrorText } from "../staff/evidenceUi";
 import type { RecoveryReplay } from "./useKioskReplays";
 import { replayGuidance, replayResolutionLabel } from "./replayRecoveryGuidance";
 import { BoxArt } from "../../components/BoxSpinner";
+
+function meanwhileLine(entry: NonNullable<RecoveryReplay["recorded_meanwhile"]>[number]) {
+  const when = new Date(entry.recorded_at).toLocaleString(formatLocale());
+  const who = entry.recorded_by;
+  const count = entry.quantity;
+  return count === null
+    ? t({ id: "offline423.entry", message: `${when}: a return, recorded by ${who}` })
+    : t({ id: "offline423.entry_count", message: `${when}: ${plural(count, { one: "# item", other: "# items" })}, recorded by ${who}` });
+}
 
 export function KioskReplayDetail({ row }: { row: RecoveryReplay }) {
   const [error, setError] = useState<string | null>(null);
@@ -21,6 +30,9 @@ export function KioskReplayDetail({ row }: { row: RecoveryReplay }) {
     <p className="[overflow-wrap:anywhere]">{row.failure_detail}</p>
     <p className="text-xs text-muted">{t`Reference: ${ph({ failureCode: row.failure_code })}`}</p>
     <p>{replayGuidance(row.failure_code)}</p>
+    {row.recorded_meanwhile?.length ? <ul className="grid gap-1" aria-label={t({ id: "offline423.recorded_list", message: "Recorded while this was waiting" })}>
+      {row.recorded_meanwhile.map(entry => <li key={entry.recorded_at}>{meanwhileLine(entry)}</li>)}
+    </ul> : null}
     <p>{row.station_name} · {row.operator_display} · {new Date(row.completed_at).toLocaleString(formatLocale())}</p>
     <p className="break-all">{t`Aggregate ${ph({ aggregateId: row.aggregate_id })} · sequence ${ph({ sequence: row.sequence })}`}</p>
     {row.recovery_request_id ? <p>{t`Request #${ph({ recoveryRequestId: row.recovery_request_id })}`}</p> : null}

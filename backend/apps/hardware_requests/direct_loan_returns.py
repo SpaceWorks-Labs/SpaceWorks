@@ -125,7 +125,8 @@ def return_direct_loan(
         else:
             _close_loan(locked, evidence, notes)
         audit.record(actor, request_action, makerspace=locked.makerspace, target=locked.request,
-                     meta={"loan_id": locked.pk, "evidence_id": evidence.pk, "return_event_id": event.pk})
+                     meta={"loan_id": locked.pk, "evidence_id": evidence.pk, "return_event_id": event.pk,
+                           "units": sum(line["returned"] + line["damaged"] + line["missing"] for line in validated)})
         if record_scan:
             QrScanEvent.objects.create(
                 makerspace=locked.makerspace,

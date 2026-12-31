@@ -11,6 +11,7 @@ export type RecoveryReplay = {
   aggregate_id: string; sequence: number; state: "failed";
   created_at: string; client_created_at: string; completed_at: string; expires_at: string; retained_until: string;
   failure_code: string; failure_detail: string;
+  recorded_meanwhile?: { recorded_at: string; quantity: number | null; recorded_by: string }[];
   subject_request_id: number | null; subject_loan_id: number | null;
   recovery_request_id: number | null; recovery_loan_id: number | null;
   result_request_id: number | null; result_loan_id: number | null; result_return_event_id: number | null;

@@ -35,6 +35,7 @@ PUBLIC_REPLAY_CODES = frozenset({
     "station_revoked", "session_mismatch", "feature_disabled", "module_disabled", "permission_revoked",
     "predecessor_missing", "predecessor_pending", "predecessor_failed", "evidence_missing", "evidence_invalid",
     "claim_in_progress", "unsupported_operation_version", "qr_revoked", "qr_mismatch", "request_state_changed",
+    "return_recorded_meanwhile", "handout_recorded_meanwhile",
     "loan_state_changed", "deposit_unsettled", "guest_pass_required", "guest_pass_no_borrow",
     "guest_pass_on_site_only", "guest_pass_deposit_required", "presence_expired", "waiver_required",
     "overdue_block", "event_only_product", "box_scan_required", "box_mismatch", "inventory_unavailable",

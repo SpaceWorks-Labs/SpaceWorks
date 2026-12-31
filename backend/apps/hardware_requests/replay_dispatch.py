@@ -5,6 +5,7 @@ from apps.hardware_requests import kiosk_online_commands as online
 from apps.hardware_requests.models import HardwareRequest, ReturnEvent
 from apps.hardware_requests.notification_outcomes import replay_unmet
 from apps.hardware_requests.replay_failures import ReplayFailure
+from apps.hardware_requests.replay_meanwhile import refuse_double
 from apps.hardware_requests.replayed_issue import replayed_issue
 
 
@@ -39,5 +40,6 @@ def dispatch(command, station, user, envelope):
         command.result_return_event = ReturnEvent.objects.get(
             evidence_id=command.evidence_id, makerspace_id=station.makerspace_id,
         )
+    refuse_double(command, refs.get("loan_id"))
     if command.operation_kind == "direct_return" and command.subject_loan_id is None:
         command.subject_loan_id = payload["loan_id"]

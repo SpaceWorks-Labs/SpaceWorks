@@ -3,7 +3,7 @@ limit inside a query is judged at one microsecond before, at and after without a
 from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
-from django.db.models import Q
+from django.db.models import F, Q
 
 _OPS = {
     "exact": lambda value, want: value == want,
@@ -14,6 +14,7 @@ _OPS = {
     "in": lambda value, want: value in list(want),
     "isnull": lambda value, want: (value is None) is want,
     "startswith": lambda value, want: str(value).startswith(want),
+    "contains": lambda value, want: all(item in value for item in want),
 }
 ATOMIC = NS(atomic=lambda *a, **k: nullcontext(), on_commit=lambda call, **k: call())
 
@@ -30,6 +31,10 @@ def _holds(row, name, want):
     path = name.split("__")
     op = path.pop() if len(path) > 1 and path[-1] in _OPS else "exact"
     value = _read(row, path)
+    if isinstance(want, F):
+        want = _read(row, want.name.split("__"))
+        if want is None:
+            return False
     if op == "exact" and hasattr(value, "pk") and not hasattr(want, "pk"):
         value = value.pk
     return _OPS[op](value, want)

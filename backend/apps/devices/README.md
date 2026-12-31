@@ -28,7 +28,7 @@ The app has 31 models in all; these are the ones other tables refer to most.
 | `/api/v1/admin/adapter-bindings/{pk}` | 1 | staff with `MANAGE_DEVICES` |
 | `/api/v1/admin/adapter-bindings/{pk}/aim` | 1 | staff with `MANAGE_DEVICES` |
 | `/api/v1/admin/adapter-bindings/{pk}/artifacts` | 1 | decided in the view, by space, record or role: see [views_adapter_media_staff.py](views_adapter_media_staff.py) |
-| `/api/v1/admin/adapter-bindings/{pk}/commands` | 1 | staff with `MANAGE_DEVICES` |
+| `/api/v1/admin/adapter-bindings/{pk}/commands` | 1 | decided in the view, by space, record or role: see [views_adapter_admin.py](views_adapter_admin.py) |
 
 57 more routes are in smaller groups. The full list, with request and response shapes, is the OpenAPI schema at
 `/schema/`. A permission is named only when every route in the row always asks for it; for the rest, the linked view

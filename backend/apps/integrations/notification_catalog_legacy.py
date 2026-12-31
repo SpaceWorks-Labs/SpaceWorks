@@ -96,6 +96,7 @@ ROWS = (
     *group("hardware_requests", "hardware.problem_report", "problem_report.filed", ("staff",), rooms=True),
     *group("hardware_requests", "hardware.outcome", "return_due_changed", ("requester",)),
     *group("hardware_requests", "hardware.outcome", "problem_report_triaged"),
+    *group("hardware_requests", "hardware.outcome", "kiosk_replay_unmet_rules", ("staff",)),
     *group("hardware_requests", "hardware.renewal", "renewed"),
     *group("hardware_requests", "hardware.waitlist", "waitlist_offer", ("requester",)),
     *group("hardware_requests", "inventory.watch", "back_available", ("requester",)),

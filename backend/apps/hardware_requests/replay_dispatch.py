@@ -3,6 +3,7 @@
 from apps.audit import services as audit
 from apps.hardware_requests import kiosk_online_commands as online
 from apps.hardware_requests.models import HardwareRequest, ReturnEvent
+from apps.hardware_requests.notification_outcomes import replay_unmet
 from apps.hardware_requests.replay_failures import ReplayFailure
 from apps.hardware_requests.replayed_issue import replayed_issue
 
@@ -25,9 +26,10 @@ def dispatch(command, station, user, envelope):
             _result, refs = online.dispatch_validated(station=station, user=user,
                                                      kind=command.operation_kind, payload=payload)
         if unmet:
-            audit.record(user, "kiosk.replay_unmet_rules", makerspace=station.makerspace,
-                         target=HardwareRequest.objects.get(pk=refs["request_id"]),
-                         meta={"unmet_rules": sorted(unmet)})
+            loan = HardwareRequest.objects.get(pk=refs["request_id"])
+            receipt = audit.record(user, "kiosk.replay_unmet_rules", makerspace=station.makerspace,
+                                   target=loan, meta={"unmet_rules": sorted(unmet)})
+            replay_unmet(loan, receipt)
     else:
         _result, refs = online.dispatch_validated(station=station, user=user,
                                                  kind=command.operation_kind, payload=payload)

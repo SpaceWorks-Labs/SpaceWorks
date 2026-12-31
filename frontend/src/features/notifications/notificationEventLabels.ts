@@ -138,7 +138,7 @@ export function notificationEventLabel(key: string): string {
     security_password_changed: t`Password changed`,
     security_mfa_changed: t`Two-step sign-in or recovery changed`,
     security_account_locked: t`Account locked`,
-    return_due_changed: t`Loan return deadline changed`, problem_report_triaged: t`Loan problem reviewed`,
+    return_due_changed: t`Loan return deadline changed`, problem_report_triaged: t`Loan problem reviewed`, kiosk_replay_unmet_rules: t`Offline handover to check`,
     arrival_reversed: t`Booking arrival reversed`, issue_resolved: t`Booking issue resolved`,
     delivery_attention_required: t`Notification delivery needs attention`, fanout_dead: t`Notification fan-out stopped`,
     evidence_cleanup_failed: t`Evidence cleanup needs attention`, quota_warning: t`Notification quota warning`,

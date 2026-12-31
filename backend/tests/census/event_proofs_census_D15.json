@@ -661,6 +661,12 @@
     "once_or_absence": true
    }
   ],
+  "kiosk_replay_unmet_rules": [
+   {
+    "citation": "tests/hardware_requests/test_replay_unmet_notice.py::test_a_replayed_handover_that_broke_a_rule_tells_the_issuers_once",
+    "once_or_absence": true
+   }
+  ],
   "late_fee_raised": [
    {
     "citation": "tests/hardware_requests/test_reconciliation_envelopes.py::test_charge_summary_requires_the_same_tenant_loan_subject",

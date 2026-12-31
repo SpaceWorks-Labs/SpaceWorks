@@ -4,6 +4,7 @@ from django.utils.translation import gettext
 from django.utils.dateparse import parse_datetime
 from apps.accounts import rbac
 from apps.audit.models import AuditLog
+from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource, register_source
 from apps.integrations.notification_catalog_outcomes import render
 from config import locale_resolution
@@ -11,6 +12,7 @@ from .models import HardwareRequest, PublicProblemReport
 from .notifications_p2 import fanout, safe_adapter
 
 SOURCE = "hardware.outcome"
+REPLAY_EVENT = "kiosk_replay_unmet_rules"
 
 
 def _date(value, space):
@@ -47,7 +49,35 @@ def triaged(report, receipt):
         context={"request_id": report.request_id, "outcome": report.outcome})
 
 
+def issuers(space):
+    """The space's own staff who may issue and take notifications."""
+    from apps.accounts.models import User
+    from apps.makerspaces.models import MakerspaceMembership
+
+    ids = rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=space.pk).filter(
+        status="active", receives_notifications=True, user__is_active=True,
+        user__access_status=User.AccessStatus.ACTIVE).values_list("user_id", flat=True)
+    people = User.objects.filter(pk__in=ids).exclude(is_superuser=True).order_by("pk")
+    return [person for person in people if rbac.can(person, rbac.Action.ISSUE_REQUEST, space.pk)]
+
+
+@safe_adapter
+def replay_unmet(row, receipt):
+    """A handover recorded offline broke an issue rule (decision 2413). The borrower is not told, and the notice
+    names the loan only: no borrower, no reason."""
+    for person in issuers(row.makerspace):
+        emit(makerspace=row.makerspace, recipient=person, feature="hardware_requests", stream="hardware",
+             event=REPLAY_EVENT, audience="staff", source_kind=SOURCE, source_id=receipt.pk, subject=row,
+             revision=str(receipt.event_uuid), dedup_key=f"replay-unmet:{receipt.pk}:{person.pk}",
+             context={"request_id": row.pk})
+
+
 def current_subject(receipt, event):
+    if event == REPLAY_EVENT:  # the operator who replayed it may have lost the right since: the fact stays
+        if receipt.action != "kiosk.replay_unmet_rules":
+            return None
+        rows = rbac.scope_notification_policy(HardwareRequest.objects.all(), makerspace_id=receipt.makerspace_id)
+        return rows.filter(pk=receipt.target_id).first()
     if event == "return_due_changed":
         model = HardwareRequest
         action, audit_action = rbac.Action.ACCEPT_REQUEST, "request.return_due_updated"
@@ -85,6 +115,9 @@ def eligible(envelope):
     subject = current_subject(receipt, envelope.event)
     if subject is None:
         return False
+    if envelope.event == REPLAY_EVENT:
+        return envelope.audience == "staff" and rbac.can(
+            envelope.recipient, rbac.Action.ISSUE_REQUEST, envelope.makerspace_id)
     if envelope.event == "return_due_changed":
         return (envelope.audience == "requester" and subject.requester_id == envelope.recipient_id
                 and not subject.anonymous_idempotency_key_fingerprint)

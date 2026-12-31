@@ -272,29 +272,29 @@ def run_membership_renewals(*, now=None, limit=200, makerspace_id=None):
         target_id=Cast(OuterRef("pk"), CharField()), action="membership.renewal_processing_deferred",
         created_at__gt=timezone.now() - timedelta(hours=6),
     )
-    rows = rows.filter(membership__makerspace_id__in=live_space_ids("membership")).exclude(Exists(backoff))
-    rows = rows.exclude(owed_back())
-    wait_for_retry = Q(status="active", ends_at__gt=now, renewal_payment__isnull=True) & (
+    rows = rows.filter(membership__makerspace_id__in=live_space_ids("membership")).exclude(Exists(backoff)).exclude(owed_back())
+    rows = rows.exclude(Q(status="active", ends_at__gt=now, renewal_payment__isnull=True) & (  # waits for its retry
         Q(renewal_retry_at__gt=now) | Q(renewal_attempts__gt=F("plan__renewal_retries"))
-    )
-    rows = rows.exclude(wait_for_retry)
+    ))
     paused = MembershipFreeze.objects.filter(membership_id=OuterRef("membership_id"), status="active")
     live_freeze_spaces = live_space_ids(FREEZE_FEATURE)
     if live_freeze_spaces:
         rows = rows.exclude(Exists(paused), membership__makerspace_id__in=live_freeze_spaces)
-    # Completed predecessors wait for expiry; prepaid successors wait for their window.
-    for term in bounded.page(rows[:bounded.limit(limit)], "membership-renewals"):
+    closed = set()  # Soonest first. The limit counts terms acted on: one that waits, or of a closed space, blocks nobody.
+    for term in bounded.page(rows, "membership-renewals"):
+        if sum(counts[key] for key in ("expired", "charged", "failed", "opened")) >= limit:
+            break
         space = term.membership.makerspace
-        if not module_enabled(space, "membership"):
+        if space.pk in closed or not module_enabled(space, "membership"):
             counts["skipped"] += 1
             continue
-        # F1 already owns a dedicated boundary; reacquiring behind a queued writer
-        # would deadlock that writer against the outer boundary.
+        # F1 already owns a dedicated boundary; a second one behind a queued writer would deadlock with that writer.
         if space.pk in _boundary_shared_locks.get():
             _run_one(term.pk, now, counts)
             continue
         with fanout_tenant_write(space.pk, operation="membership_renewal", counts=counts) as permitted:
-            if not permitted:
-                continue
-            _run_one(term.pk, now, counts)
+            if permitted:
+                _run_one(term.pk, now, counts)
+            else:
+                closed.add(space.pk)
     return counts

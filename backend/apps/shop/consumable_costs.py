@@ -100,7 +100,13 @@ def sweep_sale_costs(*, limit):
     ).exclude(Exists(costs)).exclude(Exists(failures.filter(
         created_at__gt=timezone.now() - timedelta(minutes=15),
     ))).annotate(snapshot=Subquery(failures.values("meta")[:1])).select_related("makerspace").order_by("pk")
-    for move in bounded.page(moves[:limit], "shop-sale-costs"):
+    # The limit counts sales worked on: those of a space that refuses the write stay, and must not end the run.
+    worked, closed = 0, set()
+    for move in bounded.page(moves, "shop-sale-costs"):
+        if worked >= limit:
+            break
+        if move.makerspace_id in closed:
+            continue
         with (keep_going("shop_sale_cost_recovery", movement_id=move.pk),
               fanout_tenant_write(move.makerspace_id, operation="shop_sale_cost_recovery", counts={}) as allowed):
             if allowed:
@@ -112,6 +118,9 @@ def sweep_sale_costs(*, limit):
                     order = ShopOrder.objects.select_for_update().filter(pk=move.order_id, makerspace_id=move.makerspace_id).first()
                     if order is not None and _record_sale_cost(move, move.snapshot["price"], actor=None) is not None:
                         reverse_return_costs(order, actor=None)
+                worked += 1
+            else:
+                closed.add(move.makerspace_id)
 
 
 def reverse_return_costs(order, *, actor):

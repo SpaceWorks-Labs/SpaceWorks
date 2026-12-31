@@ -30,16 +30,25 @@ def _rows(queryset, turn, *ordering):
     from apps.operations.cloud_jobs import rotation
     rows = rbac.scope_for_scheduled_work(queryset.filter(makerspace_id__in=live_space_ids(job_policy.JOB_REQUESTS)))
     # Without an order of its own, a pass takes the next rows in turn: jobs that keep failing hold nobody back.
-    return rows.order_by(*ordering, "pk")[:LIMIT] if ordering else rotation.turn(rows, f"machine-job:{turn}", LIMIT)
+    # With one, all are listed and `_each` ends after LIMIT of them were worked on.
+    return rows.order_by(*ordering, "pk") if ordering else rotation.turn(rows, f"machine-job:{turn}", LIMIT)
 
 
 def _each(rows, operation, counts, work):
     from apps.operations.cloud_jobs import bounded
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
+    tried, closed = 0, set()
     for row in bounded.page(rows, f"machine-job-flow:{operation}"):
+        if tried >= LIMIT:
+            break
+        if row.makerspace_id in closed:  # it refused in this run: asked once, not once per job
+            counts["skipped"] = counts.get("skipped", 0) + 1
+            continue
         with fanout_tenant_write(row.makerspace_id, operation=operation, counts=counts) as go:
             if not go:
+                closed.add(row.makerspace_id)
                 continue
+            tried += 1
             try:
                 counts[operation] = counts.get(operation, 0) + int(bool(work(row)))
             except Exception:

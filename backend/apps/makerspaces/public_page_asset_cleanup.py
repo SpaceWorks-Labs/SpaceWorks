@@ -225,16 +225,25 @@ def sweep(*, limit=100):
                 image_key__isnull=True).values("image_key"))
     # Pending deletions (and their quota refunds) go before repair passes.
     ordered = due.order_by(F("completed_at").asc(nulls_first=True), "due_at", "id")
-    for pk in ordered.values_list("pk", flat=True)[:limit]:
+    # The limit counts deletions tried: those of a space that refuses the write stay due, and must not end the run.
+    tried, closed = 0, set()
+    for pk in list(ordered.values_list("pk", flat=True)):
+        if tried >= limit:
+            break
         job = Cleanup.objects.get(pk=pk)
         from .models import Makerspace
-        if job.owner_kind in {"makerspace", "event"} and Makerspace.objects.filter(pk=job.owner_id).exists():
+        if (job.owner_kind, job.owner_id) in closed:
+            counts["skipped"] += 1
+        elif job.owner_kind in {"makerspace", "event"} and Makerspace.objects.filter(pk=job.owner_id).exists():
             with (_collect_owner(counts, job.owner_kind, job.owner_id),
                   fanout_tenant_write(job.owner_id, operation="public_page_asset_cleanup", counts=counts) as allowed):
                 if not allowed:
+                    closed.add((job.owner_kind, job.owner_id))
                     continue
                 counts["deleted"] += int(clean_object(pk))
+                tried += 1
         else:
             with _collect_owner(counts, job.owner_kind, job.owner_id):
                 counts["deleted"] += int(clean_object(pk))
+                tried += 1
     return counts

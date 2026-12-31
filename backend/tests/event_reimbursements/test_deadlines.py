@@ -110,3 +110,20 @@ def test_deadline_failure_recording_locks_makerspace_before_occurrence(world, mo
         assert (work.state, work.attempts) == ("pending", 0)
         action, target_id = "event.reimbursement.deadline_deferred", award.request_id
     assert AuditLog.objects.filter(makerspace=world.space, action=action, target_id=str(target_id)).count() == 1
+
+
+def test_giving_a_deadline_up_queues_its_notices_inside_the_task_fences(world):
+    """d15 F5: the notice is written under the task's fences; a lock-order refusal there would be swallowed."""
+    from apps.integrations.models import NotificationEnvelope
+
+    award = accepted(world)
+    work = ReimbursementWorkItem.objects.get(award=award, kind="claim_open", state="pending")
+    work.attempts = 5
+    work.save(update_fields=["attempts"])
+    before = NotificationEnvelope.objects.filter(event__endswith="deadline_failed").count()
+
+    defer_failed_work(work.pk)
+    defer_failed_work(work.pk)  # already given up: nothing more
+
+    rows = NotificationEnvelope.objects.filter(event="reimbursement.deadline_failed")
+    assert before == 0 and rows.filter(recipient=world.owner).count() == 1

@@ -4,6 +4,8 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LiveAnnouncer } from "../../../../../components/ui/EmptyState";
+import { announcerRegion, listenToAnnouncer } from "../../../../../test/announcer";
 import { StructuredApiError } from "../../../../../lib/api/errors";
 import { TagOutPanel } from "../../../../safety/TagOutPanel";
 import { PrinterJobsList } from "../integrations/PrinterJobsList";
@@ -86,7 +88,7 @@ describe("a tagged-out machine", () => {
     expect(await screen.findByText("Resume was not carried out: a tag-out cancelled it.")).toBeInTheDocument();
   });
 
-  it.each([[true, "A stop was sent to its adapter, but it is not confirmed."], [false, "No stop could be sent to it."]])(
+  it.each([[true, "A stop was sent to its adapter, but it is not confirmed."], [false, "A stop could not be sent for everything on it."]])(
     "tells the person tagging out that it may still be running (%s)", async (queued, sentence) => {
       answer = () => ({ tagged_out: true, can_tag_out: true, can_release: false, history: [], may_still_run: true, stop_queued: queued,
         current: { id: 1, reason: "Lens", started_at: SINCE, ended_at: null, started_by_name: null, ended_by_name: null } });
@@ -98,4 +100,23 @@ describe("a tagged-out machine", () => {
       expect(screen.getByText(sentence, { exact: false })).toBeInTheDocument();
       expect(read).toHaveBeenCalledWith({ queryKey: ["printer-bindings"] });
     });
+});
+
+describe("round 4", () => {
+  it("says once that a tag-out arrived under the open screen", async () => {
+    const shown = render(<LiveAnnouncer>{controls(binding(null))}</LiveAnnouncer>, { wrapper });
+    const log = listenToAnnouncer(announcerRegion());
+    shown.rerender(<LiveAnnouncer>{controls(binding(SINCE))}</LiveAnnouncer>);
+    shown.rerender(<LiveAnnouncer>{controls(binding(SINCE))}</LiveAnnouncer>);
+    await waitFor(() => expect(log.said).toHaveLength(1));
+    expect(log.said[0]).toContain(WHY);
+  });
+
+  it("tells every reader of the panel that an offline list may still let people in", async () => {
+    staffRequest.mockImplementation(async () => ({ tagged_out: true, can_tag_out: true, can_release: false, history: [],
+      offline_access_until: "2027-01-02T09:00:00Z",
+      current: { id: 1, reason: "Lens", started_at: SINCE, ended_at: null, started_by_name: null, ended_by_name: null } }));
+    render(<TagOutPanel makerspaceId={1} machineId={3} />, { wrapper });
+    expect(await screen.findByText(/it may still let people in until .*2027.*Secure the machine by hand\./)).toBeInTheDocument();
+  });
 });

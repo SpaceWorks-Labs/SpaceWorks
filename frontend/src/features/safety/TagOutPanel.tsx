@@ -32,8 +32,10 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
     {current ? <>
       <LockedOutBanner since={current.started_at} />
       {start.data?.may_still_run ? <Callout size="inline" tone="danger" lead={t`This machine may still be running. Go to it and check.`}
-        body={start.data.stop_queued ? t`A stop was sent to its adapter, but it is not confirmed.` : t`No stop could be sent to it.`} />
+        body={start.data.stop_queued ? t`A stop was sent to its adapter, but it is not confirmed.` : t`A stop could not be sent for everything on it.`} />
         : <p className="text-sm text-muted">{t`A tag-out stops new starts from here. It does not tell whether the machine is running: check it.`}</p>}
+      {state.data.offline_access_until ? <Callout size="inline" tone="warn"
+        lead={t`If its adapter has no connection, it may still let people in until ${ph({ until: formatDateTime(state.data.offline_access_until) })}. Secure the machine by hand.`} /> : null}
       <p className="text-sm">{current.reason}</p>
       <p className="text-sm text-muted">{t`Tagged out by ${ph({ startedByName: current.started_by_name ?? t`unknown` })}`}</p>
       {canRelease ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();

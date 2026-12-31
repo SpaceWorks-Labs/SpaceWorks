@@ -128,7 +128,8 @@ def env_values(path):
 
 def test_free_setup_takes_the_keys_of_a_lost_server(tmp_path):
     root = installer_copy(tmp_path)
-    given = {"PII_MASTER_KEY": base64.urlsafe_b64encode(b"m" * 32).decode(), "SECRET_KEY": "s" * 50, "CRON_SECRET": "c" * 40}
+    given = {"PII_MASTER_KEY": base64.urlsafe_b64encode(b"m" * 32).decode(), "SECRET_KEY": "s" * 50, "CRON_SECRET": "c" * 40,
+             "TRUSTED_EDGE_INGRESS_SECRET": "e" * 40}
     result = setup_free(root, "--profile", "free", "--non-interactive", env=given)
     assert result.returncode == 0, result.stderr
     assert given.items() <= env_values(root / ".env").items()

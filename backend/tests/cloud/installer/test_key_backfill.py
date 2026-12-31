@@ -123,11 +123,11 @@ keys
 
 def test_a_new_server_takes_the_keys_of_a_lost_one(tmp_path):
     result = run(tmp_path, steps=NEW_SERVER, PII_MASTER_KEY=MASTER, SECRET_KEY="old-secret", PII_MASTER_KEY_PREVIOUS=SEARCH,
-                 ACCOUNT_PII_MASTER_KEY_PREVIOUS=SEARCH)
+                 ACCOUNT_PII_MASTER_KEY_PREVIOUS=SEARCH, TRUSTED_EDGE_INGRESS_SECRET="e" * 40)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / ".env").read_text().splitlines() == [
         f"PII_MASTER_KEY='{MASTER}'", "SECRET_KEY='old-secret'", f"PII_MASTER_KEY_PREVIOUS='{SEARCH}'",
-        f"ACCOUNT_PII_MASTER_KEY_PREVIOUS='{SEARCH}'"]
+        f"ACCOUNT_PII_MASTER_KEY_PREVIOUS='{SEARCH}'", f"TRUSTED_EDGE_INGRESS_SECRET='{'e' * 40}'"]
     assert MASTER not in result.stdout + result.stderr
 
 
@@ -136,7 +136,8 @@ def test_a_new_server_takes_the_keys_of_a_lost_one(tmp_path):
     {"SECRET_KEY": "back\\slash"}, {"PII_MASTER_KEY": MASTER, "PII_SEARCH_HASH_KEY": MASTER},
     {"PII_MASTER_KEY": MASTER, "PII_SEARCH_HASH_KEY": MASTER.rstrip("=")},
     {"PII_MASTER_KEY": MASTER.rstrip("=")}, {"PII_MASTER_KEY_PREVIOUS": MASTER.rstrip("=")},
-    {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": "cut-off"}])
+    {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": "cut-off"}, {"TRUSTED_EDGE_INGRESS_SECRET": "too-short"},
+    {"TRUSTED_EDGE_INGRESS_SECRET": "x" * 257}, {"TRUSTED_EDGE_INGRESS_SECRET": "two words " * 5}])
 def test_a_new_server_refuses_a_damaged_key_in_words(tmp_path, given):
     result = run(tmp_path, steps="check_recovered_keys\n", **given)
     assert result.returncode != 0 and "Nothing was changed" in result.stderr
@@ -149,6 +150,7 @@ def test_a_new_server_refuses_a_damaged_key_in_words(tmp_path, given):
     # The keys of this server are in AWS; Compose would let the given one win until the next start.
     (f"PII_KEY_BROKER=aws_kms\nPII_SEARCH_HASH_KEY={SEARCH}\n", {"PII_MASTER_KEY": MASTER}),
     (f"ACCOUNT_PII_MASTER_KEY_PREVIOUS={SEARCH}\n", {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": MASTER}),
+    (f"TRUSTED_EDGE_INGRESS_SECRET={SEARCH}\n", {"TRUSTED_EDGE_INGRESS_SECRET": MASTER}),
     ("EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=\n",
      {"EVENT_REGISTRATION_CREDENTIAL_KEYS": '{"2":"%s"}' % base64.b64encode(b"2" * 32).decode(), "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "2"})])
 def test_a_given_key_that_would_not_be_saved_is_refused(tmp_path, saved, given):
@@ -159,7 +161,8 @@ def test_a_given_key_that_would_not_be_saved_is_refused(tmp_path, saved, given):
     assert MASTER not in result.stdout + result.stderr
 
 
-@pytest.mark.parametrize("name", ["SECRET_KEY", "PII_MASTER_KEY", "PUSH_TOKEN_HMAC_KEY", "ACCOUNT_PII_MASTER_KEY_PREVIOUS"])
+@pytest.mark.parametrize("name", ["SECRET_KEY", "PII_MASTER_KEY", "PUSH_TOKEN_HMAC_KEY", "ACCOUNT_PII_MASTER_KEY_PREVIOUS",
+                                  "TRUSTED_EDGE_INGRESS_SECRET"])
 @pytest.mark.parametrize("saved", ["", "{name}=\n", "{name}=other\n"])
 def test_a_prepared_free_server_refuses_every_key_it_does_not_store(tmp_path, name, saved):
     (tmp_path / ".env").write_text("A=1\n" + saved.format(name=name))
@@ -331,7 +334,7 @@ def test_both_setup_profiles_use_a_given_key_for_every_key_they_make():
     made = re.findall(r'env_setting ([A-Z_]+) "\$\((?:given_or_new \1 )?(?:rand_key 50|fernet_key)\)"', script)
     assert set(made) == set(names[:6]) and script.count("$(given_or_new ") == 8
     continuity = re.search(r"^CONTINUITY_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", script, re.M)[1].split()
-    # These two are ordinary settings of environment-continuity.sh; the first is also written with the older keys.
+    # These two are ordinary settings of environment-continuity.sh, also written with the older keys.
     assert {*names, *continuity, "ACCOUNT_PII_MASTER_KEY_PREVIOUS", "TRUSTED_EDGE_INGRESS_SECRET"} == set(KEYS)
 
 

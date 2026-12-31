@@ -1028,7 +1028,7 @@ encryption), `ACCOUNT_PII_MASTER_KEY` (Saved details), `EVENT_REGISTRATION_CREDE
 `MESSAGING_RECIPIENT_HASH_KEY` and `PUSH_TOKEN_HMAC_KEY`. On a new server, a key you supply in the environment
 (for example from the saved settings of a lost server) is used instead of a new one, and so are the older keys
 `SECRET_KEY_FALLBACKS`, `PII_MASTER_KEY_PREVIOUS`, `ACCOUNT_PII_MASTER_KEY_PREVIOUS`,
-`MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS`, `HMAC_SECRET` and `CRON_SECRET`. Supply
+`MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS`, `HMAC_SECRET`, `CRON_SECRET` and `TRUSTED_EDGE_INGRESS_SECRET`. Supply
 `EVENT_REGISTRATION_CREDENTIAL_KEYS` and its `_KEY_VERSION` together. If the first run stops before the
 settings are saved, supply the keys again on the next run. All of them are checked before anything is saved. If
 the server already stores another value, setup and updates stop, change nothing and say what to do. Updates and reruns never regenerate or

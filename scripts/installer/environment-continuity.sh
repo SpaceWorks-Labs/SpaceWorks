@@ -48,6 +48,7 @@ check_key_form() {
       [[ "$2" =~ ^[A-Za-z0-9+/_-]{43}=$ ]] ;;
     PII_SEARCH_HASH_KEY) [[ "$2" =~ ^[A-Za-z0-9+/_-]{43}=?$ ]] ;;
     EVENT_STATION_PIN_PEPPER|PUSH_TOKEN_HMAC_KEY) (( ${#2} >= 32 )) ;;
+    TRUSTED_EDGE_INGRESS_SECRET) (LC_ALL=C; [[ "$2" =~ ^[!-~]+$ ]] && ((${#2} >= 32 && ${#2} <= 256))) ;;  # config/cloud_settings/configuration.py
   esac || die "$1 is not a complete key. Copy the whole value from your saved settings, without the quotes around it. Nothing was changed."
   [[ "$2" != *\\* ]] || die "$1 contains a backslash; a restore could not put it back. Nothing was changed."
   env_quote "$1" "$2" || die "$1 cannot be written to the settings file. Nothing was changed."
@@ -67,15 +68,15 @@ check_recovered_keys() {
     fi
     check_key_form "$name" "${!name}"
   done
-  # An ordinary setting (forward_installer_environment) that data depends on too.
-  name=ACCOUNT_PII_MASTER_KEY_PREVIOUS
-  if [[ -n "${!name:-}" ]]; then
+  # Ordinary settings (forward_installer_environment) that saved data or the edge in front depends on too.
+  for name in ACCOUNT_PII_MASTER_KEY_PREVIOUS TRUSTED_EDGE_INGRESS_SECRET; do
+    [[ -n "${!name:-}" ]] || continue
     if [[ -n "$file" ]] && env_file_has "$name" "$file"; then
       check_stored_key "$name" "$file" || return
     else
       check_key_form "$name" "${!name}"
     fi
-  fi
+  done
   [[ -z "${PII_MASTER_KEY:-}" ]] || ! same_key PII_MASTER_KEY "$PII_MASTER_KEY" "${PII_SEARCH_HASH_KEY:-}" \
     || die 'PII_MASTER_KEY and PII_SEARCH_HASH_KEY must be two different keys. Nothing was changed.'
 }
@@ -113,7 +114,7 @@ check_account_key_is_its_own() {
 write_given_older_keys() {
   local name
   for name in SECRET_KEY_FALLBACKS PII_MASTER_KEY_PREVIOUS MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS HMAC_SECRET CRON_SECRET \
-    ACCOUNT_PII_MASTER_KEY_PREVIOUS; do
+    ACCOUNT_PII_MASTER_KEY_PREVIOUS TRUSTED_EDGE_INGRESS_SECRET; do
     [[ -z "${!name:-}" ]] || env_file_has "$name" "$SETTINGS_FILE" || env_setting "$name" "${!name}"
   done
 }

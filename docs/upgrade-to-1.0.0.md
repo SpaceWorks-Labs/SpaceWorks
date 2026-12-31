@@ -264,7 +264,8 @@ stop](device-adapters/api.md#a-start-behind-a-stop-after_stop).
 
 **A tagged-out machine now refuses starts from the console too.** Power on, Resume and sending a job answer "tagged
 out", and tagging a machine out cancels the starts and jobs still waiting for it. Before, only sessions and bookings
-were refused. A tag-out does not prove the machine is off; check it. See [a tagged-out
+were refused. A tag-out does not prove the machine is off; check it, and an adapter without a connection may
+still let people in from its offline list until that list expires. See [a tagged-out
 machine](device-adapters/api.md#a-tagged-out-machine).
 
 **Evidence photos of an archived space do not expire.** An archived space does not stop the photo clean-up of the other

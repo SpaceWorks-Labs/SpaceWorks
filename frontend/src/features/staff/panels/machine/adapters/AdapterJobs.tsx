@@ -45,21 +45,21 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
   return <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Jobs`}</summary>
     <div className="mt-3 grid gap-3">
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (requestId) send.mutate(binding.last_stop_id); }}>
-        <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Running job`}</span>
-          <select className="desk-input min-h-11" value={requestId} disabled={disabled} onChange={event => setRequestId(event.target.value)}>
+        <label className="grid w-full min-w-0 gap-1 text-xs font-semibold text-muted sm:w-auto"><span>{t`Running job`}</span>
+          <select className="desk-input min-h-11 w-full min-w-0" value={requestId} disabled={disabled} onChange={event => setRequestId(event.target.value)}>
             <option value="">{running.length ? t`Choose a job…` : t`Nothing running on this machine`}</option>
             {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
         <button type="submit" className="desk-button min-h-11" disabled={disabled || held || !requestId || send.isPending} aria-describedby={held ? heldId : undefined}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to adapter`}</button>
         {held ? <TaggedOutNote id={heldId} /> : <LastStopNote stop={binding} announce={requestId !== ""} />}
-        <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Show`}</span>
-          <select className="desk-input min-h-11" value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
+        <label className="grid w-full min-w-0 gap-1 text-xs font-semibold text-muted sm:w-auto"><span>{t`Show`}</span>
+          <select className="desk-input min-h-11 w-full min-w-0" value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
             <option value="">{t`All jobs`}</option>{(Object.keys(STATE) as State[]).map(key => <option key={key} value={key}>{STATE[key].label}</option>)}</select></label>
       </form>
       {send.isError ? <p role="alert" className="text-danger">{adapterErrorMessage(send.error, t`Send to adapter`)}</p> : null}
       {jobs.error && !leaving ? <ErrorBlock error={jobs.error} resource={t`jobs`} onRetry={isRetryable(jobs.error) ? () => void jobs.refetch() : undefined} /> : null}
       {jobs.isSuccess && !leaving && !rows.length ? <p className="text-muted">{t`No jobs match.`}</p> : null}
       <ul className="grid gap-2" aria-label={t`Adapter jobs`}>{rows.map(job => <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3">
-        <span className="min-w-0 flex-1"><strong className="block text-ink">{job.service_request_name}</strong>
+        <span className="min-w-0 flex-1"><strong className="block break-words text-ink">{job.service_request_name}</strong>
           <span className="text-muted">{job.progress_percent !== null && job.state === "awaiting" ? `${job.progress_percent}%` : job.outcome === "completed" ? t`Completed` : job.outcome === "failed" ? t`Failed` : ""}
             {job.command_error === "superseded" ? ` ${t`Called back before the adapter confirmed it.`}` : job.command_error === "machine_tagged_out" ? ` ${t`Cancelled because the machine was tagged out.`}` : job.command_error ? ` ${t`Adapter error: ${ph({ commandError: job.command_error })}`}` : ""}{job.failure_reason ? ` ${job.failure_reason}` : ""}</span></span>
         <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />

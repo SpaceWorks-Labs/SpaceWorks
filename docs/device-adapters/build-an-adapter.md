@@ -57,7 +57,7 @@ means every check passed. The kit imports only `apps.devices.protocol` and `apps
 - Never record or forward video unless a watch session is open; never persist frames.
 - Treat `404` as "not available", `401` as "re-sign", `403` as "stop". Only a `404` from `commands/lease` or `status` is a
   reason to poll less often. After **any** refused ack, call `commands/lease` again at once: a stop may be waiting.
-- When the ack of a command or job answers `409 command_superseded`, a stop came after it. Undo what you started: stop the
+- When the ack of a command or job answers `409 command_superseded`, a stop or a tag-out came after it. Undo what you started: stop the
   vendor job, switch the light off.
 - Answer a command you do not know, or one with a field you do not know and cannot safely ignore, with `outcome: "failed"`
   and a short `result_code` (for example `command_unknown`). Never with `succeeded`, and never with silence: staff read

@@ -160,10 +160,19 @@ Tagging out also does the following, in the same transaction:
 - What an adapter had already fetched cannot be called back. A stop is queued for it where the adapter knows one:
   power off after a power on, pause after a resume, `cancel_job` for a job. A machine the adapter reports as on or
   running gets one too. The printer protocol has no stop.
-- The answer of `POST admin/machines/{id}/tagout` carries `may_still_run` and `stop_queued`. `may_still_run: false`
-  does not mean the machine is off: somebody may have started it at its own buttons. Look at the machine.
+- The ack of a start or job the tag-out closed, and a job's progress and files, answer `409 command_superseded`, as
+  after a stop. Undo what you did: switch off, pause, or stop the vendor job.
+- The printer pull queue (`GET /api/v1/device/integrations/queue`) lists no jobs for the machine.
+- The answer of `POST admin/machines/{id}/tagout` carries `may_still_run` and `stop_queued`. `may_still_run` stays
+  true while something that reached the machine has no stop an adapter confirmed with `succeeded`; tagging out again
+  sends a failed stop again. `stop_queued` is true only when everything that needs a stop has one on its way.
+  `may_still_run: false` does not mean the machine is off: somebody may have started it at its own buttons. Look at the
+  machine.
+- The tag-out is saved even when this clean-up fails. The answer then says `may_still_run`, the failure is in the audit
+  log, and the adapter safety sweep does the clean-up again.
 - The offline access list (`access.cache`) of the machine is empty. A list an adapter fetched before stays valid until
-  it expires (`offline_cache_ttl_seconds`, 15 minutes unless you changed it, at most 24 hours).
+  it expires (`offline_cache_ttl_seconds`, 15 minutes unless you changed it, at most 24 hours). `GET` of the tag-out
+  state gives that time as `offline_access_until`, and the console shows it.
 
 Other ways a machine is started (sessions, supervised sessions, bookings, `access/authorize`) refused a tagged-out
 machine before. Not covered: the machine's own buttons, a run a printer agent reports as already started, and a relay or

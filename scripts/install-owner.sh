@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Sourced by host entry points. The directory owner also owns setup and cron.
 require_install_owner() {
+  # Every script that people start comes through here: it works on the settings of ROOT, whatever the shell exports.
+  export SPACEWORKS_STATIC_ENV_FILE="$ROOT/.env"
   (( BASH_VERSINFO[0] > 4 || (BASH_VERSINFO[0] == 4 && BASH_VERSINFO[1] >= 4) )) || {
     echo 'SpaceWorks requires Bash 4.4+.' >&2; exit 64;
   }
@@ -26,7 +28,7 @@ require_install_owner() {
     # Preserve only the host configuration knobs, never the ambient DB pointer.
     for key in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR \
       SPACEWORKS_COMPOSE_LAYER SPACEWORKS_COMPOSE_BUILD_LAYER \
-      SPACEWORKS_STATIC_ENV_FILE SPACEWORKS_UPDATE_INSTALL_DIR \
+      SPACEWORKS_UPDATE_INSTALL_DIR \
       SPACEWORKS_ACCEPT_CHANGES SPACEWORKS_REPOSITORY SPACEWORKS_INSTALL_REPOSITORY_PINNED SPACEWORKS_RUNNER_DIR \
       MAKERSPACE_IMAGE_TAG MAKERSPACE_BACKEND_IMAGE MAKERSPACE_FRONTEND_IMAGE; do
       if [[ -n "${!key:-}" ]]; then forwarded+=("$key=${!key}"); fi

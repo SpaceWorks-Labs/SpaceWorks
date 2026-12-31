@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
@@ -183,6 +184,42 @@ def test_a_settings_file_exported_by_the_operator_is_ignored(tmp_path):
     assert result.returncode == 0, result.stderr
     assert (tmp_path / ".env").read_bytes() == b"SECRET=keep\nONE='1'\nTWO='2'\n"
     assert (tmp_path / "new/.env").read_bytes() == b"THREE='3'\n" and other.read_bytes() == b"OTHER=1\n"
+
+
+def test_only_our_own_scripts_choose_the_settings_file_that_is_read(tmp_path):
+    for folder in ("install", "other", "passed", "new"):
+        (tmp_path / folder).mkdir()
+        write(tmp_path / folder / ".env", f"WHERE={folder}\n")
+    (tmp_path / "new/.env").unlink()
+    script = """die() { exit 9; }; ROOT="$PWD/install"; scripts="${HELPER%/installer/*}"
+        source "$scripts/compose-deployment.sh"; source "$scripts/installer/host-paths.sh"
+        deployment_value WHERE; echo; installer_env_value WHERE; echo
+        SPACEWORKS_STATIC_ENV_FILE="$PWD/passed/.env"; deployment_value WHERE; echo
+        builder() { env_setting WHERE building; source "$HELPER"; deployment_value WHERE; echo; }
+        cd new; build_settings_file builder"""
+    result = bash(script, tmp_path, env={"STATIC_ENV": (tmp_path / "other/.env").as_posix()})
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == [b"install", b"install", b"passed", b"building"]
+
+
+@pytest.mark.parametrize("helper,start", [("install-owner.sh", "require_install_owner"), ("installer/restore-owner.sh", "require_restore_root")])
+def test_a_started_script_works_on_the_settings_of_its_own_installation(tmp_path, helper, start):
+    script = f"""ROOT=/srv/install; uname() {{ echo Other; }}; source "${{HELPER%/installer/*}}/{helper}"
+        trap 'bash -c "echo \\$SPACEWORKS_STATIC_ENV_FILE"' EXIT; {start} script.sh"""
+    result = bash(script, tmp_path, env={"SPACEWORKS_STATIC_ENV_FILE": "/srv/other/.env", "MSYS_NO_PATHCONV": "1",
+                                         "MSYS2_ENV_CONV_EXCL": "*"})
+    assert result.stdout.split() == [b"/srv/install/.env"], result.stderr
+
+
+def test_every_script_that_people_start_takes_that_check():
+    readers = {path for path in (ROOT / "scripts").glob("*.sh") if re.search(
+        r'^source .*(compose-deployment|spaceworks-repository|host-paths)\.sh"', path.read_text(encoding="utf-8"), re.M)}
+    # The launcher takes the file that a script passes to it; the other one is only ever loaded by others.
+    readers -= {ROOT / "scripts/spaceworks-compose.sh", ROOT / "scripts/setup-host-orchestration.sh"}
+    assert len(readers) >= 12
+    for path in {*readers, ROOT / "setup.sh", ROOT / "scripts/installer/retention-run.sh"}:
+        text = path.read_text(encoding="utf-8")
+        assert re.search(r"^require_(install_owner|restore_root) ", text, re.M), path.name
 
 
 HARD = ["a\\b", "end\\", "\\", "it\\'s", "\\'", "'\\", "a\\\\b\\\\", 'q"\\"', "two  words \\", "$HOME \\'${X} #x", " lead\\'",

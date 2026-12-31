@@ -8,8 +8,10 @@
 # of a repeated name wins. Compose replaces $NAME in unquoted and "..." values from its own
 # environment, which a host script cannot reproduce, so such a value is refused with the remedy.
 
-# Only build_settings_file sets SETTINGS_FILE. One exported in the operator's shell must not redirect the settings.
+# Our scripts set these two for themselves and never export them, so an exported one comes from the operator's
+# shell and must not redirect the settings. SPACEWORKS_STATIC_ENV_FILE is what one script passes to another.
 [[ -z "${SETTINGS_FILE+x}" || "${SETTINGS_FILE@a}" != *x* ]] || unset SETTINGS_FILE
+[[ -z "${STATIC_ENV+x}" || "${STATIC_ENV@a}" != *x* ]] || unset STATIC_ENV
 
 env_file_refuse() {
   printf 'The saved setting %s %s Write it in single quotes: %s='\''value'\''\n' "$1" "$2" "$1" >&2

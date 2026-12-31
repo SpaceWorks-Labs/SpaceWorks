@@ -26,6 +26,8 @@ require_trusted_restore_helpers() {
 }
 
 require_restore_root() {
+  # As in install-owner.sh.
+  export SPACEWORKS_STATIC_ENV_FILE="$ROOT/.env"
   local entrypoint="$1"; shift
   [[ "$(uname -s)" == Linux ]] || {
     echo 'Destructive restore/import requires Linux or WSL2.' >&2; exit 64;
@@ -37,7 +39,7 @@ require_restore_root() {
       exec sudo python3 -I /usr/local/lib/spaceworks/recovery/run.py "${command%-run}" "$ROOT" "$@"
     fi
     local key forwarded=("SPACEWORKS_UPDATE_INSTALL_DIR=$ROOT")
-    for key in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR SPACEWORKS_STATIC_ENV_FILE \
+    for key in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR \
       SPACEWORKS_COMPOSE_LAYER SPACEWORKS_COMPOSE_BUILD_LAYER SPACEWORKS_REPOSITORY \
       MAKERSPACE_IMAGE_TAG MAKERSPACE_BACKEND_IMAGE BACKUP_AGE_IDENTITY_FILE SPACEWORKS_RESTORE_REPLACE; do
       [[ -z "${!key:-}" ]] || forwarded+=("$key=${!key}")

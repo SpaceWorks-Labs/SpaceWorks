@@ -124,3 +124,40 @@ def test_cash_handed_over_is_counted_up_to_the_last_day_inside_the_window(monkey
     assert handed_over(monkeypatch, space, low + US, rows) == 11
     assert handed_over(monkeypatch, space, high - US, rows) == 11
     assert handed_over(monkeypatch, space, None, rows) == 111
+
+
+@pytest.mark.parametrize("zone,day", DAYS)
+def test_a_downtime_with_no_length_at_midnight_belongs_to_the_day_it_starts(monkeypatch, zone, day):
+    from apps.machines import access_scoping
+    from apps.machines.models import Machine, MachineDowntime
+    from apps.operations import schedule_comp1
+
+    low, high = local_day_bounds(SimpleNamespace(timezone=zone), day)
+    seen = {}
+
+    class Downtimes:
+        def filter(self, *conditions, **lookups):
+            seen.update({"q": conditions[0]} if conditions else {"lookups": lookups})
+            return self
+
+        def select_related(self, *_names):
+            return self
+
+        def order_by(self, *_fields):
+            return []
+
+    monkeypatch.setattr(MachineDowntime, "objects", Downtimes())
+    monkeypatch.setattr(Machine, "objects", SimpleNamespace(filter=lambda **kw: SimpleNamespace(values=lambda *f: [])))
+    monkeypatch.setattr(access_scoping, "scope_machines_for_actor", lambda actor, query: query)
+    schedule_comp1.downtime_rows(object(), SimpleNamespace(pk=1, timezone=zone), low, high)
+
+    def listed(started_at, ended_at):
+        row = {"started_at": started_at, "ended_at": ended_at}
+        return started_at < seen["lookups"]["started_at__lt"] and matches(seen["q"], row)
+
+    assert listed(low, low)
+    assert listed(low - timedelta(hours=1), low + US)
+    assert listed(low + US, None)
+    assert not listed(low - US, low - US)
+    assert not listed(low - timedelta(hours=1), low)
+    assert not listed(high, high)

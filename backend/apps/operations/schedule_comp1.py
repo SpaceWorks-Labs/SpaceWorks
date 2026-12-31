@@ -39,7 +39,8 @@ def downtime_rows(actor, space, low, high):
     from apps.machines.models import Machine, MachineDowntime
     fleet = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space)).values("pk")
     rows = MachineDowntime.objects.filter(makerspace=space, machine__in=fleet, started_at__lt=high).filter(
-        Q(ended_at__isnull=True) | Q(ended_at__gt=low)).select_related("machine").order_by("started_at")
+        # A downtime with no length, exactly at `low`, ends there too and still belongs to this window.
+        Q(ended_at__isnull=True) | Q(ended_at__gt=low) | Q(started_at__gte=low)).select_related("machine").order_by("started_at")
     out = []
     for row in rows[:MAX_ENTRIES]:
         end = max(row.ended_at or row.expected_back_at or high, row.started_at)

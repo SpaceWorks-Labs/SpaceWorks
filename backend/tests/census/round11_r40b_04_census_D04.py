@@ -40,6 +40,14 @@ def running_period(invoke, case, patch):
     for step, rolled in zip(STEPS, (True, True, False)):
         got = invoke(rolling, space, start + step, case.now)
         assert got == start + step + (10 * DAY if rolled else ZERO), (case.name, step, got)
+    # A financial-year term that ends at this instant is over: the current year starts instead of the file's date.
+    from apps.makerspaces.financial_year import fy_bounds
+    from apps.makerspaces.local_time import local_day_bounds
+    year = NS(plan_type=types.PlanType.FINANCIAL_YEAR)
+    old, this_year = case.now - 800 * DAY, local_day_bounds(space, fy_bounds(space, case.now)[0])[0]
+    for step, over in zip(STEPS, (True, True, False)):
+        patch.setattr(types, "term_end", lambda plan, at: case.now + step)
+        assert invoke(year, space, old, case.now) == (this_year if over else old), (case.name, step)
 
 
 def imported_term(invoke, case, patch):
@@ -76,6 +84,8 @@ def pay_deadline(invoke, case, patch):
         assert invoke(_payment(case, at)) == _end_of(created + PROMISE), (case.name, at)
     later = case.bounds[0] + 20 * DAY + timedelta(hours=12)
     assert invoke(_payment(case, case.now, later)) == _end_of(later.astimezone(NEW_YORK).date())
+    # A due date earlier than the promise never shortens it.
+    assert invoke(_payment(case, case.now, case.now + 2 * DAY)) == _end_of(case.date + PROMISE), case.name
 
 
 def last_payable(invoke, case, patch):

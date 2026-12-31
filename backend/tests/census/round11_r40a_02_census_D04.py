@@ -306,6 +306,11 @@ def invite_cap(invoke, case, patch):
     assert invoke(1, 2, 3) == "failed", case.name  # two of today's: under the cap of three
     programme.email_daily_cap = 2
     assert invoke(1, 2, 3) == "daily_cap", case.name
+    # One mail at a time, so a day window moved at either end changes an answer.
+    programme.email_daily_cap = 1
+    for at, today in ((start - EDGE, False), (start, True), (end - EDGE, True), (end, False)):
+        table(patch, EmailLog, mail(1, at))
+        assert invoke(1, 2, 3) == ("daily_cap" if today else "failed"), (case.name, at)
 
 
 CASES = dict((

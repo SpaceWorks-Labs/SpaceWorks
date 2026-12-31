@@ -123,6 +123,10 @@ def prize_due(invoke, case, patch):
     from apps.makerspaces.local_time import add_local_days
     assert due == add_local_days(event.makerspace, case.now, 3) and due > case.now, case.name
     assert invoke(event, None, rows, None) is None
+    # Another winner's window counts only when it came back no later than this share was made.
+    for step, counts in zip(STEPS, (True, True, False)):
+        theirs = [NS(starts=case.now, recipient_id=2, since=share.created_at + step)]
+        assert invoke(event, case.now, theirs, share) == (due if counts else case.now), (case.name, step)
 
 
 def guest_repair(invoke, case, patch):

@@ -250,6 +250,12 @@ def frozen_time(invoke, case, patch):
     moved = [a.pk for a in apps + [late] if a.saved]
     assert moved == [2], (case.name, moved)
     assert apps[2].rsvp_due_at == closed + EDGE + DAY
+    # The returned time never runs past the event's start.
+    event.starts_at = closed + DAY / 2
+    held = _application(8, event, closed - DAY, closed + EDGE)
+    table(patch, module.HackathonApplication, held)
+    invoke(NS(event=event))
+    assert held.saved == [event.starts_at], (case.name, held.saved)
 
 
 def missed_offers(invoke, case, patch):
@@ -266,6 +272,13 @@ def missed_offers(invoke, case, patch):
     table(patch, module.HackathonApplication, *apps)
     assert invoke(event_id=1) == 2 and [a.pk for a in apps if a.saved] == [0, 1], case.name
     assert apps[0].rsvp_due_at == min(case.now + module.FRESH_PERIOD, event.starts_at)
+    # An event that has started, or starts now, renews nothing; one about to start caps the new time at its start.
+    for step, renewed in zip(STEPS, (0, 0, 2)):
+        event.starts_at = case.now + step
+        apps = [_application(i, event, None, limit + at) for i, at in enumerate(STEPS)]
+        table(patch, module.HackathonApplication, *apps)
+        assert invoke(event_id=1) == renewed, (case.name, step)
+        assert [a.rsvp_due_at for a in apps if a.saved] == [event.starts_at] * renewed, (case.name, step)
 
 
 def skipped_group(invoke, case, patch):

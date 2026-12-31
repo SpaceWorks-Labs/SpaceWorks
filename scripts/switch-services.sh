@@ -207,7 +207,7 @@ switch_email() {
   if [[ "$EMAIL_CHOICE" == 2 && "$SMTP_TEST" =~ ^[Yy] ]]; then
     question ADMINEMAIL 'Send the test email to' '' email || die 'Cancelled.'
   fi
-  rewrite_env EMAIL_HOST EMAIL_PORT EMAIL_HOST_USER EMAIL_HOST_PASSWORD EMAIL_USE_TLS DEFAULT_FROM_EMAIL
+  rewrite_env EMAIL_HOST EMAIL_PORT EMAIL_HOST_USER EMAIL_HOST_PASSWORD EMAIL_USE_TLS EMAIL_USE_SSL DEFAULT_FROM_EMAIL
   [[ "$EMAIL_CHOICE" != 2 ]] || write_outside_environment_email
   apply_services
 }
@@ -215,7 +215,8 @@ switch_email() {
 write_outside_environment_email() {
   env_setting EMAIL_HOST "$SMTP_HOST"; env_setting EMAIL_PORT "$SMTP_PORT"
   env_setting EMAIL_HOST_USER "$SMTP_USER"; env_setting EMAIL_HOST_PASSWORD "$SMTP_PASSWORD"
-  env_setting EMAIL_USE_TLS "$([[ "$SMTP_TLS" =~ ^[Yy] ]] && echo True || echo False)"
+  env_setting EMAIL_USE_TLS "$(! outside_smtp_ssl && [[ "$SMTP_TLS" =~ ^[Yy] ]] && echo True || echo False)"
+  env_setting EMAIL_USE_SSL "$(outside_smtp_ssl && echo True || echo False)"
   env_setting DEFAULT_FROM_EMAIL "$SMTP_FROM"
 }
 

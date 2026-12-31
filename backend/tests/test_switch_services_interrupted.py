@@ -60,3 +60,31 @@ def test_after_a_power_cut_the_old_settings_are_offered_and_the_new_ones_are_not
     assert result.returncode == 0, result.stderr
     assert server.settings.read_bytes() == before and names(server) == {".env"}
     assert server.wrapper().returncode == 0
+
+
+@pytest.mark.parametrize("saved, answers, expected", [
+    ("EMAIL_PORT=465\nEMAIL_USE_TLS=False\nEMAIL_USE_SSL=True\n", "EMAIL_CHOICE=2 SMTP_PORT=587 SMTP_TLS=Y", ("587", "True", "False")),
+    ("EMAIL_PORT=587\nEMAIL_USE_TLS=True\nEMAIL_USE_SSL=False\n", "EMAIL_CHOICE=2 SMTP_PORT=465 SMTP_TLS=N", ("465", "False", "True")),
+    # Written before the app read EMAIL_USE_SSL: the line is missing.
+    ("EMAIL_PORT=587\nEMAIL_USE_TLS=True\n", "EMAIL_CHOICE=2 SMTP_PORT=25 SMTP_TLS=N", ("25", "False", "False")),
+    # Back to the mail settings of the staff console: nothing of the old server stays.
+    ("EMAIL_PORT=465\nEMAIL_USE_TLS=False\nEMAIL_USE_SSL=True\n", "EMAIL_CHOICE=1", ("", "", "")),
+], ids=["465-to-587", "587-to-465", "no-encryption", "console"])
+def test_another_mail_server_brings_its_own_encryption(server, saved, answers, expected):
+    with server.settings.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(saved)
+    server.record_settings()
+    text = (server.root / "scripts/switch-services.sh").read_text(encoding="utf-8").rsplit('case "$COMPONENT" in', 1)[0]
+    # The questions and the restart are replaced; what lies between them writes the settings.
+    (server.root / "scripts/switch-test.sh").write_text(text + f"""
+open_question_terminal() {{ :; }}
+ask_outside_email() {{ {answers}; SMTP_HOST=new.example.org SMTP_USER=u SMTP_PASSWORD=p SMTP_FROM=a@example.org SMTP_TEST=N; }}
+apply_services() {{ for name in EMAIL_PORT EMAIL_USE_TLS EMAIL_USE_SSL; do
+  printf '%s=%s=%s\\n' "$name" "$(env_file_value "$name" .env)" "$(env_file_raw "$name" .env | grep -c .)"; done > written; }}
+switch_email
+""", encoding="utf-8", newline="\n")
+    result = server.bash("scripts/switch-test.sh")
+    assert (server.root / "written").exists(), result.stdout + result.stderr
+    written = (server.root / "written").read_text(encoding="utf-8").split()
+    assert written == [f"{name}={value}={1 if value else 0}" for name, value in zip(
+        ("EMAIL_PORT", "EMAIL_USE_TLS", "EMAIL_USE_SSL"), expected)], result.stderr

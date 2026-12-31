@@ -83,7 +83,8 @@ def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", m
     """One notice each. ``message`` returns (title, body) and is called in the space's language."""
     from apps.core.lock_order import lock_makerspaces
     from apps.makerspaces.platform import feature_enabled
-    from apps.notifications.models import Notification
+    from apps.integrations.notification_links import local_link
+    from apps.notifications.emit import emit_notification
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     from config.locale_resolution import override_for
 
@@ -102,8 +103,9 @@ def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", m
                 with transaction.atomic(), override_for(makerspace=space):
                     lock_makerspaces((space.pk,), role="write")
                     title, body = message()
-                    Notification.objects.create(makerspace=space, event=event, level=Notification.Level.WARNING,
-                                                title=title, body=body)
+                    # After the commit; it reaches the in-app inbox of the space's managers.
+                    emit_notification(space, event=event, level="warning", title=title, body=body,
+                                      url_path=local_link(space, "admin", "settings"))
         except Exception:  # one failing space never stops the others
             logger.warning("sender_change_notice_failed", extra={"makerspace_id": space.pk, "channel": channel})
 

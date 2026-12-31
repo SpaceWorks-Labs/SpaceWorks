@@ -13,13 +13,17 @@ from apps.tenant_migration.gate_runtime import tenant_write
 from django.db import transaction
 
 
+#: Notices about the space itself (its accounts, senders and scheduled reports), not about lending.
+_PLATFORM_NOTICES = ("platform.", "reports.")
+
+
 def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
     event = payload["event"]
     from apps.integrations.notification_catalog import is_notification_enabled
     from rest_framework.exceptions import PermissionDenied
 
     family = ("printing" if event.startswith("machine_service.") else "stock" if event.startswith("stocktake.")
-              else "api_access" if event == "email.failed"
+              else "api_access" if event == "email.failed" or event.startswith(_PLATFORM_NOTICES)
               else "hardware_requests")
     matrix_enabled = is_notification_enabled(makerspace, family, "in_app")
     # Direct hardware/printing alerts predate the opt-in matrix channel. Mirror them

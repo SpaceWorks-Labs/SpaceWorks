@@ -17,7 +17,9 @@ export function InvoiceExtraPayments({ invoice }: { invoice: HostingInvoice }) {
         : t`Paid twice: ${ph({ amount: amountOf(payment) })} arrived again (${ph({ reference: payment.reference })}).`}</p>
       {payment.refunded ? <span className="text-sm">{t`Refunded`}</span>
         : payment.pending ? <span className="text-sm">{t`Refund sent. The result is not known yet.`}</span>
-        : <>{payment.unconfirmed ? <span className="text-sm">{t`The provider shows no refund so far. It may still arrive: check the payment at the provider, or send the same request again.`}</span> : null}
+        : payment.partial ? <span className="text-sm">{t`${ph({ returned: formatMoney(payment.returned_minor ?? 0, payment.currency) })} of this payment was refunded at the provider. Refund the rest there.`}</span>
+        : <>{payment.unreadable ? <span className="text-sm">{t`The provider could not be asked about this refund. Check the payment at the provider.`}</span>
+          : payment.unconfirmed ? <span className="text-sm">{t`The provider shows no refund so far. It may still arrive: check the payment at the provider, or send the same request again.`}</span> : null}
           <button type="button" className="desk-button" aria-label={t`Refund payment ${ph({ reference: payment.reference })}`}
             onClick={() => { action.reset(); setChosen(payment); }}>{t`Refund…`}</button></>}
     </div>)}

@@ -52,3 +52,19 @@ describe("a second payment on a hosting invoice", () => {
     expect(screen.getByRole("button", { name: "Refund payment pi_late" })).toBeTruthy();
   });
 });
+
+describe("a hosting refund the provider has not finished", () => {
+  const withState = (state: object) => ({ ...invoice, extra_payments: [{ ...invoice.extra_payments![0], ...state }] });
+
+  it("says part was refunded by hand and offers no button", () => {
+    renderWithProviders(<InvoiceExtraPayments invoice={withState({ partial: true, returned_minor: 400 })} />);
+    expect(screen.getByText(/was refunded at the provider. Refund the rest there./)).toBeTruthy();
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("says the provider could not be asked", () => {
+    renderWithProviders(<InvoiceExtraPayments invoice={withState({ unconfirmed: true, unreadable: true })} />);
+    expect(screen.getByText(/could not be asked about this refund/)).toBeTruthy();
+    expect(screen.queryByText(/shows no refund so far/)).toBeNull();
+  });
+});

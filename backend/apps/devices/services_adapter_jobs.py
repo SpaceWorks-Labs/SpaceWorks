@@ -24,6 +24,7 @@ from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result, require_result_command, telemetry
 from apps.devices.stop_commands import SUPERSEDED
 from apps.devices.stop_marks import NOT_SENT, refuse_stale_start
+from apps.devices.tagout_hold import TAGGED_OUT
 from apps.machines.models import Machine, MachineServiceRequest
 
 KIND = "adapter_job"
@@ -81,7 +82,7 @@ def _own_job(principal, job_id, *, device=None):
     if command.kind != KIND:
         raise NotFound()
     live_target(job, device, require_running=False, conceal=True)
-    if command.status == DeviceCommand.Status.CANCELLED and command.last_error_code == SUPERSEDED:
+    if command.status == DeviceCommand.Status.CANCELLED and command.last_error_code in (SUPERSEDED, TAGGED_OUT):
         raise superseded()
     return device, job, command
 

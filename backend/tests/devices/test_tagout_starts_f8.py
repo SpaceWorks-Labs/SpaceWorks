@@ -10,9 +10,12 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.devices import services_adapter_commands as commands
 from apps.devices import services_adapter_jobs, services_commands, services_printer_jobs, stop_jobs, stop_marks, tagout_hold
+from apps.devices.errors_printers import PrinterConflict
 from apps.devices.models import AdapterCommand, AdapterStatus, DeviceCommand, PrinterJob
+from apps.devices.services_adapter_core import AdapterError
 from apps.machines import tagout
 from apps.machines.tagout import MachineTaggedOut
+from tests.adapter_conformance.mock_adapter import MockAdapter
 from tests.devices.adapter_command_store import Bridge, _Live
 from tests.devices.test_start_after_stop_2411 import MACHINE, STARTS, STOPS, _adapter_job, _printer_job, stopped
 
@@ -273,3 +276,36 @@ def test_a_machine_the_adapter_reports_as_on_gets_a_stop(monkeypatch, bridge, pa
     reported = AdapterStatus(payload=payload, state=state)
     told = Hold(monkeypatch, bridge, status=reported).run()
     assert queued_stops(bridge) == ([stop] if stop else []) and told["stop_queued"] is bool(stop)
+
+
+@pytest.mark.parametrize("call", ["ack", "progress", "files"])
+def test_the_adapter_of_a_job_the_tag_out_cancelled_is_told_to_undo_it(monkeypatch, bridge, call):
+    """The shipped adapter (the conformance mock) leases, has the job at the vendor, and only then acknowledges."""
+    module = services_adapter_jobs
+    command = DeviceCommand(pk=1, kind=module.KIND, status=DeviceCommand.Status.CANCELLED, last_error_code="machine_tagged_out")
+    job = SimpleNamespace(pk=uuid.uuid4(), external_job_id="pending-1", progress_percent=0)
+    monkeypatch.setattr(module, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(module, "require_adapters", lambda space: None)
+    monkeypatch.setattr(module, "lock_printer_tenant", lambda space: None)
+    monkeypatch.setattr(module, "adapter_device", lambda principal, **kwargs: bridge.device)
+    monkeypatch.setattr(module, "owned_job", lambda device, job_id, **kwargs: (job, command))
+    monkeypatch.setattr(module, "live_target", lambda *args, **kwargs: None)
+    principal = SimpleNamespace(makerspace_id=1)
+    body = {"lease_token": "t" * 32, "external_job_id": "vendor-1"}
+
+    def post(path, sent=None):
+        if path == "jobs/lease":  # leased before the tag-out, so the adapter holds it
+            return 200, {"job": {"job_id": str(job.pk), "lease_token": body["lease_token"]}}
+        try:
+            if call == "ack":
+                module.acknowledge(principal, job.pk, sent)
+            elif call == "progress":
+                module.progress(principal, job.pk, {"progress_percent": 1})
+            else:
+                module._own_job(principal, job.pk, device=bridge.device)  # what ``files`` asks first
+        except (AdapterError, PrinterConflict) as error:
+            return 409, {"code": str(getattr(error, "detail", {}).get("code", "conflict"))}
+        return 200, {}
+
+    adapter = MockAdapter(SimpleNamespace(post=post))
+    assert adapter.lease_job("vendor-1") is None and adapter.stopped_jobs == ["vendor-1"]

@@ -11,6 +11,7 @@ describe("lending refusals", () => {
     [409, "box_unavailable", /already out on another loan/], [400, "box_validation_error", /box code isn't recognised/],
     [409, "evidence_not_uploaded", /photo hasn't finished uploading/], [503, "evidence_storage_unavailable", /nothing was saved/],
     [409, "insufficient_stock", /isn't enough stock/], [403, "requester_blocked", /blocked from borrowing/],
+    [403, "lending_rules", /doesn't meet the lending rules.*manages members can check/],
     [403, "presence_required", /not checked in.*under Members/],
     [403, "membership_paused", /membership is paused.*Resume it/],
     [400, "loan_limit", /as many loans as the space allows/], [400, "item_limit", /more items than the space allows/],

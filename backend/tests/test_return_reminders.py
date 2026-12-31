@@ -11,8 +11,10 @@ from django.utils import timezone
 from apps.accounts.models import User
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.hardware_requests.services_return_reminders import run_return_reminders
+from apps.hardware_requests.tasks import send_return_reminders_task
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.models import Makerspace
+from apps.operations.sweep_isolation import SweepRunFailed, collect
 from tests.tenant_migration.source_gate_helpers import close_gate, make_actor
 from tests.p3_fixbe_helpers import prove_owner_mailbox, wire_outbox_worker
 
@@ -229,7 +231,7 @@ def test_run_return_reminders_does_not_send_when_request_already_claimed(monkeyp
     assert result == {"sent": 0, "skipped": 0}
     assert calls == []
 
-def test_run_return_reminders_resets_claim_when_send_raises(monkeypatch):
+def test_a_send_that_raises_keeps_its_claim_free_and_the_next_loan_still_goes_out(monkeypatch):
     now = timezone.now()
     makerspace = make_space("return-reminder-send-raises")
     product = make_product(makerspace)
@@ -240,17 +242,43 @@ def test_run_return_reminders_resets_claim_when_send_raises(monkeypatch):
         contact_email="raises@example.com",
         due_at=now - timedelta(minutes=5),
     )
+    other = make_space("return-reminder-after-raise")
+    behind = make_request(
+        other,
+        make_product(other),
+        status=HardwareRequest.Status.ISSUED,
+        contact_email="behind@example.com",
+        due_at=now - timedelta(minutes=1),
+    )
+    tried = []
 
-    def fail_send(_request):
-        raise RuntimeError("smtp down")
+    def fail_send(request):
+        tried.append(request.pk)
+        if request.pk == hardware_request.pk:
+            raise RuntimeError("smtp down")
+        return True
 
     monkeypatch.setattr(
         "apps.hardware_requests.services_return_reminders.notifications.notify_return_due",
         fail_send,
     )
 
-    with pytest.raises(RuntimeError):
-        run_return_reminders(now=now)
+    with collect() as failures:
+        result = run_return_reminders(now=now)
 
+    assert tried == [hardware_request.pk, behind.pk]
+    assert result == {"sent": 1, "skipped": 0}
+    # What the scheduled run reports, and why it ends as failed. It names no person and not the provider's text.
+    assert failures.summary == "failed=1 job=return_reminder first_error=RuntimeError"
+    hardware_request.refresh_from_db()
+    behind.refresh_from_db()
+    assert hardware_request.return_reminder_sent_at is None
+    assert hardware_request.return_reminder_retry_at == now  # still due, behind the loans not tried yet
+    assert behind.return_reminder_sent_at == now
+
+    # The task that beat starts ends as failed for the same fault.
+    with pytest.raises(SweepRunFailed, match="^failed=1 job=return_reminder first_error=RuntimeError$"):
+        send_return_reminders_task()
+    assert tried == [hardware_request.pk, behind.pk, hardware_request.pk]
     hardware_request.refresh_from_db()
     assert hardware_request.return_reminder_sent_at is None

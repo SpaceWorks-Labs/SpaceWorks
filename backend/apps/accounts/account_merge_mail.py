@@ -49,4 +49,5 @@ def send_linked(addresses, survivor_id):
 
     subject, body = linked_notice()
     for address in sorted({address.strip().lower() for address in addresses if address and address.strip()}):
-        _send(address, subject, body, "account_merged", **notice_source(survivor_id, "account_merged"))
+        _send(address, subject, body, "account_merged", recipient_id=survivor_id,  # an erasure of it clears the row
+              **notice_source(survivor_id, "account_merged"))

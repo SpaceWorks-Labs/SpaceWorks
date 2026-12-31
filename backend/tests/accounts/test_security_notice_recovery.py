@@ -107,6 +107,7 @@ def test_every_sender_names_its_notice(monkeypatch):
             for row in sent] == [(NOTICE_SOURCE, "7", change.UNDONE, False),
                                  (NOTICE_SOURCE, "7", "account_merged", False),
                                  (NOTICE_SOURCE, "7", "superadmin_recovered", False)]
+    assert sent[1]["recipient_id"] == 7  # an erasure of the account clears the "accounts linked" row
     sent.clear()
     account_merge_mail.send_code("old@example.test", "123456", side="source")
     assert "source_kind" not in sent[0]  # a code is never written again

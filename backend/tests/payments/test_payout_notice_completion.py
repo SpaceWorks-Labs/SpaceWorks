@@ -34,10 +34,10 @@ def test_configured_core_reminder_and_detached_cancellation_keep_private_email_w
     assert subjects[0].offsets == (3600,)
     old = ReminderSchedule.objects.create(makerspace=b.space, source=SOURCE_KEY, subject=subjects[0].subject,
         kind=subjects[0].kind, offset_seconds=3600, due_at=subjects[0].due_at, remind_at=now)
-    assert resolve(b.space, old).pk == b.obligation.pk
+    assert resolve(b.space, old, now).pk == b.obligation.pk
     policy.event_options = {"event_payout.details_reminder": {"offsets": []}}
     policy.save(update_fields=["event_options"])
-    assert resolve(b.space, old) is None
+    assert resolve(b.space, old, now) is None
     assert list(discover(b.space, now, 10, timezone.get_current_timezone())) == []
     detach(b)  # production retained-liability purge boundary, not a simulated module predicate
     data = cancel_data(b.obligation)

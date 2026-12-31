@@ -108,7 +108,9 @@ def document_eligible(envelope):
         pk=envelope.source_id,
     ).first()
     from apps.makerspaces.platform import feature_enabled
-    return bool(document and envelope.recipient_id and envelope.audience != "staff"
+    from .document_delivery import bill_overtaken
+    return bool(document and not bill_overtaken(envelope, document)  # its retries have their own recovery
+                and envelope.recipient_id and envelope.audience != "staff"
                 and feature_enabled(document.makerspace, "billing.documents")
                 and document.payment.member_id == envelope.recipient_id
                 and envelope.event == "document_issued"

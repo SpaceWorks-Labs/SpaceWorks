@@ -164,3 +164,22 @@ def test_a_bill_mail_of_an_envelope_is_checked_right_before_it_goes(monkeypatch,
     log = SimpleNamespace(source_id=4, makerspace_id=2, recipient_id=9, event="document_issued", to_email="",
                           source_metadata={}, created_at=timezone.now() - age)
     assert notification_direct_mail.prepare(log) is sent
+
+
+@pytest.mark.parametrize("kind,status,age,sent", [
+    ("bill", "pending", 2 * DAY, True), ("bill", "canceled", timedelta(hours=1), False),
+    ("bill", "paid_online", 2 * DAY, False), ("bill", "paid_online", timedelta(hours=1), True),
+    ("credit_note", "canceled", 2 * DAY, True),
+])
+def test_a_bill_that_goes_through_its_envelope_follows_the_same_rule(monkeypatch, kind, status, age, sent):
+    from apps.makerspaces import platform
+
+    issued = timezone.now() - 3 * DAY
+    document = SimpleNamespace(pk=4, kind=kind, issued_at=issued, makerspace=None,
+                               payment=SimpleNamespace(status=status, member_id=9))
+    monkeypatch.setattr(notifications_p2, "scoped", lambda *args, **kwargs: _Query(row=document))
+    monkeypatch.setattr(platform, "feature_enabled", lambda *args: True)
+    envelope = SimpleNamespace(source_id=4, makerspace_id=2, recipient_id=9, audience="requester",
+                               event="document_issued", revision=notifications_p2.revision(4, issued),
+                               created_at=timezone.now() - age)
+    assert notifications_p2.document_eligible(envelope) is sent

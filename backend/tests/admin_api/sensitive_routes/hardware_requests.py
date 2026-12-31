@@ -11,6 +11,8 @@ ROWS = {
     "hardware_requests.direct_loan_views.DirectLoanReturnView.post": "money,person | unit,window",
     "hardware_requests.handover_views.AssignBoxView.post": ("person | unit,window",
         "Requests follow the area role (963). The unit check is only for who accepted or handed out (2375)."),
+    "hardware_requests.handover_views.IssueRequestView.get": ("person | permission",
+        "Whoever may issue this request reads one block code (963). A personal reason needs member management over that borrower, else it is neutral."),
     "hardware_requests.handover_views.IssueRequestView.post": ("money,person | unit,window",
         "Requests follow the area role (963). The unit check is only for who accepted or handed out (2375)."),
     "hardware_requests.handover_views.ReturnRequestView.post": ("money,person | unit,window",

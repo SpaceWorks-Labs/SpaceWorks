@@ -135,3 +135,16 @@ def test_a_staff_booking_and_registration_tell_only_what_the_actor_may_read(monk
             call(staff)
         with pytest.raises(MembershipPaused):
             call(manager)
+
+
+def test_a_manager_limited_to_one_unit_reads_the_rules_of_that_unit_only(monkeypatch):
+    """Decision 963: the member register answers 404 for somebody outside the unit, so no reason says more."""
+    monkeypatch.setattr(privacy, "may_see_rules", lambda *_: True)
+    monkeypatch.setattr(privacy, "is_narrowed", lambda *_: True)
+    monkeypatch.setattr(privacy, "user_in_scope", lambda viewer, space, user_id, action: user_id == 2)
+    lead = SimpleNamespace(pk=1)
+    assert privacy.shown_code(lead, 1, "term_lapsed", 2) == "term_lapsed"
+    assert privacy.shown_code(lead, 1, "term_lapsed", lambda: 3) == "lending_rules"
+    assert privacy.shown_code(lead, 1, "term_lapsed") == "lending_rules"  # nobody named: nobody's unit
+    assert privacy.shown_code(lead, 1, "term_lapsed", 1) == "term_lapsed"  # about themself
+    assert privacy.shown_code(lead, 1, "overdue_block", 3) == "overdue_block"

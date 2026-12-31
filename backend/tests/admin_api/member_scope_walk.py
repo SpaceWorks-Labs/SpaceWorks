@@ -23,7 +23,9 @@ HOOKS = ("get_queryset", "get_object", "filter_queryset", "get_serializer_class"
          "perform_create", "perform_update", "perform_destroy", "queryset", "serializer_class")
 _OURS = ("apps.", "tests.")
 # Ask about a limit only to show what is closed. They refuse and narrow nothing, so reaching one proves no scope step.
-DISPLAY = {("apps.machines.unit_access", "people_to_show")}
+DISPLAY = {("apps.machines.unit_access", "people_to_show"),
+           ("apps.hardware_requests.lending_privacy", "shown_code"),  # masks a refusal code, narrows no data
+           ("apps.events.venue_fee_notice", "_may_handle")}  # picks who gets a notice, narrows nothing the route shows
 METHODS = ("get", "post", "put", "patch", "delete")
 _SKIP = re.compile(r"\.(models|migrations|rbac|permissions)($|[._])|^apps\.(accounts\.rbac|audit|core|openapi)")
 

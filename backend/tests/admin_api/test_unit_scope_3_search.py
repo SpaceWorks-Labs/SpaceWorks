@@ -43,3 +43,23 @@ def test_the_search_shows_no_gift_to_a_limited_lead():
     assert not gifts(lead) and len(gifts(boss)) == 1
     unlimit()
     assert len(gifts(lead)) == 1
+
+
+def test_the_search_narrows_guest_passes_as_the_pass_list_does(limits, monkeypatch):
+    """Decision 963: a pass names its holder, so a lead limited to one unit finds their own people only."""
+    from apps.admin_api import search_sources_more as search
+    from apps.maintenance.incidents import scope as incidents
+    from apps.makerspaces import member_unit_scope
+    from apps.payments import area_queue
+    monkeypatch.setattr(search, "module_enabled", lambda *args: False)
+    monkeypatch.setattr(search, "feature_enabled", lambda *args: True)
+    monkeypatch.setattr(area_queue, "owned_subject_types", lambda *args: [])
+    monkeypatch.setattr(incidents, "incidents_on", lambda space: False)
+    monkeypatch.setattr(search.rbac, "scope_by_action", lambda actor, action, rows, **kwargs: rows)
+
+    def narrowed(rows, actor, space_id, lookup, action=None):
+        assert (lookup, action) == ("holder_id", A.MANAGE_MEMBERS)
+        raise LookupError
+    monkeypatch.setattr(member_unit_scope, "narrow_user_queryset", narrowed)
+    with pytest.raises(LookupError):
+        search.extra_hits(ACTOR, SPACE, "ann", 5)

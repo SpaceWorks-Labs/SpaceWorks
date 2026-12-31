@@ -1,6 +1,7 @@
 """Who is told WHY a borrower cannot borrow. Every answer to a person passes through here.
 
-Only someone who may manage members is told an exact rule about the borrower. Everybody else reads the codes named
+Only someone who may manage members is told an exact rule about the borrower, and a role limited to one unit only
+about the people of that unit (decision 963). Everybody else reads the codes named
 in `PUBLIC_CODES` (what the handover staff act on themselves); any other borrower code, including one added later,
 is the same neutral sentence and code: the request panel and kiosk package (`reason_for`), the accept, issue and
 handout calls (`private_refusals`), what staff do for a person outside lending (`refusals_about`: bookings, events,
@@ -19,6 +20,7 @@ from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.hardware_requests.workflow_errors import RequesterBlocked
 from apps.makerspaces.community_policy import CommunityError
 from apps.makerspaces.guest_pass_policy import GuestPassError
+from apps.makerspaces.member_unit_scope import is_narrowed, user_in_scope
 from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
 
 LENDING_RULES = "lending_rules"
@@ -82,12 +84,18 @@ def may_see_rules(viewer, makerspace_id):
 
 
 def shown_code(viewer, makerspace_id, code, borrower_id=None):
-    """The one decision: `code` itself if it is public, the viewer is the borrower or manages members; otherwise the
-    neutral code. `borrower_id` may be a callable, asked only for a personal code."""
-    if not code or code in PUBLIC_CODES or may_see_rules(viewer, makerspace_id):
+    """The one decision: `code` itself if it is public, the viewer is the borrower or manages them; otherwise the
+    neutral code. `borrower_id` may be a callable, asked only when the answer depends on who it is."""
+    if not code or code in PUBLIC_CODES:
+        return code
+    manages = may_see_rules(viewer, makerspace_id)
+    limited = manages and is_narrowed(viewer, makerspace_id, rbac.Action.MANAGE_MEMBERS)
+    if manages and not limited:
         return code
     owner = borrower_id() if callable(borrower_id) else borrower_id
     if owner is not None and getattr(viewer, "pk", None) == owner:
+        return code
+    if limited and owner is not None and user_in_scope(viewer, makerspace_id, owner, rbac.Action.MANAGE_MEMBERS):
         return code
     return LENDING_RULES
 

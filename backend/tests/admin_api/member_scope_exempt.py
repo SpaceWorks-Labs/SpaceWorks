@@ -24,6 +24,7 @@ bookings.views_queue.BookingIssueResolveView.post
 bookings.views_queue.BookingQueueView.get
 hardware_requests.contextual_equipment_views.ContextualStaffView.post
 hardware_requests.handover_views.AssignBoxView.post
+hardware_requests.handover_views.IssueRequestView.get
 hardware_requests.handover_views.IssueRequestView.post
 hardware_requests.handover_views.ReturnRequestView.post
 hardware_requests.handover_views.SetReturnDueView.post

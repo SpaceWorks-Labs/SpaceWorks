@@ -87,6 +87,8 @@ ROWS = {
     "events.id_cards_views.EventIdCardDetailView.patch": "person,file | unit,window",
     "events.id_cards_views.EventIdCardDownloadView.get": "file | unit,window",
     "events.id_cards_views.EventIdCardListView.get": "person,file | unit,window",
+    "events.id_cards_views.EventIdCardListView.post": ("person | unit,window",
+        "Organisers who may edit the event. Cards go to every confirmed registrant; the answer is two counts without names (decision 2237)."),
     "events.id_cards_views.EventIdCardReissueView.post": "person,file | unit,window",
     "events.id_cards_views.EventIdCardRevokeView.post": "person,file | unit,window",
     "events.id_cards_views_settings.EventCardExtrasView.get": "person | unit,window",

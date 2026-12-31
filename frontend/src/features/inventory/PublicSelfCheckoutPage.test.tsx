@@ -74,6 +74,23 @@ it("shows the disabled checkout message after a successful empty loan lookup", a
   expect(screen.queryByLabelText("Return condition notes")).not.toBeInTheDocument();
 });
 
+it("tells a newcomer the same when the space answers not found, but not when lending is off or access is refused", async () => {
+  state.token = "token";
+  state.features = [];
+  state.memberRequest.mockRejectedValueOnce(new StructuredApiError(404, { code: "not_found", detail: "Not found." }));
+  const first = show();
+  expect(await screen.findByText("Self-checkout isn't on at Lab.")).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
+  first.unmount();
+  for (const [status, code] of [[404, "module_disabled"], [403, "permission_denied"]] as const) {
+    state.memberRequest.mockRejectedValueOnce(new StructuredApiError(status, { code, detail: "Refused." }));
+    const view = show();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText("Self-checkout isn't on at Lab.")).toBeNull();
+    view.unmount();
+  }
+});
+
 it("offers returns only on the contact path while account-less checkout is off", async () => {
   state.access = "contact";
   show();

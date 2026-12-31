@@ -79,6 +79,22 @@ describe("account-only borrowing history", () => {
     expect(await screen.findByText(/No borrowing records match this view/)).toBeVisible();
   });
 
+  it("shows a newcomer the same empty history when the space answers not found", async () => {
+    state.extraFeatures = ["loans.waitlist"];
+    read = () => Promise.reject(new StructuredApiError(404, { code: "not_found", detail: "Not found." }));
+    show();
+    expect(await screen.findByText(/No borrowing records match this view/)).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(state.request.mock.calls.map(([path]) => path)).toEqual(["/auth/me", "/member/makerspaces/7/borrowing-history?period=all&page=1"]);
+  });
+
+  it("still shows the refusal when the lending module is off on the server", async () => {
+    read = () => Promise.reject(new StructuredApiError(404, { code: "module_disabled", detail: "Lending switched off." }));
+    show();
+    expect(await screen.findByRole("alert")).toBeVisible();
+    expect(screen.queryByText(/No borrowing records match this view/)).toBeNull();
+  });
+
   it("exposes API failures and a focused retry", async () => {
     read = () => Promise.reject(new Error("History temporarily unavailable"));
     show();

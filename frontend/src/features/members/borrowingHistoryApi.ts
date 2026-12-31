@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { memberRequest } from "../../lib/api";
+import { isSurfaceOff, StructuredApiError } from "../../lib/api/errors";
 
 export type BorrowingPeriod = "all" | "current" | "history";
 export type OwnBorrowingItem = {
@@ -22,13 +23,20 @@ export type OwnBorrowing = {
 };
 export type OwnBorrowingPage = { count: number; next: string | null; previous: string | null; results: OwnBorrowing[] };
 
+/** A 404 on the first page, with lending on: this person has nothing to do with the space so far. Nothing borrowed, no failure. */
+export function neverBorrowedHere(error: unknown, page: number): boolean {
+  return page === 1 && error instanceof StructuredApiError && error.status === 404 && !isSurfaceOff(error);
+}
+
 export function useOutstandingSelfCheckout(makerspaceId: number | undefined, actorId: string, enabled: boolean) {
   return useQuery({
     queryKey: ["member", "borrowing-history", makerspaceId, actorId, "self-checkout-outstanding"],
     enabled: enabled && Boolean(makerspaceId && actorId), retry: false,
     queryFn: async ({ signal }) => {
       for (let page = 1; page <= 100; page += 1) {
-        const rows = await memberRequest<OwnBorrowingPage>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=${page}`, { signal });
+        const rows = await memberRequest<OwnBorrowingPage>(`/member/makerspaces/${makerspaceId}/borrowing-history?period=current&page=${page}`, { signal })
+          .catch((error: unknown) => { if (neverBorrowedHere(error, page)) return null; throw error; });
+        if (!rows) return false;
         if (rows.results.some(row => row.source === "public_self_checkout" && ["issued", "partially_returned"].includes(row.status))) return true;
         if (!rows.next) return false;
       }

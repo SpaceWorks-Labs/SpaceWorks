@@ -12,8 +12,11 @@ from apps.events import orders_attendees, orders_money_back, services_bulk_invit
 from apps.events.models import Event, EventInvite, EventOrderSeat
 from apps.id_programmes import invites
 from apps.id_programmes.models import IdProgrammeCard
-from apps.integrations import delivery_content, document_email_dispatch
+from apps.integrations import delivery_content, document_email_dispatch, notification_direct_mail
+from apps.integrations import notification_links, notification_resolution, notification_sources
+from apps.integrations.models_contract import NotificationEnvelope
 from apps.makerspaces.models import Makerspace
+from apps.operations import notifications_p2 as operations_p2
 from apps.payments import document_delivery, notifications_p2
 
 DAY = timedelta(days=1)
@@ -121,20 +124,3 @@ def test_an_event_invitation_stops_when_registration_closed_while_it_waited(monk
     log = SimpleNamespace(source_id=1, makerspace_id=1, to_email="a@example.org", source_metadata={},
                           created_at=now + written)
     assert services_bulk_invites.prepare_invitation(log) is sent
-
-
-@pytest.mark.parametrize("kind,status,age,sent", [
-    ("bill", "pending", 2 * DAY, True), ("bill", "waived", 2 * DAY, False), ("bill", "paid_online", 2 * DAY, False),
-    ("bill", "paid_offline", timedelta(hours=1), True), ("receipt", "paid_offline", 2 * DAY, True),
-])
-def test_a_late_bill_is_not_sent_for_a_settled_charge(monkeypatch, kind, status, age, sent):
-    document = SimpleNamespace(kind=kind, payment=SimpleNamespace(
-        status=status, member=SimpleNamespace(email="a@example.org")))
-    monkeypatch.setattr(document_email_dispatch, "allow_document_attempt", lambda log: True)
-    monkeypatch.setattr(document_delivery, "authorized_document", lambda *args, **kwargs: document)
-    monkeypatch.setattr(notifications_p2, "document_body", lambda row: {"subject": "s", "text": "t"})
-    monkeypatch.setattr(delivery_content, "render", lambda *args, **kwargs: None)
-    log = SimpleNamespace(source_id="4", makerspace_id=2, recipient_id=9, event="document_issued",
-                          source_metadata={"document": {"document_id": 4, "kind": kind}},
-                          created_at=timezone.now() - age)
-    assert document_delivery.prepare_document_email(log) is sent

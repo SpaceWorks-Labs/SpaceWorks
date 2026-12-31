@@ -72,11 +72,19 @@ def render_attachment(reference, *, makerspace_id, recipient_id):
 
 
 def bill_overtaken(log, document):
-    """A bill that waited past the short limit is not sent for a charge already paid or waived (2404)."""
+    """A bill that is no longer true: cancelled charge (any age), or paid or waived while it waited (2404).
+
+    Only bills: a receipt or a credit note about a cancellation or a refund still goes.
+    """
     from django.utils import timezone
     from apps.integrations.stale_pending import SHORT_LIMIT
     from .constants import PAID_OR_WAIVED_PAYMENT_STATUSES
-    return bool(document.kind == "bill" and document.payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES
+    from .models import Payment
+    if document.kind != "bill":
+        return False
+    if document.payment.status == Payment.Status.CANCELED:
+        return True
+    return bool(document.payment.status in PAID_OR_WAIVED_PAYMENT_STATUSES
                 and log.created_at and log.created_at < timezone.now() - SHORT_LIMIT)
 
 

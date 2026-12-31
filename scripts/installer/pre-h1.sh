@@ -180,9 +180,12 @@ PY
   apply_key_backfill
   backfill_absent_continuity_keys || die 'Could not add the missing encryption keys.'
   backfill_platform_staff_origin || die 'Could not add the platform sign-in origin.'
-  env_file_has POSTGRES_APP_PASSWORD "$ROOT/.env" || env_file_update "$ROOT/.env" "POSTGRES_APP_PASSWORD=$(rand_key 32)"
+  local made
+  env_file_has POSTGRES_APP_PASSWORD "$ROOT/.env" \
+    || { made="$(rand_key 32)" && env_file_update "$ROOT/.env" "POSTGRES_APP_PASSWORD=$made"; } || die 'The database password could not be made and saved.'
   env_file_has SPACEWORKS_SCHEDULER_MODE "$ROOT/.env" || env_file_update "$ROOT/.env" SPACEWORKS_SCHEDULER_MODE=image
-  env_file_has EVENT_STATION_PIN_PEPPER "$ROOT/.env" || env_file_update "$ROOT/.env" "EVENT_STATION_PIN_PEPPER=$(rand_key 50)"
+  env_file_has EVENT_STATION_PIN_PEPPER "$ROOT/.env" \
+    || { made="$(rand_key 50)" && env_file_update "$ROOT/.env" "EVENT_STATION_PIN_PEPPER=$made"; } || die 'The station pepper could not be made and saved.'
   install_staged_host_bundle "$BUNDLE_STAGE/runtime"
   HOST_CONFIG_IMAGE="$MAKERSPACE_BACKEND_IMAGE:$version"
   SPACEWORKS_HOST_CONFIG_BUILD=0

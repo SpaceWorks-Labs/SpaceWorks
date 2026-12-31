@@ -18,7 +18,7 @@ ensure_station_pepper() {
     pepper="$(deployment_value EVENT_STATION_PIN_PEPPER)"
     [[ ${#pepper} -ge 32 && "$pepper" != *$'\n'* ]] || die 'Existing station pepper is invalid; recover its original value rather than rotating it.'
   else
-    env_file_update "$ROOT/.env" "EVENT_STATION_PIN_PEPPER=$(rand_key 50)" || die 'Could not save the station pepper.'
+    pepper="$(rand_key 50)" && env_file_update "$ROOT/.env" "EVENT_STATION_PIN_PEPPER=$pepper" || die 'Could not save the station pepper.'
     checkpoint_install environment
     [[ "${1:-refresh}" == no-refresh ]] || refresh_compose_config
   fi

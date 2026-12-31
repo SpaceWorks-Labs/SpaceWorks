@@ -140,7 +140,7 @@ ask_setup_questions() {
   question ADMINEMAIL 'Admin email' '' email || return 1
   question ADMINPASS 'Admin password (blank generates one)' '' secret || return 1
   GEN_PASS=0
-  if [[ -z "$ADMINPASS" ]]; then ADMINPASS="$(rand_key 24)"; GEN_PASS=1; fi
+  if [[ -z "$ADMINPASS" ]]; then ADMINPASS="$(rand_key 24)" || return; GEN_PASS=1; fi
   STRIPE_SECRET_KEY=''; STRIPE_WEBHOOK_SECRET=''; STRIPE_DEFAULT_CURRENCY="${AREA_root_currency:-usd}"
   if [[ ",${SETUP_SELECTED_AREAS}," == *,payments,* ]]; then
     while true; do
@@ -228,7 +228,7 @@ ask_quick_setup_questions() {
   ADMINUSER='admin'
   echo 'Your admin account signs in with this email; a strong password is made for you and saved privately.'
   question ADMINEMAIL 'Your email address' '' email || return 1
-  ADMINPASS="$(rand_key 24)"; GEN_PASS=1
+  ADMINPASS="$(rand_key 24)" || return; GEN_PASS=1
   [[ "$HTTPS_MODE" != 2 ]] || TLS_EMAIL="$ADMINEMAIL"
   STRIPE_SECRET_KEY=''; STRIPE_WEBHOOK_SECRET=''; STRIPE_DEFAULT_CURRENCY="${AREA_root_currency:-usd}"
   [[ ",${SETUP_SELECTED_AREAS}," != *,payments,* ]] \

@@ -33,16 +33,18 @@ compose_setup_environment() {
   export SPACEWORKS_COMPOSE_LAYER="$layer"
   # The database-pointer reader accepts literal assignments; generated alphanumerics
   # need no dotenv quotes and must match the passwords Compose gives PostgreSQL.
-  env_file_update "$SETTINGS_FILE" "POSTGRES_PASSWORD=$(rand_key 32)" "POSTGRES_APP_PASSWORD=$(rand_key 32)" || die 'The settings file could not be written.'
-  env_setting MINIO_ROOT_USER "$(rand_key 24)"
-  env_setting MINIO_ROOT_PASSWORD "$(rand_key 40)"
-  env_setting SECRET_KEY "$(given_or_new SECRET_KEY rand_key 50)"
-  env_setting EVENT_STATION_PIN_PEPPER "$(given_or_new EVENT_STATION_PIN_PEPPER rand_key 50)"
-  env_setting API_CLIENT_ENC_KEY "$(given_or_new API_CLIENT_ENC_KEY fernet_key)"
-  env_setting AUDIT_MAC_MASTER_KEY "$(given_or_new AUDIT_MAC_MASTER_KEY fernet_key)"
+  local database app
+  database="$(rand_key 32)" && app="$(rand_key 32)" \
+    && env_file_update "$SETTINGS_FILE" "POSTGRES_PASSWORD=$database" "POSTGRES_APP_PASSWORD=$app" || die 'The database passwords could not be made and saved.'
+  save_password MINIO_ROOT_USER 24
+  save_password MINIO_ROOT_PASSWORD 40
+  save_key SECRET_KEY rand_key 50
+  save_key EVENT_STATION_PIN_PEPPER rand_key 50
+  save_key API_CLIENT_ENC_KEY fernet_key
+  save_key AUDIT_MAC_MASTER_KEY fernet_key
   # Finance encryption is mandatory even when optional PII encryption is off.
-  env_setting PII_MASTER_KEY "$(given_or_new PII_MASTER_KEY fernet_key)"
-  env_setting PII_SEARCH_HASH_KEY "$(given_or_new PII_SEARCH_HASH_KEY fernet_key)"
+  save_key PII_MASTER_KEY fernet_key
+  save_key PII_SEARCH_HASH_KEY fernet_key
   write_given_older_keys
   write_continuity_keys "$SETTINGS_FILE"
   source "$(dirname "${BASH_SOURCE[0]}")/installer/setup-scan.sh"
@@ -145,7 +147,7 @@ continuity_key_value() {
     PUSH_TOKEN_HMAC_KEY|MESSAGING_RECIPIENT_HASH_KEY) rand_key 64 ;;
     ACCOUNT_PII_MASTER_KEY) fernet_key ;;
     EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY) head -c 32 /dev/urandom | base64 ;;
-    EVENT_REGISTRATION_CREDENTIAL_KEYS) printf '{"1":"%s"}' "$(head -c 32 /dev/urandom | base64)" ;;
+    EVENT_REGISTRATION_CREDENTIAL_KEYS) head -c 32 /dev/urandom | base64 | sed 's/.*/{"1":"&"}/' | tr -d '\n' ;;
   esac
 }
 
@@ -190,7 +192,7 @@ write_continuity_keys() {
   local target="$1" name value
   check_supplied_continuity_keys "$target"
   for name in "${CONTINUITY_KEY_NAMES[@]}"; do
-    value="${!name:-$(continuity_key_value "$name")}"
+    value="$(given_or_new "$name" continuity_key_value "$name")" || die "$name was not saved."
     env_setting "$name" "$value" "$target"
     [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS ]] \
       || env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-1}" "$target"
@@ -208,7 +210,7 @@ backfill_absent_continuity_keys() {
     [[ -n "${!name:-}" || "$name" != ACCOUNT_PII_MASTER_KEY || "${broker:-local}" == local ]] || continue
     # MESSAGING_RECIPIENT_HASH_KEY is its own random secret, never a copy of SECRET_KEY: suppressions
     # stored under SECRET_KEY (or SECRET_KEY_FALLBACKS) still match through protections._keys().
-    value="${!name:-$(continuity_key_value "$name")}" || return
+    value="$(given_or_new "$name" continuity_key_value "$name")" || return
     added+=("$name=$value")
     [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS ]] || env_file_has EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "$ROOT/.env" \
       || added+=("EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-1}")
@@ -241,10 +243,10 @@ compose_free_profile_environment() {
     [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=\"(.*)\"$ ]] || continue
     name="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
     case "$name" in
-      SECRET_KEY|EVENT_STATION_PIN_PEPPER) value="$(given_or_new "$name" rand_key 50)" ;;
+      SECRET_KEY|EVENT_STATION_PIN_PEPPER) value="$(given_or_new "$name" rand_key 50)" || die "$name was not saved." ;;
       CRON_SECRET) value="${CRON_SECRET:-$value}" ;;
-      FREE_TICK_SECRET) value="$(rand_key 48)" ;;
-      API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_SEARCH_HASH_KEY) value="$(given_or_new "$name" fernet_key)" ;;
+      FREE_TICK_SECRET) value="$(rand_key 48)" || die "$name could not be made on this server." ;;
+      API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_SEARCH_HASH_KEY) value="$(given_or_new "$name" fernet_key)" || die "$name was not saved." ;;
       SPACEWORKS_DEPLOYMENT_ID) value="$(python3 -c 'import uuid; print(uuid.uuid4())')" ;;
     esac
     env_setting "$name" "$value"

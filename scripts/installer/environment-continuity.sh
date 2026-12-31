@@ -36,8 +36,28 @@ RECOVERED_KEY_NAMES=(SECRET_KEY EVENT_STATION_PIN_PEPPER API_CLIENT_ENC_KEY AUDI
   PII_SEARCH_HASH_KEY SECRET_KEY_FALLBACKS PII_MASTER_KEY_PREVIOUS MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS
   HMAC_SECRET CRON_SECRET)
 
-# NAME as it was given, else what the command after it makes.
-given_or_new() { local name="$1"; shift; if [[ -n "${!name:-}" ]]; then printf '%s' "${!name}"; else "$@"; fi; }
+# NAME as it was given, else what the command after it makes. Fails when that command made no whole key.
+given_or_new() {
+  local name="$1" value; shift
+  value="${!name:-}"
+  if [[ -z "$value" ]]; then
+    value="$("$@")" && [[ -n "$value" ]] && (check_key_form "$name" "$value") 2>/dev/null \
+      || { echo "$name could not be made on this server. Run the command again." >&2; return 1; }
+  fi
+  printf '%s' "$value"
+}
+
+# The value first: a failure inside an argument is lost, and the key would be saved empty.
+save_key() {
+  local value
+  value="$(given_or_new "$@")" || die "$1 was not saved."
+  env_setting "$1" "$value"
+}
+save_password() {
+  local value
+  value="$(rand_key "$2")" || die "$1 could not be made on this server. Run the command again."
+  env_setting "$1" "$value"
+}
 
 check_key_form() {
   local ENV_QUOTED ring='[[:space:]]*"[1-9][0-9]*"[[:space:]]*:[[:space:]]*"[A-Za-z0-9+/]{43}="[[:space:]]*'

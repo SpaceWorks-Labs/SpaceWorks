@@ -4,7 +4,13 @@ SETUP_CONTROL_PLANE_LIB="$(dirname "${BASH_SOURCE[0]}")/../frontend/docker/contr
 if [[ -f "$SETUP_CONTROL_PLANE_LIB" ]]; then
   source "$SETUP_CONTROL_PLANE_LIB"
 fi
-rand_key() { ( set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-50}" ); }
+# Fails when it could not make every character: $(rand_key ...) inside an argument would hide that, so take the value first.
+rand_key() {
+  local made
+  made="$(set +o pipefail; LC_ALL=C tr -dc 'A-Za-z0-9' </dev/urandom | head -c "${1:-50}")"
+  (( ${#made} == ${1:-50} )) || { echo 'This server could not make a random value. Run the command again.' >&2; return 1; }
+  printf '%s' "$made"
+}
 fernet_key() { head -c 32 /dev/urandom | base64 | tr '+/' '-_'; }
 
 valid_dns_host() {

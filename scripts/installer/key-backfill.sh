@@ -59,11 +59,11 @@ plan_key_backfill() {
 }
 
 apply_key_backfill() {
-  local changes=()
+  local changes=() master='' search=''
   if [[ "${SEED_PII_MASTER:-0}" == 1 || "${SEED_PII_SEARCH:-0}" == 1 ]]; then
     # Empty legacy declarations are removed only after the read-only unused proof.
-    [[ "${SEED_PII_MASTER:-0}" != 1 ]] || changes+=("PII_MASTER_KEY=$(given_or_new PII_MASTER_KEY fernet_key)")
-    [[ "${SEED_PII_SEARCH:-0}" != 1 ]] || changes+=("PII_SEARCH_HASH_KEY=$(given_or_new PII_SEARCH_HASH_KEY fernet_key)")
+    [[ "${SEED_PII_MASTER:-0}" != 1 ]] || { master="$(given_or_new PII_MASTER_KEY fernet_key)" && changes+=("PII_MASTER_KEY=$master"); } || return
+    [[ "${SEED_PII_SEARCH:-0}" != 1 ]] || { search="$(given_or_new PII_SEARCH_HASH_KEY fernet_key)" && changes+=("PII_SEARCH_HASH_KEY=$search"); } || return
     env_file_update "$ROOT/.env" "${changes[@]}" && chmod 600 "$ROOT/.env" || return
   fi
 }

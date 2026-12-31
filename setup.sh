@@ -155,7 +155,7 @@ fi
 # Existing installations predate the non-owner runtime database role. The privileged
 # orchestration bootstrap creates/re-keys it before migrations or application startup.
 if ! env_file_has POSTGRES_APP_PASSWORD .env; then
-  env_file_update .env "POSTGRES_APP_PASSWORD=$(rand_key 32)"
+  made="$(rand_key 32)" && env_file_update .env "POSTGRES_APP_PASSWORD=$made" || die 'The database password could not be made and saved.'
 fi
 if ! env_file_has SPACEWORKS_SCHEDULER_MODE .env; then
   env_file_update .env SPACEWORKS_SCHEDULER_MODE=image

@@ -263,7 +263,7 @@ write_outside_environment() {
   env_setting SPACEWORKS_REDIS "$(redis_choice_word "$REDIS_CHOICE")"
   if [[ "$DATABASE_CHOICE" == 2 ]]; then
     local runtime_password mode=direct maintenance
-    runtime_password="$(rand_key 32)"
+    runtime_password="$(rand_key 32)" || return
     db_url_is_pooler "$EXTERNAL_DB_URL" && mode=session
     maintenance="$(normalize_postgres_scheme "${EXTERNAL_DB_DIRECT_URL:-$EXTERNAL_DB_URL}")"
     env_setting SPACEWORKS_MAINTENANCE_DATABASE_URL "$maintenance"

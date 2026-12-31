@@ -112,8 +112,8 @@ def test_an_existing_server_never_ignores_or_takes_another_given_key(tmp_path, n
 
 NEW_SERVER = '''keys() {
   check_recovered_keys
-  env_setting PII_MASTER_KEY "$(given_or_new PII_MASTER_KEY fernet_key)"
-  env_setting SECRET_KEY "$(given_or_new SECRET_KEY rand_key 50)"
+  save_key PII_MASTER_KEY fernet_key
+  save_key SECRET_KEY rand_key 50
   write_given_older_keys
 }
 SETTINGS_FILE=.env; : > .env; SETTINGS_LINES=()
@@ -239,7 +239,7 @@ EITHER = ["API_CLIENT_ENC_KEY", "AUDIT_MAC_MASTER_KEY", "PII_MASTER_KEY", "PII_M
 ALL_KEYS_OF_A_NEW_SERVER = '''keys() {
   check_recovered_keys
   for made in API_CLIENT_ENC_KEY AUDIT_MAC_MASTER_KEY PII_MASTER_KEY PII_SEARCH_HASH_KEY; do
-    env_setting "$made" "$(given_or_new "$made" fernet_key)"
+    save_key "$made" fernet_key
   done
   write_given_older_keys
   write_continuity_keys .env
@@ -320,6 +320,32 @@ def test_a_key_that_is_declared_but_empty_is_not_called_another_value(tmp_path, 
     assert "another value" not in result.stderr and value not in result.stderr.replace(f"{name}: ", "").split()
 
 
+# The random source or a program of the generator fails: on a full or broken server, or one short of processes.
+BROKEN = {"nothing": "rand_key() { return 1; }; fernet_key() { return 1; }; head() { return 1; }\n",
+          "cut-off": "tr() { command tr \"$@\" | command head -c 9; }; base64() { command base64 | command head -c 9; }\n"}
+
+
+@pytest.mark.parametrize("how", BROKEN)
+@pytest.mark.parametrize("name", ["SECRET_KEY", "EVENT_STATION_PIN_PEPPER", "PII_MASTER_KEY", "PUSH_TOKEN_HMAC_KEY", RING])
+def test_a_key_that_could_not_be_made_is_never_saved(tmp_path, how, name):
+    (tmp_path / ".env").write_bytes(b"A=1\n")
+    maker = {"SECRET_KEY": "rand_key 50", "EVENT_STATION_PIN_PEPPER": "rand_key 50", "PII_MASTER_KEY": "fernet_key"}.get(
+        name, f"continuity_key_value {name}")
+    result = run(tmp_path, steps=BROKEN[how] + f"save_key {name} {maker}\n")
+    assert result.returncode != 0 and f"{name} could not be made on this server" in result.stderr
+    assert (tmp_path / ".env").read_bytes() == b"A=1\n"
+
+
+@pytest.mark.parametrize("how", BROKEN)
+@pytest.mark.parametrize("step", ["plan_key_backfill\napply_key_backfill\n", "backfill_absent_continuity_keys\n",
+                                  'source "$REPO/scripts/installer/setup-state.sh"\nSPACEWORKS_OPERATION_LOCK_HELD=1 ensure_station_pepper\n'])
+def test_an_update_adds_no_empty_key_when_none_could_be_made(tmp_path, how, step):
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, steps=BROKEN[how] + step)
+    assert result.returncode != 0 and (tmp_path / ".env").read_bytes() == b"SECRET_KEY=existing\n"
+    assert "could not" in result.stderr.lower()
+
+
 def test_a_stored_key_in_another_form_does_not_stop_the_same_given_one(tmp_path):
     (tmp_path / ".env").write_text("ACCOUNT_PII_MASTER_KEY=older-form\n")
     result = run(tmp_path, ACCOUNT_PII_MASTER_KEY="older-form")
@@ -331,8 +357,9 @@ def test_both_setup_profiles_use_a_given_key_for_every_key_they_make():
     assert script.count("  check_recovered_keys\n") == script.count("  write_given_older_keys\n") == 2
     names = re.search(r"^RECOVERED_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", (
         ROOT / "scripts/installer/environment-continuity.sh").read_text(encoding="utf-8"), re.M)[1].split()
-    made = re.findall(r'env_setting ([A-Z_]+) "\$\((?:given_or_new \1 )?(?:rand_key 50|fernet_key)\)"', script)
-    assert set(made) == set(names[:6]) and script.count("$(given_or_new ") == 8
+    made = re.findall(r"^  save_key ([A-Z_]+) (?:rand_key 50|fernet_key)$", script, re.M)
+    assert set(made) == set(names[:6]) and script.count("$(given_or_new ") == 4
+    assert not re.search(r'(?:env_setting|env_file_update)[^\n|&]*\$\((?:rand_key|fernet_key|given_or_new)', script)
     continuity = re.search(r"^CONTINUITY_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", script, re.M)[1].split()
     # These two are ordinary settings of environment-continuity.sh, also written with the older keys.
     assert {*names, *continuity, "ACCOUNT_PII_MASTER_KEY_PREVIOUS", "TRUSTED_EDGE_INGRESS_SECRET", VERSION} == set(KEYS)

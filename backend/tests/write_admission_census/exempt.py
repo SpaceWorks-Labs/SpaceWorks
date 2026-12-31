@@ -43,6 +43,20 @@ NO_WRITE = {
 }
 
 
+# Legacy writers that now only refuse (400 once authorised, 403/404 before).
+REFUSING_WRITERS = {f"admin-users-{name}" for name in (
+    "space-managers", "inventory-managers", "machine-managers", "event-managers", "booking-managers", "handover")}
+
+# Deliberate writes a closing space still keeps, by URL name: only the named table may be written.
+# The evidence claim is taken before the workflow lock so storage is never called under it; the request must still
+# be refused. A closing receipt records work that had already left the building, so it may also answer success.
+EVIDENCE_CLAIM_TABLE = "evidence_evidenceuploadfinalization"
+EVIDENCE_CLAIMS = {"direct-loans", "direct-loan-return", "request-issue", "request-return", "guest-admin-request-return"}
+CLOSING_RECEIPTS = dict.fromkeys(
+    ("admin-makerspace-email-test", "admin-makerspace-grafana-test",
+     "admin-membership-join-requests-bulk-decide"), "audit_auditlog")
+
+
 def retired_code(match):
     """The code a retired route answers, or None for a live one."""
     view = getattr(match.func, "view_class", None) or getattr(match.func, "cls", None)

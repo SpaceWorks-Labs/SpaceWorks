@@ -18,7 +18,9 @@ from apps.tenant_rls.context import tenant_context
 from tests.census.guard_census_D07 import auth_telemetry, capability_audit
 from tests.census.inventory_census_D07 import answer
 from tests.modules.test_switch_matrix_objects_rest_support import _no_write
-from tests.write_admission_census.exempt import NO_WRITE, retired_code
+from tests.write_admission_census.exempt import (
+    CLOSING_RECEIPTS, EVIDENCE_CLAIM_TABLE, EVIDENCE_CLAIMS, NO_WRITE, REFUSING_WRITERS, retired_code,
+)
 
 
 STATES = [("open", None), ("read_only", "space_read_only"), ("quiesced", "tenant_migration_quiesced")]
@@ -64,6 +66,12 @@ def change_state(tenant_id, state):
             })
 
 
+def writes_only(sql, table):
+    """True for a statement whose target is exactly the one table a route is allowed to keep."""
+    head = sql.lstrip()
+    return bool(table) and any(head.startswith(f'{verb} "{table}"') for verb in ("INSERT INTO", "UPDATE", "DELETE FROM"))
+
+
 def assert_exempt(request, state, code, name, retired):
     """A retired route answers its code; a route without writes answers as open or refuses. Neither writes."""
     attempts = []
@@ -87,10 +95,34 @@ def assert_exempt(request, state, code, name, retired):
     assert answer(response) in allowed, (request.path, response.content)
 
 
+def assert_refuses(request, state, name):
+    """A writer kept only to refuse: no write, open or closed."""
+    attempts = []
+
+    def no_writes(execute, sql, params, many, context):
+        if auth_telemetry(sql) or capability_audit(sql, params, many, name):
+            return execute(sql, params, many, context)
+        try:
+            return _no_write(execute, sql, params, many, context)
+        except AssertionError:
+            attempts.append(sql[:160])
+            raise
+
+    if state != "open":
+        change_state(request.tenant_id, state)
+    with connection.execute_wrapper(no_writes):
+        response = request.send()
+    assert not attempts, (request.path, attempts)
+    assert response.status_code in {400, 403, 404, 423}, (request.path, response.content)
+
+
 def assert_admission(request, state, code, monkeypatch):
     match = resolve(request.path)
     name = match.url_name
     retired = retired_code(match)
+    if name in REFUSING_WRITERS:
+        assert_refuses(request, state, name)
+        return
     if retired or name in NO_WRITE:
         assert_exempt(request, state, code, name, retired)
         return
@@ -115,8 +147,10 @@ def assert_admission(request, state, code, monkeypatch):
                 switching = False
         return acquire(rows, writes=writes, **kwargs)
 
+    kept = EVIDENCE_CLAIM_TABLE if name in EVIDENCE_CLAIMS else CLOSING_RECEIPTS.get(name)
+
     def no_domain_writes(execute, sql, params, many, context):
-        if switching or auth_telemetry(sql) or capability_audit(sql, params, many, name):
+        if switching or auth_telemetry(sql) or capability_audit(sql, params, many, name) or writes_only(sql, kept):
             return execute(sql, params, many, context)
         try:
             return _no_write(execute, sql, params, many, context)
@@ -135,6 +169,11 @@ def assert_admission(request, state, code, monkeypatch):
     assert fired, (request.path, request.tenant_id, response.status_code, response.content)
     if permits_write:
         assert answer(response) == expected_success, (request.path, response.content)
+    elif name in CLOSING_RECEIPTS and answer(response) == expected_success:
+        return
+    elif name == "admin-staff-roles-bulk-invite":
+        assert answer(response) == (409, "bulk_failed"), (request.path, response.content)
+        assert response.json()["cause"]["code"] == "tenant_gated", (request.path, response.content)
     elif request.failed_id is None:
         expected = "tenant_gated" if name in STAFF_WRITERS else code
         assert answer(response) == (423, expected), (request.path, response.content)

@@ -1,6 +1,7 @@
 """Adapt existing authorized command builders to the race census request contract."""
 
 from contextlib import contextmanager
+from dataclasses import replace
 from functools import partial
 from urllib.parse import urlsplit
 
@@ -14,11 +15,16 @@ from tests.census.inventory_census_D07 import send
 from tests.flows.route_enum import normalise
 from tests.stage4.helpers import bearer_client
 from tests.write_admission_census import known
+from tests.write_admission_census.body_overrides import ANY_HOST, BODY_OVERRIDES
 from tests.write_admission_census.family_builders import PAYMENT_RAIL_CASES, payment_rail_request
 from tests.write_admission_census.race import AdmissionRequest
+from tests.write_admission_census.station_builders import KIOSK_CASES, kiosk_request
 
 
 def reviewed_request(key, variant, monkeypatch, settings):
+    if key in KIOSK_CASES:
+        actor, path, body, tenant_id, dispatch, status = kiosk_request(key, settings, monkeypatch)
+        return AdmissionRequest(actor, path, body, tenant_id, status, dispatch)
     if key in PAYMENT_RAIL_CASES:
         actor, path, tenant, client = payment_rail_request(key, monkeypatch)
         body, status, failed_id = {}, 200, None
@@ -35,7 +41,10 @@ def reviewed_request(key, variant, monkeypatch, settings):
 
 
 def _command_request(op, world, command, client=None, actor=None):
-    assert resolve(command.path).func is op.callback, (op.key, command.path)
+    match = resolve(command.path)
+    assert match.func is op.callback, (op.key, command.path)
+    if change := BODY_OVERRIDES.get((op.bare_name, op.method)):
+        command = replace(command, body=change(world, dict(command.body), match.kwargs))
     dispatch = partial(send, client or command.client, op, body=command.body,
                        bindings=command.bindings, query=command.query)
     return AdmissionRequest(actor or world.actor, command.path, command.body, world.space.pk,
@@ -55,6 +64,8 @@ def generated_request(case, role_world, settings, monkeypatch):
     from tests.census.test_role_matrix_census_D07 import COMMITTED_PAYOUT_ROUTES, refresh_reauth
 
     op = case.operation
+    if (op.bare_name, op.method) in ANY_HOST:
+        monkeypatch.setattr("apps.makerspaces.hosting.host_is_allowed", lambda _host: True)
     home = role_world.home
     world = from_objects(home, role_world.actors["space_manager"], role_world.base.rows[home.pk], role_world.base.clients)
 

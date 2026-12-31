@@ -11,7 +11,10 @@ from tests.census.adapters import d07_sweep_batch19_qr as qr_builder
 from tests.census.switches_census_D13 import world
 from tests.census.test_connections_census_D13_write_routes import route as d13_route
 from tests.return_helpers import make_member
+from tests.write_admission_census.desk_builders import DESK_BUILDERS
 from tests.write_admission_census.family_builders import FAMILY_BUILDERS, PAYMENT_RAIL_CASES
+from tests.write_admission_census.public_builders import PUBLIC_BUILDERS
+from tests.write_admission_census.station_builders import KIOSK_CASES
 
 
 QR_CASES = qr_builder.CASES | {("qr-revoke", "POST")}
@@ -47,13 +50,15 @@ ARCHIVE_CASES = {
     ("admin-makerspace-archive-request-withdraw", "POST"): 200,
 }
 CASES = (QR_CASES | D13_CASES.keys() | EVENT_CASES.keys() | BULK_CASES.keys()
-         | AUDIT_AND_EXPORT_CASES.keys() | ARCHIVE_CASES.keys() | FAMILY_BUILDERS.keys() | PAYMENT_RAIL_CASES)
+         | AUDIT_AND_EXPORT_CASES.keys() | ARCHIVE_CASES.keys() | FAMILY_BUILDERS.keys() | PAYMENT_RAIL_CASES
+         | DESK_BUILDERS.keys() | KIOSK_CASES.keys() | PUBLIC_BUILDERS.keys())
 
 
 def build_request(key, variant, monkeypatch, settings):
     name, method = key
-    if key in FAMILY_BUILDERS:
-        path, body, space, actor, status = FAMILY_BUILDERS[key](key, settings, monkeypatch)
+    builders = {**FAMILY_BUILDERS, **DESK_BUILDERS, **PUBLIC_BUILDERS}
+    if key in builders:
+        path, body, space, actor, status = builders[key](key, settings, monkeypatch)
         return actor, path, body, space.pk, status, None
     if key in QR_CASES:
         return _qr_request(name, method)

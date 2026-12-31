@@ -117,8 +117,18 @@ def tag_out(machine, actor, reason):
     stop_open_sessions(machine, actor, cause="machine_tagged_out")
     from .supervised_close import close_for_outage
     close_for_outage(machine, actor=actor, cause="machine_tagged_out")
+    row.adapter_hold = _hold_adapters(machine, actor)
     _notify(machine, "tagged_out", row)
     return row
+
+
+def _hold_adapters(machine, actor):
+    """Cancel waiting adapter starts and jobs and queue the stops owed; see ``devices.tagout_hold``."""
+    from apps.separability.registry import runtime_active
+    if not runtime_active("devices"):
+        return None
+    from apps.devices.tagout_hold import hold_machine
+    return hold_machine(machine, actor)
 
 
 @transaction.atomic

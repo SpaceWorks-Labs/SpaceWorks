@@ -42,6 +42,10 @@ class TagOutRowSerializer(serializers.ModelSerializer):
 
 class TagOutStateSerializer(serializers.Serializer):
     tagged_out = serializers.BooleanField()
+    # Answered by tagging out only: what the machine's adapters were told.
+    stop_queued = serializers.BooleanField(required=False, help_text="A stop was queued for an adapter.")
+    may_still_run = serializers.BooleanField(
+        required=False, help_text="Something had already reached the machine: check it. False never means it is off.")
     current = TagOutRowSerializer(allow_null=True)
     history = TagOutRowSerializer(many=True)
     can_tag_out = serializers.BooleanField()
@@ -90,8 +94,8 @@ class MachineTagOutView(APIView):
         refuse_if_retired(machine)  # 1136(a), 1190
         payload = TagOutRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        tagout.tag_out(machine, request.user, payload.validated_data["reason"])
-        return Response(_state(machine, request.user), status=201)
+        row = tagout.tag_out(machine, request.user, payload.validated_data["reason"])
+        return Response({**_state(machine, request.user), **(row.adapter_hold or {})}, status=201)
 
 
 class MachineTagOutReleaseView(APIView):

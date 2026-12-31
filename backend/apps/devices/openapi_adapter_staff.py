@@ -47,9 +47,11 @@ BINDING = answer({
     "effective_config": EFFECTIVE, "offline_cache": CACHE,
     "last_stop_id": {**_nullable(UUID),
                      "description": "The newest stop of this target; send it as `after_stop` with a start."},
-    "last_stop_at": {**_nullable(DT), "description": "A stop of the last hour to point out, else null."},
+    "last_stop_at": {**_nullable(DT), "description": "A stop of the last 24 hours, with no start carried out since, else null."},
     "last_stop_age_seconds": {**_nullable(I), "description": "Its age by the server's clock."},
-    "last_stop_before_yours": {**B, "description": "True when your own stop came after the one pointed out."}},
+    "last_stop_before_yours": {**B, "description": "True when your own stop came after the one pointed out."},
+    "tagged_out_since": {**_nullable(DT), "description": "Since when the machine is tagged out, else null. "
+                         "Every start of it is refused."}},
     ["id", "target_type", "capabilities", "enabled"])
 ADAPTER = answer({
     "id": UUID, "name": S, "status": S, "last_seen_at": _nullable(DT), "adapter_kind": _nullable(S), "vendor": S,

@@ -11,7 +11,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
-from apps.devices.models import AdapterCommand
+from apps.devices.models import AdapterCommand, PrinterJob
 from apps.devices.services_adapter_core import AdapterError
 
 #: The request had no ``after_stop``, which is not the same as null ("I knew of no stop").
@@ -40,20 +40,40 @@ def _stops(makerspace_id, machine_id, binding_id):
     return AdapterCommand.objects.filter(STOPS, makerspace_id=makerspace_id, **target)
 
 
-#: How long the screens point at a stop. Long enough for somebody who was not told to still be surprised by it; a fault
-#: that lasts is what a tag-out is for, and an older line on every page would no longer be read.
-SHOWN_FOR = timedelta(hours=1)
+#: The longest the screens point at a stop. They stop earlier, once a start was carried out after it. A fault that
+#: lasts is what a tag-out is for.
+SHOWN_FOR = timedelta(hours=24)
+
+STARTS = Q(capability="control", command="resume") | Q(capability="control", command="power", params__on=True)
+
+
+def _started_since(makerspace_id, machine_id, binding_id, since):
+    """Whether the machine was really started after ``since``: a start the adapter confirmed, or a confirmed job."""
+    target = {"binding__machine_id": machine_id} if machine_id is not None else {"binding_id": binding_id}
+    if AdapterCommand.objects.filter(STARTS, makerspace_id=makerspace_id, created_at__gt=since,
+                                     status=AdapterCommand.Status.SUCCEEDED, **target).exists():
+        return True
+    return machine_id is not None and PrinterJob.objects.filter(
+        makerspace_id=makerspace_id, machine_id=machine_id, command__acknowledged_at__gt=since).exists()
+
+
+def _tagged_out_since(machine_id):
+    from apps.devices.tagout_hold import open_since
+
+    return open_since(machine_id)
 
 
 def stop_note(actor, makerspace_id, *, machine_id, binding_id=None):
     """What a screen is told about the last stop: ``last_stop_id`` for ``after_stop``, and the stop to point at.
 
-    That is the newest stop somebody else (or the system) made in the last hour, so the reader's own later stop does
-    not hide it, and otherwise their own. The age is counted here: no browser clock takes part.
+    That is the newest stop somebody else (or the system) made in the last 24 hours, so the reader's own later stop does
+    not hide it, and otherwise their own, until a start was carried out after it. The age is counted here: no browser
+    clock takes part. ``tagged_out_since`` tells the screen not to offer a start at all.
     """
     newest = last_stop(makerspace_id, machine_id=machine_id, binding_id=binding_id)
     note = {"last_stop_id": None if newest is None else str(newest.pk),
-            "last_stop_at": None, "last_stop_age_seconds": None, "last_stop_before_yours": False}
+            "last_stop_at": None, "last_stop_age_seconds": None, "last_stop_before_yours": False,
+            "tagged_out_since": _tagged_out_since(machine_id)}
     now = timezone.now()
     if newest is None or newest.created_at < now - SHOWN_FOR:
         return note
@@ -62,13 +82,19 @@ def stop_note(actor, makerspace_id, *, machine_id, binding_id=None):
         others = _stops(makerspace_id, machine_id, binding_id).filter(created_at__gte=now - SHOWN_FOR).exclude(
             created_by_id=actor.pk).order_by("-created_at", "-id").first()
         shown = others or newest
+    if _started_since(makerspace_id, machine_id, binding_id, shown.created_at):
+        return note
     note.update(last_stop_at=shown.created_at, last_stop_before_yours=shown is not newest,
                 last_stop_age_seconds=max(0, int((now - shown.created_at).total_seconds())))
     return note
 
 
 def refuse_stale_start(actor, makerspace_id, after_stop, *, machine_id, binding_id=None):
-    """409 ``machine_stopped`` when a stop is stored that the screen did not know. Call under the tenant lock."""
+    """Every start asks this under the tenant lock: 409 ``machine_tagged_out`` for a tagged-out machine, and
+    409 ``machine_stopped`` when a stop is stored that the screen did not know."""
+    from apps.devices.tagout_hold import refuse_tagged_out
+
+    refuse_tagged_out(machine_id)
     if after_stop is NOT_SENT:
         return
     stop = last_stop(makerspace_id, machine_id=machine_id, binding_id=binding_id)

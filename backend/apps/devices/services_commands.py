@@ -55,6 +55,10 @@ def validate_delivery_target(makerspace, device, command):
         if command.device_key_version != device.key_version or command.kind not in JOB_COMMAND_KINDS or job is None:
             raise ValidationError(gettext("Unknown or stale command."))
         live_target(job, device, conceal=True)
+        from apps.devices.tagout_hold import TAGGED_OUT, held_out
+        if command.status != DeviceCommand.Status.ACKNOWLEDGED and held_out(job.machine_id):
+            cancel_command(makerspace, device, command, job=job, code=TAGGED_OUT)
+            return None
     except (ValidationError, NotFound):
         # A switched-off adapter module is a permanent reason not to deliver, like a stale target.
         cancel_command(makerspace, device, command, job=job)

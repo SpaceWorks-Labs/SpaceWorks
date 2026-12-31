@@ -37,14 +37,16 @@ class BindingUpdateSerializer(StrictSerializer):
 
 class BindingSerializer(serializers.ModelSerializer):
     last_stop_id = serializers.SerializerMethodField(help_text="The machine's newest stop; send it as `after_stop`.")
-    last_stop_at = serializers.SerializerMethodField(help_text="A stop of the last hour to point out, else null.")
+    last_stop_at = serializers.SerializerMethodField(help_text="A recent stop to point out, else null.")
     last_stop_age_seconds = serializers.SerializerMethodField(help_text="Its age by the server's clock.")
     last_stop_before_yours = serializers.SerializerMethodField(help_text="Your own stop came after that one.")
+    tagged_out_since = serializers.SerializerMethodField(help_text="Since when the machine is tagged out, else null.")
 
     class Meta:
         model = PrinterDeviceBinding
         fields = ["id", "makerspace", "device", "machine", "enabled", "auto_apply_terminal", "created_at", "updated_at",
-                  "last_stop_id", "last_stop_at", "last_stop_age_seconds", "last_stop_before_yours"]
+                  "last_stop_id", "last_stop_at", "last_stop_age_seconds", "last_stop_before_yours",
+                  "tagged_out_since"]
         read_only_fields = fields
 
     @extend_schema_field(serializers.UUIDField(allow_null=True))
@@ -62,6 +64,10 @@ class BindingSerializer(serializers.ModelSerializer):
     @extend_schema_field(serializers.BooleanField())
     def get_last_stop_before_yours(self, row):
         return self._note(row)["last_stop_before_yours"]
+
+    @extend_schema_field(serializers.DateTimeField(allow_null=True))
+    def get_tagged_out_since(self, row):
+        return self._note(row)["tagged_out_since"]
 
     def _note(self, row):
         from apps.devices.stop_marks import stop_note

@@ -28,6 +28,7 @@ from apps.devices.services_adapter_core import (CACHE_DOMAIN, AdapterError, audi
                                                 check_storage_envelope, current_kid, framed, sign)
 from apps.devices.services_adapter_credentials import credential_at
 from apps.devices.services_locks import signed_read_admission
+from apps.devices.tagout_hold import held_out
 
 MAX_ENTRIES = 5000
 MAX_DECISIONS = OFFLINE_BODY["properties"]["decisions"]["maxItems"]
@@ -37,14 +38,12 @@ MIN_ENTRY_SECONDS = 60
 DEFAULT_MAX_AGE = 7 * 86400
 RECONCILED = "devices.adapter_offline_decisions_reconciled"
 OFFLINE_STORAGE = {**OFFLINE_BODY, "properties": {
-    "decisions": {**OFFLINE_BODY["properties"]["decisions"], "items": OFFLINE_DECISION},
-}}
+    "decisions": {**OFFLINE_BODY["properties"]["decisions"], "items": OFFLINE_DECISION}}}
 
 
 def ttl_seconds(binding):
     from apps.devices.services_adapter_safety import config_of
-    value = config_of(binding).get("offline_cache_ttl_seconds") or getattr(
-        settings, "ADAPTER_ACCESS_CACHE_TTL_SECONDS", DEFAULT_TTL)
+    value = config_of(binding).get("offline_cache_ttl_seconds") or getattr(settings, "ADAPTER_ACCESS_CACHE_TTL_SECONDS", DEFAULT_TTL)
     return max(60, min(int(value), 86400))
 
 
@@ -76,12 +75,13 @@ def allowed_entries(binding, now):
         makerspace_id=binding.makerspace_id, kind="nfc", disabled_at__isnull=True, user__is_active=True
     ).order_by("pk")
     entries = {}
+    if held_out(getattr(binding, "machine_id", None)):
+        rows = rows.none()  # a tagged-out machine admits nobody, offline too
     for row in rows.iterator(chunk_size=500):
         if _member_allowed(binding, row.user, now):
             entries[row.digest] = _grant_until(binding, row.user, now)
             if len(entries) > MAX_ENTRIES:
-                raise AdapterError("cache_too_large", "Too many credentials for an offline cache on this binding.",
-                                   status_code=409)
+                raise AdapterError("cache_too_large", "Too many credentials for an offline cache on this binding.", status_code=409)
     return entries
 
 

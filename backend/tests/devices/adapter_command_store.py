@@ -14,6 +14,8 @@ from apps.devices import services_adapter_commands as commands
 from apps.devices import services_adapter_safety as safety
 from apps.devices import services_adapter_webhook as webhook
 from apps.devices import services_shelf_pointer as shelf
+from apps.devices import stop_marks
+from apps.devices import tagout_hold
 from apps.devices.models import AdapterBinding, AdapterCommand, Device
 from apps.machines.models import Machine
 from apps.makerspaces.models import Makerspace
@@ -128,6 +130,11 @@ class Bridge:
         monkeypatch.setattr(commands, "_ack_receipt", self._ack_receipt)
         monkeypatch.setattr(commands.audit, "record", record)
         monkeypatch.setattr(webhook, "wake", lambda *args, **kwargs: None)
+        # Tag-out is a database read of its own; ``test_tagout_starts_f8`` sets these to a tagged-out machine.
+        monkeypatch.setattr(tagout_hold, "refuse_tagged_out", lambda machine_id: None)
+        monkeypatch.setattr(tagout_hold, "open_since", lambda machine_id: None)
+        monkeypatch.setattr(commands, "held_out", lambda machine_id: False)
+        monkeypatch.setattr(stop_marks, "PrinterJob", SimpleNamespace(objects=_Live([])))
 
     def _ack_receipt(self, device, row):
         return next((meta for action, meta in self.audits if action == "devices.adapter_command_acked"

@@ -27,6 +27,7 @@ from apps.devices.services_adapter_core import AdapterError, audit_adapter, chec
 from apps.devices.services_locks import lock_tenant
 from apps.devices.stop_commands import SUPERSEDED, is_cancelled_by, is_stop
 from apps.devices.stop_marks import NOT_SENT, is_start, refuse_stale_start
+from apps.devices.tagout_hold import TAGGED_OUT, held_out
 from apps.space_controls.machine_stops import only_stops, refuse_a_start
 
 COMMAND_TTL_SECONDS = 600
@@ -149,6 +150,8 @@ def _undeliverable(device, command):
     """
     if command.attempts >= settings.DEVICE_COMMAND_MAX_ATTEMPTS:
         return "attempts_exhausted"
+    if is_start(command.capability, command.command, command.params) and held_out(command.binding.machine_id):
+        return TAGGED_OUT  # second line: the tag-out itself already closes what was waiting
     switch = switch_for(command.capability)
     if switch and not adapters_enabled(device.makerspace_id, switch):
         return "capability_switched_off"
@@ -271,7 +274,7 @@ def acknowledge(principal, command_id, body):
         if command.status in (Status.SUCCEEDED, Status.FAILED):
             receipt = _ack_receipt(device, command)
             if receipt is None:
-                raise superseded() if command.result_code == SUPERSEDED else NotFound()
+                raise superseded() if command.result_code in (SUPERSEDED, TAGGED_OUT) else NotFound()
             return _replay_ack(device, command, receipt, body)
         _match_lease(body, command.lease_token_digest)
         if command.status != Status.LEASED:

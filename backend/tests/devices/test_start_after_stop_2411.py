@@ -142,10 +142,10 @@ def stopped(bridge, seconds_ago, by):
     return row
 
 
-def test_the_screen_is_told_of_a_stop_of_the_last_hour_by_the_servers_clock(bridge):
+def test_the_screen_is_told_of_a_stop_of_the_last_day_by_the_servers_clock(bridge):
     assert note(bridge) == {"last_stop_id": None, "last_stop_at": None, "last_stop_age_seconds": None,
-                            "last_stop_before_yours": False}
-    old = stopped(bridge, 3700, 9)
+                            "last_stop_before_yours": False, "tagged_out_since": None}
+    old = stopped(bridge, 24 * 3600 + 100, 9)
     assert (note(bridge)["last_stop_id"], note(bridge)["last_stop_at"]) == (str(old.pk), None)
     recent = stopped(bridge, 120, 9)
     told = note(bridge)

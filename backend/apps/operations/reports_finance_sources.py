@@ -6,6 +6,7 @@ from apps.accounts import rbac
 from apps.operations.report_scope import scoped_ids
 from apps.operations.report_date_ranges import CalendarDateRange, range_days
 from apps.payments.models import ManualSettlement, Payment, PaymentDocument, Refund
+from apps.payments.outstanding import uncollectable_ids
 from apps.payments.unit_payer_scope import narrow_payments
 
 
@@ -44,6 +45,7 @@ def finance_sources(makerspace_id, *, date_range=None, subject_type=None, status
     settlements = {doc.settlement_id: doc for doc in docs.filter(kind="receipt", settlement__isnull=False)}
     refunds = {doc.refund_id: doc for doc in docs.filter(kind="credit_note", refund__isnull=False)}
     manual_ids = set(ManualSettlement.objects.filter(payment__in=payments).values_list("payment_id", flat=True))
+    dead = uncollectable_ids(payments)  # still charged, no longer owed
     for payment in payments.iterator(chunk_size=1000):
         space = spaces[payment.makerspace_id]
         bounds = finance_window(space, date_range)
@@ -53,7 +55,7 @@ def finance_sources(makerspace_id, *, date_range=None, subject_type=None, status
                     status=payment.status)
         if in_window(payment.created_at, bounds):
             yield space, {**base, "date": payment.created_at, "row_kind": "charge", "row_id": payment.pk,
-                          "amount": payment.amount, "owed_amount": payment.amount if payment.status == "pending" else 0,
+                          "amount": payment.amount, "owed_amount": payment.amount if payment.status == "pending" and payment.pk not in dead else 0,
                           "effective": True}
         if payment.status == Payment.Status.PAID_ONLINE:
             doc = online.get(payment.pk)

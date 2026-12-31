@@ -15,8 +15,8 @@ from apps.audit import services as audit
 from apps.payments.models import Payment
 from apps.payments.admission_settlement import resume_admission_after_settlement
 
-# Re-export barrel: these moved to submodules at the 300-line ceiling, but
-# `from apps.payments.reconciliation import X` must keep resolving for every caller.
+from apps.payments.outstanding import to_collect
+# Re-export barrel: the submodules below keep `from apps.payments.reconciliation import X` resolving.
 from apps.payments.reconciliation_authority import (  # noqa: F401
     SUBJECT_ACTIONS,
     _require_machine_scope,
@@ -66,7 +66,7 @@ def list_payments(*, actor, makerspace_id, status=None, subject_type=None, for_r
     ).filter(pk=makerspace_id).first()
     if makerspace is None:
         raise NotFound(gettext("Makerspace not found."))
-    return order_by_due(with_refunds(filter_due(queryset, makerspace, due_state)))
+    return order_by_due(with_refunds(filter_due(to_collect(queryset, status, due_state), makerspace, due_state)))
 
 
 def with_refunds(queryset):

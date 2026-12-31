@@ -48,11 +48,12 @@ def _owed_rows(space, view, actor):
     from apps.payments.finance_rows import _machine_types, _session_types
     from apps.payments.finance_scope import PAYMENT_DOMAINS
     from apps.payments.models import Payment
+    from apps.payments.outstanding import collectable
     from apps.payments.unit_payer_scope import narrow_payments
 
     owed = narrow_payments(Payment.objects.filter(makerspace=space, status=Payment.Status.PENDING), actor,
                            space.pk, "view_finance")
-    pending = list(owed.values_list(
+    pending = list(collectable(owed).values_list(
         "subject_type", "subject_id", "currency", "amount", "event_id_snapshot"))
     pairs = [(kind, sid) for kind, sid, _currency, _amount, _snapshot in pending]
     jobs = _machine_types(space.pk, [sid for kind, sid in pairs if kind == "machine_service_request"])

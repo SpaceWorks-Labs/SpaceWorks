@@ -30,6 +30,7 @@ def metric_counts(ids, now=None):
     from apps.hardware_requests.models import HardwareRequest
     from apps.maintenance.incidents.models import Incident
     from apps.payments.models import Payment, PaymentClaim, RefundCase
+    from apps.payments.outstanding import collectable
     from apps.shop.models import ShopOrder
 
     now = now or timezone.now()
@@ -54,7 +55,8 @@ def metric_counts(ids, now=None):
             makerspace_id__in=ids, resolved_at__isnull=True)),
         "shop_orders_waiting": count_by_space(ShopOrder.objects.filter(
             makerspace_id__in=ids, status__in=(ShopOrder.Status.AWAITING_PAYMENT, ShopOrder.Status.PAID))),
-        "pending_payments": count_by_space(Payment.objects.filter(makerspace_id__in=ids, status=Payment.Status.PENDING)),
+        "pending_payments": count_by_space(collectable(
+            Payment.objects.filter(makerspace_id__in=ids, status=Payment.Status.PENDING))),
     }
 
 

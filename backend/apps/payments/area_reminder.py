@@ -35,6 +35,9 @@ def send_reminder(*, actor, makerspace_id, payment_id):
     if unplaced_reasons([payment]):
         raise PayLinkRefused(gettext("This person has no place at the event now, so this charge cannot be paid."),
                              "payment_subject_cancelled")
+    from apps.payments.outstanding import closed_text, uncollectable_ids
+    if uncollectable_ids(rows):
+        raise PayLinkRefused(closed_text(payment), "payment_subject_cancelled")
     if payment.member is None or not payment.member.email:
         raise PayLinkRefused(gettext("This charge has no account email to remind."), "reminder_no_recipient")
     from apps.makerspaces.local_time import to_local

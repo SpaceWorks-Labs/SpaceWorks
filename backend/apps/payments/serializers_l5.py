@@ -147,6 +147,8 @@ class LedgerFlagsSerializer(serializers.Serializer):
     taxed = serializers.BooleanField()
     pay_link_available = serializers.BooleanField(
         help_text="A pending account-less charge in a space with billing.pay_links on.")
+    not_collectable = serializers.BooleanField(
+        required=False, help_text="Still pending, but nobody can pay it any more: it is not counted as owed.")
 
 
 def page_of(child, name):

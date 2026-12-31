@@ -174,7 +174,11 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         return (self.context.get("payment_offline") or {}).get("unplaced", {})
 
     def get_not_payable_reason(self, payment) -> str:
-        return self._unplaced().get(payment.pk, "")
+        reason = self._unplaced().get(payment.pk, "")
+        if reason or payment.pk not in self.context.get("uncollectable_payment_ids", ()):
+            return reason
+        from apps.payments.outstanding import closed_text
+        return closed_text(payment)
 
     @extend_schema_field(MemberSettlementSerializer(allow_null=True))
     def get_settlement(self, payment):

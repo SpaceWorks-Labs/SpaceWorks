@@ -113,6 +113,7 @@ def membership_dues(membership):
         from apps.payments.checkout_subject import without_unplaced
         from apps.payments.member_scope import member_payment_queryset
         from apps.payments.models import Payment
+        from apps.payments.outstanding import collectable
 
         # Grouped BY CURRENCY and never added across them, the same rule the staff
         # dashboard and the reconciliation report follow: one combined figure mixing
@@ -121,7 +122,7 @@ def membership_dues(membership):
         # shows: collaborative-event charges routed via this space and charges on merged
         # accounts were listed but missing from "Outstanding".
         rows = (
-            without_unplaced(member_payment_queryset(membership.user, makerspace.pk))
+            collectable(without_unplaced(member_payment_queryset(membership.user, makerspace.pk)))
             .filter(status=Payment.Status.PENDING)
             # A pending gift (an unpaid pledge period or an abandoned donation checkout) is
             # not a debt (payments audit B-7): it stays in history, never in "Outstanding".

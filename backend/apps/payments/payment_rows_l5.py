@@ -4,7 +4,7 @@ Resolved once per page (a handful of queries regardless of length), never per ro
 """
 
 from apps.payments.models import (
-    MakerspaceBillingSettings, PaymentCaptureFlag, PaymentClaim, PaymentDispute, SettlementConfirmation,
+    MakerspaceBillingSettings, Payment, PaymentCaptureFlag, PaymentClaim, PaymentDispute, SettlementConfirmation,
 )
 from apps.payments.upi import upi_details
 
@@ -25,9 +25,11 @@ def staff_row_context(rows):
 
     spaces = {row.makerspace_id for row in rows}
     links = set(feature_enabled_servable_ids(spaces, "billing.pay_links")) if spaces else set()
+    from apps.payments.outstanding import uncollectable_ids
     from apps.payments.pay_links import walk_in_ids
     return {"awaiting": awaiting, "claims": claims, "flags": flags, "disputed": disputed, "pay_links": links,
-            "walk_ins": walk_in_ids(row.member_id for row in rows)}
+            "walk_ins": walk_in_ids(row.member_id for row in rows),
+            "dead": uncollectable_ids(Payment.objects.filter(pk__in=ids))}
 
 
 def staff_flags(payment, context=None):
@@ -36,6 +38,7 @@ def staff_flags(payment, context=None):
     return {"method_label": payment.method_label, "awaiting_confirmation_id": context["awaiting"].get(payment.pk),
             "open_claim_id": context["claims"].get(payment.pk), "open_flags": context["flags"].get(payment.pk, 0),
             "disputed": payment.pk in context["disputed"], "taxed": bool(payment.tax_snapshot),
+            "not_collectable": payment.pk in context.get("dead", ()),
             "pay_link_available": (payer_has_no_account(payment.member_id, context.get("walk_ins", set()))
                                    and payment.status == "pending"
                                    and payment.makerspace_id in context["pay_links"])}

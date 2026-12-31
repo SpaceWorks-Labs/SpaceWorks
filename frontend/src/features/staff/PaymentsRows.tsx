@@ -29,7 +29,10 @@ export function paymentColumns({ access, pending, amendPending, run, onAmend, on
     } },
     // Its own column again, so saved column choices that include Type keep it.
     { key: "subject_type", header: t`Type`, render: row => <span className="text-muted">{labelFor(PAYMENT_SUBJECTS, row.subject_type)}</span> },
-    { key: "status", header: t`Status`, render: row => <StatusPill label={labelFor(PAYMENT_STATUSES, row.status)} tone={row.status === "pending" ? "warn" : row.status.startsWith("paid_") ? "success" : "neutral"} /> },
+    { key: "status", header: t`Status`, render: row => row.status === "pending" && row.ledger_flags?.not_collectable
+      // Cancelled booking or registration, ended membership, closed application: not counted as owed.
+      ? <StatusPill label={t`Nothing to collect`} />
+      : <StatusPill label={labelFor(PAYMENT_STATUSES, row.status)} tone={row.status === "pending" ? "warn" : row.status.startsWith("paid_") ? "success" : "neutral"} /> },
     { key: "due_at", header: t`Due`, render: row => <PaymentDueBadge payment={row} /> },
     { key: "amount", header: t`Amount`, render: row => formatMoney(row.amount, row.currency), className: "font-semibold tabular-nums text-ink md:text-right" },
     { key: "refunded_amount", header: t`Refunded`, render: row => Number(row.refunded_amount) > 0 ? formatMoney(row.refunded_amount, row.currency) : "—", className: "text-muted tabular-nums" },

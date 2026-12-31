@@ -22,6 +22,7 @@ from apps.makerspaces.local_time import to_local
 from apps.machines import role_scope
 from apps.operations.stocktake_discipline import approvable_stocktakes
 from apps.payments.models import Payment
+from apps.payments.outstanding import collectable
 from apps.payments.unit_payer_scope import narrow_payments
 from apps.warranty.models import Warranty
 from apps.makerspaces.constants import MACHINES_MAINTENANCE
@@ -252,6 +253,7 @@ def build_dashboard(
             if actor is not None:
                 # Unit scope reaches money: the tile counts what the Payments list it links to shows.
                 pending = narrow_payments(pending, actor, makerspace.pk, rbac.Action.VIEW_FINANCE)
+            pending = collectable(pending)  # decision 2412
             counts["pending_payments"] = pending.count()
             # How much, not just how many. Grouped BY CURRENCY and never summed across
             # them: a space taking both INR and USD has two outstanding figures, and one

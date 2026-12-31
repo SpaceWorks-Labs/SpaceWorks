@@ -18,6 +18,7 @@ from apps.accounts import rbac
 from apps.payments.due_dates import filter_due
 from apps.payments.finance_scope import PAYMENT_DOMAINS, finance_view
 from apps.payments.models import Payment
+from apps.payments.outstanding import to_collect
 from apps.payments.reconciliation_authority import SUBJECT_ACTIONS
 from apps.payments.unit_payer_scope import narrow_payments
 
@@ -85,7 +86,7 @@ def area_payments(actor, makerspace_id, *, area=None, status=None, subject_type=
         rows = rows.filter(subject_type__in=[t for t in Payment.SubjectType.values if area_of(t) == area])
     if subject_type:
         rows = rows.filter(subject_type=subject_type)
-    return rows.filter(status=status) if status else rows
+    return to_collect(rows.filter(status=status), status) if status else rows
 
 
 def in_queue(actor, makerspace_id, payment_id):

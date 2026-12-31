@@ -112,13 +112,14 @@ def shop(actor, space, user):
 def money(actor, space, user):
     from apps.payments import area_queue
     from apps.payments.models import Payment
+    from apps.payments.outstanding import collectable
 
     base = Payment.objects.filter(makerspace=space, member=user)
     # The charge ledger is core and remains readable with the payment rail off.
     if area_queue.owned_subject_types(actor, space.pk) == []:
         return _block("money", base.count())
     mine = area_queue.area_payments(actor, space.pk).filter(member=user)
-    pending = mine.filter(status=Payment.Status.PENDING).order_by()
+    pending = collectable(mine.filter(status=Payment.Status.PENDING)).order_by()
     owed = {r["currency"]: str(r["total"]) for r in pending.values("currency").annotate(total=Sum("amount"))}
     rows = [_row(p, p.subject_label or p.get_subject_type_display(), p.status, p.created_at, "payments", payment=p.pk)
             for p in mine.order_by("-pk")[:ROWS]]

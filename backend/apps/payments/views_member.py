@@ -50,13 +50,17 @@ class ArchivedPaymentDiscoveryView(APIView):
         },
     )
     def get(self, request):
+        from apps.accounts.staff_identity import actor_ids_for
+        from apps.payments.outstanding import uncollectable_ids
+
+        dead = uncollectable_ids(Payment.objects.filter(member_id__in=actor_ids_for(request.user)))
         payment_counts = (
             member_payment_queryset(request.user, OuterRef("makerspace_id"))
             .order_by()
             .values("member_id")
             .annotate(
                 pending_count=Count(
-                    "id", filter=Q(status=Payment.Status.PENDING)
+                    "id", filter=Q(status=Payment.Status.PENDING) & ~Q(pk__in=dead)
                 ),
                 total_count=Count("id"),
             )
@@ -183,6 +187,7 @@ def _member_payment_context(rows, viewer=None):
     """
     from apps.payments.checkout_subject import cancelled_pending_payment_ids
     from apps.payments.models import ManualSettlement
+    from apps.payments.outstanding import uncollectable_ids
 
     from apps.payments.payment_rows_l5 import member_offline_context
 
@@ -203,4 +208,5 @@ def _member_payment_context(rows, viewer=None):
         "payment_rails": rails, "payment_settlements": receipts,
         "payment_offline": member_offline_context(rows, viewer),
         "cancelled_pending_payment_ids": cancelled_pending_payment_ids(rows),
+        "uncollectable_payment_ids": uncollectable_ids(Payment.objects.filter(pk__in=[row.pk for row in rows])),
     }

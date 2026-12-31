@@ -117,7 +117,8 @@ def payment_usage(space, member):
     payments = member_payment_queryset(member, space.pk).exclude(
         subject_type=Payment.SubjectType.DONATION, status=Payment.Status.PENDING)
     from apps.payments.checkout_subject import without_unplaced
-    rows = without_unplaced(payments).filter(status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.PENDING)).values(
+    from apps.payments.outstanding import collectable
+    rows = collectable(without_unplaced(payments)).filter(status__in=(Payment.Status.PAID_ONLINE, Payment.Status.PAID_OFFLINE, Payment.Status.PENDING)).values(
         "currency", "status",
     ).annotate(total=Sum("amount")).order_by("currency", "status")
     paid, outstanding = {}, {}

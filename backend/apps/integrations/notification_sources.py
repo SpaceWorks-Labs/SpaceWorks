@@ -37,6 +37,9 @@ def render(envelope):
         return render_digest(envelope)
     source = SOURCES.get(envelope.source_kind)
     if source and source.render:
-        return source.render(envelope)
-    import json
-    return json.loads(envelope.message_body or "{}")
+        rendered = source.render(envelope)
+    else:
+        import json
+        rendered = json.loads(envelope.message_body or "{}")
+    from .after_leaving import openable
+    return openable(envelope, rendered)

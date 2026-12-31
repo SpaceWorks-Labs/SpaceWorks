@@ -8,6 +8,7 @@ from apps.integrations.models_endpoints import ChannelConfiguration, Notificatio
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.notifications.preferences import mandatory_email
 from .notification_personal_policy import personal_enabled, preference_for, consented_channels
+from .after_leaving import admits, mail_only
 from .notification_sources import source_eligible
 from apps.hardware_requests.notifications_p2_email import allowed as EQUIPMENT_EMAIL_POLICY
 
@@ -38,7 +39,7 @@ def eligible(envelope):
         return security_eligible(envelope)
     from apps.makerspaces.servability import is_servable
     from .notification_own_data import about_own_data
-    from .recipients_owners import eligible_owner, owner_accounts
+    from .recipients_owners import owner_accounts
     envelope.refresh_from_db()
     if not envelope.recipient_id:
         return False
@@ -46,7 +47,7 @@ def eligible(envelope):
         return source_eligible(envelope)
     space = envelope.makerspace
     space.refresh_from_db()
-    owner_ok = eligible_owner(space, envelope.recipient_id)
+    owner_ok = admits(space, envelope)  # membership, or a listed message about their own money or claim (2426)
     if not owner_ok and envelope.source_kind == "membership.application":
         from apps.makerspaces.notifications_p2_members import reapplication_owner_eligible
         owner_ok = reapplication_owner_eligible(envelope)
@@ -156,6 +157,8 @@ def endpoint_eligible(endpoint, envelope):
 def selected_policy(envelope):
     if getattr(envelope, "source_kind", "") == "platform.hosting_invoice":
         return ["in_app"], False
+    if left := mail_only(envelope):
+        return left
     space, user = envelope.makerspace, envelope.recipient
     preference = preference_for(space, user, envelope.feature)
     if preference:

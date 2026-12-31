@@ -6,6 +6,7 @@ from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import is_servable
+from apps.integrations.after_leaving import still_told
 from apps.integrations.recipients_owners import eligible_owner
 from .request_models import GrantRequest
 from .award_models import GrantAward
@@ -83,7 +84,7 @@ def eligible(envelope):
     _, event, owner_id = coordinates(row)
     if (event.makerspace_id != envelope.makerspace_id or owner_id != envelope.recipient_id
             or str(row.version) != envelope.revision or not is_servable(event.makerspace)
-            or not eligible_owner(event.makerspace, owner_id)):
+            or not (eligible_owner(event.makerspace, owner_id) or still_told(event.makerspace, envelope))):
         return False
     if not all(module_enabled(event.makerspace, key) for key in ("events", "event_reimbursements")):
         return False

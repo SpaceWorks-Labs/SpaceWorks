@@ -130,13 +130,17 @@ check_account_key_is_its_own() {
   done
 }
 
-# The keys a new server never makes itself: only written when they were given.
+# The keys a new server never makes itself: only written when they were given. Then the names of all that were given:
+# sudo drops an exported key without a word, and only this list shows it.
 write_given_older_keys() {
-  local name
+  local name given=""
   for name in SECRET_KEY_FALLBACKS PII_MASTER_KEY_PREVIOUS MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS HMAC_SECRET CRON_SECRET \
     ACCOUNT_PII_MASTER_KEY_PREVIOUS TRUSTED_EDGE_INGRESS_SECRET; do
     [[ -z "${!name:-}" ]] || env_file_has "$name" "$SETTINGS_FILE" || env_setting "$name" "${!name}"
   done
+  for name in "${SAVED_KEY_NAMES[@]}"; do [[ -z "${!name:-}" ]] || given+="${given:+, }$name"; done
+  if [[ -n "$given" ]]; then echo "Keys taken from you: $given. Every other key is new."
+  else echo 'You gave no keys, so every key of this server is new.'; fi
 }
 
 preserve_installer_environment() {

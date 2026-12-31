@@ -1036,6 +1036,21 @@ replace an existing key; a key that was never declared is added once, because no
 Losing or changing any of them makes the data it protects unreadable, so back the `.env` up with the
 database and object backups and keep it in separate custody.
 
+To give keys to a new server, export them in the shell that starts the installer. In bash:
+
+```bash
+# Paste each value when it asks. It is not shown and does not land in the shell history.
+for name in SECRET_KEY PII_MASTER_KEY PII_SEARCH_HASH_KEY; do
+  read -rsp "$name: " value; export "$name=$value"; echo
+done
+curl -fsSL https://github.com/SpaceWorks-Labs/SpaceWorks/releases/latest/download/install.sh | sh
+unset value SECRET_KEY PII_MASTER_KEY PII_SEARCH_HASH_KEY
+```
+
+Name every key you have. Do not write `| sudo sh`: `sudo` drops exported keys. The installer asks for `sudo` itself
+where it needs it, and passes the keys on. Setup prints the names of the keys it took, never a value; if one of
+yours is missing from that list, the server made a new key instead. Do not use that server: start again on a clean one.
+
 Restore order is database first, then object files. Stop the stack, restore the Postgres dump into the
 `db` service, unpack the MinIO archive into the `minio_data` volume, then start the stack and check
 `/api/v1/health/readiness/`.

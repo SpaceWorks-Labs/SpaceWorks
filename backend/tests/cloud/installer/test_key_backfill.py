@@ -129,6 +129,9 @@ def test_a_new_server_takes_the_keys_of_a_lost_one(tmp_path):
         f"PII_MASTER_KEY='{MASTER}'", "SECRET_KEY='old-secret'", f"PII_MASTER_KEY_PREVIOUS='{SEARCH}'",
         f"ACCOUNT_PII_MASTER_KEY_PREVIOUS='{SEARCH}'", f"TRUSTED_EDGE_INGRESS_SECRET='{'e' * 40}'"]
     assert MASTER not in result.stdout + result.stderr
+    assert result.stdout == ("Keys taken from you: SECRET_KEY, PII_MASTER_KEY, PII_MASTER_KEY_PREVIOUS, ACCOUNT_PII_MASTER_KEY_PREVIOUS, "
+                             "TRUSTED_EDGE_INGRESS_SECRET. Every other key is new.\n")
+    assert run(tmp_path, steps=NEW_SERVER).stdout == "You gave no keys, so every key of this server is new.\n"
 
 
 @pytest.mark.parametrize("given", [

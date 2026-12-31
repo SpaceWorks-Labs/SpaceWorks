@@ -48,7 +48,7 @@ def test_renewal_photo_replaces_the_card_photo_and_is_marked_applied(monkeypatch
     create_term(None, membership, plan, starts_at=END - timedelta(days=10))
     card = member_card_services.issue_card(manager, membership)
     key = f"member-cards/{space.pk}/rev960photo"
-    monkeypatch.setattr(join_fields, "_photo", lambda s, raw: {"object_key": key, "content_type": "image/png"})
+    monkeypatch.setattr(join_fields, "_photo", lambda s, raw, size=None: {"object_key": key, "content_type": "image/png"})
     finalized = []
     monkeypatch.setattr(member_card_storage, "finalize_photo", lambda actor, card, **kw: finalized.append((card.pk, kw)))
     conditions.confirm_renewal(applicant, membership, photo={"object_key": key})

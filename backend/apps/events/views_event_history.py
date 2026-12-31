@@ -22,7 +22,9 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation_rows import hide_unless_own
 
+from .models import EventSpeaker
 from .member_history import history_for_space, registrations_for_space
 from .serializers_speakers import EventHistoryPagedSerializer, EventHistorySerializer
 from .speaker_history import speaking_rows
@@ -82,6 +84,9 @@ class MemberEventHistoryView(APIView):
                    description="The caller's own registrations, attendance and speaking in this makerspace. "
                                "Account-only attendees are admitted; the membership module is not required.")
     def get(self, request, makerspace_id):
+        hide_unless_own(
+            request.user, makerspace_id,
+            EventSpeaker.objects.filter(user=request.user, event__makerspace_id=makerspace_id))
         makerspace = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
         require_module(makerspace, "events")
         if not member_may_see_own_event_history(request.user, makerspace):

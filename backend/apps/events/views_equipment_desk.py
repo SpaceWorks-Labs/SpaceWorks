@@ -12,6 +12,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.serializers import AdminRequestSerializer
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation import hide_from_strangers
 
 from rest_framework.exceptions import PermissionDenied
 
@@ -134,6 +135,7 @@ class MemberEventEquipmentView(APIView):
     }, description="The caller's own equipment requests linked to the event of one of their own "
                    "registrations, with status and due-back time. Never shows other people's loans.")
     def get(self, request, makerspace_id, pk):
+        hide_from_strangers(request.user, makerspace_id)  # before the switches: they would show the space is there
         makerspace = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
         user = request.user
         if not (user.is_active and user.access_status == "active" and not getattr(user, "is_tenant_dump_stub", False)):

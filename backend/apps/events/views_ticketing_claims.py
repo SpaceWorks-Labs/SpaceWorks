@@ -269,7 +269,7 @@ class PassBuySerializer(serializers.Serializer):
 class MemberSeriesPassView(MemberOrderView):
     def series(self, makerspace_id, series_id):
         return get_object_or_404(EventSeries.objects.select_related("makerspace"), pk=series_id,
-                                 makerspace=self.space(makerspace_id), is_public=True)
+                                 makerspace=self.shop(makerspace_id), is_public=True)
 
     @extend_schema(tags=["Member events"], summary="Passes on sale for a series", request=None,
                    responses={200: PassTypeSerializer(many=True), **ERRORS})

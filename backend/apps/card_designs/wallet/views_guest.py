@@ -25,6 +25,7 @@ from apps.admin_api.views_membership_l4_common import staff_space
 from apps.makerspaces.membership_features import require_membership_feature
 from apps.makerspaces.models import GuestPass
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation import hide_from_strangers
 from apps.constants import PRIVATE_NO_STORE
 from apps.openapi_errors import errors
 
@@ -47,6 +48,7 @@ class GuestPassWalletView(APIView):
         require_member_account(request.user)
         if not request.user.is_active or request.user.access_status != "active":
             raise PermissionDenied()
+        hide_from_strangers(request.user, makerspace_id)
         space = require_membership_feature(get_object_or_404(servable_queryset(), pk=makerspace_id), "guest_passes")
         row = get_object_or_404(GuestPass.objects.select_related("makerspace", "holder", "product"), pk=pass_id,
                                 makerspace=space, holder=request.user)

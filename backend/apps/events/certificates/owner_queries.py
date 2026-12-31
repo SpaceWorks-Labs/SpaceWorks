@@ -16,7 +16,16 @@ def require_member_space(actor, makerspace_id):
     from apps.makerspaces.models import Makerspace
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.servability import servable_queryset
+    from apps.makerspaces.space_relation_rows import hide_unless_own
+    from apps.events.contributions.models_roles import EventRoleAssignment
+    from .signatory_models import EventCertificateSignatory
     active_member(actor)
+    hide_unless_own(
+        actor, makerspace_id,
+        EventAttendanceCertificate.objects.filter(certificate_origin(makerspace_id), recipient_member=actor),
+        EventCertificateSignatory.objects.filter(member=actor, event__makerspace_id=makerspace_id),
+        # A helper at an event looks here for the thank-you before it is issued.
+        EventRoleAssignment.objects.filter(member=actor, event__makerspace_id=makerspace_id))
     # An archived or hidden space answers exactly like a missing id (the bare NotFound below).
     space = servable_queryset(Makerspace.objects.filter(pk=makerspace_id)).first()
     if space is None or not module_enabled(space, "events"):

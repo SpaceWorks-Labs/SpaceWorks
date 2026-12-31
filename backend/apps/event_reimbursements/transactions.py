@@ -21,6 +21,7 @@ from apps.makerspaces.guards import require_module, require_module_locked
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
+from apps.makerspaces.servability import is_servable
 from apps.payments.event_payouts.authority import refuse_own
 from apps.payments.event_payouts.errors import require
 from apps.presence.guard import require_active_principal
@@ -63,7 +64,7 @@ def authorize(actor, event, *, owner=False, finance=False, permission=None, requ
         participation = EventRegistration.objects.filter(event=event, member=actor).exists() or \
             HackathonApplication.objects.filter(event=event, member=actor).exists()
         if not participation:
-            require(event.is_public and event.status == "published", "not_found", status=404)
+            require(event.is_public and event.status == "published" and is_servable(event.makerspace), "not_found", status=404)
         if not participation and audience:
             require_module(event.makerspace, "events")
             require_module(event.makerspace, "event_reimbursements")

@@ -16,8 +16,10 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_module_for_servable
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.platform import module_enabled
+from apps.makerspaces.space_relation_rows import hide_unless_offered
 
-from .models import Event, EventOrder
+from .models import Event, EventOrder, EventSeries
 from .serializers_admin import EmptyActionSerializer
 from .serializers_ticketing_orders import (
     AttendeeAssignmentSerializer, ClaimResultSerializer, OrderChaseSerializer, OrderListSerializer, OrderPlacedSerializer,
@@ -34,6 +36,14 @@ ERRORS = {code: OpenApiResponse(ErrorSerializer, description=text) for code, tex
 )}
 
 
+def sells_in_public(space):
+    """Anybody may ask for tickets here: a public site, or something anybody with the link may book."""
+    return module_enabled(space, "events") and (
+        space.public_site_enabled
+        or Event.objects.filter(public_q(), makerspace=space, status=Event.Status.PUBLISHED).exists()
+        or EventSeries.objects.filter(makerspace=space, is_public=True).exists())
+
+
 class MemberOrderView(APIView):
     permission_classes = [IsAuthenticated]
     # DRF's own scoped throttle (rate in settings), so the claim-route guard has no custom hook to review.
@@ -45,8 +55,14 @@ class MemberOrderView(APIView):
         require_module_for_servable(space, "events")
         return space
 
+    def shop(self, makerspace_id):
+        user = self.request.user
+        hide_unless_offered(user, makerspace_id, sells_in_public,
+                            EventOrder.objects.filter(makerspace_id=makerspace_id, buyer=user))
+        return self.space(makerspace_id)
+
     def event(self, makerspace_id, event_id):
-        space = self.space(makerspace_id)
+        space = self.shop(makerspace_id)
         return get_object_or_404(Event.objects.select_related("makerspace"), public_q(),
                                  pk=event_id, makerspace=space, status=Event.Status.PUBLISHED)  # an offline page sells nothing
 
@@ -109,7 +125,7 @@ class MemberOrderListCreateView(MemberOrderView):
                    responses={200: OrderListSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         from rest_framework.pagination import PageNumberPagination
-        space = self.space(makerspace_id)
+        space = self.shop(makerspace_id)
         rows = (EventOrder.objects.filter(makerspace=space, buyer=request.user)
                 .select_related("event", "series").prefetch_related("lines", "seats__line"))
         paginator = PageNumberPagination()

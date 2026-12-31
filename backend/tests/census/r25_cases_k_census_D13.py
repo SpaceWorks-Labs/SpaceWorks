@@ -39,6 +39,21 @@ def _issue_demands(space, key):
     return 'asked' if asked.called else 'not asked'
 
 
+def seed_public_catalogue(space):
+    from apps.makerspaces.models import Makerspace
+    Makerspace.objects.filter(pk=space.pk).update(public_site_enabled=True, public_inventory_enabled=True)
+
+
+def _lends_in_public(space, key):
+    from apps.hardware_requests.public_lending import lends_in_public
+    return lends_in_public(fresh(space))
+
+
+def _gives_in_public(space, key):
+    from apps.payments.donations.views_member import gives_in_public
+    return gives_in_public(fresh(space))
+
+
 def _walk_in_offer(space, key):
     from django.db import transaction
     from apps.accounts import walk_in_contact
@@ -238,4 +253,10 @@ CASES = {
                            seed=seed_booked_machine),
     'r25k_issue_demands': D((HR + 'borrower_demands.py', '_demands'), ('membership',), _issue_demands,
                             lambda key, on: 'asked' if on else 'not asked', modules=('membership',), seed=seed_member),
+    'r25k_public_lending': D((HR + 'public_lending.py', 'lends_in_public'), ('public_inventory', 'feature:loans.enabled'),
+                             _lends_in_public, truthy, modules=('public_inventory', 'request_workflow'),
+                             features=('loans.enabled',), seed=seed_public_catalogue),
+    'r25k_public_giving': D((APPS + 'payments/donations/views_member.py', 'gives_in_public'),
+                            ('feature:finance.donations',), _gives_in_public, truthy, features=('finance.donations',),
+                            seed=seed_public_catalogue),
 }

@@ -53,4 +53,5 @@ def test_all_direct_model_creators_are_accounted_for_including_internal_non_admi
     # _roll replaces raw rows with fewer aggregate rows. It is tested separately, never a new signed admission.
     assert set(DESTINATIONS.values()) == set(expected) - {
         "apps.devices.services_adapter_history._roll", "apps.devices.services_shelf_pointer._queue",
-        "apps.devices.services_adapter_safety.queue_power_off", "apps.devices.services_adapter_label.notify_adapter"}
+        "apps.devices.services_adapter_safety.queue_power_off", "apps.devices.services_adapter_label.notify_adapter",
+        "apps.devices.tagout_hold._queue_stop"}

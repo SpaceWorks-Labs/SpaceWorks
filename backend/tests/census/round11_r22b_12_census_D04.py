@@ -123,3 +123,12 @@ CASES = dict([
     _case("broadcasts_personal", "personal_content", _recipient("apps.bookings.broadcasts_personal")),
     _case("notification_sources", "reminder_eligible", reminder_eligible),
 ])
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/bookings/broadcasts.py::render_recipient",  # makerspaces.local_time.in_zone
+    "apps/bookings/broadcasts_personal.py::personal_content",  # makerspaces.local_time.in_zone
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

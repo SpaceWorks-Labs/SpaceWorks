@@ -236,3 +236,11 @@ CASES = {key(module, name): adapter(key(module, name), witness) for module, name
 # savepoint raises, is swallowed, and the adapter returns None.
 DATABASE_CASES = {key(module, name) for module, name, _ in _WITNESSES if name in {
     "notify_renewed", "notify_waitlist_offer", "notify_pickup_expiring", "due_changed"}}
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/events/notices_r2_l6.py::_copy",  # makerspaces.local_time.in_zone
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -78,3 +78,11 @@ _ROWS = (("views_ticket", "MemberEventTicketPngView.get", ticket_png), ("views_f
          ("views_feedback_member", "MemberEventCertificateDownloadView.get", member_download))
 CASES = {_k(m, n): callable_case(_k(m, n), fn) for m, n, fn in _ROWS}
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/events/views_ticket.py::MemberEventTicketPngView.get",  # views_ticket get.project
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

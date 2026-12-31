@@ -86,3 +86,13 @@ CASES = dict((
     _case("devices.services_adapter_recording", "recording_upload", recording_upload),
 ))
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/devices/services_adapter_artifacts.py::_validate_links",  # services_adapter_artifact_admission._validate_links
+)}
+# The rule moved to a function of the same shape, so the old proof is run against it.
+MOVED_CASES["apps/devices/services_adapter_artifacts.py::_validate_links"] = callable_case("apps/devices/services_adapter_artifact_admission.py::_validate_links", validate_links)
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

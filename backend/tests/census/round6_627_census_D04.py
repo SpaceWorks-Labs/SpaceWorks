@@ -67,3 +67,11 @@ _WITNESSES = (
 CASES = {key(module, name): point_adapter(key(module, name), witnesses) for module, name, witnesses, *_ in _WITNESSES}
 DATABASE_CASES = {key(module, name) for module, name, witnesses, *_ in _WITNESSES if "telemetry" in module}
 DEFECTS = {}  # the three witnesses pass since product wave L repaired decision 627 rules 1 and 2
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/events/notices_pay_window.py::_copy",  # makerspaces.local_time.in_zone
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

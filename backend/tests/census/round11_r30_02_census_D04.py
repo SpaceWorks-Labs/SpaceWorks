@@ -148,3 +148,11 @@ CASES = {
     key(_S + "stage_integrity", "sweep_after_deadline"): sweep_after,
 }
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/events/submissions/integrity_jobs.py::enqueue_checks",  # a caller: it takes `now`
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

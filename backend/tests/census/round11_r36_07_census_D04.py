@@ -84,3 +84,11 @@ CASES = {"config/" + module.removeprefix("config.").replace(".", "/") + ".py::" 
 CASES = {k: callable_case(k, fn) for k, (_m, _n, fn) in zip(CASES, _K)}
 TRANSACTIONAL_CASES = frozenset({"config/cloud_database/locks.py::session_locks"})
 DATABASE_CASES = set(CASES) - TRANSACTIONAL_CASES  # an autocommit case must not also be a plain database case (the registry gives the plain mark precedence)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "config/control_dashboard.py::dashboard_callback",  # dashboard_callback.read_attention
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

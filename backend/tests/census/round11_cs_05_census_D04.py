@@ -73,3 +73,11 @@ def invite_quota(invoke, case, patch):
 _INVITE = key("id_programmes.invites", "_send_invite")
 CASES = {_INVITE: callable_case(_INVITE, invite_quota)}
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/id_programmes/invites.py::_send_invite",  # id_programmes.invites._claim_invite
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

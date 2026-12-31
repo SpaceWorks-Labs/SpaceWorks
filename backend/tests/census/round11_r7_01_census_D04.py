@@ -68,3 +68,11 @@ for _module, _name, _checks, _call, _options in _TABLE:
     _operation = key(_module, _name)
     CASES[_operation] = liveness(_operation, _checks, _call, **_options)
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/events/addons.py::sold",  # events.addons._live_sales
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

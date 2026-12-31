@@ -102,3 +102,14 @@ CASES = {
     key(_H, "sweep"): liveness(key(_H, "sweep"), ((_trial, "due_lte", ZERO),), _trials, scoped=False),
 }
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/makerspaces/storage_reservation_cleanup.py::_cleanup_upload",  # storage_reservation_uploads._claim_upload
+)}
+# The rule moved to a function of the same shape, so the old proof is run against it.
+MOVED_CASES["apps/makerspaces/storage_reservation_cleanup.py::_cleanup_upload"] = liveness(key("makerspaces.storage_reservation_uploads", "cleanup_upload"), ((_reservation(), "due_lte", ZERO),), _released,
+    scoped=False, per_probe=True)
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -117,13 +117,15 @@ CASES = {
     "beat::" + _E + "approval_digest.send_approval_digests_task": credited(_E + "approval_digest.send_approval_digests_task", ("events.approval_digest:send_for_space",)),
     "beat::" + _E + "certificates.tasks.resume_batches": credited(_E + "certificates.tasks.resume_batches", (), ((_E + "certificates.tasks", "process_batch"), (_E + "certificates.tasks", "dispatch_batch"))),
     "beat::" + _E + "reminders_payments.sweep_order_checkouts_task": credited(
-        _E + "reminders_payments.sweep_order_checkouts_task", (_R + "due_expiries", _R + "expire", _R + "due_reminders", _R + "remind", "events.pay_window:due", "events.pay_window:expire")),
+        _E + "reminders_payments.sweep_order_checkouts_task", (_R + "due_expiries", _R + "expire", _R + "due_reminders", "events.pay_window:due", "events.pay_window:expire"),
+        nontime=((_E + "reminders_payments", "remind"),)),  # it only stamps the time it is given
     "beat::" + _E + "staged_forms.tasks.reconcile_stage_forms_task": credited(_E + "staged_forms.tasks.reconcile_stage_forms_task", ("events.staged_forms.tasks:reconcile_event",)),
     "beat::" + _E + "staged_forms.tasks.sweep_stage_file_retention_task": credited(_E + "staged_forms.tasks.sweep_stage_file_retention_task", ("events.staged_forms.retention:sweep",)),
     "beat::" + _E + "submissions.integrity_jobs.sweep_integrity_checks_task": credited(_E + "submissions.integrity_jobs.sweep_integrity_checks_task", (_ASSET + "integrity_jobs:sweep_space",)),
     "beat::" + _E + "submissions.storage_reconcile.reconcile_event_storage_task": credited(
         _E + "submissions.storage_reconcile.reconcile_event_storage_task", (), ((_E + "submissions.storage_reconcile", "reconcile_event"),)),
-    "beat::" + _E + "tasks.extend_event_series_task": credited(_E + "tasks.extend_event_series_task", ("events.tasks:extend_published_series",)),
+    "beat::" + _E + "tasks.extend_event_series_task": credited(
+        _E + "tasks.extend_event_series_task", (), nontime=((_E + "tasks", "extend_published_series"),)),  # its clock is in _extend_series
     "beat::" + _E + "tasks_assets.reconcile_asset_obligations_task": credited(_E + "tasks_assets.reconcile_asset_obligations_task", (_ASSET + "obligations:sweep",)),
     "beat::" + _E + "tasks_cloud.cleanup_print_jobs_task": credited(_E + "tasks_cloud.cleanup_print_jobs_task", ("events.certificates.print_cleanup:cleanup_expired",)),
     "beat::" + _E + "tasks_cloud.cleanup_programme_receipts_task": forwarder("cleanup_programme_receipts_task", "programme_receipts", {"retention_days": 30}),
@@ -141,3 +143,11 @@ CASES = {
         _E + "tasks_recovery.sweep_print_cleanup_task", ("events.certificates.print_cleanup:cleanup_expired", "events.certificates.print_custody:sweep")),
 }
 DATABASE_CASES = {"beat::" + _E + "tasks_cloud." + name for name in ("cleanup_programme_receipts_task", "sweep_asset_lifecycle_task", "sweep_stage_file_retention_task")}
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/events/reminders_payments.py::remind",  # it only stamps the time it is given
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -68,3 +68,11 @@ _REFRESH = key("card_designs.wallet.service", "_refresh_pass")
 _PROOF = callable_case(_SWEEP, sweep_wallet)
 CASES = {_SWEEP: _PROOF, _REFRESH: _PROOF}
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/card_designs/wallet/service.py::_refresh_pass",  # wallet.service._due_passes and _sweep_pass
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -8,7 +8,8 @@ day, so a DST change inside the span moves nothing. The clock is frozen (or inje
 from datetime import timedelta
 from types import SimpleNamespace as NS
 
-from tests.census.ad_common_census_D04 import DAY, edges, freeze, register
+from tests.census.adapters.d04_callables import callable_case
+from tests.census.ad_common_census_D04 import DAY, edges, freeze, register, run_probes
 from tests.census.scenarios_census_D04 import EDGE
 
 
@@ -176,3 +177,14 @@ TABLE = (
     ("card_designs.email", "daily_cap", card_daily_cap),
 )
 CASES = register(TABLE)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/admin_api/views_community_minors.py::_consent_row",  # minor_consent_rows._consent_row
+)}
+# The row builder itself moved module, so its probes are run against the new function.
+MOVED_CASES = {label: callable_case("apps/admin_api/minor_consent_rows.py::_consent_row", run_probes(label, consent_row))
+               for label in MOVED_CASES}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

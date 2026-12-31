@@ -140,11 +140,12 @@ def pii_open(case, patch):
     from apps.accounts.pii_access import PiiAccessAlreadyOpen
 
     world, (start, end) = seed_world(case.now), case.bounds
+    patch.setattr("apps.accounts.pii_access._require_superadmin", lambda actor: None)
     grant(world, start, end)
     freeze(patch, end - EDGE)
-    yield (world.actor, "census access window"), {"makerspace": world.space}, PiiAccessAlreadyOpen, None
+    yield (world.actor, world.space, "census access window"), {}, PiiAccessAlreadyOpen, None
     freeze(patch, end)
-    yield (world.actor, "census access window"), {"makerspace": world.space}, end + WINDOW, lambda g: g.expires_at
+    yield (world.actor, world.space, "census access window"), {}, end + WINDOW, lambda g: g.expires_at
 
 
 def saved_exports(case, patch):
@@ -173,8 +174,12 @@ TABLE = (
     ("boxes.services", "revoke_qr_code", revoke_qr),
     ("accounts.pii_access", "sweep_expired", pii_sweep),
     ("accounts.pii_access", "active_grants", pii_active),
-    ("accounts.pii_access", "_open", pii_open),
     ("accounts.saved_details.lifecycle", "expire_exports", saved_exports),
 )
 CASES = register(TABLE)
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = register((("accounts.pii_access", "open_grant", pii_open),))
+MOVED_DATABASE = set(MOVED_CASES)

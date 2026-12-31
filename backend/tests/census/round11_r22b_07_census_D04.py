@@ -69,3 +69,13 @@ CASES = dict([
     _case("notifications_p2_certifications", "notify_guest", _expiry_exercise(_C, "notify_guest", ("guest_version",), "revoked")),
 ])
 DATABASE_CASES = set(CASES)  # the safe_adapter wrapper opens a savepoint
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/machines/notifications_machine_access.py::notify_access",  # no limit left: makerspaces.local_time.clock_text
+    "apps/machines/notifications_p2_certifications.py::notify",  # no limit left: makerspaces.local_time.clock_text
+    "apps/machines/notifications_p2_certifications.py::notify_guest",  # no limit left: makerspaces.local_time.clock_text
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(DATABASE_CASES)
+DATABASE_CASES = set(DATABASE_CASES) - set(MOVED_CASES)

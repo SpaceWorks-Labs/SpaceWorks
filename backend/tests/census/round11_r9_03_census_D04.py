@@ -123,7 +123,12 @@ _TABLE = (
     ("accounts.reauthentication", "require_recent_reauth", recent_reauth, False),
     ("apiclients.person_auth", "_throttle", person_throttle, False),
     ("payments.event_payouts.annual_review", "due", annual_due, False),
-    ("machines.service_reports_views", "_date_range", report_days, True),
 )
 CASES = {key(module, name): callable_case(key(module, name), exercise) for module, name, exercise, _db in _TABLE}
 DATABASE_CASES = {key(module, name) for module, name, _exercise, database in _TABLE if database}
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+_RANGE = key("operations.views_report_helpers", "_date_range")
+MOVED_CASES = {_RANGE: callable_case(_RANGE, report_days)}
+MOVED_DATABASE = set(MOVED_CASES)

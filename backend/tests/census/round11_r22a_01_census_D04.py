@@ -138,3 +138,11 @@ CASES = dict((
 ))
 DATABASE_CASES = {_k("accounts.channel_usage", "_drain"), _k("accounts.mfa_challenge_factors", "_totp"), _k("accounts.services_mfa", "consume_code"),
                   _k("accounts.services_mfa", "enable")}
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/accounts/services_mfa.py::consume_code",  # accounts.services_mfa._spend_code
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(DATABASE_CASES)
+DATABASE_CASES = set(DATABASE_CASES) - set(MOVED_CASES)

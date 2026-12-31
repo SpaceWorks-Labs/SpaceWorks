@@ -241,6 +241,7 @@ DATABASE_CASES = {key(module, name) for module, name, _ in _WITNESSES if name in
 # (test_moved_time_rules_census_D04.py). Where each rule is read now is named beside it.
 MOVED_CASES = {operation: CASES.pop(operation) for operation in (
     "apps/events/notices_r2_l6.py::_copy",  # makerspaces.local_time.in_zone
+    "apps/hardware_requests/notifications_loans.py::notify_waitlist_offer",  # its closure ``own``
 )}
 MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
 DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -69,3 +69,12 @@ def overdue_list(case, patch):
 _H = "hardware_requests."
 CASES = {key(_H + "direct_loan_workflow", "issue_direct_loan"): issue, key(_H + "direct_loan_views", "DirectLoanListCreateView.get_queryset"): overdue_list}
 TRANSACTIONAL_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/hardware_requests/direct_loan_workflow.py::issue_direct_loan",  # hardware_requests.direct_loan_due.handout_due
+)}
+MOVED_DATABASE = set()
+MOVED_TRANSACTIONAL = set(MOVED_CASES)
+TRANSACTIONAL_CASES = TRANSACTIONAL_CASES - MOVED_TRANSACTIONAL

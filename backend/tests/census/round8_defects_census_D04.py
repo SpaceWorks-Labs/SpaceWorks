@@ -198,3 +198,11 @@ _WITNESSES = (
 )
 CASES = {key(module, name): point_adapter(key(module, name), witnesses) for module, name, witnesses in _WITNESSES}
 DATABASE_CASES = {key("card_designs.verification", "_count"), key("managed_hosting.trials", "remind")}
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/hardware_requests/loan_event_notice.py::annotate",  # no limit left: it prints the event window
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(DATABASE_CASES)
+DATABASE_CASES = set(DATABASE_CASES) - set(MOVED_CASES)

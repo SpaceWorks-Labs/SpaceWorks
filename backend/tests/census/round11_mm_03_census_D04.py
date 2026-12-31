@@ -36,18 +36,23 @@ def rejects(call, error):
 
 
 def validated(case, invoke, patch):
-    """``_validated``: a grant expiry must be strictly after now; none is allowed; a non-member is refused."""
+    """``grant_access``: a grant expiry must be strictly after now; none is allowed; a non-member is refused."""
     from rest_framework.exceptions import ValidationError
 
+    patch.setattr("apps.machines.access_grants_services.require_module_locked", lambda space, module: space)
+    patch.setattr("apps.machines.access_grants_services.notify_access", lambda *a: None)
     for at in edges3(case):
         w = machines_world(case, "val")
         clock(patch, at)
-        args = (w.staff, w.space, w.member, w.machine, None)
-        assert invoke(*args, None) is None, at
-        assert invoke(*args, at + EDGE) is None, at
-        assert rejects(lambda: invoke(*args, at), ValidationError), at
-        assert rejects(lambda: invoke(*args, at - EDGE), ValidationError), at
-        assert rejects(lambda: invoke(w.staff, w.space, w.stranger.actor, w.machine, None, None), ValidationError), at
+
+        def grant(member, expires):
+            return invoke(w.staff, w.space, member, machine=w.machine, expires_at=expires)
+
+        assert grant(w.member, None).expires_at is None, at
+        assert grant(w.member, at + EDGE).expires_at == at + EDGE, at
+        assert rejects(lambda: grant(w.member, at), ValidationError), at
+        assert rejects(lambda: grant(w.member, at - EDGE), ValidationError), at
+        assert rejects(lambda: grant(w.stranger.actor, None), ValidationError), at
 
 
 def revoke_access(case, invoke, patch):
@@ -272,7 +277,6 @@ def warranty_status(case, invoke, patch):
 
 
 _WITNESSES = (
-    ("machines.access_grants_services", "_validated", validated, True),
     ("machines.access_grants_services", "revoke_access", revoke_access, True),
     ("machines.certification_grants", "issue_grant", issue_grant, True),
     ("machines.reminders_certifications", "reminder_time", reminder_time, True),
@@ -292,3 +296,9 @@ CASES = {key(module, name): callable_case(key(module, name), lambda invoke, scen
                                           w(scenario, invoke, patch))
          for module, name, witness, _ in _WITNESSES}
 DATABASE_CASES = set(CASES)
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+_GRANT = key("machines.access_grants_services", "grant_access")
+MOVED_CASES = {_GRANT: callable_case(_GRANT, lambda invoke, scenario, patch: validated(scenario, invoke, patch))}
+MOVED_DATABASE = set(MOVED_CASES)

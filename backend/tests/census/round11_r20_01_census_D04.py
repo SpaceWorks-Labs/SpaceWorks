@@ -89,3 +89,14 @@ CASES = dict((
     _P("inventory.equipment_picker", "RequestableProductSerializer.to_representation"),
 ))
 DATABASE_CASES = {key for key in CASES if key.endswith("::due_deliveries")}
+
+# These functions read no clock any more: they leave the census registry and keep running as ordinary tests
+# (test_moved_time_rules_c_census_D04.py). Where each rule is read now is named beside it.
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/hardware_requests/notification_outcomes.py::eligible",  # hardware_requests.notification_outcomes.current_subject
+)}
+# ``_row`` was folded into ``current_subject``; its premise now runs on the caller that took its place.
+MOVED_CASES.update((_P("hardware_requests.notification_outcome_contact", "prepare"),))
+del CASES["apps/hardware_requests/notification_outcome_contact.py::_row"]
+MOVED_DATABASE = set(MOVED_CASES) & set(DATABASE_CASES)
+DATABASE_CASES = set(DATABASE_CASES) - set(MOVED_CASES)

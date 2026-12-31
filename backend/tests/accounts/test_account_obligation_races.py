@@ -86,6 +86,7 @@ def test_writer_waits_for_departure_and_refuses_stale_user(kind, monkeypatch):
             except AccountDeletionPending:
                 return "refused"
             except LendingRulesNotMet as told:  # a colleague who manages no members hears the neutral refusal
+                assert kind in ("reprint", "legacy_reprint"), "somebody acting for themself reads the exact refusal"
                 assert isinstance(told.__cause__, AccountDeletionPending)
                 return "refused"
             return "created"

@@ -17,6 +17,8 @@ from tests.accounts.test_support_m1d import m1d_config, proven
 from tests.accounts.test_writer_fixtures_m1d import WRITERS, writer_case
 
 pytestmark = pytest.mark.django_db(transaction=True)
+# The writers in which a colleague acts for the owner through a masked call.
+STAFF_ACT = {"booking_create", "booking_restore", "event_create", "event_restore", "reprint", "legacy_reprint"}
 
 
 def connected(function, pids=None, ready=None, sql=None):
@@ -84,6 +86,7 @@ def test_obligation_waits_for_actual_stage_a_commit_then_refuses(kind, monkeypat
         except AccountDeletionPending:
             return "refused"
         except LendingRulesNotMet as told:  # a colleague who manages no members hears the neutral refusal
+            assert kind in STAFF_ACT, "somebody acting for themself reads the exact refusal"
             assert isinstance(told.__cause__, AccountDeletionPending)
             return "refused"
 

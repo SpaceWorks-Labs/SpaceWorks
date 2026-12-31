@@ -1,8 +1,8 @@
-"""Lot D, shard 05: presence, shop reminder and counter-sale limits, no database."""
+"""Lot D, shard 05: presence, shop reminder, counter-sale and incident limits, no database."""
 from datetime import timedelta
 from types import SimpleNamespace as NS
 
-from django.db.models import Q
+from django.db.models import F, Q, Value
 
 from tests.census.ad_common_census_D04 import DAY, freeze, register
 from tests.census.r40de_rows_census_D04 import Rows
@@ -150,7 +150,53 @@ def counter_sale(case, patch):
         yield (NS(pk=1), order), {}, wanted, None
 
 
+def _value(expression, row):
+    """The two-column arithmetic of the planned instant, worked out on one stand-in row."""
+    if isinstance(expression, F):
+        return getattr(row, expression.name)
+    if isinstance(expression, Value):
+        return expression.value
+    left, right = (_value(part, row) for part in expression.get_source_expressions())
+    return {"+": lambda: left + right, "*": lambda: left * right}[expression.connector]()
+
+
+def incident_closes(case, patch):
+    """The incident stays open while a step is due: its planned instant is ``due_at`` plus its offset."""
+    from apps.integrations import operation_failure_policy as policy
+    from apps.operations import reminder_handover as module
+    from apps.operations.models_reminders import ReminderSchedule
+    now = case.bounds[1]
+    closed = []
+    patch.setattr(policy, "is_open", lambda *a: True)
+    patch.setattr(policy, "safely", lambda **kwargs: closed.append(kwargs["space"]))
+
+    class Planned(Rows):
+        def alias(self, planned):
+            return Planned([NS(planned=_value(planned.expression, row), **vars(row)) for row in self.rows])
+
+        def filter(self, *args, **kwargs):
+            return Planned(super().filter(*args, **kwargs).rows)
+
+    def step(due, offset, space=123):
+        return NS(source="s", state=ReminderSchedule.State.PENDING, due_at=due, offset_seconds=offset,
+                  makerspace_id=space)
+
+    for due, offset, still_due in ((now + HOUR - EDGE, -3600, True), (now + HOUR, -3600, True),
+                                   (now + HOUR + EDGE, -3600, False)):
+        rows = Planned([step(due, offset), step(now - DAY, 0, 999)])
+        patch.setattr(module, "_reminders", lambda space, rows=rows: rows.filter(makerspace_id=space.pk))
+        space = case.space()
+
+        def pick(_result):
+            got = len(closed)
+            closed.clear()
+            return got
+
+        yield (space, NS(key="s"), now), {"closed": "done"}, 0 if still_due else 1, pick
+
+
 CASES = register((
+    ("operations.reminder_handover", "close_if_settled", incident_closes),
     ("presence.guest_guard", "registration_consent", waiver_consent),
     ("presence.public_feed", "_busy_ids", busy_machines),
     ("presence.public_feed", "machines_now", wall_now),

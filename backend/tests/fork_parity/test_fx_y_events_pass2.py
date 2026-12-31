@@ -475,11 +475,11 @@ def test_e38_card_sweep_moves_past_full_pages_and_errors(monkeypatch, caplog, cl
     real = id_cards.reconcile_event
     calls = []
 
-    def reconcile(event_id):
+    def reconcile(event_id, **kwargs):
         calls.append(event_id)
         if event_id == first.pk:
             raise RuntimeError("fixture failure")
-        return real(event_id)
+        return real(event_id, **kwargs)
 
     monkeypatch.setattr(id_cards, "reconcile_event", reconcile)
     if cloud:

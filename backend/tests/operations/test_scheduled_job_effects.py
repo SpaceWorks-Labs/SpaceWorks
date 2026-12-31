@@ -62,10 +62,10 @@ def test_the_card_sweep_sends_few_mails_at_a_time_and_none_for_an_ended_event(mo
 
     space, event = _event("job-effect-cards")
     staff = manager(space)
+    design, _ = resolution.get_or_create(space, "event_card", actor=staff, event=event)
+    designs.publish(staff, design)  # its commit hook mails holders at once, so they register after it
     holder, _ = _registration(space, event, "first")
     _registration(space, event, "second")
-    design, _ = resolution.get_or_create(space, "event_card", actor=staff, event=event)
-    designs.publish(staff, design)
     monkeypatch.setattr(tasks_id_cards, "MAILS_PER_PASS", 1)
 
     tasks_id_cards.reconcile_event_id_cards_task()

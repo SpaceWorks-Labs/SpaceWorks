@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
 # Append explicitly supplied settings only. The installed dotenv remains authoritative.
 # Never invent account/event key material or replace an existing (even empty) value.
+declare -F check_only_stored_keys >/dev/null || source "$(dirname "${BASH_SOURCE[0]}")/../compose-deployment.sh"
+
 installer_environment_names() {
   local names=(
     ACCOUNT_SAVED_DETAILS_ENABLED ACCOUNT_PII_KEY_BROKER ACCOUNT_PII_MASTER_KEY
@@ -36,17 +38,6 @@ RECOVERED_KEY_NAMES=(SECRET_KEY EVENT_STATION_PIN_PEPPER API_CLIENT_ENC_KEY AUDI
 
 # NAME as it was given, else what the command after it makes.
 given_or_new() { local name="$1"; shift; if [[ -n "${!name:-}" ]]; then printf '%s' "${!name}"; else "$@"; fi; }
-
-refuse_other_stored_key() {
-  die "$1: $2 already holds another value than the one you gave. Nothing was changed, because data may be saved \
-under the stored key. To keep the stored key, run the command again without $1. To use yours, first make sure that \
-the app never ran with the stored key, then replace it in that file by hand."
-}
-
-refuse_unknown_key() {
-  die "$1: $2 does not hold this key, and an existing server is not given one here. Nothing was changed. Run the \
-command again without $1. If the data of this server needs it, first add it to that file by hand."
-}
 
 check_key_form() {
   local ENV_QUOTED ring='[[:space:]]*"[1-9][0-9]*"[[:space:]]*:[[:space:]]*"[A-Za-z0-9+/]{43}="[[:space:]]*'
@@ -103,19 +94,6 @@ check_key_ring_version() {
   [[ -n "$ring" || "$version" != 1 ]] || return 0
   [[ "$version" =~ ^[1-9][0-9]*$ && "$ring" =~ \"$version\"[[:space:]]*: ]] || die "$name must be the number of a key \
 in EVENT_REGISTRATION_CREDENTIAL_KEYS. Give both values from the same saved settings. Nothing was changed."
-}
-
-# FILE belongs to a server that is given no key at all here (the free profile): each given one must be the stored one.
-check_only_stored_keys() {
-  local file="$1" name stored
-  for name in "${RECOVERED_KEY_NAMES[@]}" "${CONTINUITY_KEY_NAMES[@]}" ACCOUNT_PII_MASTER_KEY_PREVIOUS \
-    EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION; do
-    [[ -n "${!name:-}" ]] || continue
-    stored="$(env_file_value "$name" "$file")" || return
-    [[ "$stored" != "${!name}" ]] || continue
-    [[ -n "$stored" ]] || refuse_unknown_key "$name" "$file"
-    refuse_other_stored_key "$name" "$file"
-  done
 }
 
 # The keys a new server never makes itself: only written when they were given.

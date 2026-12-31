@@ -59,6 +59,7 @@ identity_file_canonical "$IDENTITY_FILE" && [[ -f "$IDENTITY_FILE" ]] || die "Th
 
 exec 9>"$OPS_DIR/operation.lock"
 flock -n 9 || die "Another backup, restore, verification, or update is running."
+check_only_stored_keys "$ROOT/.env"
 source "$RESTORE_SCRIPT_DIR/restore-database-ops.sh"
 source "$RESTORE_SCRIPT_DIR/restore-database-identity.sh"
 prove_restore_database

@@ -1,11 +1,16 @@
 """Exercise overlay selection and engine preflight without a Docker daemon."""
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 
 import pytest
 
+from tests.cloud.installer.clean_environment import KEYS
+from tests.update_harness import posix
+
+SAVED_KEYS = [*KEYS, "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"]
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
@@ -36,7 +41,7 @@ case "$1" in
   version) printf '%s\\n' "$TEST_ENGINE" ;;
   run) exit 0 ;;
   compose) printf '%s\\n' "$@" > "$TEST_COMPOSE_ARGS"
-    env | grep -E '^(CONTROL_PLANE_|TLS_HTTPS?_PORT|MINIO_(API|CONSOLE)_PORT)' > "$TEST_COMPOSE_ARGS.env" || true ;;
+    env | grep -E "^(CONTROL_PLANE_|TLS_HTTPS?_PORT|MINIO_(API|CONSOLE)_PORT|CLOUDFLARE_|SPACEWORKS_TUNNEL|$TEST_KEYS)" > "$TEST_COMPOSE_ARGS.env" || true ;;
   *) exit 97 ;;
 esac
 ''')
@@ -44,7 +49,7 @@ esac
            if not key.startswith(("SPACEWORKS_", "MAKERSPACE_", "CONTROL_PLANE_", "COMPOSE_"))}
     env.update({"PATH": os.pathsep.join((str(bins), str(Path(BASH).parent), os.environ["PATH"])),
                 "SPACEWORKS_UPDATE_INSTALL_DIR": tmp_path.as_posix(),
-                "SPACEWORKS_OPS_HOST_DIR": (tmp_path / "ops").as_posix(),
+                "SPACEWORKS_OPS_HOST_DIR": posix(tmp_path / "ops"), "TEST_KEYS": "|".join(SAVED_KEYS),
                 "TEST_DOCKER_LOG": (tmp_path / "docker.log").as_posix(),
                 "TEST_COMPOSE_ARGS": (tmp_path / "compose.args").as_posix(), "TEST_ENGINE": "28.0.0"})
     return tmp_path, env
@@ -58,7 +63,7 @@ def select(deployment, layer, port, frontend="no", storage="external"):
     )
     return subprocess.run(
         [BASH, "-c", '''set -euo pipefail
-ROOT="$PWD"
+ROOT="$SPACEWORKS_UPDATE_INSTALL_DIR"  # $PWD is spelled /tmp/... in Git Bash
 source scripts/compose-deployment.sh
 COMPOSE_FILES=(base.yml)
 append_deployment_layers "$1" "$ROOT"
@@ -177,3 +182,22 @@ def test_wrapper_never_hands_unvalidated_shell_overrides_to_compose(deployment):
                             cwd=root, env={**env, **overrides}, capture_output=True, text=True, timeout=20)
     assert result.returncode == 0, result.stderr
     assert (root / "compose.args.env").read_text() == ""
+
+
+@pytest.mark.parametrize("value", ["key-from-the-shell", ""], ids=["given", "exported-but-empty"])
+@pytest.mark.parametrize("topology", ["bundled", "cloud"])
+def test_wrapper_takes_keys_from_the_settings_file_only(deployment, topology, value):
+    root, env = deployment
+    (root / ".env").write_text("SECRET_KEY='stored'\n", newline="\n")
+    result = subprocess.run([BASH, "scripts/spaceworks-compose.sh", topology, "up", "-d"], cwd=root, timeout=20,
+                            env={**env, "SPACEWORKS_STATIC_ENV_FILE": posix(root / ".env"), **dict.fromkeys(SAVED_KEYS, value)},
+                            capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+    reached = {line.partition("=")[0] for line in (root / "compose.args.env").read_text().splitlines()}
+    # The cloud topology is not made by setup: there a secret store may fill the shell on purpose.
+    assert reached == (set() if topology == "bundled" else set(SAVED_KEYS))
+
+
+def test_the_scripts_know_every_key_that_saved_data_depends_on():
+    names = re.search(r"^SAVED_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", (ROOT / "scripts/compose-deployment.sh").read_text(encoding="utf-8"), re.M)
+    assert sorted(names[1].split()) == sorted(SAVED_KEYS)

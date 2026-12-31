@@ -47,7 +47,7 @@ def questionnaire(tmp_path, answers, write=False, runner_supported=True, quick=F
     scripts = tmp_path / "scripts"
     scripts.mkdir(exist_ok=True)
     shutil.copytree(ROOT / "scripts/installer", scripts / "installer", dirs_exist_ok=True, ignore=shutil.ignore_patterns("__pycache__"))
-    for name in ("setup-questions.sh", "setup-question-input.sh", "setup-area-questions.sh", "setup-areas-json.sh", "setup-write-environment.sh", "spaceworks-repository.sh"):
+    for name in ("setup-questions.sh", "setup-question-input.sh", "setup-area-questions.sh", "setup-areas-json.sh", "setup-write-environment.sh", "spaceworks-repository.sh", "compose-deployment.sh"):
         source = (ROOT / "scripts" / name).read_text(encoding="utf-8")
         source = source.replace("exec 3</dev/tty", "exec 3<&0")
         source = source.replace('[[ "$(uname -s)" == Linux ]] && command -v systemctl >/dev/null 2>&1', "true")

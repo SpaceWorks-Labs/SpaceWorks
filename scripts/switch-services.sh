@@ -123,6 +123,7 @@ lock_services() {
   trap finish_switch EXIT
   acquire_update_lock
   refuse_unfinished_update
+  check_only_stored_keys "$ROOT/.env"
 }
 
 # A switch that lost its power keeps the previous settings beside the new, untested ones.

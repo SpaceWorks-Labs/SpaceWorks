@@ -50,6 +50,7 @@ resume_pre_h1() {
   [[ -f "$journal" && ! -L "$journal" && -n "${OPS_DIR:-}" && -f "${OPS_DIR:-}/database-pointer.env" \
      && -f "$ROOT/scripts/spaceworks-compose.sh" && "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 \
      && "${MODULE_ONLY:-0}" == 0 ]] || die "$refusal"
+  check_only_stored_keys "$ROOT/.env"
   facts="$(python3 -I - "$journal" "$ROOT/.spaceworks-version" "$SPACEWORKS_REPOSITORY" 2>/dev/null <<'PY'
 import json, re, sys
 from pathlib import Path

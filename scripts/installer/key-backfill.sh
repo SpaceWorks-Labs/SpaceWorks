@@ -1,13 +1,37 @@
 #!/usr/bin/env bash
 # Plan with the old admitted backend before files/env change. Apply under the
 # operation lock and the caller's exact configuration snapshot/rollback boundary.
+
+# This script still knows the keys that it was given, but nothing that it starts does. An empty one was not given.
+hide_given_keys() {
+  local name
+  for name in "${SAVED_KEY_NAMES[@]}"; do
+    if [[ -n "${!name:-}" ]]; then export -n "$name"; else unset "$name"; fi
+  done
+}
+
+# For the updater of another release, which this one starts to go on in its place.
+pass_given_keys() {
+  local name
+  for name in "${SAVED_KEY_NAMES[@]}"; do [[ -z "${!name:-}" ]] || export "$name"; done
+}
+
+# Called right after the lock, before anything starts. A rollback and a change of modules add no key.
+check_given_keys() {
+  source "$(dirname "${BASH_SOURCE[0]}")/../setup-write-environment.sh"
+  if [[ "${RELEASE_ROLLBACK:-0}" == 1 || "${MODULE_ONLY:-0}" == 1 ]]; then
+    check_only_stored_keys "$ROOT/.env"
+  else
+    check_recovered_keys "$ROOT/.env" && check_supplied_continuity_keys "$ROOT/.env"
+  fi || die 'A supplied key was refused; the settings are unchanged.'
+  hide_given_keys
+}
+
 plan_key_backfill() {
   SEED_PII_MASTER=0; SEED_PII_SEARCH=0
   local master search previous broker proof INSTALLER_ADDED
   # Everything given on the command line is checked here too, before the first new key is saved.
-  source "$(dirname "${BASH_SOURCE[0]}")/../setup-write-environment.sh"
-  check_recovered_keys "$ROOT/.env" || die 'A supplied key was refused; the settings are unchanged.'
-  check_supplied_continuity_keys "$ROOT/.env" || die 'A supplied key was refused; the settings are unchanged.'
+  check_given_keys
   plan_installer_environment || die 'A supplied setting was refused; the settings are unchanged.'
   master="$(deployment_value PII_MASTER_KEY)"
   search="$(deployment_value PII_SEARCH_HASH_KEY)"

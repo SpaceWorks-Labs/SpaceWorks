@@ -11,6 +11,8 @@ import time
 
 import pytest
 
+from tests.cloud.installer.clean_environment import without_keys
+
 ROOT = Path(__file__).resolve().parents[4]
 BASH = shutil.which("bash")
 VERSION = "0.9.2-main.2.bbbbbbbbbbbb"
@@ -562,7 +564,7 @@ verify_running_release() { "${COMPOSE[@]}" exec -T backend readiness; }
 source "$REPO/scripts/installer/pre-h1.sh"
 transition_pre_h1
 '''
-    env = {**os.environ, **environment, "FAIL_STAGE": failure}
+    env = without_keys(**environment, FAIL_STAGE=failure)
     if retry:
         env["UPDATE_SCRIPT_DIR"] = (tmp_path / "scripts").as_posix()
     return subprocess.run([BASH, "-c", command], cwd=tmp_path, env=env, capture_output=True, text=True, timeout=30)

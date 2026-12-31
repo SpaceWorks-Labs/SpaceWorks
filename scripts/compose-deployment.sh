@@ -1,6 +1,38 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
 
+# Every key that saved data depends on: the names of deploy/contracts/continuity.json, and the number of the event key
+# in use. Compose lets a value in the shell win over the settings file. So one that the file does not hold would encrypt
+# data now and be gone at the next start.
+SAVED_KEY_NAMES=(SECRET_KEY API_CLIENT_ENC_KEY PII_MASTER_KEY PII_MASTER_KEY_PREVIOUS PII_SEARCH_HASH_KEY HMAC_SECRET
+  PUSH_TOKEN_HMAC_KEY CRON_SECRET AUDIT_MAC_MASTER_KEY EVENT_STATION_PIN_PEPPER ACCOUNT_PII_MASTER_KEY
+  ACCOUNT_PII_MASTER_KEY_PREVIOUS EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS
+  TRUSTED_EDGE_INGRESS_SECRET MESSAGING_RECIPIENT_HASH_KEY SECRET_KEY_FALLBACKS MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS
+  EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION)
+
+refuse_other_stored_key() {
+  die "$1: $2 already holds another value than the one you gave. Nothing was changed, because data may be saved \
+under the stored key. To keep the stored key, run the command again without $1. To use yours, first make sure that \
+the app never ran with the stored key, then replace it in that file by hand."
+}
+
+refuse_unknown_key() {
+  die "$1: $2 does not hold this key, and an existing server is not given one here. Nothing was changed. Run the \
+command again without $1. If the data of this server needs it, first add it to that file by hand."
+}
+
+# FILE belongs to a server that is given no key here: each one in the shell must be the stored one.
+check_only_stored_keys() {
+  local file="$1" name stored
+  for name in "${SAVED_KEY_NAMES[@]}"; do
+    [[ -n "${!name:-}" ]] || continue
+    stored="$(env_file_value "$name" "$file")" || return
+    [[ "$stored" != "${!name}" ]] || continue
+    [[ -n "$stored" ]] || refuse_unknown_key "$name" "$file"
+    refuse_other_stored_key "$name" "$file"
+  done
+}
+
 refuse_single_box_layer() {
   [[ "$1" == single ]] || return 0
   cat >&2 <<'MESSAGE'

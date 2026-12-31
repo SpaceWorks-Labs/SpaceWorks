@@ -6,6 +6,7 @@ import subprocess
 
 import pytest
 
+from tests.cloud.installer.clean_environment import KEYS
 from tests.update_harness import windows_stand_ins
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -77,7 +78,7 @@ esac
     (ops / "compose-topology.json").write_text("original record\n", newline="\n")
     (ops / "database-pointer.env").write_text("original pointer\n", newline="\n")
     env = {key: value for key, value in os.environ.items()
-           if not key.startswith(("SPACEWORKS_", "MAKERSPACE_", "CONTROL_PLANE_", "COMPOSE_"))}
+           if not key.startswith(("SPACEWORKS_", "MAKERSPACE_", "CONTROL_PLANE_", "COMPOSE_")) and key not in KEYS}
     env.update({"PATH": os.pathsep.join((str(bins), str(Path(BASH).parent), os.environ["PATH"])),
                 "SPACEWORKS_UPDATE_INSTALL_DIR": tmp_path.as_posix(),
                 "SPACEWORKS_OPS_HOST_DIR": bash_path(ops),
@@ -92,6 +93,14 @@ def apply(installation, layer="none", settings="", args=(), **changes):
     (root / ".spaceworks-layer").write_text(layer + "\n", newline="\n")
     return subprocess.run([BASH, "scripts/apply-settings.sh", *args], cwd=root, env={**env, **changes},
                            capture_output=True, text=True, timeout=15)
+
+
+def test_a_key_from_the_shell_that_is_not_the_stored_one_is_refused(installation):
+    settings = "SECRET_KEY='stored'\n"
+    result = apply(installation, settings=settings, SECRET_KEY="from-the-shell")
+    assert result.returncode == 1 and "SECRET_KEY" in result.stderr and "Nothing was changed" in result.stderr
+    assert "from-the-shell" not in result.stderr
+    assert_no_refresh(installation[0])
 
 
 def assert_no_refresh(root):

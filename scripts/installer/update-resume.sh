@@ -221,6 +221,7 @@ restore_previous_host_files() {
   release_update_lock
   { exec 8>&-; } 2>/dev/null || true
   trap - EXIT
+  pass_given_keys
   exec bash "$UPDATE_SCRIPT_DIR/update.sh" "${UPDATE_ARGUMENTS[@]}"
 }
 
@@ -232,6 +233,7 @@ record_previous_release() (
 
 # Go forward without a running app, with the recorded release, backup and first copy of the old files.
 continue_interrupted_update() {
+  check_only_stored_keys "$ROOT/.env"  # the interrupted run has saved every key that it was given
   say "The update to $version was interrupted after the app was stopped. Finishing it now."
   [[ -z "$REQUESTED_VERSION" || "$REQUESTED_VERSION" == "$version" ]] \
     || say "Afterwards run the same command again to go on to $REQUESTED_VERSION."

@@ -28,8 +28,7 @@ release_healthy=0
 deployment_started=0
 host_configuration_started=0
 previous_version=""
-UPDATE_LOCK_HELD=0
-UPDATE_LOCK_OVERRIDE=0
+UPDATE_LOCK_HELD=0 UPDATE_LOCK_OVERRIDE=0
 MODULE_REQUESTED=0
 MODULE_ONLY=0
 MODULE_MODE=interactive
@@ -130,6 +129,7 @@ if [[ ! -f "$OPS_DIR/database-pointer.env" || ! -f "$ROOT/scripts/spaceworks-com
   SPACEWORKS_LEGACY_LOCK_ONLY=1
 fi
 acquire_update_lock
+check_given_keys
 if [[ "$RELEASE_ROLLBACK" == 1 ]]; then restore_previous_release; exit 0; fi
 [[ ! -e "$ROOT/.spaceworks-rollback-active" && ! -L "$ROOT/.spaceworks-rollback-active" ]] \
   || die 'A release rollback is incomplete. Resume --rollback before updating or changing modules.'
@@ -173,6 +173,7 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   [[ ! -f "$VERSION_FILE" ]] || current="$(tr -d '[:space:]' < "$VERSION_FILE")"
   previous_version="$current"
   if [[ "$current" == "$version" ]]; then
+    check_only_stored_keys "$ROOT/.env"
     verify_running_release "$version" 12 installed || die "Could not verify the revision and readiness of installed release $version."
     if ! update_recovery_ready 2>/dev/null; then
       handoff_release_bundle
@@ -213,7 +214,6 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   fi
   # Persist resolved host selectors before sealing; ambient values can never redirect a later run.
   source "$UPDATE_SCRIPT_DIR/setup-write-environment.sh"
-  source "$UPDATE_SCRIPT_DIR/installer/environment-continuity.sh"
   forward_installer_environment || die 'Could not preserve explicit deployment settings.'
   [[ -z "$(deployment_value MAKERSPACE_IMAGE_TAG)" ]] || persist_release_image_tag ''
   for selector in SPACEWORKS_OPS_HOST_DIR SPACEWORKS_HOST_STATE_DIR; do

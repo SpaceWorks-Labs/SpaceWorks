@@ -17,6 +17,7 @@ handoff_release_bundle() {
   status=0
   local arguments=(${UPDATE_ARGUMENTS[@]+"${UPDATE_ARGUMENTS[@]}"})
   [[ -n "$REQUESTED_VERSION" ]] || arguments+=(--version "$version")
+  pass_given_keys
   SPACEWORKS_SELECTED_BUNDLE_VERSION="$version" SPACEWORKS_REPOSITORY="$SPACEWORKS_REPOSITORY" \
     bash "$stage/scripts/update.sh" "${arguments[@]}" || status=$?
   exit "$status"

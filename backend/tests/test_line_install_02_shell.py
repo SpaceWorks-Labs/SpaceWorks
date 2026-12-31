@@ -187,7 +187,7 @@ class InstallerShellTests(unittest.TestCase):
         # Python helper needs O_NOFOLLOW, which the Windows harness lacks; it has unit tests).
         real = (ROOT / "scripts/installer/host-paths.sh").read_text(encoding="utf-8")
         self.stub("scripts/installer/host-paths.sh", real + WORK_PATH_STUB)
-        self.stub("scripts/compose-deployment.sh", "deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }")
+        self.stub("scripts/compose-deployment.sh", "deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }; check_only_stored_keys() { :; }; SAVED_KEY_NAMES=(SECRET_KEY)")
         self.stub("bin/uname", "echo Linux")
         self.stub("bin/id", "echo 1000")
         self.stub("bin/stat", """case "$2" in %u) echo 0;; %a) echo 755;; %h) echo 1;; *) exit 90;; esac""")
@@ -472,6 +472,7 @@ class InstallerShellTests(unittest.TestCase):
         self.stub("bin/sync", "exit 0")
         self.stub("scripts/compose-deployment.sh", """
             deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }
+            check_only_stored_keys() { :; }
             deployment_value() {
               case "$1" in SPACEWORKS_DATABASE) printf bundled ;; BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY) printf fixture-key ;; esac
             }
@@ -601,7 +602,7 @@ class InstallerShellTests(unittest.TestCase):
             self.copy(f"scripts/{name}.sh")
         (self.root / "ops").mkdir(exist_ok=True)
         self.stub("scripts/installer/host-paths.sh", 'resolve_host_paths() { OPS_DIR="$ROOT/ops"; }')
-        self.stub("scripts/compose-deployment.sh", "source scripts/installer/env-file.sh; refuse_unfinished_update() { :; }")
+        self.stub("scripts/compose-deployment.sh", "source scripts/installer/env-file.sh; refuse_unfinished_update() { :; }; check_only_stored_keys() { :; }")
         self.stub("scripts/install-owner.sh", "require_install_owner() { return 0; }")
         self.stub("scripts/installer/outside-checks.sh", 'run_outside_checks() { [[ "$TEST_FAIL" != probe ]]; }')
         (self.root / ".env").write_text("EMAIL_HOST_PASSWORD=retired-fixture\n", encoding="utf-8")
@@ -694,6 +695,7 @@ class InstallerShellTests(unittest.TestCase):
             """)
         self.stub("scripts/compose-deployment.sh", """
             deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); IMAGE_SERVICES=(backend worker); }
+            check_only_stored_keys() { :; }
             deployment_value() { return 0; }
             """)
         self.stub("scripts/installer/host-paths.sh", """
@@ -739,9 +741,9 @@ class InstallerShellTests(unittest.TestCase):
               SPACEWORKS_PRIVILEGED_TARGET_UUID=aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa
             }
             """)
-        self.stub("scripts/installer/key-backfill.sh", "plan_key_backfill() { :; }; apply_key_backfill() { :; }")
+        self.stub("scripts/installer/key-backfill.sh", "check_given_keys() { :; }; plan_key_backfill() { :; }; apply_key_backfill() { :; }")
         self.stub("scripts/install-host-bundle.sh", "prepare_host_bundle_snapshot() { :; }; install_staged_host_bundle() { :; }")
-        self.stub("scripts/setup-write-environment.sh", "env_setting() { :; }")
+        self.stub("scripts/setup-write-environment.sh", "env_setting() { :; }; forward_installer_environment() { :; }")
         self.stub("scripts/setup-host-orchestration.sh", """
             install_producer_capability() { :; }
             ensure_station_pepper() { :; }
@@ -751,7 +753,6 @@ class InstallerShellTests(unittest.TestCase):
             refresh_compose_config() { :; }
             """)
         self.stub("scripts/installer/pre-h1.sh", "transition_pre_h1() { :; }")
-        self.stub("scripts/installer/environment-continuity.sh", "forward_installer_environment() { :; }")
         self.stub("scripts/retire-update-polling.sh", "retire_update_polling() { :; }")
         self.stub("scripts/retire-update-tombstone.sh", "retire_update_tombstone() { :; }")
         self.stub("scripts/update-proxy-edges.sh", "refresh_update_proxy_edges() { :; }")

@@ -139,6 +139,7 @@ cleanup() {
 trap cleanup EXIT
 acquire_update_lock
 refuse_unfinished_update
+check_only_stored_keys "$ROOT/.env"
 [[ "${SPACEWORKS_SERVICE_SWITCH:-0}" == 1 || ! -f "$ROOT/.env.before-services" ]] || cmp -s -- "$ROOT/.env.before-services" "$ROOT/.env" \
   || refuse "A service switch did not finish, so .env names a service nobody tested. To put the previous settings back, run: bash $(printf %q "$ROOT/scripts/switch-services.sh") undo. To keep the new ones, remove .env.before-services."
 if [[ -n "$CP_MODE" || -n "$LANDING_MODE" || -n "$NEW_DOMAIN" ]]; then

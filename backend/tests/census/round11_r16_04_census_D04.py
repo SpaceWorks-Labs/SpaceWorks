@@ -195,3 +195,12 @@ _TABLE = ((_P, "_claim", claim), (_P, "_record_failure", record_failure), (_P, "
           (_R, "request_restore", request), (_R, "decide_restore", decide), (_R, "record_restore_diff", record_diff))
 CASES = {key(module, name): callable_case(key(module, name), witness) for module, name, witness in _TABLE}
 DATABASE_CASES = set(CASES)
+
+
+# The function no longer reads a clock, so its key is not a registry case; the proof still runs
+# (test_moved_time_rules_de_census_D04).
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/backup/restore_services.py::request_restore",  # the expiry rule is backup.retention.is_usable
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

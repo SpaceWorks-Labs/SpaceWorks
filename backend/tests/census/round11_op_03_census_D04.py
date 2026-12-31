@@ -269,3 +269,12 @@ CASES = {key(module, name): callable_case(key(module, name), lambda invoke, scen
                                           w(scenario, invoke, patch))
          for module, name, witness in _WITNESSES}
 DATABASE_CASES = set(CASES)
+
+
+# The function no longer reads a clock, so its key is not a registry case; the proof still runs
+# (test_moved_time_rules_de_census_D04).
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/operations/schedule.py::_events",  # the clock is read by operations.schedule._machine_jobs
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

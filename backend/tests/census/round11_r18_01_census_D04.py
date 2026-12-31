@@ -190,3 +190,12 @@ CASES = {
     _ek("_certified"): callable_case(_ek("_certified"), eligibility_certified),
 }
 DATABASE_CASES = {name for name in CASES if not name.startswith("apps/groupings/smart_facts.py")}
+
+
+# The function no longer reads a clock, so its key is not a registry case; the proof still runs
+# (test_moved_time_rules_de_census_D04).
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/groupings/smart.py::facts_for",  # the age rule is in facts_for.private_facts
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -105,3 +105,12 @@ CASES = {
     _RESUME: liveness(_RESUME, resume_checks(), _resume(None), scoped=False),
 }
 DATABASE_CASES = set(CASES)
+
+
+# The function no longer reads a clock, so its key is not a registry case; the proof still runs
+# (test_moved_time_rules_de_census_D04).
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/backup/offsite_restore.py::validate_rehydration",  # the expiry rule is backup.retention.is_usable
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -17,12 +17,12 @@ from django.db import transaction
 _PLATFORM_NOTICES = ("platform.", "reports.")
 
 
-def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
+def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, family=""):
     event = payload["event"]
     from apps.integrations.notification_catalog import is_notification_enabled
     from rest_framework.exceptions import PermissionDenied
 
-    family = ("printing" if event.startswith("machine_service.") else "stock" if event.startswith("stocktake.")
+    family = family or ("printing" if event.startswith("machine_service.") else "stock" if event.startswith("stocktake.")
               else "api_access" if event == "email.failed" or event.startswith(_PLATFORM_NOTICES)
               else "hardware_requests")
     matrix_enabled = is_notification_enabled(makerspace, family, "in_app")
@@ -40,14 +40,19 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent=""):
     with tenant_write(makerspace.pk):
         for membership in memberships:
             user = membership.user
-            try:
-                # Preserve exactly the old visibility floor, including machine-only denial.
-                legacy_staff_feed_space(user, makerspace.pk)
-            except PermissionDenied:
-                continue
-            from apps.notifications.legacy_feed_scope import event_visible
-            if not event_visible(user, makerspace.pk, event, url_path=payload.get("url_path", "")):
-                continue
+            if readers is not None:
+                # The caller named who may act on this record; a personal row needs no shared-feed floor.
+                if not readers(user):
+                    continue
+            else:
+                try:
+                    # Preserve exactly the old visibility floor, including machine-only denial.
+                    legacy_staff_feed_space(user, makerspace.pk)
+                except PermissionDenied:
+                    continue
+                from apps.notifications.legacy_feed_scope import event_visible
+                if not event_visible(user, makerspace.pk, event, url_path=payload.get("url_path", "")):
+                    continue
             if not personal_enabled(makerspace, user.pk, family, "in_app", event=event):
                 continue
             key = (uuid5(NAMESPACE_URL, f"p2:{source_intent}:u:{user.pk}")

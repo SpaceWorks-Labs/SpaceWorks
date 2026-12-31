@@ -41,3 +41,22 @@ def test_a_paused_or_taken_over_report_reaches_the_space_managers_inbox_only(wor
     for event in ("reports.schedule_paused", "reports.recipients_dropped"):
         assert readers(world.space, event) == {world.staff.pk}
         assert NotificationInboxRow.objects.filter(makerspace=world.space, event=event).count() == 1
+
+
+@pytest.mark.parametrize("area,subject", [("inventory", "inventory_manager"), ("machines", "machine_manager")])
+def test_an_unsent_repair_message_reaches_only_those_who_may_send_it_again(world, area, subject,
+                                                                         django_capture_on_commit_callbacks,
+                                                                         monkeypatch):
+    from types import SimpleNamespace
+    from apps.maintenance.repairs import dispatch_sweep
+    monkeypatch.setattr("apps.maintenance.repairs.areas.on", lambda *_: True)
+    manager = world.person("wire-area-manager", subject)
+    outsider = world.person("wire-outsider", "machine_manager" if area == "inventory" else "inventory_manager")
+    # The sweep reads only these fields; the real authority rule decides who may act.
+    issue = SimpleNamespace(pk=41, area=area, makerspace=world.space, makerspace_id=world.space.pk,
+                            subject_type="inventory_product" if area == "inventory" else "machine", subject=None)
+    with django_capture_on_commit_callbacks(execute=True):
+        dispatch_sweep._tell_not_sent(issue)
+    got = readers(world.space, "maintenance.message_not_sent")
+    assert {manager.pk, world.staff.pk} <= got
+    assert outsider.pk not in got and world.owner.pk not in got

@@ -7,8 +7,35 @@ from apps.core.lock_order import makerspace_write_boundary
 logger = logging.getLogger(__name__)
 
 
-def emit_notification(makerspace, *, title, level="info", event="", body="", url_path="", source_intent=""):
+def _row(level, event, title, body, url_path):
+    return {"level": level, "event": event, "title": (title or "")[:200], "body": body or "",
+            "url_path": (url_path or "")[:300]}
+
+
+def write_staff_notice(makerspace, payload, *, source_intent="", readers=None, family=""):
+    """The one place that creates a staff feed row; the personal inbox copy goes with it.
+
+    The web app reads only the inbox, so a row created anywhere else reaches nobody there.
+    Callers want ``emit_notification``. This is for one that must write inside its own lock.
+    """
+    from apps.notifications.models import Notification
+
+    Notification.objects.create(makerspace_id=makerspace.pk, **payload)
+    try:
+        with transaction.atomic():
+            from apps.notifications.legacy_inbox import mirror_legacy_staff
+            mirror_legacy_staff(makerspace, payload, source_intent=source_intent, readers=readers, family=family)
+    except Exception:
+        # An optional personal mirror cannot roll back the legacy alert.
+        logger.warning("notification_legacy_mirror_failed", extra={"makerspace_id": makerspace.pk})
+
+
+def emit_notification(makerspace, *, title, level="info", event="", body="", url_path="", source_intent="",
+                      readers=None, family=""):
     """Fail-safe emit of a staff Notification row.
+
+    ``readers`` replaces the feed's area rule with the right to act on this very record: only
+    staff for whom ``readers(user)`` is true get the inbox copy, filed under ``family``.
 
     A notification write must NEVER break the underlying workflow/dispatch, so
     the whole body is guarded and the actual create is deferred to
@@ -35,19 +62,12 @@ def emit_notification(makerspace, *, title, level="info", event="", body="", url
         if not emit_live(makerspace, event):
             return
         makerspace_id = makerspace.pk
-        payload = {
-            "level": level,
-            "event": event,
-            "title": (title or "")[:200],
-            "body": body or "",
-            "url_path": (url_path or "")[:300],
-        }
+        payload = _row(level, event, title, body, url_path)
 
         def _create():
             try:
                 from apps.accounts import rbac
                 from apps.makerspaces.servability import servable_queryset
-                from apps.notifications.models import Notification
 
                 # The workflow's HTTP boundary has ended when on_commit runs. Recheck
                 # the current tenant and hold the late gate through both inbox writes.
@@ -57,14 +77,7 @@ def emit_notification(makerspace, *, title, level="info", event="", body="", url
                     ).first()
                     if current is None or not module_enabled(current, "notifications") or not emit_live(current, event):
                         return
-                    Notification.objects.create(makerspace_id=makerspace_id, **payload)
-                    try:
-                        with transaction.atomic():
-                            from apps.notifications.legacy_inbox import mirror_legacy_staff
-                            mirror_legacy_staff(current, payload, source_intent=source_intent)
-                    except Exception:
-                        # An optional personal mirror cannot roll back the legacy alert.
-                        logger.warning("notification_legacy_mirror_failed", extra={"makerspace_id": makerspace_id})
+                    write_staff_notice(current, payload, source_intent=source_intent, readers=readers, family=family)
             except Exception:
                 logger.exception(
                     "notification_emit_create_failed",

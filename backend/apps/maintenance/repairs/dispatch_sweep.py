@@ -67,19 +67,25 @@ def _give_up(row, cutoff):
 
 
 def _tell_not_sent(issue):
-    """Whoever sent it is waiting for the technician's answer: one notice in the space's staff feed."""
+    """Somebody is waiting for the technician's answer: tell those who may send it again, and nobody else."""
     from apps.integrations.notification_links import local_link
-    from apps.notifications.models import Notification
+    from apps.notifications.emit import emit_notification
     from config.locale_resolution import override_for
 
+    from . import areas, authority
+    from .notify import FAMILY
+
     space = issue.makerspace
-    with override_for(makerspace=space):  # a makerspace-wide row has no recipient
-        Notification.objects.create(
-            makerspace=space, event="maintenance.message_not_sent", level=Notification.Level.WARNING,
+    if not areas.on(space, areas.REPAIRS[issue.area]):
+        return
+    with override_for(makerspace=space):  # one text for every reader
+        emit_notification(
+            space, event="maintenance.message_not_sent", level="warning",
             title=gettext("A repair message was not sent"),
             body=gettext("The message to a technician about issue #%(id)s never left. Send it again or call them.")
             % {"id": issue.pk},
-            url_path=local_link(space, "admin", "repairs")[:300])
+            url_path=local_link(space, "admin", "repairs"),
+            readers=lambda user: authority.manages_issue(user, issue), family=FAMILY[issue.area][0])
 
 
 def fail_unsent_messages(*, now=None):

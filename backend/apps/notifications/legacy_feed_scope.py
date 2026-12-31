@@ -30,6 +30,9 @@ def reader_areas(actor, makerspace_id):
     # The feed admits VIEW_INVENTORY holders; reading the catalogue opens loan alerts.
     if rbac.Action.VIEW_INVENTORY in actions:
         held |= {areas.LENDING}
+    # No action opens `repairs`: its managers hold it, as in `operations.live_scope`.
+    if set(areas.REPAIR_SUBJECT_ACTIONS.values()) & set(actions) and not _machine_scoped(actor, makerspace_id):
+        held |= {areas.REPAIRS}
     return held
 
 

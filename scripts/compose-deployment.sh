@@ -1,13 +1,16 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
 
-# Every key that saved data depends on: the names of deploy/contracts/continuity.json. Compose lets a value in the shell win over the settings file. So one that the file does not hold would encrypt
-# data now and be gone at the next start.
+# Every key that saved data depends on: the names of deploy/contracts/continuity.json. Compose lets a value in the
+# shell win over the settings file. So one that the file does not hold would encrypt data now and be gone at the next start.
 SAVED_KEY_NAMES=(SECRET_KEY API_CLIENT_ENC_KEY PII_MASTER_KEY PII_MASTER_KEY_PREVIOUS PII_SEARCH_HASH_KEY HMAC_SECRET
   PUSH_TOKEN_HMAC_KEY CRON_SECRET AUDIT_MAC_MASTER_KEY EVENT_STATION_PIN_PEPPER ACCOUNT_PII_MASTER_KEY
   ACCOUNT_PII_MASTER_KEY_PREVIOUS EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS
   TRUSTED_EDGE_INGRESS_SECRET MESSAGING_RECIPIENT_HASH_KEY SECRET_KEY_FALLBACKS MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS
   EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION)
+# These decide which key opens or signs a backup or wraps a space key. They are never given: only the settings file counts.
+FILE_ONLY_NAMES=(BACKUP_AGE_RECIPIENT TENANT_MIGRATION_AGE_RECIPIENT BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY
+  BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY PII_KEY_BROKER PII_AWS_KMS_KEY_ID ACCOUNT_PII_KEY_BROKER ACCOUNT_PII_AWS_KMS_KEY_ID)
 
 refuse_other_stored_key() {
   die "$1: $2 already holds another value than the one you gave. Nothing was changed, because data may be saved \

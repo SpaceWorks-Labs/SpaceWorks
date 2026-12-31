@@ -11,7 +11,9 @@ deploy/render.free.yaml. On your own server, the VPS installer can prepare the s
 `SPACEWORKS_DEPLOYMENT_PROFILE=free`). It writes a private `.env` from free.env.example with every secret
 generated, including `FREE_TICK_SECRET`, prints the free-tier notice and starts nothing; full stays the
 default. Then supply the external database, storage and email values and run the release job and
-docker-compose.free.yml. The managed wizard (`scripts/init-cloud-environment.py`) also generates the
+docker-compose.free.yml. A key that is exported in the shell wins over the stored one wherever the Compose file says
+`${NAME}`: here that is `FREE_TICK_SECRET` and `DATABASE_URL`. So start it from a shell that exports neither, unless a
+secret store fills that shell on purpose. The other keys come only from the protected env file. The managed wizard (`scripts/init-cloud-environment.py`) also generates the
 continuity keys (`ACCOUNT_PII_MASTER_KEY`, `EVENT_REGISTRATION_CREDENTIAL_*`, `PUSH_TOKEN_HMAC_KEY` with the
 PII/audit/integration keys) once and never replaces them; keep its private secrets file in escrow. Free runs the same spaceworks-backend image as every other profile (static files baked in) and runs
 uid 10001. Steady state is one sync web worker/thread, DatabaseCache and no Redis/worker/beat/loop/live process.

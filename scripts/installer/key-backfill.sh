@@ -5,7 +5,9 @@
 # This script still knows the keys that it was given, but nothing that it starts does. An empty one was not given.
 hide_given_keys() {
   local name
-  for name in "${SAVED_KEY_NAMES[@]}"; do
+  # An update still uses the wrapper of the old release at first, which knows nothing of FILE_ONLY_NAMES. Hidden, not
+  # dropped: plan_installer_environment still saves the two ACCOUNT_ ones where the file has none.
+  for name in "${SAVED_KEY_NAMES[@]}" "${FILE_ONLY_NAMES[@]}"; do
     if [[ -n "${!name:-}" ]]; then export -n "$name"; else unset "$name"; fi
   done
 }
@@ -13,7 +15,7 @@ hide_given_keys() {
 # For the updater of another release, which this one starts to go on in its place.
 pass_given_keys() {
   local name
-  for name in "${SAVED_KEY_NAMES[@]}"; do [[ -z "${!name:-}" ]] || export "$name"; done
+  for name in "${SAVED_KEY_NAMES[@]}" ACCOUNT_PII_KEY_BROKER ACCOUNT_PII_AWS_KMS_KEY_ID; do [[ -z "${!name:-}" ]] || export "$name"; done
 }
 
 # Called right after the lock, before anything starts. A rollback and a change of modules add no key.

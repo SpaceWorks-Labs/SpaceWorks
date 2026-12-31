@@ -421,6 +421,17 @@ def test_a_settings_file_that_is_a_link_or_of_the_free_profile_is_refused_with_t
     assert result.returncode != 0 and "free profile" in result.stderr
 
 
+def test_the_settings_that_choose_a_backup_or_kms_key_reach_no_started_program(tmp_path):
+    """The wrapper of an older release, which an update still uses at first, passes them on (review F7)."""
+    (tmp_path / ".env").write_text("SECRET_KEY=existing\n")
+    names = {"BACKUP_AGE_RECIPIENT": "age1other", "TENANT_MIGRATION_AGE_RECIPIENT": "age1other", "PII_KEY_BROKER": "aws_kms",
+             "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY": "other", "BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY": "other",
+             "PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_KEY_BROKER": "local"}
+    seen = f"env | grep -E '^({'|'.join(names)})=' || true\n"
+    result = run(tmp_path, steps="check_given_keys\n" + seen + 'echo "kept $ACCOUNT_PII_KEY_BROKER"\n', **names)
+    assert (result.returncode, result.stdout) == (0, "kept local\n"), result.stderr
+
+
 def test_aws_broker_does_not_generate_an_unused_local_master(tmp_path):
     (tmp_path / ".env").write_text("PII_KEY_BROKER=aws_kms\n")
     result = run(tmp_path)

@@ -11,6 +11,10 @@ from tests.cloud.installer.clean_environment import KEYS
 from tests.update_harness import posix
 
 SAVED_KEYS = KEYS
+# Which key opens or signs a backup, or wraps a space key: a value from work on another server must not get in (F7).
+FILE_ONLY = ["BACKUP_AGE_RECIPIENT", "TENANT_MIGRATION_AGE_RECIPIENT", "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY",
+             "BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY", "PII_KEY_BROKER", "PII_AWS_KMS_KEY_ID", "ACCOUNT_PII_KEY_BROKER",
+             "ACCOUNT_PII_AWS_KMS_KEY_ID"]
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
@@ -49,7 +53,7 @@ esac
            if not key.startswith(("SPACEWORKS_", "MAKERSPACE_", "CONTROL_PLANE_", "COMPOSE_"))}
     env.update({"PATH": os.pathsep.join((str(bins), str(Path(BASH).parent), os.environ["PATH"])),
                 "SPACEWORKS_UPDATE_INSTALL_DIR": tmp_path.as_posix(),
-                "SPACEWORKS_OPS_HOST_DIR": posix(tmp_path / "ops"), "TEST_KEYS": "|".join(SAVED_KEYS),
+                "SPACEWORKS_OPS_HOST_DIR": posix(tmp_path / "ops"), "TEST_KEYS": "|".join(SAVED_KEYS + FILE_ONLY),
                 "TEST_DOCKER_LOG": (tmp_path / "docker.log").as_posix(),
                 "TEST_COMPOSE_ARGS": (tmp_path / "compose.args").as_posix(), "TEST_ENGINE": "28.0.0"})
     return tmp_path, env
@@ -190,12 +194,12 @@ def test_wrapper_takes_keys_from_the_settings_file_only(deployment, topology, va
     root, env = deployment
     (root / ".env").write_text("SECRET_KEY='stored'\n", newline="\n")
     result = subprocess.run([BASH, "scripts/spaceworks-compose.sh", topology, "up", "-d"], cwd=root, timeout=20,
-                            env={**env, "SPACEWORKS_STATIC_ENV_FILE": posix(root / ".env"), **dict.fromkeys(SAVED_KEYS, value)},
+                            env={**env, "SPACEWORKS_STATIC_ENV_FILE": posix(root / ".env"), **dict.fromkeys(SAVED_KEYS + FILE_ONLY, value)},
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     reached = {line.partition("=")[0] for line in (root / "compose.args.env").read_text().splitlines()}
     # The cloud topology is not made by setup: there a secret store may fill the shell on purpose.
-    assert reached == (set() if topology == "bundled" else set(SAVED_KEYS))
+    assert reached == (set() if topology == "bundled" else set(SAVED_KEYS + FILE_ONLY))
 
 
 def test_the_scripts_know_every_key_that_saved_data_depends_on():

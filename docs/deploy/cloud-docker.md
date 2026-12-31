@@ -8,6 +8,10 @@ Read [hosting contracts](cloud-overview.md), [environment/setup](cloud-environme
 2. Render protected configuration with the wizard. Every role, full or free, uses the same immutable
    spaceworks-backend digest; the profile is chosen at start-up by SPACEWORKS_DEPLOYMENT_MODE/PROFILE.
    Replace example zero digests only with qualified builds.
+   A key that is exported in the shell wins over the stored one wherever the Compose file says `${NAME}`: almost
+   every key in docker-compose.managed.yml, the backup, edge and HMAC keys in docker-compose.managed-brokerless.yml. A wrong one encrypts
+   new data or backups with a key that you may not have later. So start from a shell without them, unless a secret
+   store fills that shell on purpose.
 3. Run the fixed release role with finite maintenance credentials before traffic. Verify DB identity, app-only
    grants, recovery state, migrations, encryption and real native storage proofs. Residents get runtime credentials only.
 4. Full Redis needs web/worker/one elected beat. Full brokerless needs web/worker/scheduler <=60 seconds.

@@ -191,7 +191,7 @@ unset TLS_HTTP_PORT TLS_HTTPS_PORT MINIO_API_PORT MINIO_CONSOLE_PORT
 # The tunnel token and selector were validated from .env; a shell export must not replace them.
 unset CLOUDFLARE_TUNNEL_TOKEN SPACEWORKS_TUNNEL
 # The settings file is the only source of a key. In the cloud topology an operator's secret store may fill the shell.
-[[ "$TOPOLOGY" != bundled ]] || unset "${SAVED_KEY_NAMES[@]}"
+[[ "$TOPOLOGY" != bundled ]] || unset "${SAVED_KEY_NAMES[@]}" "${FILE_ONLY_NAMES[@]}"
 if [[ -n "${SPACEWORKS_RECOVERY_CODE_ROOT:-}" ]]; then
   docker compose "${COMPOSE_ARGS[@]}" "$@"
   exit $?

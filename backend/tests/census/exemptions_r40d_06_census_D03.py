@@ -11,7 +11,7 @@ EXEMPTIONS = {
     ),
     'apps/maintenance/repairs/channels.py::_mail_finished::update#1': (
         'cba05718d8dda1829420b3371c80c72ff1515f8fdb0b7b5e5be8cbae0d7d0515',
-        "One UPDATE copies the mail log's final state onto its dispatch row, under the space lock; nothing is read first.",
+        "One worker per mail log holds the outbox lease and only a final state is copied, in one UPDATE with nothing read first.",
     ),
     'apps/maintenance/repairs/dispatch.py::_plan_rows::get_or_create#1': (
         '996f3f623cad7a38d6c3f9653a4d7836bb744320efd8983f0ec23ef161fea16d',
@@ -171,7 +171,7 @@ EXEMPTIONS = {
     ),
     'apps/managed_hosting/billing.py::_settle::save#1': (
         '2ac0462d7dde1083c783f931dfda344125b7da84b42890cc66b4e6fef00bc7c6',
-        'Only record_payment calls it, with the invoice locked and checked OPEN there; the receipt and status commit together.',
+        'Both callers, record_payment and the gateway settle, lock the invoice and require OPEN first; settle also catches the receipt IntegrityError, and receipt and status commit together.',
     ),
     'apps/managed_hosting/billing.py::void::save#1': (
         '2db0c1140ca6eb61b5299ff50ed08819ee994c626ea678712b1e4c6722a57a94',

@@ -13,7 +13,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 
-from ..models import WalletDeviceRegistration
+from ..models import WalletDeviceRegistration, WalletPass
 from .credentials import digest
 
 PUSH_TOKEN_MAX = 200
@@ -34,6 +34,9 @@ def register_device(row, device, push_token):
     push = str(push_token or "")[:PUSH_TOKEN_MAX]
     with tenant_write(row.makerspace_id):
         lock_makerspaces((row.makerspace_id,), role="write", for_pii=True)
+        # Space, then pass. The space lock can be a shared one, so two new devices must queue on the pass row
+        # before they count.
+        WalletPass.objects.select_for_update(no_key=True).get(pk=row.pk)
         others = WalletDeviceRegistration.objects.filter(wallet_pass=row).exclude(device_digest=digest(device))
         if others.count() >= MAX_DEVICES_PER_PASS:
             raise ValidationError({"detail": gettext("This pass is already on the most devices it can update.")})

@@ -3121,6 +3121,11 @@ enabling a key cannot make an unconfigured channel send, and disabling it stops 
   tenant owns the destination channel and pays for it; identity resolves before a tenant exists.
   Do not re-propose per-makerspace auth credentials — that was considered and cancelled.
 
+**One writer for the staff feed row (D15).** Only `notifications/emit.py` creates a `Notification`: the web app
+reads the inbox alone, so a row made elsewhere reaches nobody. Use `emit_notification` (`readers=` when only those
+who may act on a record are told), or `write_while_closed` for a space that is paused or frozen.
+`tests/test_staff_notice_single_writer.py` holds this.
+
 **Notifications v2 — recipients, rooms, templates, scoping (phase 21).** The Phase-1a personal
 contract in `docs/notification-contract.md` complements the existing tenant matrix and room delivery.
 Personal delivery uses explicit-recipient transactional envelopes,

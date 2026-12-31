@@ -1,9 +1,11 @@
 """D15: who the staff notices are for, checked on the real visibility rule without a database."""
 from contextlib import nullcontext
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts import rbac
 from apps.notifications import legacy_feed_scope as scope
@@ -73,3 +75,14 @@ def test_a_closed_space_gets_its_feed_row_at_once_and_the_inbox_copy_after_the_c
         assert row.call_args.kwargs["makerspace_id"] == 3 and not inbox.called
         later[0]()
     assert inbox.call_args.kwargs["source_intent"] == "abc"
+
+
+def test_the_restore_notice_opens_a_page_the_console_has():
+    from apps.backup import space_restore_notifications as restore
+    tabs = (Path(__file__).resolve().parents[2] / "frontend/src/features/staff/staffTabs.ts").read_text(encoding="utf-8")
+    paths = []
+    with patch.object(restore, "staff_link", side_effect=lambda _space, tab: paths.append(tab) or tab):
+        for stage, code in (("completed", ""), ("failed", "objects_incomplete"), ("failed", "other")):
+            restore.content(SimpleNamespace(makerspace=SimpleNamespace(name="Lab"), stage=stage, report={},
+                                            error_code=code, snapshot_at=timezone.now()))
+    assert len(paths) == 3 and all(f'backups: "{path}"' in tabs for path in paths)

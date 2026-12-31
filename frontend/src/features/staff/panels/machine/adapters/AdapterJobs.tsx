@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, StatusPill } from "../../../../../components/ui";
@@ -10,7 +10,7 @@ import { useJobMutation } from "../integrations/printerApi";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
 import { JobCancel } from "./JobCancel";
-import { LastStopNote } from "./LastStopNote";
+import { LastStopNote, TaggedOutNote } from "./LastStopNote";
 import { machineKey, noteStop, sendStart } from "./machineStarts";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
@@ -40,6 +40,8 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
   // "always": offline, a job must fail now, not start the machine by itself when the connection returns (screens-02b-r6 F1).
   const send = useMutation({ networkMode: "always", mutationFn: (afterStop: string | null | undefined) => sendStart(client, machineKey(binding), () => adaptersApi.dispatchJob(binding.id, Number(requestId), afterStop)), onSuccess: () => { setRequestId(""); refresh(); } });
   const rows = jobs.data?.results ?? [];
+  const held = Boolean(binding.tagged_out_since);
+  const heldId = useId();
   return <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Jobs`}</summary>
     <div className="mt-3 grid gap-3">
       <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (requestId) send.mutate(binding.last_stop_id); }}>
@@ -47,8 +49,8 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
           <select className="desk-input min-h-11" value={requestId} disabled={disabled} onChange={event => setRequestId(event.target.value)}>
             <option value="">{running.length ? t`Choose a job…` : t`Nothing running on this machine`}</option>
             {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
-        <button type="submit" className="desk-button min-h-11" disabled={disabled || !requestId || send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to adapter`}</button>
-        <LastStopNote stop={binding} announce={requestId !== ""} />
+        <button type="submit" className="desk-button min-h-11" disabled={disabled || held || !requestId || send.isPending} aria-describedby={held ? heldId : undefined}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to adapter`}</button>
+        {held ? <TaggedOutNote id={heldId} /> : <LastStopNote stop={binding} announce={requestId !== ""} />}
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Show`}</span>
           <select className="desk-input min-h-11" value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
             <option value="">{t`All jobs`}</option>{(Object.keys(STATE) as State[]).map(key => <option key={key} value={key}>{STATE[key].label}</option>)}</select></label>
@@ -59,7 +61,7 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
       <ul className="grid gap-2" aria-label={t`Adapter jobs`}>{rows.map(job => <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3">
         <span className="min-w-0 flex-1"><strong className="block text-ink">{job.service_request_name}</strong>
           <span className="text-muted">{job.progress_percent !== null && job.state === "awaiting" ? `${job.progress_percent}%` : job.outcome === "completed" ? t`Completed` : job.outcome === "failed" ? t`Failed` : ""}
-            {job.command_error === "superseded" ? ` ${t`Called back before the adapter confirmed it.`}` : job.command_error ? ` ${t`Adapter error: ${ph({ commandError: job.command_error })}`}` : ""}{job.failure_reason ? ` ${job.failure_reason}` : ""}</span></span>
+            {job.command_error === "superseded" ? ` ${t`Called back before the adapter confirmed it.`}` : job.command_error === "machine_tagged_out" ? ` ${t`Cancelled because the machine was tagged out.`}` : job.command_error ? ` ${t`Adapter error: ${ph({ commandError: job.command_error })}`}` : ""}{job.failure_reason ? ` ${job.failure_reason}` : ""}</span></span>
         <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />
         {job.state === "reported" || job.state === "needs_review" ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}
           onClick={() => apply.mutate({ apply: job.id }, { onSuccess: refresh })}>{job.state === "needs_review" ? t`Review and apply` : t`Approve result`}</button> : null}

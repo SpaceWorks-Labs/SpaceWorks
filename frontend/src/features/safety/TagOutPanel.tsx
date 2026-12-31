@@ -1,7 +1,7 @@
 import { ph, t } from "@lingui/core/macro";
 import { useRef, useState } from "react";
 
-import { ErrorBlock, StatusPill } from "../../components/ui";
+import { Callout, ErrorBlock, StatusPill } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { formatDateTime } from "../../lib/format";
@@ -31,6 +31,9 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
     <LiveStatus className="text-sm font-semibold empty:sr-only">{done}</LiveStatus>
     {current ? <>
       <LockedOutBanner since={current.started_at} />
+      {start.data?.may_still_run ? <Callout size="inline" tone="danger" lead={t`This machine may still be running. Go to it and check.`}
+        body={start.data.stop_queued ? t`A stop was sent to its adapter, but it is not confirmed.` : t`No stop could be sent to it.`} />
+        : <p className="text-sm text-muted">{t`A tag-out stops new starts from here. It does not tell whether the machine is running: check it.`}</p>}
       <p className="text-sm">{current.reason}</p>
       <p className="text-sm text-muted">{t`Tagged out by ${ph({ startedByName: current.started_by_name ?? t`unknown` })}`}</p>
       {canRelease ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
@@ -41,7 +44,7 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
         {release.error ? <p role="alert" className="text-sm text-danger">{release.error.message}</p> : null}
       </form> : <p className="text-sm text-muted">{t`A machine manager must sign this off to release it.`}</p>}
     </> : canTagOut ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
-      setDone(""); start.mutate({ reason: reason.trim() }, { onSuccess: () => { setReason(""); finish(t`This machine is locked out.`); } }); }}>
+      setDone(""); start.mutate({ reason: reason.trim() }, { onSuccess: data => { setReason(""); finish(data.may_still_run ? t`This machine is locked out. It may still be running: check it.` : t`This machine is locked out.`); } }); }}>
       <label className="eyebrow grid gap-1">{t`Reason`}
         <input className="desk-input" maxLength={300} required value={reason} onChange={event => setReason(event.target.value)} /></label>
       <button className="desk-button-primary w-fit" disabled={start.isPending || !reason.trim()}>{t`Tag out machine`}</button>

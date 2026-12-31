@@ -9,6 +9,8 @@ export type TagOutRow = {
 };
 export type TagOutState = {
   tagged_out: boolean; current: TagOutRow | null; history: TagOutRow[]; can_tag_out: boolean; can_release: boolean;
+  /** Answered by tagging out only. `may_still_run` false never means the machine is off. */
+  stop_queued?: boolean; may_still_run?: boolean;
 };
 
 export const safetyKeys = {
@@ -36,7 +38,7 @@ function useTagOutMutation<Body>(msId: number, machineId: number, suffix: string
       { method: "POST", body: JSON.stringify(body) }),
     onSuccess: data => {
       client.setQueryData(safetyKeys.tagout(msId, machineId), data);
-      for (const queryKey of [["machine-downtime", machineId], ["schedule", msId], ["member-machines", msId], ["member", msId, "machine-access"]]) {
+      for (const queryKey of [["machine-downtime", machineId], ["schedule", msId], ["member-machines", msId], ["member", msId, "machine-access"], ["device-adapters"], ["printer-bindings"]]) {
         void client.invalidateQueries({ queryKey });
       }
     },

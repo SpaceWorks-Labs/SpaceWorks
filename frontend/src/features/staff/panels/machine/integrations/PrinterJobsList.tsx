@@ -3,7 +3,7 @@
 // job workflow (completion, usage and consumables are applied server-side).
 import { LogoLoader } from "../../../../../components/LogoLoader";
 import { ph, t } from "@lingui/core/macro";
-import { useState } from "react";
+import { useId, useState } from "react";
 
 import { ErrorBlock, StatusPill } from "../../../../../components/ui";
 import type { Machine } from "../../../machinesApi";
@@ -13,7 +13,7 @@ import { useJobMutation, usePrinterJob, usePrinterJobs, type PrinterBinding, typ
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable, StructuredApiError } from "../../../../../lib/api/errors";
 import { adapterError } from "../adapters/adapterCopy";
-import { LastStopNote } from "../adapters/LastStopNote";
+import { LastStopNote, TaggedOutNote } from "../adapters/LastStopNote";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const states = (): Record<PrinterJobState, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> => ({
@@ -74,8 +74,8 @@ function JobDetail({ id }: { id: string }) {
   </dl>;
 }
 
-/** The refusal after a stop is said in the screen's own words; everything else as the server answered it. */
-const startError = (error: Error) => error instanceof StructuredApiError && error.code === "machine_stopped" ? adapterError(error, t`Send to printer`) : error;
+/** The refusal after a stop or a tag-out is said in the screen's own words; everything else as the server answered it. */
+const startError = (error: Error) => error instanceof StructuredApiError && (error.code === "machine_stopped" || error.code === "machine_tagged_out") ? adapterError(error, t`Send to printer`) : error;
 
 function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   makerspaceId: number; machineTypeId: number; bindings: PrinterBinding[]; label: (row: PrinterBinding) => string;
@@ -86,8 +86,10 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   const [requestId, setRequestId] = useState("");
   const [externalId, setExternalId] = useState("");
   useUnsavedWork(externalId !== "");
+  const heldId = useId();
   const binding = bindings.find(row => row.id === bindingId);
   const running = board.data?.lanes.find(lane => lane.machine_id === binding?.machine)?.running ?? [];
+  const held = Boolean(binding?.tagged_out_since);
   if (!bindings.length) return null;
   return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
     event.preventDefault();
@@ -105,9 +107,9 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Printer job name`}</span>
       <input className="desk-input min-h-11" value={externalId} maxLength={120} placeholder={t`File or job name on the printer`}
         onChange={event => setExternalId(event.target.value)} /></label>
-    <button type="submit" className="desk-button min-h-11" disabled={!bindingId || !requestId || !externalId.trim() || send.isPending}>
+    <button type="submit" className="desk-button min-h-11" disabled={!bindingId || !requestId || !externalId.trim() || held || send.isPending} aria-describedby={held ? heldId : undefined}>
       {send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to printer`}</button>
-    <LastStopNote stop={binding} announce={requestId !== ""} />
+    {held ? <TaggedOutNote id={heldId} /> : <LastStopNote stop={binding} announce={requestId !== ""} />}
     {board.error ? <div className="basis-full"><ErrorBlock error={board.error} resource={t`running jobs`} onRetry={isRetryable(board.error) ? () => void board.refetch() : undefined} /></div> : null}
     {send.error ? <div className="basis-full"><ErrorBlock error={startError(send.error)} /></div> : null}
   </form>;

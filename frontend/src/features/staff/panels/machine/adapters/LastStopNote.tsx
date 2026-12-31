@@ -5,12 +5,22 @@ import { useStatusAnnouncement } from "../../../../../components/ui/EmptyState";
 import { formatRelativeTime } from "../../../../../components/ui/RelativeTime";
 import { formatTime } from "../../../../../lib/format";
 
-/** What the server says about the last stop of a target (decision 2411). `last_stop_at` is null after an hour. */
+/** What the server says about the last stop of a target (decision 2411). `last_stop_at` is null after a day, or once a start was carried out. */
 export type LastStop = {
   last_stop_id?: string | null; last_stop_at?: string | null; last_stop_age_seconds?: number | null;
   /** The reader's own stop came after the one pointed out. */
   last_stop_before_yours?: boolean;
+  /** Set while the machine is tagged out: the server refuses every start. */
+  tagged_out_since?: string | null;
 };
+
+/** Stands where a machine is started while it is tagged out; the disabled buttons point at it (`id`). */
+export function TaggedOutNote({ id }: { id?: string }) {
+  return <div id={id} className="mt-3 basis-full">
+    <Callout size="inline" tone="danger" lead={t`This machine is tagged out for safety and cannot be started.`}
+      body={t`Somebody who manages the machine can release it with a sign-off note, on the machine's page.`} />
+  </div>;
+}
 
 /** Any fixed moment: only the distance between the two dates is worded. */
 const NOON = Date.UTC(2000, 0, 1, 12);

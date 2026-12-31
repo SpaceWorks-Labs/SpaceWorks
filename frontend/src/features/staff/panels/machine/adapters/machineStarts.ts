@@ -28,8 +28,8 @@ export function sendStart<T>(client: QueryClient, machine: string, request: () =
   const job = request();
   starts.onTheirWay.add(job);
   return job.catch((error: unknown) => {
-    // Refused because of a stop this screen did not know: read the screens again, so that the next press knows it.
-    if (error instanceof StructuredApiError && error.code === "machine_stopped") {
+    // Refused because of a stop or a tag-out this screen did not know: read the screens again, so that the next press knows it.
+    if (error instanceof StructuredApiError && (error.code === "machine_stopped" || error.code === "machine_tagged_out")) {
       for (const queryKey of [["device-adapters"], ["printer-bindings"]]) void client.invalidateQueries({ queryKey });
     }
     throw error;

@@ -12,6 +12,7 @@ export function adapterErrorMessage(error: unknown, startButton?: string): strin
       : t`This space has reached the number of bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit.`;
     case "adapter_watch_streams_quota_reached": return t`Too many camera watches are open at once. End one, or wait for it to expire, then try again.`;
     case "adapter_snapshots_quota_reached": return t`This space has used all the camera snapshots its plan allows this month.`;
+    case "machine_tagged_out": return t`This machine is tagged out for safety. Nothing was started. Somebody who manages the machine can release it on the machine's page.`;
     case "machine_stopped": return startButton ? machineStopped(error, startButton) : error.message;
     case "binding_exists": return t`That target is already bound to this adapter.`;
     case "adapter_revoked": return t`This adapter has been revoked and can no longer be used.`;

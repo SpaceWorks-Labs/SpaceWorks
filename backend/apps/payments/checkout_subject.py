@@ -2,7 +2,7 @@
 
 from collections import defaultdict
 
-from django.db.models import Exists, OuterRef, Q
+from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import APIException
@@ -83,14 +83,6 @@ def unplaced_registrations(makerspace_id):
     return EventRegistration.objects.filter(
         event__makerspace_id=makerspace_id,
         status__in=(EventRegistration.Status.REJECTED, EventRegistration.Status.WAITLISTED))
-
-
-def without_unplaced(queryset):
-    """The same charges without those nobody may pay now: they do not count as owed."""
-    if app_is_tombstoned("events"):
-        return queryset
-    return queryset.exclude(Exists(unplaced_registrations(OuterRef("makerspace_id")).filter(pk=OuterRef("subject_id"))),
-                            subject_type=Payment.SubjectType.EVENT_REGISTRATION, status=Payment.Status.PENDING)
 
 
 def unplaced_reasons(payments):

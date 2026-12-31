@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 import pytest
 
 from apps.events.models import EventRegistration
-from apps.payments import checkout_coordination, checkout_subject, payment_rows_l5, reminders
+from apps.payments import checkout_coordination, checkout_subject, outstanding, payment_rows_l5, reminders
 from apps.payments.models import Payment
 from apps.payments.serializers import MemberPaymentSerializer
 
@@ -106,5 +106,6 @@ def test_paid_and_other_charges_are_never_looked_up(registration):
 
 
 def test_owed_totals_leave_out_what_must_not_be_paid():
-    sql = str(checkout_subject.without_unplaced(Payment.objects.filter(member_id=4)).query)
+    rows = Payment.objects.filter(member_id=4, status=Payment.Status.PENDING)
+    sql = str(rows.exclude(outstanding._closed()).query)
     assert "NOT (" in sql and "EXISTS" in sql and "rejected" in sql and "waitlisted" in sql and "pending" in sql

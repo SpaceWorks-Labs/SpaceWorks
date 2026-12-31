@@ -38,3 +38,16 @@ def test_the_members_row_says_why_so_the_page_does_not_add_it_up():
                                             "uncollectable_payment_ids": {5}}).get_not_payable_reason(charge)
     assert "cancelled" in said
     assert MemberPaymentSerializer(context={"payment_offline": {"unplaced": {}}}).get_not_payable_reason(charge) == ""
+
+
+def test_a_refused_charge_with_money_on_its_way_is_still_owed_on_the_member_page():
+    charge = Payment(pk=5, subject_type=Subject.EVENT_REGISTRATION, status=Payment.Status.PENDING)
+
+    def says(dead):
+        context = {"payment_offline": {"unplaced": {5: "waiting list"}}}
+        if dead is not None:
+            context["uncollectable_payment_ids"] = dead
+        return MemberPaymentSerializer(context=context).get_still_owed(charge)
+
+    assert says(set()) is True  # a capture flag or a waiting confirmation keeps it out of the dead set
+    assert says({5}) is False and says(None) is False

@@ -42,6 +42,8 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
     continue_in_app = serializers.SerializerMethodField()
     # Why nobody can pay this open charge now; blank when it can be paid.
     not_payable_reason = serializers.SerializerMethodField()
+    # Such a charge whose money is already on its way is still counted as owed, as every total does.
+    still_owed = serializers.SerializerMethodField()
     settlement = serializers.SerializerMethodField()
     # The receipt for money sent back. `Refund.reason` was always meant to be shown on
     # the receipt, yet the payer had no way to see that a refund existed at all.
@@ -63,7 +65,8 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         fields = (
             "id", "subject_type", "subject_label", "status", "amount", "currency",
             "due_at", "due_date", "due_state",
-            "checkout_url", "online_payment_available", "continue_in_app", "not_payable_reason", "settlement",
+            "checkout_url", "online_payment_available", "continue_in_app", "not_payable_reason", "still_owed",
+            "settlement",
             "refunded_amount", "refunds", "refund_case", "refund_requestable", "created_at",
             "method_label", "offline_collection",
         )
@@ -180,6 +183,11 @@ class MemberPaymentSerializer(serializers.ModelSerializer):
         from apps.payments.outstanding import closed_text
         return closed_text(payment)
 
+    def get_still_owed(self, payment) -> bool:
+        # Only meaningful where the view said which charges are dead.
+        dead = self.context.get("uncollectable_payment_ids")
+        return dead is not None and payment.pk not in dead and payment.pk in self._unplaced()
+
     @extend_schema_field(MemberSettlementSerializer(allow_null=True))
     def get_settlement(self, payment):
         if payment.status != Payment.Status.PAID_OFFLINE:
@@ -236,6 +244,7 @@ class StaffPaymentSerializer(MemberPaymentSerializer):
     offline_collection = None
     continue_in_app = None
     not_payable_reason = None
+    still_owed = None
     # Machine-queue summaries do not render aging. Keep local-day lookups on the
     # ledger/history surfaces whose queries fetch the owning makerspace in bulk.
     due_state = None
@@ -249,5 +258,5 @@ class StaffPaymentSerializer(MemberPaymentSerializer):
             name for name in MemberPaymentSerializer.Meta.fields
             if name not in {"refunded_amount", "refunds", "refund_case", "refund_requestable",
                             "due_at", "due_date", "due_state", "offline_collection", "method_label", "continue_in_app",
-                            "not_payable_reason"}
+                            "not_payable_reason", "still_owed"}
         )

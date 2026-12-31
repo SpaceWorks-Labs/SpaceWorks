@@ -23,7 +23,7 @@ export type MemberPayment = Omit<GeneratedMemberPayment, "refunded_amount" | "re
   // Lane L5: UPI QR and claim (with billing.offline_claims) and the provider's masked method label.
   offline_collection?: OfflineCollection; method_label?: string; continue_in_app?: boolean;
   // Why this open charge cannot be paid now (the registration was rejected); the server writes the text.
-  not_payable_reason?: string;
+  not_payable_reason?: string; still_owed?: boolean;
   refunds: Array<GeneratedMemberPayment["refunds"][number] & {
     method?: string; reference?: string; refunded_at?: string | null;
   }>;
@@ -59,9 +59,9 @@ const unpaidGift = (payment: MemberPayment) => payment.subject_type === "donatio
 
 // DEEP-UX-3: the member's own queue -- what is still to pay, what is settled, what was refunded.
 // A charge with a reason not to pay it now (no place at the event) is not owed either, unless the
-// space is still checking an "I paid" note for it: the finance totals count that one too.
+// server says its money is already on its way (an "I paid" note, a payment staff are checking).
 const owes = (payment: MemberPayment) => payment.status === "pending" && !unpaidGift(payment)
-  && (!payment.not_payable_reason || claimOpen(payment));
+  && (!payment.not_payable_reason || Boolean(payment.still_owed));
 const STATUS_VIEWS: Record<string, (payment: MemberPayment) => boolean> = {
   "": () => true,
   to_pay: owes,

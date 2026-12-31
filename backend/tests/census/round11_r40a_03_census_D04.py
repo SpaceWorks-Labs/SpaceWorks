@@ -6,6 +6,7 @@ import pytest
 from django.db.models import Q
 from django.http import Http404
 
+from tests.census.round11_r40a_01_census_D04 import guest_repair
 from tests.census.round11_r40a_00_census_D04 import (
     EDGE, STEPS, ZERO, Rows, case_of, freeze, no_db, nothing, row, table,
 )
@@ -195,6 +196,14 @@ def pass_instants(invoke, case, patch):
         assert invoke("own") == 0 and seen.pop() == {"now": case.now, "since": since, "limit": 200}, (case.name, here)
 
 
+def pass_window_and_repair(invoke, case, patch):
+    from apps.events import guest_pass_reconcile as module
+    with patch.context() as inner:
+        pass_instants(invoke, case, inner)
+    # The repair left the source inventory when the window became its argument: the rule is proven with its caller.
+    guest_repair(module._issue_missing, case, patch)
+
+
 def renewed_already(invoke, case, patch):
     from apps.events.hackathons import admission_maintenance as module
     offered = case.now
@@ -282,7 +291,7 @@ CASES = dict((
     case_of("events.contributions.projections", "admin_shift", no_show),
     case_of("events.contributions.views_crew", "PublicCrewView.get", public_crew),
     case_of("events.guest_pass_reconcile", "_correct", moved_pass),
-    case_of("events.guest_pass_reconcile", "reconcile_space", pass_instants),
+    case_of("events.guest_pass_reconcile", "reconcile_space", pass_window_and_repair),
     case_of("events.hackathons.admission_maintenance", "_renewed_before", renewed_already),
     case_of("events.hackathons.admission_maintenance", "_return_frozen_time", frozen_time),
     case_of("events.hackathons.admission_maintenance", "renew_missed_offers", missed_offers),

@@ -1,7 +1,7 @@
 """Lot A of the D04 missing register (27 Dec), shard 01: comparisons and calculations proven without a database.
 
 Every case calls the real function with the scenario's instant frozen; only its collaborators are stubbed. The one
-selection rule kept here, the guest pass repair, proves that held registrations do not use up its limit.
+selection rule kept here, the guest pass repair (run by shard 03 under ``reconcile_space``), proves that held registrations do not use up its limit.
 """
 from datetime import timedelta
 from types import SimpleNamespace as NS
@@ -126,6 +126,7 @@ def prize_due(invoke, case, patch):
 
 
 def guest_repair(invoke, case, patch):
+    """The selection ``reconcile_space`` hands its window to; shard 03 runs it under that operation's key."""
     from apps.events import guest_pass_reconcile as module
     from apps.makerspaces.models import GuestPass
     pairs = [(pk, 9) for pk in (5, 4, 3, 2, 1)]
@@ -155,5 +156,4 @@ CASES = dict((
     _case("storage_capabilities.verification", "_recent_lock_proof", lock_proof),
     _case("events.registration_quota", "count_against_quota", quota),
     _case("events.judging.prize_reclaim", "_due", prize_due),
-    _case("events.guest_pass_reconcile", "_issue_missing", guest_repair),
 ))

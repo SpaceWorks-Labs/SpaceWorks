@@ -4,7 +4,7 @@ import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOf
 import { expired as isExpired } from "../../lib/encryptedIndexedDb";
 import {
   allRecords, assemble, commit, hasLeftovers, onlyLostGuests, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames,
-  type OfflineCheckInState, type Records,
+  type OfflineCheckInState, type Records, type RefusedCheckIn,
 } from "./eventCheckInOfflineRecords";
 
 export { unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineRecords";
@@ -37,7 +37,7 @@ const split = (state: OfflineCheckInState | null) => ({
 });
 
 type NameRecord = "names" | "again";
-/** The attendee list, and the guests to check in again. */
+/** The attendee list, and the guests to check in again or refused. */
 const ALL_NAMES: NameRecord[] = ["names", "again"];
 
 /** Take the attendee list, or all names, off this device. Only a record from before the split needs a write for that. */
@@ -68,9 +68,9 @@ async function update(scope: string, change: (state: OfflineCheckInState) => voi
       const records = await readRecords(db, scope);
       const state = await assemble(db, records);
       if (!state || (!sendOnlyToo && isSendOnly(state))) return null;
-      const { lost } = state;
+      const { lost, conflicts } = state;
       change(state);
-      const again = state.lost === lost ? {} : { again: onlyLostGuests(state) };
+      const again = state.lost === lost && state.conflicts === conflicts ? {} : { again: onlyLostGuests(state) };
       const work = hasLeftovers(state) || !isSendOnly(state) ? withoutNames(state) : null;
       const next = records.names && !records.names.split ? { ...split(state), work }
         : state.namesRemoved && state.roster.registrations.length ? { names: onlyUnsentGuests(state), work } : { work };
@@ -95,7 +95,7 @@ export async function saveOfflineRoster(scope: string, roster: OfflineRoster, is
       // So do the guests to check in again: the new list leaves out whoever is checked in already (decision 2341).
       const again = stored && onlyLostGuests(stored, roster);
       const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [],
-        ...(stored?.lost ? { lost: stored.lost, lostGuests: again?.roster.registrations } : {}) };
+        ...(stored?.lost ? { lost: stored.lost } : {}), ...(again ? { lostGuests: again.roster.registrations } : {}) };
       if (await commit(db, scope, records, { names: onlyNames(roster), work: hasLeftovers(next) ? withoutNames(next) : null, again }, isCurrent)) return next;
     }
     return null;
@@ -236,10 +236,14 @@ export async function applySyncResults(scope: string, outcomes: SyncOutcome[], r
   const completed = new Set(outcomes.map((item) => item.operation_id));
   const sent = new Set(sentReceipts.map((item) => item.operation_id));
   return update(scope, state => {
+    // Results of an earlier batch come again with the next one, when their check-ins have left the queue already.
+    const recorded = new Map<string, Pick<RefusedCheckIn, "checkin_token" | "occurred_at">>([
+      ...state.operations.map(item => [item.operation_id, { checkin_token: item.checkin_token, occurred_at: item.reported_occurred_at }] as const),
+      ...state.conflicts.map(({ operation_id, checkin_token, occurred_at }) => [operation_id, { checkin_token, occurred_at }] as const)]);
     state.operations = state.operations.filter((item) => !completed.has(item.operation_id));
     state.badgeReceipts = (state.badgeReceipts ?? []).filter((item) => !sent.has(item.operation_id));
     state.conflicts = union(state.conflicts.filter((item) => !completed.has(item.operation_id)),
-      outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome)));
+      outcomes.filter((item) => !["applied", "duplicate_operation"].includes(item.outcome)).map((item) => ({ ...item, ...recorded.get(item.operation_id) })));
     state.lastSyncedAt = recordedAt;
     delete state.refusal;
   }, true);

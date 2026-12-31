@@ -5,7 +5,6 @@ import { useRef, type RefObject } from "react";
 import { formatLocale } from "../../lib/format";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { offlineSyncOutcomeLabel } from "./checkInLabels";
-import type { SyncOutcome } from "./eventCheckInOfflineApi";
 import { findGuest } from "./eventCheckInOfflineRecords";
 import { isSendOnly, unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineStore";
 
@@ -61,11 +60,15 @@ export function RosterStatus({ expiresAt, queued, lastSyncedAt }: { expiresAt: s
   return <p className="text-muted"><Trans>Expires {expires} · <strong className="text-ink">{queued}</strong> queued · Last sync {lastSync}</Trans></p>;
 }
 
-/** Check-ins the server refused: shown until the person says they have seen them (decision 2271). */
-export function RefusedCheckIns({ conflicts, onNoted }: { conflicts: SyncOutcome[]; onNoted: () => void }) {
+/** Check-ins the server refused: whose, when and why, until the person says they have seen them (decision 2271). */
+export function RefusedCheckIns({ state, onNoted }: { state: OfflineCheckInState; onNoted: () => void }) {
+  const { conflicts } = state;
+  const listed = [...state.roster.registrations, ...state.lostGuests ?? []];
   return <div className="grid gap-2 rounded-md border border-warn bg-warn-soft p-2 text-warn-ink">
     <div role="alert"><strong>{plural(ph({ conflictsCount: conflicts.length }), { one: "# synchronization conflict", other: "# synchronization conflicts" })}</strong>
-      <ul className="mt-1 list-disc pl-5">{conflicts.map(item => <li key={item.operation_id}>{offlineSyncOutcomeLabel(item.outcome)}</li>)}</ul></div>
+      <ul className="mt-1 list-disc pl-5">{conflicts.map(item => <li key={item.operation_id} className="break-words">
+        {item.occurred_at ? <><strong>{findGuest(listed, item)?.name || t`No name on this device`}</strong> · {new Date(item.occurred_at).toLocaleString(formatLocale())}<br /></> : null}
+        {offlineSyncOutcomeLabel(item.outcome)}</li>)}</ul></div>
     <div><button type="button" className="desk-button" onClick={onNoted}>{t`I have noted these`}</button></div>
   </div>;
 }

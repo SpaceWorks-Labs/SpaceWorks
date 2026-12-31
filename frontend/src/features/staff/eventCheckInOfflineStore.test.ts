@@ -37,7 +37,7 @@ describe("event encrypted storage compatibility", () => {
     const outcome = { operation_id: "op", outcome: "registration_changed" as const };
     const synced = await applySyncResults(scope, [outcome], "2026-10-10T02:00:00Z");
     expect(synced?.operations).toEqual([]);
-    expect(synced?.conflicts).toEqual([outcome]);
+    expect(synced?.conflicts).toEqual([{ ...outcome, checkin_token: "private-qr", occurred_at: "2026-10-10T01:00:00Z" }]);
     expect(synced?.lastSyncedAt).toBe("2026-10-10T02:00:00Z");
   });
 
@@ -258,6 +258,52 @@ describe("the guests to check in again keep their names (journeys-leads-2-r4 F1)
   });
 });
 
+describe("a refused check-in says whose it was and when (P1 F7)", () => {
+  const scope = "station:door";
+  const at = (time: string) => vi.setSystemTime(new Date(time));
+  const person = (registration_id: number, name: string) => ({ registration_id, name, checkin_token: `CODE-${registration_id}`, host_waiver_state: "on_file" as const });
+  const lease = { ...roster, expires_at: "2026-10-10T08:00:00Z", sync_deadline: "2026-10-11T00:00:00Z",
+    registrations: [person(1, "Asha Rao"), person(2, "Bo Lee"), person(3, "Cleo Unrelated")] };
+  const refused = [
+    { operation_id: "a", outcome: "lending_rules" as const, checkin_token: "CODE-1", occurred_at: "2026-10-10T01:01:00Z" },
+    { operation_id: "b", outcome: "registration_changed" as const, checkin_token: "CODE-2", occurred_at: "2026-10-10T01:02:00Z" }];
+  const answers = refused.map(({ operation_id, outcome }) => ({ operation_id, outcome }));
+  const text = async () => JSON.stringify(await loadOfflineState(scope));
+  beforeEach(async () => {
+    vi.useFakeTimers({ toFake: ["Date"] }); at("2026-10-10T01:00:00Z");
+    await saveOfflineRoster(scope, lease);
+    for (const { operation_id, checkin_token, occurred_at } of refused) await queueOfflineCheckIn(scope, { operation_id, checkin_token, reported_occurred_at: occurred_at });
+    // As the screen does it: the second batch brings the results of the first again.
+    await applySyncResults(scope, answers.slice(0, 1), "2026-10-10T02:00:00Z");
+    await applySyncResults(scope, answers, "2026-10-10T02:00:00Z");
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it("after a reload, beside a list without them, and after the list expired, until the server's deadline", async () => {
+    const named = { conflicts: refused, lostGuests: [{ name: "Asha Rao" }, { name: "Bo Lee" }] };
+    expect(await loadOfflineState(scope)).toMatchObject(named);
+    await saveOfflineRoster(scope, { ...lease, registrations: [person(3, "Cleo Unrelated")] });
+    expect(await loadOfflineState(scope)).toMatchObject(named);
+    at("2026-10-10T09:00:00Z");
+    await pruneExpiredOfflineStates();
+    expect(await loadOfflineState(scope)).toMatchObject({ ...named, namesRemoved: true });
+    expect(await text()).not.toContain("Cleo Unrelated");
+    at("2026-10-11T00:00:01Z");
+    await pruneExpiredOfflineStates();
+    expect((await loadOfflineState(scope))?.conflicts).toEqual(refused);
+    expect(await text()).not.toMatch(/Asha|Bo Lee/);
+  });
+  it.each([
+    ["noted", () => noteConflicts(scope, refused)],
+    ["signed out", () => wipeOfflineScopes("station:")],
+    ["switched off", () => removeOfflineNames(scope)],
+  ])("and the names go once it is %s", async (_how, leave) => {
+    await saveOfflineRoster(scope, { ...lease, registrations: [] });
+    await leave();
+    expect(await text()).not.toMatch(/Asha|Bo Lee/);
+  });
+});
+
 describe("names always leave, unsent work never does (screens-01b-r3)", () => {
   const session = (id: string, event = 7) => `session:person:5%3A${id}%3Aweb:staff:${event}`;
   const op = (id: string) => ({ operation_id: id, checkin_token: "private-qr", reported_occurred_at: "2026-10-10T01:00:00Z" });
@@ -409,8 +455,9 @@ describe("names always leave, unsent work never does (screens-01b-r3)", () => {
       await queueOfflineCheckIn(scope, op("a"));
       vi.setSystemTime(new Date("2026-10-10T09:00:00Z"));
       await applySyncResults(scope, [refused], "2026-10-10T09:00:00Z");
-      expect((await loadOfflineState(scope))?.conflicts).toEqual([refused]);
-      expect((await loadOfflineState(scope))?.conflicts).toEqual([refused]);
+      const kept = [{ ...refused, checkin_token: op("a").checkin_token, occurred_at: op("a").reported_occurred_at }];
+      expect((await loadOfflineState(scope))?.conflicts).toEqual(kept);
+      expect((await loadOfflineState(scope))?.conflicts).toEqual(kept);
       expect((await everything()).join()).not.toContain("Person");
       await noteConflicts(scope, [refused]);
       expect(await loadOfflineState(scope)).toBeNull();

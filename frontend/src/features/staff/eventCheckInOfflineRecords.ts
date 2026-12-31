@@ -4,8 +4,8 @@ import { openEncryptedDatabase, requestValue, transactionDone, keyFor, encryptBy
 
 /**
  * How an event's offline check-in lies on the device (screens-01b-r3 F2). One event has up to three records: the
- * attendee list under `scope` (after a refusal only the guests of unsent check-ins); the guests to check in again under
- * `again|scope`, who outlive that list until the server's deadline; and what was never sent under `unsent|scope`, which
+ * attendee list under `scope` (after a refusal only the guests of unsent check-ins); the guests staff still have to see
+ * to under `again|scope` (check in again, or refused), who outlive that list until the server's deadline; and what was never sent under `unsent|scope`, which
  * holds no name. So taking names away is always a delete and needs no storage. A record without `split` was written
  * before that and holds list and work.
  */
@@ -19,17 +19,20 @@ const AGAIN = "again|";
 /** A check-in or badge print that no sign-in can send any more: that guest has to be checked in again (decision 2341). */
 export type LostCheckIn = { operation_id: string; checkin_token?: string; registration_id?: number; occurred_at: string };
 
+/** A check-in the server refused, with the code and time this device recorded: only so can staff tell whose it was. */
+export type RefusedCheckIn = SyncOutcome & Partial<Pick<LostCheckIn, "checkin_token" | "occurred_at">>;
+
 export type OfflineCheckInState = {
   roster: OfflineRoster;
   operations: QueuedCheckIn[];
   /** Check-ins the server refused; kept until the person has noted them. */
-  conflicts: SyncOutcome[];
+  conflicts: RefusedCheckIn[];
   lastSyncedAt: string | null;
   /** Badge prints made offline, sent with the next sync (idempotent by operation_id). */
   badgeReceipts?: BadgeReceipt[];
   /** Left by an earlier PIN sign-in of this station; listed until staff tick each guest off. */
   lost?: LostCheckIn[];
-  /** The guests of `lost`, by name. Never part of the list, so nobody is scanned against them. */
+  /** The guests of `lost` and `conflicts`, by name. Never part of the list, so nobody is scanned against them. */
   lostGuests?: OfflineRosterRegistration[];
   /**
    * The attendee list is gone (roster expired, signed out, or refused); only unsent work is left (decision 2271).
@@ -76,9 +79,11 @@ function onlyGuests(rows: OfflineRosterRegistration[], items: GuestRef[], roster
 export const onlyUnsentGuests = (state: OfflineCheckInState) =>
   onlyGuests(state.roster.registrations, [...state.operations, ...state.badgeReceipts ?? []], state.roster);
 
-/** The guests to check in again, whatever becomes of the list; `roster` is a new list whose deadline counts from now on. */
+/** The guests to check in again and the refused ones, whatever becomes of the list; `roster` is a new list whose
+ * deadline counts from now on. Once the list is gone, a later refusal keeps no further name. */
 export const onlyLostGuests = (state: OfflineCheckInState, roster = state.roster) =>
-  onlyGuests([...state.lostGuests ?? [], ...state.roster.registrations], state.lost ?? [], roster);
+  onlyGuests([...state.lostGuests ?? [], ...state.roster.registrations], [...state.lost ?? [],
+    ...state.conflicts.filter(item => !state.namesRemoved || findGuest(state.lostGuests ?? [], item))], roster);
 
 export async function readRecords(db: IDBDatabase, scope: string): Promise<Records> {
   const store = db.transaction(BLOB_STORE).objectStore(BLOB_STORE);
@@ -110,10 +115,10 @@ async function decode(db: IDBDatabase, blob?: StoredBlob): Promise<OfflineCheckI
   } catch { return undefined; }
 }
 
-/** The records as one state, with the names of the guests to check in again until the server's deadline. */
+/** The records as one state, with the names of the guests staff still have to see to until the server's deadline. */
 export async function assemble(db: IDBDatabase, records: Records): Promise<OfflineCheckInState | null> {
   const state = await listAndWork(db, records);
-  const again = state?.lost?.length ? await decode(db, records.again) : undefined;
+  const again = state?.lost?.length || state?.conflicts.length ? await decode(db, records.again) : undefined;
   return state && again && !isExpired(again.roster.expires_at) ? { ...state, lostGuests: again.roster.registrations } : state;
 }
 

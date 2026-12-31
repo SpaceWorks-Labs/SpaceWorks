@@ -1,6 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
+import { formatLocale } from "../../lib/format";
 import { clearAccessToken, setAccessToken } from "../../lib/api/sessionTokens";
 import { OfflineCheckInOperator } from "./OfflineCheckInOperator";
 import type { OfflineRoster, QueuedCheckIn, SyncResponse } from "./eventCheckInOfflineApi";
@@ -514,6 +515,18 @@ describe("leftovers stay in sight (screens-01b-r3)", () => {
     const view = await mount({ switchedOff: true });
     await waitFor(() => expect(store.has(SCOPE)).toBe(false));
     expect(view.container).toBeEmptyDOMElement();
+  });
+  it("says whose check-in was refused and when, from the list or from what outlived it (P1 F7)", async () => {
+    const refused = (operation_id: string, checkin_token: string, occurred_at: string) => ({ operation_id, checkin_token, occurred_at, outcome: "lending_rules" as const });
+    seed({ conflicts: [refused("a", "TOKEN-ONE", "2026-11-01T09:00:00Z"), refused("b", "GONE", "2026-11-01T09:05:00Z"), refused("c", "OUTSIDE", "2026-11-01T09:10:00Z")],
+      lostGuests: [{ registration_id: 7, checkin_token: "GONE", name: "Cleo Diaz", host_waiver_state: "on_file" }] });
+    await mount();
+    const rows = within(screen.getByRole("alert")).getAllByRole("listitem");
+    expect(rows).toHaveLength(3);
+    [["Asha Rao", "2026-11-01T09:00:00Z"], ["Cleo Diaz", "2026-11-01T09:05:00Z"], ["No name on this device", "2026-11-01T09:10:00Z"]].forEach(([name, time], index) => {
+      expect(rows[index]).toHaveTextContent(`${name} · ${new Date(time).toLocaleString(formatLocale())}`);
+      expect(rows[index]).toHaveTextContent("Someone who manages members can check.");
+    });
   });
   it("shows a refused check-in until the person has noted it (F4)", async () => {
     seed({ namesRemoved: true, conflicts: [{ operation_id: "left", outcome: "registration_changed" }] }, { registrations: [] });

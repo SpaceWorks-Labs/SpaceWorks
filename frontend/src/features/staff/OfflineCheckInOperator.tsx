@@ -280,7 +280,7 @@ export function OfflineCheckInOperator({
         {tooLate || (sendOnly && !unsent) ? null : <button type="button" className={`desk-button ${FOCUS}`} disabled={!online || busy || !(state.operations.length || state.badgeReceipts?.length)} onClick={syncNow}>{t`Synchronize`}</button>}
       </div>
       <p aria-live="polite" className="sr-only">{plural(ph({ queuedCount: state.operations.length }), { one: "# queued check-in.", other: "# queued check-ins." })} {plural(ph({ conflictCount: state.conflicts.length }), { one: "# conflict.", other: "# conflicts." })}</p>
-      {state.conflicts.length ? <RefusedCheckIns conflicts={state.conflicts} onNoted={() => { void noted(); }} /> : null}
+      {state.conflicts.length ? <RefusedCheckIns state={state} onNoted={() => { void noted(); }} /> : null}
     </div> : storageProblem || others !== 0 ? null : <p className="mt-3 text-sm text-muted">{t`No attendee list for this event is stored on this device.`}</p>}
     {storageProblem ? <p className="mt-3 text-sm text-danger" role="alert">{storageProblem}</p> : null}
     {others ? <p className="mt-3 rounded-md border border-warn bg-warn-soft p-2 text-sm text-warn-ink">{plural(ph({ othersCount: others }), {

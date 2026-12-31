@@ -54,6 +54,24 @@ def hourly(found, limit):
     return found[start:] + found[:start]
 
 
+def untried_first(found, label, *, key):
+    """Each row of a list, in the list's order: first those no run took yet, then those tried longest ago. So a new row
+    never waits for the ones that keep failing. A row counts as tried when the caller comes back for the next one."""
+    if not found:
+        return
+    tried = cache.get(_key(label)) or {}
+    present = {key(row) for row in found}
+    tried = {name: run for name, run in tried.items() if name in present}
+    this_run = max(tried.values(), default=0) + 1
+    before = dict(tried)
+    try:
+        for row in sorted(found, key=lambda row: before.get(key(row), 0)):
+            yield row
+            tried[key(row)] = this_run
+    finally:
+        cache.set(_key(label), tried, timeout=POSITION_SECONDS)
+
+
 def shift(label, size):
     """0, 1, 2 ... `size` - 1 on successive runs: which of a few groups goes first."""
     if size < 2:

@@ -73,10 +73,10 @@ def missed_registration_cases(space, *, since):
             *((row, RefundCase.ReasonCode.REGISTRATION_CANCELLED) for row in (*member_cancelled, *rejected))]
 
 
-def _in_turn(space, limit, counts, find):
-    """What `find()` lists, in this run's order. A search that fails is counted and leaves the rest its turn."""
+def _in_turn(space, counts, kind, find, *, key):
+    """What `find()` lists, new work first. A search that fails is counted and leaves the rest its turn."""
     try:
-        return rotation.hourly(list(find()), limit)
+        return rotation.untried_first(list(find()), f"refund-{kind}:{space.pk}", key=key)
     except Exception as exc:
         counts["failed"] += 1
         logger.error("refund_sweep_search_failed", extra={
@@ -90,7 +90,8 @@ def _rebuild_registration_cases(space, *, since, limit, counts):
 
     attempted = 0
     for registration, reason in _in_turn(
-            space, limit, counts, lambda: missed_registration_cases(space, since=since)):
+            space, counts, "registrations", lambda: missed_registration_cases(space, since=since),
+            key=lambda row: row[0].pk):
         if attempted >= limit:
             break
         try:
@@ -112,8 +113,12 @@ def _rebuild_registration_cases(space, *, since, limit, counts):
 def _repeat_steps(space, searches, *, since, limit, counts):
     """Refund steps that failed or never ran; each search yields `(charge, work)` for one kind of them."""
     for steps in searches:
+        attempted = 0
         for (subject_type, subject_id), work in _in_turn(
-                space, limit, counts, lambda steps=steps: steps(space, since=since))[:limit]:
+                space, counts, steps.__name__, lambda steps=steps: steps(space, since=since), key=lambda row: row[0]):
+            if attempted >= limit:
+                break
+            attempted += 1
             try:
                 counts["opened" if work() else "skipped"] += 1
             except Exception as exc:
@@ -154,7 +159,7 @@ def missed_membership_cases(space, *, since):
             for payment in payments if not cancellation_assessed(payment)]
 
 
-def missed_admission_cases(space, *, since, limit):
+def missed_admission_cases(space, *, since, limit=None):
     from apps.makerspaces.membership_admission_payments import CLOSED_UNFULFILLED
     from apps.makerspaces.models import MembershipRequest
 
@@ -172,7 +177,7 @@ def missed_admission_cases(space, *, since, limit):
     # run and must not use up the run's limit.
     found = []
     for payment in rows.iterator():
-        if len(found) >= limit:
+        if limit is not None and len(found) >= limit:
             break
         if round_down(refundable_balance(payment), payment.currency) > 0:
             found.append(payment)
@@ -232,7 +237,12 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                     continue
                 from apps.makerspaces.membership_admission_payments import open_admission_refund
 
-                for payment in missed_admission_cases(space, since=since, limit=limit):
+                attempted = 0
+                for payment in _in_turn(space, counts, "admissions", lambda: missed_admission_cases(space, since=since),
+                                        key=lambda payment: payment.pk):
+                    if attempted >= limit:
+                        break
+                    attempted += 1
                     try:
                         case = open_admission_refund(payment)
                         counts["opened" if case else "skipped"] += 1
@@ -251,7 +261,8 @@ def rebuild_missed_refund_cases(*, makerspace_id=None, limit=200, now=None):
                     _repeat_steps(space, (job_steps,), since=since, limit=limit, counts=counts)
                 attempted = 0
                 for payment, reason, at in _in_turn(
-                        space, limit, counts, lambda: missed_membership_cases(space, since=since)):
+                        space, counts, "memberships", lambda: missed_membership_cases(space, since=since),
+                        key=lambda row: row[0].pk):
                     if attempted >= limit:
                         break
                     try:

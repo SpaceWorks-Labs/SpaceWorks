@@ -63,15 +63,26 @@ def test_the_sweep_repeats_every_step_and_counts_a_failure(monkeypatch):
 
 
 def test_steps_that_always_fail_do_not_hide_the_later_ones(monkeypatch):
-    """T2: every run takes the next batch, and comes round again."""
+    """T2: every run takes the next batch, and comes round again, however far apart the runs are."""
     tried = []
     steps = [(("event_order", pk), lambda pk=pk: tried.append(pk)) for pk in range(5)]
     monkeypatch.setattr(refund_sweep, "order_steps", lambda *_a, **_k: iter(steps))
     monkeypatch.setattr(refund_sweep, "programme_steps", lambda *_a, **_k: iter([]))
-    for run in range(3):
-        monkeypatch.setattr(refund_case_sweeper.rotation, "hour", lambda run=run: run)
+    for _run in range(3):
         _repeat(since=None, limit=2, counts={"opened": 0, "skipped": 0, "failed": 0})
     assert tried == [0, 1, 2, 3, 4, 0]
+
+
+def test_a_new_step_goes_before_those_that_keep_failing(monkeypatch):
+    """R31 L8: turn-taking must not make a fresh refund wait for a whole round of old ones."""
+    tried, waiting = [], [5, 6, 7]
+    monkeypatch.setattr(refund_sweep, "order_steps", lambda *_a, **_k: iter(
+        [(("event_order", pk), lambda pk=pk: tried.append(pk)) for pk in waiting]))
+    monkeypatch.setattr(refund_sweep, "programme_steps", lambda *_a, **_k: iter([]))
+    for new in ([], [9], []):
+        waiting.extend(new)
+        _repeat(since=None, limit=2, counts={"opened": 0, "skipped": 0, "failed": 0})
+    assert tried == [5, 6, 7, 9, 5, 6]
 
 
 def test_a_search_that_fails_leaves_the_others_their_turn(monkeypatch, caplog):

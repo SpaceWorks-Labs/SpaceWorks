@@ -243,8 +243,7 @@ def test_places_that_are_owed_nothing_do_not_use_up_the_sweeps_limit(monkeypatch
         (NS(pk=pk), "registration_cancelled") for pk in (1, 2, 3, 4)])
     monkeypatch.setattr(orders_give_back, "still_owed", lambda row, **_: (["charge"] if row.pk > 2 else [], {}))
     monkeypatch.setattr(orders_give_back, "cancelled_place", lambda row, **_: opened.append(row.pk) or [row])
-    monkeypatch.setattr(refund_case_sweeper.rotation, "hour", lambda: 0)
-    refund_case_sweeper._rebuild_registration_cases(None, since=None, limit=1, counts=counts)
+    refund_case_sweeper._rebuild_registration_cases(NS(pk=7707), since=None, limit=1, counts=counts)
     assert (opened, counts) == ([3], {"opened": 1, "skipped": 2, "failed": 0})
 
 

@@ -6,21 +6,23 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
+import pytest
+
 from apps.payments import refund_case_sweeper as sweeper
 
 
-def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
+@pytest.fixture
+def one_space(monkeypatch):
+    """The sweep over one space with nothing to do in any part."""
     from apps.hardware_requests import tasks_loans
     from apps.makerspaces import membership_admission_payments
-    from apps.payments import refund_membership_term, services_refund_cases
+    from apps.payments import refund_membership_term
     from apps.payments.donations import tasks as donation_tasks
     from apps.separability import tombstones
 
     space = SimpleNamespace(pk=1)
     spaces = MagicMock()
     spaces.order_by.return_value.iterator.return_value = [space]
-    zero_one, zero_two, owed = (SimpleNamespace(pk=pk) for pk in (1, 2, 3))
-    opened = []
     at = datetime(2026, 12, 1, tzinfo=timezone.utc)
     monkeypatch.setattr(sweeper.rbac, "scope_for_scheduled_work", lambda *a, **k: spaces)
     monkeypatch.setattr(sweeper, "sweep_since", lambda _now: at)
@@ -31,15 +33,40 @@ def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch):
     monkeypatch.setattr(sweeper, "_open_late_membership_cases", lambda *a, **k: None)
     monkeypatch.setattr(sweeper, "missed_registration_cases", lambda *a, **k: [])  # its own limit: test_b14_r7_*
     monkeypatch.setattr(sweeper, "_repeat_steps", lambda *a, **k: None)  # test_refund_sweep_units.py
-    monkeypatch.setattr(sweeper, "missed_membership_cases",
-                        lambda *a, **k: [(row, "membership_cancelled", at) for row in (zero_one, zero_two, owed)])
-    monkeypatch.setattr(sweeper.rotation, "hour", lambda: 0)
-    monkeypatch.setattr(sweeper, "assess", lambda payment, **k: (500 if payment is owed else 0, {}))
+    monkeypatch.setattr(sweeper, "missed_membership_cases", lambda *a, **k: [])
     monkeypatch.setattr(tasks_loans, "sweep_missing_loan_charges", lambda **k: None)
     monkeypatch.setattr(refund_membership_term, "retry_term_ends", lambda *a, **k: None)
     monkeypatch.setattr(donation_tasks, "sweep_paid_donations", lambda *a, **k: None)
     monkeypatch.setattr(tombstones, "app_is_tombstoned", lambda label: label in ("procurement", "machines"))
     monkeypatch.setattr(membership_admission_payments, "open_admission_refund", lambda payment: None)
+    return at
+
+
+def test_admissions_that_keep_failing_do_not_hold_back_the_later_ones(monkeypatch, one_space):
+    """R31 L8: the limit used to cut the list to the same oldest charges on every run."""
+    from apps.makerspaces import membership_admission_payments
+
+    waiting, tried = [SimpleNamespace(pk=pk) for pk in (1, 2, 3)], []
+
+    def refuse(payment):
+        tried.append(payment.pk)
+        raise RuntimeError("fixture failure")
+
+    monkeypatch.setattr(sweeper, "missed_admission_cases", lambda space, *, since, limit=None: waiting[:limit])
+    monkeypatch.setattr(membership_admission_payments, "open_admission_refund", refuse)
+    monkeypatch.setattr(sweeper, "step_failed", lambda *a, **k: None)
+    assert [sweeper.rebuild_missed_refund_cases(limit=1)["failed"] for _run in range(4)] == [1] * 4
+    assert tried == [1, 2, 3, 1]
+
+
+def test_zero_owed_charges_do_not_starve_an_owed_one(monkeypatch, one_space):
+    from apps.payments import services_refund_cases
+
+    zero_one, zero_two, owed = (SimpleNamespace(pk=pk) for pk in (1, 2, 3))
+    opened = []
+    monkeypatch.setattr(sweeper, "missed_membership_cases", lambda *a, **k: [
+        (row, "membership_cancelled", one_space) for row in (zero_one, zero_two, owed)])
+    monkeypatch.setattr(sweeper, "assess", lambda payment, **k: (500 if payment is owed else 0, {}))
     monkeypatch.setattr(services_refund_cases, "open_due_case",
                         lambda payment, **k: opened.append(payment.pk) or payment)
 

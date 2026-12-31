@@ -11,6 +11,12 @@ class HostingExtraPaymentSerializer(serializers.Serializer):
     pending = serializers.BooleanField(read_only=True, help_text="Sent, the provider has not finished it.")
     unconfirmed = serializers.BooleanField(
         read_only=True, help_text="Sent over an hour ago and the provider shows no refund so far; it may still arrive.")
+    unreadable = serializers.BooleanField(
+        read_only=True, help_text="Also unconfirmed: the provider could not be asked for a day.")
+    partial = serializers.BooleanField(
+        read_only=True, help_text="Part was refunded at the provider by hand; the rest is refunded there.")
+    returned_minor = serializers.IntegerField(
+        read_only=True, allow_null=True, help_text="With partial: the amount already sent back.")
 
 
 class HostingExtraRefundSerializer(serializers.Serializer):

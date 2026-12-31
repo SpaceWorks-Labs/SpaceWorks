@@ -30,7 +30,7 @@ class Provider:
             error = requests.HTTPError(response=NS(status_code=400, json=lambda: {"error": {"description": said}}))
             error.code = "charge_already_refunded" if already else "balance_insufficient"
             raise error
-        self.refunds.append({"status": "processed", "amount": 100})
+        self.refunds.append({"status": "processed", "amount": 100, "metadata": {"hosting_attempt": key}})
         return self.refunds[-1]
 
 
@@ -129,12 +129,14 @@ def test_only_a_real_refusal_starts_a_new_key(world, method):
 
 
 @pytest.mark.parametrize("method", PROVIDERS)
-def test_already_refunded_counts_as_made(world, method):
+def test_already_refunded_is_not_taken_as_made_without_the_list(world, method):
     world.press(method)
     world.hour_later()
-    world.provider.mode = "already"  # the first one landed, and the list does not show it yet
-    world.press(method)
-    assert world.state()["refunded"] and not world.state()["failures"]
+    world.provider.mode = "already"  # the provider says so, and its list shows nothing
+    with pytest.raises(extra_payments.SpaceControlConflict):
+        world.press(method)
+    assert not world.state()["refunded"] and not world.state()["failures"]
+    assert extra_payments.pending_refunds() == [(world.invoice, "p_1")]
 
 
 @pytest.mark.parametrize("variant", ["failed", "unconfirmed"])

@@ -1151,7 +1151,10 @@ wrapper actions that show a label built from the key. 749 of them show their met
 | `managed_hosting.invoice_created` | Hosting invoice recorded | Withheld |
 | `managed_hosting.invoice_extra_payment_refunded` | Hosting payment refunded | None declared |
 | `managed_hosting.invoice_extra_refund_failed` | Hosting payment refund refused | None declared |
+| `managed_hosting.invoice_extra_refund_partial` | Hosting payment refunded in part by hand | None declared |
 | `managed_hosting.invoice_extra_refund_requested` | Hosting payment refund sent | None declared |
+| `managed_hosting.invoice_extra_refund_reversed` | Hosting payment refund failed after it was made | None declared |
+| `managed_hosting.invoice_extra_refund_seen` | Hosting payment refund found at the provider | None declared |
 | `managed_hosting.invoice_extra_refund_unconfirmed` | Hosting payment refund not shown by the provider yet | None declared |
 | `managed_hosting.invoice_paid` | Hosting invoice paid | Reviewed fields only |
 | `managed_hosting.invoice_payment_mismatch` | Hosting payment differs from invoice; needs reconciliation | Reviewed fields only |

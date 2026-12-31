@@ -21,7 +21,7 @@ def test_the_providers_answer_decides(monkeypatch, status, outcome):
     post = Mock(return_value=Mock(json=lambda: {"status": status}))
     monkeypatch.setattr(requests, "post", post)
     assert extra_payments._send(SETTINGS, SimpleNamespace(pk=5), ITEM) == outcome
-    assert post.call_args.kwargs["json"] == {"amount": 100}
+    assert post.call_args.kwargs["json"] == {"amount": 100, "notes": {"hosting_attempt": "hosting-extra-5-pay_1-0"}}
     assert post.call_args.kwargs["headers"] == {"X-Refund-Idempotency": "hosting-extra-5-pay_1-0"}
 
 
@@ -102,7 +102,9 @@ def test_an_overdue_space_with_a_running_old_debit_is_left_alone(world):
 @pytest.mark.parametrize(("failures", "outcome"), [(1, "unknown"), (0, "failed")])
 def test_an_earlier_failed_attempt_does_not_answer_for_this_one(monkeypatch, failures, outcome):
     monkeypatch.setattr(requests, "post", Mock(side_effect=requests.Timeout()))
-    listed = Mock(json=lambda: {"items": [{"status": "failed", "amount": 100}]})
+    # The listed failure carries this attempt's mark when no earlier attempt failed, else the earlier one's.
+    mark = {"hosting_attempt": "hosting-extra-5-pay_1-0"}
+    listed = Mock(json=lambda: {"items": [{"status": "failed", "amount": 100, "notes": mark}]})
     monkeypatch.setattr(requests, "get", Mock(return_value=listed))
     assert extra_payments._send(SETTINGS, SimpleNamespace(pk=5), {**ITEM, "failures": failures}) == outcome
 
@@ -137,3 +139,43 @@ def test_a_refund_that_fails_later_is_told_once_to_the_operator_and_the_payer(wo
     told = list(EmailLog.objects.filter(event="hosting_invoice_refund_failed").values_list("recipient_id", flat=True))
     managers, operators = recipients(invoice)
     assert actor.pk in operators and sorted(told) == sorted(managers | operators)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_refund_that_arrives_after_all_is_closed_and_a_late_failure_reopens_it(world, monkeypatch):
+    from datetime import timedelta
+
+    from django.core.cache import cache
+    from django.utils import timezone
+
+    from apps.integrations.models import EmailLog
+    from apps.managed_hosting.billing_notices import recipients
+
+    _, invoice, _, _ = world
+    actor = get_user_model().objects.create_superuser("b25-h4", "b25-h4@example.invalid", "x")
+    billing.record_payment(actor, invoice.pk, method="cash", reference="R1", received_on=invoice.due_on)
+    online.settle({"invoice_id": str(invoice.pk), "amount_minor": invoice.amount_minor,
+                   "currency": invoice.currency, "reference": "pi_h4", "method": "online_stripe"})
+    monkeypatch.setattr(extra_payments, "_send", Mock(return_value="unknown"))
+    extra_payments.refund_extra_payment(actor, invoice.pk, "pi_h4")
+    later = timezone.now() + timedelta(hours=2)
+    monkeypatch.setattr(extra_payments, "timezone", SimpleNamespace(now=lambda: later))
+    monkeypatch.setattr(extra_payments, "_read", lambda *_: "none")
+    online_lookup.unpaid_pages()
+    monkeypatch.setattr(extra_payments, "_read", lambda *_: "done")
+    online_lookup.unpaid_pages()
+    invoice.refresh_from_db()
+    managers, _ = recipients(invoice)
+    closing = EmailLog.objects.filter(event="hosting_invoice_refund_made")
+    assert sorted(closing.values_list("recipient_id", flat=True)) == sorted(managers)
+
+    def failed(_settings, item):
+        item["any_failed"] = True
+        return "none"
+
+    cache.delete(f"hosting-extra-made:{invoice.pk}:pi_h4")
+    monkeypatch.setattr(extra_payments, "_read", failed)
+    online_lookup.unpaid_pages()
+    item = extra_payments.extra_payments_for([invoice])[invoice.pk][0]
+    assert not item["refunded"] and item["failures"] == 1
+    assert AuditLog.objects.filter(action=extra_payments.REVERSED).count() == 1

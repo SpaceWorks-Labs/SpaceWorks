@@ -209,7 +209,7 @@ PLATFORM_EVENTS.update({key: {"channels": ("email", "sms", "whatsapp", "native_p
     for key in ("accounts.staff_role_changed", "accounts.staff_role_revoked", "organization.authority_changed")})
 PLATFORM_EVENTS["account.security_account_locked"]["channels"] = ("email",)
 PLATFORM_EVENTS.update({"platform.hosting_invoice_" + key: {"channels": ("email", "in_app"), "mandatory": False}
-    for key in ("issued", "paid", "voided", "due_soon", "overdue", "refund_failed", "payment_failed")})
+    for key in ("issued", "paid", "voided", "due_soon", "overdue", "refund_failed", "payment_failed", "refund_made")})
 from .notification_catalog_governance import DESCRIPTORS as GOVERNANCE_DESCRIPTORS
 PLATFORM_EVENTS.update({item["key"]: {"channels": item["media"], "mandatory": False,
     "default_on": True, "audience": item["audience"]} for item in GOVERNANCE_DESCRIPTORS

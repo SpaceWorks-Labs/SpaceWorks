@@ -29,7 +29,15 @@ def install_eligibility(*, roles, awards):
     _role_eligibility, _award_eligibility = roles, awards
 
 
-def require_subject(event, *, subject_kind, subject_id, kind, award_id=None, result_revision_id=None, prepared=None):
+def recipient_refusals(actor, event, member_id):
+    """What `actor` may read about the recipient's account (decision 2408): the recipient and member managers the
+    exact reason, everybody else and every worker a neutral one."""
+    from apps.hardware_requests.lending_privacy import neutral_person_sentence, private_refusals
+    return private_refusals(actor, event.makerspace_id, member_id, sentence=neutral_person_sentence())
+
+
+def require_subject(event, *, subject_kind, subject_id, kind, award_id=None, result_revision_id=None, prepared=None,
+                    actor=None):
     if prepared is None or (prepared.kind, prepared.subject_id) != (subject_kind, subject_id):
         raise ProgrammeConflict(gettext("Prepare the exact recipient before the event lock."), code="subject_changed")
     assert_account_fence_held(prepared.member_id)
@@ -52,7 +60,8 @@ def require_subject(event, *, subject_kind, subject_id, kind, award_id=None, res
     elif subject_kind == "role_assignment":
         if _role_eligibility is None:
             raise ProgrammeConflict(gettext("Verified contribution provider is unavailable."), code="certificate_ineligible")
-        result = _role_eligibility(event_id=event.pk, assignment_id=subject_id, kind=kind)
+        with recipient_refusals(actor, event, prepared.member_id):
+            result = _role_eligibility(event_id=event.pk, assignment_id=subject_id, kind=kind)
         if not isinstance(result, EligibleSubject):
             raise ProgrammeConflict(gettext("Verified contribution is required."), code="certificate_ineligible")
     else:
@@ -63,7 +72,10 @@ def require_subject(event, *, subject_kind, subject_id, kind, award_id=None, res
     from apps.accounts.models import User
     if not User.objects.filter(person_q(), pk=result.member_id, is_active=True,
             access_status="active", is_tenant_dump_stub=False, retired_at__isnull=True).exists():
-        raise ProgrammeConflict(gettext("Recipient account is unavailable."), code="certificate_ineligible")
+        from apps.hardware_requests.lending_privacy import about_person
+        with recipient_refusals(actor, event, result.member_id):
+            raise about_person(ProgrammeConflict(gettext("Recipient account is unavailable."),
+                                                 code="certificate_ineligible"), "account_inactive")
     if (prepared.member_id, prepared.name) != (result.member_id, result.recipient_name):
         raise ProgrammeConflict(gettext("Recipient changed. Retry preparation."), code="subject_changed")
     if kind in ("finalist", "winner", "participant"):
@@ -89,7 +101,7 @@ def require_read(certificate, actor):
         from .lifecycle import _eligible
         from .locked import certificate_command
         with certificate_command(certificate.pk) as (_, _, checked, prepared):
-            _eligible(checked, prepared)
+            _eligible(checked, prepared, actor=actor)
 
 
 def recipient(certificate):

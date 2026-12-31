@@ -34,7 +34,8 @@ def preview(event, *, actor, subjects):
                        revalidate=prepared.revalidate, command="certificates.batches.preview") as (event, _actor):
         _require_unit(actor, event, prepared, subjects)
         for item in subjects:
-            require_subject(event, **item, prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
+            require_subject(event, **item, actor=actor,
+                            prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
             eligible.append(item)
     return {"eligible_count": len(eligible), "event_version": event.version,
             "public_verification_disclosure": "Verification publishes the event title, date and valid or revoked status only."}
@@ -72,7 +73,8 @@ def enqueue(event_id, *, actor, operation_id, expected_version, subjects, publis
                 raise ProgrammeConflict(gettext("Attendance count changed. Preview again."), code="eligibility_changed")
         _require_unit(actor, event, prepared, subjects)
         for item in subjects:
-            require_subject(event, **item, prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
+            require_subject(event, **item, actor=actor,
+                            prepared=prepared.recipient(item["subject_kind"], item["subject_id"]))
         publish = _publication(actor, event, publish_event_details)
         if publish:
             policy, _ = EventCertificatePublicationPolicy.objects.get_or_create(event=event)

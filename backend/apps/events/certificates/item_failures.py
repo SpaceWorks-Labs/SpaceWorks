@@ -7,11 +7,12 @@ from rest_framework.exceptions import NotFound, PermissionDenied, ValidationErro
 
 from apps.events.credentials.errors import ProgrammeConflict
 from apps.events.exceptions import EventInvalidTransition
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 
 # Refusals that answer the same way on every retry. Anything else (a database or key outage) is left
 # to abort the chunk so it is tried again. A cancelled event fails the item, not the worker.
 PERMANENT = (ProgrammeConflict, NotFound, EventInvalidTransition, PermissionDenied, ValidationError,
-             ModelValidationError, DjangoPermissionDenied, Http404)
+             ModelValidationError, DjangoPermissionDenied, Http404, LendingRulesNotMet)
 
 
 def code_for(error):

@@ -12,26 +12,29 @@ from apps.events.certificate_storage import CertificateStorageUnavailable, presi
 from apps.events.exceptions import EventInvalidTransition
 from apps.events.models_certificates import EventAttendanceCertificate as Certificate
 from apps.makerspaces import limits
-from .subjects import require_subject, require_read
+from .subjects import recipient_refusals, require_subject, require_read
 from .locked import certificate_command, save_operational
 
 logger = logging.getLogger(__name__)
 _OPERATIONAL = ("status", "object_key", "size_bytes", "sha256", "rendered_at", "revoked_at", "revocation_reason")
 
 
-def _eligible(row, prepared):
+def _eligible(row, prepared, *, actor=None):
     if row.event.status not in ("published", "completed"):
         raise EventInvalidTransition("The event no longer permits certificate rendering.")
     from .contribution_proof import require_current
-    require_current(row)
+    with recipient_refusals(actor, row.event, row.recipient_member_id):
+        require_current(row)
     return require_subject(row.event, subject_kind="registration" if row.registration_id else "role_assignment",
                            subject_id=row.registration_id or row.role_assignment_id, kind=row.kind,
-                           award_id=row.award_id, result_revision_id=row.result_revision_id, prepared=prepared)
+                           award_id=row.award_id, result_revision_id=row.result_revision_id, prepared=prepared,
+                           actor=actor)
 
 
-def render_certificate(certificate):
+def render_certificate(certificate, *, actor=None):
+    """`actor` is who waits for it, so they read about the recipient what they may; a worker has none."""
     from apps.events import services_certificates as facade
-    row = _claim_render(certificate.pk)
+    row = _claim_render(certificate.pk, actor=actor)
     if row.status == "active":
         return row
     rendered = False
@@ -41,7 +44,7 @@ def render_certificate(certificate):
             payload = facade.render_certificate_pdf(row)
         rendered = True
         size, digest = facade.store_immutable_pdf(row.object_key, payload)
-        return _activate(row.pk, size, digest, render_token=row.render_token)
+        return _activate(row.pk, size, digest, render_token=row.render_token, actor=actor)
     except Exception as exc:
         try:
             _fail_render(row.pk, render_token=row.render_token)
@@ -62,9 +65,9 @@ def render_certificate(certificate):
         raise CertificateStorageUnavailable() from exc
 
 
-def _claim_render(certificate_id):
+def _claim_render(certificate_id, *, actor=None):
     with certificate_command(certificate_id) as (event, _, row, prepared):
-        _eligible(row, prepared)
+        _eligible(row, prepared, actor=actor)
         if row.status == "active":
             return row
         from .signatories import require_render_released
@@ -82,9 +85,9 @@ def _claim_render(certificate_id):
         return row
 
 
-def _activate(certificate_id, size, digest, *, render_token):
+def _activate(certificate_id, size, digest, *, render_token, actor=None):
     with certificate_command(certificate_id) as (event, _, row, prepared):
-        _eligible(row, prepared)
+        _eligible(row, prepared, actor=actor)
         if row.status == "active":
             return row
         if row.status != "rendering" or row.render_token != render_token:
@@ -111,13 +114,13 @@ def _fail_render(certificate_id, *, render_token):
 def download_url(certificate, *, actor=None):
     require_read(certificate, actor)
     if certificate.status in ("pending", "failed"):
-        certificate = render_certificate(certificate)
+        certificate = render_certificate(certificate, actor=actor)
     certificate.refresh_from_db(fields=_OPERATIONAL)  # never the encrypted holder fields: no admission here
     require_read(certificate, actor)
     if certificate.status != "active":
         raise EventInvalidTransition("Only active certificates can be downloaded.")
     with certificate_command(certificate.pk) as (_event, _, checked, prepared):
-        _eligible(checked, prepared)
+        _eligible(checked, prepared, actor=actor)
     url = presigned_download(certificate.object_key)
     with makerspace_write_boundary((certificate.event.makerspace_id,), role="write", pii_tenants=()):
         record(actor, "event.certificate_downloaded", makerspace=certificate.event.makerspace,

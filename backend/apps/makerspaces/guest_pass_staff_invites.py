@@ -14,6 +14,7 @@ from django.utils.translation import gettext
 from apps.accounts import rbac
 from apps.accounts.address_ownership import confirmed_address
 from apps.audit import services as audit
+from apps.groupings.eligibility import EligibilityRefused, require as require_eligible
 from apps.makerspaces.guest_pass_day import require_on_sale, sell_day_pass
 from apps.makerspaces.guest_pass_invites import invite_key, not_a_guest_yet
 from apps.makerspaces.guest_pass_issue import day_window, issue_staff_pass, sponsor_membership
@@ -107,6 +108,23 @@ def _require_as_read(row, amount, currency, product_name):
         raise OfferChanged(row)
 
 
+def _closed():
+    """The one answer for an invitation that cannot be used, whatever the cause (decision 2408)."""
+    return GuestPassError("invitation_closed", gettext(
+        "This invitation can't be used any more. Ask the people at the space for a new one."), status_code=404)
+
+
+def _require_sponsor(makerspace, sponsor):
+    """The sponsor staff named still qualifies. The guest is told nothing about them."""
+    if sponsor is None:
+        return
+    try:
+        sponsor_membership(makerspace, sponsor)
+        require_eligible(sponsor, makerspace, "guest_pass", "", {"purpose": "guest_pass"})
+    except (GuestPassError, EligibilityRefused) as refused:
+        raise _closed() from refused
+
+
 def accept(user, makerspace, invite_id, *, amount=Decimal(0), currency="", product_name=None):
     """The person takes the pass: it is issued, or sold with its charge, in the name of the staff member who offered it.
     ``amount``, ``currency`` and ``product_name`` are what they read; without an amount they read "free"."""
@@ -114,16 +132,17 @@ def accept(user, makerspace, invite_id, *, amount=Decimal(0), currency="", produ
         makerspace = require_membership_feature_locked(makerspace, "guest_passes")
         row = for_person(user, makerspace).select_for_update(of=("self",)).filter(pk=invite_id).first()
         if row is None:
-            raise GuestPassError("invitation_closed", gettext("This invitation is no longer open."), status_code=404)
+            raise _closed()
         staff = row.invited_by
         if not (staff.is_active and rbac.can(staff, MEMBERS, makerspace.pk)):
-            raise GuestPassError("invitation_closed", gettext("This invitation is no longer open."), status_code=404)
+            raise _closed()
         if row.product_id:  # locked before it is compared, so the price cannot change before the sale
             row.product = DayPassProduct.objects.select_for_update().get(pk=row.product_id)
         _require_as_read(row, amount, currency, product_name)
         if row.product_id:
             guest_pass, _payment = sell_day_pass(staff, makerspace, user, row.product, day=row.day)
         else:
+            _require_sponsor(makerspace, row.sponsor)
             guest_pass, _created = issue_staff_pass(staff, makerspace, user, day=row.day, sponsor=row.sponsor)
         row.guest_pass = guest_pass
         row.save(update_fields=["guest_pass"])

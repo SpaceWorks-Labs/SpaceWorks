@@ -106,7 +106,7 @@ def plan(event, *, actor, groups):
                 skipped.append({**row, "reason": "Already has this certificate."})
                 continue
             try:
-                subject = require_subject(locked, prepared=person, **{key: item.get(key) for key in (
+                subject = require_subject(locked, prepared=person, actor=actor, **{key: item.get(key) for key in (
                     "subject_kind", "subject_id", "kind", "award_id", "result_revision_id")})
             except (APIException, Http404) as exc:
                 skipped.append({**row, "reason": _reason(exc)})

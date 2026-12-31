@@ -41,6 +41,8 @@ EXACT = {
     ("devices/services_adapter_kiosk.py", "return_", "return_tool"): KIOSK,
     ("devices/services_adapter_sessions.py", "start", "start"): KIOSK,
     ("events/booking_decision_replacement.py", "replace_linked", "replace_booking"): RECORD,
+    ("events/certificates/notifications.py", "document_for_recipient", "require_read"): "the recipient's own document",
+    ("events/certificates/notifications.py", "eligible", "require_read"): "a refusal only withholds the notice",
     ("events/contracts/certificate_registration.py", "role_eligible", "active_member"):
         "says only that the account is unavailable, as a certificate for a registration does",
     ("events/contributions/certificate_subjects.py", "resolve", "active_member"):
@@ -71,6 +73,7 @@ EXACT = {
     ("hardware_requests/request_workflow.py", "submit_request", "lock_obligation_owner"): OWN,
     ("machines/views_jobs_member.py", "post", "resubmit"): OWN,
     ("makerspaces/guest_pass_staff_invites.py", "accept", "issue_staff_pass"): OWN,
+    ("makerspaces/guest_pass_staff_invites.py", "accept", "_require_sponsor"): "answers only that the invitation ended",
     ("makerspaces/membership_admission.py", "advance", "lock_obligation_owner"): MANAGERS,
     ("makerspaces/membership_admission.py", "approve_request", "lock_obligation_owner"): MANAGERS,
     ("makerspaces/membership_admission_payments.py", "activate_admission", "_activate_membership"): MANAGERS,

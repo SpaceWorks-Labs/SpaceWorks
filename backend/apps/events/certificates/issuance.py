@@ -26,7 +26,7 @@ def create_for_subject_locked(event, *, subject_kind, subject_id, kind="attendan
     prepared.revalidate(event)
     recipient = prepared.recipient(subject_kind, subject_id)
     subject = require_subject(event, subject_kind=subject_kind, subject_id=subject_id, kind=kind,
-                              award_id=award_id, result_revision_id=result_revision_id, prepared=recipient)
+                              award_id=award_id, result_revision_id=result_revision_id, prepared=recipient, actor=actor)
     filters = {"registration_id" if subject_kind == "registration" else "role_assignment_id": subject_id,
                "kind": kind, "award_id": award_id}
     previous = EventAttendanceCertificate.objects.filter(**filters)

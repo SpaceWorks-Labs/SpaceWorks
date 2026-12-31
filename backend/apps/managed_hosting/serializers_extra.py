@@ -9,6 +9,8 @@ class HostingExtraPaymentSerializer(serializers.Serializer):
     currency = serializers.CharField(read_only=True)
     refunded = serializers.BooleanField(read_only=True)
     pending = serializers.BooleanField(read_only=True, help_text="Sent, the provider has not finished it.")
+    unconfirmed = serializers.BooleanField(
+        read_only=True, help_text="Sent over an hour ago and the provider shows no refund so far; it may still arrive.")
 
 
 class HostingExtraRefundSerializer(serializers.Serializer):

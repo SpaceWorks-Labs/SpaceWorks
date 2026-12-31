@@ -17,8 +17,9 @@ export function InvoiceExtraPayments({ invoice }: { invoice: HostingInvoice }) {
         : t`Paid twice: ${ph({ amount: amountOf(payment) })} arrived again (${ph({ reference: payment.reference })}).`}</p>
       {payment.refunded ? <span className="text-sm">{t`Refunded`}</span>
         : payment.pending ? <span className="text-sm">{t`Refund sent. The result is not known yet.`}</span>
-        : <button type="button" className="desk-button" aria-label={t`Refund payment ${ph({ reference: payment.reference })}`}
-          onClick={() => { action.reset(); setChosen(payment); }}>{t`Refund…`}</button>}
+        : <>{payment.unconfirmed ? <span className="text-sm">{t`The provider shows no refund so far. It may still arrive: check the payment at the provider, or send the same request again.`}</span> : null}
+          <button type="button" className="desk-button" aria-label={t`Refund payment ${ph({ reference: payment.reference })}`}
+            onClick={() => { action.reset(); setChosen(payment); }}>{t`Refund…`}</button></>}
     </div>)}
     {chosen ? <ActionDialog title={t`Refund the extra payment`} confirmLabel={t`Refund`} tone="danger" pending={action.isPending} error={action.error}
       message={t`${ph({ amount: amountOf(chosen) })} is sent back to ${ph({ makerspaceName: invoice.makerspace_name })} through the payment provider. This cannot be undone.`}

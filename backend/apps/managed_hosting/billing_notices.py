@@ -27,6 +27,13 @@ REFUND_FAILED_PAYER = gettext_noop("A refund of an extra payment on hosting invo
                                    "so that money has not been returned yet. Contact the platform operator.")
 REFUND_FAILED_OPERATOR = gettext_noop("Platform billing: the refund of an extra payment on hosting invoice "
                                       "{number} failed. Open platform billing and send it again.")
+# The provider shows no refund an hour after it was sent: it may still arrive, so nothing is called failed.
+REFUND_UNCONFIRMED_PAYER = gettext_noop("The payment provider shows no refund of the extra payment on hosting "
+    "invoice {number} so far. It may still arrive. If it does not, contact the platform operator.")
+REFUND_UNCONFIRMED_OPERATOR = gettext_noop("Platform billing: the payment provider shows no refund of the extra "
+    "payment on hosting invoice {number} so far. It may still arrive. Check the payment at the provider, or "
+    "send the same request again from platform billing.")
+UNCONFIRMED_LABEL = gettext_noop("refund not confirmed yet")
 # A delayed bank payment that did not go through: for the space's billing contacts only.
 PAYMENT_FAILED = gettext_noop("A payment of hosting invoice {number} did not go through, so the invoice is still "
                               "unpaid. Sign in and pay it again.")
@@ -35,6 +42,10 @@ BODY = gettext_noop("Hosting invoice {number}: {amount} {currency}. Due: {due_on
 LABELS = {"issued": gettext_noop("issued"), "paid": gettext_noop("paid"), "voided": gettext_noop("voided"),
           "due_soon": gettext_noop("due soon"), "overdue": gettext_noop("overdue"),
           "refund_failed": gettext_noop("refund failed"), "payment_failed": gettext_noop("payment did not go through")}
+
+
+def _unconfirmed(receipt):
+    return bool(receipt) and ":refund-unconfirmed:" in receipt.meta["revision"]
 
 
 def recipients(invoice):
@@ -111,7 +122,8 @@ def render(envelope):
     text = gettext("Sign in to review your hosting invoice.")
     if envelope.event == "hosting_invoice_refund_failed":
         number = HostingInvoice.objects.filter(pk=envelope.source_id).values_list("number", flat=True).first()
-        text = gettext(REFUND_FAILED_PAYER).format(number=number)
+        unconfirmed = _unconfirmed(_receipt(envelope.context.get("receipt_id")))
+        text = gettext(REFUND_UNCONFIRMED_PAYER if unconfirmed else REFUND_FAILED_PAYER).format(number=number)
     elif envelope.event == "hosting_invoice_payment_failed":
         number = HostingInvoice.objects.filter(pk=envelope.source_id).values_list("number", flat=True).first()
         text = gettext(PAYMENT_FAILED).format(number=number)
@@ -150,6 +162,9 @@ def prepare(log):
             return True
         if receipt.meta["kind"] == "refund_failed":  # no configured wording and no amount: the invoice's is not the refund's
             wording = REFUND_FAILED_OPERATOR if variant == "operator" else REFUND_FAILED_PAYER
+            if _unconfirmed(receipt):
+                wording = REFUND_UNCONFIRMED_OPERATOR if variant == "operator" else REFUND_UNCONFIRMED_PAYER
+                values["kind"] = gettext(UNCONFIRMED_LABEL)
             mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),
                          text_body=gettext(wording).format(**values))
             return True

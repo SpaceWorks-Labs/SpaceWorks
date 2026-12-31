@@ -70,6 +70,8 @@ ENTRIES = (
     P("managed_hosting.invoice_extra_payment_refunded", gettext_noop("Hosting payment refunded")),
     P("managed_hosting.invoice_extra_refund_requested", gettext_noop("Hosting payment refund sent")),
     P("managed_hosting.invoice_extra_refund_failed", gettext_noop("Hosting payment refund refused")),
+    P("managed_hosting.invoice_extra_refund_unconfirmed",
+      gettext_noop("Hosting payment refund not shown by the provider yet")),
     P("managed_hosting.invoice_checkout_close_failed", gettext_noop("Hosting invoice checkout closure failed")),
     P("membership.answers_copy_failed", gettext_noop("Membership answers could not be copied")),
     P("membership.paid_admission_refused", gettext_noop("Paid membership admission refused")),

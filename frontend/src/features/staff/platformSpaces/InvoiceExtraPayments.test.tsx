@@ -45,4 +45,10 @@ describe("a second payment on a hosting invoice", () => {
     fireEvent.click(confirm);
     expect(mutate.mock.calls[0][0].body.close_open_page).toBe(true);
   });
+  it("says the provider shows no refund yet, and offers the same request again", () => {
+    const silent = { ...invoice, extra_payments: [{ ...invoice.extra_payments![0], unconfirmed: true }] };
+    renderWithProviders(<InvoiceExtraPayments invoice={silent} />);
+    expect(screen.getByText(/shows no refund so far/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Refund payment pi_late" })).toBeTruthy();
+  });
 });

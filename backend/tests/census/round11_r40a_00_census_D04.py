@@ -38,6 +38,9 @@ def read(row, path):
     for part in path.split("__"):
         if row is None:
             return None
+        if isinstance(row, dict):  # a JSON column
+            row = row.get(part)
+            continue
         row = getattr(row, "id" if part == "pk" and not hasattr(row, "pk") else part)
     return row
 
@@ -57,7 +60,7 @@ def value(row, expression):
 
 def _holds(row, lookup, wanted):
     path, _, op = lookup.rpartition("__")
-    if op not in (*_OPS, "in", "isnull", "range", "startswith"):
+    if op not in (*_OPS, "in", "isnull", "range", "startswith", "contains"):
         path, op = lookup, "exact"
     got = read(row, path or lookup)
     if op == "isnull":
@@ -66,6 +69,8 @@ def _holds(row, lookup, wanted):
         return got in list(wanted)
     if op == "range":
         return got is not None and wanted[0] <= got <= wanted[1]
+    if op == "contains":  # a JSON object holds these pairs
+        return isinstance(got, dict) and wanted.items() <= got.items()
     if op == "startswith":
         return got is not None and got.startswith(wanted)
     wanted = value(row, wanted)
@@ -93,6 +98,12 @@ class Values(list):
 
     def exists(self):
         return bool(self)
+
+    def count(self, *args):
+        return len(self) if not args else super().count(*args)
+
+    def order_by(self, *fields):
+        return self
 
 
 class Rows:

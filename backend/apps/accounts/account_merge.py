@@ -50,7 +50,7 @@ def confirm(request, intent_id, preview_sha256):
     key = _snapshot_key(survivor)
     result, addresses = _merge(survivor.pk, intent_id, preview_sha256, key)
     from apps.accounts.account_merge_mail import send_linked
-    transaction.on_commit(lambda: send_linked(addresses))
+    transaction.on_commit(lambda: send_linked(addresses, survivor.pk))
     return result
 
 

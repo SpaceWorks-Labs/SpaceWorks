@@ -1,0 +1,108 @@
+"""An interrupted security notice without a link or code is written again while it is true (decision 2404).
+
+Database-free: the account lookup and the mail writer are stand-ins."""
+from datetime import timedelta
+from types import SimpleNamespace
+
+import pytest
+from django.utils import timezone
+
+from apps.accounts import account_merge_mail, email_change_mail as change, superadmin_recovery
+from apps.accounts.models import User
+from apps.accounts.security_alert_delivery import NOTICE_SOURCE, notice_source, prepare_notice
+from apps.integrations import stale_pending
+from apps.integrations.delivery_content import content
+from apps.integrations.delivery_sources import SOURCES, has_retry_content
+from apps.integrations.models import EmailLog
+
+
+def _account(monkeypatch, *, email="now@example.test", deleting=False, found=True):
+    user = User(pk=7, username="root2", email=email,
+                deletion_requested_at=timezone.now() if deleting else None)
+    monkeypatch.setattr(User.objects, "filter",
+                        lambda **kwargs: SimpleNamespace(first=lambda: user if found else None))
+    monkeypatch.setattr("apps.backup.operator_notice.superadmin_emails", lambda: ["Admin@example.test"])
+    return user
+
+
+def _row(notice, to="old@example.test", **values):
+    return EmailLog(**{"to_email": to, "subject": "kept subject", "created_at": timezone.now() - timedelta(days=3),
+                       **notice_source(7, notice), **values})
+
+
+def test_the_log_keeps_only_the_account_and_which_notice_it_was():
+    assert notice_source(7, change.UNDONE) == {
+        "source_kind": NOTICE_SOURCE, "source_id": "7", "source_metadata": {"notice": change.UNDONE}}
+
+
+def test_an_interrupted_notice_may_go_late():
+    row = _row(change.UNDONE)
+    assert NOTICE_SOURCE in SOURCES and has_retry_content(row)
+    assert stale_pending.too_late(row) is False
+    row.created_at -= timedelta(days=5)
+    assert stale_pending.too_late(row) is True
+
+
+@pytest.mark.parametrize("notice,to,account,sent", [
+    (change.UNDONE, "old@example.test", {}, True),
+    (change.UNDONE, "Now@example.test", {}, False),  # the address is the account's again
+    (change.RETURNED, "old@example.test", {}, True),
+    (change.UNPROVEN, "old@example.test", {}, True),
+    (change.CONTROL_OLD, "old@example.test", {}, True),
+    (change.CONTROL_NEW, "now@example.test", {}, True),
+    (change.CONTROL_NEW, "old@example.test", {}, False),  # changed again since
+    (change.DELETION, "old@example.test", {"deleting": True}, True),
+    (change.DELETION, "old@example.test", {}, False),  # the deletion was taken back
+    (change.DELETION_OWN, "now@example.test", {"deleting": True}, True),
+    ("account_merged", "old@example.test", {}, True),
+    ("account_merged", "old@example.test", {"found": False}, False),
+    ("superadmin_recovered", "admin@example.test", {}, True),
+    ("superadmin_recovered", "gone@example.test", {}, False),  # no superadmin any more
+    ("unknown_notice", "old@example.test", {}, False),
+    (change.UNDONE, "", {}, False),  # encrypted platform mail stores no address
+])
+def test_a_notice_is_sent_late_only_while_it_is_true(monkeypatch, notice, to, account, sent):
+    _account(monkeypatch, **account)
+    row = _row(notice, to=to)
+    assert prepare_notice(row) is sent
+    if sent:
+        rendered = content(row)
+        assert rendered.to_email == to and rendered.subject != "kept subject" and rendered.text_body
+        assert row.text_body == ""  # nothing is written back into the stored row
+
+
+def test_the_rebuilt_texts_are_the_ones_first_sent(monkeypatch):
+    user = _account(monkeypatch, deleting=True)
+    merged = _row("account_merged")
+    assert prepare_notice(merged)
+    assert (content(merged).subject, content(merged).text_body) == account_merge_mail.linked_notice()
+    recovered = _row("superadmin_recovered", to="admin@example.test")
+    assert prepare_notice(recovered)
+    assert (content(recovered).subject, content(recovered).text_body) == superadmin_recovery.notice_text(user)
+    deletion = _row(change.DELETION)
+    assert prepare_notice(deletion)
+    assert (content(deletion).subject, content(deletion).text_body,
+            content(deletion).html_body) == change.rebuilt_notice(user, change.DELETION, deletion.created_at)
+
+
+def test_the_first_send_is_not_asked_again(monkeypatch):
+    _account(monkeypatch, found=False)
+    assert prepare_notice(_row("account_merged", text_body="written where it happened")) is True
+
+
+def test_every_sender_names_its_notice(monkeypatch):
+    sent = []
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email",
+                        lambda **values: sent.append(values) or SimpleNamespace(status="sent"))
+    monkeypatch.setattr("apps.backup.operator_notice.superadmin_emails", lambda: ["admin@example.test"])
+    user = User(pk=7, username="root2", email="now@example.test")
+    change.notice(user, "old@example.test", change.UNDONE)
+    account_merge_mail.send_linked(["old@example.test"], 7)
+    superadmin_recovery.tell_superadmins(user)
+    assert [(row["source_kind"], row["source_id"], row["source_metadata"]["notice"], row["persist_body"])
+            for row in sent] == [(NOTICE_SOURCE, "7", change.UNDONE, False),
+                                 (NOTICE_SOURCE, "7", "account_merged", False),
+                                 (NOTICE_SOURCE, "7", "superadmin_recovered", False)]
+    sent.clear()
+    account_merge_mail.send_code("old@example.test", "123456", side="source")
+    assert "source_kind" not in sent[0]  # a code is never written again

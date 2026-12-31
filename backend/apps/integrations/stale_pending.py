@@ -41,6 +41,7 @@ LASTING = {
     "hosting_invoice_paid": "receipt; the invoice is checked again",
     "hosting_invoice_voided": "invoice notice; checked to be still void",
     "accounts.authority_change": "security notice; checked against the account",
+    "accounts.security_notice": "security notice without a link or code; checked against the account",
     "accounts.platform_authority": "security notice; the authority is checked to be still held",
     "organization.authority_operational": "security notice; the authority is checked again",
     "id_programmes.invite": "the card and invitation are checked again",

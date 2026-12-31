@@ -14,13 +14,13 @@ _SIDES = {
 }
 
 
-def _send(address, subject, body, event):
+def _send(address, subject, body, event, **source):
     from apps.integrations.dispatch import dispatch_email
 
     try:
         log = dispatch_email(to_email=address, subject=subject, text_body=body, stream="account",
                              event=event, audience="user", connection="platform",
-                             persist_body=False, sync=True)
+                             persist_body=False, sync=True, **source)
         from apps.integrations.transient_mail import accepted
         return accepted(log)
     except Exception as exc:
@@ -36,10 +36,17 @@ def send_code(address, code, *, side):
                  "account_merge_code")
 
 
-def send_linked(addresses):
-    body = ("Two Space Works accounts were linked into one. Sign in with the account you were "
+def linked_notice():
+    return ("Your Space Works accounts were linked",
+            "Two Space Works accounts were linked into one. Sign in with the account you were "
             "signed in to when you linked them; the other account no longer signs in, and its "
             "history and roles now belong to the remaining account.\n\n"
             "If you did not do this, contact your makerspace or the platform operator at once.")
+
+
+def send_linked(addresses, survivor_id):
+    from apps.accounts.security_alert_delivery import notice_source
+
+    subject, body = linked_notice()
     for address in sorted({address.strip().lower() for address in addresses if address and address.strip()}):
-        _send(address, "Your Space Works accounts were linked", body, "account_merged")
+        _send(address, subject, body, "account_merged", **notice_source(survivor_id, "account_merged"))

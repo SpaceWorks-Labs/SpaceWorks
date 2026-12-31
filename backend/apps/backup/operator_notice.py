@@ -33,7 +33,7 @@ def superadmin_emails():
     ).exclude(email="").values_list("email", flat=True) if email.strip()]
 
 
-def notify_superadmins(subject, text, *, event, wait=0, emails=None):
+def notify_superadmins(subject, text, *, event, wait=0, emails=None, **source):
     """Mail each superadmin, or only ``emails``; count only what a mail server took.
 
     ``wait`` gives a worker that many seconds.
@@ -44,7 +44,7 @@ def notify_superadmins(subject, text, *, event, wait=0, emails=None):
         try:
             logs.append(dispatch_email(to_email=email, subject=subject, text_body=text, makerspace=None,
                            connection="platform", stream="governance", event=event, audience="superadmin",
-                           persist_body=False, sync=True))
+                           persist_body=False, sync=True, **source))
         except Exception as exc:  # no exception text: provider errors can carry addresses
             note_failure("backup.notify_superadmins", exc)
             logger.warning(f"{event}_failed")

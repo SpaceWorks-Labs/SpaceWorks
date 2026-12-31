@@ -51,22 +51,27 @@ DELETION_TITLE = (gettext_noop("Your Space Works account is about to be deleted"
                   gettext_noop("Your account is about to be deleted"))
 
 
-def _dispatch(user, address, subject, template, context, event):
+def _render(user, subject, template, context):
+    """(subject, text, HTML) in the account's language."""
+    from config.locale_resolution import override_for
+
+    with override_for(user=user):
+        context = context() if callable(context) else context
+        return (gettext(subject), render_to_string(f"email/{template}.txt", context),
+                render_to_string(f"email/{template}.html", context))
+
+
+def _dispatch(user, address, subject, template, context, event, **source):
     """True when the mail was accepted. Never raises."""
     from apps.integrations.dispatch import dispatch_email
     from apps.integrations.transient_mail import accepted
-    from config.locale_resolution import override_for
 
     try:
-        with override_for(user=user):
-            context = context() if callable(context) else context
-            text_body = render_to_string(f"email/{template}.txt", context)
-            html_body = render_to_string(f"email/{template}.html", context)
-            title = gettext(subject)
+        title, text_body, html_body = _render(user, subject, template, context)
         return accepted(dispatch_email(
             to_email=address, subject=title, text_body=text_body, html_body=html_body, makerspace=None,
             stream="account", event=event, audience="user", connection="platform", persist_body=False, sync=True,
-            recipient_id=user.pk))
+            recipient_id=user.pk, **source))
     except Exception as exc:
         logger.warning("email_change_mail_failed", extra={"event": event, "error_type": type(exc).__name__})
         return False
@@ -77,7 +82,18 @@ def send(user, address, link, *, minutes):
                      {"link": link, "minutes": minutes}, EVENT)
 
 
-def notice(user, address, what):
+def _notice_parts(what, at):
     subject, heading = DELETION_TITLE if what in (DELETION, DELETION_OWN) else CHANGED_TITLE
-    _dispatch(user, address, subject, "security_email_notice",
-              lambda: {"what": gettext(NOTICES[what]), "heading": gettext(heading), "at": timezone.now()}, NOTICE_EVENT)
+    return (subject, "security_email_notice",
+            lambda: {"what": gettext(NOTICES[what]), "heading": gettext(heading), "at": at})
+
+
+def rebuilt_notice(user, what, at):
+    """A notice whose send was interrupted, written again from its key and time (decision 2404)."""
+    return _render(user, *_notice_parts(what, at))
+
+
+def notice(user, address, what):
+    from .security_alert_delivery import notice_source
+
+    _dispatch(user, address, *_notice_parts(what, timezone.now()), event=NOTICE_EVENT, **notice_source(user.pk, what))

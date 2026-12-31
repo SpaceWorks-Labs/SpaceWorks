@@ -230,5 +230,6 @@ def test_a_new_kind_is_short_until_somebody_lists_it_with_a_reason():
         "document_issued", "payments.document", "payment_received", "refund_issued", "refund_request_approved",
         "refund_request_declined", "hosting_invoice_issued", "hosting_invoice_overdue", "hosting_invoice_paid",
         "hosting_invoice_voided", "accounts.authority_change", "accounts.platform_authority",
+        "accounts.security_notice",
         "organization.authority_operational", "id_programmes.invite", "events.ticket_claim", "event_invitation"}
     assert stale_pending.BOOKED == {"bookings.guest_mailbox"}

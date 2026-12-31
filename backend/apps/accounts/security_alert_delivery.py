@@ -18,6 +18,8 @@ from .models_login_risk import SecurityAlert
 
 MAX_ATTEMPTS = 4
 SOURCE = "accounts.security_alert"
+# Security notices without a link or code have no alert row: the mail log row is what is recovered.
+NOTICE_SOURCE = "accounts.security_notice"
 
 
 def _audit(row, state):
@@ -145,8 +147,54 @@ def prepare(log):
         expires_at__gt=timezone.now(), used_at__isnull=True).exists())
 
 
+def notice_source(account_id, notice):
+    """``dispatch_email`` arguments of a notice: the account it is about and which text it is, nothing more."""
+    return {"source_kind": NOTICE_SOURCE, "source_id": str(account_id), "source_metadata": {"notice": notice}}
+
+
+def _notice_again(log):
+    """(subject, text, HTML) of an interrupted notice, or None when it is no longer true."""
+    from . import account_merge_mail, email_change_mail as change, superadmin_recovery
+    from .models import User
+
+    user = User.objects.filter(pk=log.source_id, is_tenant_dump_stub=False).first()
+    notice, address = log.source_metadata.get("notice"), (log.to_email or "").lower()
+    if user is None or not address:
+        return None
+    if notice == "account_merged":
+        return (*account_merge_mail.linked_notice(), "")
+    if notice == superadmin_recovery.NOTICE_EVENT:
+        from apps.backup.operator_notice import superadmin_emails
+        from config.locale_resolution import override_for
+
+        if address not in {email.lower() for email in superadmin_emails()}:
+            return None
+        with override_for():
+            return (*superadmin_recovery.notice_text(user), "")
+    if notice in (change.DELETION, change.DELETION_OWN):
+        true = user.deletion_requested_at is not None
+    elif notice == change.CONTROL_NEW:
+        true = user.email.lower() == address
+    else:  # this address no longer belongs to the account
+        true = notice in change.NOTICES and user.email.lower() != address
+    return change.rebuilt_notice(user, notice, log.created_at) if true else None
+
+
+def prepare_notice(log):
+    if log.text_body:  # the first send, written where it happened
+        return True
+    parts = _notice_again(log)
+    if parts is None:
+        return False
+    from apps.integrations.delivery_content import render
+
+    render(log, subject=parts[0], text_body=parts[1], html_body=parts[2])
+    return True
+
+
 def register():
     from apps.integrations.delivery_sources import DeliverySource, register as register_source
     register_source(SOURCE, DeliverySource(prepare, digestible=False))
+    register_source(NOTICE_SOURCE, DeliverySource(prepare_notice, digestible=False))
     from .security_sign_in_link import register as register_sign_in_link
     register_sign_in_link()

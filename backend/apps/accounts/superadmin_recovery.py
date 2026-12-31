@@ -60,16 +60,21 @@ def recover(user):
     return f"{sign_in_origin()}/security/not-me#signin={raw}"
 
 
-def tell_superadmins(user):
-    """Mail every active superadmin, the recovered one included; return how many were told, and of how many."""
-    from apps.backup.operator_notice import notify_superadmins, superadmin_emails
-
+def notice_text(user):
     text = gettext(
         "The sign-in of the superadmin %(username)s was recovered with a command on the server. Its "
         "authenticator, passkeys and recovery codes were removed, and it was signed out everywhere.\n\n"
         "If nobody you trust did this, someone else has access to the server: change the server's "
         "passwords and keys now, and check the audit log."
     ) % {"username": user.username}
-    told = notify_superadmins(gettext("Superadmin sign-in recovered on the server"), text, event=NOTICE_EVENT,
-                              wait=MAIL_WAIT)
+    return gettext("Superadmin sign-in recovered on the server"), text
+
+
+def tell_superadmins(user):
+    """Mail every active superadmin, the recovered one included; return how many were told, and of how many."""
+    from apps.accounts.security_alert_delivery import notice_source
+    from apps.backup.operator_notice import notify_superadmins, superadmin_emails
+
+    told = notify_superadmins(*notice_text(user), event=NOTICE_EVENT, wait=MAIL_WAIT,
+                              **notice_source(user.pk, NOTICE_EVENT))
     return told, len(superadmin_emails())

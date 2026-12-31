@@ -32,8 +32,11 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
     {current ? <>
       <LockedOutBanner since={current.started_at} />
       {start.data?.may_still_run ? <Callout size="inline" tone="danger" lead={t`This machine may still be running. Go to it and check.`}
-        body={start.data.stop_queued ? t`A stop was sent to its adapter, but it is not confirmed.` : t`A stop could not be sent for everything on it.`} />
+        body={start.data.unreachable ? t`Its adapter is revoked or switched off and cannot be reached. Go to the machine and switch it off by hand.`
+          : start.data.stop_queued ? t`A stop was sent to its adapter, but it is not confirmed.` : t`A stop could not be sent for everything on it.`} />
         : <p className="text-sm text-muted">{t`A tag-out stops new starts from here. It does not tell whether the machine is running: check it.`}</p>}
+      {start.data?.session_not_closed ? <Callout size="inline" tone="warn"
+        lead={t`The machine is tagged out, but a session on it could not be closed. Check the machine's sessions.`} /> : null}
       {state.data.offline_access_until ? <Callout size="inline" tone="warn"
         lead={t`If its adapter has no connection, it may still let people in until ${ph({ until: formatDateTime(state.data.offline_access_until) })}. Secure the machine by hand.`} /> : null}
       <p className="text-sm">{current.reason}</p>

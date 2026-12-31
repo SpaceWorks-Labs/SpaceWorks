@@ -104,10 +104,13 @@ describe("a tagged-out machine", () => {
 
 describe("round 4", () => {
   it("says once that a tag-out arrived under the open screen", async () => {
-    const shown = render(<LiveAnnouncer>{controls(binding(null))}</LiveAnnouncer>, { wrapper });
+    // As on the adapter card: the controls and the jobs of one machine, which must not both read it out.
+    const card = (row: Binding) => <LiveAnnouncer>{controls(row)}<AdapterJobs makerspaceId={1} adapterId="a1"
+      binding={{ ...row, capabilities: ["control", "job.dispatch"] }} name="Laser" disabled={false} /></LiveAnnouncer>;
+    const shown = render(card(binding(null)), { wrapper });
     const log = listenToAnnouncer(announcerRegion());
-    shown.rerender(<LiveAnnouncer>{controls(binding(SINCE))}</LiveAnnouncer>);
-    shown.rerender(<LiveAnnouncer>{controls(binding(SINCE))}</LiveAnnouncer>);
+    shown.rerender(card(binding(SINCE)));
+    shown.rerender(card(binding(SINCE)));
     await waitFor(() => expect(log.said).toHaveLength(1));
     expect(log.said[0]).toContain(WHY);
   });
@@ -118,5 +121,22 @@ describe("round 4", () => {
       current: { id: 1, reason: "Lens", started_at: SINCE, ended_at: null, started_by_name: null, ended_by_name: null } }));
     render(<TagOutPanel makerspaceId={1} machineId={3} />, { wrapper });
     expect(await screen.findByText(/it may still let people in until .*2027.*Secure the machine by hand\./)).toBeInTheDocument();
+  });
+});
+
+describe("round 5", () => {
+  it("says that an adapter cannot be reached and that a session stayed open", async () => {
+    let tagged = false;
+    const row = { id: 1, reason: "Lens", started_at: SINCE, ended_at: null, started_by_name: null, ended_by_name: null };
+    staffRequest.mockImplementation(async (_url: string, options?: { method?: string }) => {
+      tagged ||= options?.method === "POST";
+      return { tagged_out: tagged, can_tag_out: true, can_release: false, history: [], current: tagged ? row : null,
+        ...(options?.method === "POST" ? { may_still_run: true, stop_queued: false, unreachable: true, session_not_closed: true } : {}) };
+    });
+    render(<TagOutPanel makerspaceId={1} machineId={3} />, { wrapper });
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Lens" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tag out machine" }));
+    expect(await screen.findByText(/cannot be reached\. Go to the machine and switch it off by hand\./)).toBeInTheDocument();
+    expect(screen.getByText(/a session on it could not be closed/)).toBeInTheDocument();
   });
 });

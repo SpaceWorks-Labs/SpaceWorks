@@ -50,7 +50,7 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
             <option value="">{running.length ? t`Choose a job…` : t`Nothing running on this machine`}</option>
             {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
         <button type="submit" className="desk-button min-h-11" disabled={disabled || held || !requestId || send.isPending} aria-describedby={held ? heldId : undefined}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to adapter`}</button>
-        {held ? <TaggedOutNote id={heldId} /> : <LastStopNote stop={binding} announce={requestId !== ""} />}
+        {held ? <TaggedOutNote id={heldId} announce={!binding.capabilities.includes("control")} /> : <LastStopNote stop={binding} announce={requestId !== ""} />}
         <label className="grid w-full min-w-0 gap-1 text-xs font-semibold text-muted sm:w-auto"><span>{t`Show`}</span>
           <select className="desk-input min-h-11 w-full min-w-0" value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
             <option value="">{t`All jobs`}</option>{(Object.keys(STATE) as State[]).map(key => <option key={key} value={key}>{STATE[key].label}</option>)}</select></label>

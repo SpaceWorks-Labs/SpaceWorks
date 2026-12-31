@@ -15,12 +15,12 @@ export type LastStop = {
 };
 
 /** Stands where a machine is started while it is tagged out; the disabled buttons point at it (`id`). */
-export function TaggedOutNote({ id }: { id?: string }) {
+export function TaggedOutNote({ id, announce = true }: { id?: string; announce?: boolean }) {
   const lead = t`This machine is tagged out for safety and cannot be started.`;
   // Said once also when the tag-out arrives under an open screen, where the focused start button goes dead.
-  const role = useStatusAnnouncement(lead);
+  const role = useStatusAnnouncement(announce ? lead : undefined);
   return <div id={id} className="mt-3 basis-full">
-    <Callout size="inline" tone="danger" role={role} lead={lead}
+    <Callout size="inline" tone="danger" role={announce ? role : undefined} lead={lead}
       body={t`Somebody who manages the machine can release it with a sign-off note, on the machine's page.`} />
   </div>;
 }

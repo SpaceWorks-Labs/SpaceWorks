@@ -10,7 +10,7 @@ export type TagOutRow = {
 export type TagOutState = {
   tagged_out: boolean; current: TagOutRow | null; history: TagOutRow[]; can_tag_out: boolean; can_release: boolean;
   /** Answered by tagging out only. `may_still_run` false never means the machine is off. */
-  stop_queued?: boolean; may_still_run?: boolean;
+  stop_queued?: boolean; may_still_run?: boolean; unreachable?: boolean; session_not_closed?: boolean;
   /** Told to every reader: until when a list already on an adapter admits people without a connection. */
   offline_access_until?: string | null;
 };

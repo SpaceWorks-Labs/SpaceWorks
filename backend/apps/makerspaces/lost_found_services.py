@@ -112,7 +112,16 @@ def hand_over(actor, space_id, pk, *, member_user_id=None, name=""):
         item.save(update_fields=["status", "claimed_at", "claimed_by", "claimed_by_name", "resolved_by", "updated_at"])
         audit.record(actor, "lost_found.claimed", makerspace=space, target=item, meta={
             "item_id": item.pk, "to_member": claimant is not None})
+        _tell_pending_claimant(item)
     return item
+
+
+def _tell_pending_claimant(item):
+    """Somebody who asked for an item that now went elsewhere is not left waiting (d15 review)."""
+    if item.claim_requested_by_id is None or item.claim_requested_by_id == getattr(item.claimed_by, "pk", None):
+        return
+    from .notifications_lost_found import notify_closed_claim
+    notify_closed_claim(item, item.claim_requested_by, item.updated_at.isoformat())
 
 
 def dispose(actor, space_id, pk, *, note=""):
@@ -126,6 +135,7 @@ def dispose(actor, space_id, pk, *, note=""):
         item.disposal_note, item.resolved_by = (note or "")[:200], actor
         item.save(update_fields=["status", "disposed_at", "disposal_note", "resolved_by", "updated_at"])
         audit.record(actor, "lost_found.disposed", makerspace=space, target=item, meta={"item_id": item.pk})
+        _tell_pending_claimant(item)
     return item
 
 

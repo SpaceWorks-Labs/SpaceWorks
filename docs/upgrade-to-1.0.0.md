@@ -255,6 +255,10 @@ cancels their own place still opens no case without a policy.
 
 **A charge kept for a rejected or waiting-listed registration cannot be paid** until the person has a place again.
 
+**A machine start pressed before a stop is refused** when it arrives after it. Reload console pages that were open
+during the update. Scripts and apps of your own are protected only if they send `after_stop`; see [a start behind a
+stop](device-adapters/api.md#a-start-behind-a-stop-after_stop).
+
 **Evidence photos of an archived space do not expire.** An archived space does not stop the photo clean-up of the other
 spaces.
 

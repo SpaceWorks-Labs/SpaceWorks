@@ -184,6 +184,12 @@ What an agent is expected to do, using only these routes:
 A failure is always held for staff review (`needs_review`). A completion is held too unless the
 binding's `auto_apply_terminal` is on. Staff apply a held report with `POST .../printer-jobs/{id}/apply`.
 
+**The job board's Start is not protected against a late press.** A staff member's Start on the job board (also for a
+batch) makes the request "in progress", and the queue above hands it to an agent. That request does not take
+`after_stop`, and a stop of the machine does not take the job out of the queue. No agent ships with 1.0.0. Before you
+run one that starts a machine by itself, make it wait for a person at the machine, or add the same check on the server
+(see [a start behind a stop](../device-adapters/api.md#a-start-behind-a-stop-after_stop)).
+
 The older command path also works for printers: staff create a printer job, the device
 leases and acknowledges the command, then sends telemetry and a result.
 

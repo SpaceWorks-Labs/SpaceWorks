@@ -130,13 +130,19 @@ optional `after_stop` for this: `POST adapter-bindings/{id}/commands` (only `con
 - Send the `last_stop_id` you last read for the target (in `bindings[]` of `GET adapters` and `GET adapters/{id}`, and on
   each row of `device-printer-bindings`), or `null` when it was `null`. Take it when the person presses the button.
 - When a newer stop of that machine is stored, the answer is `409 machine_stopped` and nothing is queued. It carries
-  `stopped_by` if you may read that in the audit log, or `automatic: "true"` for a stop by the system. Read again, let
-  the person look at the machine, and only then send the start again.
+  `stopped_by` only if you read the audit log of the whole space (its rows about devices), or `automatic: "true"` for a
+  stop by the system. Read again, let the person look at the machine, and only then send the start again.
 - A stop is `pause`, `cancel`, power off or `cancel_job`, sent by staff or by the system, through any adapter of the
   machine, whether or not the machine has carried it out. A stop made on the machine itself is not known here.
 - A stop ignores the field: it is never refused or delayed by it. A repeat with the `Idempotency-Key` of an accepted
   start answers that first command, which the later stop has already closed.
-- Without the field nothing is checked, so older clients and bridges work as before.
+- Without the field nothing is checked, so older clients and bridges work as before. Such a client, a script with an
+  API token included, is therefore not protected against a late start.
+- Which stop is the newest is decided by the server's clock, so keep it synchronised: a clock that is set back hides a
+  new stop until it has caught up.
+- The same reads carry `last_stop_at`, `last_stop_age_seconds` and `last_stop_before_yours`: a stop of the last hour
+  that a screen should point out where a machine is started (somebody else's before your own). One hour, because this is
+  about a stop you may not know of yet; a fault that lasts is what a tag-out is for.
 
 ### Console read-back and log lists
 - `AdapterSummary` also carries `online: bool` (active, seen at least once, no open offline edge) and `offline_since:

@@ -276,10 +276,8 @@ def invitation_list(home, away):
     _invite(home, person)
     client, name = client_for(person), "member-guest-invitations"
     assert admitted(client.get(home.url(name))).data, "the home invitation is listed at home"
-    elsewhere = client.get(away.url(name))
-    assert elsewhere.status_code == 200 and not (elsewhere.data.get("results", elsewhere.data)
-                                                 if isinstance(elsewhere.data, dict) else elsewhere.data)
-    assert client.get(reverse(name, kwargs={"makerspace_id": MISSING})).status_code == 404
+    missing = reverse(name, kwargs={"makerspace_id": MISSING})
+    alike("GET", client, (away.url(name), missing))
 
 
 def invitation_accept(home, away):
@@ -339,8 +337,10 @@ def walk_in_link(home, away):
 def guardian_claim(home, away):
     """The claim takes a mailed token: an unknown one answers the same in another space as in one's own."""
     client, name = client_for(home.member), "member-guardian-consents"
-    shown = alike("POST", client, (away.url(name), home.url(name)), {"token": "d07-unknown-token-value"})
-    assert shown[1]["code"] == "guardian_link_invalid"
+    token = {"token": "d07-unknown-token-value"}
+    alike("POST", client, (away.url(name), reverse(name, kwargs={"makerspace_id": MISSING})), token)
+    own = client.post(home.url(name), token, format="json")
+    assert own.data["code"] == "guardian_link_invalid"
 
 
 def station_session(home, away):

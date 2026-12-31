@@ -42,6 +42,8 @@ def test_all_direct_model_creators_are_accounted_for_including_internal_non_admi
         "apps.devices.services_shelf_pointer._queue": ("AdapterCommand", "indicate"),
         "apps.devices.services_adapter_safety.queue_power_off": ("AdapterCommand", "power"),
         "apps.devices.services_adapter_label.notify_adapter": ("AdapterCommand", "print"),
+        # Stops only (pause, power off, cancel_job) for starts an adapter fetched: never refused by a quota.
+        "apps.devices.tagout_hold._queue_stop": ("AdapterCommand", None),
     }
     actual = {}
     for name, (model, call) in observed.items():

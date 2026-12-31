@@ -3,6 +3,7 @@
 // `.access` and the watch routes `.video`. Typed refusal codes are translated in adapterErrors.ts.
 import { staffRequest } from "../../../../../lib/api";
 import type { Device, EnrollmentGrant } from "../../../devicesApi";
+import type { LastStop } from "./LastStopNote";
 import { mediaSwitches } from "./adaptersMediaApi";
 
 export type Capability = { name: string; version?: string | number };
@@ -18,9 +19,7 @@ export type EffectiveConfig = Record<string, { value: number | boolean; source: 
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type Binding = { id: string; config?: SafetyConfig; effective_config?: EffectiveConfig; target_type: TargetType; machine_id: number | null; target_id: string; external_ref: string;
   capabilities: string[]; enabled: boolean; status: BindingStatus | null;
-  /** The newest stop of this target; a start sends it back as `after_stop` (decision 2411). */
-  last_stop_id?: string | null;
-  offline_cache?: { version: number; entry_count: number; issued_at: string; expires_at: string; reconciled_at: string | null } | null };
+  offline_cache?: { version: number; entry_count: number; issued_at: string; expires_at: string; reconciled_at: string | null } | null } & LastStop;
 export type AdapterSummary = { online: boolean; offline_since: string | null; id: string; name: string; status: Device["status"]; last_seen_at: string | null; adapter_kind: string | null;
   vendor: string; software_version: string; capabilities: Capability[]; config_version: number; hello_at: string | null; bindings: Binding[];
   firmware?: string; health?: "" | "ok" | "degraded" | "failing"; health_at?: string | null;
@@ -88,8 +87,6 @@ export const adaptersApi = {
     staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, {
       ...send("POST", { capability, command, params, after_stop: afterStop }), headers: { "Idempotency-Key": operation },
     }),
-  control: (binding: string, command: ControlCommand, params: Record<string, unknown> = {}) =>
-    staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, send("POST", { capability: "control", command, params })),
   setConfig: (binding: string, config: SafetyConfig & { expected_config?: SafetyConfig }) => staffRequest<{ id: string; config: SafetyConfig; effective_config: EffectiveConfig }>(`/admin/adapter-bindings/${binding}/config`, send("PUT", config)),
   accessDecisions: (id: string, query: string) => staffRequest<Page<AccessDecision>>(`/admin/adapters/${id}/access-decisions?${query}`),
   usage: (id: string, query: string) => staffRequest<Page<UsageRecord>>(`/admin/adapters/${id}/usage?${query}`),

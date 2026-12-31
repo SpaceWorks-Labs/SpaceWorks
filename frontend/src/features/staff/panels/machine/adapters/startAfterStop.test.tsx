@@ -4,6 +4,10 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import type { ReactNode } from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { LiveAnnouncer } from "../../../../../components/ui/EmptyState";
+import { NetworkError } from "../../../../../lib/api/errors";
+import { listenToAnnouncer } from "../../../../../test/announcer";
+
 import { StructuredApiError } from "../../../../../lib/api/errors";
 import { PrinterJobsList } from "../integrations/PrinterJobsList";
 import type { PrinterBinding } from "../integrations/printerApi";
@@ -20,7 +24,9 @@ const binding = (last_stop_id?: string | null): Binding => ({ id: "b1", target_t
 const printer = (last_stop_id: string | null) => ({ id: "p1", makerspace: 1, device: "d1", machine: 3, enabled: true, auto_apply_terminal: false, created_at: "", updated_at: "", last_stop_id }) as PrinterBinding;
 const posts = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "POST").map(([path, init]) => ({ path: String(path), body: JSON.parse(String(init.body)) as Record<string, unknown> }));
 const refusal = (body: Record<string, string> = {}) => new StructuredApiError(409, { detail: "The machine was stopped.", code: "machine_stopped", ...body });
-const PLAIN = "This machine was stopped in the meantime. Look at the machine, then press the start button again if it is safe.";
+const plain = (button: string) => `This machine was stopped in the meantime. Look at the machine. If it is safe, press “${button}” again.`;
+const NOTE = "Last stop: 2 min ago. Look at the machine before you start it.";
+const stopped = (id: string, at = "2026-12-31T12:00:00Z") => ({ ...binding(id), last_stop_at: at, last_stop_age_seconds: 120 });
 let answer: () => unknown;
 let client: QueryClient;
 const wrapper = ({ children }: { children: ReactNode }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>;
@@ -73,7 +79,7 @@ describe("controls", () => {
     const read = vi.spyOn(client, "invalidateQueries");
     render(controls(binding(null)), { wrapper });
     await press("Resume");
-    expect(await screen.findByRole("alert")).toHaveTextContent(PLAIN);
+    expect(await screen.findByRole("alert")).toHaveTextContent(plain("Resume"));
     expect(read).toHaveBeenCalledWith({ queryKey: ["device-adapters"] });
   });
 
@@ -118,6 +124,74 @@ describe("a job for the printer", () => {
   });
 });
 
-it("never shows the server's words for this refusal", () => {
-  expect(adapterErrorMessage(refusal())).toBe(PLAIN);
+it("names the button of the screen", () => {
+  expect(adapterErrorMessage(refusal(), "Send to printer")).toBe(plain("Send to printer"));
+});
+
+describe("the line about a recent stop", () => {
+  const open = async (name: string) => {
+    fireEvent.click(screen.getByRole("button", { name }));
+    return screen.findByRole("dialog");
+  };
+
+  it("is in the start dialog as soon as a read brings the stop, and there is none without a stop", async () => {
+    const shown = render(controls(binding(null)), { wrapper });
+    const dialog = await open("Resume");
+    expect(within(dialog).queryByText(/Look at the machine/)).toBeNull();
+    shown.rerender(controls(stopped("stop-2")));
+    expect(within(dialog).getByText(NOTE)).toBeInTheDocument();
+    expect(posts()).toHaveLength(0);
+  });
+
+  it("is not on the way of a stop: Pause acts at once", async () => {
+    render(controls(stopped("stop-2")), { wrapper });
+    expect(screen.queryByText(/Look at the machine/)).toBeNull();
+    await press("Pause");
+    expect(posts()).toHaveLength(1);
+  });
+
+  it("is read out once for each stop, not on every read", async () => {
+    const view = (row: Binding) => <LiveAnnouncer>{controls(row)}</LiveAnnouncer>;
+    const shown = render(view(stopped("stop-2")), { wrapper });
+    const dialog = await open("Resume");
+    const log = listenToAnnouncer(dialog.querySelector<HTMLElement>("[data-live-announcer]")!);
+    await waitFor(() => expect(log.said).toHaveLength(1));
+    shown.rerender(view({ ...stopped("stop-2"), last_stop_age_seconds: 190 }));
+    expect(within(dialog).getByText(/3 min ago/)).toBeInTheDocument();
+    shown.rerender(view(stopped("stop-3", "2026-12-31T12:30:00Z")));
+    await waitFor(() => expect(log.said).toHaveLength(2));
+    expect(log.said.every(text => text.startsWith("A stop was made at "))).toBe(true);
+  });
+
+  it("says when the reader's own stop came after it", async () => {
+    render(controls({ ...stopped("mine"), last_stop_before_yours: true }), { wrapper });
+    await open("Resume");
+    expect(screen.getByText("A stop before yours: 2 min ago. Look at the machine before you start it.")).toBeInTheDocument();
+  });
+
+  it("stands beside both job send buttons", async () => {
+    render(<><AdapterJobs makerspaceId={1} adapterId="a1" binding={stopped("stop-2")} name="Laser" disabled={false} />
+      <PrinterJobsList makerspaceId={1} machineTypeId={9} machines={[]} deviceName={() => "Printer agent"}
+        bindings={[{ ...printer("stop-2"), last_stop_at: "2026-12-31T12:00:00Z", last_stop_age_seconds: 120 }]} /></>, { wrapper });
+    expect(screen.getAllByText(NOTE)).toHaveLength(1);
+    fireEvent.change(screen.getByLabelText("Printer"), { target: { value: "p1" } });
+    expect(screen.getAllByText(NOTE)).toHaveLength(2);
+  });
+});
+
+it("a start pressed again after a stop was learnt of has a new key", async () => {
+  const keys = () => staffRequest.mock.calls.filter(([, init]) => init?.method === "POST")
+    .map(([, init]) => new Headers((init as RequestInit).headers).get("Idempotency-Key"));
+  answer = () => { throw new NetworkError(); };
+  const shown = render(controls(binding(null)), { wrapper });
+  const again = async () => {
+    await waitFor(() => expect(screen.getByRole("button", { name: "Resume" })).toBeEnabled());
+    await press("Resume");
+  };
+  await again();
+  await again();
+  shown.rerender(controls(binding("stop-2")));
+  await again();
+  expect(keys()[1]).toBe(keys()[0]);
+  expect(keys()[2]).not.toBe(keys()[0]);
 });

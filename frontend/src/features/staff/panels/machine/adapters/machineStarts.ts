@@ -53,4 +53,8 @@ export function noteStop(client: QueryClient, makerspaceId: number, binding: { i
     old => old && { ...old, results: old.results.map(adapter) });
   // A printer's binding is another row of the same machine.
   if (binding.machine_id !== null) client.setQueriesData<Target[]>({ queryKey: ["printer-bindings", makerspaceId] }, old => old?.map(mark));
+  // Read again at once: only the server knows of a stop of somebody else that this one now covers.
+  for (const queryKey of [["device-adapters", makerspaceId, "detail"], ["device-adapters", makerspaceId, "list"], ["printer-bindings", makerspaceId]]) {
+    void client.invalidateQueries({ queryKey });
+  }
 }

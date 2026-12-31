@@ -5,6 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
+import { LastStopNote } from "./LastStopNote";
 import { machineKey, noteStop, sendStart, startsOf } from "./machineStarts";
 import { StopFailed } from "./StopFailed";
 import { stopLast } from "./stopLast";
@@ -49,7 +50,8 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   // "always": offline, a command must fail now, not wait and act on the machine when the connection returns.
   const run = useMutation({ networkMode: "always", mutationFn: async (action: Pending) => {
     const { capability, command, params } = action;
-    const operation = idOf(action)({ binding: binding.id, capability, command, params });
+    // A stop the screen learnt of makes it a new press: the old key would answer a start that the stop closed.
+    const operation = idOf(action)({ binding: binding.id, capability, command, params, afterStop: action.afterStop });
     return capability === "control" ? sendStart(client, machine, () => send(action, operation)) : send(action, operation);
   }, onSuccess: (_row, action) => { idOf(action)(null); if (action.capability === "control") check.reset(); done(action); } });
   // Its own mutation: a start that gets no answer never holds a stop back (screens-02b-r4 F4).
@@ -81,13 +83,15 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
         <button type="button" className="desk-button" disabled={disabled || run.isPending} onClick={() => { setSent(""); setPending(unlock); }}>{unlock.label}</button></> : null}
     </div>
     {stop.isError ? <StopFailed what="machine" error={stop.error} /> : check.state === "failed" ? <StopFailed what="machine" end={check.end} /> : null}
-    {run.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error)}</p> : null}
+    {run.isError ? <p role="alert" className="text-sm text-danger">{adapterErrorMessage(run.error, run.variables?.label)}</p> : null}
     {sent || run.isPending || stop.isPending ? <LiveStatus className="text-sm text-muted">{check.state === "stopped" && !run.isPending && !stop.isPending && stop.variables ? t`${name} confirmed: ${ph({ actionLabel: stop.variables.label })}.` : sent || t`Sending…`}</LiveStatus> : null}
     <ConfirmDialog open={pending !== null} tone={pending?.danger ? "danger" : "default"}
       title={t`${ph({ pendingLabel: pending?.label ?? "" })}: ${name}?`} confirmLabel={pending?.label ?? t`Confirm`}
       message={pending?.command === "unlock" ? t`The door opens for ${seconds} seconds. This is recorded in the audit log with your name.`
         : pending?.danger ? t`This can stop work that is in progress. The command goes to the bridge and is recorded in the audit log with your name.`
           : t`The command goes to the bridge and is recorded in the audit log with your name.`}
-      onConfirm={() => { if (pending) confirm(pending); }} onCancel={() => setPending(null)} />
+      onConfirm={() => { if (pending) confirm(pending); }} onCancel={() => setPending(null)}>
+      {pending?.capability === "control" && !stops(pending) ? <LastStopNote stop={binding} announce /> : null}
+    </ConfirmDialog>
   </div>;
 }

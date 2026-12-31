@@ -11,8 +11,7 @@ import { invalidateJobViews } from "../machineJobsApi";
 
 export type PrinterBinding = { id: string; makerspace: number; device: string; machine: number | null; enabled: boolean;
   auto_apply_terminal: boolean; created_at: string; updated_at: string;
-  /** The newest stop of the machine; a new job sends it back as `after_stop` (decision 2411). */
-  last_stop_id?: string | null };
+ } & import("../adapters/LastStopNote").LastStop;
 export type PrinterJobState = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
 export type PrinterJob = { review_reason?: string; id: string; device: string; machine: number | null; service_request: number | null;
   machine_name: string; service_request_name: string; external_job_id: string; state: PrinterJobState;
@@ -37,7 +36,8 @@ export const printerKeys = {
 };
 
 export function usePrinterBindings(space: number) {
-  return useQuery({ queryKey: printerKeys.bindings(space),
+  // Read again from time to time: the job form points at a recent stop of the printer's machine.
+  return useQuery({ queryKey: printerKeys.bindings(space), refetchInterval: 30_000,
     queryFn: () => collectPublicPages(page => staffRequest<PaginatedResponse<PrinterBinding>>(
       `/admin/makerspace/${space}/device-printer-bindings${page > 1 ? `?page=${page}` : ""}`,
     )) });

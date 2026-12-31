@@ -13,6 +13,7 @@ import { useJobMutation, usePrinterJob, usePrinterJobs, type PrinterBinding, typ
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable, StructuredApiError } from "../../../../../lib/api/errors";
 import { adapterError } from "../adapters/adapterCopy";
+import { LastStopNote } from "../adapters/LastStopNote";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const states = (): Record<PrinterJobState, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> => ({
@@ -74,7 +75,7 @@ function JobDetail({ id }: { id: string }) {
 }
 
 /** The refusal after a stop is said in the screen's own words; everything else as the server answered it. */
-const startError = (error: Error) => error instanceof StructuredApiError && error.code === "machine_stopped" ? adapterError(error) : error;
+const startError = (error: Error) => error instanceof StructuredApiError && error.code === "machine_stopped" ? adapterError(error, t`Send to printer`) : error;
 
 function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   makerspaceId: number; machineTypeId: number; bindings: PrinterBinding[]; label: (row: PrinterBinding) => string;
@@ -106,6 +107,7 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
         onChange={event => setExternalId(event.target.value)} /></label>
     <button type="submit" className="desk-button min-h-11" disabled={!bindingId || !requestId || !externalId.trim() || send.isPending}>
       {send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to printer`}</button>
+    <LastStopNote stop={binding} announce={requestId !== ""} />
     {board.error ? <div className="basis-full"><ErrorBlock error={board.error} resource={t`running jobs`} onRetry={isRetryable(board.error) ? () => void board.refetch() : undefined} /></div> : null}
     {send.error ? <div className="basis-full"><ErrorBlock error={startError(send.error)} /></div> : null}
   </form>;

@@ -10,6 +10,7 @@ import { useJobMutation } from "../integrations/printerApi";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
 import { JobCancel } from "./JobCancel";
+import { LastStopNote } from "./LastStopNote";
 import { machineKey, noteStop, sendStart } from "./machineStarts";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
@@ -47,11 +48,12 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
             <option value="">{running.length ? t`Choose a job…` : t`Nothing running on this machine`}</option>
             {running.map(job => <option key={job.id} value={job.id}>{job.title || t`Request ${ph({ jobId: job.id })}`}</option>)}</select></label>
         <button type="submit" className="desk-button min-h-11" disabled={disabled || !requestId || send.isPending}>{send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to adapter`}</button>
+        <LastStopNote stop={binding} announce={requestId !== ""} />
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Show`}</span>
           <select className="desk-input min-h-11" value={state} onChange={event => { setState(event.target.value); setPage(1); }}>
             <option value="">{t`All jobs`}</option>{(Object.keys(STATE) as State[]).map(key => <option key={key} value={key}>{STATE[key].label}</option>)}</select></label>
       </form>
-      {send.isError ? <p role="alert" className="text-danger">{adapterErrorMessage(send.error)}</p> : null}
+      {send.isError ? <p role="alert" className="text-danger">{adapterErrorMessage(send.error, t`Send to adapter`)}</p> : null}
       {jobs.error && !leaving ? <ErrorBlock error={jobs.error} resource={t`jobs`} onRetry={isRetryable(jobs.error) ? () => void jobs.refetch() : undefined} /> : null}
       {jobs.isSuccess && !leaving && !rows.length ? <p className="text-muted">{t`No jobs match.`}</p> : null}
       <ul className="grid gap-2" aria-label={t`Adapter jobs`}>{rows.map(job => <li key={job.id} className="flex flex-wrap items-center gap-2 rounded-control border border-line p-3">

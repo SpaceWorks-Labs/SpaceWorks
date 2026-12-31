@@ -3,7 +3,7 @@ import { StructuredApiError } from "../../../../../lib/api/errors";
 import type { BindingState, Capability, ControlCommand, TargetType } from "./adaptersApi";
 
 /** Plain-language copy for the typed refusals of the adapter routes (ADAPTER-CONSOLE contract). */
-export function adapterErrorMessage(error: unknown): string {
+export function adapterErrorMessage(error: unknown, startButton?: string): string {
   if (!(error instanceof StructuredApiError)) return error instanceof Error ? error.message : t`Something went wrong. Try again.`;
   const limit = typeof error.body.limit === "number" || typeof error.body.limit === "string" ? String(error.body.limit) : "";
   switch (error.code) {
@@ -12,7 +12,7 @@ export function adapterErrorMessage(error: unknown): string {
       : t`This space has reached the number of bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit.`;
     case "adapter_watch_streams_quota_reached": return t`Too many camera watches are open at once. End one, or wait for it to expire, then try again.`;
     case "adapter_snapshots_quota_reached": return t`This space has used all the camera snapshots its plan allows this month.`;
-    case "machine_stopped": return machineStopped(error);
+    case "machine_stopped": return startButton ? machineStopped(error, startButton) : error.message;
     case "binding_exists": return t`That target is already bound to this adapter.`;
     case "adapter_revoked": return t`This adapter has been revoked and can no longer be used.`;
     case "capability_missing": return t`This target does not offer that action.`;
@@ -31,15 +31,15 @@ export function adapterErrorMessage(error: unknown): string {
 }
 
 /** A start that arrived after a stop the screen did not know (decision 2411). The server names who only to those who may read it. */
-function machineStopped(error: StructuredApiError): string {
+function machineStopped(error: StructuredApiError, button: string): string {
   const who = typeof error.body.stopped_by === "string" ? error.body.stopped_by : "";
-  if (who) return t`${who} stopped this machine in the meantime. Look at the machine, then press the start button again if it is safe.`;
-  if (error.body.automatic === "true") return t`This machine was switched off automatically in the meantime. Look at the machine, then press the start button again if it is safe.`;
-  return t`This machine was stopped in the meantime. Look at the machine, then press the start button again if it is safe.`;
+  if (who) return t`${who} stopped this machine in the meantime. Look at the machine. If it is safe, press “${button}” again.`;
+  if (error.body.automatic === "true") return t`This machine was switched off automatically in the meantime. Look at the machine. If it is safe, press “${button}” again.`;
+  return t`This machine was stopped in the meantime. Look at the machine. If it is safe, press “${button}” again.`;
 }
 
 /** The same plain words as an Error, for the shared dialogs and lists that take one. */
-export const adapterError = (error: unknown): Error | undefined => error ? new Error(adapterErrorMessage(error)) : undefined;
+export const adapterError = (error: unknown, startButton?: string): Error | undefined => error ? new Error(adapterErrorMessage(error, startButton)) : undefined;
 
 /** What a bridge says it is (`adapter_kind` in the hello message). */
 export function adapterKindLabel(kind: string): string {

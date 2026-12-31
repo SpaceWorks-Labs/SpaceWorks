@@ -30,10 +30,13 @@ same_key() {
   [[ "$one" == "$other" ]]
 }
 
+# The value of NAME in FILE, to compare it with the given one.
+stored_key() { env_file_value "$1" "$2" || { echo "$1 was not compared, and nothing was changed. You can also run the command again without $1." >&2; return 65; }; }
+
 # NAME was given, and FILE is the only place that may hold it: the same key goes on, any other one is refused.
 check_stored_key() {
   local stored
-  stored="$(env_file_value "$1" "$2")" || return
+  stored="$(stored_key "$1" "$2")" || return
   ! same_key "$1" "$stored" "${!1}" || return 0
   [[ -n "$stored" ]] || refuse_unknown_key "$1" "$2"
   refuse_other_stored_key "$1" "$2"

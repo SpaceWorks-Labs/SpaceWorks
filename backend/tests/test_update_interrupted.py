@@ -74,6 +74,19 @@ def test_killed_while_the_app_is_stopped(server, where):
     assert "checkpoint" in record and "activity" not in record
 
 
+@pytest.mark.parametrize("account", ["", f"ACCOUNT_PII_MASTER_KEY={'a' * 43}=\n"], ids=["account-key-added", "account-key-stored"])
+@pytest.mark.parametrize("secret", ["abc$def-hand-made-key", '"abc$def-hand-made-key"'], ids=["bare", "double-quoted"])
+def test_a_stored_key_that_only_compose_can_read_stops_no_update_when_none_is_given(host, secret, account):  # noqa: F811
+    """Compose replaces "$def", so our scripts cannot know this key; the app runs with it (P4 review F6)."""
+    server = Server(host, f"SECRET_KEY={secret}\n{account}")
+    kill(server, "before-check_update_backup_before_migration")
+    result = server.update()
+    finished(server, result)
+    assert "Finishing it now" in result.stdout
+    saved = server.settings.read_text(encoding="utf-8")
+    assert f"SECRET_KEY={secret}\n" in saved and "\nACCOUNT_PII_MASTER_KEY=" in saved
+
+
 def test_an_update_that_only_added_its_own_settings_asks_nothing(server):
     kill(server, "after-refresh_compose_config")
     result = server.update()

@@ -35,7 +35,7 @@ def unquote(value):
         value = value.partition(" #")[0].rstrip()
         body, plain = value.replace("$$", "$"), value.replace("$$", "")
     if "$" in plain:
-        raise RuntimeError("A static environment value holds a $ that Compose replaces; use single quotes.")
+        raise RuntimeError("A static environment value holds a $ that Compose replaces; write the value in use in single quotes.")
     return body
 
 
@@ -43,7 +43,7 @@ def _unescaped(part):
     if part[0] == "$$":
         return "$"
     if part[1] in "abcfv0":
-        raise RuntimeError("A static environment value uses an escape code; use single quotes.")
+        raise RuntimeError("A static environment value uses an escape code; write the value in use in single quotes.")
     return {"n": "\n", "r": "\r", "t": "\t", '"': '"', "\\": "\\", "$": "$"}.get(part[1], part[0])
 
 

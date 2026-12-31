@@ -80,7 +80,7 @@ check_recovered_keys() {
   for name in "${RECOVERED_KEY_NAMES[@]}"; do
     [[ -n "${!name:-}" ]] || continue
     if [[ -n "$file" ]]; then
-      stored="$(env_file_value "$name" "$file")" || return
+      stored="$(stored_key "$name" "$file")" || return
       ! same_key "$name" "$stored" "${!name}" || continue
       [[ -z "$stored" ]] || refuse_other_stored_key "$name" "$file"
       # These two are added by apply_key_backfill, once it is proven that no data needs another one.
@@ -116,13 +116,18 @@ in EVENT_REGISTRATION_CREDENTIAL_KEYS. Give both values from the same saved sett
 }
 
 # The app refuses saved account details while their key is also another key (encryption.E101). Two keys that are both
-# stored already are left alone: an update must not stop on them, and neither may be replaced here.
+# stored already are left alone: an update must not stop on them, and neither may be replaced here. So only a key that
+# was given is compared, and no other one is read: a server that runs today may hold one that only Compose can read.
 check_account_key_is_its_own() {
-  local file="$1" name account other stored
+  local file="$1" name account other stored names=(PII_MASTER_KEY PII_SEARCH_HASH_KEY AUDIT_MAC_MASTER_KEY PUSH_TOKEN_HMAC_KEY SECRET_KEY)
+  local given="${ACCOUNT_PII_MASTER_KEY:-}"
+  for name in "${names[@]}"; do given+="${!name:-}"; done
+  [[ -n "$given" ]] || return 0
   stored="$(env_file_value ACCOUNT_PII_MASTER_KEY "$file")" || return
   account="${stored:-${ACCOUNT_PII_MASTER_KEY:-}}"
   [[ -n "$account" ]] || return 0
-  for name in PII_MASTER_KEY PII_SEARCH_HASH_KEY AUDIT_MAC_MASTER_KEY PUSH_TOKEN_HMAC_KEY SECRET_KEY; do
+  for name in "${names[@]}"; do
+    [[ -z "$stored" || -n "${!name:-}" ]] || continue
     other="$(env_file_value "$name" "$file")" || return
     [[ -z "$stored" || -z "$other" ]] || continue
     ! same_key ACCOUNT_PII_MASTER_KEY "$account" "${other:-${!name:-}}" \

@@ -14,6 +14,11 @@
 [[ -z "${STATIC_ENV+x}" || "${STATIC_ENV@a}" != *x* ]] || unset STATIC_ENV
 
 env_file_refuse() {
+  # Compose changes this value, so quotes around what is written there would give the app another one, even another key.
+  if [[ "${3:-}" == changed ]]; then
+    printf 'The saved setting %s %s The app does not use it as it is written. Write the value that the app uses now in single quotes: %s='\''value in use'\''\n' "$1" "$2" "$1" >&2
+    return 65
+  fi
   printf 'The saved setting %s %s Write it in single quotes: %s='\''value'\''\n' "$1" "$2" "$1" >&2
   return 65
 }
@@ -36,14 +41,14 @@ env_value_decode() {
       while [[ -n "$body" ]]; do
         char="${body:0:1}"; next="${body:1:1}"; body="${body:1}"
         if [[ "$char" == '$' ]]; then
-          [[ "$next" == '$' ]] || { env_file_refuse "$name" 'contains a $ that Compose replaces.'; return; }
+          [[ "$next" == '$' ]] || { env_file_refuse "$name" 'contains a $ that Compose replaces.' changed; return; }
           body="${body:1}"
         elif [[ "$char" == \\ ]]; then
           body="${body:1}"
           case "$next" in
             n) char=$'\n' ;; r) char=$'\r' ;; t) char=$'\t' ;;
             \\|\"|'$') char="$next" ;;
-            [abcfv0]) env_file_refuse "$name" 'uses an escape code.'; return ;;
+            [abcfv0]) env_file_refuse "$name" 'uses an escape code.' changed; return ;;
             *) char="\\$next" ;;
           esac
         fi
@@ -53,7 +58,7 @@ env_value_decode() {
     *)
       raw="${raw%%" #"*}"
       raw="${raw%"${raw##*[![:space:]]}"}"
-      [[ "${raw//'$$'/}" != *'$'* ]] || { env_file_refuse "$name" 'contains a $ that Compose replaces.'; return; }
+      [[ "${raw//'$$'/}" != *'$'* ]] || { env_file_refuse "$name" 'contains a $ that Compose replaces.' changed; return; }
       printf '%s' "${raw//'$$'/'$'}" ;;
   esac
 }

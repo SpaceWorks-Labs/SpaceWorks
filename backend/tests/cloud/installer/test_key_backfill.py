@@ -311,6 +311,48 @@ def test_the_account_key_must_be_a_key_of_its_own(tmp_path, name):
     assert stored.returncode == 0, stored.stderr
 
 
+# A hand-made key, as Django's own generator makes them. Compose replaces "$def", so the app runs with another value.
+DOLLAR = pytest.mark.parametrize("secret", ["abc$def-hand-made-key", '"abc$def-hand-made-key"'], ids=["bare", "double-quoted"])
+
+
+@DOLLAR
+def test_a_server_whose_secret_key_only_compose_can_read_goes_on_when_nothing_is_given(tmp_path, secret):
+    """Setup again and an update (both plan, then add what is missing), and the check of a restore (review F6)."""
+    settings = tmp_path / ".env"
+    settings.write_bytes(f"SECRET_KEY={secret}\n".encode())
+    every = "plan_key_backfill\napply_key_backfill\nbackfill_absent_continuity_keys\n"
+    first = run(tmp_path, steps=every)
+    assert first.returncode == 0, first.stderr
+    saved = settings.read_bytes()
+    assert saved.startswith(f"SECRET_KEY={secret}\n".encode()) and b"\nACCOUNT_PII_MASTER_KEY=" in saved
+    again = run(tmp_path, steps=every + 'check_only_stored_keys "$ROOT/.env"\n')
+    assert again.returncode == 0, again.stderr
+    assert settings.read_bytes() == saved
+
+
+def test_no_check_reads_a_stored_key_when_nothing_is_given(tmp_path):
+    """Setup and update (check_given_keys), rollback, restore and the settings scripts (check_only_stored_keys)."""
+    original = "".join(f"{name}=abc$def\n" for name in KEYS).encode()
+    (tmp_path / ".env").write_bytes(original)
+    result = run(tmp_path, steps='check_given_keys\nRELEASE_ROLLBACK=1 check_given_keys\ncheck_only_stored_keys "$ROOT/.env"\n'
+                                 'check_recovered_keys "$ROOT/.env"\ncheck_supplied_continuity_keys "$ROOT/.env"\n')
+    assert (result.returncode, result.stderr) == (0, "")
+    assert (tmp_path / ".env").read_bytes() == original
+
+
+@DOLLAR
+def test_the_advice_for_such_a_key_never_changes_the_key_in_use(tmp_path, secret):
+    original = f"SECRET_KEY={secret}\nACCOUNT_PII_MASTER_KEY={URL_SAFE}\n".encode()
+    (tmp_path / ".env").write_bytes(original)
+    result = run(tmp_path, SECRET_KEY="given-secret")
+    assert result.returncode != 0 and (tmp_path / ".env").read_bytes() == original
+    assert "Write the value that the app uses now" in result.stderr and "again without SECRET_KEY" in result.stderr
+    assert "hand-made" not in result.stderr and "given-secret" not in result.stderr
+    # Another key that is given is compared without reading this one.
+    other = run(tmp_path, steps='check_supplied_continuity_keys "$ROOT/.env"\n', ACCOUNT_PII_MASTER_KEY=URL_SAFE)
+    assert other.returncode == 0, other.stderr
+
+
 @pytest.mark.parametrize("name,value", [("PUSH_TOKEN_HMAC_KEY", "p" * 64), ("ACCOUNT_PII_MASTER_KEY", MASTER),
                                         ("ACCOUNT_PII_MASTER_KEY_PREVIOUS", MASTER), (VERSION, "1")])
 def test_a_key_that_is_declared_but_empty_is_not_called_another_value(tmp_path, name, value):

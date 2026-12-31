@@ -92,6 +92,9 @@ def test_a_value_that_compose_would_change_is_refused_with_the_remedy(tmp_path, 
     result = bash("env_file_value SMTP saved.conf", tmp_path)
     assert result.returncode == 65 and result.stdout == b""
     assert b"SMTP" in result.stderr and b"single quotes" in result.stderr
+    # Compose reads these as another value: quotes around the written one would change it, for a key even fatally.
+    changed = b"$" in result.stderr or b"escape code" in result.stderr
+    assert (b"Write the value that the app uses now" in result.stderr) is changed
 
 
 def compose_command():

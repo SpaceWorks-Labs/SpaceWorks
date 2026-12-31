@@ -48,7 +48,7 @@ def made_columns(invoke, case, patch):
 def notice(invoke, case, patch):
     from apps.accounts import email_change_mail
     sent = []
-    patch.setattr(email_change_mail, "_dispatch", lambda user, address, subject, template, context, event: sent.append(context()["at"]))
+    patch.setattr(email_change_mail, "_dispatch", lambda user, address, subject, template, context, event, **source: sent.append(context()["at"]))
     for at in probes(case):
         freeze(patch, at)
         invoke(NS(pk=1), "a@example.test", email_change_mail.RETURNED)

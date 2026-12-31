@@ -39,6 +39,8 @@ PURGE_REFUSED = inline_serializer("SpacePurgeRefused", {
     "hosting": inline_serializer("SpacePurgeHostingMoney", {
         "number": serializers.CharField(), "reference": serializers.CharField(), "currency": serializers.CharField(),
         "amount_minor": serializers.IntegerField(), "refunded": serializers.BooleanField(),
+        "returned_minor": serializers.IntegerField(), "invoice_open": serializers.BooleanField(),
+        "certain_on": serializers.DateField(allow_null=True),
     }, many=True, required=False),
 })
 

@@ -134,6 +134,15 @@ def _hosting(space):
     return {"hosting_type": stored_type(space), "hosted": is_hosted(space)}
 
 
+def _waiting_for(space, control):
+    """A purge past its date that money holds: say why, so it does not only look overdue."""
+    if control.purge_due_at is None or control.purge_due_at > timezone.now():
+        return []
+    from apps.managed_hosting.purge_hold import hold_lines
+
+    return hold_lines(space)
+
+
 def card(space, *, detail=False, viewer=None):
     from apps.audit.models import AuditLog
     from apps.tenant_migration.aborted_import_purge import purge_notice
@@ -171,6 +180,7 @@ def card(space, *, detail=False, viewer=None):
                 "purge_grace_days": control.purge_grace_days, "note": control.schedule_note,
                 "scheduled_by": _who(control.scheduled_by), "scheduled_at": control.scheduled_at,
                 "last_schedule_error_at": control.last_schedule_error_at,
+                "waiting_for": _waiting_for(space, control),
                 "reminders_sent": [key for key in control.reminders_sent if key != "blocked"],
             }
     from .plan_hook import plan_summary

@@ -46,7 +46,8 @@ def test_the_confirmation_is_kept_in_the_platform_audit_log(money):
     purge_hold.require_returned(SPACE, "root", True)
     assert money.record.call_args.args == ("root", "managed_hosting.extra_payment_settled_outside")
     assert money.record.call_args.kwargs == {"makerspace": None, "target": None, "meta": {
-        "number": "H-1", "reference": "pay_1", "amount_minor": 5000, "currency": "INR"}}
+        "number": "H-1", "reference": "pay_1", "amount_minor": 5000, "currency": "INR",
+        "refunded": False, "returned_minor": 0}}
 
 
 @pytest.mark.parametrize(("days", "open_rows"), [(1, 1), (46, 0)])

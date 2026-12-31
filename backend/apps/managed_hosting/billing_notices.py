@@ -16,8 +16,8 @@ from apps.integrations.notification_sources import NotificationSource
 from .availability import plans_enabled
 from .billing_contacts import authorized
 from .billing_wording import (
-    REFUND_FAILED_OPERATOR, REFUND_FAILED_PAYER, REFUND_HELD_OPERATOR, REFUND_MADE, REFUND_OFF_OPERATOR,
-    REFUND_WORDING,
+    ANY_STATUS, REFUND_FAILED_OPERATOR, REFUND_FAILED_PAYER, REFUND_MADE, REFUND_OFF_OPERATOR, REFUND_WORDING,
+    WHEN_OFF,
 )
 from .hosting_type import hosted_q, hosting_active, is_hosted
 from .models import HostingInvoice
@@ -37,9 +37,25 @@ LABELS = {"issued": gettext_noop("issued"), "paid": gettext_noop("paid"), "voide
           "refund_made": gettext_noop("refund made")}
 
 
+def amount_text(amount_minor, currency):
+    """The amount for a sentence; a currency outside our list is written in its smallest unit."""
+    from apps.payments.currencies import supported_minor_unit_exponent
+
+    try:
+        exponent = supported_minor_unit_exponent(currency)
+    except ValueError:
+        return gettext("%(count)s minor units") % {"count": amount_minor}
+    return format(Decimal(amount_minor) / 10 ** exponent, f".{exponent}f")
+
+
+def _marker(slot_or_revision, position):
+    parts = str(slot_or_revision).split(":")
+    return parts[position] if len(parts) > position else ""
+
+
 def _wording(receipt):
     """(payer's text, operator's text, subject label) of a failed or unfinished refund notice."""
-    marker = receipt.meta["revision"].split(":")[1] if receipt else ""
+    marker = _marker(receipt.meta["revision"], 1) if receipt else ""
     return REFUND_WORDING.get(marker, (REFUND_FAILED_PAYER, REFUND_FAILED_OPERATOR, LABELS["refund_failed"]))
 
 
@@ -72,10 +88,12 @@ def _space_told(invoice):
     return bool(plans_enabled() and invoice.makerspace_id and is_hosted(invoice.makerspace_id))
 
 
-def _live(invoice, kind):
+def _live(invoice, kind, marker=""):
     # The money of a failed refund is the platform's: its operator hears of it with plans off or the space gone.
     if kind != "refund_failed" and not _space_told(invoice):
         return False
+    if marker in ANY_STATUS:  # the operator's: a waiting deletion, or money after one
+        return True
     if kind in ("refund_failed", "refund_made"):  # extra money exists only on a closed invoice
         return invoice.status != "open"
     expected = "paid" if kind == "paid" else "void" if kind == "voided" else "open"
@@ -90,7 +108,7 @@ def notify(invoice, kind, *, slot=None):
     with transaction.atomic():
         lock_makerspaces((invoice.makerspace_id,), role="lock_only", for_pii=True)
         row = HostingInvoice.objects.select_for_update().get(pk=invoice.pk)
-        if not _live(row, kind):
+        if not _live(row, kind, _marker(slot, 0)):
             return None
         revision = f"{row.due_on}:{slot or kind}"
         existing = AuditLog.objects.filter(action=ACTION, target_type="managed_hosting.hostinginvoice",
@@ -98,7 +116,7 @@ def notify(invoice, kind, *, slot=None):
         if existing:
             return existing
         managers, operators = recipients(row)
-        if not _space_told(row) or str(slot).startswith("refund-held:"):
+        if not _space_told(row) or _marker(slot, 0) in ANY_STATUS:
             managers = set()
         if kind == "payment_failed":  # the payer's side only
             operators = set()
@@ -155,7 +173,7 @@ def prepare(log):
     if receipt is None:
         return False
     row = HostingInvoice.objects.filter(pk=receipt.target_id).first()
-    if (row is None or not _live(row, receipt.meta["kind"])
+    if (row is None or not _live(row, receipt.meta["kind"], _marker(receipt.meta["revision"], 1))
             or not receipt.meta["revision"].startswith(str(row.due_on) + ":")):
         return False
     managers, operators = recipients(row)
@@ -165,17 +183,15 @@ def prepare(log):
     user = User.objects.filter(pk=log.recipient_id, email_verified_at__isnull=False).first()
     if log.recipient_id not in allowed or user is None or not user.email:
         return False
-    from apps.payments.currencies import supported_minor_unit_exponent
     from apps.integrations.delivery_content import render as mail_content
     from config.locale_resolution import override_for
     from .models import PlatformHostingBillingSettings
-    exponent = supported_minor_unit_exponent(row.currency)
-    values = {"number": row.number, "currency": row.currency,
-        "amount": format(Decimal(row.amount_minor) / 10 ** exponent, f".{exponent}f"), "due_on": str(row.due_on)}
+    values = {"number": row.number, "currency": row.currency, "due_on": str(row.due_on)}
     configured = PlatformHostingBillingSettings.load().notice_templates
     variant = "operator" if user.pk in operators else "tenant"
     templates = configured.get(variant, configured).get(receipt.meta["kind"], {})
     with override_for(user=user):
+        values["amount"] = amount_text(row.amount_minor, row.currency)
         values["kind"] = gettext(LABELS[receipt.meta["kind"]])
         if receipt.meta["kind"] == "payment_failed":
             mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),
@@ -184,9 +200,11 @@ def prepare(log):
         if receipt.meta["kind"] == "refund_failed":  # no configured wording and no amount: the invoice's is not the refund's
             payer, operator, label = _wording(receipt)
             wording = operator if variant == "operator" else payer
-            if variant == "operator" and not plans_enabled() and operator != REFUND_HELD_OPERATOR:
-                wording = REFUND_OFF_OPERATOR
+            marker = _marker(receipt.meta["revision"], 1)
+            if variant == "operator" and not plans_enabled():
+                wording = WHEN_OFF.get(marker, REFUND_OFF_OPERATOR)
             values["kind"] = gettext(label)
+            values["date"] = _marker(receipt.meta["revision"], 2)
             mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),
                          text_body=gettext(wording).format(**values))
             return True

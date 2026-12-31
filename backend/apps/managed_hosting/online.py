@@ -243,6 +243,9 @@ def settle(event):
                         received_on=timezone.localdate(), amount_minor=invoice.amount_minor, note="", actor=None)
         except IntegrityError:
             return False
+        if invoice.makerspace_id is None:  # paid after its space was deleted
+            from .mismatch_notice import notify_superadmins
+            notify_superadmins(invoice, str(event["reference"])[:200])
         if getattr(event, "session_id", None) not in (None, invoice.provider_session_id):
             _clear_checkout(invoice, None)  # a late success of an earlier page: close the newer one
     return True

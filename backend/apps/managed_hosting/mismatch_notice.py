@@ -9,15 +9,25 @@ logger = logging.getLogger(__name__)
 EVENT = "hosting_invoice_payment_mismatch"
 
 
+def _tell_after_deletion(invoice, reference):
+    from .billing_notices import notify
+
+    try:
+        notify(invoice, "refund_failed", slot=f"after-delete:{reference}")
+    except Exception as exc:  # the recorded payment stands; platform billing shows it
+        logger.error("hosting_mismatch_notice_missing_space", extra={
+            "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__,
+            "makerspace_id_snapshot": invoice.makerspace_id_snapshot,
+        })
+
+
 def notify_superadmins(invoice, reference):
     """One inbox row per superadmin per (invoice, provider reference); a retry hits the unique event_key.
 
     Fail-safe: a savepoint contains any failure so the audit write and the webhook response are unaffected.
     """
-    if invoice.makerspace_id is None:
-        logger.error("hosting_mismatch_notice_missing_space", extra={
-            "hosting_invoice_id": invoice.pk, "makerspace_id_snapshot": invoice.makerspace_id_snapshot,
-        })
+    if invoice.makerspace_id is None:  # no inbox belongs to a deleted space: the operators get the mail
+        _tell_after_deletion(invoice, reference)
         return
     try:
         from apps.accounts.models import User

@@ -41,6 +41,8 @@ class SpaceScheduleStateSerializer(serializers.Serializer):
     scheduled_at = serializers.DateTimeField(allow_null=True)
     last_schedule_error_at = serializers.DateTimeField(allow_null=True)
     reminders_sent = serializers.ListField(child=serializers.CharField())
+    waiting_for = serializers.ListField(child=serializers.CharField(),
+                                        help_text="Why a due purge waits, as sentences; empty when nothing holds it.")
 
 
 class SpaceHealthDrillSerializer(serializers.Serializer):

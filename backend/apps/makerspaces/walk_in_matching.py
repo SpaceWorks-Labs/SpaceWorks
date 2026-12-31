@@ -83,6 +83,7 @@ def use_existing(actor, makerspace, user_id, phone):
     from django.utils.translation import gettext
     from rest_framework.exceptions import PermissionDenied
 
+    from apps.hardware_requests.lending_privacy import refusals_about
     from apps.makerspaces.guest_pass_issue import issue_staff_pass
     from apps.makerspaces.guest_pass_queries import active_pass_for
     from apps.makerspaces.models import MakerspaceMembership
@@ -99,4 +100,5 @@ def use_existing(actor, makerspace, user_id, phone):
         return live
     if not walk_in_creates_guest_pass(makerspace):
         raise refused
-    return issue_staff_pass(actor, makerspace, user)[0]
+    with refusals_about(actor, makerspace.pk, user):  # the desk may hand out, not read member rules (2408)
+        return issue_staff_pass(actor, makerspace, user)[0]

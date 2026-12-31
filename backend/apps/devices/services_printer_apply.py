@@ -11,6 +11,7 @@ from apps.machines.consumable_usage import awaits_staff_price
 from apps.devices.errors_printers import PrinterConflict
 from apps.devices.models import Device, DeviceCommand, PrinterJob
 from apps.devices.principal import DevicePrincipal
+from apps.devices.printer_review_notice import notify_parked
 from apps.devices.printer_access import (
     auto_applies, authorize_staff, live_target, lock_printer_tenant, locked_device, owned_job, require_running_request,
     scope_printers,
@@ -110,7 +111,8 @@ def _require_material_settled(actor, job, request, waive):
                  meta={"job_id": str(job.pk)})
 
 
-def apply_report(principal, job_id, *, actor=None, waive_material=False):
+def apply_report(principal, job_id, *, actor=None, waive_material=False, tell_staff=True):
+    """`tell_staff=False` is for a caller that sends its own review notice."""
     try:
         return _apply(principal, job_id, actor=actor, waive_material=waive_material)
     except WorkflowApplicationFailed as failure:
@@ -131,12 +133,16 @@ def apply_report(principal, job_id, *, actor=None, waive_material=False):
                 live_target(job, device, require_running=False, conceal=True)
             if job.state == "applied":
                 return job
+            newly_parked = job.state != "needs_review"
             job.state = "needs_review"
             job.save(update_fields=["state"])
             command.last_error_code = "workflow_application_failed"
             command.save(update_fields=["last_error_code", "updated_at"])
             record(makerspace, device, "printer_result_needs_review", actor=actor, job=job, command=command,
                    outcome="workflow_application_failed")
+            # A staff member applying it sees the answer; an unattended report has nobody watching.
+            if tell_staff and newly_parked and actor is None:
+                notify_parked(makerspace, job)
             return job
 
 

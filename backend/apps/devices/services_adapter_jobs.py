@@ -243,7 +243,7 @@ def report(principal, job_id, body):
 
         _record_profile(principal, job, entries)
         if job.state == PrinterJob.State.REPORTED:
-            job = apply_report(principal, job_id)
+            job = apply_report(principal, job_id, tell_staff=False)
         reply = {"job_id": str(job.pk), "state": job.state, "operation_id": body["operation_id"]}
         audit.record(None, REPORT_ACK, makerspace=device.makerspace, target=job,
                      meta={"intent_sha256": intent, "acknowledgement": reply})

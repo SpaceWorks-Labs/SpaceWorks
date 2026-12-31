@@ -150,11 +150,15 @@ EMIT_SOURCES = {
     "machine_service.": "machine_service",
     "stocktake.": "stocktake",
     "email.": "email",
+    "devices.": "devices",
+    "events.venue_fee": "events",
+    "reports.": "reports",
 }
 from .notification_catalog_safety import EMIT_SOURCES_SAFETY  # noqa: E402
 EMIT_SOURCES.update(EMIT_SOURCES_SAFETY)
 # `destination_auto_disabled` is delivery health for the notifications module itself.
-EMIT_EXEMPT = frozenset({"destination_auto_disabled"})
+# `maintenance.message_not_sent` is gated per repair area before it is sent.
+EMIT_EXEMPT = frozenset({"destination_auto_disabled", "maintenance.message_not_sent"})
 
 
 def family_source(feature):

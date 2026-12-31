@@ -64,6 +64,17 @@ FEATURE_MODULES = {
     NotificationFeature.PRESENCE: "presence",
 }
 
+# Events that follow their own switch (`EVENT_SOURCES`, asked first) and not their family's module. So does every
+# payments event: the ledger is core, and shop orders, donations and the other optional money features each have
+# a switch there. The payments entry above only answers for the category as a whole.
+OWN_SWITCH = frozenset(
+    {(NotificationFeature.HARDWARE_REQUESTS, event) for event in (
+        "issue_reported", "repair_quote_pending", "repair_closed", "maintenance_due_soon", "maintenance_overdue")}
+    | {(NotificationFeature.MAINTENANCE, event) for event in (
+        "issue_reported", "repair_quote_pending", "repair_dispatched", "repair_closed", "incident_reported")}
+    | {(NotificationFeature.MEMBERS, "event_card_issued")}
+)
+
 
 def feature_available(makerspace, feature, *, source_kind="", event="") -> bool:
     """False when the feature's module is not installed for this makerspace.
@@ -75,6 +86,8 @@ def feature_available(makerspace, feature, *, source_kind="", event="") -> bool:
         from .notification_catalog_sources import event_live
         if not event_live(makerspace, feature, event):
             return False
+        if feature == NotificationFeature.PAYMENTS or (feature, event) in OWN_SWITCH:
+            return True
     # These categories are shared by independent domain families. Their registered
     # source still checks the particular job type/revision before every delivery.
     # Inventory is core (no module key): low-stock thresholds are never module-gated, and the

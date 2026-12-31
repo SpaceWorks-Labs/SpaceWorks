@@ -4,7 +4,6 @@
 comparison with NULL is false. So a moved time limit, or a lost tenant clause, changes which rows come back. An
 unknown lookup or attribute raises instead of passing. This file registers no case.
 """
-from contextlib import nullcontext
 from datetime import timedelta
 import operator
 from types import SimpleNamespace as NS
@@ -27,10 +26,13 @@ def freeze(case, patch):
 
 
 def no_db(patch):
-    """Atomic blocks of an already decorated function become no-ops; nothing else about it changes."""
+    """Atomic blocks become no-ops; nothing else about the function changes.
+
+    ``transaction.atomic`` itself is not replaced: a module first imported inside a case would keep the stand-in as its
+    decorator for the rest of the run.
+    """
     patch.setattr(transaction.Atomic, "__enter__", lambda self: None)
     patch.setattr(transaction.Atomic, "__exit__", lambda self, *args: False)
-    patch.setattr(transaction, "atomic", lambda *a, **k: nullcontext())
     patch.setattr(transaction, "on_commit", lambda work, *a, **k: work())
 
 
@@ -98,6 +100,9 @@ class Values(list):
 
     def exists(self):
         return bool(self)
+
+    def iterator(self, **kwargs):
+        return iter(list(self))
 
     def count(self, *args):
         return len(self) if not args else super().count(*args)

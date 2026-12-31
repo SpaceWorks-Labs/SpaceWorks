@@ -3,7 +3,7 @@ import { useRef, useState } from "react";
 
 import { Callout, ErrorBlock, StatusPill } from "../../components/ui";
 import { LogoLoader } from "../../components/LogoLoader";
-import { isRetryable } from "../../lib/api/errors";
+import { isRetryable, outcomeUnknown } from "../../lib/api/errors";
 import { formatDateTime } from "../../lib/format";
 import { useTagOut, useTagOutRelease, useTagOutStart, type TagOutRow } from "./api";
 import { LockedOutBanner } from "./LockedOutBanner";
@@ -22,13 +22,21 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
   const heading = useRef<HTMLHeadingElement>(null);
   const finish = (message: string) => { setDone(message); heading.current?.focus(); };
   useUnsavedWork([reason, note].some(Boolean));
-  if (state.error) return <ErrorBlock error={state.error} resource={t`tag-out state`}
-    onRetry={isRetryable(state.error) ? () => { void state.refetch(); } : undefined} />;
+  // A failed tag-out: say which of the two is true, as an alert, also when reading the state failed too.
+  const failure = start.error ? <div role="alert"><Callout size="inline" tone="danger"
+    lead={state.data?.current ? t`This machine is tagged out. Switch it off by hand and check it.`
+      : outcomeUnknown(start.error) && (state.isFetching || state.error)
+        ? t`We do not know whether this machine was tagged out. Switch it off by hand and check here.`
+        : t`This machine is NOT tagged out. Switch it off by hand, then try again.`}
+    body={start.error.message} /></div> : null;
+  if (state.error) return <>{failure}<ErrorBlock error={state.error} resource={t`tag-out state`}
+    onRetry={isRetryable(state.error) ? () => { void state.refetch(); } : undefined} /></>;
   if (!state.data) return state.isLoading ? <LogoLoader label={t`Loading tag-out…`} size={48} className="min-h-16 py-3" /> : null;
   const { current, history, can_tag_out: canTagOut, can_release: canRelease } = state.data;
   return <section className="grid gap-3" aria-labelledby={`tagout-${machineId}`}>
     <h3 id={`tagout-${machineId}`} ref={heading} tabIndex={-1} className="title-section focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus">{t`Lockout / tag-out`}</h3>
     <LiveStatus className="text-sm font-semibold empty:sr-only">{done}</LiveStatus>
+    {failure}
     {current ? <>
       <LockedOutBanner since={current.started_at} />
       {start.data?.may_still_run ? <Callout size="inline" tone="danger" lead={t`This machine may still be running. Go to it and check.`}
@@ -42,7 +50,7 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
       <p className="text-sm">{current.reason}</p>
       <p className="text-sm text-muted">{t`Tagged out by ${ph({ startedByName: current.started_by_name ?? t`unknown` })}`}</p>
       {canRelease ? <form className="grid gap-2" onSubmit={event => { event.preventDefault();
-        setDone(""); release.mutate({ note: note.trim() }, { onSuccess: () => { setNote(""); finish(t`This machine is released.`); } }); }}>
+        setDone(""); start.reset(); release.mutate({ note: note.trim() }, { onSuccess: () => { setNote(""); finish(t`This machine is released.`); } }); }}>
         <label className="eyebrow grid gap-1">{t`Sign-off note`}
           <input className="desk-input" maxLength={300} required value={note} onChange={event => setNote(event.target.value)} /></label>
         <button className="desk-button-primary w-fit" disabled={release.isPending || !note.trim()}>{t`Sign off and release`}</button>
@@ -53,7 +61,6 @@ export function TagOutPanel({ makerspaceId, machineId }: { makerspaceId: number;
       <label className="eyebrow grid gap-1">{t`Reason`}
         <input className="desk-input" maxLength={300} required value={reason} onChange={event => setReason(event.target.value)} /></label>
       <button className="desk-button-primary w-fit" disabled={start.isPending || !reason.trim()}>{t`Tag out machine`}</button>
-      {start.error ? <p role="alert" className="text-sm text-danger">{start.error.message}</p> : null}
     </form> : null}
     <TagOutHistory rows={history.filter((row: TagOutRow) => row.ended_at)} />
   </section>;

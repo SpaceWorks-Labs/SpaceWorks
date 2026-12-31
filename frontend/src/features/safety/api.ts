@@ -34,6 +34,8 @@ export function useTagOut(msId: number, machineId: number) {
 function useTagOutMutation<Body>(msId: number, machineId: number, suffix: string) {
   const client = useQueryClient();
   return useMutation({
+    // After a failure the panel must say what is true, so it reads the state again (the answer may only be lost).
+    onError: () => { void client.invalidateQueries({ queryKey: safetyKeys.tagout(msId, machineId) }); },
     // A release must never wait for the connection: the machine may have been tagged out again since. A tag-out may.
     networkMode: suffix === "/release" ? "always" : "online",
     mutationFn: (body: Body) => staffRequest<TagOutState>(`${path(machineId)}${suffix}`,

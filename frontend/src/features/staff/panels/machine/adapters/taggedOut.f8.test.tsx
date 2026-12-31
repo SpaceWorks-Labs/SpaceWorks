@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { LiveAnnouncer } from "../../../../../components/ui/EmptyState";
 import { announcerRegion, listenToAnnouncer } from "../../../../../test/announcer";
-import { StructuredApiError } from "../../../../../lib/api/errors";
+import { NetworkError, StructuredApiError } from "../../../../../lib/api/errors";
 import { TagOutPanel } from "../../../../safety/TagOutPanel";
 import { PrinterJobsList } from "../integrations/PrinterJobsList";
 import type { PrinterBinding } from "../integrations/printerApi";
@@ -140,3 +140,23 @@ describe("round 5", () => {
     expect(screen.getByText(/a session on it could not be closed/)).toBeInTheDocument();
   });
 });
+
+describe("round 6: a tag-out that failed says which of the two is true", () => {
+  const row = { id: 1, reason: "Lens", started_at: SINCE, ended_at: null, started_by_name: null, ended_by_name: null };
+  it.each([
+    ["a refusal", () => new StructuredApiError(409, { detail: "Refused." }), false, /NOT tagged out\. Switch it off by hand/],
+    ["a server error that changed nothing", () => new StructuredApiError(500, {}), false, /NOT tagged out\./],
+    ["a lost answer after the save", () => new NetworkError(), true, /This machine is tagged out\. Switch it off by hand and check it\./],
+  ] as const)("%s", async (_name, failure, saved, said) => {
+    let tagged = false;
+    staffRequest.mockImplementation(async (_url: string, options?: { method?: string }) => {
+      if (options?.method === "POST") { tagged = saved; throw failure(); }
+      return { tagged_out: tagged, can_tag_out: true, can_release: false, history: [], current: tagged ? row : null };
+    });
+    render(<TagOutPanel makerspaceId={1} machineId={3} />, { wrapper });
+    fireEvent.change(await screen.findByLabelText("Reason"), { target: { value: "Lens" } });
+    fireEvent.click(screen.getByRole("button", { name: "Tag out machine" }));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent(said));
+  });
+});
+

@@ -213,10 +213,10 @@ def _require_supervisee_rules(user, makerspace, now):
     if not MakerspaceMembership.objects.filter(makerspace=makerspace, user=user, status="active").exists():
         guest_pass = active_pass_for(user, makerspace, now)
         if guest_pass is None or pass_entitlements(guest_pass).machines not in ("supervised", "after_induction_cert"):
-            raise SessionRefused(
+            raise about_person(SessionRefused(
                 "guest_pass_machines_not_allowed",
                 gettext("This person is not a member and their guest pass does not allow supervised machine use."),
-                status_code=403)
+                status_code=403), "membership_required")
     require_minor_clearance(user, makerspace, "machine")
 
 

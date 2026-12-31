@@ -70,6 +70,27 @@ def test_a_minor_rule_at_a_machine_is_neutral_too(monkeypatch):
         sessions_rules.require_can_start(MACHINE, _member(), actor=MANAGER)
 
 
+def test_supervised_use_names_a_missing_membership_only_to_a_member_manager(monkeypatch):
+    from apps.machines import supervised
+    from apps.makerspaces.models import MakerspaceMembership
+
+    guest = _member(account_kind="member")
+    session = SimpleNamespace(pk=8, instructor_id=STAFF.pk, makerspace_id=1, makerspace=object(), machine=MACHINE)
+    monkeypatch.setattr(supervised, "_locked", lambda row: row)
+    for name in ("require_supervised", "_lead", "_open", "_require_still_instructs", "require_member_account"):
+        monkeypatch.setattr(supervised, name, lambda *_: None)
+    monkeypatch.setattr(MakerspaceMembership.objects, "filter", lambda **_: SimpleNamespace(exists=lambda: False))
+    monkeypatch.setattr("apps.makerspaces.guest_pass_queries.active_pass_for", lambda *_: None)
+    add = supervised.add_supervisee.__wrapped__
+    with pytest.raises(privacy.LendingRulesNotMet) as told:
+        add(session, guest, actor=STAFF)
+    assert told.value.detail == {"code": "lending_rules", "detail": privacy.neutral_person_sentence()}
+    for reader in (MANAGER, guest):
+        with pytest.raises(sessions_rules.SessionRefused) as exact:
+            add(session, guest, actor=reader)
+        assert exact.value.code == "guest_pass_machines_not_allowed"
+
+
 def test_a_returning_walk_in_refused_a_pass_is_neutral_at_the_desk(monkeypatch):
     from apps.makerspaces import walk_in_matching
     from apps.makerspaces.models import MakerspaceMembership

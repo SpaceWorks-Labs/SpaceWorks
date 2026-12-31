@@ -13,6 +13,7 @@ MARK = "about_person"
 ACTING = ("actor", "viewer", "request_user")
 PERSONS = {"user", "member", "holder", "borrower", "account", "person", "requester", "guest", "owner", "supervisee",
            "sponsor", "recipient", "subject_user", *ACTING}
+STANDING = {"access_status", "MakerspaceMembership"}  # a refusal that depends on these says something personal
 SELF, OTHER = "self", "other"
 
 
@@ -70,8 +71,8 @@ class Scan:
             covered or self._answered_by_callers(caller, (*seen, id(function))) for caller, covered in calls)
 
     def unrecognised(self):
-        """Refusals for somebody's account standing that a mask around them would let through: not a personal error
-        and not marked with `about_person`."""
+        """Refusals for somebody's account standing or membership that a mask around them would let through: not a
+        personal error and not marked with `about_person`."""
         reached, waiting, found = set(), [], set()
         for caller, call, _, target in self.sites:
             blocks = [block for block in _own(caller.node) if isinstance(block, ast.With) and _masking(block)]
@@ -84,9 +85,8 @@ class Scan:
             reached.add(id(function))
             waiting += [target for caller, _, _, target in self.sites if caller is function]
             for node in _own(function.node):
-                if isinstance(node, ast.If) and any(isinstance(part, ast.Attribute) and part.attr == "access_status"
-                                                    for part in ast.walk(node.test)):
-                    if any(self._refuses(part) for part in node.body):
+                if isinstance(node, ast.If) and any(_name(part) in STANDING for part in ast.walk(node.test)):
+                    if any(self._refuses(part) for part in _own(ast.Module(node.body, []))):
                         found.add((function.file, function.name))
         return found
 

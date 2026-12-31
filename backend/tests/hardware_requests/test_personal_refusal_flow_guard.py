@@ -159,11 +159,15 @@ def test_the_scan_finds_a_new_place(tmp_path, case):
 
 @pytest.mark.parametrize("raised, count", [
     ('ValueError("account_inactive")', 1), ('about_person(ValueError(), "account_inactive")', 0)])
-def test_the_scan_finds_a_refusal_the_mask_would_let_through(tmp_path, raised, count):
+@pytest.mark.parametrize("standing", [
+    'member.access_status != "active"', "not MakerspaceMembership.objects.filter(user=member).exists()"])
+def test_the_scan_finds_a_refusal_the_mask_would_let_through(tmp_path, standing, raised, count):
     (tmp_path / "flow.py").write_text(textwrap.dedent(BASE) + textwrap.dedent(f"""
         def rule(member):
-            if member.access_status != "active":
-                raise {raised}
+            if {standing}:
+                allowed = None
+                if allowed is None:
+                    raise {raised}
         def accept(row, actor):
             with private_refusals(actor, 1, row.member_id):
                 rule(row.member)

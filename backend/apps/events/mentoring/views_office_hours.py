@@ -22,7 +22,7 @@ class OfficeHoursListView(ProgrammeView):
             standing=lambda event: collection_standing(event, request.user))
         own = ports().teams.own_ids(actor_id=request.user.pk, event_id=pk)
         for team_id in own:
-            ports().teams.require_eligible(event_id=pk, team_id=team_id, at=timezone.now())
+            ports().teams.require_eligible(event_id=pk, team_id=team_id, at=timezone.now(), actor=request.user)
         if not own:
             # A drop-in attendee of an event without teams (#128 C-36, E2-f); refuses everyone else.
             from .help_workflow import _attendee

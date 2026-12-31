@@ -51,7 +51,7 @@ def visit(*, actor, event_id, round_id, team_id, payload, action):
 
     def authorize(event):
         policy.mentor_for(actor, event)
-        ports().teams.require_eligible(event_id=event.pk, team_id=team_id, at=timezone.now())
+        ports().teams.require_eligible(event_id=event.pk, team_id=team_id, at=timezone.now(), actor=actor)
         ports().teams.require_practice(event_id=event.pk, team_id=team_id,
             practice_run_id=str(initial.practice_run_id) if initial.practice_run_id else None)
 

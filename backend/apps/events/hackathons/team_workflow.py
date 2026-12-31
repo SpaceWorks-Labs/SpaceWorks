@@ -141,7 +141,7 @@ def lock_roster_locked(*, team_id, locks, actor=None):
     assert_locked(locks, locks.event_id)
     team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event_id=locks.event_id)
     from .admission_workflow import require_team_eligible
-    require_team_eligible(team_id=team_id, event_id=locks.event_id, at=timezone.now())
+    require_team_eligible(team_id=team_id, event_id=locks.event_id, at=timezone.now(), actor=actor)
     from .admission_cohorts import roster_hash
     members = list(team.memberships.filter(state="active"))
     digest = roster_hash(members)

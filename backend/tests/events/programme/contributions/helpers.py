@@ -90,7 +90,7 @@ class TestPorts:
         if actor_id not in self.member_ids(event_id=event_id, team_id=team_id):
             raise NotFound()
 
-    def require_eligible(self, *, event_id, team_id, at):
+    def require_eligible(self, *, event_id, team_id, at, actor=None):
         self.member_ids(event_id=event_id, team_id=team_id)
 
     def require_practice(self, *, event_id, team_id, practice_run_id):

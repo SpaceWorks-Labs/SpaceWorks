@@ -33,7 +33,9 @@ def digest(value):
 
 def active_member(actor):
     if not event_authority._active(actor) or not is_person(actor):
-        raise ProgrammeError("member_required", gettext("An active member account is required."), status=403)
+        from apps.hardware_requests.lending_privacy import about_person
+        raise about_person(ProgrammeError("member_required", gettext("An active member account is required."),
+                                          status=403), "member_required")
 
 
 def run(*, actor, event_id, operation_id, payload, action, feature, permission,

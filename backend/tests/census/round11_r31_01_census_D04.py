@@ -141,9 +141,9 @@ def mentor_preview(case, patch):
         freeze(patch, at)
         assert module.require_preview_teams(NS(pk=1), [11, 12]) is None
         assert teams.mock_calls == [
-            call.require_eligible(event_id=1, team_id=11, at=at),
+            call.require_eligible(event_id=1, team_id=11, at=at, actor=None),
             call.require_practice(event_id=1, team_id=11, practice_run_id=None),
-            call.require_eligible(event_id=1, team_id=12, at=at),
+            call.require_eligible(event_id=1, team_id=12, at=at, actor=None),
             call.require_practice(event_id=1, team_id=12, practice_run_id=None),
         ]
 
@@ -185,7 +185,7 @@ def apply_template(case, patch):
 
 
 def _admission_event(end, status="published"):
-    return NS(pk=1, status=status, ends_at=end, makerspace=NS())
+    return NS(pk=1, status=status, ends_at=end, makerspace_id=1, makerspace=NS())
 
 
 def transition(case, patch):
@@ -195,7 +195,7 @@ def transition(case, patch):
     from apps.operations import cancellation_restore
     end, recorded = case.bounds[1], []
     event = _admission_event(end)
-    row = NS(event=event, status="pending_approval", pk=9, member=NS(), ticket_type=NS(), version=1, save=lambda **kw: None)
+    row = NS(event=event, status="pending_approval", pk=9, member=NS(pk=2), ticket_type=NS(), version=1, save=lambda **kw: None)
     app = NS(date_review_required=False)
     patch.setattr(module, "_application", lambda *a, **kw: (app, row))
     patch.setattr(organization_audience, "require_queued_admission", lambda *a: None)

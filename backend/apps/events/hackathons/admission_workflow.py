@@ -181,7 +181,8 @@ def transition_registration_locked(*, application_id, registration_id, transitio
         transition=transition, actor=actor, reason_code=reason_code, locks=locks, ended_by=ended_by)
 
 
-def require_team_eligible(*, team_id, event_id, at):
+def require_team_eligible(*, team_id, event_id, at, actor=None):
+    """`actor` acts for the team and reads a personal refusal only about themself (decision 2408)."""
     from .team_models import HackathonTeam
     team = get_object_or_404(HackathonTeam, pk=team_id, event_id=event_id)
     from .admission_transactions import require_programme
@@ -193,8 +194,10 @@ def require_team_eligible(*, team_id, event_id, at):
     if team.state == "disbanded" or team.eligibility_issue or not size_allowed:
         fail("team_ineligible", gettext("The team needs a complete eligible roster."))
     from apps.events.registration_access import require_registration_access
+    from apps.hardware_requests.lending_privacy import refusals_in_team
     for membership in members:
-        require_registration_access(team.event, membership.member)
+        with refusals_in_team(actor, team.event.makerspace_id, membership.member):
+            require_registration_access(team.event, membership.member)
         app = membership.application
         if app.event_id != event_id or app.member_id != membership.member_id or app.state != "confirmed" or not app.registration_id:
             fail("team_ineligible", gettext("Every team member must confirm their place."))

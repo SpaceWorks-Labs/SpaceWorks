@@ -39,9 +39,9 @@ class TeamAccess:
         get_object_or_404(HackathonTeamMember, event_id=event_id, team_id=team_id,
             member_id=actor_id, state="active", team__state__in=("forming", "locked"))
 
-    def require_eligible(self, *, event_id, team_id, at):
+    def require_eligible(self, *, event_id, team_id, at, actor=None):
         from apps.events.hackathons.admission_workflow import require_team_eligible
-        require_team_eligible(event_id=event_id, team_id=team_id, at=at)
+        require_team_eligible(event_id=event_id, team_id=team_id, at=at, actor=actor)
 
     def skills(self, *, event_id, team_id):
         return tuple(get_object_or_404(HackathonTeam, pk=team_id, event_id=event_id).skills)

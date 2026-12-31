@@ -54,7 +54,7 @@ class ProgrammeBoundary(ProgrammeReceipts):
                 action in {"amend", "triage", "admin_read"} | STAFF_STAGE_ACTIONS):
             if team_id is not None:
                 from apps.events.hackathons.admission_workflow import require_team_eligible
-                require_team_eligible(team_id=team_id, event_id=event_id, at=timezone.now())
+                require_team_eligible(team_id=team_id, event_id=event_id, at=timezone.now(), actor=actor)
             else:
                 self.participant(event, actor)
 
@@ -107,7 +107,7 @@ class ProgrammeBoundary(ProgrammeReceipts):
                 if not internal and actor.pk not in members:
                     raise SubmissionError("not_found", 404)
                 if not internal and action != "project_read":
-                    self.roster(event_id, team_id, eligible=True)
+                    self.roster(event_id, team_id, eligible=True, actor=actor)
             elif not internal:
                 self.participant(event, actor)
                 members = (actor.pk,)
@@ -122,14 +122,14 @@ class ProgrammeBoundary(ProgrammeReceipts):
                 late_policy=late, managed=not limits.is_self_host(), budget_bytes=config.storage_budget_bytes,
                 upload_policy=config.upload_policy, upload_policy_version=config.upload_policy_version)
 
-    def roster(self, event_id, team_id, *, eligible):
+    def roster(self, event_id, team_id, *, eligible, actor=None):
         from apps.events.hackathons.team_models import HackathonTeam
         team = HackathonTeam.objects.select_for_update().filter(pk=team_id, event_id=event_id).first()
         if team is None or team.state == "disbanded":
             raise SubmissionError("not_found", 404)
         if eligible:
             from apps.events.hackathons.admission_workflow import require_team_eligible
-            require_team_eligible(team_id=team_id, event_id=event_id, at=timezone.now())
+            require_team_eligible(team_id=team_id, event_id=event_id, at=timezone.now(), actor=actor)
         return tuple(team.memberships.filter(state="active").order_by("member_id").values_list("member_id", flat=True)), team.leader_id
 
     def participant(self, event, actor):

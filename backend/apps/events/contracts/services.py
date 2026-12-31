@@ -31,7 +31,7 @@ class HelperDelegationPolicy(Protocol):
 
 
 class AdmissionProvider(Protocol):
-    def require_team_eligible(self, *, team_id: int, event_id: int, at: datetime) -> None: ...
+    def require_team_eligible(self, *, team_id: int, event_id: int, at: datetime, actor=None) -> None: ...
 
     def transition_registration_locked(
         self, *, application_id: int, registration_id: int | None,

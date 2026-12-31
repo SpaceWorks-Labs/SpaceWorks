@@ -9,6 +9,7 @@ from apps.audit.services import record
 from apps.events.contributions import commands
 from apps.events.contributions.errors import ProgrammeError, check_version, require_state
 from apps.events.contributions.ports import ports
+from apps.hardware_requests.lending_privacy import refusals_about
 from . import policy
 from .models_queue import EventHelpRequest, EventHelpType, EventHelpAction, EventHelpComment
 from .models_rounds import MentorNotificationIntent
@@ -28,7 +29,7 @@ def notice_locked(request, event, kind):
 def _team(actor, event, team_id):
     commands.active_member(actor)
     ports().teams.require_member(actor_id=actor.pk, event_id=event.pk, team_id=team_id)
-    ports().teams.require_eligible(event_id=event.pk, team_id=team_id, at=timezone.now())
+    ports().teams.require_eligible(event_id=event.pk, team_id=team_id, at=timezone.now(), actor=actor)
 
 
 def attendee_standing(actor, event):
@@ -73,7 +74,7 @@ def create(*, actor, event_id, payload, mentor_origin=False):
         elif mentor_origin:
             assignment, profile = policy.mentor_for(actor, event)
             if (not policy.may_raise(actor=actor, event=event, team_id=team_id)
-                    or not policy.visit_eligible(assignment=assignment, profile=profile, team_id=team_id)):
+                    or not policy.visit_eligible(assignment=assignment, profile=profile, team_id=team_id, actor=actor)):
                 raise ProgrammeError("mentor_not_eligible", gettext("You cannot visit this team."), status=403)
         else:
             _team(actor, event, team_id)
@@ -104,7 +105,7 @@ def create(*, actor, event_id, payload, mentor_origin=False):
         if mentor_origin:
             _, profile = policy.mentor_for(actor, event)
             if not policy.visit_eligible(assignment=assignment, profile=profile, team_id=team_id,
-                                         skill_tags=help_type.skill_tags):
+                                         skill_tags=help_type.skill_tags, actor=actor):
                 raise ProgrammeError("mentor_not_eligible", gettext("This category needs another mentor."), status=403)
         row = commands.new_row(EventHelpRequest, event, team_id=team_id, type=help_type,
             raised_by=actor, raised_by_role_assignment=assignment,
@@ -173,11 +174,12 @@ def command(*, actor, event_id, help_id, payload, action, member_surface=False):
             if action == "assign":
                 from apps.events.contributions.models_roles import EventRoleAssignment
                 target = get_object_or_404(EventRoleAssignment, pk=payload["mentor_assignment_id"], event=event)
-                assignment, profile = policy.mentor_for(target.member, event, assignment_id=target.pk)
+                with refusals_about(actor, event.makerspace_id, target.member):
+                    assignment, profile = policy.mentor_for(target.member, event, assignment_id=target.pk)
             else:
                 assignment, profile = policy.mentor_for(actor, event)
             if not policy.request_eligible(assignment=assignment, profile=profile, row=row,
-                    skill_tags=row.type.skill_tags, priority_until=row.exclusive_until):
+                    skill_tags=row.type.skill_tags, priority_until=row.exclusive_until, actor=actor):
                 raise ProgrammeError("mentor_not_eligible", gettext("This request needs another mentor."), status=403)
             if EventHelpRequest.objects.filter(state="claimed", claimed_by=assignment,
                     claim_expires_at__gt=now).exclude(pk=row.pk).exists():
@@ -196,7 +198,7 @@ def command(*, actor, event_id, help_id, payload, action, member_surface=False):
             if row.claimed_by_id != assignment.pk or str(row.claim_uuid) != str(payload["claim_uuid"]) or row.claim_generation != payload["claim_generation"]:
                 raise ProgrammeError("lease_lost", gettext("This claim belongs to another visit."))
             if not policy.request_eligible(assignment=assignment, profile=profile, row=row,
-                    skill_tags=row.type.skill_tags):
+                    skill_tags=row.type.skill_tags, actor=actor):
                 raise ProgrammeError("mentor_not_eligible", gettext("This claim is no longer eligible."), status=403)
             commands.changed(row, claim_expires_at=min(help_expiry.deadline(row, event),
                 now + timedelta(minutes=row.type.claim_minutes)))

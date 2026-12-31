@@ -52,7 +52,8 @@ class AssignmentPreviewView(AdminView):
 
         return Response(preview_command(event=event, actor=request.user, command="mentor_assignments.preview",
             payload=data, permission=self.permission, authorize=authorize,
-            authorize_replay=assignment_workflow.require_preview_subjects,
+            authorize_replay=lambda event, response: assignment_workflow.require_preview_subjects(
+                event, response, actor=request.user),
             calculate=lambda event, actor: assignment_workflow.preview(actor=actor, event=event, payload=data)))
 
 

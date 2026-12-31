@@ -10,6 +10,7 @@ from apps.events.contributions.models_roles import EventRoleAssignment
 from apps.events.contributions.ports import ports
 from .models_queue import MentorProfile, MentorTeamAssignment
 from .models_rounds import MentorConflict
+from apps.hardware_requests.lending_privacy import neutral_person_sentence, private_refusals, refusals_about
 from . import policy
 from .models_operations import MentorAssignmentRun
 from apps.events.contributions.errors import check_version, require_state
@@ -46,22 +47,23 @@ def allocate(*, teams, candidates, mode, skill_weights=None, manual=None):
     return {"assignments": decisions, "unsatisfied_team_ids": unsatisfied}
 
 
-def require_preview_teams(event, team_ids):
+def require_preview_teams(event, team_ids, *, actor=None):
     team_access = ports().teams
     at = timezone.now()
     for team_id in team_ids:
-        team_access.require_eligible(event_id=event.pk, team_id=team_id, at=at)
+        team_access.require_eligible(event_id=event.pk, team_id=team_id, at=at, actor=actor)
         team_access.require_practice(event_id=event.pk, team_id=team_id, practice_run_id=None)
 
 
-def require_preview_subjects(event, response):
+def require_preview_subjects(event, response, *, actor=None):
     assignments = response["assignments"]
     team_ids = {row["team_id"] for row in assignments} | set(response["unsatisfied_team_ids"])
-    require_preview_teams(event, sorted(team_ids))
+    require_preview_teams(event, sorted(team_ids), actor=actor)
     for assignment_id in sorted({row["mentor_assignment_id"] for row in assignments}):
         assignment = get_object_or_404(EventRoleAssignment.objects.select_related("member"),
                                        event=event, pk=assignment_id)
-        policy.mentor_for(assignment.member, event, assignment_id=assignment_id, on_shift=False)
+        with private_refusals(actor, event.makerspace_id, assignment.member_id, sentence=neutral_person_sentence()):
+            policy.mentor_for(assignment.member, event, assignment_id=assignment_id, on_shift=False)
 
 
 def preview(*, actor, event, payload, locked_accounts=None):
@@ -70,7 +72,7 @@ def preview(*, actor, event, payload, locked_accounts=None):
     event_authority.require(actor, event, "manage_team")
     require_feature(event.makerspace, "events.mentoring")
     team_ids = payload["team_ids"]
-    require_preview_teams(event, team_ids)
+    require_preview_teams(event, team_ids, actor=actor)
     candidates = []
     roles = EventRoleAssignment.objects.filter(event=event, role="mentor", state="approved", imported_inert=False)
     roles = unit_scope.narrow(roles, actor, event.makerspace_id, "member_id")
@@ -129,9 +131,10 @@ def transition(*, actor, event_id, assignment_id, payload, action):
         check_version(row, payload["expected_version"])
         if action == "activate":
             require_state(row, "proposed")
-            mentor, profile = policy.mentor_for(row.mentor_assignment.member, event,
-                assignment_id=row.mentor_assignment_id)
-            if not policy.visit_eligible(assignment=mentor, profile=profile, team_id=row.team_id):
+            with refusals_about(actor, event.makerspace_id, row.mentor_assignment.member):
+                mentor, profile = policy.mentor_for(row.mentor_assignment.member, event,
+                    assignment_id=row.mentor_assignment_id)
+            if not policy.visit_eligible(assignment=mentor, profile=profile, team_id=row.team_id, actor=actor):
                 raise ProgrammeError("mentor_conflict", gettext("Choose an eligible mentor."), status=403)
             count = MentorTeamAssignment.objects.filter(mentor_assignment=mentor,
                 ended_at__isnull=True).exclude(pk=row.pk).count()

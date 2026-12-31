@@ -45,9 +45,9 @@ def mentor_for(actor, event, *, at=None, assignment_id=None, on_shift=True):
     return assignment, profile
 
 
-def visit_eligible(*, assignment, profile, team_id, skill_tags=(), at=None, priority_until=None):
+def visit_eligible(*, assignment, profile, team_id, skill_tags=(), at=None, priority_until=None, actor=None):
     now = at or timezone.now()
-    ports().teams.require_eligible(event_id=assignment.event_id, team_id=team_id, at=now)
+    ports().teams.require_eligible(event_id=assignment.event_id, team_id=team_id, at=now, actor=actor)
     members = ports().teams.member_ids(event_id=assignment.event_id, team_id=team_id)
     if assignment.member_id in members or MentorConflict.objects.filter(mentor=assignment,
         team_id=team_id, active=True, kind__in=["declared", "affiliation"]).exists():

@@ -8,7 +8,7 @@ from apps.integrations.models_endpoints import ChannelConfiguration, Notificatio
 from apps.makerspaces.platform import feature_enabled, module_enabled
 from apps.notifications.preferences import mandatory_email
 from .notification_personal_policy import personal_enabled, preference_for, consented_channels
-from .after_leaving import admits, mail_only
+from .after_leaving import admits, mail_only, outside
 from .notification_sources import source_eligible
 from .notification_wa_window import whatsapp_template  # noqa: F401 (re-export)
 from apps.hardware_requests.notifications_p2_email import allowed as EQUIPMENT_EMAIL_POLICY
@@ -215,6 +215,8 @@ def target_eligible(envelope, channel, endpoint=None):
     config = policy_rows(ChannelConfiguration, envelope.makerspace).filter(channel=channel).first()
     configured_off = config is not None and not (config.enabled and config.personal_enabled)
     if channel == "email":
+        if outside(envelope):  # their own money or claim: every other check of email_eligible still counts
+            return email_eligible(envelope)
         mandatory = _passes_settings(envelope)
         if configured_off and not mandatory:
             return False

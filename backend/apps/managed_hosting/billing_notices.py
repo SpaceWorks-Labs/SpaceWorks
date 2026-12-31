@@ -44,6 +44,14 @@ REFUND_PARTIAL_PAYER = gettext_noop("Only part of the extra payment on hosting i
 REFUND_PARTIAL_OPERATOR = gettext_noop("Platform billing: part of the extra payment on hosting invoice {number} "
     "was refunded by hand at the payment provider. Refund the rest there.")
 PARTIAL_LABEL = gettext_noop("refunded in part")
+# With hosting billing off the screen is hidden: the operator is sent to the provider instead.
+REFUND_OFF_OPERATOR = gettext_noop("Platform billing: the refund of an extra payment on hosting invoice {number} "
+    "is not complete. Hosting billing is switched off, so check or refund this payment in the payment provider's "
+    "dashboard.")
+REFUND_HELD_OPERATOR = gettext_noop("Platform billing: a space was not deleted as scheduled because an extra payment "
+    "on hosting invoice {number} is not settled. Refund it, or delete the space yourself and confirm that you settle "
+    "it outside the app.")
+HELD_LABEL = gettext_noop("deletion waiting")
 REFUND_MADE = gettext_noop("The refund of an extra payment on hosting invoice {number} has now gone through. "
     "Nothing more is needed.")
 # Slot marker: (payer's text, operator's text, subject label). Any other refund slot is a failed refund.
@@ -51,6 +59,7 @@ REFUND_WORDING = {
     "refund-unconfirmed": (REFUND_UNCONFIRMED_PAYER, REFUND_UNCONFIRMED_OPERATOR, UNCONFIRMED_LABEL),
     "refund-unreadable": (REFUND_UNREADABLE_PAYER, REFUND_UNREADABLE_OPERATOR, UNCONFIRMED_LABEL),
     "refund-partial": (REFUND_PARTIAL_PAYER, REFUND_PARTIAL_OPERATOR, PARTIAL_LABEL),
+    "refund-held": (REFUND_HELD_OPERATOR, REFUND_HELD_OPERATOR, HELD_LABEL),  # operators only
 }
 # A delayed bank payment that did not go through: for the space's billing contacts only.
 PAYMENT_FAILED = gettext_noop("A payment of hosting invoice {number} did not go through, so the invoice is still "
@@ -79,11 +88,11 @@ def _told_before(invoice_id, reference):
 
 def recipients(invoice):
     from apps.makerspaces.models import MakerspaceMembership
-    rows = rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=invoice.makerspace_id)
     operators = set(User.objects.filter(is_superuser=True, is_active=True, access_status="active",
         retired_at__isnull=True, is_tenant_dump_stub=False).values_list("pk", flat=True))
-    if not invoice.makerspace_id:  # a deleted space has no managers left
+    if not invoice.makerspace_id:  # a deleted space has no managers left, and no notification policy
         return set(), operators
+    rows = rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=invoice.makerspace_id)
     ids = set(rows.filter(status="active", assigned_role__slug="space_manager",
         user__is_active=True, user__access_status="active", user__is_tenant_dump_stub=False)
         .values_list("user_id", flat=True))
@@ -124,7 +133,7 @@ def notify(invoice, kind, *, slot=None):
         if existing:
             return existing
         managers, operators = recipients(row)
-        if not _space_told(row):
+        if not _space_told(row) or str(slot).startswith("refund-held:"):
             managers = set()
         if kind == "payment_failed":  # the payer's side only
             operators = set()
@@ -210,6 +219,8 @@ def prepare(log):
         if receipt.meta["kind"] == "refund_failed":  # no configured wording and no amount: the invoice's is not the refund's
             payer, operator, label = _wording(receipt)
             wording = operator if variant == "operator" else payer
+            if variant == "operator" and not plans_enabled() and operator != REFUND_HELD_OPERATOR:
+                wording = REFUND_OFF_OPERATOR
             values["kind"] = gettext(label)
             mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),
                          text_body=gettext(wording).format(**values))

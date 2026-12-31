@@ -21,11 +21,14 @@ def visible_archive_impacts(makerspaces):
     from apps.makerspaces import lifecycle
     from apps.tenant_migration.aborted_import_purge import notice_lines
     from apps.tenant_migration.moved_out_notice import moved_out_lines
+    from apps.managed_hosting.purge_hold import hold_lines
 
     rows = []
     for space in makerspaces:
         moved = moved_out_lines(space)
-        rows.append({"object": space, "import_lines": notice_lines(space) + moved, "moved": bool(moved),
+        hosting = hold_lines(space)
+        rows.append({"object": space, "import_lines": notice_lines(space) + moved + hosting, "moved": bool(moved),
+                     "hosting": bool(hosting),
                      **lifecycle.archive_impact(space)})
     return rows
 
@@ -35,7 +38,8 @@ class MakerspaceLifecycleActionsMixin:
         shown = self.get_object(request, unquote(object_id))
         if shown is not None and self.has_delete_permission(request, shown):
             from apps.tenant_migration.moved_out_notice import moved_out_lines
-            if moved := moved_out_lines(shown):
+            from apps.managed_hosting.purge_hold import hold_lines
+            if moved := moved_out_lines(shown) + hold_lines(shown):
                 # Django's own page has no box to confirm a moved space; the purge action has (B07-r8 F1).
                 text = gettext('Nothing was deleted. Choose this space in the list and use the action "Purge selected '
                                'archived makerspaces or aborted imports".')
@@ -161,7 +165,9 @@ class MakerspaceLifecycleActionsMixin:
             name = makerspace.name
             slug = makerspace.slug
             try:
-                lifecycle.purge(makerspace, request.user, confirm_moved=f"moved_{makerspace.pk}" in request.POST)
+                settled = {"confirm_hosting_money": True} if f"hosting_{makerspace.pk}" in request.POST else {}
+                lifecycle.purge(makerspace, request.user, confirm_moved=f"moved_{makerspace.pk}" in request.POST,
+                                **settled)
             except ValidationError as err:
                 self.message_user(
                     request,

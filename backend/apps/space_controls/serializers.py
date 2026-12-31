@@ -158,6 +158,9 @@ class SpaceScheduleRequestSerializer(serializers.Serializer):
 class SpacePurgeRequestSerializer(serializers.Serializer):
     confirm_slug = serializers.CharField(max_length=50)
     confirm_moved = serializers.BooleanField(default=False, help_text=CONFIRM_MOVED)
+    confirm_hosting_money = serializers.BooleanField(default=False, help_text=(
+        "The platform still owes this space an extra hosting payment and you settle it outside the app. Without "
+        "it the answer is 409 `purge_refused_hosting_money`."))
 
 
 class SpaceTransferRequestSerializer(serializers.Serializer):

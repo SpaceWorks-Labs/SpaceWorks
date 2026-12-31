@@ -40,14 +40,18 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
   const copy = importPurge(card);
   const moved = useMovedOut(card, mutation.error);
   const copied = unsettledLines(copy.unsettled);
+  // The platform still owes this space a hosting payment: the refusal says what, and only a ticked box goes on.
+  const [hostingAsked, setHostingAsked] = useState(false);
+  const [settled, setSettled] = useState(false);
+  if (refusal?.code === "purge_refused_hosting_money" && !hostingAsked) setHostingAsked(true);
   const refused = Boolean(refusal) && (unsettled || refusal?.code === "lifecycle_refused");
   return <ActionDialog title={t`Purge this space`} tone="danger" confirmLabel={t`Purge for good`} pending={mutation.isPending}
-    error={mutation.error} canSubmit={slug.trim() === card.slug && moved.ready} onCancel={onClose}
+    error={mutation.error} canSubmit={slug.trim() === card.slug && moved.ready && (!hostingAsked || settled)} onCancel={onClose}
     message={<><Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>
       {card.lifecycle_state === "aborted" ? <>{" "}{copy.peopleRecorded
         ? <Trans>People who came only with this import are deleted too.</Trans>
         : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}</>}
-    onSubmit={() => mutation.mutate({ confirm_slug: slug.trim(), ...moved.confirmed })}>
+    onSubmit={() => mutation.mutate({ confirm_slug: slug.trim(), ...moved.confirmed, ...(settled ? { confirm_hosting_money: true } : {}) })}>
     {moved.notice}
     {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">
       <ul className="list-disc pl-5">{copied.map(line => <li key={line}>{line}</li>)}</ul>
@@ -57,6 +61,7 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
       <p>{t`Nothing was deleted. If money is outstanding, settle each pending payment or open event payout in this space, or cancel it, then purge again. Payment records are never purged while money is owed.`}</p>
       {owed.length ? <ul className="list-disc pl-5">{owed.map(line => <li key={line}>{line}</li>)}</ul> : null}
     </div> : null}
+    {hostingAsked ? <label className="flex min-h-11 items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={settled} onChange={event => setSettled(event.target.checked)} />{t`I settle the extra hosting payment outside the app.`}</label> : null}
     <Field label={t`Type ${ph({ cardSlug: card.slug })} to confirm`}>
       <ConfirmWordInput value={slug} onChange={event => setSlug(event.target.value)} />
     </Field>

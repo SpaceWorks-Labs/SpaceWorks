@@ -179,3 +179,24 @@ def test_a_refund_that_arrives_after_all_is_closed_and_a_late_failure_reopens_it
     item = extra_payments.extra_payments_for([invoice])[invoice.pk][0]
     assert not item["refunded"] and item["failures"] == 1
     assert AuditLog.objects.filter(action=extra_payments.REVERSED).count() == 1
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_space_with_an_open_extra_payment_is_purged_only_with_the_confirmation(world):
+    from apps.makerspaces import lifecycle
+    from apps.managed_hosting.purge_hold import PurgeRefusedHostingMoney
+    from apps.payments.models import Payment
+
+    space, invoice, _, _ = world
+    actor = get_user_model().objects.create_superuser("b25-j1c", "b25-j1c@example.invalid", "x")
+    billing.record_payment(actor, invoice.pk, method="cash", reference="R1", received_on=invoice.due_on)
+    online.settle({"invoice_id": str(invoice.pk), "amount_minor": invoice.amount_minor,
+                   "currency": invoice.currency, "reference": "pi_j1c", "method": "online_stripe"})
+    Payment.objects.filter(makerspace=space).update(status=Payment.Status.CANCELLED)
+    lifecycle.archive(space, actor)
+    space.refresh_from_db()
+    with pytest.raises(PurgeRefusedHostingMoney):
+        lifecycle.purge(space, actor)
+    lifecycle.purge(space, actor, confirm_hosting_money=True)
+    kept = AuditLog.objects.get(action="managed_hosting.extra_payment_settled_outside")
+    assert kept.makerspace_id is None and kept.meta["reference"] == "pi_j1c"

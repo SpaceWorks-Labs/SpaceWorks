@@ -31,6 +31,12 @@ def space(**extra):
     return row
 
 
+@pytest.fixture(autouse=True)
+def no_hosting_money(monkeypatch):
+    """These spaces are owed nothing by the platform (decision 2431 is tested with the hosting refunds)."""
+    monkeypatch.setattr("apps.managed_hosting.purge_hold.hold_lines", lambda space: [])
+
+
 @pytest.fixture
 def went(monkeypatch):
     def put(told):
@@ -91,6 +97,7 @@ def body(monkeypatch):
     monkeypatch.setattr(lifecycle_purge, "require_current_platform_superadmin", lambda actor, lock=False: actor)
     monkeypatch.setattr("apps.card_designs.org_default_home.rehome_before_purge", lambda *a: None)
     monkeypatch.setattr("apps.makerspaces.lifecycle_purge_money.require_money_settled", lambda row: None)
+    monkeypatch.setattr("apps.managed_hosting.purge_hold.require_returned", lambda *a: None)
     monkeypatch.setattr(lifecycle_purge, "archived_write_authority", admit)
     monkeypatch.setattr(lifecycle_purge, "require_platform_superadmin", lambda actor: None)
     monkeypatch.setattr(lifecycle_purge, "tenant_purge_scope", lambda pk: nullcontext((space(), None)))

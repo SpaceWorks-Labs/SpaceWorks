@@ -57,16 +57,18 @@ def _event_purge_writers(tenant_id):
 
 
 @guarded()
-def purge(makerspace, actor, *, confirm_moved=False):
+def purge(makerspace, actor, *, confirm_moved=False, confirm_hosting_money=False):
     require_platform_superadmin(actor)
     with tenant_purge_scope(makerspace.pk) as (locked, clear_presentations):
         if locked is None:
             raise Makerspace.DoesNotExist
-        purge_locked(locked, actor, clear_presentations, confirm_moved=confirm_moved)
+        purge_locked(locked, actor, clear_presentations, confirm_moved=confirm_moved,
+                     confirm_hosting_money=confirm_hosting_money)
 
 
-def purge_locked(locked, actor, clear_presentations, *, confirm_moved=False):
-    """Shared deletion body. The caller holds tenant_purge_scope. `confirm_moved`: somebody knows that this space moved."""
+def purge_locked(locked, actor, clear_presentations, *, confirm_moved=False, confirm_hosting_money=False):
+    """Shared deletion body. The caller holds tenant_purge_scope. `confirm_moved`: somebody knows that this space moved.
+    `confirm_hosting_money`: the superadmin settles what the platform owes this space outside the app."""
     actor = require_current_platform_superadmin(actor)  # refused before anything is read; locked in the lock order below
     if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
         # Its money is the old server's: the copy here never collected or owed anything, so no money check.
@@ -79,6 +81,8 @@ def purge_locked(locked, actor, clear_presentations, *, confirm_moved=False):
         require_confirmed(locked, confirm_moved)
         from .lifecycle_purge_money import require_money_settled
         require_money_settled(locked)
+        from apps.managed_hosting import purge_hold
+        purge_hold.require_returned(locked, actor, confirm_hosting_money)
     from apps.card_designs.org_default_home import rehome_before_purge
     rehome_before_purge(actor, locked.pk)
     # The exact guard admits staff-track deletion and scopes all cascade writes.

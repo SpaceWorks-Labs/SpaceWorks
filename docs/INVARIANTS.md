@@ -575,6 +575,11 @@ only platform operators and never promote an existing person.
   `app.import_people_purge_makerspace_id` and `app.tenant_purge_makerspace_id` name the same space, and only this purge
   sets the first. `makerspace.purged` holds `people_deleted`, `people_kept`, the ids in `deleted_user_ids` and the
   unsettled amounts; the console dialog and the Django page show amounts and people first (`purge_notice`), and never block.
+- **A purge never forgets money the platform owes the space (decision 2431, `managed_hosting/purge_hold.py`).**
+  An extra hosting payment that is not refunded, is pending, unconfirmed or partial, or was refunded within 45 days
+  refuses the purge (`purge_refused_hosting_money`). A superadmin goes on only with `confirm_hosting_money`, recorded
+  in the platform audit log (invoice number, provider reference, amount); a scheduled purge waits and mails the
+  operator once.
 - **A server never holds the same moved space twice (decision 2340, `tenant_migration/second_copy.py`).** The same archive, or
   another export of the same source space, is refused before anything is copied and once more when the import is claimed.
 - **An organization never travels with one space (decision 2374, `tenant_migration/organization_links.py`).** A link to one

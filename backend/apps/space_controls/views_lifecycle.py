@@ -30,12 +30,16 @@ from .write_policy import control_context
 
 PURGE_REFUSED = inline_serializer("SpacePurgeRefused", {
     "detail": serializers.CharField(),
-    "code": serializers.CharField(help_text="purge_refused_unsettled_money, space_moved_unconfirmed, space_not_archived, import_not_aborted or lifecycle_refused."),
+    "code": serializers.CharField(help_text="purge_refused_unsettled_money, purge_refused_hosting_money, space_moved_unconfirmed, space_not_archived, import_not_aborted or lifecycle_refused."),
     "amounts": inline_serializer("SpacePurgeUnsettledAmounts", {
         "pending_payments": serializers.DictField(child=serializers.CharField()),
         "open_event_payouts_minor": serializers.DictField(child=serializers.IntegerField()),
     }, required=False),
     "moved_out": s.SpaceMovedOutSerializer(required=False),
+    "hosting": inline_serializer("SpacePurgeHostingMoney", {
+        "number": serializers.CharField(), "reference": serializers.CharField(), "currency": serializers.CharField(),
+        "amount_minor": serializers.IntegerField(), "refunded": serializers.BooleanField(),
+    }, many=True, required=False),
 })
 
 
@@ -43,7 +47,7 @@ def _conflict(exc):
     """A lifecycle refusal as the typed 409. A refusal that carries its own code (``PurgeRefusedUnsettledMoney``:
     ``purge_refused_unsettled_money`` plus per-currency ``amounts``) keeps it; a plain one stays ``lifecycle_refused``."""
     code = getattr(exc, "code", None) or "lifecycle_refused"
-    extra = {name: getattr(exc, name) for name in ("amounts", "moved_out") if hasattr(exc, name)}
+    extra = {name: getattr(exc, name) for name in ("amounts", "moved_out", "hosting") if hasattr(exc, name)}
     return SpaceControlConflict(code, " ".join(exc.messages), **extra)
 
 
@@ -119,7 +123,8 @@ class PurgeView(_ControlView):
             raise SpaceControlConflict("space_not_archived", gettext("Only an archived space can be purged."))
         try:
             with control_context():
-                lifecycle.purge(space, actor, confirm_moved=data["confirm_moved"])
+                settled = {"confirm_hosting_money": True} if data.get("confirm_hosting_money") else {}
+                lifecycle.purge(space, actor, confirm_moved=data["confirm_moved"], **settled)
         except DjangoValidationError as exc:
             raise _conflict(exc) from exc
 
@@ -129,7 +134,8 @@ class PurgeView(_ControlView):
                                "`open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals "
                                "are `space_not_archived`, `import_not_aborted` (the old server could still switch over to "
                                "this space), `space_moved_unconfirmed` with `moved_out` (the space runs on another server: "
-                               "send `confirm_moved`), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
+                               "send `confirm_moved`), `purge_refused_hosting_money` with `hosting` (an extra hosting payment is open: "
+                               "refund it or send `confirm_hosting_money`), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
                    responses={204: OpenApiResponse(description="Purged."), **CONTROL_ERRORS, **errors(423, 503),
                               409: OpenApiResponse(PURGE_REFUSED, description="Refused (typed `code`).")})
     def post(self, request, makerspace_id):

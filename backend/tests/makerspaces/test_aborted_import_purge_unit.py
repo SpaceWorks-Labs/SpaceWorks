@@ -38,6 +38,7 @@ def purge(monkeypatch):
     monkeypatch.setattr("apps.card_designs.org_default_home.rehome_before_purge", lambda *args: None)
     monkeypatch.setattr("apps.makerspaces.lifecycle_purge_money.require_money_settled",
                         lambda locked: asked.append("money"))
+    monkeypatch.setattr("apps.managed_hosting.purge_hold.require_returned", lambda *args: None)
     monkeypatch.setattr(moved_out_notice, "moved_out", lambda locked: None)
     monkeypatch.setattr(aborted_import_purge, "require_signed_abort", lambda locked: asked.append("abort"))
 

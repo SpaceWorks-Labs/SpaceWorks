@@ -11,6 +11,7 @@ superadmin the step is held and audited once, never run as nobody.
 
 from django.utils.translation import gettext
 from datetime import timedelta
+from functools import partial
 
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -226,6 +227,12 @@ def run_purge(state_id, now=None):
             return False
         actor = _runner(state, now)
         if actor is None:
+            return False
+        from apps.managed_hosting import purge_hold
+        if purge_hold.owed(space):  # decision 2431: wait, ask again tomorrow, tell the operator once
+            state.schedule_retry_at = now + timedelta(days=1)
+            state.save(update_fields=["schedule_retry_at"])
+            transaction.on_commit(partial(purge_hold.tell_operator_once, space), robust=True)
             return False
         slug = space.slug
         purge_locked(space, actor, clear_presentations, confirm_moved=True)  # confirmed when it was scheduled

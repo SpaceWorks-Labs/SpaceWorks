@@ -16,11 +16,13 @@ from apps.integrations.delivery_sources import SOURCES, has_retry_content
 from apps.integrations.models import EmailLog
 
 
-def _account(monkeypatch, *, email="now@example.test", deleting=False, found=True):
+def _account(monkeypatch, *, email="now@example.test", deleting=False, found=True, links=("old@example.test",)):
     user = User(pk=7, username="root2", email=email,
                 deletion_requested_at=timezone.now() if deleting else None)
     monkeypatch.setattr(User.objects, "filter",
                         lambda **kwargs: SimpleNamespace(first=lambda: user if found else None))
+    monkeypatch.setattr("apps.accounts.email_change_undo._links", lambda _user, _now: SimpleNamespace(
+        filter=lambda previous_email: SimpleNamespace(exists=lambda: previous_email in links)))
     monkeypatch.setattr("apps.backup.operator_notice.superadmin_emails", lambda: ["Admin@example.test"])
     return user
 
@@ -53,7 +55,9 @@ def test_an_interrupted_notice_may_go_late():
     (change.CONTROL_NEW, "old@example.test", {}, False),  # changed again since
     (change.DELETION, "old@example.test", {"deleting": True}, True),
     (change.DELETION, "old@example.test", {}, False),  # the deletion was taken back
+    (change.DELETION, "old@example.test", {"deleting": True, "links": ()}, False),  # link used or expired
     (change.DELETION_OWN, "now@example.test", {"deleting": True}, True),
+    (change.DELETION_OWN, "taker@example.test", {"deleting": True}, False),  # the account has left that address
     ("account_merged", "old@example.test", {}, True),
     ("account_merged", "old@example.test", {"found": False}, False),
     ("superadmin_recovered", "admin@example.test", {}, True),

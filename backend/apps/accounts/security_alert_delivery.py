@@ -171,8 +171,13 @@ def _notice_again(log):
             return None
         with override_for():
             return (*superadmin_recovery.notice_text(user), "")
-    if notice in (change.DELETION, change.DELETION_OWN):
-        true = user.deletion_requested_at is not None
+    if notice == change.DELETION:  # it points at the undo link mailed there, which must still be open
+        from .email_change_undo import _links
+
+        true = (user.deletion_requested_at is not None
+                and _links(user, timezone.now()).filter(previous_email=log.to_email).exists())
+    elif notice == change.DELETION_OWN:  # it says to restore by this address, so the account must still have it
+        true = user.deletion_requested_at is not None and user.email.lower() == address
     elif notice == change.CONTROL_NEW:
         true = user.email.lower() == address
     else:  # this address no longer belongs to the account

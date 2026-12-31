@@ -127,3 +127,60 @@ def test_a_payment_page_lookup_that_times_out_blocks_a_second_page(monkeypatch):
     with pytest.raises(online.ProviderUnavailable):
         online._live(settings_row, "razorpay", "plink_1", NS())
     assert get.call_args.kwargs["timeout"] == online_lookup.TIMEOUT > 0
+
+
+def _stripe_refunds(monkeypatch, **faults):
+    from apps.managed_hosting import online_lookup
+
+    api = Mock()
+    for name, fault in faults.items():
+        getattr(api.refunds, name).side_effect = fault
+    monkeypatch.setattr(online_lookup, "stripe_api", lambda row: api)
+    return api
+
+
+def test_an_unanswered_refund_stays_sent_and_is_not_read_as_refused(monkeypatch):
+    from apps.managed_hosting import extra_payments
+
+    api = _stripe_refunds(monkeypatch, create=TimeoutError("slow"), list=TimeoutError("slow"))
+    item = {"reference": "pi_1", "method": "online_stripe", "amount_minor": 100, "failures": 0}
+    assert extra_payments._send(NS(), NS(pk=1), item) == "unknown"
+    assert api.refunds.create.call_args.kwargs["options"]["idempotency_key"] == "hosting-extra-1-pi_1-0"
+
+
+def test_a_refund_lookup_that_times_out_writes_no_answer(monkeypatch):
+    from apps.managed_hosting import extra_payments
+
+    _stripe_refunds(monkeypatch, list=TimeoutError("slow"))
+    finish = Mock()
+    monkeypatch.setattr(extra_payments, "_finish", finish)
+    monkeypatch.setattr(extra_payments, "_item", lambda *a: {
+        "pending": True, "reference": "pi_1", "method": "online_stripe", "amount_minor": 100})
+    with pytest.raises(TimeoutError):  # unpaid_pages catches it and asks again next hour
+        extra_payments.follow_refund(NS(), NS(pk=1), "pi_1")
+    finish.assert_not_called()
+
+
+def test_a_delayed_debit_that_cannot_be_read_blocks_a_second_page(monkeypatch):
+    from apps.managed_hosting import online_lookup
+    from apps.space_controls.errors import SpaceControlConflict
+
+    api = Mock()
+    api.checkout.sessions.retrieve.return_value = {
+        "status": "complete", "payment_status": "unpaid", "payment_intent": "pi_1"}
+    api.payment_intents.retrieve.side_effect = TimeoutError("slow")
+    monkeypatch.setattr(online_lookup, "stripe_api", lambda row: api)
+    with pytest.raises(SpaceControlConflict):
+        online_lookup._read_old_page(NS(), NS(pk=1), "stripe", "cs_1")
+
+
+def test_the_hosting_stripe_client_carries_a_time_limit(monkeypatch):
+    from apps.managed_hosting import online_lookup
+    from apps.payments import stripe_client
+
+    sdk = Mock()
+    monkeypatch.setattr(online_lookup, "stripe_client", stripe_client)  # conftest doubles it for hosting
+    monkeypatch.setattr(stripe_client, "_stripe_module", lambda: sdk)
+    online_lookup.stripe_api(NS(secret=lambda name: "sk_census"))
+    assert sdk.RequestsClient.call_args.kwargs["timeout"]
+    assert sdk.StripeClient.call_args.kwargs["http_client"] is sdk.RequestsClient.return_value

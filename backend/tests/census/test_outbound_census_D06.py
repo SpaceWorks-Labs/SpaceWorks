@@ -159,6 +159,17 @@ def test_completion_bindings_are_exact_live_nonexempt_sites():
     ("message.send()", ("mail",)),
     ("self.get_object()", ()),
     ("(self.browser or client(public=True)).generate_presigned_post()", ("local_sdk",)),
+    # A client that the call site does not name: a parameter, a factory result, partial.
+    ("import httpx\ndef send(client):\n client.post('u')\n"
+     "def go():\n with httpx.Client() as c:\n  send(c)", ("http",)),
+    ("import httpx\nfrom contextlib import nullcontext\ndef make():\n return httpx.Client()\n"
+     "def send(client=None):\n with (make() if client is None else nullcontext(client)) as client:\n"
+     "  client.post('u')", ("http",)),
+    ("import requests\nfrom functools import partial\ndef go():\n"
+     " request = partial(requests.request, 'POST', 'u', timeout=1)", ("http",)),
+    ("import stripe\ndef api():\n return stripe.StripeClient('k').v1\n"
+     "def go():\n api().refunds.list()", ("stripe",)),
+    ("def go(rows):\n requests = {row: 1 for row in rows}\n requests.get(1)", ()),
 ])
 def test_detector_recognizes_aliases_sessions_sdk_and_local_lookup(source, expected):
     assert tuple(site.kind for site in scan_source("fixture.py", source)) == expected

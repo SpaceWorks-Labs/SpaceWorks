@@ -3,12 +3,16 @@
 IDs use lexical owner, callee and ordinal, so unrelated line insertions do not churn
 the manifest. Lines are retained for actionable diagnostics. Receiver inference is
 conservative: ambiguous network-shaped calls are obligations, never silently dropped.
+A call this reading leaves unclassified is read once more with `outbound_receivers`
+(client from a factory, a parameter or `partial`).
 """
 import ast
 from collections import Counter
 from dataclasses import dataclass
 from functools import lru_cache
 from pathlib import Path
+
+from tests.census.outbound_receivers_census_D06 import candidates
 
 BACKEND = Path(__file__).resolve().parents[2]
 HTTP_METHODS = {"get", "post", "put", "patch", "delete", "head", "request", "send", "stream"}
@@ -65,6 +69,7 @@ class Inventory(ast.NodeVisitor):
         self.path, self.tree = path, tree
         self.aliases, self.stack, self.sites = {}, [], []
         self.ordinals = Counter()
+        self.unclassified = []
         # Imports may be lazy inside a function. Discover them before calls.
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
@@ -123,6 +128,8 @@ class Inventory(ast.NodeVisitor):
         if not method and callee.startswith(("requests.", "httpx.", "stripe.", "boto3.", "smtplib.")):
             method = callee.rsplit(".", 1)[-1]
         kind = self.classify(callee, method)
+        if not kind:  # deliberate exclusions below are not "unclassified"
+            self.unclassified.append((node, tuple(self.stack), method, callee))
         if kind == "mail" and self._console_mail(node):
             kind = None
         if (self.path, self.stack, callee) == (
@@ -142,6 +149,22 @@ class Inventory(ast.NodeVisitor):
                 kind = "internal_read"
             self.sites.append(Site(self.path, owner, callee, node.lineno, kind, ordinal))
         self.generic_visit(node)
+
+    def add_inferred(self):
+        """Calls whose client the call site does not name. Runs last, so earlier ordinals never move."""
+        found = candidates(self.tree, self.path)
+        for node, stack, method, spelled in self.unclassified:
+            for callee in reversed(found.get(id(node), [])):
+                partial = spelled == "functools.partial"
+                # Only a client that some call built (or a partial): a plain function of ours is not one.
+                if callee == spelled or "?" in callee or callee.startswith("apps.") or not (partial or "()" in callee):
+                    continue
+                kind = self.classify(callee, callee.rpartition(".")[2] if partial else method)
+                if kind:
+                    owner = ".".join(stack) or "<module>"
+                    self.ordinals[owner, callee] += 1
+                    self.sites.append(Site(self.path, owner, callee, node.lineno, kind, self.ordinals[owner, callee]))
+                    break
 
     def _console_mail(self, node):
         receiver = node.func.value if isinstance(node.func, ast.Attribute) else None
@@ -199,6 +222,7 @@ class Inventory(ast.NodeVisitor):
 def scan_source(path, source):
     visitor = Inventory(path, ast.parse(source, filename=path))
     visitor.visit(visitor.tree)
+    visitor.add_inferred()
     return tuple(visitor.sites)
 
 

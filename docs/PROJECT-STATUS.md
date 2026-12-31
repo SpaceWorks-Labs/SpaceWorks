@@ -11,22 +11,22 @@ GitHub member sign-in is available through browser OAuth with PKCE, verified pri
 > integrations and overall implementation status. The rules these areas impose live in
 > `docs/INVARIANTS.md`; when a feature landed is in `docs/PROJECT-HISTORY.md`.
 
-## 1.0.0 release (in preparation, 2026-11-09)
+## 1.0.0 release (in preparation, not released, 2026-12-31)
 
 `VERSION` is `1.0.0` on the release integration branch. It is not
-yet published: the full backend and frontend regressions, the browser suite, the live flow audit and
-publication are release gates recorded outside this file. The 0.11.0 candidate was never published and is
+yet published, and the release gates have not run on the release commit: the full backend and frontend suites,
+the PostgreSQL scenarios, the Linux installer, the upgrade from 0.9.x and the browser journeys. The 0.11.0 candidate was never published and is
 folded into 1.0.0; the last published release is 0.9.3. 1.0.0 adds the decision-216 module
 interconnections (event/booking loan context, equipment kits, the event–booking link, related facts,
 linked finance and loan-context reports) — see the [1.0.0 notes](release-1.0.0.md). Counted from the
-code on 2026-12-23:
+code on 2026-12-31:
 
 - **Modules and features.** 36 module keys and 280 feature keys (`module_registry_catalog.MODULES`,
   `capabilities.FEATURE_DEFINITIONS`).
 - **Roles.** Ten built-in roles: Space Manager, Inventory Manager, Machine Manager, Event Manager,
   Booking Manager, Handover, Technician, Shop Manager, Fundraising and Member.
-- **API.** 2,346 paths and 2,979 operations in the committed `frontend/openapi-schema.json`.
-- **Audit.** 1,848 reviewed audit actions plus 79 shared-service prefixes
+- **API.** 2,392 paths and 3,035 operations in the committed `frontend/openapi-schema.json`.
+- **Audit.** 1,933 reviewed audit actions plus 80 shared-service prefixes
   ([audit action reference](audit-action-reference.md)).
 - **Help.** 160 in-app help articles in 13 role sections, in English and German ([user manuals](USER-MANUALS.md)).
 - **Languages.** English and German. A text without a German translation shows in English ([translations](i18n.md)).

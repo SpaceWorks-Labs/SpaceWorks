@@ -6,6 +6,12 @@
 
 ## Condensed changelog (newest first — full detail in `git log`)
 
+- **2026-12-24 to 2026-12-31 — Final fix rounds for 1.0.0 (not released; release gates not run).** Fixes from further
+  review and persona rounds in events, payments, members, accounts, machines, backup and moving a space, and the
+  installer. What people notice: a 1 MiB request limit (10 MiB on upload routes), one shared check before a handover,
+  what is still open shown before an area is switched off, late delivery of mail that stays true, and security
+  improvements. Details in the [1.0.0 notes](release-1.0.0.md).
+
 - **2026-12-23 — Audit fixes, second round, and the documentation set for 1.0.0.** Fixes from line-by-line and
   screen audits across accounts, events, payments, lending, machines, members, messaging, hosting and the web app,
   with German translations beside English (commits `4d9cae5b9` to `a7a51ef56`; later fixes are one commit each).

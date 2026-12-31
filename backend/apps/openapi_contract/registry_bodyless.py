@@ -156,7 +156,6 @@ BODYLESS_POSTS = {
     "apps.makerspaces.station_views_public": ("KioskOperatorLeaseView",),
     "apps.makerspaces.views_admission": ("MemberAdmissionCancelView",),
     "apps.makerspaces.views_membership_member_l4": ("MemberErasureWithdrawView",),
-    "apps.makerspaces.views_memberships": ("MemberWaiverAcceptView",),
     "apps.notifications.views": ("NotificationMarkAllReadView", "NotificationMarkReadView",),
     "apps.notifications.views_inbox": ("InboxReadAllView", "InboxReadView",),
     "apps.notifications.views_inbox_snooze": ("InboxArchiveView", "InboxRestoreView",),

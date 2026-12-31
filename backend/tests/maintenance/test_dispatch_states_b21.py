@@ -252,3 +252,26 @@ def test_an_old_job_run_twice_sends_once_per_contact_and_channel(monkeypatch):
     run(NotificationEnvelope.objects.get(pk=follow_up.pk))
     assert provider.call_count == 1
     assert TechnicianDispatch.objects.get(issue=issue).status == "delivered"
+
+
+@pytest.mark.parametrize("claimed,told", [(1, 1), (0, 0)])
+def test_a_given_up_message_is_told_once_after_commit(monkeypatch, claimed, told):
+    from contextlib import nullcontext
+
+    from apps.maintenance.repairs import dispatch_sweep
+
+    issue = SimpleNamespace(pk=2, makerspace=None)
+    after_commit = []
+    monkeypatch.setattr(dispatch_sweep.transaction, "atomic", nullcontext)
+    monkeypatch.setattr(dispatch_sweep.transaction, "on_commit", lambda function, robust=False: after_commit.append(function))
+    monkeypatch.setattr(dispatch_sweep.history, "lock", lambda _issue: issue)
+    rows = SimpleNamespace(filter=lambda **_: SimpleNamespace(update=lambda **_: claimed))
+    monkeypatch.setattr(dispatch_sweep, "_unsent", lambda _cutoff: rows)
+    monkeypatch.setattr(dispatch_sweep.audit, "record", Mock())
+    notice = Mock()
+    monkeypatch.setattr(dispatch_sweep, "_tell_not_sent", notice)
+    dispatch_sweep._give_up(SimpleNamespace(pk=7, issue=issue), timezone.now())
+    assert not notice.called and len(after_commit) == told
+    for function in after_commit:
+        function()
+    assert [call.args for call in notice.call_args_list] == [(issue,)] * told

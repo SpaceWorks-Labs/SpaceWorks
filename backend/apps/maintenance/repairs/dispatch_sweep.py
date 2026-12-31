@@ -14,6 +14,7 @@ from datetime import timedelta
 from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 
 from apps.audit import services as audit
 
@@ -62,6 +63,23 @@ def _give_up(row, cutoff):
         if _unsent(cutoff).filter(pk=row.pk).update(status="failed", failure_code="not_sent"):
             audit.record(None, "dispatch.not_sent", makerspace=issue.makerspace, target=issue,
                          meta={"issue_id": issue.pk})
+            transaction.on_commit(lambda: _tell_not_sent(issue), robust=True)
+
+
+def _tell_not_sent(issue):
+    """Whoever sent it is waiting for the technician's answer: one notice in the space's staff feed."""
+    from apps.integrations.notification_links import local_link
+    from apps.notifications.models import Notification
+    from config.locale_resolution import override_for
+
+    space = issue.makerspace
+    with override_for(makerspace=space):  # a makerspace-wide row has no recipient
+        Notification.objects.create(
+            makerspace=space, event="maintenance.message_not_sent", level=Notification.Level.WARNING,
+            title=gettext("A repair message was not sent"),
+            body=gettext("The message to a technician about issue #%(id)s never left. Send it again or call them.")
+            % {"id": issue.pk},
+            url_path=local_link(space, "admin", "maintenance")[:300])
 
 
 def fail_unsent_messages(*, now=None):

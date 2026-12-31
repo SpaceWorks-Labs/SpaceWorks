@@ -39,9 +39,6 @@ EXEMPTIONS = {
     'apps/accounts/account_merge_walk.py::revoke_loser::update#1': (
         '8196eb918338cb01e96f2cde457f68605c299dd8360e6692174f448ad35a795d',
         'sets constants (revoked/inactive flags) on a single pk, idempotent; only called from _walk inside _merge which locks both users'),
-    'apps/accounts/account_purge.py::_finish_global::update#1': (
-        '44be3a9b1c6a6b1fa788d345dd1c6e64091cbd66fa0b058f8a75c5bf8b24e04c',
-        'user re-fetched select_for_update(no_key=True) inside transaction.atomic and _ready re-checked under the lock before the save'),
     'apps/accounts/account_purge_aliases.py::scrub_merge_records::update#1': (
         '0bcf6f9bcbab358f7eac4d1917e26b38f24405ebba48c4b022b28b0506568a35',
         'sets snapshot_scheme/ciphertext to constants (SCRUBBED, empty) on rows by pk; idempotent and called only from the purge flow that holds the user row lock'),
@@ -75,9 +72,6 @@ EXEMPTIONS = {
     'apps/accounts/channel_usage.py::record_call::execute#1': (
         '3dd000ad9c74c47c3a3c3396f9ec0cc725ee721b911df7259dedc9f2b8996385',
         'not a SQL write: execute() flushes a Redis pipeline whose only mutation is the atomic HINCRBY counter plus EXPIRE; no read-derived value'),
-    'apps/accounts/credential_revocation_helpers.py::revoke_authentication::get_or_create#1': (
-        '5fddfc06964b22a0850e70b121cdc6725e41cf00da499610d59b73c27c301184',
-        'BlacklistedToken.get_or_create(token) is serialised by the one-to-one unique constraint on token; remaining writes are idempotent deactivations to constants'),
     'apps/accounts/credential_revocation_helpers.py::revoke_pending_proofs::update#1': (
         '8389a4339266097432f009c61b576578fd5353f9709a226c9aed1d3ca57b7082',
         'conditional bulk UPDATEs (consumed_at IS NULL filter) that set constants (now / empty); idempotent, no read-derived value'),

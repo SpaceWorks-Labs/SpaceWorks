@@ -110,9 +110,6 @@ EXEMPTIONS = {
     'apps/integrations/messaging/consent.py::_grant::update#1': (
         '2bfdb918ee2a8d78e361670877809a8b8ce299a0bfcbdf3098b34862546ef37b',
         'the function takes select_for_update (space = Makerspace.objects.select_for_update().get(pk=space.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/integrations/messaging/correlation.py::claim_canonical_probe::get_or_create#1': (
-        'e9967c4daa06f5190c2a6368c7b0af3d1db853f5d1c88f4c330cf8fc83401190',
-        'the function takes select_for_update (row, created = MessagingRecipientCorrelation.objects.select_for_update().get_or_create() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/messaging/correlation.py::claim_probe::get_or_create#1': (
         '8e5531626bd7daf753ac164f2aa4f02d0646f81b94b2d63e04754582bb3bbb73',
         'the function takes select_for_update (row, created = MessagingRecipientCorrelation.objects.select_for_update().get_or_create() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -149,9 +146,6 @@ EXEMPTIONS = {
     'apps/integrations/notification_destination_events.py::apply_destination_event::update#1': (
         '05ea3ba766b3322fd054767e6a8692d126eb9d39efd8c19a543856541aa0c1ef',
         'the function takes select_for_update (current = ChannelConfiguration.objects.select_for_update().get(pk=configuration.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/integrations/notification_ingress.py::protect::save#1': (
-        '1af84efc274ff6fa310f30b7d9a1dde188616a23f02682eef32492a7bedb61ec',
-        'the function takes select_for_update (receipt = NotificationIngress.objects.select_for_update().get(pk=receipt.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/integrations/notification_platform_rotation.py::prepare::save#1': (
         '6747d8696e16d19138c5e64ffe22c44cfb886237f9669f112e205670db5dc425',
         'the function takes select_for_update (configs = ChannelConfiguration.objects.select_for_update().filter(channel=channel,) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

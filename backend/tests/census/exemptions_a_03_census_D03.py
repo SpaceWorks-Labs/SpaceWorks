@@ -46,15 +46,9 @@ EXEMPTIONS = {
     'apps/card_designs/photo_batch.py::create::create#1': (
         '0b47745155d0a32280d323ead446b63539da000911558a5244905a93533d5587',
         'The atomic creator locks the Makerspace before counting draft batches and inserting a new one, serializing the open-batch cap per space (apps/card_designs/photo_batch.py:60)'),
-    'apps/card_designs/photo_cleanup.py::accept::update#1': (
-        '876043075e44c112f09a62a3d4ea5c08c24d814ec5baa7f319d0d8913db724fe',
-        '@transaction.atomic; the CardJob update sets constants (result_key empty, size 0) and is idempotent'),
     'apps/card_designs/photo_cleanup.py::_delete_consumed_candidate::save#1': (
         '104e6f84fc76ca827f603dd49a5c6265855bc9ae424c29e47f371d425e219903',
         'The post-commit cleanup admits the tenant, locks the still-consumed job with the matching result key, and holds the lock through deletion and the column-limited save.'),
-    'apps/card_designs/photo_cleanup.py::discard::update#1': (
-        '07a3568c7708c60fb3c2b2715959670ac77e4221b17d7c68321b0ad2491edfbb',
-        'sets the constants result_key="" and result_size=0 by pk; idempotent and no value derived from a read'),
     'apps/data_export/restore_hooks.py::invalidate_download_tokens_after_restore::update#1': (
         '4e9e95d75df84d5ffdea2d0f8913cabf364c2a67e6aa63a4d73079ccb75b3743',
         'restore hook that blanks the bearer digest/expiry columns to constants (CLEARED_DOWNLOAD_BEARER) on rows that still hold one; idempotent and no value is derived from a read'),
@@ -88,12 +82,6 @@ EXEMPTIONS = {
     'apps/devices/services_commands.py::lease_command::save#3': (
         '3be5ba06d53b88bf362ddd8ee813ae1eccfad1b43735003ed279ce24461e3aee',
         'the function takes select_for_update (candidates = DeviceCommand.objects.select_for_update(skip_locked=True).filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/devices/services_integration_reports.py::_attach::create#1': (
-        '18ff93174632e922a8e948fb021e45938aad14a9e0fd8d78a9d4a4180ad1d4d0',
-        'the function takes select_for_update (request = MachineServiceRequest.objects.select_for_update(no_key=True).filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/devices/services_integration_reports.py::_attach::create#2': (
-        '18ff93174632e922a8e948fb021e45938aad14a9e0fd8d78a9d4a4180ad1d4d0',
-        'the function takes select_for_update (request = MachineServiceRequest.objects.select_for_update(no_key=True).filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/devices/services_label_commands.py::create_label_command::create#1': (
         '0c4b2d7b81b4d79878507270dc46f1f2586e82db5ce6de022aea072746037a85',
         'the function takes select_for_update (device = get_object_or_404(devices.select_for_update(), pk=device_id, makerspace=makerspac) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -139,12 +127,6 @@ EXEMPTIONS = {
     'apps/encryption/rekey_rows.py::reencrypt_rows::execute#1': (
         '6e5b0be978786ab0899ba17d658ce4b11b588d5a9f6a44928163eab9d3738fe1',
         'the function takes select_for_update (for row in model._base_manager.select_for_update().filter(pk__in=ids).order_by("pk"):) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/encryption/services.py::get_or_create_active_dek::create#1': (
-        'bf3f16327fc2a61854e2b1a83a51e9fd14caeac271d8ddc417e0e8e1adba9277',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/encryption/services.py::rotate_dek::create#1': (
-        '9f26419775ffdc857ee797191eda48f92a2358cf09e979f047f3be6ac927abd3',
-        'the function takes select_for_update (makerspace = Makerspace.objects.select_for_update().get(pk=makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/encryption/tenant_preparation.py::deferred_tenant_key.publish::save#1': (
         'c5a21d51e3963d7b65daaa8b6351132318c2b93cb8844cc9f50f0e2ff03265d3',
         'the function takes select_for_update (space = Makerspace.objects.select_for_update(no_key=True).get(pk=makerspace_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

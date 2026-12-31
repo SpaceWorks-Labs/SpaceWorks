@@ -162,9 +162,6 @@ EXEMPTIONS = {
     'apps/events/orders_codes.py::spend::save#1': (
         '4e9fa86be6cde806d04f1dea3727cdc02fab41b37b2927dff43d26f2db8adde5',
         'the function takes select_for_update (locked = EventPromoCode.objects.select_for_update().get(pk=promo.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/orders_refunds.py::event_cancelled::save#1': (
-        'b840e95a5be73c8fe3477a127b16ba21d42d7e95fe2fb9ca3fd451811d496dd8',
-        'the function takes select_for_update (for order in EventOrder.objects.select_for_update().filter(event=event).order_by("pk"):) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_refunds.py::pass_occurrence_cancelled::save#1': (
         '17f5822e557ce5b542876d56e875aea145da4fa4695e09a1b2fbcee2007ab06d',
         'the function takes select_for_update (seats = (EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "l) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
@@ -192,12 +189,6 @@ EXEMPTIONS = {
     'apps/events/programme/broadcast_preview.py::campaign_command::execute#1': (
         '59ad89bd55bcf61a3a2b3a30843724afe2dedb09ce6e340668362a16f75d8d33',
         'the function takes select_for_update (row = EventBroadcast.objects.select_for_update().get(pk=campaign.pk, event=event)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/programme/commands.py::_execute_fenced::create#1': (
-        '1474ef1a8fe52979a617ef2f9df5ab1cd960ccd2b055ff802b6bb24c861be825',
-        'call-chain proof: every caller path ends inside a lock-taking context (events/programme/commands.py:execute_command [with write_boundary]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
-    'apps/events/programme/commands.py::_execute_fenced::execute#1': (
-        '1474ef1a8fe52979a617ef2f9df5ab1cd960ccd2b055ff802b6bb24c861be825',
-        'call-chain proof: every caller path ends inside a lock-taking context (events/programme/commands.py:execute_command [with write_boundary]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/programme/draft_sources.py::prune_definition_drafts_locked::save#1': (
         '906c9d61ca71729e07c288430f0d5d26b965618dd574ceb45eac06ed351a8a54',
         'the function takes select_for_update (for parent in parents.select_for_update().order_by("pk"):) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),

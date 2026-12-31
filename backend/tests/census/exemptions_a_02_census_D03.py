@@ -21,9 +21,6 @@ EXEMPTIONS = {
     'apps/accounts/services_tokens.py::blacklist_device_family::update#2': (
         'e9511a200f0133bef4e49a30aa317149ef0e4e9fc68281ea7eacf18cb8b2f578',
         '@transaction.atomic and the owning User is taken select_for_update(no_key) first; writes set constants (revoked_at=now) and BlacklistedToken.get_or_create is unique on token'),
-    'apps/accounts/services_tokens.py::blacklist_outstanding_tokens::get_or_create#1': (
-        '461f58d23ea2b118c59a823bdbfd85210b244fdb01020c6293a3d9d1f4c5d2e9',
-        '@transaction.atomic with the User taken select_for_update(no_key) first; BlacklistedToken.get_or_create is unique per token'),
     'apps/accounts/services_tokens.py::revoke_device_grant::update#1': (
         '4621147c066a66ea393129fdba8ede961f1bc0608de213241218bb932cb24fdd',
         '@transaction.atomic with the User taken select_for_update(no_key) first; grant/push updates set constants (REVOKED, inactive) so they are idempotent'),

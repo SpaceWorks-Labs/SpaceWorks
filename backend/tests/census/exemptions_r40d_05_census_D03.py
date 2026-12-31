@@ -67,7 +67,7 @@ EXEMPTIONS = {
     ),
     'apps/operations/report_delivery_mail.py::give_up::save#1': (
         '6b52a126269f4913aea67c57c210066e69a3df5e109515297e377c01789e71f8',
-        'Space lock then the delivery FOR UPDATE; only a WAITING row is failed.',
+        'Space lock then the delivery FOR UPDATE; only a WAITING row is written, from its mail answers when all are in, else as not sent.',
     ),
     'apps/operations/report_export_jobs.py::enqueue::create#1': (
         '1bf51a20682203ab6b71c36bcbd0d5c9ec7c5c3e4ccb2db864860c335fe2c0df',

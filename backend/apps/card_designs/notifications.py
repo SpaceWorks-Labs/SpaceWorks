@@ -28,6 +28,14 @@ def _member_link(space):
     return local_link(space, "member", "cards")
 
 
+def _decided_text(card, values):
+    """My cards lists no rejected request, so a "no" points to the staff."""
+    news = gettext("There is news about your ID card request.")
+    where = (gettext("Ask the staff at %(space)s for details.") % {"space": values.get("space", "Space Works")}
+             if card.status == "rejected" else gettext("Open My cards for details."))
+    return f"{news} {where}"
+
+
 @safe_notification
 def _card(kind, card_id, event, marker=""):
     from .holders import registered
@@ -42,8 +50,7 @@ def _card(kind, card_id, event, marker=""):
         text = {"card_issued": lambda: gettext("Your card is ready. Open My cards to see, save or download it."),
                 "event_card_issued": lambda: gettext("Your ID card for %(event)s is ready in My cards.")
                 % {"event": values.get("event", gettext("the event"))},
-                "programme_card_decided": lambda: gettext(
-                    "There is news about your ID card request. Open My cards for details.")}[event]()
+                "programme_card_decided": lambda: _decided_text(card, values)}[event]()
         return body(gettext("%(space)s: your card") % {"space": values.get("space", "Space Works")}, text,
                     _member_link(card.makerspace))
     return fanout(row=card, space=card.makerspace, feature=FEATURE[kind], stream="membership", event=event,

@@ -12,7 +12,7 @@ TEXT = {
     "card_issued": (gettext_noop("Your card from {{ makerspace.name }} is ready. Open My cards to see, save or download it."),
                     gettext_noop("Card #{{ subject.id }} was issued.")),
     "event_card_issued": (gettext_noop("Your event ID card is ready in My cards."), gettext_noop("Event card #{{ subject.id }} was issued.")),
-    "programme_card_decided": (gettext_noop("There is news about your ID card request. Open My cards for details."),
+    "programme_card_decided": (gettext_noop("There is news about your ID card request."),
                                gettext_noop("ID card request #{{ subject.id }}: {{ subject.status }}.")),
     "card_photo_requested": (gettext_noop("{{ makerspace.name }} asked for a new photo for your card. Your card stays valid."),
                              gettext_noop("A new card photo was requested for card #{{ subject.id }}.")),

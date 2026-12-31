@@ -267,6 +267,9 @@ EXEMPTIONS = {
     ("card_designs/wallet/content.py", "space_closed"),
     ("card_designs/wallet/content.py", "closed_space_q"),
     ("card_designs/wallet/service.py", "_sweep_pass"),
+    # The opposite question again: only a space that is paused, which can resume, holds its event notices for later.
+    # An archived or purged one ends them, and `is_servable` answers the same for both. It admits nobody.
+    ("events/paused_host.py", "_paused"),
 }
 
 

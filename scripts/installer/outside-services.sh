@@ -178,7 +178,13 @@ ask_outside_storage() {
   fi
 }
 
+# SSL from the first byte (port 465, or EMAIL_USE_SSL given); STARTTLS is then not used.
+outside_smtp_ssl() {
+  [[ "${SMTP_PORT:-587}" == 465 || "${EMAIL_USE_SSL:-}" =~ ^([Tt][Rr][Uu][Ee]|1|[Yy][Ee][Ss]|[Oo][Nn])$ ]]
+}
+
 check_outside_email_tls() {
+  if [[ "${EMAIL_CHOICE:-1}" == 2 ]] && outside_smtp_ssl; then return 0; fi
   if [[ "${EMAIL_CHOICE:-1}" == 2 && ! "${SMTP_TLS:-Y}" =~ ^[Yy] && -n "${SMTP_USER:-}${SMTP_PASSWORD:-}" ]] && ! outside_host_is_private "${SMTP_HOST:-}"; then
     echo 'A mail server on another network must use STARTTLS when login credentials are set.' >&2; return 64
   fi
@@ -193,7 +199,16 @@ ask_outside_email() {
   question SMTP_PORT 'SMTP port' 587 integer:1:65535 || return 1
   question SMTP_USER 'SMTP user (blank = none)' '' optional || return 1
   question SMTP_PASSWORD 'SMTP password (blank = none)' '' secret || return 1
-  question SMTP_TLS 'Use STARTTLS (port 587)?' Y choices:Y,y,yes,YES,N,n,no,NO || return $?
+  if outside_smtp_ssl; then
+    if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 && -n "${INPUT_ANSWERS[SMTP_TLS]+present}" ]]; then
+      INPUT_USED[SMTP_TLS]=1
+      [[ ! "${INPUT_ANSWERS[SMTP_TLS]}" =~ ^[Yy] ]] \
+        || { echo 'Port 465 and EMAIL_USE_SSL use SSL; remove SMTP_TLS or set it to N.' >&2; exit 64; }
+    fi
+    SMTP_TLS=N
+  else
+    question SMTP_TLS 'Use STARTTLS (port 587)?' Y choices:Y,y,yes,YES,N,n,no,NO || return $?
+  fi
   check_outside_email_tls || { if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then exit 64; fi; return 64; }
   question SMTP_FROM 'Sender address (verified with the provider)' '' email || return 1
   question SMTP_TEST 'Send a test email to the admin address before finishing?' N choices:Y,y,yes,YES,N,n,no,NO || return 1
@@ -263,7 +278,8 @@ write_outside_environment() {
     env_setting EMAIL_PORT "$SMTP_PORT"
     env_setting EMAIL_HOST_USER "$SMTP_USER"
     env_setting EMAIL_HOST_PASSWORD "$SMTP_PASSWORD"
-    env_setting EMAIL_USE_TLS "$([[ "$SMTP_TLS" =~ ^[Yy] ]] && echo True || echo False)"
+    env_setting EMAIL_USE_TLS "$(! outside_smtp_ssl && [[ "$SMTP_TLS" =~ ^[Yy] ]] && echo True || echo False)"
+    env_setting EMAIL_USE_SSL "$(outside_smtp_ssl && echo True || echo False)"
     env_setting DEFAULT_FROM_EMAIL "$SMTP_FROM"
   fi
   write_signin_environment

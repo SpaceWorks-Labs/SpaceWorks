@@ -8,6 +8,8 @@ class IntegrationsConfig(AppConfig):
     def ready(self):
         from apps import local_standins  # noqa: F401  (registers the check that keeps test stand-ins out of production)
         from .messaging import checks  # noqa: F401  (registers the hash-key system checks)
+        from .mail_security_check import warn_at_start  # also registers its system check
+        warn_at_start()
         from .governance_notice_delivery import register as register_governance
         register_governance()
         from .operation_failure_notifications import register as register_attention

@@ -190,12 +190,15 @@ def check_storage():
 
 def check_email():
     host = env("SMTP_HOST")
-    use_tls = env("SMTP_TLS") == "1"
-    if not use_tls and not is_private(host) and (env("SMTP_USER") or env("SMTP_PASSWORD")):
+    use_tls, use_ssl = env("SMTP_TLS") == "1", env("SMTP_SSL") == "1"
+    if not (use_tls or use_ssl) and not is_private(host) and (env("SMTP_USER") or env("SMTP_PASSWORD")):
         raise Fail("A mail server on another network must use STARTTLS when login credentials are set.")
     try:
         port = int(env("SMTP_PORT", "587"))
-        smtp = smtplib.SMTP(host, port, timeout=15)
+        if use_ssl:
+            smtp = smtplib.SMTP_SSL(host, port, timeout=15, context=ssl.create_default_context())
+        else:
+            smtp = smtplib.SMTP(host, port, timeout=15)
         if use_tls:
             smtp.starttls(context=ssl.create_default_context())
         if env("SMTP_USER"):
@@ -207,7 +210,7 @@ def check_email():
             smtp.send_message(message)
         smtp.quit()
     except Exception:
-        raise Fail("The mail server refused the connection or the login. Fix: check host, port (587 with STARTTLS), user, password, "
+        raise Fail("The mail server refused the connection or the login. Fix: check host, port (587 with STARTTLS, 465 with EMAIL_USE_SSL=True), user, password, "
                    "and that the sender address is verified with the provider.")
     return "Email server accepted the login" + (f" and sent a test message to {env('TEST_EMAIL_TO')}." if env("TEST_EMAIL_TO") else ".")
 

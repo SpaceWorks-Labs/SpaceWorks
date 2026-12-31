@@ -1,7 +1,5 @@
 """Integration delivery, mail and worker transport."""
 
-from django.core.exceptions import ImproperlyConfigured
-
 from config.mail_security import smtp_security
 from config.settings_runtime import env, sys
 
@@ -39,11 +37,9 @@ TELEGRAM_API_URL = env("TELEGRAM_API_URL", default="https://api.telegram.org")
 # callbacks.
 TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
 
-try:  # decision 2416: STARTTLS unless EMAIL_USE_SSL asks for SSL (port 465); both on is refused at start
-    EMAIL_USE_TLS, EMAIL_USE_SSL = smtp_security(
-        env("EMAIL_USE_TLS", default="auto"), env("EMAIL_USE_SSL", default="False"))
-except ValueError as exc:
-    raise ImproperlyConfigured(str(exc)) from None
+# Decision 2416: STARTTLS unless EMAIL_USE_SSL asks for SSL (port 465). Both on keeps STARTTLS and warns.
+EMAIL_USE_TLS, EMAIL_USE_SSL, EMAIL_TLS_AND_SSL = smtp_security(
+    env("EMAIL_USE_TLS", default="auto"), env("EMAIL_USE_SSL", default="False"))
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
     default="django.core.mail.backends.console.EmailBackend",

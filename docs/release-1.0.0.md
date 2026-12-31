@@ -245,6 +245,7 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   on](scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs) first.
 - **While the platform operator has paused a space,** it sends no mail and no staff notices. Mail that was already waiting
   goes out when the pause ends.
+- **Some account notices are not sent again after an outage when personal data is encrypted.**
 - **While a space is being moved,** people can look but not change anything. Most downloads that are written to the audit
   log (reports, accounting, cards, tickets, quiz results, donations) are refused too, so download what you need before.
   Members who try to change something mostly read "Not found" instead of the reason. Tell them beforehand.

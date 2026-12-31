@@ -6,7 +6,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
-from django.utils import dateformat, timezone
+from django.utils import dateformat, timezone, translation
 
 from apps.accounts import account_merge_mail, email_change_mail as change, superadmin_recovery
 from apps.accounts.models import User
@@ -107,7 +107,7 @@ def test_every_sender_names_its_notice(monkeypatch):
     monkeypatch.setattr("apps.backup.operator_notice.superadmin_emails", lambda: ["admin@example.test"])
     user = User(pk=7, username="root2", email="now@example.test")
     change.notice(user, "old@example.test", change.UNDONE)
-    account_merge_mail.send_linked(["old@example.test"], 7)
+    account_merge_mail.send_linked(["old@example.test"], user)
     superadmin_recovery.tell_superadmins(user)
     assert [(row["source_kind"], row["source_id"], row["source_metadata"]["notice"], row["persist_body"])
             for row in sent] == [(NOTICE_SOURCE, "7", change.UNDONE, False),
@@ -143,3 +143,26 @@ def test_a_retry_by_hand_keeps_the_seven_days(monkeypatch, notice):
     _account(monkeypatch)
     to = "admin@example.test" if notice == "superadmin_recovered" else "old@example.test"
     assert prepare_notice(_row(notice, to=to, created_at=timezone.now() - timedelta(days=8))) is False
+
+
+def test_the_linked_notice_and_its_date_use_the_accounts_language(monkeypatch):
+    user, asked, sent = _account(monkeypatch), [], []
+
+    @contextlib.contextmanager
+    def german(**kwargs):
+        asked.append(kwargs.get("user"))
+        with translation.override("de"):
+            yield
+
+    monkeypatch.setattr("config.locale_resolution.override_for", german)
+    monkeypatch.setattr(account_merge_mail, "gettext", lambda text: f"{translation.get_language()}:{text}")
+    monkeypatch.setattr("apps.accounts.security_alert_delivery.gettext",
+                        lambda text: f"{translation.get_language()}:{text}")
+    monkeypatch.setattr("apps.integrations.dispatch.dispatch_email",
+                        lambda **values: sent.append(values) or SimpleNamespace(status="sent"))
+    account_merge_mail.send_linked(["old@example.test"], user)
+    row = _row("account_merged")
+    assert prepare_notice(row)
+    assert asked == [user, user]
+    assert sent[0]["subject"].startswith("de:") and content(row).subject.startswith("de:")
+    assert "\n\nde:When: " in content(row).text_body

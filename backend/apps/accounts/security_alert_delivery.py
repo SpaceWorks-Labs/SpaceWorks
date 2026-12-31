@@ -161,6 +161,8 @@ def _dated(parts, at):
 
 def _notice_again(log):
     """(subject, text, HTML) of an interrupted notice, or None when it is no longer true."""
+    from config.locale_resolution import override_for
+
     from . import account_merge_mail, email_change_mail as change, superadmin_recovery
     from .models import User
 
@@ -173,10 +175,10 @@ def _notice_again(log):
     if user is None or not address:
         return None
     if notice == "account_merged":
-        return _dated(account_merge_mail.linked_notice(), log.created_at)
+        with override_for(user=user):  # the text and its date in one language
+            return _dated(account_merge_mail.linked_notice(), log.created_at)
     if notice == superadmin_recovery.NOTICE_EVENT:
         from apps.backup.operator_notice import superadmin_emails
-        from config.locale_resolution import override_for
 
         if address not in {email.lower() for email in superadmin_emails()}:
             return None

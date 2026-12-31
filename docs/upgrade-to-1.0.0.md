@@ -259,6 +259,11 @@ cancels their own place still opens no case without a policy.
 during the update. Scripts and apps of your own are protected only if they send `after_stop`; see [a start behind a
 stop](device-adapters/api.md#a-start-behind-a-stop-after_stop).
 
+**A tagged-out machine now refuses starts from the console too.** Power on, Resume and sending a job answer "tagged
+out", and tagging a machine out cancels the starts and jobs still waiting for it. Before, only sessions and bookings
+were refused. A tag-out does not prove the machine is off; check it. See [a tagged-out
+machine](device-adapters/api.md#a-tagged-out-machine).
+
 **Evidence photos of an archived space do not expire.** An archived space does not stop the photo clean-up of the other
 spaces.
 

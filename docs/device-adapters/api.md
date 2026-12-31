@@ -140,9 +140,34 @@ optional `after_stop` for this: `POST adapter-bindings/{id}/commands` (only `con
   API token included, is therefore not protected against a late start.
 - Which stop is the newest is decided by the server's clock, so keep it synchronised: a clock that is set back hides a
   new stop until it has caught up.
-- The same reads carry `last_stop_at`, `last_stop_age_seconds` and `last_stop_before_yours`: a stop of the last hour
-  that a screen should point out where a machine is started (somebody else's before your own). One hour, because this is
-  about a stop you may not know of yet; a fault that lasts is what a tag-out is for.
+- The same reads carry `last_stop_at`, `last_stop_age_seconds` and `last_stop_before_yours`: a stop a screen should
+  point out where a machine is started (somebody else's before your own). It is given until a start has been carried
+  out after it (an acknowledged success or an acknowledged job), for at most 24 hours. A fault that lasts is what a
+  tag-out is for.
+
+### A tagged-out machine
+
+While a machine is tagged out (`safety.tagout`), none of the three routes above starts it: `409 machine_tagged_out`,
+with or without `after_stop`, through every adapter and printer of the machine. Stop, pause, cancel and power off are
+never refused or delayed by a tag-out. Reads carry `tagged_out_since` on each binding.
+
+Tagging out also does the following, in the same transaction:
+
+- Every waiting `resume`, power on and job of the machine is closed with `machine_tagged_out`. Nothing queued is handed
+  out later, and releasing the tag-out does not bring anything back: a person has to press start again. A retry with the
+  `Idempotency-Key` of a closed start answers that closed command.
+- What an adapter had already fetched cannot be called back. A stop is queued for it where the adapter knows one:
+  power off after a power on, pause after a resume, `cancel_job` for a job. A machine the adapter reports as on or
+  running gets one too. The printer protocol has no stop.
+- The answer of `POST admin/machines/{id}/tagout` carries `may_still_run` and `stop_queued`. `may_still_run: false`
+  does not mean the machine is off: somebody may have started it at its own buttons. Look at the machine.
+- The offline access list (`access.cache`) of the machine is empty. A list an adapter fetched before stays valid until
+  it expires (`offline_cache_ttl_seconds`, 15 minutes unless you changed it, at most 24 hours).
+
+Other ways a machine is started (sessions, supervised sessions, bookings, `access/authorize`) refused a tagged-out
+machine before. Not covered: the machine's own buttons, a run a printer agent reports as already started, and a relay or
+adapter that switches without asking the server. A tag-out belongs to one machine; machines have no parent or group, so
+tag out each machine that is affected.
 
 ### Console read-back and log lists
 - `AdapterSummary` also carries `online: bool` (active, seen at least once, no open offline edge) and `offline_since:

@@ -13,6 +13,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.cloud.installer.clean_environment import without_keys
+
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH or not (ROOT / "scripts/update.sh").exists(), reason="requires bash and repository scripts")
@@ -194,7 +196,7 @@ exit 0
     # The installed launcher is deliberately older than the selected bundle.
     (scripts / "update.sh").write_text((ROOT / "scripts/update.sh").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
     environment = {
-        **os.environ, "PATH": str(bins) + os.pathsep + os.environ["PATH"],
+        **without_keys(), "PATH": str(bins) + os.pathsep + os.environ["PATH"],
         "SPACEWORKS_OPS_HOST_DIR": (tmp_path / "ops").as_posix(),
         "TEST_COMPOSE_LOG": (tmp_path / "compose.log").as_posix(),
         "TEST_CURL_LOG": (tmp_path / "curl.log").as_posix(), "TEST_RELEASE": NEW,

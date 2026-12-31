@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 
+from tests.cloud.installer.clean_environment import without_keys
+
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
@@ -22,7 +24,7 @@ _FORWARDED_PREFIXES = (
 
 
 def host_environment(**extra):
-    environment = {key: value for key, value in os.environ.items()
+    environment = {key: value for key, value in without_keys().items()
                    if not key.startswith(_FORWARDED_PREFIXES) and key != "SSH_CONNECTION"}
     return {**environment, **extra}
 

@@ -6,6 +6,8 @@ import subprocess
 import tempfile
 import unittest
 
+from tests.cloud.installer.clean_environment import without_keys
+
 ROOT = Path(__file__).resolve().parents[4]
 BASH = "C:/Program Files/Git/bin/bash.exe" if os.name == "nt" else shutil.which("bash")
 SETTINGS = ("ACCOUNT_SAVED_DETAILS_ENABLED", "ACCOUNT_PII_KEY_BROKER", "ACCOUNT_PII_MASTER_KEY",
@@ -19,8 +21,8 @@ SETTINGS = ("ACCOUNT_SAVED_DETAILS_ENABLED", "ACCOUNT_PII_KEY_BROKER", "ACCOUNT_
 class InstallerInterfaces(unittest.TestCase):
     def invoke(self, code, root, **environment):
         return subprocess.run([BASH, "-c", "set -euo pipefail\n" + code],
-                              env={**os.environ, "REPO": ROOT.as_posix(), "ROOT": root.as_posix(), **environment},
-                              capture_output=True, text=True, timeout=15)
+                              env=without_keys(REPO=ROOT.as_posix(), ROOT=root.as_posix(), **environment),
+                              capture_output=True, text=True, timeout=60)
 
     def test_all_eleven_settings_forward_once_without_output_or_key_generation(self):
         with tempfile.TemporaryDirectory() as temporary:

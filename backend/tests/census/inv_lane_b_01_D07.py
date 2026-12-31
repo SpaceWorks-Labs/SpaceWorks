@@ -94,12 +94,6 @@ _CERT = "apps/events/certificates/owner_queries.py:25 (registration lookup: No E
 _EVENT = "apps/events/views_ticketing_orders.py:44 (event lookup in that space) vs :38 (missing space)"
 _PUBLIC = "apps/makerspaces/lookup.py:21 (missing slug: Not found.) vs the view's event lookup "
 REVIEWED_PAIRS = {
-    ("member-event-history", "GET", "makerspace_id"): (
-        (403, "permission_denied"), _NF, "apps/events/views_event_history.py:55 (not a member: 403) vs :52 (missing space: 404)"),
-    ("member-incidents", "GET", "makerspace_id"): (
-        (200, None), _NF, "apps/maintenance/incidents/views.py:199 (the caller's own reports in that space) vs :193 (missing space)"),
-    ("member-incidents", "POST", "makerspace_id"): (
-        (403, "permission_denied"), _NF, "apps/maintenance/incidents/services.py:97 (not a member) vs views.py:193 (missing space)"),
     ("member-orders", "GET", "makerspace_id"): (
         (200, None), _NF, "apps/events/views_ticketing_orders.py:106 (buyer-scoped list in that space) vs :38 (missing space)"),
     ("member-order-detail", "GET", "makerspace_id"): (_NF, _NF, _ORDER),
@@ -111,8 +105,6 @@ REVIEWED_PAIRS = {
     ("member-event-registration-cancel", "POST", "makerspace_id"): (_NF, _NF, _REG + "apps/events/views_registration_cancel.py:65"),
     ("public-space-notices", "GET", "makerspace_slug"): (
         (200, None), _NF, "apps/notifications/views_notices.py:158 (the foreign public space's own notices) vs apps/makerspaces/lookup.py:21"),
-    ("events-programme-member-certificates", "GET", "makerspace_id"): (
-        (200, None), _NF, "apps/events/certificates/output_views.py:46 (the caller's own certificates there) vs owner_queries.py:20"),
     ("events-programme-member-certificate-holder-name", "POST", "makerspace_id"): (_NF, _NF, _CERT),
     ("events-programme-member-certificate-share-image", "GET", "makerspace_id"): (_NF, _NF, _CERT),
     ("member-event-checkin-qr", "GET", "makerspace_id"): (_NF, _NF, _REG + "apps/events/participant_access.py:22"),
@@ -148,8 +140,6 @@ REVIEWED_PAIRS = {
     ("member-event-certificate-download", "GET", "makerspace_id"): (
         _NF, _NF, "apps/events/certificates/owner_queries.py:29 (participant_space: the registration lookup in that space) vs apps/events/participant_access.py:14 (missing space: No Makerspace)"),
     ("events-programme-member-certificate-png", "GET", "makerspace_id"): (_NF, _NF, _CERT),
-    ("events-programme-member-certificate-approvals", "GET", "makerspace_id"): (
-        (200, None), _NF, "apps/events/certificates/signatory_views.py:125-126 (the caller's own approvals in that space) vs owner_queries.py:20 (missing space)"),
     ("public-space-notice-image", "GET", "makerspace_slug"): (
         _NF, _NF, "apps/notifications/views_notices.py:222 (notice lookup in that public space: No SpaceNotice) vs apps/makerspaces/lookup.py:21"),
     ("public-event-share-image", "GET", "makerspace_slug"): (_NF, _NF, _PUBLIC + "apps/events/website_visibility.py:52-53 (event lookup in that space)"),

@@ -43,10 +43,6 @@ SLOT_ORACLE_OVERRIDES = {
         ((200, None), (404, "not_found"), "apps/payments/donations/views_member.py:26-30,40-44 (a public space's own gifts of the caller: empty 200)"),
     (("member-pledges", "GET", _MEMBER + "pledges"), "makerspace_id", "browser"):
         ((200, None), (404, "not_found"), "apps/payments/donations/views_member.py:76-80 (a public space's own pledges of the caller: empty 200)"),
-    (("member-pledge", "POST", _MEMBER + "pledges/<int:pk>"), "makerspace_id", "browser"):
-        ((404, "not_found"), (404, "not_found"), "apps/payments/donations/views_member.py:97 ('Pledge not found.') vs :26-30 ('Makerspace not found.')"),
-    (("member-donation-tax-receipt", "GET", _MEMBER + "donations/<int:pk>/tax-receipt.pdf"), "makerspace_id", "browser"):
-        ((404, "no_tax_receipt"), (404, "not_found"), "apps/payments/donations/views_member.py:60-62 vs :26-30"),
     (("payment-document-download", "GET", "/api/v1/payment-documents/<int:document_id>/download"), "document_id", "browser"):
         ((403, "permission_denied"), (403, "permission_denied"), "apps/accounts/surface_policy.py:253 ('Invalid document scope.') vs the permission class text"),
     (("payment-document-download", "GET", "/api/v1/payment-documents/<int:document_id>/download"), "document_id", "native"):

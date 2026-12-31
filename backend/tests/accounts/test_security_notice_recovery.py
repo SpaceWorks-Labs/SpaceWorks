@@ -1,6 +1,7 @@
 """An interrupted security notice without a link or code is written again while it is true (decision 2404).
 
 Database-free: the account lookup and the mail writer are stand-ins."""
+import contextlib
 from datetime import timedelta
 from types import SimpleNamespace
 
@@ -10,10 +11,11 @@ from django.utils import timezone
 from apps.accounts import account_merge_mail, email_change_mail as change, superadmin_recovery
 from apps.accounts.models import User
 from apps.accounts.security_alert_delivery import NOTICE_SOURCE, notice_source, prepare_notice
-from apps.integrations import stale_pending
+from apps.integrations import notification_cutover, stale_pending, tasks_transient, transient_mail
 from apps.integrations.delivery_content import content
 from apps.integrations.delivery_sources import SOURCES, has_retry_content
 from apps.integrations.models import EmailLog
+from apps.tenant_migration import task_gate
 
 
 def _account(monkeypatch, *, email="now@example.test", deleting=False, found=True, links=("old@example.test",)):
@@ -111,3 +113,22 @@ def test_every_sender_names_its_notice(monkeypatch):
     sent.clear()
     account_merge_mail.send_code("old@example.test", "123456", side="source")
     assert "source_kind" not in sent[0]  # a code is never written again
+
+
+@pytest.mark.parametrize("source_kind,status,failed", [
+    (NOTICE_SOURCE, "pending", False), (NOTICE_SOURCE, "sending", True),
+    ("", "pending", True), ("accounts.sign_in_link", "pending", True),
+])
+def test_a_worker_that_comes_back_late_leaves_a_waiting_notice_to_the_sweep(monkeypatch, source_kind, status, failed):
+    marked = []
+    monkeypatch.setattr(task_gate.TenantGateTask, "__call__", lambda self, *a, **k: self.run(*a, **k))
+    monkeypatch.setattr(notification_cutover, "boundary", contextlib.nullcontext)
+    monkeypatch.setattr(notification_cutover, "sending_allowed", lambda: True)
+    monkeypatch.setattr(tasks_transient, "record_worker_heartbeat", lambda: None)
+    monkeypatch.setattr(transient_mail, "unseal", lambda sealed: None)  # the sealed text has expired
+    monkeypatch.setattr(transient_mail, "fail_email", lambda log_id, error: marked.append(error))
+    row = {"pk": 7, "source_kind": source_kind, "status": status}
+    monkeypatch.setattr(EmailLog.objects, "filter", lambda **wanted: SimpleNamespace(
+        exists=lambda: all(row[name] == value for name, value in wanted.items())))
+    tasks_transient.deliver_transient_email_task.apply(args=(7, "sealed")).get(disable_sync_subtasks=False)
+    assert marked == (["transient_payload_expired"] if failed else [])

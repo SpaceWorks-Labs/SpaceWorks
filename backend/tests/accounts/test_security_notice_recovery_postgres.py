@@ -12,6 +12,7 @@ from apps.accounts.models import SecurityAlert, User
 from apps.accounts.security_alert_delivery import notice_source, prepare_notice
 from apps.integrations.models import EmailLog
 from apps.integrations.stale_pending import recover
+from apps.integrations.tasks_transient import deliver_transient_email_task
 
 pytestmark = pytest.mark.django_db
 
@@ -51,3 +52,11 @@ def test_a_deletion_notice_needs_the_open_link_it_points_at(used, expired, true)
            if expired else {}))
     row = EmailLog(to_email="old@example.test", created_at=timezone.now(), **notice_source(user.pk, change.DELETION))
     assert prepare_notice(row) is true
+
+
+def test_an_expired_queued_text_leaves_the_notice_waiting_for_the_sweep():
+    user = User.objects.create_user(username="moved", email="now@example.test", password="x")
+    row = _interrupted(user, "old@example.test")
+    deliver_transient_email_task.apply(args=[row.pk, "no longer readable"])
+    row.refresh_from_db()
+    assert (row.status, row.error) == ("pending", "")

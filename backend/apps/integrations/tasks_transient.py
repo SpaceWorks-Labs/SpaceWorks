@@ -22,6 +22,10 @@ def deliver_transient_email_task(self, log_id, sealed):
     record_worker_heartbeat()
     payload = unseal(sealed)
     if payload is None:
+        # A security notice still PENDING never left, and its source writes it again: the sweep takes it.
+        from apps.accounts.security_alert_delivery import NOTICE_SOURCE
+        if EmailLog.objects.filter(pk=log_id, source_kind=NOTICE_SOURCE, status=EmailLog.Status.PENDING).exists():
+            return
         fail_email(log_id, "transient_payload_expired")
         logger.warning("transient_email_payload_expired", extra={"email_log_id": log_id})
         return

@@ -32,11 +32,16 @@ def _take(schedule, confirmed):
         return [SimpleNamespace(address=a, pk=ids[a]) for a in sorted(address__in) if a in ids]
     with patch.object(User, "objects") as users, patch.object(holders, "is_platform_superadmin", return_value=True), \
             patch.object(holders, "is_space_staff", return_value=False), \
-            patch.object(holders.transaction, "atomic", nullcontext), patch.object(holders.audit, "record") as record:
+            patch.object(holders.transaction, "atomic", nullcontext), patch.object(holders.audit, "record") as record, \
+            patch.object(holders.transaction, "on_commit", lambda function, robust=False: function()), \
+            patch.object(holders, "_tell_dropped") as told:
         users.annotate.return_value.filter.side_effect = accounts
         holders.is_platform_superadmin.side_effect = lambda user: user.address == "root@x.test"
         holders.take_over(schedule, "manager", confirmed)
-    return record.call_args.kwargs["meta"]
+    meta = record.call_args.kwargs["meta"]
+    expected = [((schedule, meta["dropped_count"]),)] if meta["dropped_count"] else []
+    assert [(call.args,) for call in told.call_args_list] == expected  # D15: told once, only when someone was removed
+    return meta
 
 
 def test_only_confirmed_recipients_stay_and_the_old_owner_never_does():

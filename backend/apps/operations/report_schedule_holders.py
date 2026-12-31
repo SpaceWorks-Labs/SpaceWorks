@@ -154,6 +154,25 @@ def take_over(schedule, actor, confirmed):
                            "kept_actions": after["action"], "dropped_actions": gone["action"],
                            "kept_destination_ids": room_ids if keep_room else [],
                            "dropped_destination_ids": [] if keep_room else room_ids})
+        dropped = sum(map(len, gone.values())) + int(not keep_room) * len(room_ids)
+        if dropped:
+            transaction.on_commit(lambda: _tell_dropped(schedule, dropped), robust=True)
+
+
+def _tell_dropped(schedule, dropped):
+    """One staff-feed notice, so the space (its former owner included) sees that a report stopped reaching some."""
+    from apps.integrations.notification_links import local_link
+    from apps.notifications.models import Notification
+    from config.locale_resolution import override_for
+
+    space = schedule.makerspace
+    with override_for(makerspace=space):
+        Notification.objects.create(
+            makerspace=space, event="reports.recipients_dropped", level=Notification.Level.INFO,
+            title=gettext("A scheduled report has a new owner"),
+            body=gettext("Recipients removed when it was taken over: %(count)s. Check it on the Reports page.")
+            % {"count": dropped},
+            url_path=local_link(space, "admin", "reports")[:300])
 
 
 def may_take_over(user, schedule, definition):

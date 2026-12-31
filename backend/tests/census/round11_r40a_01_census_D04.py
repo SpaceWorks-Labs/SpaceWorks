@@ -129,14 +129,16 @@ def guest_repair(invoke, case, patch):
     """The selection ``reconcile_space`` hands its window to; shard 03 runs it under that operation's key."""
     from apps.events import guest_pass_reconcile as module
     from apps.makerspaces.models import GuestPass
+    from apps.operations.cloud_jobs import rotation
     pairs = [(pk, 9) for pk in (5, 4, 3, 2, 1)]
-    rows = NS(values_list=lambda *names: list(pairs))
+    rows = NS(values_list=lambda *names: list(pairs), filter=lambda pk__in: list(pk__in))
     held = [module.operation_id(9, pk) for pk in (5, 4, 3)]
     patch.setattr(module, "_without_pass", lambda space, now, since: rows)
     patch.setattr(GuestPass, "objects", NS(filter=lambda **kw: NS(values_list=lambda *a, **k: held)))
+    patch.setattr(rotation, "take", lambda missing, name, limit: missing[:limit])
     issued = []
     patch.setattr(module, "_issue", lambda rows, space, pk: issued.append(pk) or 1)
-    assert invoke("own", now=case.now, since=case.now, limit=2) == 2 and issued == [2, 1], (case.name, issued)
+    assert invoke(NS(pk=1), now=case.now, since=case.now, limit=2) == 2 and issued == [2, 1], (case.name, issued)
 
 
 def _case(module, name, exercise):

@@ -192,6 +192,25 @@ def test_the_guest_pass_report_names_only_holders_the_pass_list_shows(world, hol
     assert _names(whole.records, "holder") == {sponsor.username, holder.username} and "scope" not in whole.meta
 
 
+def test_the_guest_pass_report_has_every_pass_of_a_member_in_the_leads_scope(world):
+    """Round 2 of 2429: a pass without a sponsor, or with one from elsewhere, is in the pass list and so in the report."""
+    from apps.operations.reports_completeness_people import build_guest_passes_export
+    now, inside, outside = timezone.now(), world.members[INSIDE].user, world.members["kochi_novice"].user
+    passes = {key: GuestPass.objects.create(
+        makerspace=world.space, holder=holder, sponsor=sponsor, kind="day", issued_by=world.admin, valid_from=start,
+        valid_until=start + timedelta(hours=8), pass_date=start.date()).pk
+        for key, holder, sponsor, start in (
+            ("alone", inside, None, now), ("from elsewhere", inside, outside, now + timedelta(days=1)),
+            ("both", inside, inside, now + timedelta(days=2)), ("other unit", outside, outside, now))}
+    rows = build_guest_passes_export(world.space.pk, actor=world.lead).records
+    assert sorted((row["pass_id"], row["holder"], row["sponsor"]) for row in rows) == sorted([
+        (passes["alone"], inside.username, ""), (passes["from elsewhere"], inside.username, "Name not shown"),
+        (passes["both"], inside.username, inside.username)])
+    whole = build_guest_passes_export(world.space.pk, actor=world.admin).records
+    assert {row["pass_id"]: row["sponsor"] for row in whole}[passes["from elsewhere"]] == outside.username
+    assert len(whole) == 4
+
+
 def test_the_four_identity_exports_receive_the_actor_from_the_runner():
     from apps.operations.report_definitions_completeness import COMPLETENESS_ACTOR_REPORT_KEYS
     assert {"roster-export", "guest-passes-export", "volunteer-hours-export",

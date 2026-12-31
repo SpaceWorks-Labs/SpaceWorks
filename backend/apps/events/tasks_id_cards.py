@@ -29,7 +29,7 @@ def _mail_holders(events):
             try:
                 written = run_admitted(event, lambda: send_card_mails(event.pk, part)) or 0
             except Exception as exc:
-                note_failure("events.reconcile_event_id_cards_task", exc)
+                note_failure("events.card_mails", exc)
                 logger.exception("event_id_card_mails_failed", extra={"event_id": event.pk})
                 continue
             budget -= written

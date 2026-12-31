@@ -25,3 +25,15 @@ def inbound_time(value, *, now=None):
     if moment > now + timedelta(seconds=MAX_SKEW_SECONDS):
         return None
     return min(moment, now)
+
+
+def whatsapp_template(delivery, now=None):
+    """Only authenticated inbound messages open the customer service window."""
+    from .models_endpoints import WhatsAppTemplate, binding_for_feature
+    endpoint = delivery.endpoint
+    if in_session_window(endpoint, now=now):
+        return None
+    return binding_for_feature(WhatsAppTemplate.objects.filter(configuration=endpoint.configuration,
+        event=delivery.envelope.event, audience=delivery.envelope.audience,
+        locale=delivery.envelope.context.get("locale", "en"), approved=True, needs_review=False),
+        delivery.envelope.feature)

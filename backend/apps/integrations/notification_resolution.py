@@ -10,6 +10,7 @@ from apps.notifications.preferences import mandatory_email
 from .notification_personal_policy import personal_enabled, preference_for, consented_channels
 from .after_leaving import admits, mail_only
 from .notification_sources import source_eligible
+from .notification_wa_window import whatsapp_template  # noqa: F401 (re-export)
 from apps.hardware_requests.notifications_p2_email import allowed as EQUIPMENT_EMAIL_POLICY
 
 LEGACY_STAFF_EMAIL_SOURCES = {
@@ -287,16 +288,3 @@ def resolve(envelope, *, fallback=False):
         if not any(t.channel == "email" for t in targets):
             targets.append(DeliveryTarget("email"))
     return choose(envelope, targets, channels) if single else targets
-
-
-def whatsapp_template(delivery, now=None):
-    """Only authenticated inbound messages open the customer service window."""
-    from .notification_wa_window import in_session_window
-    from .models_endpoints import WhatsAppTemplate, binding_for_feature
-    endpoint = delivery.endpoint
-    if in_session_window(endpoint, now=now):
-        return None
-    return binding_for_feature(WhatsAppTemplate.objects.filter(configuration=endpoint.configuration,
-        event=delivery.envelope.event, audience=delivery.envelope.audience,
-        locale=delivery.envelope.context.get("locale", "en"), approved=True, needs_review=False),
-        delivery.envelope.feature)

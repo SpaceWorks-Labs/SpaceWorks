@@ -29,7 +29,7 @@ def _member_link(space):
 
 
 @safe_notification
-def _card(kind, card_id, event):
+def _card(kind, card_id, event, marker=""):
     from .holders import registered
     spec = registered().get(kind)
     card = spec.model().objects.filter(pk=card_id).first() if spec else None
@@ -47,7 +47,7 @@ def _card(kind, card_id, event):
         return body(gettext("%(space)s: your card") % {"space": values.get("space", "Space Works")}, text,
                     _member_link(card.makerspace))
     return fanout(row=card, space=card.makerspace, feature=FEATURE[kind], stream="membership", event=event,
-                  source_kind=CARD_SOURCE, revision=revision(kind, card.pk, event), owner=owner,
+                  source_kind=CARD_SOURCE, revision=revision(kind, card.pk, event, *([marker] if marker else [])), owner=owner,
                   owner_body=copy,
                   staff=False, context={"card_id": card.pk, "holder_kind": kind})
 
@@ -56,8 +56,9 @@ def card_issued(kind, card_id):
     return _card(kind, card_id, "event_card_issued" if kind == "event_card" else "card_issued")
 
 
-def programme_decided(card_id):
-    return _card("programme_card", card_id, "programme_card_decided")
+def programme_decided(card_id, marker=""):
+    """``marker`` names one decision: a card rejected and approved later tells both (d15 lead)."""
+    return _card("programme_card", card_id, "programme_card_decided", marker)
 
 
 def _cannot_open(design):

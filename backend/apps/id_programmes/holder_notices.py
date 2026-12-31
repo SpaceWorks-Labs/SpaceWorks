@@ -22,9 +22,18 @@ def tell(space, cards, *, removed=False):
     linked = [(card.pk, card.user_id) for card in cards if card.user_id]
     if linked:
         tell_accounts(space.pk, linked, marker, removed)
+    _mail_after_commit(space, cards, removed)
+
+
+def mail_request(space, cards):
+    """Approve or reject: an account has the card decision notice, a person without one gets this mail."""
+    _mail_after_commit(space, cards, True)
+
+
+def _mail_after_commit(space, cards, request):
     mails = [(card.pk, card.email) for card in cards if not card.user_id and card.email]
     if mails:
-        transaction.on_commit(partial(mail_holders, space, mails, removed), robust=True)
+        transaction.on_commit(partial(mail_holders, space, mails, request), robust=True)
 
 
 def _words(space, removed, *, account):

@@ -19,7 +19,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.card_designs.lifecycle import on_issue, on_reissue, on_renew, on_revoke
 
-from .holder_notices import tell
+from .holder_notices import mail_request, tell
 from .models import IdProgramme, IdProgrammeCard
 from .numbering import assign, expiry_for
 from .questions import validate_answers
@@ -204,7 +204,8 @@ def decide(actor, programme, action, ids, reason=""):
     if action in ("approve", "reject"):
         from apps.card_designs.notifications import programme_decided
         for card in changed:
-            transaction.on_commit(lambda pk=card.pk: programme_decided(pk), robust=True)
+            transaction.on_commit(lambda pk=card.pk: programme_decided(pk, now.isoformat()), robust=True)
+        mail_request(programme.makerspace, changed)
     elif changed:  # revoked, reinstated or renewed (decision 2418)
         tell(programme.makerspace, changed)
     return changed

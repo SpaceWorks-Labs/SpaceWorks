@@ -153,3 +153,6 @@ def test_programme_card_decided_tells_the_account_holder_once_and_a_replayed_or_
     with TestCase.captureOnCommitCallbacks(execute=True):
         programme_cards.decide(sm, programme, "revoke", [approved_card.pk], reason="Left the course")
     assert _rows(space, "programme_card_decided").count() == 2  # a revoke is not a decision notice
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        programme_cards.decide(sm, programme, "approve", [rejected_card.pk])  # rejected, then approved
+    assert _rows(space, "programme_card_decided").filter(recipient=rejected_user).count() == 2

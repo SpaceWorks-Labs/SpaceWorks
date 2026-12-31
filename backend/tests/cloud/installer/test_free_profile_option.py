@@ -15,6 +15,8 @@ import uuid
 
 import pytest
 
+from tests.cloud.installer.clean_environment import without_keys
+
 ROOT = Path(__file__).resolve().parents[4]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH or sys.platform == "win32", reason="requires Linux Bash")
@@ -43,7 +45,7 @@ def drive(root, env=None, answers=None):
                      'ask_setup_questions || status=$?; '
                      'echo "PROFILE=${SPACEWORKS_DEPLOYMENT_PROFILE:-unset} STATUS=$status"'],
         cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-        env={**{k: v for k, v in os.environ.items() if k != "SPACEWORKS_DEPLOYMENT_PROFILE"},
+        env={**{k: v for k, v in without_keys().items() if k != "SPACEWORKS_DEPLOYMENT_PROFILE"},
              "SPACEWORKS_EDITION": "makerspace", **(env or {})}, bufsize=0)
     lines, buffer = [], b""
     while True:
@@ -93,7 +95,7 @@ ROOT="$PWD"; source scripts/setup-questions.sh
 load_noninteractive_answers answers.json
 ask_setup_questions
 echo "PROFILE=${SPACEWORKS_DEPLOYMENT_PROFILE:-unset}"'''], cwd=root, capture_output=True, text=True,
-        env={k: v for k, v in os.environ.items() if k != "SPACEWORKS_DEPLOYMENT_PROFILE"}, timeout=60)
+        env={k: v for k, v in without_keys().items() if k != "SPACEWORKS_DEPLOYMENT_PROFILE"}, timeout=60)
     assert result.returncode == 0, result.stderr
     assert result.stdout.rstrip().endswith("PROFILE=unset")
     assert "Deployment profile" not in result.stdout and "Free profile" not in result.stdout
@@ -111,7 +113,7 @@ def test_interactive_opt_in_selects_free_and_skips_the_full_questionnaire(tmp_pa
 
 def setup_free(root, *arguments, env=None):
     return subprocess.run([BASH, "setup.sh", *arguments], cwd=root, capture_output=True, text=True, timeout=60,
-                          env={**{k: v for k, v in os.environ.items() if k != "SPACEWORKS_DEPLOYMENT_PROFILE"},
+                          env={**{k: v for k, v in without_keys().items() if k != "SPACEWORKS_DEPLOYMENT_PROFILE"},
                                "PATH": os.environ["PATH"], **(env or {})})
 
 
@@ -122,6 +124,18 @@ def env_values(path):
         if match:
             values[match[1]] = match[2]
     return values
+
+
+def test_free_setup_takes_the_keys_of_a_lost_server(tmp_path):
+    root = installer_copy(tmp_path)
+    given = {"PII_MASTER_KEY": base64.urlsafe_b64encode(b"m" * 32).decode(), "SECRET_KEY": "s" * 50, "CRON_SECRET": "c" * 40}
+    result = setup_free(root, "--profile", "free", "--non-interactive", env=given)
+    assert result.returncode == 0, result.stderr
+    assert given.items() <= env_values(root / ".env").items()
+    assert (root / ".env").read_text().count("CRON_SECRET=") == 1
+    assert not any(value in result.stdout + result.stderr for value in given.values())
+    other = setup_free(root, "--profile", "free", "--non-interactive", env={"PII_MASTER_KEY": base64.urlsafe_b64encode(b"o" * 32).decode()})
+    assert other.returncode != 0 and "already holds another value" in other.stderr
 
 
 @pytest.mark.parametrize("selector", [("--profile", "free"), ("--profile=free",), ()])
@@ -188,7 +202,7 @@ source scripts/compose-deployment.sh
 source scripts/setup-question-input.sh
 source scripts/setup-write-environment.sh
 {function}'''], cwd=root, capture_output=True, text=True, timeout=30,
-        env={**os.environ, **(env or {})})
+        env=without_keys(**(env or {})))
 
 
 def test_fresh_install_generates_independent_continuity_keys_or_uses_supplied(tmp_path):

@@ -1,5 +1,6 @@
 """Exercise secret creation/preservation without the questionnaire or Docker."""
 import base64
+import json
 import os
 from pathlib import Path
 import re
@@ -8,12 +9,14 @@ import subprocess
 
 import pytest
 
+from tests.cloud.installer.clean_environment import KEYS, without_keys
+
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires Bash")
 
 
-def run_setup(directory):
+def run_setup(directory, **given):
     script = r"""set -euo pipefail
 ROOT="$TEST_REPO_ROOT"
 source "$ROOT/scripts/setup-question-input.sh"
@@ -36,7 +39,7 @@ source "$ROOT/scripts/setup-first-run.sh"
 """
     return subprocess.run(
         [BASH, "-c", script], cwd=directory,
-        env={**os.environ, "TEST_REPO_ROOT": ROOT.as_posix()},
+        env=without_keys(TEST_REPO_ROOT=ROOT.as_posix(), **given),
         text=True, capture_output=True, timeout=30,
     )
 
@@ -66,3 +69,30 @@ def test_existing_install_keeps_operator_provided_station_secret(tmp_path):
     result = run_setup(tmp_path)
     assert result.returncode == 0, result.stderr
     assert (tmp_path / ".env").read_bytes() == existing
+
+
+def fernet(letter):
+    return base64.urlsafe_b64encode(letter * 32).decode()
+
+
+def test_a_new_server_starts_with_every_key_of_the_lost_one(tmp_path):
+    ring = json.dumps({"1": base64.b64encode(b"1" * 32).decode(), "2": base64.b64encode(b"2" * 32).decode()})
+    given = {name: fernet(bytes([65 + at])) for at, name in enumerate(KEYS)}
+    given.update(EVENT_REGISTRATION_CREDENTIAL_KEYS=ring, EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION="2")
+    first = run_setup(tmp_path, **given)
+    assert first.returncode == 0, first.stderr
+    saved = (tmp_path / ".env").read_text()
+    for name, value in given.items():
+        assert re.findall(rf"^{name}=(.*)$", saved, re.M) == [f"'{value}'"], name
+        assert len(value) == 1 or value not in first.stdout + first.stderr
+    assert run_setup(tmp_path).returncode == 0
+    assert (tmp_path / ".env").read_text() == saved
+
+
+@pytest.mark.parametrize("given", [
+    {"PII_MASTER_KEY": "cut-off"}, {"EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "2"},
+    {"PUSH_TOKEN_HMAC_KEY": "back\\slash"}, {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": "cut-off"}])
+def test_a_refused_first_run_leaves_no_settings_file(tmp_path, given):
+    result = run_setup(tmp_path, **given)
+    assert result.returncode != 0 and next(iter(given)) in result.stderr
+    assert not list(tmp_path.glob(".env*"))

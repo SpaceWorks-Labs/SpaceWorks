@@ -80,6 +80,7 @@ prepare_free_profile() {
   if [[ -f .env ]]; then
     grep -qx "SPACEWORKS_DEPLOYMENT_PROFILE='free'" .env \
       || die 'This directory already holds a full-server installation; prepare the free profile in a new directory.'
+    check_only_stored_keys .env
     say 'Found an existing free-profile .env - keeping your settings and secrets.'
   else
     write_free_profile_environment

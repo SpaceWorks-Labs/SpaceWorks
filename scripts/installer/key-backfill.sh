@@ -6,16 +6,19 @@ plan_key_backfill() {
   local master search previous broker proof INSTALLER_ADDED
   # Everything given on the command line is checked here too, before the first new key is saved.
   source "$(dirname "${BASH_SOURCE[0]}")/../setup-write-environment.sh"
-  source "$(dirname "${BASH_SOURCE[0]}")/environment-continuity.sh"
+  check_recovered_keys "$ROOT/.env" || die 'A supplied key was refused; the settings are unchanged.'
   check_supplied_continuity_keys "$ROOT/.env" || die 'A supplied key was refused; the settings are unchanged.'
   plan_installer_environment || die 'A supplied setting was refused; the settings are unchanged.'
   master="$(deployment_value PII_MASTER_KEY)"
   search="$(deployment_value PII_SEARCH_HASH_KEY)"
   previous="$(deployment_value PII_MASTER_KEY_PREVIOUS)"
-  PII_MASTER_KEY="$master" PII_MASTER_KEY_PREVIOUS="$previous" PII_SEARCH_HASH_KEY="$search" \
+  # A given key stands in for a missing one: it must not equal the other key that is stored.
+  PII_MASTER_KEY="${master:-${PII_MASTER_KEY:-}}" PII_MASTER_KEY_PREVIOUS="$previous" \
+    PII_SEARCH_HASH_KEY="${search:-${PII_SEARCH_HASH_KEY:-}}" \
     python3 "$(dirname "${BASH_SOURCE[0]}")/key-format.py" || die 'Existing encryption material failed validation.'
   broker="$(deployment_value PII_KEY_BROKER)"; broker="${broker:-local}"
   [[ -n "$master" || "$broker" != local ]] || SEED_PII_MASTER=1
+  [[ -n "$master" || "$SEED_PII_MASTER" == 1 || -z "${PII_MASTER_KEY:-}" ]] || refuse_unknown_key PII_MASTER_KEY "$ROOT/.env"
   [[ -n "$search" ]] || SEED_PII_SEARCH=1
   [[ -z "$master" || "$SEED_PII_SEARCH" == 1 ]] || return 0
   proof="$("${COMPOSE[@]}" exec -T backend python -c \
@@ -24,10 +27,10 @@ plan_key_backfill() {
   proof="${proof//$'\r'/}"
   [[ "$proof" =~ ^[01]\|[01]$ ]] || die 'Invalid encryption continuity proof.'
   if [[ -z "$master" && "${proof%%|*}" != 1 ]]; then
-    die 'Local encrypted keys already exist; restore PII_MASTER_KEY from recovery custody instead of generating one.'
+    die 'Local encrypted keys already exist; add the original PII_MASTER_KEY to the settings file by hand instead of generating one.'
   fi
   if [[ "$SEED_PII_SEARCH" == 1 && "${proof##*|}" != 1 ]]; then
-    die 'Search-key generations already exist; recover PII_SEARCH_HASH_KEY instead of replacing search identity.'
+    die 'Search-key generations already exist; add the original PII_SEARCH_HASH_KEY to the settings file by hand instead of replacing it.'
   fi
 }
 
@@ -35,8 +38,8 @@ apply_key_backfill() {
   local changes=()
   if [[ "${SEED_PII_MASTER:-0}" == 1 || "${SEED_PII_SEARCH:-0}" == 1 ]]; then
     # Empty legacy declarations are removed only after the read-only unused proof.
-    [[ "${SEED_PII_MASTER:-0}" != 1 ]] || changes+=("PII_MASTER_KEY=$(fernet_key)")
-    [[ "${SEED_PII_SEARCH:-0}" != 1 ]] || changes+=("PII_SEARCH_HASH_KEY=$(fernet_key)")
+    [[ "${SEED_PII_MASTER:-0}" != 1 ]] || changes+=("PII_MASTER_KEY=$(given_or_new PII_MASTER_KEY fernet_key)")
+    [[ "${SEED_PII_SEARCH:-0}" != 1 ]] || changes+=("PII_SEARCH_HASH_KEY=$(given_or_new PII_SEARCH_HASH_KEY fernet_key)")
     env_file_update "$ROOT/.env" "${changes[@]}" && chmod 600 "$ROOT/.env" || return
   fi
 }

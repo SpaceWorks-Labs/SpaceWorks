@@ -1,6 +1,5 @@
 """Legacy key generation requires unused-state proof; configured keys never rotate."""
 import base64
-import os
 from pathlib import Path
 import re
 import shutil
@@ -8,9 +7,14 @@ import subprocess
 
 import pytest
 
+from tests.cloud.installer.clean_environment import KEYS, without_keys
+
 ROOT = Path(__file__).resolve().parents[4]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires Bash")
+
+
+MASTER, SEARCH = (base64.urlsafe_b64encode(letter * 32).decode() for letter in (b"m", b"s"))
 
 
 def run(root, proof="1|1", steps="plan_key_backfill\napply_key_backfill\n", **supplied):
@@ -22,8 +26,8 @@ source "$REPO/scripts/compose-deployment.sh"
 source "$REPO/scripts/setup-question-input.sh"
 source "$REPO/scripts/setup-write-environment.sh"
 source "$REPO/scripts/installer/key-backfill.sh"
-''' + steps], env={**os.environ, "ROOT": root.as_posix(), "REPO": ROOT.as_posix(), "PROOF": proof, **supplied},
-        cwd=root, capture_output=True, text=True, timeout=15)
+''' + steps], env=without_keys(ROOT=root.as_posix(), REPO=ROOT.as_posix(), PROOF=proof, **supplied),
+        cwd=root, capture_output=True, text=True, timeout=60)
 
 
 def backfill(root, supplied):
@@ -85,6 +89,131 @@ def test_a_recovered_key_is_never_silently_dropped_for_another_stored_one(tmp_pa
     assert "generated-by" not in result.stderr and "recovered-push-key" not in result.stderr
     same = backfill(root, {"PUSH_TOKEN_HMAC_KEY": "generated-by-an-earlier-run"})
     assert same.returncode == 0, same.stderr
+
+
+def test_a_given_master_key_is_added_where_none_was_ever_used(tmp_path):
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, PII_MASTER_KEY=MASTER)
+    assert result.returncode == 0, result.stderr
+    assert f"PII_MASTER_KEY={MASTER}\n" in (tmp_path / ".env").read_text()
+
+
+@pytest.mark.parametrize("name", ["SECRET_KEY", "API_CLIENT_ENC_KEY", "PII_MASTER_KEY", "PII_MASTER_KEY_PREVIOUS"])
+def test_an_existing_server_never_ignores_or_takes_another_given_key(tmp_path, name):
+    original = f"SECRET_KEY=existing\nPII_MASTER_KEY={SEARCH}\nPII_SEARCH_HASH_KEY={MASTER}\n".encode()
+    (tmp_path / ".env").write_bytes(original)
+    given = base64.urlsafe_b64encode(b"g" * 32).decode()
+    result = run(tmp_path, **{name: given})
+    assert result.returncode != 0 and (tmp_path / ".env").read_bytes() == original
+    assert f"{name}: " in result.stderr and f"run the command again without {name}" in result.stderr.replace("Run", "run")
+    assert given not in result.stdout + result.stderr and SEARCH not in result.stderr
+
+
+NEW_SERVER = '''keys() {
+  check_recovered_keys
+  env_setting PII_MASTER_KEY "$(given_or_new PII_MASTER_KEY fernet_key)"
+  env_setting SECRET_KEY "$(given_or_new SECRET_KEY rand_key 50)"
+  write_given_older_keys
+}
+SETTINGS_FILE=.env; : > .env; SETTINGS_LINES=()
+keys
+'''
+
+
+def test_a_new_server_takes_the_keys_of_a_lost_one(tmp_path):
+    result = run(tmp_path, steps=NEW_SERVER, PII_MASTER_KEY=MASTER, SECRET_KEY="old-secret", PII_MASTER_KEY_PREVIOUS=SEARCH,
+                 ACCOUNT_PII_MASTER_KEY_PREVIOUS=SEARCH)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / ".env").read_text().splitlines() == [
+        f"PII_MASTER_KEY='{MASTER}'", "SECRET_KEY='old-secret'", f"PII_MASTER_KEY_PREVIOUS='{SEARCH}'",
+        f"ACCOUNT_PII_MASTER_KEY_PREVIOUS='{SEARCH}'"]
+    assert MASTER not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("given", [
+    {"PII_MASTER_KEY": "cut-off"}, {"API_CLIENT_ENC_KEY": "'quoted'"}, {"EVENT_STATION_PIN_PEPPER": "short-pepper"},
+    {"SECRET_KEY": "back\\slash"}, {"PII_MASTER_KEY": MASTER, "PII_SEARCH_HASH_KEY": MASTER},
+    {"PII_MASTER_KEY": MASTER.rstrip("="), "PII_SEARCH_HASH_KEY": MASTER}, {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": "cut-off"}])
+def test_a_new_server_refuses_a_damaged_key_in_words(tmp_path, given):
+    result = run(tmp_path, steps="check_recovered_keys\n", **given)
+    assert result.returncode != 0 and "Nothing was changed" in result.stderr
+    assert all(name in result.stderr and value not in result.stderr for name, value in given.items())
+
+
+@pytest.mark.parametrize("saved,given", [
+    # The stored search key given as the master key: the app would refuse to start with it.
+    (f"PII_SEARCH_HASH_KEY={MASTER}\n", {"PII_MASTER_KEY": MASTER}),
+    # The keys of this server are in AWS; Compose would let the given one win until the next start.
+    (f"PII_KEY_BROKER=aws_kms\nPII_SEARCH_HASH_KEY={SEARCH}\n", {"PII_MASTER_KEY": MASTER}),
+    (f"ACCOUNT_PII_MASTER_KEY_PREVIOUS={SEARCH}\n", {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": MASTER}),
+    ("EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=\n",
+     {"EVENT_REGISTRATION_CREDENTIAL_KEYS": '{"2":"private"}', "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "2"})])
+def test_a_given_key_that_would_not_be_saved_is_refused(tmp_path, saved, given):
+    original = ("SECRET_KEY=existing\n" + saved).encode()
+    (tmp_path / ".env").write_bytes(original)
+    result = run(tmp_path, steps="plan_key_backfill\napply_key_backfill\nbackfill_absent_continuity_keys\n", **given)
+    assert result.returncode != 0 and (tmp_path / ".env").read_bytes() == original
+    assert MASTER not in result.stdout + result.stderr
+
+
+@pytest.mark.parametrize("name", ["SECRET_KEY", "PII_MASTER_KEY", "PUSH_TOKEN_HMAC_KEY", "ACCOUNT_PII_MASTER_KEY_PREVIOUS"])
+@pytest.mark.parametrize("saved", ["", "{name}=\n", "{name}=other\n"])
+def test_a_prepared_free_server_refuses_every_key_it_does_not_store(tmp_path, name, saved):
+    (tmp_path / ".env").write_text("A=1\n" + saved.format(name=name))
+    assert run(tmp_path, steps='check_only_stored_keys "$ROOT/.env"\n').returncode == 0
+    refused = run(tmp_path, steps='check_only_stored_keys "$ROOT/.env"\n', **{name: MASTER})
+    assert refused.returncode != 0 and f"{name}: " in refused.stderr and MASTER not in refused.stderr
+    (tmp_path / ".env").write_text(f"{name}='{MASTER}'\n")
+    assert run(tmp_path, steps='check_only_stored_keys "$ROOT/.env"\n', **{name: MASTER}).returncode == 0
+
+
+def test_the_helpers_may_be_loaded_twice_and_in_any_order(tmp_path):
+    (tmp_path / ".env").write_text("SECRET_KEY=existing\n")
+    order = '''for part in environment-continuity env-file key-backfill environment-continuity; do
+  source "$REPO/scripts/installer/$part.sh"
+done
+source "$REPO/scripts/setup-write-environment.sh"
+plan_key_backfill; plan_key_backfill
+apply_key_backfill; backfill_absent_continuity_keys
+cp .env once
+plan_key_backfill; apply_key_backfill; backfill_absent_continuity_keys
+cmp .env once
+'''
+    result = run(tmp_path, steps=order, PII_MASTER_KEY=MASTER, PUSH_TOKEN_HMAC_KEY="p" * 64)
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / ".env").read_text().count(MASTER) == 1
+
+
+RING, VERSION = "EVENT_REGISTRATION_CREDENTIAL_KEYS", "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"
+
+
+@pytest.mark.parametrize("step", ["write_continuity_keys .env\n", "backfill_absent_continuity_keys\n"])
+def test_the_version_of_a_given_key_ring_is_kept(tmp_path, step):
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, steps=step, **{RING: '{"1":"old","2":"new"}', VERSION: "2"})
+    assert result.returncode == 0, result.stderr
+    text = (tmp_path / ".env").read_text()
+    assert f"{VERSION}='2'\n" in text and text.count(VERSION) == 1
+
+
+@pytest.mark.parametrize("given", [{VERSION: "2"}, {RING: '{"2":"private"}'}, {RING: '{"1":"private"}', VERSION: "2"}])
+def test_a_key_ring_without_its_version_is_refused(tmp_path, given):
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, **given)
+    assert result.returncode != 0 and VERSION in result.stderr and "private" not in result.stderr
+    assert (tmp_path / ".env").read_bytes() == b"SECRET_KEY=existing\n"
+
+
+def test_both_setup_profiles_use_a_given_key_for_every_key_they_make():
+    script = (ROOT / "scripts/setup-write-environment.sh").read_text(encoding="utf-8")
+    assert script.count("  check_recovered_keys\n") == script.count("  write_given_older_keys\n") == 2
+    names = re.search(r"^RECOVERED_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", (
+        ROOT / "scripts/installer/environment-continuity.sh").read_text(encoding="utf-8"), re.M)[1].split()
+    made = re.findall(r'env_setting ([A-Z_]+) "\$\((?:given_or_new \1 )?(?:rand_key 50|fernet_key)\)"', script)
+    assert set(made) == set(names[:6]) and script.count("$(given_or_new ") == 8
+    continuity = re.search(r"^CONTINUITY_KEY_NAMES=\(([A-Z0-9_\s]+)\)$", script, re.M)[1].split()
+    # These two are ordinary settings of environment-continuity.sh; the first is also written with the older keys.
+    assert {*names, *continuity, "ACCOUNT_PII_MASTER_KEY_PREVIOUS", "TRUSTED_EDGE_INGRESS_SECRET"} == set(KEYS)
 
 
 def test_aws_broker_does_not_generate_an_unused_local_master(tmp_path):

@@ -3,10 +3,12 @@
 # owner typed. The first settings file is built beside its final name and renamed when complete.
 source "$(dirname "${BASH_SOURCE[0]}")/installer/env-file.sh"
 source "$(dirname "${BASH_SOURCE[0]}")/installer/outside-services.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/installer/environment-continuity.sh"
 
 write_setup_environment() { build_settings_file compose_setup_environment; }
 compose_setup_environment() {
   [[ "${ANSWERS_CONFIRMED:-}" == yes ]] || die 'Confirm the deployment questions first.'
+  check_recovered_keys
   if [[ "$HTTPS_MODE" == 1 ]]; then
     [[ "$WEBHOST" == localhost || "$WEBHOST" == 127.0.0.1 ]] \
       || die 'Plain HTTP is restricted to loopback; LAN addresses require HTTPS.'
@@ -34,14 +36,14 @@ compose_setup_environment() {
   env_file_update "$SETTINGS_FILE" "POSTGRES_PASSWORD=$(rand_key 32)" "POSTGRES_APP_PASSWORD=$(rand_key 32)" || die 'The settings file could not be written.'
   env_setting MINIO_ROOT_USER "$(rand_key 24)"
   env_setting MINIO_ROOT_PASSWORD "$(rand_key 40)"
-  env_setting SECRET_KEY "$(rand_key 50)"
-  # Deployment identity for PIN hashes: keep .env on updates; never rotate implicitly.
-  env_setting EVENT_STATION_PIN_PEPPER "$(rand_key 50)"
-  env_setting API_CLIENT_ENC_KEY "$(fernet_key)"
-  env_setting AUDIT_MAC_MASTER_KEY "$(fernet_key)"
+  env_setting SECRET_KEY "$(given_or_new SECRET_KEY rand_key 50)"
+  env_setting EVENT_STATION_PIN_PEPPER "$(given_or_new EVENT_STATION_PIN_PEPPER rand_key 50)"
+  env_setting API_CLIENT_ENC_KEY "$(given_or_new API_CLIENT_ENC_KEY fernet_key)"
+  env_setting AUDIT_MAC_MASTER_KEY "$(given_or_new AUDIT_MAC_MASTER_KEY fernet_key)"
   # Finance encryption is mandatory even when optional PII encryption is off.
-  env_setting PII_MASTER_KEY "$(fernet_key)"
-  env_setting PII_SEARCH_HASH_KEY "$(fernet_key)"
+  env_setting PII_MASTER_KEY "$(given_or_new PII_MASTER_KEY fernet_key)"
+  env_setting PII_SEARCH_HASH_KEY "$(given_or_new PII_SEARCH_HASH_KEY fernet_key)"
+  write_given_older_keys
   write_continuity_keys "$SETTINGS_FILE"
   source "$(dirname "${BASH_SOURCE[0]}")/installer/setup-scan.sh"
   write_setup_scanner_environment || die 'Invalid scanner selection.'
@@ -133,7 +135,6 @@ compose_setup_environment() {
     env_setting MINIO_CORS_ALLOWED_ORIGINS "$origins"
   fi
   write_outside_environment || die 'The outside services could not be written to the settings file.'
-  source "$(dirname "${BASH_SOURCE[0]}")/installer/environment-continuity.sh"
   forward_installer_environment || die 'The deployment settings could not be written to the settings file.'
 }
 
@@ -173,8 +174,7 @@ refuse_malformed_recipient_hash_key() {
 CONTINUITY_KEY_NAMES=(PUSH_TOKEN_HMAC_KEY ACCOUNT_PII_MASTER_KEY MESSAGING_RECIPIENT_HASH_KEY
   EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS)
 
-# Every key the operator gave, before the first one is written: a refused run must leave the settings as they
-# were. A stored key is never replaced, and never silently kept when another one was given.
+# Every key that was given, before the first is written: a refused run leaves the settings as they were.
 check_supplied_continuity_keys() {
   local file="$1" name stored ENV_QUOTED
   for name in "${CONTINUITY_KEY_NAMES[@]}"; do
@@ -183,10 +183,9 @@ check_supplied_continuity_keys() {
     env_quote "$name" "${!name}" || return
     env_file_has "$name" "$file" || continue
     stored="$(env_file_value "$name" "$file")" || return
-    [[ "$stored" == "${!name}" ]] || die "$name: $file already holds another value than the one you gave. Nothing was changed, \
-because data may be saved under the stored key. To keep the stored key, run the command again without $name. To use yours, \
-first make sure that the app never ran with the stored key, then replace it in that file by hand."
+    [[ "$stored" == "${!name}" ]] || refuse_other_stored_key "$name" "$file"
   done
+  check_key_ring_version "$file"
 }
 
 write_continuity_keys() {
@@ -195,8 +194,8 @@ write_continuity_keys() {
   for name in "${CONTINUITY_KEY_NAMES[@]}"; do
     value="${!name:-$(continuity_key_value "$name")}"
     env_setting "$name" "$value" "$target"
-    [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS || -n "${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-}" ]] \
-      || env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION 1 "$target"
+    [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS ]] \
+      || env_setting EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-1}" "$target"
   done
 }
 
@@ -214,7 +213,7 @@ backfill_absent_continuity_keys() {
     value="${!name:-$(continuity_key_value "$name")}" || return
     added+=("$name=$value")
     [[ "$name" != EVENT_REGISTRATION_CREDENTIAL_KEYS ]] || env_file_has EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION "$ROOT/.env" \
-      || added+=(EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=1)
+      || added+=("EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-1}")
   done
   env_settings_append "$ROOT/.env" ${added[@]+"${added[@]}"} || return
   chmod 600 "$ROOT/.env"
@@ -239,17 +238,20 @@ write_free_profile_environment() { build_settings_file compose_free_profile_envi
 compose_free_profile_environment() {
   local template="$ROOT/deploy/cloud/free.env.example" line name value
   [[ -f "$template" ]] || die 'The free-profile environment template is missing from this release.'
+  check_recovered_keys
   while IFS= read -r line || [[ -n "$line" ]]; do
     [[ "$line" =~ ^([A-Z][A-Z0-9_]*)=\"(.*)\"$ ]] || continue
     name="${BASH_REMATCH[1]}"; value="${BASH_REMATCH[2]}"
     case "$name" in
-      SECRET_KEY|EVENT_STATION_PIN_PEPPER) value="$(rand_key 50)" ;;
+      SECRET_KEY|EVENT_STATION_PIN_PEPPER) value="$(given_or_new "$name" rand_key 50)" ;;
+      CRON_SECRET) value="${CRON_SECRET:-$value}" ;;
       FREE_TICK_SECRET) value="$(rand_key 48)" ;;
-      API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_SEARCH_HASH_KEY) value="$(fernet_key)" ;;
+      API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_SEARCH_HASH_KEY) value="$(given_or_new "$name" fernet_key)" ;;
       SPACEWORKS_DEPLOYMENT_ID) value="$(python3 -c 'import uuid; print(uuid.uuid4())')" ;;
     esac
     env_setting "$name" "$value"
   done < "$template"
+  write_given_older_keys
   write_continuity_keys "$SETTINGS_FILE"
   env_setting SPACEWORKS_REPOSITORY "${SPACEWORKS_REPOSITORY:-SpaceWorks-Labs/SpaceWorks}"
 }

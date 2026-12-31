@@ -75,6 +75,7 @@ DATABASE_CASES = set(CASES)
 # (test_moved_time_rules_de_census_D04).
 CASES["apps/integrations/notification_wa_meta_callbacks.py::callback_event"] = _case(
     "integrations.notification_wa_meta_callbacks", "callback_event", callback_request)[1]
+DATABASE_CASES.add("apps/integrations/notification_wa_meta_callbacks.py::callback_event")
 MOVED_CASES = {operation: CASES.pop(operation) for operation in (
     "apps/integrations/notification_wa_meta_callbacks.py::callback_event",  # the clock is read by verified_item_event
 )}

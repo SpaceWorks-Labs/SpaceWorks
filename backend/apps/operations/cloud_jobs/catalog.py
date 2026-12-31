@@ -172,6 +172,9 @@ _CRITICAL = frozenset({
     "presence-expiry", "evidence-object-expiry", "evidence-abandoned-upload-cleanup",
 })
 # Imported only after the incoming programme has been reviewed and enabled by I.
+# NOT USABLE YET: `event-asset-lifecycle`, `event-programme-receipts` and `stage-file-retention` call
+# `events.cloud_runtime.runtime()`, and no product code installs that runtime, so every run would fail. Nobody can
+# switch them on by a setting: `CLOUD_PROGRAMMES` is a fixed empty tuple. Install the runtime before changing that.
 PROGRAMME_ENTRIES = (
     # "pages" is integrated: its cleanup task is a legacy entry above.
     ("events", "event-admission-deadlines", "apps.events.tasks_programme.sweep_admission_deadlines_task", 5, False),

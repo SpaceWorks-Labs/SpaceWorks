@@ -21,6 +21,8 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
 
+/** Decision 2406: whoever manages members reads the rule itself; everybody else only who can help. */
+const lendingRulesText = () => t`The borrower doesn't meet the lending rules. Someone who manages members can check.`;
 type Page = { count: number; results: { id: number; name: string; image_url?: string | null; available_quantity?: number; next_due_back_at?: string | null; event_only?: boolean }[]; next: string | null; previous: string | null };
 // Shown only when the server includes the availability owner's stored count (inventory-view staff).
 function availabilityText(row: Page["results"][number]) {
@@ -80,9 +82,9 @@ function Proposal({ tenant, domain, resourceId, targetId, scope, pendingOwner, a
       const status = (error as { status?: number })?.status;
       if (status === 400 && !wasUncertain.current) {
         if (intent.complete(scope, body)) setMessage(t`Check your request and try again.`);
-      } else if (refusalCode(error) === "event_only_product" && !wasUncertain.current) {
-        // A definite refusal (221b: a booking is not an event), not an unknown outcome.
-        if (intent.complete(scope, body)) setMessage(eligibilityMessage(error) ?? t`Check your request and try again.`);
+      } else if (["event_only_product", "lending_rules"].includes(refusalCode(error) ?? "") && !wasUncertain.current) {
+        // A definite refusal (221b: a booking is not an event; 2406: a rule about the person), not an unknown outcome.
+        if (intent.complete(scope, body)) setMessage((refusalCode(error) === "lending_rules" ? lendingRulesText() : eligibilityMessage(error)) ?? t`Check your request and try again.`);
       } else {
         wasUncertain.current = true; setUncertain(true);
         if ([401, 403, 404].includes(status ?? 0)) {

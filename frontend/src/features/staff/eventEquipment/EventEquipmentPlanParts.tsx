@@ -48,6 +48,7 @@ function resultText(row: PlanResult) {
   if (row.outcome === "created") return t`Request #${ph({ requestId: row.request_id ?? "" })} created`;
   if (row.outcome === "replayed") return t`Already created as request #${ph({ requestId: row.request_id ?? "" })}`;
   if (row.code === "event_only_product") return t`Not created: an item is lent only through events.`;
+  if (row.code === "lending_rules") return t`Not created: this person doesn't meet the lending rules. Someone who manages members can check.`;
   if (row.code === "not_found") return t`Not created: this registration is no longer eligible.`;
   if (row.code === "lock_busy") return t`Not created: the system was busy. Run the plan again to retry.`;
   // Decision 1103 (F-14): an unknown refusal code is never shown; the row keeps it in `data-error-code`.

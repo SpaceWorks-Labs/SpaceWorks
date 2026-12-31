@@ -52,6 +52,7 @@ LASTING = {
 BOOKED = frozenset({"bookings.guest_mailbox"})
 OWN_RECOVERY = "notification.envelope"
 SECURITY_WAIT = timedelta(hours=24)
+SECURITY_NOTICE = "accounts.security_notice"
 SECURITY = "accounts.security_alert"  # its own recovery mints a new link; the sweep only closes what that left behind
 SCAN_FACTOR = 20  # rows examined per row handled: a paused space's refused rows do not hold up the rest
 
@@ -66,7 +67,8 @@ def is_stale(log, now=None):
 def too_late(log, now=None):
     """Too old for its kind, or nothing is stored to send: the code or link in it is not sent late."""
     if isinstance(log, EmailLog):
-        if not has_retry_content(log):
+        # A security notice with no stored address (encryption on) cannot be written again: close it as failed.
+        if not has_retry_content(log) or (log.source_kind == SECURITY_NOTICE and not log.to_email):
             return True
         limit = LASTING_LIMIT if _stays_true(log, now) else SHORT_LIMIT
     else:

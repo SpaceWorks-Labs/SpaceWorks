@@ -11,7 +11,7 @@ from apps.accounts import email_change_mail as change, security_alerts
 from apps.accounts.models import SecurityAlert, User
 from apps.accounts.security_alert_delivery import notice_source, prepare_notice
 from apps.integrations.models import EmailLog
-from apps.integrations.stale_pending import recover
+from apps.integrations.stale_pending import NOT_SENT_IN_TIME, recover
 from apps.integrations.tasks_transient import deliver_transient_email_task
 
 pytestmark = pytest.mark.django_db
@@ -60,3 +60,11 @@ def test_an_expired_queued_text_leaves_the_notice_waiting_for_the_sweep():
     deliver_transient_email_task.apply(args=[row.pk, "no longer readable"])
     row.refresh_from_db()
     assert (row.status, row.error) == ("pending", "")
+
+
+def test_a_notice_without_an_address_is_closed_as_failed():
+    user = User.objects.create_user(username="moved", email="now@example.test", password="x")
+    row = _interrupted(user, "")
+    assert recover() == {"sent": 0, "closed": 1, "refused": 0}
+    row.refresh_from_db()
+    assert (row.status, row.error) == ("failed", NOT_SENT_IN_TIME)

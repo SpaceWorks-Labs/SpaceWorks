@@ -166,3 +166,9 @@ def test_the_linked_notice_and_its_date_use_the_accounts_language(monkeypatch):
     assert asked == [user, user]
     assert sent[0]["subject"].startswith("de:") and content(row).subject.startswith("de:")
     assert "\n\nde:When: " in content(row).text_body
+
+
+def test_a_notice_without_an_address_is_closed_as_failed_not_handed_on():
+    row = _row(change.UNDONE, to="", created_at=timezone.now())
+    assert stale_pending.too_late(row) is True
+    assert stale_pending.too_late(_row(change.UNDONE, created_at=timezone.now())) is False

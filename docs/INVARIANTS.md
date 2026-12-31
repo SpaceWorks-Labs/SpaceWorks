@@ -6366,6 +6366,18 @@ Load-bearing details that carried over unchanged:
   job goes to staff review. Adapter `profile_consumptions` are recorded BEFORE the report applies, with the device as
   provenance (`device_ref`), never the audit actor.
 
+### A safety tag-out and adapters (decisions 2411 and 2432)
+
+- **A stop is always sent; a report only clears the note.** Whenever an adapter fetched a start and no later stop is
+  confirmed, tagging out queues a stop (`devices/tagout_hold._stop_for`). What an adapter reports can only clear the
+  "may still be running" note (`_note_cleared`, a strict rule: fresh, later than the start could still act, `power: off`;
+  `idle` alone never clears a power on). The two are separate functions; never call the second from the first.
+- **The tag-out is saved first.** Every later step (sessions one by one, adapters, jobs one by one, notice) has its own
+  savepoint and cannot take it back. No session is charged past the tag-out (`machines/tagout_sessions.billable_end`).
+- **Limits.** A fetched job that was called back counts for 7 days (`CALLED_BACK_FOR`); a tag-out whose adapter
+  clean-up failed is retried by the adapter safety sweep for 24 hours (`RETRY_FOR`). Both need Celery beat for the
+  retry. A printer on the pull protocol has no stop.
+
 ## Account-owned activity history (owner #209, 2026-11-07)
 
 The membership dashboard and its activity endpoint keep their existing Membership gate.

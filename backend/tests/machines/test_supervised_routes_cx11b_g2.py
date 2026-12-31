@@ -87,17 +87,10 @@ def test_supervised_operation_has_exact_effect_and_retains_its_rows(native, key,
             assert [r["user"] for r in response.data["participants"]] == [student.pk]
 
     # GAP-MACH2B (b246a8aa5) conceals an opening's machine before checking the switch.
-    # The list returns only led/managed rows, with an explicit switch refusal (494/486).
+    # The list returns only led/managed rows; a stranger to the space gets the answer of a missing one.
     off = (404, "module_disabled" if key == "machines" else "feature_disabled")
-    foreign = (403, "permission_denied") if native else (200, None) if listing else (404, "not_found")
+    foreign = (403, "permission_denied") if native else (404, "not_found")
     prove(w, key, lambda c: command(c, name, method, args, body), check,
           status=201 if opening or name.endswith("use-start") else 200,
           audits=(f"machine_session.{event}",) if event else (), off=off,
-          foreign=foreign,
-          foreign_check=(lambda r: _empty(r)) if listing else None,
-          foreign_off=off if listing and not native else foreign)
-
-
-def _empty(response):
-    assert response.data["count"] == 0
-    assert response.data["results"] == []
+          foreign=foreign, foreign_off=foreign)

@@ -87,27 +87,30 @@ def test_member_incident_own_report_and_switch(method, native):
             assert Incident.objects.filter(reporter=person).count() == 2
 
     url_args = [w.space.pk]
-    for caller in (second, foreign):
-        with no_domain_writes():
-            answer = send(caller, "member-incidents", url_args)
-        assert answer.status_code == 200 and answer.data["results"] == []
-    # No-standing POST is the decided member 403, and gate-first while off.
     with no_domain_writes():
-        answer = send(foreign, "member-incidents", url_args, "post", body)
-    assert response_pair(answer) == (403, "permission_denied")
-    original = switch(w.space, "safety.incidents")
-    for caller in (second, foreign):
+        answer = send(second, "member-incidents", url_args)
+    assert answer.status_code == 200 and answer.data["results"] == []
+
+    def unknown_to_the_foreign():
+        # Nothing to do with the space: the answer of a missing one, whatever the method and the switch say.
         with no_domain_writes():
-            answer = send(caller, "member-incidents", url_args, method, body)
-        assert response_pair(answer) == (404, "feature_disabled")
+            answers = [send(foreign, "member-incidents", args, verb, body)
+                       for args in (url_args, [2147483647]) for verb in ("get", "post")]
+        assert {response_pair(answer) for answer in answers} == {(404, "not_found")}
+        assert len({answer.content for answer in answers}) == 1
+
+    unknown_to_the_foreign()
+    original = switch(w.space, "safety.incidents")
+    with no_domain_writes():
+        answer = send(second, "member-incidents", url_args, method, body)
+    assert response_pair(answer) == (404, "feature_disabled")
+    unknown_to_the_foreign()
     switch(w.space, "safety.incidents", original=original)
     prove(w.space, {"incident": row}, "safety.incidents",
           lambda c: send(c or client, "member-incidents", url_args, method, body), check,
           status=200 if method == "get" else 201, off=(404, "feature_disabled"),
           audits={} if method == "get" else {"incident.reported": 1})
-    with no_domain_writes():
-        answer = send(foreign, "member-incidents", url_args, "post", body)
-    assert response_pair(answer) == (403, "permission_denied")
+    unknown_to_the_foreign()
 
 pytestmark = ([pytestmark] if not isinstance(pytestmark, list) else pytestmark) + [
     pytest.mark.usefixtures("cx11b_isolated_phase")]

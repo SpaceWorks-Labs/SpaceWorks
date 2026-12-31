@@ -49,7 +49,7 @@ def test_a_foreign_number_and_a_missing_one_answer_alike(link):
 def test_a_non_member_is_refused_before_any_number_is_looked_up(monkeypatch):
     monkeypatch.setattr("apps.machines.access.is_active_member", lambda user, space_id: False)
     monkeypatch.setattr(views, "_fields", lambda *args, **kwargs: pytest.fail("a number was looked up"))
-    monkeypatch.setattr(views.MemberIncidentView, "_space", lambda self, pk: Row(pk=pk))
+    monkeypatch.setattr(views.MemberIncidentView, "_space", lambda self, user, pk: Row(pk=pk))
     request = Row(user=OTHER, data={"title": "Cut finger", "loan_id": 5})
     with pytest.raises(PermissionDenied):
         views.MemberIncidentView().post(request, 7)

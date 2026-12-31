@@ -25,6 +25,7 @@ from apps.makerspaces.guest_pass_invites import known_to_staff
 from apps.makerspaces.staff_limits import visible_user_ids
 from apps.makerspaces.models import GuestPass, Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation_rows import hide_unless_own
 from apps.openapi_errors import errors
 
 from . import scope, services
@@ -234,7 +235,8 @@ class MemberIncidentView(APIView):
     permission_classes = [IsAuthenticated, MemberPersonOnly]
     throttle_classes = [MemberPrincipalRateThrottle]
 
-    def _space(self, makerspace_id):
+    def _space(self, user, makerspace_id):
+        hide_unless_own(user, makerspace_id, Incident.objects.filter(makerspace_id=makerspace_id, reporter=user))
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
         return scope.require_incidents(space)
 
@@ -242,14 +244,14 @@ class MemberIncidentView(APIView):
                    parameters=[OpenApiParameter("page", int, required=False)],
                    responses={200: MemberIncidentPageSerializer, **errors(401, 404)})
     def get(self, request, makerspace_id):
-        space = self._space(makerspace_id)
+        space = self._space(request.user, makerspace_id)
         return _page(request, self, Incident.objects.filter(makerspace=space, reporter=request.user),
                      MemberIncidentSerializer)
 
     @extend_schema(tags=MEMBER_TAGS, summary="Report an incident or near miss", request=MemberIncidentReportSerializer,
                    responses={201: MemberIncidentSerializer, **errors(400, 401, 403, 404)})
     def post(self, request, makerspace_id):
-        space = self._space(makerspace_id)
+        space = self._space(request.user, makerspace_id)
         serializer = MemberIncidentReportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         services.require_reporting_member(request.user, space)  # before any number is looked up

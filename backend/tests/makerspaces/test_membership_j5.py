@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from apps.accounts.models import User
 from apps.makerspaces import membership_services
-from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
+from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole, MembershipRequest
 
 
 pytestmark = pytest.mark.django_db
@@ -76,11 +76,13 @@ def test_member_referral_route_enforces_enabled_capability_and_makerspace_scope(
         {"invite_email": "delegated-off@example.test"}, format="json",
     ).status_code == 403
 
-    outsider = user("j5-outsider")
-    assert client_for(outsider).post(
-        f"/api/v1/member/makerspaces/{referrals.id}/referrals",
+    outsider = client_for(user("j5-outsider"))
+    foreign, missing = (outsider.post(
+        f"/api/v1/member/makerspaces/{number}/referrals",
         {"invite_email": "cross-space@example.test"}, format="json",
-    ).status_code == 403
+    ) for number in (referrals.id, 2147483647))
+    assert foreign.status_code == missing.status_code == 404 and foreign.content == missing.content
+    assert not MembershipRequest.objects.filter(invite_email="cross-space@example.test").exists()
 
 
 def test_invitation_portal_contract_hides_unverified_or_other_space_invitations_and_claims():
@@ -119,4 +121,5 @@ def test_invitation_portal_contract_hides_unverified_or_other_space_invitations_
     assert client_for(stranger).post(
         f"/api/v1/member/makerspaces/{second.id}/referrals",
         {"invite_email": "not-authorized@example.test"}, format="json",
-    ).status_code == 403
+    ).status_code == 404  # nothing to do with that space
+    assert not MembershipRequest.objects.filter(invite_email="not-authorized@example.test").exists()

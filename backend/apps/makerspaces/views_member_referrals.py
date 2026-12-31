@@ -11,6 +11,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.membership_services import refer_membership
 from apps.makerspaces.serializers_memberships import ReferralCreateSerializer, ReferralOutcomeSerializer
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation import hide_from_strangers
 
 
 ERRORS = {400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer, 404: ErrorSerializer, 409: ErrorSerializer}
@@ -28,6 +29,7 @@ class MemberReferralView(APIView):
     def post(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
+        hide_from_strangers(request.user, makerspace_id)
         makerspace = get_object_or_404(
             servable_queryset(), pk=makerspace_id
         )

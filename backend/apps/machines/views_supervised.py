@@ -26,6 +26,7 @@ from apps.makerspaces.guards import module_off
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation_rows import hide_unless_own
 from apps.openapi_errors import errors
 from apps.presence.models import PresenceSession
 
@@ -113,6 +114,8 @@ class SupervisedSessionListView(_Base):
                                OpenApiParameter("page", int, required=False)],
                    responses={200: SupervisedSessionPageSerializer, **errors(401, 404)})
     def get(self, request, makerspace_id):
+        hide_unless_own(request.user, makerspace_id,
+                        SupervisedSession.objects.filter(makerspace_id=makerspace_id, instructor=request.user))
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
         supervised.require_supervised(space)
         rows = SupervisedSession.objects.filter(makerspace=space).select_related("machine", "instructor")

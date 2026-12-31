@@ -46,7 +46,7 @@ def test_a_changed_payment_detail_is_named_by_kind_only(kind):
     receipt = SimpleNamespace(actor=None, meta={"provider": kind, "by": "platform"},
                               created_at=datetime(2027, 1, 1, tzinfo=dt_timezone.utc))
     with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at):
-        _, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt)
+        _, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt, None)
     assert mail.DETAILS[kind] in body and "change your password" in body
 
 
@@ -54,7 +54,7 @@ def test_a_platform_key_change_asks_nothing_of_the_manager_account():
     receipt = SimpleNamespace(actor=None, meta={"provider": "connect", "by": "platform"},
                               created_at=datetime(2027, 1, 1, tzinfo=dt_timezone.utc))
     with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at):
-        _, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt)
+        _, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt, None)
     assert "ask the platform operator" in body and "change your password" not in body
 
 
@@ -84,8 +84,10 @@ def test_the_mail_says_what_when_and_who_and_what_to_do_and_no_key():
     actor = SimpleNamespace(display_name="Asha", get_username=lambda: "asha")
     receipt = SimpleNamespace(actor=actor, meta={"provider": "razorpay", "by": "user"},
                               created_at=datetime(2027, 1, 1, 9, 30, tzinfo=dt_timezone.utc))
-    with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at):
-        subject, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt)
+    with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at), \
+            patch.object(mail, "namer", return_value=lambda user, name: name) as asked:
+        subject, body = mail._text(SimpleNamespace(pk=4, name="Tinker Lab"), receipt, "reader")
+    assert asked.call_args.args[:2] == ("reader", 4)
     for part in ("Asha", "Razorpay", "Tinker Lab", "2027", "UTC", "change your password"):
         assert part in body
     assert subject and "key_secret" not in body
@@ -144,3 +146,13 @@ def test_the_managers_are_read_from_the_staff_memberships():
         staff.filter.return_value.select_related.return_value.order_by.return_value = [row]
         people = mail._manager_accounts("space")
     assert people == [row.user] and people[0].held_since is since.return_value
+
+
+def test_a_reader_who_may_not_know_the_actor_reads_a_colleague():
+    actor = SimpleNamespace(display_name="Asha", get_username=lambda: "asha")
+    receipt = SimpleNamespace(actor=actor, meta={"provider": "razorpay", "by": "user"},
+                              created_at=datetime(2027, 1, 1, tzinfo=dt_timezone.utc))
+    with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at), \
+            patch.object(mail, "namer", return_value=lambda user, name: "A colleague"):
+        _, body = mail._text(SimpleNamespace(pk=4, name="Tinker Lab"), receipt, "reader")
+    assert "A colleague" in body and "Asha" not in body

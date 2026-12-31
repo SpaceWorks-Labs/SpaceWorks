@@ -70,7 +70,7 @@ def stop_over_events(space, *, before, now):
     _mark(space, [row.pk for row, _ in fresh] + [row.pk for row, _ in priced if str(row.pk) in told], CODE)
     _mark(space, [row.pk for row in fees if row.pk not in owed_ids], "")
     for row, _quote in fresh:
-        record(None, ACTION, makerspace=space, target=row,
+        record(None, "event.venue_fee_charge_failed", makerspace=space, target=row,  # literal for the move check
                meta={"event_id": row.event_id, "code": CODE, "retry_blocked": True})
     if summary:
         notify_stopped_many(space, fresh)

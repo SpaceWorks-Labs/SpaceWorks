@@ -13,9 +13,11 @@ from django.db.models import Q
 from django.utils import formats, timezone
 from django.utils.translation import gettext, gettext_noop
 
+from apps.accounts import rbac
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
+from apps.makerspaces.colleague_names import namer
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import public_availability_queryset
 
@@ -90,7 +92,9 @@ def _queue_space(space, actor, by, provider):
     people = recipients(space, actor)
     if not people:
         return
-    receipt = audit.record(actor, ACTION, target=space, meta={"provider": provider, "by": by})
+    # The action is written out: the move check reads it from the source (tenant_migration.E015).
+    receipt = audit.record(actor, "payments.account_change_notice_queued", target=space,
+                           meta={"provider": provider, "by": by})
     for user in people:
         queue_mail(receipt, user, source_kind=SOURCE, event=EVENT)
 
@@ -109,16 +113,17 @@ def queue(spaces, actor, by, provider):
         logger.warning("payment_account_change_mail_failed", extra={"provider": provider})
 
 
-def _who(receipt):
+def _who(receipt, space, reader):
     by = receipt.meta.get("by")
     if by == "platform":
         return gettext("The platform team")
     if by == "stripe" or receipt.actor is None:
         return "Stripe"
-    return receipt.actor.display_name or receipt.actor.get_username()
+    known = namer(reader, space.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2375
+    return known(receipt.actor, receipt.actor.display_name or receipt.actor.get_username())
 
 
-def _text(space, receipt):
+def _text(space, receipt, reader):
     from apps.makerspaces.local_time import to_local
 
     at = to_local(space, receipt.created_at)
@@ -133,7 +138,7 @@ def _text(space, receipt):
         if receipt.meta.get("by") == "platform":  # their own account and settings hold nothing to repair
             check = gettext("If you did not expect this change, ask the platform operator. "
                             "There is nothing to change in your own account.")
-    body = body.format(who=_who(receipt), provider=PROVIDERS.get(kind), what=gettext(DETAILS.get(kind, "")),
+    body = body.format(who=_who(receipt, space, reader), provider=PROVIDERS.get(kind), what=gettext(DETAILS.get(kind, "")),
                        space=space.name, when=f"{formats.date_format(at, 'DATETIME_FORMAT')} {at.tzname()}")
     return gettext("Where payments go has changed"), f"{body}\n\n{check}"
 
@@ -151,7 +156,7 @@ def prepare(log):
     from config.locale_resolution import override_for
 
     with override_for(user=user):
-        subject, body = _text(space, receipt)
+        subject, body = _text(space, receipt, user)
         render(log, to_email=user.email, subject=subject, text_body=body)
     return True
 

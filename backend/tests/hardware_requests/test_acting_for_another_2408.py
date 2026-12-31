@@ -91,6 +91,33 @@ def test_supervised_use_names_a_missing_membership_only_to_a_member_manager(monk
         assert exact.value.code == "guest_pass_machines_not_allowed"
 
 
+@pytest.mark.parametrize("closing", [True, False], ids=["deletion requested", "restricted"])
+def test_a_voucher_reads_nothing_about_the_applicants_account(monkeypatch, closing):
+    from apps.accounts.account_obligations import AccountDeletionPending
+    from apps.makerspaces import membership_admission as admission, membership_admission_payments as payments
+    from apps.makerspaces.membership_admission_settings import AdmissionError
+
+    def lock(user):
+        if closing:
+            raise AccountDeletionPending()
+        return user
+    applicant = _member(access_status="restricted")
+    row = SimpleNamespace(makerspace=object(), makerspace_id=1, selected_plan=None, user=applicant, expires_at=None,
+                          approved_at=datetime.now(UTC), state="requested")
+    policy = SimpleNamespace(payment_timing="after_activation")
+    monkeypatch.setattr(admission, "lock_obligation_owner", lock)
+    monkeypatch.setattr(admission, "vouching_on", lambda *_: False)
+    monkeypatch.setattr(payments, "charge_admission", lambda *_: None)
+    monkeypatch.setattr("apps.makerspaces.membership_plan_policy.plan_policy", lambda *_: policy)
+    monkeypatch.setattr("apps.makerspaces.membership_join_order.effective_order", lambda *_: "approval_first")
+    with pytest.raises(privacy.LendingRulesNotMet) as told:
+        admission.advance(STAFF, row, policy)
+    assert told.value.detail == {"code": "lending_rules", "detail": privacy.neutral_person_sentence()}
+    for reader in (MANAGER, applicant, None):  # None: a settled payment, whose worker needs the exact refusal
+        with pytest.raises(AccountDeletionPending if closing else AdmissionError):
+            admission.advance(reader, row, policy)
+
+
 def test_a_returning_walk_in_refused_a_pass_is_neutral_at_the_desk(monkeypatch):
     from apps.makerspaces import walk_in_matching
     from apps.makerspaces.models import MakerspaceMembership

@@ -42,11 +42,11 @@ EXACT = {
     ("devices/services_adapter_sessions.py", "start", "start"): KIOSK,
     ("events/booking_decision_replacement.py", "replace_linked", "replace_booking"): RECORD,
     ("events/certificates/notifications.py", "document_for_recipient", "require_read"): "the recipient's own document",
-    ("events/certificates/notifications.py", "eligible", "require_read"): "a refusal only withholds the notice",
+    ("events/certificates/notifications.py", "eligible", "require_read"): "read as the recipient; a refusal only withholds the notice",
     ("events/contracts/certificate_registration.py", "role_eligible", "active_member"):
-        "says only that the account is unavailable, as a certificate for a registration does",
+        "an installed provider; `certificates.subjects.require_subject` masks the call",
     ("events/contributions/certificate_subjects.py", "resolve", "active_member"):
-        "says only that the account is unavailable, as a certificate for a registration does",
+        "behind that provider, or behind `lifecycle._eligible`, which masks it; issuing repeats it once both passed",
     ("events/machine_booking_links.py", "replace_machine_link", "replace_booking"): RECORD,
     ("events/mentoring/assignment_workflow.py", "preview", "mentor_for"): "a refused mentor is left out, not named",
     ("events/mentoring/notifications.py", "recipients", "mentor_for"): "a refused mentor is left out, nobody is told",
@@ -74,10 +74,9 @@ EXACT = {
     ("machines/views_jobs_member.py", "post", "resubmit"): OWN,
     ("makerspaces/guest_pass_staff_invites.py", "accept", "issue_staff_pass"): OWN,
     ("makerspaces/guest_pass_staff_invites.py", "accept", "_require_sponsor"): "answers only that the invitation ended",
-    ("makerspaces/membership_admission.py", "advance", "lock_obligation_owner"): MANAGERS,
     ("makerspaces/membership_admission.py", "approve_request", "lock_obligation_owner"): MANAGERS,
-    ("makerspaces/membership_admission_payments.py", "activate_admission", "_activate_membership"): MANAGERS,
-    ("makerspaces/membership_admission_payments.py", "charge_admission", "lock_obligation_owner"): MANAGERS,
+    ("makerspaces/membership_admission_payments.py", "charge_admission", "lock_obligation_owner"):
+        "`advance` masks it; a direct admission has locked and checked the same account just before",
     ("makerspaces/membership_plan_services.py", "create_term", "lock_obligation_owner"): MANAGERS,
     ("makerspaces/volunteer_hours.py", "review_entry", "_refuse_self_approval"): MANAGERS,
     ("makerspaces/walk_in_services.py", "_create_walk_in_guest", "issue_staff_pass"): "a record made just now",

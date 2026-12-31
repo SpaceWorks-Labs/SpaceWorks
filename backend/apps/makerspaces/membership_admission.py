@@ -264,28 +264,31 @@ def approve_request(actor, request, assigned_role, plan=None):
 
 
 def advance(actor, row, policy, *, check_expiry=True):
-    """Re-evaluate gates under the makerspace/request locks; never grant staff actions."""
+    """Re-evaluate gates under the makerspace/request locks; never grant staff actions. A voucher or the desk
+    gets here for somebody else, so what is personal about the applicant stays neutral for them (decision 2408)."""
+    from apps.hardware_requests.lending_privacy import refusals_about
     from apps.makerspaces.membership_plan_policy import plan_policy
     policy = plan_policy(row.makerspace, row.selected_plan, policy)
-    row.user = lock_obligation_owner(row.user)
-    if check_expiry and row.expires_at and row.expires_at <= timezone.now():
-        raise AdmissionError("membership_request_expired", gettext("This membership application has expired."))
-    if vouching_on(row.makerspace, policy):
-        from apps.makerspaces.membership_vouching import require_vouches
-        require_vouches(row, policy)
-    if not row.approved_at:
-        return row
-    from apps.makerspaces.membership_admission_payments import charge_admission, activate_admission
-    payment = charge_admission(row, actor, policy)
-    from apps.makerspaces.membership_join_order import effective_order
-    # Decision 975: DIRECT means "payment received" is a condition of activation, whatever the plan's timing.
-    pay_first = policy.payment_timing == "before_activation" or effective_order(row.makerspace, policy) == "direct"
-    if payment and (pay_first or row.state == "awaiting_payment") and payment.status == "pending":
-        if row.state != "awaiting_payment":
-            transition(actor, row, "awaiting_payment")
-            from apps.makerspaces.membership_admission_notifications import notify_admission
-            notify_admission(row, "awaiting_payment")
-        return row
-    if payment and payment.status == "canceled":
-        raise AdmissionError("membership_payment_canceled", gettext("The admission charge was canceled."))
-    return activate_admission(actor, row)
+    with refusals_about(actor, row.makerspace_id, row.user):
+        row.user = lock_obligation_owner(row.user)
+        if check_expiry and row.expires_at and row.expires_at <= timezone.now():
+            raise AdmissionError("membership_request_expired", gettext("This membership application has expired."))
+        if vouching_on(row.makerspace, policy):
+            from apps.makerspaces.membership_vouching import require_vouches
+            require_vouches(row, policy)
+        if not row.approved_at:
+            return row
+        from apps.makerspaces.membership_admission_payments import charge_admission, activate_admission
+        payment = charge_admission(row, actor, policy)
+        from apps.makerspaces.membership_join_order import effective_order
+        # Decision 975: DIRECT means "payment received" is a condition of activation, whatever the plan's timing.
+        pay_first = policy.payment_timing == "before_activation" or effective_order(row.makerspace, policy) == "direct"
+        if payment and (pay_first or row.state == "awaiting_payment") and payment.status == "pending":
+            if row.state != "awaiting_payment":
+                transition(actor, row, "awaiting_payment")
+                from apps.makerspaces.membership_admission_notifications import notify_admission
+                notify_admission(row, "awaiting_payment")
+            return row
+        if payment and payment.status == "canceled":
+            raise AdmissionError("membership_payment_canceled", gettext("The admission charge was canceled."))
+        return activate_admission(actor, row)

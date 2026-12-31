@@ -68,11 +68,13 @@ def charge_admission(row, actor, policy):
 
 
 def activate_admission(actor, row):
+    from apps.hardware_requests.lending_privacy import about_person
     from apps.makerspaces.membership_activation import _activate_membership
     from apps.makerspaces.membership_plan_services import create_term
 
     if row.user is None or not row.user.is_active or row.user.access_status != "active":
-        raise AdmissionError("membership_applicant_unavailable", gettext("The applicant account is no longer eligible."))
+        raise about_person(AdmissionError(
+            "membership_applicant_unavailable", gettext("The applicant account is no longer eligible.")), "account_inactive")
     if row.assigned_role is None or row.assigned_role.granted_actions:
         raise AdmissionError("membership_role_unavailable", gettext("Community admission requires a member role."))
     membership = _activate_membership(

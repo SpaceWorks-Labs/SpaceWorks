@@ -8,12 +8,14 @@ signature or the consent text.
 """
 
 from django.db.models import Sum
+from django.utils.translation import gettext
 
 from apps.accounts.rbac import Action
 from apps.makerspaces import member_unit_scope
 from apps.makerspaces.models import (
     GuestPass, MakerspaceMembership, MinorProfile, VolunteerHourEntry,
 )
+from apps.operations.report_member_scope import scope_meta
 from apps.operations.report_types import ReportResult
 from apps.operations.reports_membership_l4_lists import _latest_terms, _standing
 
@@ -66,15 +68,21 @@ def build_roster_export(makerspace_id, *, limit=None, date_range=None, now=None,
 
 def build_guest_passes_export(makerspace_id, *, limit=None, date_range=None, actor=None):
     from apps.makerspaces.guest_pass_invites import known_to_staff
+    from apps.makerspaces.guest_pass_scope import with_known_holder
     from apps.operations.reports_common import apply_range
     passes = apply_range(known_to_staff(GuestPass.objects.filter(makerspace_id=makerspace_id)), "valid_from", date_range)
-    passes = _scoped(passes, actor, makerspace_id, "sponsor_id")  # a pass belongs to the member who sponsors it
-    rows = [{"pass_id": p.pk, "kind": p.kind, "status": p.status, "holder": _name(p.holder),
+    limited = actor is not None and member_unit_scope.is_narrowed(actor, makerspace_id, Action.MANAGE_MEMBERS)
+    # Limited staff count the passes their members sponsor, but read a guest's name only where the pass list shows it.
+    passes = _scoped(passes, actor, makerspace_id, "sponsor_id")
+    named = set(with_known_holder(passes, actor, makerspace_id).values_list("pk", flat=True)) if limited else None
+    rows = [{"pass_id": p.pk, "kind": p.kind, "status": p.status,
+             "holder": _name(p.holder) if named is None or p.pk in named else gettext("Name not shown"),
              "sponsor": _name(p.sponsor), "valid_from": p.valid_from, "valid_until": p.valid_until,
              "waiver_version": p.waiver_version or "", "converted": p.converted_membership_id is not None}
             for p in passes.select_related("holder", "sponsor").order_by("-valid_from", "-pk")]
     return ReportResult(GUEST_PASS_FIELDS, _cap(rows, limit), {
-        "definition": "Guest passes issued in the period, with holder, sponsor, validity and whether the guest later joined."})
+        "definition": "Guest passes issued in the period, with holder, sponsor, validity and whether the guest later joined.",
+        **scope_meta(named)})
 
 
 def build_volunteer_hours_export(makerspace_id, *, limit=None, date_range=None, actor=None):

@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.makerspaces import member_unit_scope as scope
 from apps.makerspaces.models import GuestPass, MakerspaceMembership, MinorProfile, VolunteerHourEntry
 from tests.groupings.test_groupings_scope import World
-from tests.return_helpers import authenticated_client
+from tests.return_helpers import authenticated_client, make_user
 
 pytestmark = [pytest.mark.django_db]
 INSIDE, OUTSIDE = "north_novice", ("kochi_novice", "south_expert", "none")
@@ -174,6 +174,22 @@ def test_guest_passes_export_scoped_by_sponsor_and_unrestricted(world):
                                  valid_from=now, valid_until=now + timedelta(hours=8), pass_date=now.date())
     assert _names(build_guest_passes_export(world.space.pk, actor=world.lead).records, "sponsor") == {_name(world, INSIDE)}
     assert len(build_guest_passes_export(world.space.pk, actor=world.admin).records) == 2
+
+
+@pytest.mark.parametrize("holder_key", [None, "kochi_novice"], ids=["guest", "member elsewhere"])
+def test_the_guest_pass_report_names_only_holders_the_pass_list_shows(world, holder_key):
+    """Decision 2429: a pass sponsored inside the lead's scope is counted, its holder outside it is not named."""
+    from apps.operations.reports_completeness_people import build_guest_passes_export
+    now, sponsor = timezone.now(), world.members[INSIDE].user
+    holder = world.members[holder_key].user if holder_key else make_user("gr-visitor")
+    for person in (sponsor, holder):
+        GuestPass.objects.create(makerspace=world.space, holder=person, sponsor=sponsor, kind="day", issued_by=world.admin,
+                                 valid_from=now, valid_until=now + timedelta(hours=8), pass_date=now.date())
+    limited = build_guest_passes_export(world.space.pk, actor=world.lead)
+    assert sorted(row["holder"] for row in limited.records) == sorted(["Name not shown", sponsor.username])
+    assert holder.username not in str(limited.records) and limited.meta["scope"] == "in_scope_members"
+    whole = build_guest_passes_export(world.space.pk, actor=world.admin)
+    assert _names(whole.records, "holder") == {sponsor.username, holder.username} and "scope" not in whole.meta
 
 
 def test_the_four_identity_exports_receive_the_actor_from_the_runner():

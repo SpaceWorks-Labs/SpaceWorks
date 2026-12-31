@@ -24,7 +24,7 @@ from apps.admin_api.views_guest_invitations import invited
 from apps.core.ascii_int import ascii_int
 from apps.admin_api.views_membership_l4_common import staff_space
 from apps.admin_api.views_roles import ERRORS
-from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle
+from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle, guest_pass_scope
 from apps.makerspaces.guest_pass_invites import known_to_staff
 from apps.makerspaces.member_unit_scope import is_narrowed, narrow_user_queryset
 from apps.makerspaces.models import DayPassProduct, GuestPass
@@ -68,7 +68,7 @@ def _resolve_user(actor, data, space):
 
 def _passes(actor, space):
     """The passes staff may know of whose holder is inside the actor's unit scope (a guest is in no unit)."""
-    return narrow_user_queryset(known_to_staff(GuestPass.objects.filter(makerspace=space)), actor, space.pk, "holder_id", MEMBERS)
+    return guest_pass_scope.with_known_holder(known_to_staff(GuestPass.objects.filter(makerspace=space)), actor, space.pk)
 
 
 def _row(actor, space, pass_id):

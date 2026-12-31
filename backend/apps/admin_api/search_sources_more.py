@@ -62,10 +62,10 @@ def extra_hits(actor, space, term, limit):
 
     if feature_enabled(space, "membership.guest_passes") and rbac.can(actor, rbac.Action.MANAGE_MEMBERS, space.pk):
         from apps.makerspaces.guest_pass_invites import known_to_staff
-        from apps.makerspaces.member_unit_scope import narrow_user_queryset
+        from apps.makerspaces.guest_pass_scope import with_known_holder
         from apps.makerspaces.models import GuestPass
         passes = rbac.scope_by_action(actor, rbac.Action.MANAGE_MEMBERS, known_to_staff(GuestPass.objects).filter(
             makerspace=space, holder__username__icontains=term).select_related("holder"), field="makerspace_id")
-        passes = narrow_user_queryset(passes, actor, space.pk, "holder_id", rbac.Action.MANAGE_MEMBERS)  # as the list
+        passes = with_known_holder(passes, actor, space.pk)  # as the list
         add("passes", passes, lambda row: f"Guest pass · {row.holder.username}", "members", lambda row: {"section": "guests", "pass": str(row.pk)})
     return hits

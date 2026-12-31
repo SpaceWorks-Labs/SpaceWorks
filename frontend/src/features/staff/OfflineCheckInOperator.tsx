@@ -21,7 +21,6 @@ import {
   isPastSyncDeadline,
   isSendOnly,
   loadOfflineState,
-  nextNamesDeadline,
   noteConflicts,
   pruneExpiredOfflineStates,
   queueBadgeReceipt,
@@ -38,7 +37,8 @@ import {
 import { hasLeftovers, withoutNames } from "./eventCheckInOfflineRecords";
 import { namesStillHere } from "./offlineAttendeeCleanup";
 import { findScanned } from "./offlineScanMatch";
-import { CheckInAgain, RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
+import { useNamesDeadline } from "./useNamesDeadline";
+import { CheckInAgain, NotCheckedIn, RefusedCheckIns, RosterStatus, UnsentWork } from "./OfflineCheckInParts";
 
 const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 const SYNC_BATCH = 200;
@@ -74,6 +74,7 @@ export function OfflineCheckInOperator({
   const receipts = usePrintReceipts<{ registration_id: number; method: "offline"; stock?: string; role?: string }>({
     queue: async (receipt) => setState(await queueBadgeReceipt(scope, receipt as BadgeReceipt)) });
   const [scanning, setScanning] = useState(false);
+  const [missed, setMissed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [storageProblem, setStorageProblem] = useState<string | null>(null);
@@ -131,25 +132,16 @@ export function OfflineCheckInOperator({
   }, [download, explain, isCurrent, scope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  // A page left open past the roster's expiry, a refused guest's deadline or the server's drops the names that go then.
-  const expiresAt = state && nextNamesDeadline(state);
+  useNamesDeadline(state, () => {
+    // A refusal's deadline takes its own name only; the scan goes on until the list itself has ended (P1 F15).
+    if (state && isSendOnly(state) && !confirming.current) endScan();
+    void refresh();
+  });
   useEffect(() => {
-    if (!expiresAt) return;
-    const timer = window.setTimeout(() => { setResolved(null); setScanning(false); void refresh(); }, Math.min(Math.max(Date.parse(expiresAt) - Date.now() + 1000, 0), 2 ** 31 - 1));
-    return () => window.clearTimeout(timer);
-  }, [expiresAt, refresh]);
-  useEffect(() => {
-    const visibility = () => { if (!document.hidden) void refresh(); };
     const connection = () => setOnline(navigator.onLine);
-    document.addEventListener("visibilitychange", visibility);
-    window.addEventListener("online", connection);
-    window.addEventListener("offline", connection);
-    return () => {
-      document.removeEventListener("visibilitychange", visibility);
-      window.removeEventListener("online", connection);
-      window.removeEventListener("offline", connection);
-    };
-  }, [refresh]);
+    for (const change of ["online", "offline"]) window.addEventListener(change, connection);
+    return () => { for (const change of ["online", "offline"]) window.removeEventListener(change, connection); };
+  }, []);
   useEffect(() => {
     // Guests to check in again need a new list to be scanned against (decision 2341).
     if (autoDownload && loaded && (!state || (state.lost?.length && isSendOnly(state) && !unsentCount(state))) && !busy && !autoAttempted) {
@@ -158,10 +150,16 @@ export function OfflineCheckInOperator({
     }
   }, [autoAttempted, autoDownload, busy, downloadNow, loaded, state]);
 
+  /** The list has ended: a guest scanned but not confirmed was not checked in, and staff must know it. */
+  function endScan() {
+    if (resolved) setMissed(true);
+    setResolved(null); setScanning(false);
+  }
+
   async function handleScan(value: string) {
-    setScanning(false); setError(null);
+    setScanning(false); setError(null); setMissed(false);
     if (!state || isSendOnly(state)) {
-      setError(t`The offline roster expired. Download it again.`); void refresh(); return;
+      endScan(); setError(t`The offline roster expired. Download it again.`); void refresh(); return;
     }
     let match = await findScanned(state.roster, value);
     if (!match && navigator.onLine) {
@@ -188,7 +186,7 @@ export function OfflineCheckInOperator({
       setError(t`Check the device time and download a current roster before recording attendance.`); return;
     }
     if (now > new Date(state.roster.expires_at)) {
-      setError(t`The offline roster expired. Download it again.`); return;
+      endScan(); setError(t`The offline roster expired. Download it again.`); return;
     }
     if (now > new Date(state.roster.scan_closes_at)) {
       setError(t`The event check-in window has closed.`); return;
@@ -208,7 +206,7 @@ export function OfflineCheckInOperator({
       }
       setResolved(null);
     } catch (cause) {
-      setError(explain(cause, "save") ?? t`Could not queue attendance.`);
+      if (isSendOnly(state)) endScan(); else setError(explain(cause, "save") ?? t`Could not queue attendance.`);
     }
   }
 
@@ -257,7 +255,7 @@ export function OfflineCheckInOperator({
 
   async function wipe() {
     await wipeOfflineState(scope);
-    setResolved(null); setScanning(false); setError(null);
+    setResolved(null); setScanning(false); setError(null); setMissed(false);
     await refresh();
   }
 
@@ -290,6 +288,7 @@ export function OfflineCheckInOperator({
     {/* The guest is standing at the door: name large, Confirm full-width on a phone, and the card
         scrolled into view because the scan happens further down the page. */}
     {resolved ? <div ref={resolvedRef} className="mt-3 scroll-mb-[calc(var(--shell-bottom-tabs,0px)+env(safe-area-inset-bottom)+1rem)] rounded-md border border-line p-3"><p className="break-words text-lg font-semibold text-ink">{resolved.name || t`The ticket is valid. This guest is outside your unit, so no name is shown.`}</p><p className="text-sm text-muted">{t`Waiver: ${ph({ waiverStateLabel: waiverStateLabel(resolved.host_waiver_state) })}`}</p><div className="mt-3 grid gap-2 sm:flex sm:flex-wrap"><button className={`desk-button-primary min-h-12 ${FOCUS}`} type="button" onClick={() => { void confirmOnce(); }}>{t`Confirm attendance`}</button><button className={`desk-button ${FOCUS}`} type="button" onClick={() => setResolved(null)}>{t`Cancel`}</button></div></div> : null}
+    {missed ? <NotCheckedIn /> : null}
     {printing ? <DeskPrintSheet badge={printing.badge} bundle={printing.bundle} onSkip={() => setPrinting(null)}
       onPrinted={(info) => receipts.record({ registration_id: printing.badge.registration_id, method: "offline", ...info })} /> : null}
     {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}

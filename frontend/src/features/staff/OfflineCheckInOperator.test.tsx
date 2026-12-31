@@ -546,6 +546,49 @@ describe("leftovers stay in sight (screens-01b-r3)", () => {
       expect(screen.getByRole("button", { name: "Scan offline" })).toBeVisible();
     } finally { vi.useRealTimers(); }
   });
+  describe("a scan in progress when a deadline passes (P1 F15)", () => {
+    beforeEach(() => { vi.useFakeTimers({ now: new Date("2026-11-02T00:00:00Z") }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const listed = { expires_at: "2026-11-02T03:00:00Z", sync_deadline: "2026-11-04T00:00:00Z" };
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    async function openAndScan(conflicts: OfflineCheckInState["conflicts"] = []) {
+      seed({ conflicts }, listed);
+      await mount();
+      fireEvent.click(screen.getByRole("button", { name: "Scan offline" }));
+      await pass(0);
+      fireEvent.change(screen.getByLabelText("Find an offline check-in code"), { target: { value: "TOKEN-TWO" } });
+      fireEvent.click(screen.getByRole("button", { name: "Find" }));
+      await pass(0);
+      expect(screen.getByRole("button", { name: "Confirm attendance" })).toBeVisible();
+    }
+
+    it("a refusal's deadline leaves the scanned guest and the open scanner alone", async () => {
+      await openAndScan([{ operation_id: "b", checkin_token: "GONE", occurred_at: "2026-11-01T09:05:00Z", outcome: "lending_rules", names_until: "2026-11-02T01:00:00Z" }]);
+      fireEvent.click(screen.getByRole("button", { name: "Scan offline" }));
+      prune.mockClear();
+      await pass(3_662_000);
+      expect(prune).toHaveBeenCalled();
+      expect(screen.getByRole("button", { name: "Confirm attendance" })).toBeVisible();
+      expect(screen.getByLabelText("Find an offline check-in code")).toBeVisible();
+      expect(screen.queryByText(/was NOT checked in/)).toBeNull();
+      fireEvent.click(screen.getByRole("button", { name: "Confirm attendance" }));
+      await pass(0);
+      expect((store.get(SCOPE) as OfflineCheckInState).operations.map(item => item.checkin_token)).toEqual(["TOKEN-TWO"]);
+    });
+    it("the end of the list closes both and says that this guest was not checked in", async () => {
+      await openAndScan();
+      await pass(3 * 3_600_000 + 62_000);
+      expect(screen.queryByRole("button", { name: "Confirm attendance" })).toBeNull();
+      expect(screen.getByText(/The guest you scanned last was NOT checked in/)).toBeVisible();
+      expect((store.get(SCOPE) as OfflineCheckInState).operations).toEqual([]);
+    });
+    it("the end of the list without a scanned guest says nothing about one", async () => {
+      seed({}, listed);
+      await mount();
+      await pass(3 * 3_600_000 + 62_000);
+      expect(screen.queryByText(/was NOT checked in/)).toBeNull();
+    });
+  });
   it("shows a refused check-in until the person has noted it (F4)", async () => {
     seed({ namesRemoved: true, conflicts: [{ operation_id: "left", outcome: "registration_changed" }] }, { registrations: [] });
     await mount();

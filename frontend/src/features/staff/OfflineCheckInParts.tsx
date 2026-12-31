@@ -52,6 +52,11 @@ export function CheckInAgain({ state, onDone, panelHeading }: { state: OfflineCh
   </div>;
 }
 
+/** Without the name: the list it came from has ended. */
+export function NotCheckedIn() {
+  return <p role="alert" className="mt-3 rounded-md border border-warn bg-warn-soft p-2 font-semibold text-warn-ink">{t`The guest you scanned last was NOT checked in: the attendee list on this device ended before you confirmed. Download it again and scan the ticket once more.`}</p>;
+}
+
 /** Roster expiry, queued count (bold) and last sync, each as one whole message. */
 export function RosterStatus({ expiresAt, queued, lastSyncedAt }: { expiresAt: string; queued: number; lastSyncedAt: string | null }) {
   const expires = new Date(expiresAt).toLocaleString(formatLocale());

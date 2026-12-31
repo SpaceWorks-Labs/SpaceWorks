@@ -1,6 +1,8 @@
 """The routes with a tie or an offer of their own answer unknown, archived and unrelated spaces alike."""
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.events.contributions.models_roles import EventRoleAssignment
@@ -100,6 +102,19 @@ def test_the_buyer_of_a_public_event_needs_no_public_site():
     event = make_event(space)
     assert _answer(client, "member-orders", "get", space.pk)[0] == 200
     assert _answer(client, "member-event-order-quote", "post", space.pk, (event.pk,), {})[0] != 404
+
+
+@pytest.mark.parametrize("name, method, numbers", [("member-orders", "get", ()), ("member-event-order-quote", "post", (1,))])
+def test_the_ticket_routes_ask_a_stranger_as_much_for_every_space(name, method, numbers):
+    spaces = [_space("rel2-cost", public=False), _space("rel2-cost-off", on=False, public=False),
+              _archived("rel2-cost-archived")]
+    client = authenticated_client(user("rel2-cost-stranger"))
+    asked = []
+    for number in (MISSING, MISSING, *(space.pk for space in spaces)):  # the first call fills the caches
+        with CaptureQueriesContext(connection) as queries:
+            assert _answer(client, name, method, number, numbers, {} if method == "post" else None)[0] == 404
+        asked.append(len(queries))
+    assert len(set(asked[1:])) == 1, asked
 
 
 def _reporter(space, person):

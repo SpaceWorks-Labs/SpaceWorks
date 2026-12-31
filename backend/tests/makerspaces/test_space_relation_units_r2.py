@@ -10,7 +10,7 @@ from apps.accounts.models import User
 from apps.card_designs.wallet.views_guest import GuestPassWalletView
 from apps.events import views_ticketing_orders
 from apps.events.certificates.owner_queries import require_member_space
-from apps.events.models import Event
+from apps.events.models import Event, EventSeries
 from apps.events.views_event_history import MemberEventHistoryView
 from apps.hardware_requests import loan_depth_views, public_lending
 from apps.hardware_requests.member_history_views import MemberBorrowingHistoryView
@@ -144,4 +144,17 @@ def test_a_space_lends_in_public_with_every_part_on(monkeypatch, off):
 def test_a_space_sells_tickets_in_public(rows, monkeypatch, events, site, public_rows, sells):
     monkeypatch.setattr(views_ticketing_orders, "module_enabled", lambda *args: events)
     rows.own = public_rows
-    assert views_ticketing_orders.sells_in_public(Makerspace(pk=7, public_site_enabled=site)) is sells
+    public_sale = views_ticketing_orders.has_public_sale(7)
+    assert views_ticketing_orders.sells_in_public(Makerspace(pk=7, public_site_enabled=site), public_sale) is sells
+
+
+@pytest.mark.parametrize("found", [None, Makerspace(pk=7, public_site_enabled=False), Makerspace(pk=7, public_site_enabled=True)])
+@pytest.mark.parametrize("answer", [False, True])
+def test_both_sale_questions_are_asked_whatever_is_found(rows, monkeypatch, found, answer):
+    asked = []
+    monkeypatch.setattr(QuerySet, "exists", lambda self: asked.append(self.model) or answer)
+    monkeypatch.setattr(views_ticketing_orders, "module_enabled", lambda *args: True)
+    rows.space = found
+    with pytest.raises((NotFound, Reached)):
+        _shop(_user())
+    assert asked[:2] == [Event, EventSeries]

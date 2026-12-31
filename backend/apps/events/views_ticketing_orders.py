@@ -36,12 +36,16 @@ ERRORS = {code: OpenApiResponse(ErrorSerializer, description=text) for code, tex
 )}
 
 
-def sells_in_public(space):
-    """Anybody may ask for tickets here: a public site, or something anybody with the link may book."""
-    return module_enabled(space, "events") and (
-        space.public_site_enabled
-        or Event.objects.filter(public_q(), makerspace=space, status=Event.Status.PUBLISHED).exists()
-        or EventSeries.objects.filter(makerspace=space, is_public=True).exists())
+def has_public_sale(makerspace_id):
+    """Something here anybody with the link may book. Both are always asked, by number: it costs the same everywhere."""
+    found = [Event.objects.filter(public_q(), makerspace_id=makerspace_id, status=Event.Status.PUBLISHED).exists(),
+             EventSeries.objects.filter(makerspace_id=makerspace_id, is_public=True).exists()]
+    return any(found)
+
+
+def sells_in_public(space, public_sale):
+    """Anybody may ask for tickets here: a public site, or a public sale (``has_public_sale``)."""
+    return module_enabled(space, "events") and (space.public_site_enabled or public_sale)
 
 
 class MemberOrderView(APIView):
@@ -57,7 +61,8 @@ class MemberOrderView(APIView):
 
     def shop(self, makerspace_id):
         user = self.request.user
-        hide_unless_offered(user, makerspace_id, sells_in_public,
+        public_sale = has_public_sale(makerspace_id)  # before the space is looked at, so that a missing one asks it too
+        hide_unless_offered(user, makerspace_id, lambda space: sells_in_public(space, public_sale),
                             EventOrder.objects.filter(makerspace_id=makerspace_id, buyer=user))
         return self.space(makerspace_id)
 

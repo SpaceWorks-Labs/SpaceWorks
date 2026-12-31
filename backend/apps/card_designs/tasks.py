@@ -8,7 +8,7 @@ import logging
 
 from celery import shared_task
 
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 logger = logging.getLogger(__name__)
 
@@ -50,16 +50,18 @@ def resume_card_jobs(limit=25):
     due_designs = CardDesign.objects.filter(
         servable_q("makerspace"), archived_at__isnull=True, event__isnull=False,
         event_reconcile_due_at__lte=timezone.now(),
-    ).order_by("event_reconcile_due_at", "pk")
+    )
     counts = {"skipped": 0}
-    for design_id, space_id in bounded.items(list(due_designs.values_list("pk", "makerspace_id")[:bounded.rows(limit)])):
+    # In turn, here and below: the rows of a frozen or read-only space stay due and must not fill every run.
+    turn = rotation.batch(due_designs, "card-design-reconcile", bounded.rows(limit))
+    for design_id, space_id in bounded.items(list(turn.values_list("pk", "makerspace_id"))):
         with (keep_going("card_design.event_reconcile", design_id=design_id),
               fanout_tenant_write(space_id, operation="card_design.event_reconcile", counts=counts) as allowed):
             if allowed:
                 design_published(design_id)
     rows = CardJob.objects.filter(servable_q("makerspace"), state__in=("queued", "running")).filter(
-        Q(lease_until__isnull=True) | Q(lease_until__lte=timezone.now())).order_by("pk")
-    for job_id in bounded.items(list(rows.values_list("pk", flat=True)[:bounded.rows(limit, heavy=True)])):
+        Q(lease_until__isnull=True) | Q(lease_until__lte=timezone.now()))
+    for job_id in bounded.items(rotation.take(rows, "card-jobs", bounded.rows(limit, heavy=True))):
         if bounded.active():
             if run_chunk(job_id):
                 bounded.defer()
@@ -91,8 +93,8 @@ def purge_expired_card_job_results(limit=200):
     now = timezone.now()
     expired_result = Q(result_expires_at__lte=now) & ~Q(result_key="")
     rows = CardJob.objects.filter(expired_result | (Q(finished_at__lte=now - RESULT_TTL) & ~Q(parts=[])))
-    rows = rows.order_by("finished_at", "pk")
-    for job in bounded.items(list(rows[:bounded.rows(limit)])):
+    # In turn: a file whose space is frozen, or that storage does not delete, stays due.
+    for job in bounded.items(list(rotation.batch(rows, "card-job-results", bounded.rows(limit)))):
         try:
             if job.result_key and job.result_expires_at and job.result_expires_at <= now:
                 candidate = CardJob.objects.filter(expired_result, pk=job.pk)

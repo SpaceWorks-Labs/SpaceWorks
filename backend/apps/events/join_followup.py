@@ -96,15 +96,18 @@ def _send_for_space(space, now):
         event__ends_at__lte=now - delay, event__ends_at__gte=now - delay - timedelta(days=WINDOW_DAYS))
         .select_related("event__makerspace", "member"))
     # m18: skip rows whose notice is already reserved (revision is constant per registration), so the
-    # first 500 attendees cannot starve every later one; the cap now bounds NEW notices only.
+    # first 500 attendees cannot starve every later one; the cap now bounds NEW notices only. A notice that
+    # cannot be written leaves no mark, so the runs take turns.
     from django.db.models import CharField, Exists, OuterRef
     from django.db.models.functions import Cast
     from apps.accounts import rbac
     from apps.integrations.models_contract import NotificationEnvelope
+    from apps.operations.cloud_jobs import rotation
     reserved = rbac.scope_notification_policy(NotificationEnvelope.objects.all(), makerspace_id=space.pk).filter(
         source_kind=SOURCE, source_id=Cast(OuterRef("pk"), CharField()))
     members = MakerspaceMembership.objects.filter(makerspace=space, status="active", user_id=OuterRef("member_id"))
-    for row in rows.exclude(Exists(reserved) | Exists(members)).order_by("pk")[:FOLLOWUP_BATCH_SIZE]:
+    waiting = rows.exclude(Exists(reserved) | Exists(members))
+    for row in rotation.batch(waiting, f"join-followup:{space.pk}", FOLLOWUP_BATCH_SIZE):
         notify_join_followup(row)
         count += 1
     return count

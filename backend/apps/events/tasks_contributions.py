@@ -10,7 +10,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.separability.registry import runtime_active
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 from apps.events.tasks_sweeps import batch
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 
 logger = logging.getLogger(__name__)
 
@@ -49,8 +49,9 @@ def maintain_tenant(space, counts):
     for model, callback, candidates in ((EventContributorNotice, contribution, contribution_candidates),
                                       (MentorNotificationIntent, help_notice, help_candidates)):
         rows = candidates(model.objects.filter(makerspace=space)).filter(delivered_at__isnull=True,
-            available_at__lte=now, attempts__lt=15).order_by("available_at", "pk")
-        for notice_id in bounded.items(list(rows.values_list("pk", flat=True)[:batch(100)])):
+            available_at__lte=now, attempts__lt=15)
+        # In turn: a notice refused before its claim (a partner space of its event is locked) keeps its attempts.
+        for notice_id in bounded.items(rotation.take(rows, f"{model._meta.model_name}:{space.pk}", batch(100))):
             _attempt(callback, counts, **{"notice_id" if model is EventContributorNotice else "intent_id": notice_id})
 
 

@@ -108,8 +108,8 @@ def resume_certificates_task(limit=25):
     pending = Q(status__in=("pending", "failed")) | Q(
         status="rendering", render_started_at__lte=timezone.now()-timedelta(minutes=5),
     ) | Q(status="rendering", render_started_at__isnull=True)
-    rows = EventAttendanceCertificate.objects.filter(served, pending, event__makerspace_id__in=live).order_by(
-        "render_attempts", "issued_at", "pk")[:limit]
+    rows = rotation.batch(EventAttendanceCertificate.objects.filter(
+        served, pending, event__makerspace_id__in=live), "event-certificate-resume", limit)
     for certificate in rows:
         with fanout_tenant_write(certificate.event.makerspace_id, operation="event_certificate_resume", counts=counts) as allowed:
             if not allowed:

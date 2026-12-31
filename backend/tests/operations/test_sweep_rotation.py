@@ -1,5 +1,7 @@
 """Bounded sweeps take turns, so rows that stay due never starve the rows behind them (servability L1)."""
 from contextlib import nullcontext
+from types import SimpleNamespace
+from unittest import mock
 from uuid import UUID
 
 import pytest
@@ -193,12 +195,37 @@ def announcements():
     send_due_emails()
 
 
+def card_jobs():
+    """Stuck cut-outs, designs to issue for an event, and the bulk card jobs."""
+    from apps.card_designs.tasks import resume_card_jobs
+    resume_card_jobs.run()
+
+
+def card_results():
+    """Stalled photo batches and the files of finished card jobs."""
+    from apps.card_designs.tasks import purge_expired_card_job_results
+    purge_expired_card_job_results.run()
+
+
+def contributor_notices():
+    from apps.events.tasks_contributions import maintain_tenant
+    maintain_tenant(Makerspace(pk=1), {"processed": 0, "failed": 0, "skipped": 0})
+
+
+def follow_ups():
+    from django.utils import timezone
+    from apps.events import join_followup
+    with mock.patch.object(join_followup, "policy_for", lambda space: SimpleNamespace(join_followup_delay_hours=1)):
+        join_followup._send_for_space(Makerspace(pk=1), timezone.now())
+
+
 @pytest.mark.parametrize("sweep,passes", [
-    (events_expiry, 1), (events_reminder, 1), (pay_window, 1), (broadcasts, 1), (certificate_batches, 1),
+    (events_expiry, 1), (events_reminder, 1), (pay_window, 1), (broadcasts, 1), (certificate_batches, 2),
     (pledges, 1), (perks, 1), (job_flow, 5), (sessions, 1), (supervised, 1), (admissions, 8), (join_order, 2),
     (missing_bills, 1), (releases, 2), (subject_exports, 2), (artifacts, 2), (expired_archives, 1),
     (photo_batches, 1), (key_jobs, 1), (escalations, 1), (media_grants, 1),
     (import_payloads, 1), (trials, 1), (announcements, 2),
+    (card_jobs, 3), (card_results, 2), (contributor_notices, 2), (follow_ups, 1),
 ], ids=lambda value: getattr(value, "__name__", ""))
 def test_each_sweep_continues_after_the_last_run(monkeypatch, sweep, passes):
     """The due list starts behind the row where the previous run stopped."""

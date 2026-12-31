@@ -151,13 +151,13 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
                                        guardian_change)
         signer = None if created else signed_by(profile)
+        former = None if created else profile.guardian_user
         if not created and guardian_change == CORRECTION and same_guardian(profile, guardian, guardian_change):
             audit_correction(actor, profile, guardian)
         if only_disconnects(profile, guardian, guardian_change):
-            disconnect(actor, profile, "address_corrected")
-            revoked = 0
+            ended, revoked = disconnect(actor, profile, "address_corrected"), 0
         else:
-            revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian, guardian_change, signer)
+            ended = revoked = 0 if created else _revoke_for_new_guardian(actor, profile, guardian, guardian_change, signer)
         profile.guardian_user, profile.guardian_name, profile.guardian_email, profile.guardian_phone = guardian
         profile.recorded_by, profile.cleared_at = actor, None
         profile.save()
@@ -168,8 +168,9 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
                            **({"consents_revoked_for_new_guardian": revoked} if revoked else {})})
         # Only a new address is mailed the link (decision 2313); None says that this save had none to mail.
         profile.guardian_link_due = due_after_save(actor, profile) if new_address and profile.guardian_email else None
-        from .notifications_guardian import notify_requested
+        from .notifications_guardian import notify_requested, tell_ended
         notify_requested(profile)
+        tell_ended(profile, former, ended)
     return profile
 
 
@@ -184,12 +185,14 @@ def remove_guardian(actor, makerspace, user, record_version=None):
             raise ValidationError({"remove_guardian": gettext("This person is not recorded as a minor here.")})
         require_current(profile, record_version)
         if profile.guardian_user_id or profile.guardian_name or profile.guardian_email or profile.guardian_phone:
-            revoked = _revoke_live(actor, profile, "guardian_removed")
+            former, revoked = profile.guardian_user, _revoke_live(actor, profile, "guardian_removed")
             profile.guardian_user = None
             profile.guardian_name = profile.guardian_email = profile.guardian_phone = ""
             profile.save()
             audit.record(actor, "membership.minor_guardian_removed", makerspace=makerspace, target=profile,
                          meta={"consents_revoked": revoked})
+            from .notifications_guardian import tell_ended
+            tell_ended(profile, former, revoked)
     return profile
 
 

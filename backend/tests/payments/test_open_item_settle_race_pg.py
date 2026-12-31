@@ -58,3 +58,21 @@ def test_two_settles_at_once_leave_one_row(monkeypatch):
     # Too much settled would hide the next money owed.
     open_items.record(staff, space, registration.pk, payment, Decimal("15"))
     assert [Decimal(item["amount"]) for item in open_items.open_items(space.pk)] == [Decimal("15")]
+
+
+def test_the_member_is_told_once_that_the_money_was_recorded_as_dealt_with():
+    from apps.integrations.models import NotificationEnvelope
+
+    buyer = verified("told-buyer")
+    space, event, staff, ticket = ticketed_event(amount=100)
+    assert place(buyer, event, [{"ticket_type_id": ticket.pk, "quantity": 1}]).status_code == 201
+    order = event.orders.get()
+    settle_offline(order_payment(order), staff)
+    payment, registration = order_payment(order), event.registrations.get()
+    open_items.record(staff, space, registration.pk, payment, Decimal("20"))
+
+    open_items.settle(staff, space, registration.pk, payment.pk, Decimal("20"))
+    with pytest.raises(NotFound):
+        open_items.settle(staff, space, registration.pk, payment.pk, Decimal("20"))
+
+    assert NotificationEnvelope.objects.filter(event="price_drop_settled", recipient=buyer).count() == 1

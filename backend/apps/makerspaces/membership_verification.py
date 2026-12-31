@@ -23,10 +23,14 @@ def _set_capability(actor, membership, field, value):
             # Revocation clears both delegations; granting one back to a revoked row would
             # only be undone again by reactivation, and reads as authority meanwhile.
             raise ValidationError({"detail": gettext("Only an active membership can be delegated.")})
+        changed = bool(getattr(membership, field)) != bool(value)
         setattr(membership, field, bool(value))
         membership.save(update_fields=[field])
         audit.record(actor, f"membership.{field}_changed", makerspace=makerspace,
                      target=membership, meta={"value": bool(value)})
+        if changed and actor.pk != membership.user_id:
+            from .notifications_capability import tell_changed
+            tell_changed(membership, field)
         return membership
 
 

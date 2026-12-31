@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from decimal import Decimal
 
 from django.db import transaction
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import NotFound
 
@@ -192,7 +193,10 @@ def settle(actor, makerspace, registration_id, payment_id, amount=None):
     if amount is not None and Decimal(str(amount)) != Decimal(item["amount"]):
         raise RefundCaseConflict(gettext("This amount changed. Read it again before settling."),
                                  "open_item_changed", amount=item["amount"])
-    audit.record(actor, "pricing.price_drop_uncovered_settled", makerspace=makerspace,
-                 target=Payment.objects.get(pk=payment_id), meta={
+    payment = Payment.objects.get(pk=payment_id)
+    audit.record(actor, "pricing.price_drop_uncovered_settled", makerspace=makerspace, target=payment, meta={
                      "registration_id": registration_id, "payment_id": payment_id, "amount": item["amount"],
                      "currency": item["currency"]})
+    from .notices import notify_settled
+    # One settle removes the item, so a repeat finds nothing and tells nothing.
+    notify_settled(payment, timezone.now().isoformat(), item["amount"], item["currency"])

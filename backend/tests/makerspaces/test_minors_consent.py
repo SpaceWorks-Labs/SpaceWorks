@@ -224,3 +224,19 @@ def test_publish_terms_unique_violation_is_a_typed_409(monkeypatch):
     with pytest.raises(minors.GuardianTermsConflict) as caught:
         minors.publish_terms(staff, makerspace, "New consent text.", "v2")
     assert caught.value.status_code == 409
+
+
+def test_removing_a_guardian_tells_the_guardian_and_the_member_once_each():
+    from apps.integrations.models import NotificationEnvelope
+
+    makerspace, staff, child = _setup("minors-removed-told")
+    guardian = user("minors-removed-guardian")
+    profile = _record(makerspace, staff, child, guardian_user=guardian)
+    minors.sign_consent(guardian, profile, "Guardian Person", accepted=True,
+                        method=GuardianConsent.Method.GUARDIAN_ACCOUNT)
+
+    minors.remove_guardian(staff, makerspace, child)
+    minors.remove_guardian(staff, makerspace, child)  # nothing left on file: nothing more is sent
+
+    told = NotificationEnvelope.objects.filter(makerspace=makerspace, event="guardian_consent_ended")
+    assert sorted(told.values_list("recipient_id", flat=True)) == sorted([guardian.pk, child.pk])

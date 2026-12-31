@@ -25,11 +25,12 @@ OWN_TEXT = frozenset("""
     integrations.invitation inventory.watch machines.access_grant machines.certification
     machines.guest_certification machines.job machines.operator_authority machines.service machines.session
     machines.supervised_session maintenance.repair_borrower maintenance.repair_closed maintenance.room_outage
-    makerspaces.subdomain members.details_needed members.guardian_consent members.profile_open
+    makerspaces.subdomain members.capability members.details_needed members.guardian_consent members.lost_found
+    members.profile_open
     membership.application membership.broadcast membership.erasure membership.guest_pass membership.lifecycle
     membership.data_export
     membership.renewal_desk membership.term membership.vouch operations.report_ready payments.document
-    payments.donations payments.l5 payments.ledger payments.refund_case presence.expiry
+    payments.donations payments.l5 payments.ledger payments.price_drop payments.refund_case presence.expiry
     reminder.application_waiting reminder.grace_ending reminder.payment_pending shop.order
 """.split())
 #: Sent to staff only.

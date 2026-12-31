@@ -20,6 +20,8 @@ class PaymentsConfig(AppConfig):
         register_refund_cases()
         from .notifications_l5 import register as register_l5
         register_l5()
+        from .price_drop.notices import register as register_price_drop_notices
+        register_price_drop_notices()
         from .event_payout_bridge import install
         install()
         from .donations.notices import register as register_donations  # lane L18

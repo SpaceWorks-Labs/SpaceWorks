@@ -24,6 +24,7 @@ logger = logging.getLogger(__name__)
 KIND = "members.guardian_consent"
 EVENT = "guardian_consent_requested"
 DECLINED = "guardian_declined"
+ENDED = "guardian_consent_ended"
 FEATURE = "membership.minors"
 
 
@@ -106,6 +107,36 @@ def notify_terms_changed(makerspace):
     return sent
 
 
+def tell_ended(profile, former, ended):
+    """Call inside the change, after the save. ``former``: the account that was connected before it; ``ended``: how
+    many consents it ended. The former guardian hears that they were disconnected, the member that a consent ended."""
+    left = former if former is not None and former.pk != profile.guardian_user_id else None
+    if left is not None:
+        notify_ended(profile, left, "guardian", profile.updated_at.isoformat())
+    if ended:
+        notify_ended(profile, None, "member", profile.updated_at.isoformat())
+
+
+@safe_notification
+def notify_ended(profile, recipient, role, marker):
+    """Neither text names the other person or gives a reason: either side may not know the other's."""
+    recipient = recipient or profile.user
+    space = profile.makerspace
+    guardian = role == "guardian"
+    own = lambda: {  # noqa: E731 - built in the reader's language by emit()
+        "subject": (gettext("You are no longer a guardian contact at %(space)s") if guardian
+                    else gettext("A guardian consent at %(space)s has ended")) % {"space": space.name},
+        "text": (gettext("Your account is no longer connected as a guardian at %(space)s. Ask the staff there if you "
+                         "have questions.") if guardian
+                 else gettext("A guardian consent for your account at %(space)s has ended, so some activities may not "
+                              "be open to you for now. Ask the staff there if you have questions."))
+        % {"space": space.name},
+        "link": local_link(space, "member")}
+    return fanout(space=space, feature="members", stream="membership", event=ENDED, kind=KIND, source=profile.pk,
+                  version=revision(profile.pk, role, marker), subject=profile, owner=recipient, own=own, staff=None,
+                  context={"minor_profile_id": profile.pk, "role": role})
+
+
 def _cannot_see(profile):
     """Staff limited to another unit or grouping are not told about a minor outside it (decision 2188)."""
     from apps.accounts.models import User
@@ -154,6 +185,10 @@ def eligible(envelope):
     from .models import MinorProfile
     profile = rbac.scope_notification_policy(MinorProfile.objects.all(),
         makerspace_id=envelope.makerspace_id).select_related("makerspace").filter(pk=envelope.source_id).first()
+    if envelope.event == ENDED:  # out of date for a guardian who has been connected again
+        return bool(profile and is_servable(profile.makerspace) and feature_enabled(profile.makerspace, FEATURE) and (
+            profile.user_id == envelope.recipient_id if envelope.context.get("role") == "member"
+            else profile.guardian_user_id != envelope.recipient_id))
     if envelope.event == DECLINED:  # out of date once a guardian is connected again
         return bool(profile and envelope.audience == "staff" and profile.guardian_user_id is None
                     and profile.cleared_at is None and is_servable(profile.makerspace)

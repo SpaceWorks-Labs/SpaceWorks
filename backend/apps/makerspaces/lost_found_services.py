@@ -139,10 +139,13 @@ def decline_claim(actor, space_id, pk):
         _require_claimant_scope(actor, item)
         if item.claim_requested_by_id is None:
             raise ValidationError({"detail": gettext("Nobody has asked for this item.")})
+        claimant = item.claim_requested_by
         item.claim_requested_by, item.claim_requested_at, item.claim_note = None, None, ""
         item.save(update_fields=["claim_requested_by", "claim_requested_at", "claim_note", "updated_at"])
         audit.record(actor, "lost_found.claim_declined", makerspace=space, target=item,
                      meta={"item_id": item.pk})
+        from .notifications_lost_found import notify_declined_claim
+        notify_declined_claim(item, claimant, item.updated_at.isoformat())
     return item
 
 

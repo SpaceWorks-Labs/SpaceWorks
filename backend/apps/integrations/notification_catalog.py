@@ -178,6 +178,9 @@ FEATURE_EVENTS[F.BOOKINGS] += ("hours_bank_low",)
 FEATURE_EVENTS[F.MEMBERS] += ("guardian_consent_requested",)
 # Decision 2291: a connected account said it is not the minor's guardian (staff only; never names the minor).
 FEATURE_EVENTS[F.MEMBERS] += ("guardian_declined",)
+# d15 (the person concerned only): consent ended, claim not accepted, permission changed, money recorded settled.
+FEATURE_EVENTS[F.MEMBERS] += ("guardian_consent_ended", "lost_found_claim_declined", "member_capability_changed")
+FEATURE_EVENTS[F.PAYMENTS] += ("price_drop_settled",)
 # Join package (decision 10): the "complete your details" reminder (personal only).
 FEATURE_EVENTS[F.MEMBERS] += ("details_needed",)
 # Decision 303d: the one-time "your profile is now visible" notice (personal only).

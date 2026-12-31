@@ -44,6 +44,10 @@ class MakerspacesConfig(AppConfig):
         register_guest_pass_notifications()
         from .notifications_guardian import register as register_guardian_notifications
         register_guardian_notifications()
+        from .notifications_lost_found import register as register_lost_found_notifications
+        register_lost_found_notifications()
+        from .notifications_capability import register as register_capability_notifications
+        register_capability_notifications()
         from .notifications_profile_open import register as register_profile_open_notifications
         register_profile_open_notifications()
 

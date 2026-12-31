@@ -146,7 +146,9 @@ RELEASE_2_PERSONAL_EVENTS = frozenset({
     # Decision 221(f): the borrower's pickup-expiring reminder (no staff leg).
     ("hardware_requests", "pickup_expiring"),
     # Notifications audit 0.12.0: the named guardian's consent request (owner only; never names the minor).
-    ("members", "guardian_consent_requested"),
+    ("members", "guardian_consent_requested"), ("members", "guardian_consent_ended"),
+    ("members", "lost_found_claim_declined"), ("members", "member_capability_changed"),
+    ("payments", "price_drop_settled"),
     # Join package (decision 10): the "complete your details" reminder (owner only; names the space, never a question).
     ("members", "details_needed"),
     # Decision 303d: the one-time open-profile notice (owner only).

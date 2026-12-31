@@ -192,7 +192,7 @@ def disconnect(actor, profile, reason):
 def leave(user, makerspace, profile_id):
     """"I'm not the guardian": the connected account leaves at once and staff are told."""
     from .minors import _write_gate
-    from .notifications_guardian import notify_declined
+    from .notifications_guardian import notify_declined, tell_ended
     _write_gate(makerspace)
     with transaction.atomic():
         lock_makerspace(makerspace.pk, role="write", no_key=True)
@@ -200,8 +200,9 @@ def leave(user, makerspace, profile_id):
             pk=profile_id, makerspace=makerspace, guardian_user=user, cleared_at__isnull=True).first()
         if profile is None:
             raise NotFound()
-        disconnect(user, profile, "not_the_guardian")
+        ended = disconnect(user, profile, "not_the_guardian")
         profile.guardian_user = None
         profile.save(update_fields=["guardian_user", "updated_at"])
         notify_declined(profile)
+        tell_ended(profile, None, ended)  # the member; the account that left knows
     return profile

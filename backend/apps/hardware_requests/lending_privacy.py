@@ -55,12 +55,26 @@ def neutral_person_sentence():
     return gettext("This person doesn't meet the rules for this. Someone who manages members can check.")
 
 
+def neutral_team_sentence():
+    """One member of a team stands in the way: neither who nor why."""
+    return gettext("A member of this team can't take part right now. Someone who manages members can check.")
+
+
+def about_person(error, code):
+    """Mark an API error of another kind as saying something personal, so the masks below recognise it."""
+    error.block_reason = code
+    return error
+
+
 class LendingRulesNotMet(APIException):
     status_code = 403
     default_code = LENDING_RULES
 
     def __init__(self, sentence=None):
         super().__init__({"code": LENDING_RULES, "detail": sentence or neutral_sentence()})
+
+    def __str__(self):  # `/control/` prints the error itself
+        return str(self.detail["detail"])
 
 
 def may_see_rules(viewer, makerspace_id):
@@ -119,6 +133,12 @@ def refusals_about(viewer, makerspace_id, person):
         return
     with private_refusals(viewer, makerspace_id, person.pk, sentence=neutral_person_sentence()):
         yield
+
+
+def refusals_in_team(viewer, makerspace_id, member):
+    """For one member of a team while `viewer` acts for the whole team (decision 2408). The member reads their own
+    reason. Without a viewer it is neutral, because a team-mate or mentor may read it later."""
+    return private_refusals(viewer, makerspace_id, member.pk, sentence=neutral_team_sentence())
 
 
 def handover_borrower_id(makerspace_id, payload):

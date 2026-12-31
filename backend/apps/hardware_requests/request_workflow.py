@@ -9,6 +9,7 @@ from django.utils.translation import gettext
 
 from apps.audit import services as audit
 from apps.accounts.account_obligations import lock_obligation_owner
+from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests import notifications
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.workflow_errors import (
@@ -92,7 +93,8 @@ def accept_request(actor, request, accepted=None):
                     status=gettext(locked.get_status_display()).lower())
             )
 
-        lock_active_borrower(locked.makerspace, locked.requester)
+        with private_refusals(actor, locked.makerspace_id, locked.requester_id):  # may accept, not manage members
+            lock_active_borrower(locked.makerspace, locked.requester)
         items = list(locked.items.select_related("product").order_by("product_id"))
         if accepted is not None:
             unknown = set(accepted) - {item.pk for item in items}

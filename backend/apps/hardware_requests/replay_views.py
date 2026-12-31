@@ -12,7 +12,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.evidence.storage import StorageUnavailable
-from apps.hardware_requests.lending_privacy import shown_code
+from apps.hardware_requests.lending_privacy import handover_borrower_id, shown_code
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.replay_authorization import authenticate
 from apps.hardware_requests.replay_execute import execute
@@ -45,8 +45,13 @@ def _operator(identity, envelope):
     return identity.live(envelope["kind"])[2]
 
 
+def _borrower(envelope, station):
+    return lambda: handover_borrower_id(station.makerspace_id, envelope["payload"])
+
+
 def _shown_result(result, identity, envelope, station):
-    context = {"viewer": lambda: _operator(identity, envelope), "makerspace_id": station.makerspace_id}
+    context = {"viewer": lambda: _operator(identity, envelope), "makerspace_id": station.makerspace_id,
+               "borrower_id": _borrower(envelope, station)}
     return no_store(Response(ReplayResultSerializer(result, context=context).data))
 
 
@@ -143,8 +148,10 @@ class KioskReplayExecuteView(_ReplayView):
             try:
                 result = execute(identity, envelope)
             except ReplayFailure as exc:
-                # The command keeps the exact rule; the operator hears it only if they may manage members.
-                shown = shown_code(_operator(identity, envelope), station.makerspace_id, exc.code)
+                # The command keeps the exact rule; the operator hears it only if they may manage members
+                # or are the borrower.
+                shown = shown_code(_operator(identity, envelope), station.makerspace_id, exc.code,
+                                   _borrower(envelope, station))
                 if shown != exc.code:
                     raise ReplayFailure(shown) from None
                 raise

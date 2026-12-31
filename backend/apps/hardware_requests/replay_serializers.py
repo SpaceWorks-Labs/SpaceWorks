@@ -78,12 +78,13 @@ def _bound_payload(value, depth=0, field=None):
                 _bound_payload(item, depth + 1)
 
 
-def hide_private_failure(data, viewer, makerspace_id):
-    """A stored failure as this viewer may read it; `viewer` may be a callable, asked only when a code is private."""
+def hide_private_failure(data, viewer, makerspace_id, borrower_id=None):
+    """A stored failure as this viewer may read it. `viewer` and `borrower_id` may be callables, asked only when a
+    code is private."""
     code = data.get("failure_code")
     if not code or code in PUBLIC_CODES:
         return
-    shown = shown_code(viewer() if callable(viewer) else viewer, makerspace_id, code)
+    shown = shown_code(viewer() if callable(viewer) else viewer, makerspace_id, code, borrower_id)
     if shown != code:
         data.update(failure_code=shown, failure_detail=neutral_sentence())
 
@@ -104,5 +105,6 @@ class ReplayResultSerializer(serializers.Serializer):
 
     def to_representation(self, instance):
         data = super().to_representation(instance)
-        hide_private_failure(data, self.context.get("viewer"), self.context.get("makerspace_id"))
+        hide_private_failure(data, self.context.get("viewer"), self.context.get("makerspace_id"),
+                             self.context.get("borrower_id"))
         return data

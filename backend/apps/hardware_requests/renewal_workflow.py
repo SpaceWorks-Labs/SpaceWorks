@@ -12,6 +12,7 @@ from apps.accounts.rbac_borrowers import scope_by_borrower, scope_personal_borro
 from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.hardware_requests.due_policy import effective_due
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet, shown_code
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem, PublicToolLoan
 from apps.inventory import availability
 from apps.makerspaces.guards import module_off, require_feature_locked, require_module
@@ -68,21 +69,27 @@ def check_renewal(loan, policy, *, actor=None, staff=False):
             return queryset.filter(**{field: loan.makerspace_id})
         return rbac.scope_by_makerspace(actor, queryset, makerspace_field=field)
 
+    def refuse_person(code, detail):
+        # Staff who may not manage members hear only that a rule is not met.
+        if staff and shown_code(actor, loan.makerspace_id, code, loan.requester_id) != code:
+            raise LendingRulesNotMet()
+        _refuse(code, detail)
+
     borrower = loan.requester
     if not borrower.is_active or borrower.access_status != User.AccessStatus.ACTIVE:
-        _refuse("borrower_restricted", gettext("The borrower is inactive or restricted."))
+        refuse_person("borrower_restricted", gettext("The borrower is inactive or restricted."))
     memberships = scoped(MakerspaceMembership.objects.all()).filter(
         makerspace_id=loan.makerspace_id, user=borrower,
     )
     membership = memberships.first()
     if membership is not None and membership.status != "active":
-        _refuse("membership_inactive", gettext("The borrower membership is inactive."))
+        refuse_person("membership_inactive", gettext("The borrower membership is inactive."))
     if membership_enabled:
         if membership is None:
-            _refuse("membership_required", gettext("An active borrower membership is required."))
+            refuse_person("membership_required", gettext("An active borrower membership is required."))
         terms = scoped(MembershipTerm.objects.all(), field="membership__makerspace_id").filter(membership=membership)
         if terms.exists() and not terms.filter(status="active", starts_at__lte=timezone.now(), ends_at__gt=timezone.now()).exists():
-            _refuse("membership_lapsed", gettext("Renew your membership before extending this loan."))
+            refuse_person("membership_lapsed", gettext("Renew your membership before extending this loan."))
     items = scoped(HardwareRequestItem.objects.select_related("product__category"),
                    field="request__makerspace_id").filter(request=loan)
     products = [item.product for item in availability.outstanding_request_items(items)]

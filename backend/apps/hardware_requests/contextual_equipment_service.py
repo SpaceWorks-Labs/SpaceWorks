@@ -12,6 +12,7 @@ from apps.accounts.staff_identity import is_person, is_platform
 from apps.core.db import sqlstate
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.encryption.tenant_preparation import holds_tenant_key, prepare_tenant_key, tenant_key_context
+from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests.request_submission_locked import submit_locked
 from apps.hardware_requests.request_workflow import RequesterSnapshot
 from apps.inventory.equipment_proposal_receipts import (
@@ -111,10 +112,11 @@ def create_pending(**kwargs):
             proposed = bridge.preauthorize_staff(maker, actor, kwargs["event_registration_id"], kwargs["booking_id"])
             if kwargs["borrower_id"] is not None and kwargs["borrower_id"] not in _aliases(proposed):
                 raise Http404
-            if module_enabled(maker, "membership"):
-                admit_borrower(maker, proposed, planning=True)
-            else:
-                require_active_account(proposed, maker)
+            with private_refusals(actor, maker.pk, proposed.pk):
+                if module_enabled(maker, "membership"):
+                    admit_borrower(maker, proposed, planning=True)
+                else:
+                    require_active_account(proposed, maker)
         else:
             raise Http404
         _preflight_equipment(maker, kwargs["items"], kwargs["kit"])

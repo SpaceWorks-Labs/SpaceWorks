@@ -32,3 +32,12 @@ def lock_obligation_owner(user, *, nowait=False):
     for field in User._meta.concrete_fields:
         setattr(user, field.attname, getattr(locked, field.attname))
     return user
+
+
+def lock_owner_for(viewer, makerspace_id, user, **kwargs):
+    """`lock_obligation_owner` where `viewer` may be acting for somebody else: that person's pending deletion is
+    told only as far as `lending_privacy` allows. Without a viewer, or for oneself, the refusal stays exact."""
+    from apps.hardware_requests.lending_privacy import refusals_about
+
+    with refusals_about(viewer, makerspace_id, user):
+        return lock_obligation_owner(user, **kwargs)

@@ -57,7 +57,8 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
         data = super().to_representation(instance)
         request = self.context.get("request")
         viewer = getattr(request, "user", None)
-        hide_private_failure(data, viewer, instance.makerspace_id)
+        hide_private_failure(data, viewer, instance.makerspace_id,
+                             lambda: getattr(instance.subject_request, "requester_id", None))
         return data
 
     def _staff(self, obj, user):

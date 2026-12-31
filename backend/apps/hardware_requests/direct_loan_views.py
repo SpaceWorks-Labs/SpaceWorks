@@ -105,7 +105,7 @@ class DirectLoanListCreateView(generics.ListAPIView):
         container_id = serializer.validated_data.get("container_id")
         if container_id is not None and not module_enabled(makerspace, "containers"):
             container_id = None
-        with private_refusals(request.user, makerspace.id):
+        with private_refusals(request.user, makerspace.id, serializer.validated_data["borrower_id"]):
             loan = direct_loan_workflow.issue_direct_loan(
                 makerspace,
                 request.user,

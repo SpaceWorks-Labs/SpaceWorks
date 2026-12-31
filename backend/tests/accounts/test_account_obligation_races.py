@@ -14,6 +14,7 @@ from django.utils import timezone
 from apps.accounts.account_obligations import AccountDeletionPending
 from apps.accounts.models import User
 from apps.core.lock_order import enter_pii_fence
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 from apps.hardware_requests.models import HardwareRequest, PublicToolLoan
 from apps.hardware_requests.request_workflow import RequesterSnapshot, submit_request
 from apps.hardware_requests.direct_loan_workflow import issue_direct_loan
@@ -83,6 +84,9 @@ def test_writer_waits_for_departure_and_refuses_stale_user(kind, monkeypatch):
             try:
                 write()
             except AccountDeletionPending:
+                return "refused"
+            except LendingRulesNotMet as told:  # a colleague who manages no members hears the neutral refusal
+                assert isinstance(told.__cause__, AccountDeletionPending)
                 return "refused"
             return "created"
         finally:

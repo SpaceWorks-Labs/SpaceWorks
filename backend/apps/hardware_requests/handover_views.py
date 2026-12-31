@@ -93,7 +93,7 @@ class IssueRequestView(APIView):
         )
         serializer = IssueRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        with private_refusals(request.user, hardware_request.makerspace_id):
+        with private_refusals(request.user, hardware_request.makerspace_id, hardware_request.requester_id):
             updated = workflow.issue_request(
                 request.user,
                 hardware_request,

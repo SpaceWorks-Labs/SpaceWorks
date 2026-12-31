@@ -24,7 +24,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests import direct_loan_workflow, workflow
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
 from apps.hardware_requests.issue_blocks import issue_blocked_reason
-from apps.hardware_requests.lending_privacy import private_refusals
+from apps.hardware_requests.lending_privacy import handover_borrower_id, private_refusals
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.serializers import AdminRequestSerializer
@@ -181,7 +181,7 @@ def execute(*, station, lease, user, kind, payload, operation_key=""):
             result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
             receipt_for(makerspace, refs)
         return result
-    with private_refusals(user, makerspace.pk):
+    with private_refusals(user, makerspace.pk, lambda: handover_borrower_id(makerspace.pk, payload)):
         result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
     with closing_receipt(makerspace.pk) as receipt:  # the workflow has committed
         receipt_for(receipt.space, refs)

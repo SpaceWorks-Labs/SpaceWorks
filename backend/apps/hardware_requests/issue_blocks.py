@@ -98,9 +98,9 @@ def require_issue_gates(request, actor, reasons, *, lines=None):
 def issue_blocked_reason(request, viewer=None):
     """The first of `ISSUE_BLOCKS` that would refuse this accepted request now, or "" when none does. Reads only.
 
-    A viewer who may not manage members gets `lending_rules` for the personal ones (`lending_privacy`).
+    A viewer who may not manage members gets `lending_rules` for the personal ones, unless it is about themself.
     """
-    return reason_for(viewer, request.makerspace_id, _exact_reason(request))
+    return reason_for(viewer, request.makerspace_id, _exact_reason(request), request.requester_id)
 
 
 def _exact_reason(request):

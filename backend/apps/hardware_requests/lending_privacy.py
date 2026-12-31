@@ -2,9 +2,10 @@
 
 Only someone who may manage members is told an exact rule about the borrower. Everybody else reads the codes named
 in `PUBLIC_CODES` (what the handover staff act on themselves); any other borrower code, including one added later,
-is the same neutral sentence and code: the request panel and kiosk package (`reason_for`), the issue and handout
-calls (`private_refusals`), and replay prepare, result and recovery (`shown_code`). Audit and stored replay codes
-keep the exact rule.
+is the same neutral sentence and code: the request panel and kiosk package (`reason_for`), the accept, issue and
+handout calls (`private_refusals`), what staff do for a person outside lending (`refusals_about`: bookings, events,
+machine jobs), and replay prepare, result and recovery (`shown_code`). The borrower themself always reads the exact
+rule. Audit and stored replay codes keep it too.
 """
 from contextlib import contextmanager
 
@@ -49,21 +50,30 @@ def neutral_sentence():
     return gettext("The borrower doesn't meet the lending rules. Someone who manages members can check.")
 
 
+def neutral_person_sentence():
+    """The same outside lending: a booking, an event registration, a machine job."""
+    return gettext("This person doesn't meet the rules for this. Someone who manages members can check.")
+
+
 class LendingRulesNotMet(APIException):
     status_code = 403
     default_code = LENDING_RULES
 
-    def __init__(self):
-        super().__init__({"code": LENDING_RULES, "detail": neutral_sentence()})
+    def __init__(self, sentence=None):
+        super().__init__({"code": LENDING_RULES, "detail": sentence or neutral_sentence()})
 
 
 def may_see_rules(viewer, makerspace_id):
     return viewer is not None and rbac.can(viewer, rbac.Action.MANAGE_MEMBERS, makerspace_id)
 
 
-def shown_code(viewer, makerspace_id, code):
-    """The one decision: `code` itself if it is public or the viewer manages members, otherwise the neutral code."""
+def shown_code(viewer, makerspace_id, code, borrower_id=None):
+    """The one decision: `code` itself if it is public, the viewer is the borrower or manages members; otherwise the
+    neutral code. `borrower_id` may be a callable, asked only for a personal code."""
     if not code or code in PUBLIC_CODES or may_see_rules(viewer, makerspace_id):
+        return code
+    owner = borrower_id() if callable(borrower_id) else borrower_id
+    if owner is not None and getattr(viewer, "pk", None) == owner:
         return code
     return LENDING_RULES
 
@@ -88,12 +98,32 @@ def _borrower_code(exc):
 
 
 @contextmanager
-def private_refusals(viewer, makerspace_id):
-    """Turn a refusal that says something personal about the borrower into the neutral one."""
+def private_refusals(viewer, makerspace_id, borrower_id=None, *, sentence=None):
+    """Turn a refusal that says something personal about the borrower into the neutral one, unless `viewer` may read
+    it (`shown_code`). Without a viewer it is neutral."""
     try:
         yield
     except Exception as exc:
         code = _borrower_code(exc)
-        if code is None or shown_code(viewer, makerspace_id, code) == code:
+        if code is None or shown_code(viewer, makerspace_id, code, borrower_id) == code:
             raise
-        raise LendingRulesNotMet() from exc
+        raise LendingRulesNotMet(sentence) from exc
+
+
+@contextmanager
+def refusals_about(viewer, makerspace_id, person):
+    """`private_refusals` for what `viewer` does for `person` outside lending. Without a viewer (the server's own
+    work) or without a person nobody else is told anything, so the refusal stays exact."""
+    if viewer is None or person is None:
+        yield
+        return
+    with private_refusals(viewer, makerspace_id, person.pk, sentence=neutral_person_sentence()):
+        yield
+
+
+def handover_borrower_id(makerspace_id, payload):
+    """The borrower a kiosk command is about: named in it, or the requester of the request it names."""
+    from apps.hardware_requests.models import HardwareRequest
+
+    return payload.get("borrower_id") or HardwareRequest.objects.filter(
+        makerspace_id=makerspace_id, pk=payload.get("request_id")).values_list("requester_id", flat=True).first()

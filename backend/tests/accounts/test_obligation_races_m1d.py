@@ -10,6 +10,7 @@ from django.db import close_old_connections, connection, connections
 from apps.accounts import account_deletion as deletion
 from apps.accounts.account_obligations import AccountDeletionPending
 from apps.audit.models import AuditLog
+from apps.hardware_requests.lending_privacy import LendingRulesNotMet
 from tests.accounts import deletion_factories as f
 from tests.accounts.test_reauthentication import PASSWORD
 from tests.accounts.test_support_m1d import m1d_config, proven
@@ -81,6 +82,9 @@ def test_obligation_waits_for_actual_stage_a_commit_then_refuses(kind, monkeypat
         try:
             return write()
         except AccountDeletionPending:
+            return "refused"
+        except LendingRulesNotMet as told:  # a colleague who manages no members hears the neutral refusal
+            assert isinstance(told.__cause__, AccountDeletionPending)
             return "refused"
 
     with ThreadPoolExecutor(max_workers=2) as pool:

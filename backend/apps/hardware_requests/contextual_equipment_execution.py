@@ -5,12 +5,13 @@ from django.db import DatabaseError, IntegrityError, transaction
 from django.http import Http404
 
 from apps.core.lock_order import lock_makerspace_rows
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.accounts.account_obligations import lock_owner_for
 from apps.accounts.loan_context_identity import borrower_aliases, borrower_survivor
 from apps.accounts.models import User
 from apps.accounts.staff_identity import is_person, is_platform
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
+from apps.hardware_requests.lending_privacy import private_refusals
 from apps.hardware_requests.request_submission_locked import submit_locked
 from apps.hardware_requests.request_workflow import RequesterSnapshot
 from apps.inventory.equipment_proposal_receipts import (
@@ -138,7 +139,7 @@ def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id
                 raise Http404
             borrower = source_borrower
         try:
-            borrower = lock_obligation_owner(borrower, nowait=True)
+            borrower = lock_owner_for(actor, maker.pk, borrower, nowait=True)
         except User.DoesNotExist:
             raise Http404 from None
         registrations = {x: bridge.lock_registration(events[event_for[x]], x) for x in registration_ids}
@@ -148,10 +149,11 @@ def _create_pending(*, makerspace_id, actor, borrower, intent_kind, operation_id
                 raise Http404
         registration = registrations.get(event_registration_id)
         booking = bookings.get(booking_id)
-        if module_enabled(maker, "membership"):
-            admit_borrower(maker, borrower, planning=True)
-        else:
-            require_active_account(borrower, maker)
+        with private_refusals(actor, maker.pk, borrower.pk):  # asked for oneself, the refusal is exact
+            if module_enabled(maker, "membership"):
+                admit_borrower(maker, borrower, planning=True)
+            else:
+                require_active_account(borrower, maker)
         if registration is not None:
             bridge.validate_event(event, registration, maker, borrower, actor if intent_kind == "staff" else None)
         if booking is not None:

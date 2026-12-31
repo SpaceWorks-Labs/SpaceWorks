@@ -10,7 +10,7 @@ from apps.presence.guard import WaiverAcceptanceRequired
 from tests.accounts.account_factories import make_membership
 from tests.hardware_requests.test_borrow_from_home_f9 import _presence_session, _space, _submit
 from tests.makerspaces.test_membership_j1 import user
-from tests.return_helpers import make_product
+from tests.return_helpers import make_member, make_product
 
 pytestmark = pytest.mark.django_db
 

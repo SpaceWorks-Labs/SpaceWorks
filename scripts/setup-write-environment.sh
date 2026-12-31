@@ -180,8 +180,7 @@ check_supplied_continuity_keys() {
   for name in "${CONTINUITY_KEY_NAMES[@]}"; do
     [[ -n "${!name:-}" ]] || continue
     refuse_malformed_recipient_hash_key "$name" "${!name}" || return
-    env_quote "$name" "${!name}" || return
-    env_file_has "$name" "$file" || continue
+    env_file_has "$name" "$file" || { check_key_form "$name" "${!name}"; continue; }
     stored="$(env_file_value "$name" "$file")" || return
     [[ "$stored" == "${!name}" ]] || refuse_other_stored_key "$name" "$file"
   done

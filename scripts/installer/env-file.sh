@@ -8,6 +8,9 @@
 # of a repeated name wins. Compose replaces $NAME in unquoted and "..." values from its own
 # environment, which a host script cannot reproduce, so such a value is refused with the remedy.
 
+# Only build_settings_file sets SETTINGS_FILE. One exported in the operator's shell must not redirect the settings.
+[[ -z "${SETTINGS_FILE+x}" || "${SETTINGS_FILE@a}" != *x* ]] || unset SETTINGS_FILE
+
 env_file_refuse() {
   printf 'The saved setting %s %s Write it in single quotes: %s='\''value'\''\n' "$1" "$2" "$1" >&2
   return 65

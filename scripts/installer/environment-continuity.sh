@@ -49,12 +49,15 @@ command again without $1. If the data of this server needs it, first add it to t
 }
 
 check_key_form() {
-  local ENV_QUOTED
+  local ENV_QUOTED ring='[[:space:]]*"[1-9][0-9]*"[[:space:]]*:[[:space:]]*"[A-Za-z0-9+/]{43}="[[:space:]]*'
   case "$1" in
-    API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY) [[ "$2" =~ ^[A-Za-z0-9_-]{43}=$ ]] ;;
-    PII_MASTER_KEY|PII_MASTER_KEY_PREVIOUS|PII_SEARCH_HASH_KEY|ACCOUNT_PII_MASTER_KEY_PREVIOUS) [[ "$2" =~ ^[A-Za-z0-9_-]{43}=?$ ]] ;;
+    EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY) [[ "$2" =~ ^[A-Za-z0-9+/]{43}=$ ]] ;;
+    EVENT_REGISTRATION_CREDENTIAL_KEYS) [[ "$2" =~ ^\{$ring(,$ring)*\}$ ]] ;;
+    API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_MASTER_KEY_PREVIOUS|ACCOUNT_PII_MASTER_KEY|ACCOUNT_PII_MASTER_KEY_PREVIOUS)
+      [[ "$2" =~ ^[A-Za-z0-9_-]{43}=$ ]] ;;
+    PII_SEARCH_HASH_KEY) [[ "$2" =~ ^[A-Za-z0-9_-]{43}=?$ ]] ;;
     EVENT_STATION_PIN_PEPPER) (( ${#2} >= 32 )) ;;
-  esac || die "$1 is not a complete key. Copy the whole value from your saved settings, without quotes. Nothing was changed."
+  esac || die "$1 is not a complete key. Copy the whole value from your saved settings, without the quotes around it. Nothing was changed."
   [[ "$2" != *\\* ]] || die "$1 contains a backslash; a restore could not put it back. Nothing was changed."
   env_quote "$1" "$2" || die "$1 cannot be written to the settings file. Nothing was changed."
 }

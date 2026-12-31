@@ -133,7 +133,9 @@ def test_a_new_server_takes_the_keys_of_a_lost_one(tmp_path):
 @pytest.mark.parametrize("given", [
     {"PII_MASTER_KEY": "cut-off"}, {"API_CLIENT_ENC_KEY": "'quoted'"}, {"EVENT_STATION_PIN_PEPPER": "short-pepper"},
     {"SECRET_KEY": "back\\slash"}, {"PII_MASTER_KEY": MASTER, "PII_SEARCH_HASH_KEY": MASTER},
-    {"PII_MASTER_KEY": MASTER.rstrip("="), "PII_SEARCH_HASH_KEY": MASTER}, {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": "cut-off"}])
+    {"PII_MASTER_KEY": MASTER, "PII_SEARCH_HASH_KEY": MASTER.rstrip("=")},
+    {"PII_MASTER_KEY": MASTER.rstrip("=")}, {"PII_MASTER_KEY_PREVIOUS": MASTER.rstrip("=")},
+    {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": "cut-off"}])
 def test_a_new_server_refuses_a_damaged_key_in_words(tmp_path, given):
     result = run(tmp_path, steps="check_recovered_keys\n", **given)
     assert result.returncode != 0 and "Nothing was changed" in result.stderr
@@ -147,7 +149,7 @@ def test_a_new_server_refuses_a_damaged_key_in_words(tmp_path, given):
     (f"PII_KEY_BROKER=aws_kms\nPII_SEARCH_HASH_KEY={SEARCH}\n", {"PII_MASTER_KEY": MASTER}),
     (f"ACCOUNT_PII_MASTER_KEY_PREVIOUS={SEARCH}\n", {"ACCOUNT_PII_MASTER_KEY_PREVIOUS": MASTER}),
     ("EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION=\n",
-     {"EVENT_REGISTRATION_CREDENTIAL_KEYS": '{"2":"private"}', "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "2"})])
+     {"EVENT_REGISTRATION_CREDENTIAL_KEYS": '{"2":"%s"}' % base64.b64encode(b"2" * 32).decode(), "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION": "2"})])
 def test_a_given_key_that_would_not_be_saved_is_refused(tmp_path, saved, given):
     original = ("SECRET_KEY=existing\n" + saved).encode()
     (tmp_path / ".env").write_bytes(original)
@@ -184,24 +186,43 @@ cmp .env once
     assert (tmp_path / ".env").read_text().count(MASTER) == 1
 
 
+OLD, NEW = (base64.b64encode(letter * 32).decode() for letter in (b"1", b"2"))
 RING, VERSION = "EVENT_REGISTRATION_CREDENTIAL_KEYS", "EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION"
 
 
 @pytest.mark.parametrize("step", ["write_continuity_keys .env\n", "backfill_absent_continuity_keys\n"])
 def test_the_version_of_a_given_key_ring_is_kept(tmp_path, step):
     (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
-    result = run(tmp_path, steps=step, **{RING: '{"1":"old","2":"new"}', VERSION: "2"})
+    result = run(tmp_path, steps=step, **{RING: f'{{"1":"{OLD}", "2":"{NEW}"}}', VERSION: "2"})
     assert result.returncode == 0, result.stderr
     text = (tmp_path / ".env").read_text()
     assert f"{VERSION}='2'\n" in text and text.count(VERSION) == 1
 
 
-@pytest.mark.parametrize("given", [{VERSION: "2"}, {RING: '{"2":"private"}'}, {RING: '{"1":"private"}', VERSION: "2"}])
+@pytest.mark.parametrize("given", [{VERSION: "2"}, {RING: f'{{"2":"{NEW}"}}'}, {RING: f'{{"1":"{OLD}"}}', VERSION: "2"}])
 def test_a_key_ring_without_its_version_is_refused(tmp_path, given):
     (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
     result = run(tmp_path, **given)
-    assert result.returncode != 0 and VERSION in result.stderr and "private" not in result.stderr
+    assert result.returncode != 0 and VERSION in result.stderr and OLD not in result.stderr and NEW not in result.stderr
     assert (tmp_path / ".env").read_bytes() == b"SECRET_KEY=existing\n"
+
+
+@pytest.mark.parametrize("step", ["write_continuity_keys .env\n", "plan_key_backfill\n", "backfill_absent_continuity_keys\n"])
+@pytest.mark.parametrize("name,value", [
+    ("ACCOUNT_PII_MASTER_KEY", MASTER[:-9]), ("ACCOUNT_PII_MASTER_KEY", MASTER.rstrip("=")),
+    ("EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY", OLD[:-9]), (RING, OLD), (RING, f'{{"1":"{OLD[:-9]}"}}'),
+    (RING, f'{{"1":"{OLD}","2":"cut-off"}}'), (RING, f'{{"1":"{OLD}"'), (RING, f"{{1:{OLD}}}")])
+def test_a_damaged_key_is_refused_before_anything_is_saved(tmp_path, step, name, value):
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, steps=step, **{name: value})
+    assert result.returncode != 0 and f"{name} is not a complete key" in result.stderr
+    assert value not in result.stderr and (tmp_path / ".env").read_bytes() == b"SECRET_KEY=existing\n"
+
+
+def test_a_stored_key_in_another_form_does_not_stop_the_same_given_one(tmp_path):
+    (tmp_path / ".env").write_text("ACCOUNT_PII_MASTER_KEY=older-form\n")
+    result = run(tmp_path, ACCOUNT_PII_MASTER_KEY="older-form")
+    assert result.returncode == 0, result.stderr
 
 
 def test_both_setup_profiles_use_a_given_key_for_every_key_they_make():

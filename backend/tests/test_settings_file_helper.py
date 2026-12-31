@@ -173,6 +173,18 @@ def test_one_new_setting_is_saved_whole_or_not_at_all(tmp_path):
     assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
 
 
+def test_a_settings_file_exported_by_the_operator_is_ignored(tmp_path):
+    write(tmp_path / ".env", "SECRET=keep\n")
+    other = write(tmp_path / "other.conf", "OTHER=1\n")
+    script = """die() { exit 9; }; env_setting ONE 1; env_settings_append .env TWO=2
+        builder() { source "$HELPER"; env_setting THREE 3; }
+        mkdir new; cd new; build_settings_file builder"""
+    result = bash(script, tmp_path, env={"SETTINGS_FILE": other.as_posix()})
+    assert result.returncode == 0, result.stderr
+    assert (tmp_path / ".env").read_bytes() == b"SECRET=keep\nONE='1'\nTWO='2'\n"
+    assert (tmp_path / "new/.env").read_bytes() == b"THREE='3'\n" and other.read_bytes() == b"OTHER=1\n"
+
+
 HARD = ["a\\b", "end\\", "\\", "it\\'s", "\\'", "'\\", "a\\\\b\\\\", 'q"\\"', "two  words \\", "$HOME \\'${X} #x", " lead\\'",
         "x\\ #not-a-comment\\", "\\n\\t\\$5\\'", "#\\", '"\\', "p$$w\\", "it's $5 \"#1\" 100%", "tab\there\\"]
 

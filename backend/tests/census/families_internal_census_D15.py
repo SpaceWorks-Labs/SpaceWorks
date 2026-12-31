@@ -27,6 +27,7 @@ RULES = (
     ("problem-digest", r"^apps/operations/problem_digest\.py::_send$", "the daily problem mail to the platform's operators is the effect itself; the row only records that it left"),
     ("sweep-retries", r"^apps/(events/venue_fee_retry\.py::_record_failure|maintenance/repairs/dispatch_sweep\.py::_(give_up|record_answer)|maintenance/repairs/channels\.py::_mail_finished|operations/stocktake_discipline\.py::_advance_failed_schedule|shop/tasks\.py::_record_sweep_failure|member_answers/hooks\.py::copy_request_answers|procurement/signals\.py::delete_to_buy_receipt_object\.delete_after_commit)$", "a background step records its own failed or finished attempt; nothing another person decided has changed"),
     ("closed-checkout", r"^apps/payments/unplaced_checkout\.py::_forget$", "clears the handles of a payment page the provider confirmed closed; the charge stays pending for the same amount, and losing the place was told by the registration change"),
+    ("reminder-claim", r"^apps/operations/reminder_services\.py::release_claim$", "gives back a claim that handed nothing to the sender: the reminder stays pending and its notice goes out at the retry time"),
     ("account-secured-links", r"^apps/accounts/(security_not_me_links\.py|guest_record\.py::_let_go)", "clean-up behind a decision that is already told: the owner secured the account, or every space erased the guest"),
 )
 

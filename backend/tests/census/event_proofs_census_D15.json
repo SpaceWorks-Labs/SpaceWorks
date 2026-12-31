@@ -569,6 +569,18 @@
     "once_or_absence": true
    }
   ],
+  "hosting_invoice_due_soon": [
+   {
+    "citation": "tests/managed_hosting/test_invoice_reminder_notices_d15.py::test_the_due_soon_reminder_tells_the_manager_and_the_operator_once",
+    "once_or_absence": true
+   }
+  ],
+  "hosting_invoice_overdue": [
+   {
+    "citation": "tests/managed_hosting/test_invoice_reminder_notices_d15.py::test_the_overdue_reminder_tells_the_manager_and_the_operator_once",
+    "once_or_absence": true
+   }
+  ],
   "hosting_request_accepted": [
    {
     "citation": "tests/hosting_requests/test_notifications.py::test_each_event_goes_to_the_right_recipient_as_platform_mail",
@@ -1469,6 +1481,12 @@
    {
     "citation": "tests/test_notification_template_registry.py::test_personal_only_chat_exclusions_are_explicit_registered_events",
     "once_or_absence": false
+   }
+  ],
+  "shop_order_reminder": [
+   {
+    "citation": "tests/shop/test_reminder_notice_d15.py::test_a_due_reminder_tells_the_buyer_once",
+    "once_or_absence": true
    }
   ],
   "shop_order_unfulfilled": [

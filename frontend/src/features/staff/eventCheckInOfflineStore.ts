@@ -3,7 +3,7 @@ import type { BadgeReceipt } from "./eventBadges/deskBadgeApi";
 import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
 import { expired as isExpired } from "../../lib/encryptedIndexedDb";
 import {
-  allRecords, assemble, commit, datedConflicts, hasLeftovers, onlyLostGuests, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames, withoutPassedGuests,
+  allRecords, assemble, commit, datedConflicts, hasLeftovers, onlyLostGuests, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames, dropPassedGuests,
   type OfflineCheckInState, type Records, type RefusedCheckIn,
 } from "./eventCheckInOfflineRecords";
 
@@ -287,8 +287,7 @@ export async function pruneExpiredOfflineStates() {
   const full = new Set<string>();
   await withDatabase(async db => {
     for (const [scope, records] of await allRecords(db)) {
-      const again = await withoutPassedGuests(db, records);
-      if (again !== undefined) await commit(db, scope, records, { again }).catch(() => full.add(scope));
+      if (!await dropPassedGuests(db, scope, records)) full.add(scope);
     }
     for (const [scope, records] of await allRecords(db)) {
       if (!records.names || records.names.split || isExpired(records.names.expiresAt)) continue;

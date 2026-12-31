@@ -111,6 +111,7 @@ export function OfflineCheckInOperator({
       setOthers(await countUnsentOfOtherAccounts(scope));
     } catch { problem = t`The check-ins stored on this device could not be read. Reload the page to try again.`; }
     setStorageProblem(problem);
+    return problem === null;
   }, [scope, switchedOff]);
 
   const downloadNow = useCallback(async () => {
@@ -135,7 +136,7 @@ export function OfflineCheckInOperator({
   useNamesDeadline(state, () => {
     // A refusal's deadline takes its own name only; the scan goes on until the list itself has ended (P1 F15).
     if (state && isSendOnly(state) && !confirming.current) endScan();
-    void refresh();
+    return refresh();
   });
   useEffect(() => {
     const connection = () => setOnline(navigator.onLine);

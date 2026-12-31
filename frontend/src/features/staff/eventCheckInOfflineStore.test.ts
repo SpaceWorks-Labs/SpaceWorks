@@ -341,6 +341,21 @@ describe("a refused check-in says whose it was and when (P1 F7)", () => {
     expect(await storedNames()).toEqual(["Cleo Unrelated"]);
     expect((await loadOfflineState(scope))?.lostGuests?.map(row => row.name)).toEqual(["Cleo Unrelated"]);
   });
+  it("and the name goes also when another tab writes during the clean-up (P1 F14)", async () => {
+    await saveOfflineRoster(scope, newer);
+    await queueOfflineCheckIn(scope, { operation_id: "c", checkin_token: "CODE-3", reported_occurred_at: "2026-10-10T03:00:00Z" });
+    await startNewStationSignIn(scope);
+    await saveOfflineRoster(scope, { ...newer, registrations: [person(4, "Dana New")] });
+    at("2026-10-11T00:00:01Z");
+    const encrypt = crypto.subtle.encrypt.bind(crypto.subtle);
+    const spy = vi.spyOn(crypto.subtle, "encrypt").mockImplementationOnce(async (...args) => {
+      await queueOfflineCheckIn(scope, { operation_id: "d", checkin_token: "CODE-4", reported_occurred_at: "2026-10-11T00:00:01Z" });
+      return encrypt(...args);
+    });
+    try { await pruneExpiredOfflineStates(); } finally { spy.mockRestore(); }
+    expect(await storedNames()).toEqual(["Cleo Unrelated"]);
+    expect((await loadOfflineState(scope))?.operations.map(item => item.operation_id)).toContain("d");
+  });
 });
 
 describe("names always leave, unsent work never does (screens-01b-r3)", () => {

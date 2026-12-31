@@ -153,11 +153,21 @@ export async function assemble(db: IDBDatabase, records: Records): Promise<Offli
 }
 
 /** The record of `again` without the guests whose own deadline has passed; undefined when nobody has to leave it. */
-export async function withoutPassedGuests(db: IDBDatabase, records: Records) {
+async function withoutPassedGuests(db: IDBDatabase, records: Records) {
   const stored = await decode(db, records.again);
   const state = stored && await assemble(db, records);
   if (!state || (state.lostGuests?.length ?? 0) === stored.roster.registrations.length) return undefined;
   return state.lostGuests ? onlyLostGuests(state) : null;
+}
+
+/** Takes those guests out, starting over while another tab writes in between (P1 F14). False: no room to write the rest. */
+export async function dropPassedGuests(db: IDBDatabase, scope: string, records: Records) {
+  for (let read = records; ; read = await readRecords(db, scope)) {
+    const again = await withoutPassedGuests(db, read);
+    if (again === undefined) return true;
+    const written = await commit(db, scope, read, { again }).catch(() => null);
+    if (written !== false) return written !== null;
+  }
 }
 
 /** With the attendee list while it is valid, else only what is left to send or note. */

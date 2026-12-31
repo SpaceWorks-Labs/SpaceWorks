@@ -1,4 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { Profiler } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { StructuredApiError } from "../../lib/api";
 import { formatLocale } from "../../lib/format";
@@ -587,6 +588,66 @@ describe("leftovers stay in sight (screens-01b-r3)", () => {
       await mount();
       await pass(3 * 3_600_000 + 62_000);
       expect(screen.queryByText(/was NOT checked in/)).toBeNull();
+    });
+  });
+  describe("the deadline is held against the clock (P1 F14)", () => {
+    const START = new Date("2026-11-02T00:00:00Z").getTime(), HOUR = 3_600_000;
+    beforeEach(() => { vi.useFakeTimers({ now: START }); });
+    afterEach(() => { vi.useRealTimers(); });
+    const pass = (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+    /** A refusal due at 01:00 beside a list until the next day. */
+    async function open() {
+      seed({ conflicts: [{ operation_id: "b", checkin_token: "GONE", occurred_at: "2026-11-01T09:05:00Z", outcome: "lending_rules", names_until: "2026-11-02T01:00:00Z" }],
+        lostGuests: [{ registration_id: 7, checkin_token: "GONE", name: "Cleo Diaz", host_waiver_state: "on_file" }] },
+        { expires_at: "2026-11-03T00:00:00Z", sync_deadline: "2026-11-04T00:00:00Z" });
+      const view = await mount();
+      prune.mockClear();
+      return view;
+    }
+    const cleaned = () => store.set(SCOPE, { ...store.get(SCOPE) as OfflineCheckInState, lostGuests: undefined });
+
+    it("a clock set back an hour does not lose the deadline", async () => {
+      await open();
+      await pass(HOUR / 2);
+      vi.setSystemTime(START - HOUR / 2);
+      await pass(HOUR);
+      expect(prune).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("Cleo Diaz");
+      cleaned();
+      await pass(HOUR / 2 + 61_000);
+      expect(prune).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("alert")).not.toHaveTextContent("Cleo Diaz");
+    });
+    it("a clock that jumped ahead, as after sleep, is noticed within a minute", async () => {
+      await open();
+      await pass(60_000);
+      vi.setSystemTime(START + 2 * HOUR);
+      cleaned();
+      await pass(60_000);
+      expect(prune).toHaveBeenCalledTimes(1);
+      expect(screen.getByRole("alert")).not.toHaveTextContent("Cleo Diaz");
+    });
+    it("a clean-up that failed is tried again, and then rests", async () => {
+      await open();
+      prune.mockImplementation(() => { throw new Error("locked"); });
+      await pass(HOUR + 2_000);
+      expect(prune).toHaveBeenCalled();
+      prune.mockReset(); cleaned();
+      await pass(60_000);
+      expect(prune).toHaveBeenCalledTimes(1);
+      await pass(HOUR);
+      expect(prune).toHaveBeenCalledTimes(1);
+    });
+    it("does nothing while nothing is due", async () => {
+      const view = await open();
+      const rendered = vi.fn();
+      view.rerender(<Profiler id="offline" onRender={rendered}><OfflineCheckInOperator scope={SCOPE} download={download as never} synchronize={synchronize as never} /></Profiler>);
+      await pass(0);
+      expect(rendered).toHaveBeenCalled();
+      prune.mockClear(); rendered.mockClear();
+      await pass(HOUR / 2);
+      expect(prune).not.toHaveBeenCalled();
+      expect(rendered).not.toHaveBeenCalled();
     });
   });
   it("shows a refused check-in until the person has noted it (F4)", async () => {

@@ -69,7 +69,6 @@ NON_LITERAL_META_ACTIONS = frozenset({
     "kiosk.replay_prepared",
     "kiosk.replay_resolved",
     "kiosk.replay_succeeded",
-    "kiosk.replay_unmet_rules",
     "kiosk.station_created",
     "kiosk.station_disabled",
     "kiosk.station_pin_failed",
@@ -178,6 +177,12 @@ DYNAMIC_EXACT_ACTIONS = frozenset({
 # attribute or an f-string (path relative to backend/apps -> denied prefixes).
 WRAPPER_SITE_PREFIXES = {
     "managed_hosting/billing_notices.py": ("platform.hosting_invoice_notice",),
+    # One line per outcome of an extra-payment refund (`extra_refund_reading.ACTIONS`).
+    "managed_hosting/extra_payments.py": (
+        "managed_hosting.invoice_extra_payment_refunded", "managed_hosting.invoice_extra_refund_failed",
+        "managed_hosting.invoice_extra_refund_partial", "managed_hosting.invoice_extra_refund_reversed",
+        "managed_hosting.invoice_extra_refund_seen", "managed_hosting.invoice_extra_refund_unconfirmed",
+    ),
     "organizations/authority_notices.py": ("organization.authority_notice_queued",),
     "makerspaces/public_page_services.py": (
         "public_page.updated", "public_page.published", "public_page.unpublished",

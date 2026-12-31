@@ -7,6 +7,7 @@ from apps.audit.models import AuditLog
 from apps.makerspaces.models import MakerspaceMembership, VolunteerHourEntry
 from apps.makerspaces.role_catalog import ROLE_BY_SLUG, ROLE_CATALOG
 from tests.fixed_roles.helpers import staff_account
+from tests.makerspaces.guest_invite_help import known_here
 from tests.makerspaces.l4_helpers import features_off, features_on
 from tests.makerspaces.test_membership_j1 import member_role, space, user
 
@@ -92,9 +93,15 @@ def test_non_member_cannot_log_hours_and_member_cannot_decide_their_own_entry():
     makerspace = _ready("vol-auth")
     outsider = user("vol-auth-outsider")
     member = _member(makerspace, "vol-auth-m")
-    refused = _client(outsider).post(f"/api/v1/member/makerspaces/{makerspace.pk}/volunteer-hours",
-                                     {"minutes": 30, "worked_on": _today()}, format="json")
+    def log(person, space_id):
+        return _client(person).post(f"/api/v1/member/makerspaces/{space_id}/volunteer-hours",
+                                    {"minutes": 30, "worked_on": _today()}, format="json")
+    hidden, missing = log(outsider, makerspace.pk), log(outsider, 2147483647)
+    assert (hidden.status_code, hidden.json()) == (missing.status_code, missing.json())
+    assert hidden.status_code == 404
+    refused = log(known_here(makerspace, user("vol-auth-former")), makerspace.pk)  # knows the space, is no member
     assert refused.status_code in (400, 403, 409)
+    assert not VolunteerHourEntry.objects.exists()
     created = _client(member).post(f"/api/v1/member/makerspaces/{makerspace.pk}/volunteer-hours",
                                    {"minutes": 30, "worked_on": _today()}, format="json")
     assert created.status_code == 201 and created.json()["status"] == "pending"

@@ -103,7 +103,7 @@ def test_member_of_another_space_cannot_probe_guest_accounts(world):
     outsider = _member(make_space("fp-d-guest-other"), "fp-d-guest-outsider")
     known = invite(space, outsider, guest.email)
     unknown = invite(space, outsider, UNKNOWN_EMAIL)
-    assert_same_response(known, unknown, 403, "sponsor_not_member")
+    assert_same_response(known, unknown, 404, "not_found")
     assert_no_issue(space)
 
 

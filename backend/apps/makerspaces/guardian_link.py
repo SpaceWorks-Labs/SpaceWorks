@@ -252,6 +252,19 @@ def resend(actor, makerspace, profile_id, record_version=None):
     return profile, send_link(profile)
 
 
+def names(token, makerspace_id):
+    """Whether this is a link we signed for somebody recorded at this space, used up or too old included."""
+    from apps.makerspaces.models import MinorProfile
+
+    if not isinstance(token, str):
+        return False
+    try:
+        profile_id = signing.loads(token, salt=SALT)["p"]
+    except (signing.BadSignature, KeyError, TypeError):
+        return False
+    return MinorProfile.objects.filter(pk=profile_id, makerspace_id=makerspace_id).exists()
+
+
 def claim(user, makerspace, token):
     """Connect `user` as the guardian the link was sent to. Repeating a finished claim changes nothing."""
     from apps.makerspaces.minors import _write_gate, is_minor, profile_for

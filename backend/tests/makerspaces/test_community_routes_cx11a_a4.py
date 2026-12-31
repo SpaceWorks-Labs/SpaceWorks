@@ -97,26 +97,17 @@ def test_volunteer_log_and_personal_hours_credits_return_exact_own_rows(native, 
         data = exact(send(client, "member-volunteer-credits", kwargs, method="get"))
         assert [(r["id"], r["days"], r["status"]) for r in data] == [(credit.pk, 1, "available")]
         for route in (name, "member-volunteer-credits"):
-            assert exact(send(other, route, kwargs, method="get")) == []  # 486: own utility, no borrowed standing
+            exact(send(other, route, kwargs, method="get"), 404, "not_found")
     reads()
     def outsider():
-        # Logging needs a member, but reads remain personal empty projections (486/494).
-        off_code = "module_disabled" if key == "membership" else "feature_disabled"
+        # Neither logging nor reading is theirs, whatever the switches say.
         for route in (name, "member-volunteer-credits"):
-            from apps.makerspaces.platform import module_enabled, feature_enabled
-            on = module_enabled(space, "membership") and feature_enabled(space, "membership.volunteer_credit")
             with no_domain_writes():
                 response = send(other, route, kwargs, method="get")
-            if on:
-                assert exact(response) == []
-            else:
-                exact(response, 404, off_code)
+            exact(response, 404, "not_found")  # nothing of theirs is here: like a space that does not exist
         with no_domain_writes():
             response = send(other, name, kwargs, body)
-        if on:
-            exact(response, 403, "membership_required")
-        else:
-            exact(response, 404, off_code)
+        exact(response, 404, "not_found")
     def restored():
         reads()
         result = exact(send(client, name, kwargs, body), 201)

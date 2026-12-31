@@ -14,6 +14,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.payments.member_access import member_may_see_own_charges
 from .member_usage_serializers import MemberUsageSerializer
 from .member_usage_service import member_usage, payment_usage
+from .space_relation import hide_from_strangers
 from apps.constants import PRIVATE_NO_STORE
 
 
@@ -45,8 +46,9 @@ class MemberUsageView(APIView):
         },
     )
     def get(self, request, makerspace_id):
-        space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         member = request.user
+        hide_from_strangers(member, makerspace_id)
+        space = get_object_or_404(servable_queryset(), pk=makerspace_id)
         membership = active_membership(member, space.pk)
         # Restricted accounts (decision 260), account-only borrowers and former members (decision 2382)
         # get their own money below, never the usage charts: those need the active membership above.

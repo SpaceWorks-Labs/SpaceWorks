@@ -138,7 +138,9 @@ def test_an_address_nobody_confirmed_and_another_person_see_and_accept_nothing(w
     world.elsewhere.refresh_from_db()
     url = world.url("member-guest-invitation-accept", invite.pk)
     for person in (world.elsewhere, user("si-stranger")):
-        assert world.offers(person).json() == []
+        hidden = world.offers(person)
+        missing = authenticated_client(person).get(reverse("member-guest-invitations", args=[2147483647]))
+        assert (hidden.status_code, hidden.json()) == (missing.status_code, missing.json()) == (404, missing.json())
         assert authenticated_client(person).post(url, format="json").status_code == 404
     assert not GuestPass.objects.filter(makerspace=world.space).exists()
 

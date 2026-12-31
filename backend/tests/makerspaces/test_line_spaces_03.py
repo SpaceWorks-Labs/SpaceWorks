@@ -11,7 +11,7 @@ from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.makerspaces import membership_services, storage_reservation_cleanup, subdomain_decisions, volunteer_hours
-from apps.makerspaces.models import Station, VolunteerHourEntry
+from apps.makerspaces.models import MembershipRequest, Station, VolunteerHourEntry
 from apps.makerspaces.models_station_leases import StationOperatorLease
 from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
 from apps.space_controls.models import SpaceControlState
@@ -181,7 +181,9 @@ def test_same_ip_can_peek_at_a_membership_invite_without_using_it():
 def test_join_prefill_refuses_a_non_ascii_digit_without_a_server_error(param):
     space = _ready("prefill-ascii")
     features_on(space, "join_funnel")
-    response = client_for(user("prefill-applicant")).get(
+    applicant = user("prefill-applicant")
+    MembershipRequest.objects.create(makerspace=space, user=applicant, kind="request", state="requested")
+    response = client_for(applicant).get(
         reverse("member-join-prefill", args=[space.pk]), {param: "\u00b2"})
     assert (response.status_code, response.data["code"]) == (404, "source_not_found")
 

@@ -131,6 +131,8 @@ def test_membership_capability_off_refuses_before_dml_and_restores_seeded_surfac
         expected = (200, None) if key == "public_plans" else (404, "source_not_found")
         if not enabled:
             expected = (404, "feature_disabled" if "." in switched else "module_disabled")
+        if key == "join_funnel":  # nothing of theirs is here, so the space answers like a missing one
+            expected = (404, "not_found")
         assert response_pair(response) == expected
         if enabled and key == "public_plans":
             assert response.data["id"] == rows["plan"].pk

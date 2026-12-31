@@ -26,14 +26,15 @@ from apps.constants import PRIVATE_NO_STORE
 from apps.makerspaces import guest_pass_day, guest_pass_issue, guest_pass_lifecycle, guest_pass_sponsoring
 from apps.makerspaces.guest_pass_invites import open_invites
 from apps.makerspaces.guest_pass_queries import visit_summary
-from apps.makerspaces.membership_features import require_membership_feature
-from apps.makerspaces.models import DayPassProduct, GuestPass, MakerspaceMembership
+from apps.makerspaces.membership_features import membership_feature_on, require_membership_feature
+from apps.makerspaces.models import DayPassProduct, GuestPass
 from apps.makerspaces.serializers_guest_passes import (
     HolderPassListSerializer, HolderPassSerializer, MemberDayPassSerializer, PublicDayPassSerializer, PurchaseResultSerializer,
     PurchaseSerializer, RevokeInputSerializer, SponsorGuestPageSerializer, SponsorGuestSerializer,
     SponsorInputSerializer, SponsorInviteSerializer, SponsorResultSerializer, SponsorWithdrawSerializer, WaiverAcceptSerializer, WaiverChangedSerializer,
 )
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation import hide_from_strangers
 from apps.makerspaces.throttles import SponsorGuestInviteThrottle
 from apps.payments.money import minor_unit_exponent
 
@@ -48,14 +49,18 @@ class _MemberListPagination(PageNumberPagination):
     page_size = 24
 
 
-def _space(user, makerspace_id, feature="guest_passes", own=False):
+def _space(user, makerspace_id, feature="guest_passes"):
+    space = servable_queryset().filter(pk=makerspace_id).first()
+    # A space that sells day passes says so on its public page, so buying one there hides nothing.
+    offered = feature == "day_passes" and space is not None and (
+        membership_feature_on(space, "guest_passes") and membership_feature_on(space, "day_passes"))
+    if not offered:
+        hide_from_strangers(user, makerspace_id)
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
         raise PermissionDenied()
-    # A person who never joined has invited nobody: that space answers them like a missing one.
-    if own and not MakerspaceMembership.objects.filter(user=user, makerspace_id=makerspace_id).exists():
+    if space is None:
         raise NotFound()
-    space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     return require_membership_feature(space, feature)
 
 
@@ -163,7 +168,7 @@ class SponsoredInvitesView(APIView):
                                "moves to the list of guests you brought. Needs membership.guest_passes.",
                    responses={200: SponsorInviteSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id, own=True)
+        space = _space(request.user, makerspace_id)
         rows = open_invites(request.user, space, timezone.now()).order_by("-pk")
         return Response(SponsorInviteSerializer(rows, many=True).data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
@@ -179,7 +184,7 @@ class SponsoredInviteWithdrawView(APIView):
                                "the list and is withdrawn there. Shares the 10 an hour with inviting (429). Audited.",
                    request=SponsorWithdrawSerializer, responses={202: SponsorResultSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id, own=True)
+        space = _space(request.user, makerspace_id)
         data = SponsorWithdrawSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         guest_pass_sponsoring.withdraw_invite(request.user, space, data.validated_data["email"])

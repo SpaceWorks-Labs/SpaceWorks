@@ -25,11 +25,15 @@ from apps.makerspaces.serializers_community import (
     VolunteerCreditSerializer, VolunteerEntrySerializer, VolunteerLogInputSerializer, dependent_payload,
 )
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.space_relation import hide_from_strangers
 
 TAG = "Member community"
 
 
-def _space(user, makerspace_id, feature=None):
+def _space(user, makerspace_id, feature=None, *, link=None):
+    # The holder of an e-mailed guardian link for this space has business here before they are connected.
+    if not guardian_link.names(link, makerspace_id):
+        hide_from_strangers(user, makerspace_id)
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
         raise PermissionDenied()
@@ -67,7 +71,8 @@ class GuardianConsentPageView(APIView):
                                "the same page. Audited as membership.minor_guardian_linked.",
                    request=GuardianLinkInputSerializer, responses={200: GuardianConsentPageSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id, "minors")
+        link = request.data.get("token") if isinstance(request.data, dict) else None
+        space = _space(request.user, makerspace_id, "minors", link=link)
         data = GuardianLinkInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         guardian_link.claim(request.user, space, data.validated_data["token"])

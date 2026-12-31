@@ -83,6 +83,22 @@ def test_a_late_first_reminder_holds_the_second_back_for_the_normal_gap():
     assert sent(order) == 2
 
 
+@pytest.mark.parametrize("past_gap, goes", [(-1, False), (0, True), (1, True)])
+def test_the_hold_back_ends_exactly_one_gap_after_the_reminder_that_was_sent(past_gap, goes):
+    from apps.audit.models import AuditLog
+    from apps.audit.services import record
+
+    space, order = paid_order(f"shop-remind-edge-{past_gap + 1}", 4 * DAY)
+    record(None, "shop.reminder_sent", makerspace=space, target=order, meta={"step": 1})
+    reminded = AuditLog.objects.get(action="shop.reminder_sent", target_id=str(order.pk)).created_at
+    # The second step (day 7) is due and timely when the normal gap of four days is over.
+    ShopOrder.objects.filter(pk=order.pk).update(reminders_sent=1, paid_at=reminded - 3 * DAY - timedelta(hours=1))
+    with at(reminded + 4 * DAY + timedelta(microseconds=past_gap)), patch("apps.shop.notices.buyer_notice"):
+        assert due_reminders(10) == ([order.pk] if goes else [])
+        assert remind(order.pk) is goes
+    assert sent(order) == (2 if goes else 1)
+
+
 @pytest.mark.parametrize("saved, age, marked", [(False, 4, 1), (False, 40, 2), (False, 1, 0), (True, 40, 0)])
 def test_the_update_marks_steps_that_had_already_passed(saved, age, marked):
     space, order = paid_order(f"shop-remind-update-{int(saved)}-{age}", age * DAY)

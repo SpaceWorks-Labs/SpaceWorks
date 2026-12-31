@@ -16,6 +16,7 @@ from apps.hardware_requests import waitlist, workflow
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.models_loans import LoanReservationPolicy, LoanWaitlistEntry
+from apps.hardware_requests.public_lending import hide_unless_lending
 from apps.inventory.models import InventoryProduct
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.models import Makerspace
@@ -77,6 +78,8 @@ def _member_space(request, makerspace_id, *, gated=True):
     # request and use the waitlist. Every row below goes through `_own`, which admits only
     # a live, unrestricted owner; joining re-checks the request identity rule
     # (`waitlist.require_waitlist_member`).
+    if gated:  # the other two answer 404 for a row that is not the caller's own, whatever the space
+        hide_unless_lending(request.user, makerspace_id)
     space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
     if gated:
         require_module(space, "request_workflow")

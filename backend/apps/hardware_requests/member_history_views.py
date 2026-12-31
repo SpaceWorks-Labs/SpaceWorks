@@ -13,6 +13,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.platform import feature_enabled
 from .member_history_serializers import OwnBorrowingHistorySerializer
+from .public_lending import hide_unless_lending
 from .models import HardwareRequest, HardwareRequestItem, PublicToolLoan
 from .return_models import ReturnEvent
 from .view_helpers import ERROR_400, ERROR_401, ERROR_403, ERROR_404
@@ -33,6 +34,7 @@ class MemberBorrowingHistoryView(generics.ListAPIView):
             return HardwareRequest.objects.none()
         if getattr(self.request, "api_client", None) or getattr(self.request.user, "_claim_audit_context", None):
             raise PermissionDenied(gettext("Borrowing history requires your own account session."))
+        hide_unless_lending(self.request.user, self.kwargs["makerspace_id"])
         space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=self.kwargs["makerspace_id"])
         query = HistoryPeriodSerializer(data=self.request.query_params)
         query.is_valid(raise_exception=True)

@@ -48,6 +48,16 @@ describe("PayLinkPage", () => {
     expect(await screen.findByText(/Pay .*1,200(?!\.)/)).toBeVisible();
   });
 
+  it("says the space is closed when a checkout is refused with 423", async () => {
+    finance.payLinkRequest.mockImplementation(async (path: string) => {
+      if (path.endsWith("/checkout")) throw new StructuredApiError(423, { detail: "raw server words", code: "tenant_migration_quiesced" });
+      return link;
+    });
+    mount("/pay/tok123");
+    fireEvent.click(await screen.findByRole("button", { name: "Pay online" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("This space is being moved and accepts no changes for a short while");
+  });
+
   it("explains why online payment was refused while an offline payment awaits staff", async () => {
     finance.payLinkRequest.mockImplementation(async (path: string) => {
       if (path.endsWith("/checkout")) throw new StructuredApiError(409, { detail: "x", code: "payment_settlement_pending" });

@@ -1,6 +1,7 @@
 import { t } from "@lingui/core/macro";
 
 import { StructuredApiError } from "../../lib/api";
+import { knownReason } from "../inventory/publicErrorState";
 
 /**
  * Plain, actionable copy for a member's pay / "I paid" refusal. The server's refusal codes
@@ -33,6 +34,8 @@ export function memberPaymentErrorText(error: unknown): string {
     default:
       break;
   }
+  // A closed space (paused, read-only, moving) says so in the reader's language, not in the server's English.
+  if (error.status === 423) return knownReason(error) || error.message;
   if (error.status === 404) return t`This charge is no longer waiting for payment. Refresh to see its latest status.`;
   if (error.status === 429) return t`Too many attempts. Wait a minute and try again.`;
   return error.detail ?? error.message;

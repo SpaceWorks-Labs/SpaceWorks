@@ -159,8 +159,8 @@ def test_a_reorder_position_does_not_count_a_held_job():
     MachineServiceRequest.objects.filter(pk=first.pk).update(urgent=False, queued_at=timezone.now() - timedelta(days=2))
     MachineServiceRequest.objects.filter(pk=second.pk).update(queued_at=timezone.now() - timedelta(days=1))
     third = job(w, member=owner("b18r5-reorder-third"))
-    MachineServiceRequest.objects.filter(pk=third.pk).update(
-        status=S.ACCEPTED, queued_at=timezone.now() - timedelta(hours=1))
+    QuerySet.update(MachineServiceRequest.objects.filter(pk=third.pk),  # past the workflow guard
+                    status=S.ACCEPTED, queued_at=timezone.now() - timedelta(hours=1))
     third.refresh_from_db()
 
     reorder(third, w.staff, position=2)

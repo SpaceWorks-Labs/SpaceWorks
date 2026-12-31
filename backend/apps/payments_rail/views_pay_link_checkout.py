@@ -25,6 +25,7 @@ from apps.payments.services import PaymentRailConflict, PaymentSettlementPending
 from apps.payments.throttles_l5 import PayLinkThrottle
 from apps.payments.views_pay_links import live_link
 from apps.payments_rail.failure_log import log_provider_failure
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
 logger = logging.getLogger(__name__)
 UNAVAILABLE = {"detail": gettext_lazy("Online payment is not available for this charge."), "code": "payments_unavailable"}
@@ -57,7 +58,7 @@ class PublicPayLinkCheckoutView(APIView):
         try:
             with tenant_write(payment.makerspace_id):
                 checkout_url = create_checkout_url(payment.pk, actor=link.created_by, pay_link_token=token)
-        except (NotFound, PaymentSubjectCancelled):
+        except (NotFound, PaymentSubjectCancelled, SourceMigrationGateError):
             raise
         except PaymentSettlementPending:
             # An open offline claim or proposal: paying online too would pay twice.

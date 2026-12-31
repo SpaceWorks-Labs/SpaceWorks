@@ -44,7 +44,7 @@ summary: Short answers to common questions and first checks when something does 
 
 ## Notifications
 
-**Messages are not arriving.** Turning a channel's module on does not start sending by itself. Add the credential, then enable the events you want in the per-feature by per-channel matrix. SMS and WhatsApp also need member consent and sender configuration. See [notification channels](../notification-routing.md) and [SMS and WhatsApp](../messaging-channels.md).
+**Messages are not arriving.** Turning a channel's module on does not start sending by itself. Add the credential, then enable the events you want in the per-feature by per-channel matrix. SMS and WhatsApp also need member consent and sender configuration. A few messages about a person's own money, claim or ID card are e-mailed even before you tick a box. See [notification channels](../notification-routing.md) and [SMS and WhatsApp](../messaging-channels.md).
 
 **Chat messages never show amounts.** Financial amounts are deliberately kept out of staff chat.
 

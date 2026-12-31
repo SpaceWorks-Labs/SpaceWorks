@@ -17,6 +17,27 @@ Chat channels are configured **per makerspace** (the space owns the channel and 
 providers are the opposite — they resolve before a makerspace is chosen, so they are configured once
 for the whole deployment.
 
+## A few e-mails that are on by default
+
+The e-mail boxes for payments, members and events start unticked. So that nobody hears nothing about their own money,
+claim or ID card, these messages are e-mailed anyway while the space has made no choice:
+
+| Matrix row | Message | To |
+|---|---|---|
+| Payments | A refund was recorded, approved, declined or is being reviewed; a price drop was settled | the payer |
+| Payments | A refund was paid out twice | finance staff |
+| Members | A lost property claim was closed or declined; a guardian consent ended | the claimant, the member or guardian |
+| Members | An ID card from an ID programme was approved, rejected, revoked, reinstated, renewed or removed | the holder |
+| Events | A travel support step was given up | the claimant and the reviewers |
+
+A choice is a saved box for that row and e-mail, on or off, or saved e-mail channel settings (then the box decides, so
+an unticked box means off). **Settings → Notification channels** lists what is sent by default under the matrix, with a
+**Stop these e-mails** button for each row. The `email` module, the recipient selection, a person's own preference and
+a confirmed address still apply. Somebody who has left the space, or never joined it, has no inbox there and gets these
+by e-mail; a member also gets them in the inbox where the space switched the member inbox on.
+
+Changing what a member may do (refer or verify others) is not on this list and stays off until the space ticks it.
+
 ## Rooms: sending different alerts to different places
 
 A chat channel can have more than one **room** — a Slack channel, a Discord channel, a Telegram group.

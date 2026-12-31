@@ -8,6 +8,7 @@ from rest_framework.test import APIClient
 from apps.events.models import EventRegistration
 from apps.makerspaces import join_funnel
 from tests.events.checkin_helpers import make_event, register
+from tests.makerspaces.guest_invite_help import known_here
 from tests.makerspaces.l4_helpers import features_off, features_on
 from tests.makerspaces.test_guest_passes import _space
 from tests.makerspaces.test_membership_j1 import user
@@ -58,8 +59,8 @@ def test_route_is_404_while_the_funnel_switch_is_off():
 @pytest.mark.parametrize("query", [{}, {"registration_id": "abc"}, {"registration_id": "999999"}, {"guest_pass_id": "999999"}])
 def test_missing_garbled_or_unknown_sources_answer_404_source_not_found(query):
     makerspace = _world("jfc-valid")
-    response = _get(user("jfc-valid-guest"), makerspace, **query)
-    assert response.status_code == 404
+    response = _get(known_here(makerspace, user("jfc-valid-guest")), makerspace, **query)
+    assert (response.status_code, response.json()["code"]) == (404, "source_not_found")
 
 
 def test_someone_elses_registration_and_another_spaces_registration_are_not_found():
@@ -73,7 +74,9 @@ def test_someone_elses_registration_and_another_spaces_registration_are_not_foun
 def test_events_module_off_hides_event_sources_and_zeroes_the_funnel_counts():
     makerspace = _world("jfc-noevents", events=False)
     guest = user("jfc-noevents-guest")
-    assert _get(guest, makerspace, registration_id=1).status_code == 404
+    registration = _attended(makerspace, guest)  # their own, so only the events switch can hide it
+    answer = _get(guest, makerspace, registration_id=registration.pk)
+    assert (answer.status_code, answer.json()["code"]) == (404, "source_not_found")
     assert join_funnel.funnel_counts(makerspace) == {"attendees": 0, "guests": 0, "joined": 0}
 
 

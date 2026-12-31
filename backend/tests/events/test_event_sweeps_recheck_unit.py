@@ -100,14 +100,21 @@ def test_a_missing_pass_is_asked_for_again_under_the_space_lock(monkeypatch, sti
 
 
 def test_registrations_that_never_get_a_pass_do_not_hold_back_the_others(monkeypatch):
+    """Every run goes on where the last one stopped, however far apart the runs are (R31 R1)."""
+    from django.core.cache import cache
     from apps.makerspaces.models import GuestPass
-    from apps.operations.cloud_jobs import rotation
+    from tests.operations.test_sweep_rotation import Rows
 
-    asked, pairs = [], [(pk, 9) for pk in range(6, 0, -1)]
-    monkeypatch.setattr(guest_pass_reconcile, "_without_pass", lambda *_a, **_k: Row(values_list=lambda *_n: pairs))
+    class Registrations(Rows):
+        def values_list(self, *fields, flat=False):
+            return self.values if flat else [(pk, 9) for pk in self.values]
+
+    cache.clear()
+    asked = []
+    monkeypatch.setattr(guest_pass_reconcile, "_without_pass", lambda *_a, **_k: Registrations(range(1, 7)))
     monkeypatch.setattr(GuestPass, "objects", Row(filter=lambda **_k: Row(values_list=lambda *_a, **_kw: [])))
     monkeypatch.setattr(guest_pass_reconcile, "_issue", lambda _rows, _space, pk: asked.append(pk) or False)
-    for hour in range(3):
-        monkeypatch.setattr(rotation, "hour", lambda now=hour: now)
-        assert guest_pass_reconcile._issue_missing(Row(), now=NOW, since=NOW, limit=2) == 0
-    assert asked == [6, 5, 4, 3, 2, 1]
+    for _run in range(3):  # all in the same clock hour
+        assert guest_pass_reconcile._issue_missing(Row(pk=1), now=NOW, since=NOW, limit=2) == 0
+    assert asked == [1, 2, 3, 4, 5, 6]
+    cache.clear()

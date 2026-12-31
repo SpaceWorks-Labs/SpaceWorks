@@ -119,7 +119,8 @@ def _issue_missing(space, *, now, since, limit):
     # The limit counts registrations still missing a pass: held ones must not use it up.
     missing = [pk for pk, event_id in rows.values_list("pk", "event_id") if operation_id(event_id, pk) not in held]
     # In turn: registrations that can never get one (visit cap, restricted account) must not hold back the others.
-    return sum(_issue(rows, space, pk) for pk in rotation.hourly(missing, limit)[:limit])
+    turn = rotation.take(rows.filter(pk__in=missing), f"event-guest-passes:{space.pk}", limit)
+    return sum(_issue(rows, space, pk) for pk in turn)
 
 
 @transaction.atomic

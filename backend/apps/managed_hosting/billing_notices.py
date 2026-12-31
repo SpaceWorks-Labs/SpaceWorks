@@ -80,6 +80,10 @@ def _told_before(invoice_id, reference):
 def recipients(invoice):
     from apps.makerspaces.models import MakerspaceMembership
     rows = rbac.scope_notification_policy(MakerspaceMembership.staff_tracks.all(), makerspace_id=invoice.makerspace_id)
+    operators = set(User.objects.filter(is_superuser=True, is_active=True, access_status="active",
+        retired_at__isnull=True, is_tenant_dump_stub=False).values_list("pk", flat=True))
+    if not invoice.makerspace_id:  # a deleted space has no managers left
+        return set(), operators
     ids = set(rows.filter(status="active", assigned_role__slug="space_manager",
         user__is_active=True, user__access_status="active", user__is_tenant_dump_stub=False)
         .values_list("user_id", flat=True))
@@ -87,13 +91,16 @@ def recipients(invoice):
     for user in User.objects.filter(pk__in=invoice.billing_contact_ids, is_active=True, access_status="active"):
         if authorized(user, invoice.makerspace_id):
             ids.add(user.pk)
-    operators = set(User.objects.filter(is_superuser=True, is_active=True, access_status="active",
-        retired_at__isnull=True, is_tenant_dump_stub=False).values_list("pk", flat=True))
     return ids, operators
 
 
+def _space_told(invoice):
+    return bool(plans_enabled() and invoice.makerspace_id and is_hosted(invoice.makerspace_id))
+
+
 def _live(invoice, kind):
-    if not plans_enabled() or not invoice.makerspace_id or not is_hosted(invoice.makerspace_id):
+    # The money of a failed refund is the platform's: its operator hears of it with plans off or the space gone.
+    if kind != "refund_failed" and not _space_told(invoice):
         return False
     if kind in ("refund_failed", "refund_made"):  # extra money exists only on a closed invoice
         return invoice.status != "open"
@@ -102,7 +109,7 @@ def _live(invoice, kind):
 
 
 def notify(invoice, kind, *, slot=None):
-    if not plans_enabled():
+    if not plans_enabled() and kind != "refund_failed":
         return None
     if kind not in KINDS:
         raise ValueError("Unknown invoice notice")
@@ -117,10 +124,14 @@ def notify(invoice, kind, *, slot=None):
         if existing:
             return existing
         managers, operators = recipients(row)
+        if not _space_told(row):
+            managers = set()
         if kind == "payment_failed":  # the payer's side only
             operators = set()
         if kind == "refund_made":  # closes the story for those who were told the money was missing
             managers, operators = managers & _told_before(row.pk, slot.split(":")[1]), set()
+            if not managers:  # nobody was told it was missing
+                return None
         receipt = audit.record(None, ACTION, target=row, meta={"kind": kind, "revision": revision,
             "makerspace_id": row.makerspace_id, "manager_ids": sorted(managers), "operator_ids": sorted(operators),
             "skip_reason": "" if managers or operators else "no_authorized_recipients"})
@@ -143,7 +154,7 @@ def _receipt(receipt_id):
 def eligible(envelope):
     receipt = _receipt(envelope.context.get("receipt_id"))
     row = HostingInvoice.objects.filter(pk=envelope.source_id, makerspace_id=envelope.makerspace_id).first()
-    return bool(receipt and row and receipt.target_id == str(row.pk) and _live(row, receipt.meta["kind"])
+    return bool(receipt and row and receipt.target_id == str(row.pk) and _live(row, receipt.meta["kind"]) and _space_told(row)
         and receipt.meta["revision"].startswith(str(row.due_on) + ":")
         and envelope.recipient_id in receipt.meta["manager_ids"]
         and envelope.recipient_id in recipients(row)[0])
@@ -174,6 +185,8 @@ def prepare(log):
             or not receipt.meta["revision"].startswith(str(row.due_on) + ":")):
         return False
     managers, operators = recipients(row)
+    if not _space_told(row):
+        managers = set()
     allowed = (managers & set(receipt.meta["manager_ids"])) | (operators & set(receipt.meta["operator_ids"]))
     user = User.objects.filter(pk=log.recipient_id, email_verified_at__isnull=False).first()
     if log.recipient_id not in allowed or user is None or not user.email:

@@ -24,8 +24,8 @@ from apps.payments.provider_values import provider_dict
 from apps.space_controls.errors import SpaceControlConflict
 
 from .extra_refund_reading import (
-    FAILED, FOUND, MARK, PARTIAL, REFUNDED, REQUESTED, REVERSED, SEEN, STEPS, UNCONFIRMED, already_refunded,
-    attempt_key, classify, outcome_of, refused, state_of,
+    ACTIONS, FAILED, FOUND, MARK, MAY_FOLLOW, PARTIAL, REFUNDED, REQUESTED, REVERSED, SEEN, STEPS, UNCONFIRMED,
+    already_refunded, attempt_key, classify, outcome_of, refused, state_name, state_of,
 )
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
 
@@ -35,20 +35,6 @@ PREFIX = "invoice_"  # reason of money for a closed invoice: "invoice_paid" or "
 UNKNOWN_AFTER = timedelta(hours=1)
 UNREADABLE_AFTER = timedelta(days=1)  # the list could not be read at all for this long
 LATE_FAILURE_WINDOW = timedelta(days=45)  # a made refund can still fail; it is read once a day
-# Which state a new answer may follow. Anything else is a repeat or an old reading, and is not written.
-MAY_FOLLOW = {
-    "done": ("pending", "unconfirmed", "unreadable", "partial"),
-    "failed": ("pending", "unconfirmed", "unreadable", "partial"),
-    "partial": ("pending", "unconfirmed", "unreadable"),
-    "pending": ("unconfirmed", "unreadable", "partial"),
-    "unconfirmed": ("pending", "unreadable", "partial"),
-    "unreadable": ("pending",),
-    "reversed": ("refunded",),
-}
-ACTIONS = {"done": REFUNDED, "failed": FAILED, "partial": PARTIAL, "pending": SEEN,
-           "unconfirmed": UNCONFIRMED, "unreadable": UNCONFIRMED, "reversed": REVERSED}
-
-
 def extra_payments_for(invoices):
     """{invoice pk: [payment]} with a fixed number of queries for a whole list.
 
@@ -103,7 +89,7 @@ def refund_extra_payment(actor, invoice_id, reference):
             raise SpaceControlConflict("refund_unchecked", gettext(
                 "The payment provider could not be asked about the first request, so nothing was sent. "
                 "Try again later.")) from exc
-        _finish(actor, invoice, reference, known)
+        _finish(actor, invoice, reference, known, **_of(first))
         if known == "partial":
             raise _partial_refusal()
         if known in ("done", "pending"):
@@ -120,7 +106,7 @@ def refund_extra_payment(actor, invoice_id, reference):
                      target=invoice, meta={"reference": reference, "amount_minor": item["amount_minor"],
                                            "currency": item["currency"]})
     outcome = _send(PlatformHostingBillingSettings.load(), invoice, item)  # outside the lock
-    _finish(actor, invoice, reference, outcome)
+    _finish(actor, invoice, reference, outcome, **_of(item))
     if outcome == "failed":
         raise SpaceControlConflict("refund_refused", gettext(
             "The payment provider did not make the refund. Check the payment at the provider."))
@@ -133,26 +119,27 @@ def refund_extra_payment(actor, invoice_id, reference):
     return invoice
 
 
-def _state(item):
-    if item["refunded"]:
-        return "refunded"
-    if item["unreadable"]:
-        return "unreadable"
-    return next((name for name in ("pending", "unconfirmed", "partial") if item[name]), "open")
+def _of(item):
+    """The attempt an answer was read for, so it is written on no other one."""
+    return {"attempt": item["attempt"]} if item.get("attempt") else {}
 
 
-def _finish(actor, invoice, reference, outcome):
-    """Write each answer once; anything else stays as it is."""
+def _finish(actor, invoice, reference, outcome, attempt=None):
+    """Write each answer once, on the attempt it belongs to; anything else stays as it is."""
     if outcome not in ACTIONS:
         return
     with transaction.atomic():
         lock_audited_rows(HostingInvoice.objects.filter(pk=invoice.pk), role="lock_only").get()
         item = _item(invoice, reference)
-        if item is None or _state(item) not in MAY_FOLLOW[outcome]:
+        if item is None or state_name(item) not in MAY_FOLLOW[outcome]:
+            return
+        if attempt and item["attempt"] != attempt:  # a new attempt started while this one was being read
             return
         meta = {"reference": reference, "amount_minor": item["amount_minor"], "currency": item["currency"]}
         if outcome == "partial":
             meta["returned_minor"] = getattr(outcome, "returned_minor", None)
+        if outcome == "done" and hasattr(outcome, "failed_seen"):
+            meta["failed_seen"] = outcome.failed_seen
         if outcome == "unreadable":
             meta["unreadable"] = True
         audit.record(actor, ACTIONS[outcome], makerspace=invoice.makerspace, target=invoice, meta=meta)
@@ -194,13 +181,11 @@ def _follow_made(settings_row, invoice, item):
     key = f"hosting-extra-made:{invoice.pk}:{item['reference']}"
     if not _recently_made(item) or not cache.add(key, 1, 23 * 60 * 60):
         return
-    try:
-        outcome = _read(settings_row, item)
-    except Exception:
-        cache.delete(key)  # not read: ask again at the next run
-        raise
-    if outcome not in ("done", "pending") and item.get("any_failed"):
-        _finish(None, invoice, item["reference"], "reversed")
+    outcome = _read(settings_row, item)  # an unreadable list too is asked again only the next day
+    seen = item.get("failed_seen")  # None: recorded from our own request's answer, so only its own failure counts
+    failed = item.get("own_failed") or seen is not None and set(item.get("unmarked_failed", ())) - set(seen)
+    if outcome not in ("done", "pending") and failed:
+        _finish(None, invoice, item["reference"], "reversed", **_of(item))
 
 
 def follow_refund(settings_row, invoice, reference):
@@ -211,17 +196,20 @@ def follow_refund(settings_row, invoice, reference):
         return _follow_made(settings_row, invoice, item)
     if not (item.get("pending") or item.get("unconfirmed") or item.get("partial")):
         return
-    asked = item.get("requested_at")
+    asked, attempt = item.get("requested_at"), item.get("attempt")
     try:
         outcome = _read(settings_row, item)
     except Exception:
-        if asked and timezone.now() - asked >= UNREADABLE_AFTER:
-            _finish(None, invoice, reference, "unreadable")
+        # A day without an answer, counted from the last good reading (or the request, if there was none).
+        if asked and timezone.now() - max(asked, cache.get(f"hosting-extra-read:{attempt}") or asked) >= UNREADABLE_AFTER:
+            _finish(None, invoice, reference, "unreadable", **_of(item))
         raise
+    if attempt:
+        cache.set(f"hosting-extra-read:{attempt}", timezone.now(), int(LATE_FAILURE_WINDOW.total_seconds()))
     if outcome == "none" and (item.get("partial") or item.get("unreadable")
                               or item.get("pending") and timezone.now() - asked >= UNKNOWN_AFTER):
         outcome = "unconfirmed"
-    _finish(None, invoice, reference, outcome)
+    _finish(None, invoice, reference, outcome, **_of(item))
 
 
 def _razorpay(settings_row, method, path, **kwargs):
@@ -275,7 +263,13 @@ def _read(settings_row, item):
 
     reference = item["reference"]
     if item["method"] == "online_razorpay":
-        rows = _razorpay(settings_row, requests.get, f"payments/{reference}/refunds").get("items") or []
+        rows = []
+        for page in range(10):  # the list gives 10 unless asked, and 100 at most
+            got = _razorpay(settings_row, requests.get, f"payments/{reference}/refunds",
+                            params={"count": 100, "skip": 100 * page}).get("items") or []
+            rows += got
+            if len(got) < 100:
+                break
     else:
         rows = provider_dict(stripe_api(settings_row).refunds.list(
             params={"payment_intent": reference, "limit": 100})).get("data") or []

@@ -34,6 +34,14 @@ class Provider:
         return self.refunds[-1]
 
 
+class Cache(dict):
+    def add(self, key, value, timeout):
+        return False if key in self else self.update({key: value}) or True
+
+    def set(self, key, value, timeout):
+        self[key] = value
+
+
 class Log(list):
     def record(self, actor, action, *, target, meta, **_):
         self.append(NS(pk=len(self), action=action, target_id=str(target.pk), meta=meta, created_at=timezone.now()))
@@ -65,6 +73,8 @@ def world(monkeypatch):
     monkeypatch.setattr(extra_payments, "require_platform_superadmin", lambda actor: None)
     monkeypatch.setattr(extra_payments, "PlatformHostingBillingSettings", MagicMock())
     monkeypatch.setattr(extra_payments, "_tell", lambda _invoice, slot: told.append(slot))
+    cache = Cache()
+    monkeypatch.setattr(extra_payments, "cache", cache, raising=False)
     api = Mock()
     api.refunds.create.side_effect = lambda params, options: provider.create(options["idempotency_key"])
     api.refunds.list.side_effect = lambda params: {"data": list(provider.refunds)}
@@ -90,7 +100,7 @@ def world(monkeypatch):
         extra_payments.follow_refund(NS(razorpay_key_id="id", secret=lambda name: "s"), invoice, "p_1")
 
     return NS(log=log, provider=provider, told=told, press=press, state=state, hour_later=hour_later,
-              invoice=invoice)
+              invoice=invoice, cache=cache)
 
 
 @pytest.mark.parametrize("method", PROVIDERS)

@@ -16,21 +16,6 @@ SETTINGS = NS(razorpay_key_id="id", secret=lambda name: "s")
 Conflict = extra_payments.SpaceControlConflict
 
 
-class Cache(dict):
-    def add(self, key, value, timeout):
-        return False if key in self else self.update({key: value}) or True
-
-    def delete(self, key):
-        self.pop(key, None)
-
-
-@pytest.fixture(autouse=True)
-def cache(monkeypatch):
-    made = Cache()
-    monkeypatch.setattr(extra_payments, "cache", made)
-    return made
-
-
 def sweep(world):
     extra_payments.follow_refund(SETTINGS, world.invoice, "p_1")
 
@@ -117,7 +102,7 @@ def test_a_part_refunded_by_hand_keeps_the_key_and_is_told(world, method):
 
 
 @pytest.mark.parametrize("method", PROVIDERS)
-def test_a_made_refund_that_fails_later_is_reopened_and_told(world, cache, method):
+def test_a_made_refund_that_fails_later_is_reopened_and_told(world, method):
     world.provider.mode = "accepts"
     world.press(method)
     sweep(world)
@@ -125,7 +110,7 @@ def test_a_made_refund_that_fails_later_is_reopened_and_told(world, cache, metho
     world.provider.refunds[0]["status"] = "failed"
     sweep(world)
     assert world.state()["refunded"]  # read once a day
-    cache.clear()
+    world.cache.clear()
     sweep(world)
     assert not world.state()["refunded"] and world.state()["failures"] == 1
     assert world.told == ["refund-reversed:p_1:0"]
@@ -134,7 +119,7 @@ def test_a_made_refund_that_fails_later_is_reopened_and_told(world, cache, metho
 
 
 @pytest.mark.parametrize("method", PROVIDERS)
-def test_a_made_refund_is_not_read_after_45_days(world, cache, method):
+def test_a_made_refund_is_not_read_after_45_days(world, method):
     world.provider.mode = "accepts"
     world.press(method)
     for step in world.log:
@@ -142,7 +127,7 @@ def test_a_made_refund_is_not_read_after_45_days(world, cache, method):
     world.provider.refunds[0]["status"] = "failed"
     assert extra_payments.pending_refunds() == []
     sweep(world)
-    assert world.state()["refunded"] and not cache
+    assert world.state()["refunded"] and not world.cache
 
 
 @pytest.mark.parametrize("method", PROVIDERS)

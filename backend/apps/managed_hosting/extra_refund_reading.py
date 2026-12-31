@@ -16,12 +16,43 @@ MARK = "hosting_attempt"
 IN_PROGRESS = "another payment operation is in progress"
 
 
+# Which state a new answer may follow. Anything else is a repeat or an old reading, and is not written.
+MAY_FOLLOW = {
+    "done": ("pending", "unconfirmed", "unreadable", "partial"),
+    "failed": ("pending", "unconfirmed", "unreadable", "partial"),
+    "partial": ("pending", "unconfirmed", "unreadable"),
+    "pending": ("unconfirmed", "unreadable", "partial"),
+    "unconfirmed": ("pending", "unreadable", "partial"),
+    "unreadable": ("pending",),
+    "reversed": ("refunded",),
+}
+ACTIONS = {"done": REFUNDED, "failed": FAILED, "partial": PARTIAL, "pending": SEEN,
+           "unconfirmed": UNCONFIRMED, "unreadable": UNCONFIRMED, "reversed": REVERSED}
+
+
+def state_name(item):
+    if item["refunded"]:
+        return "refunded"
+    if item["unreadable"]:
+        return "unreadable"
+    return next((name for name in ("pending", "unconfirmed", "partial") if item[name]), "open")
+
+
 class Partial(str):
     """"partial", with the amount the provider has already sent back."""
 
     def __new__(cls, returned_minor):
         made = super().__new__(cls, "partial")
         made.returned_minor = returned_minor
+        return made
+
+
+class Made(str):
+    """"done" as read from the provider's list, with the failed refunds without a mark that it showed."""
+
+    def __new__(cls, failed_seen):
+        made = super().__new__(cls, "done")
+        made.failed_seen = failed_seen
         return made
 
 
@@ -35,7 +66,6 @@ def state_of(invoice_pk, reference, steps):
     action = last.action if last else None
     ended = [n for n, row in enumerate(steps) if row.action in (FAILED, REVERSED)]
     failures = len(ended)
-    this_attempt = steps[ended[-1] + 1:] if ended else steps
     pending = action in (REQUESTED, SEEN)
     return {
         "refunded": action == REFUNDED, "pending": pending, "unconfirmed": action == UNCONFIRMED,
@@ -43,8 +73,9 @@ def state_of(invoice_pk, reference, steps):
         "partial": action == PARTIAL,
         "returned_minor": last.meta.get("returned_minor") if action == PARTIAL else None,
         "failures": failures, "attempt": attempt_key(invoice_pk, reference, failures),
-        # Somebody was told the money is missing: they are told when it arrives.
-        "told": any(row.action in (UNCONFIRMED, PARTIAL) for row in this_attempt),
+        "failed_seen": last.meta.get("failed_seen") if action == REFUNDED else None,
+        # Somebody may have been told the money is missing or did not go through: they are told when it arrives.
+        "told": any(row.action in (UNCONFIRMED, PARTIAL, FAILED, REVERSED) for row in steps),
         "requested_at": last.created_at if pending else None,
         "refunded_at": last.created_at if action == REFUNDED else None,
     }
@@ -85,7 +116,10 @@ def _mark(row):
 
 
 def classify(rows, item):
-    """"done", "pending", "failed" (our own attempt), "partial" or "none". Sets item["any_failed"].
+    """"done", "pending", "failed" (our own attempt), "partial" or "none".
+
+    Sets item["own_failed"] and item["unmarked_failed"] for the reading of a made refund: an earlier
+    attempt's failure carries that attempt's mark and counts in neither.
 
     Our attempt is known by its mark, never by counting failures."""
     rows = [provider_dict(row) for row in rows]
@@ -93,10 +127,11 @@ def classify(rows, item):
     done = [row for state, row in states if state == "done"]
     returned = sum(row.get("amount") or 0 for row in done)
     mine = {state for state, row in states if item.get("attempt") and _mark(row) == item["attempt"]}
-    item["any_failed"] = any(state == "failed" for state, _ in states)
+    item["own_failed"] = "failed" in mine
+    item["unmarked_failed"] = [str(row.get("id")) for state, row in states if state == "failed" and not _mark(row)]
     amount = item.get("amount_minor")
     if done and (returned >= amount if amount is not None else "done" in mine):
-        return "done"
+        return Made(item["unmarked_failed"])
     if any(state == "pending" for state, _ in states):
         return "pending"
     if "failed" in mine and "done" not in mine:

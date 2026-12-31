@@ -170,7 +170,7 @@ def test_a_refund_that_arrives_after_all_is_closed_and_a_late_failure_reopens_it
     assert sorted(closing.values_list("recipient_id", flat=True)) == sorted(managers)
 
     def failed(_settings, item):
-        item["any_failed"] = True
+        item["own_failed"] = True
         return "none"
 
     cache.delete(f"hosting-extra-made:{invoice.pk}:pi_h4")

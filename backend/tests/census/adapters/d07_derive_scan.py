@@ -7,7 +7,7 @@ import ast
 from tests.census.adapters.d07_derive_source import (  # noqa: E402
     AUTHORITY_WORDS, BENIGN_CALLS, MUTATIONS, _name)
 from tests.census.adapters.d07_derive_gates import (  # noqa: E402
-    MACHINE_PREDICATES, _predicate_helper, _resolved, grant_clause, guard_clauses, variadic_actions)
+    GRANT_PREDICATES, MACHINE_PREDICATES, _predicate_helper, _resolved, grant_clause, guard_clauses, variadic_actions)
 
 SOFT_DEPTH = 3  # a conditional authority call this deep is a branch of a helper's helper: it cannot make the contract an
 # ANY on its own; the runtime role matrix (every catalogue role) still refutes a contract the real gate does not match
@@ -56,6 +56,8 @@ class Scan:
                     else:
                         found.update(clauses)
                     continue
+                if self._narrows_only(mod, stmt):  # trims the answer: it admits and refuses nobody
+                    continue
                 if any(isinstance(n, ast.Call) and _name(n.func) in {"can", "require_action"} for n in ast.walk(stmt.test)):
                     (self.gaps if depth < SOFT_DEPTH else self.deep).append("conditional authority call (OR/ANY/branch)")
                 continue
@@ -95,8 +97,12 @@ class Scan:
                 elif fn in {"is_space_manager_identity", "effective_actions", "makerspaces_for_actions"}:
                     self.gaps.append(f"{fn} (identity/any/opaque authority)")
                 elif depth < MAX_DEPTH and fn is not None:
-                    helper = self._helper(mod, call)
-                    if helper is not None and grant_clause(self, mod, call, (helper[0], helper[1].name), bound):
+                    helper = self._callback(call, bound) or self._helper(mod, call)
+                    # The collaboration notices pick who is told; an event predicate outside a guard decides nothing.
+                    if helper is not None and (helper[0] == "apps.events.collaboration_notices"
+                                               or (helper[0], helper[1].name) in GRANT_PREDICATES):
+                        pass
+                    elif helper is not None and grant_clause(self, mod, call, (helper[0], helper[1].name), bound):
                         if written and ordered:
                             self.gaps.append("gate after a write")
                         else:
@@ -133,6 +139,30 @@ class Scan:
             found = self.class_consts.get(node.attr)  # a class attribute such as `required_action = Action.X`
             return self.src.action_of(found[0], found[1]) if found else None
         return self.src.action_of(mod, node)
+
+    def _narrows_only(self, mod, stmt):
+        """`row.attr = []` under any test, or `return []` under `not <event/booking predicate>` (the buttons offered)."""
+        def empty(node):
+            return isinstance(node, (ast.List, ast.Tuple)) and not node.elts
+        if stmt.orelse or len(stmt.body) != 1:
+            return False
+        line, test = stmt.body[0], stmt.test
+        if isinstance(line, ast.Assign):
+            return empty(line.value) and all(isinstance(target, ast.Attribute) for target in line.targets)
+        return (isinstance(line, ast.Return) and empty(line.value) and isinstance(test, ast.UnaryOp)
+                and isinstance(test.operand, ast.Call) and _resolved(self, mod, test.operand) in GRANT_PREDICATES)
+
+    def _function(self, mod, node):
+        """`("@func", module, name)` for a repo function handed over by name (only as `gate=`, e.g. `gate=sponsor_money_space`), else None."""
+        found = self.src.resolve_func(mod, node.id) if isinstance(node, ast.Name) else None
+        return ("@func", found[0], found[1].name) if found else None
+
+    def _callback(self, call, bound):
+        """The function a call through a bound parameter runs (`gate(...)` inside `_row(..., gate=staff_space)`)."""
+        value = bound.get(call.func.id) if isinstance(call.func, ast.Name) else None
+        if isinstance(value, tuple) and value[0] == "@func":
+            return value[1], self.src.modules[value[1]]["funcs"][value[2]]
+        return None
 
     def _action_set(self, mod, node, bound, depth=0):
         """Sorted constant actions an action-valued expression can take: a constant, a local assigned one, `a or b`, or an
@@ -187,6 +217,8 @@ class Scan:
                 out[name] = arg.value
         for kw in call.keywords:
             value = self._action(mod, kw.value, bound) if kw.arg else None
+            if value is None and kw.arg == "gate":
+                value = self._function(mod, kw.value)
             if value is not None:
                 out[kw.arg] = value
             elif kw.arg and isinstance(kw.value, ast.Constant) and isinstance(kw.value.value, bool):
@@ -197,6 +229,8 @@ class Scan:
             (a, d) for a, d in zip(func.args.kwonlyargs, func.args.kw_defaults) if d is not None]
         for arg, default in defaults:  # a parameter the call leaves out keeps its constant default (`action=Action.X`)
             value = self.src.action_of(hmod or mod, default)
+            if value is None and arg.arg == "gate":
+                value = self._function(hmod or mod, default)
             if arg.arg not in supplied and value:
                 out[arg.arg] = value
         return out

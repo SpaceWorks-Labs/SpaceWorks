@@ -1523,6 +1523,22 @@
    ]
   ]
  },
+ "apps.admin_api.views_machines_actions.MachineSetStatusView": {
+  "POST": [
+   [
+    "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
+   ]
+  ]
+ },
  "apps.admin_api.views_machines_actions.MachineUnretireView": {
   "POST": [
    [
@@ -7505,6 +7521,14 @@
   ]
  },
  "apps.events.staged_forms.views_admin.StageDefinitionListView": {
+  "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
   "POST": [
    [
     "grant",
@@ -8262,8 +8286,36 @@
    ]
   ]
  },
+ "apps.events.views_collaborators.EventCollaborationRemoveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_collaborators.EventCollaborationRespondView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
  "apps.events.views_collaborators.EventCollaboratorListView": {
   "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
    [
     "grant",
     [
@@ -8671,8 +8723,36 @@
    ]
   ]
  },
+ "apps.events.views_series_collaboration.EventSeriesCollaborationRemoveView": {
+  "POST": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
+ "apps.events.views_series_collaboration.EventSeriesCollaborationRespondView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_events"
+    ]
+   ]
+  ]
+ },
  "apps.events.views_series_collaboration.EventSeriesCollaboratorListView": {
   "GET": [
+   [
+    "grant",
+    [
+     "manage_events"
+    ]
+   ]
+  ],
+  "PUT": [
    [
     "grant",
     [
@@ -11071,8 +11151,177 @@
    ]
   ]
  },
+ "apps.payments.donations.views_sponsor_logo.SponsorLogoView": {
+  "DELETE": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "PUT": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.ChargeEventOptionsView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.ChargeListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.ChargeReturnView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.EventLinkDetailView": {
+  "DELETE": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.EventLinkListView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
  "apps.payments.donations.views_sponsors.EventSponsorChoicesView": {
   "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.PerkFulfilView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
    [
     "any",
     [
@@ -11109,6 +11358,51 @@
    ]
   ]
  },
+ "apps.payments.donations.views_sponsors.SponsorArchiveView": {
+  "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.SponsorDetailView": {
+  "GET": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ],
+  "PATCH": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
  "apps.payments.donations.views_sponsors.SponsorListView": {
   "GET": [
    [
@@ -11120,6 +11414,24 @@
    ]
   ],
   "POST": [
+   [
+    "any",
+    [
+     "manage_donations",
+     "record_payment"
+    ]
+   ],
+   [
+    "any",
+    [
+     "manage_donations",
+     "view_finance"
+    ]
+   ]
+  ]
+ },
+ "apps.payments.donations.views_sponsors.TierDetailView": {
+  "PATCH": [
    [
     "any",
     [

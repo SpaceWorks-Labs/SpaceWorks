@@ -62,9 +62,9 @@ def _compare(reviewed, rows):
     # statement about that view, and the hand-reviewed row stays the authority (R9 lane A shard 02).
     # The member's own export: `create_subject_export` asks `manage_members` only on the branch for a file staff prepare
     # (`prepared_by`), which `SubjectExportListView.post` never passes, so that route is the caller's own (`self`).
-    kind_dispatched = {"apps.card_designs.views_cutout.EventIdCardCutoutView",
-                       "apps.data_export.subject_views.SubjectExportListView"}
-    both = [key for key in reviewed if key in rows and key[0] not in kind_dispatched]
+    kind_dispatched = {("apps.card_designs.views_cutout.EventIdCardCutoutView", "POST"),
+                       ("apps.data_export.subject_views.SubjectExportListView", "POST")}
+    both = [key for key in reviewed if key in rows and key not in kind_dispatched]
     disagreements = []
     for key in both:
         hand = {action for _kind, actions in reviewed[key] for action in actions}

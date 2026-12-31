@@ -84,6 +84,20 @@ describe("member event history", () => {
     expect(screen.queryByText("You do not have permission.")).toBeNull();
   });
 
+  it("tells a newcomer the same when the space answers not found", async () => {
+    historyResult = () => Promise.reject(new StructuredApiError(404, { detail: "Not found.", code: "not_found" }));
+    show();
+    expect(await screen.findByText(/No event history here yet/)).toBeVisible();
+    expect(screen.queryByText("Not found.")).toBeNull();
+  });
+
+  it("still says so when events are turned off", async () => {
+    historyResult = () => Promise.reject(new StructuredApiError(404, { detail: "Off.", code: "module_disabled" }));
+    show();
+    expect(await screen.findByText("Events aren't turned on at this makerspace.")).toBeVisible();
+    expect(screen.queryByText(/No event history here yet/)).toBeNull();
+  });
+
   it("asks a signed-out visitor to sign in", async () => {
     mocks.request.mockImplementation(() => Promise.reject(new StructuredApiError(401, { detail: "Sign in." })));
     show();

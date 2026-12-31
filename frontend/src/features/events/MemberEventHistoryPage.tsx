@@ -41,6 +41,8 @@ export function MemberEventHistoryPage() {
   const attended = history.data?.registrations.results?.find((row) => row.status === "attended");
   const error = identity.error || history.error;
   const status = error instanceof StructuredApiError ? error.status : undefined;
+  // 403: known here, but no registration or talk yet. 404 on the list: nothing to do with this space so far.
+  const nothingYet = status === 403 || (status === 404 && !identity.error && !isSurfaceOff(error));
   if (status === 401) return <MemberAuthPanel makerspaceSlug={makerspaceSlug}
     tenantBrand={space ? { name: spaceName, logo: space.branding?.logo_url || space.makerspace.logo_url || undefined } : undefined}
     onAuthenticated={() => { void identity.refetch(); }} />;
@@ -48,9 +50,8 @@ export function MemberEventHistoryPage() {
     state={restoring || identity.isLoading || history.isLoading || bootstrap.isLoading ? { status: "loading" } : { status: "ready" }}
     body={t`Events you registered for or spoke at in this space.`}
     content={<div className="grid gap-4">
-      {/* 403: no registration or talk here yet, or this account can't see history in this space. */}
-      {status === 403 ? <EmptyState message={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
-      {error && status !== 403 ? <ErrorText message={isRetryable(error) ? t`Couldn't load your event history. Try again.`
+      {nothingYet ? <EmptyState message={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
+      {error && !nothingYet ? <ErrorText message={isRetryable(error) ? t`Couldn't load your event history. Try again.`
         : isSurfaceOff(error) ? t`Events aren't turned on at this makerspace.` : refusalText(error)} onRetry={[identity.error, history.error].filter(Boolean).some(isRetryable) ? () => { void (identity.error ? identity.refetch() : history.refetch()); } : undefined} /> : null}
       {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : refusalText(bootstrap.error)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}
       {/* Decision 223 join funnel: an attendee who is not a member is offered a pre-filled membership request. */}

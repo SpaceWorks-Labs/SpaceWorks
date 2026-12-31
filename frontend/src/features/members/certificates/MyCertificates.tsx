@@ -7,7 +7,7 @@ import { Award, BadgeCheck, Download, FileText, Image as ImageIcon, Share2 } fro
 import { EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
 import { PagePager } from "../../../components/ui/PagePager";
 import { HOLDER_PAGE_SIZE, linkedInUrl, useCertificateImage, useCertificatePdf, useHolderName, useMyCertificates, type HolderCertificate } from "./certificateApi";
-import { isRetryable } from "../../../lib/api/errors";
+import { isRetryable, isSurfaceOff, StructuredApiError } from "../../../lib/api/errors";
 import { useStepBackPage } from "../../../lib/useStepBackPage";
 
 const STATUS: Record<HolderCertificate["status"], { label: string; tone: "success" | "info" | "danger" | "neutral" }> = {
@@ -58,8 +58,10 @@ export function MyCertificates({ makerspaceId }: { makerspaceId: number }) {
   const query = useMyCertificates(makerspaceId, page);
   useStepBackPage(query, page, setPage);
   if (query.isLoading) return <LogoLoader label={t`Loading your certificates…`} />;
-  if (query.isError) return <p role="alert" className="text-sm text-danger">{isRetryable(query.error) ? t`Your certificates could not be loaded. ` : refusalText(query.error)}{isRetryable(query.error) ? <button type="button" className="desk-button-ghost" onClick={() => { void query.refetch(); }}>{t`Try again`}</button> : null}</p>;
-  if (!query.data?.results.length) return <EmptyState message={t`No certificates yet. They appear here once organisers issue them.`} />;
+  // A 404 means nothing to do with this space so far (a newcomer on the event history page), not a failure.
+  const nothingYet = query.error instanceof StructuredApiError && query.error.status === 404 && !isSurfaceOff(query.error);
+  if (query.isError && !nothingYet) return <p role="alert" className="text-sm text-danger">{isRetryable(query.error) ? t`Your certificates could not be loaded. ` : refusalText(query.error)}{isRetryable(query.error) ? <button type="button" className="desk-button-ghost" onClick={() => { void query.refetch(); }}>{t`Try again`}</button> : null}</p>;
+  if (nothingYet || !query.data?.results.length) return <EmptyState message={t`No certificates yet. They appear here once organisers issue them.`} />;
   return <div className="grid gap-3">
     <ul className="grid gap-3" aria-label={t`My certificates`}>{query.data.results.map((row) => <CertificateCard key={row.id} row={row} makerspaceId={makerspaceId} />)}</ul>
     <PagePager page={page} setPage={setPage} count={query.data.count} pageSize={HOLDER_PAGE_SIZE} />

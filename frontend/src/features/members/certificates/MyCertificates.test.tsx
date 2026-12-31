@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { memberRequest } from "../../../lib/api";
+import { memberRequest, StructuredApiError } from "../../../lib/api";
 import { MyCertificates } from "./MyCertificates";
 
 vi.mock("../../../lib/api", async original => ({
@@ -24,6 +24,14 @@ it("renders a certificate's event date as the stored calendar day", async () => 
     date.mockRestore();
     languages.mockRestore();
   }
+});
+
+it("shows a newcomer to the space the empty list, not a failure", async () => {
+  vi.mocked(memberRequest).mockRejectedValueOnce(new StructuredApiError(404, { code: "not_found", detail: "Not found." }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  render(<QueryClientProvider client={client}><MyCertificates makerspaceId={7} /></QueryClientProvider>);
+  expect(await screen.findByText(/No certificates yet/)).toBeVisible();
+  expect(screen.queryByRole("alert")).toBeNull();
 });
 
 it("pages past the first fifty certificates", async () => {

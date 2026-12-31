@@ -88,6 +88,24 @@ def design_awaiting_approval(approval_id):
                       staff_link(space, "member-cards")))
 
 
+@safe_notification
+def design_withdrawn(approval_id):
+    """Who asked for the approval hears that somebody else's change closed the request."""
+    from .models import CardDesignApproval
+    row = CardDesignApproval.objects.select_related("design__makerspace", "requested_by").filter(pk=approval_id).first()
+    if row is None or row.requested_by is None:
+        return None
+    space = row.design.makerspace
+    return fanout(row=row, space=space, feature="members", stream="membership", event="card_design_withdrawn",
+                  source_kind=DESIGN_SOURCE, revision=revision(row.pk, "withdrawn"), owner=row.requested_by,
+                  owner_body=lambda: body(
+                      gettext("Your card design request was withdrawn"),
+                      gettext("The design %(name)s was changed or published, so your approval request was withdrawn. "
+                              "Open Member cards › Card design to check it.") % {"name": row.design.name},
+                      staff_link(space, "member-cards")),
+                  staff=False, rooms=False)
+
+
 def design_published(design_id):
     """Holders see the new design the next time they open or download a card; no notice.
 
@@ -189,8 +207,10 @@ def _eligible_card(envelope):
 
 def _eligible_design(envelope):
     from .models import CardDesignApproval
-    return CardDesignApproval.objects.filter(pk=envelope.source_id, decision="pending",
-                                             design__makerspace_id=envelope.makerspace_id).exists()
+    rows = CardDesignApproval.objects.filter(pk=envelope.source_id, design__makerspace_id=envelope.makerspace_id)
+    if envelope.event == "card_design_withdrawn":
+        return rows.filter(decision="withdrawn", requested_by_id=envelope.recipient_id).exists()
+    return rows.filter(decision="pending").exists()
 
 
 def _eligible_photo(envelope):

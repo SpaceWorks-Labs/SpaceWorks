@@ -108,3 +108,20 @@ def test_card_job_finished_tells_only_the_requester_once_and_a_user_cancel_or_re
     with TestCase.captureOnCommitCallbacks(execute=True):
         assert run_chunk(job.pk) is False  # finished already: nothing is claimed
     assert _rows(space, "card_job_finished").count() == 1
+
+
+def test_a_withdrawn_approval_request_tells_the_one_who_asked_once():
+    from apps.card_designs import approval, designs, resolution
+
+    space = card_space("d15-withdrawn", features=("events.id_cards",))
+    sm = manager(space)
+    editor = custom_staff(space, ["event_manager"], "cardeditor2")
+    approval.set_level(sm, space, "event", True)
+    design, _ = resolution.get_or_create(space, "event_card", actor=sm, event=card_event(space))
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        designs.submit(editor, design)
+    design.refresh_from_db()
+    with TestCase.captureOnCommitCallbacks(execute=True):
+        designs.save(sm, design, design.document, expected_revision=design.revision, force_revision=True)
+    row = _rows(space, "card_design_withdrawn").get()
+    assert (row.recipient_id, row.audience) == (editor.pk, "requester")

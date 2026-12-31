@@ -18,6 +18,8 @@ TEXT = {
                              gettext_noop("A new card photo was requested for card #{{ subject.id }}.")),
     "card_design_pending": (gettext_noop("A card design is waiting for approval."),
                             gettext_noop("Card design #{{ subject.id }} is waiting for approval.")),
+    "card_design_withdrawn": (gettext_noop("Your card design approval request was withdrawn."),
+                              gettext_noop("The approval request for card design #{{ subject.id }} was withdrawn.")),
     "card_job_finished": (gettext_noop("Your card job finished."), gettext_noop("Card job #{{ subject.id }} finished: {{ subject.status }}.")),
 }
 

@@ -68,6 +68,9 @@ def _withdraw_pending(actor, design):
         audit.record(actor, "card_design.approval_withdrawn", makerspace=design.makerspace, target=design,
                      meta={"design_id": design.pk, "domain": design.domain, "revision": row.revision,
                            "event_id": design.event_id, "programme_id": design.programme_id, "approval_id": row.pk})
+        if row.requested_by_id != actor.pk:
+            from .notifications import design_withdrawn
+            design_withdrawn(row.pk)
     return pending
 
 

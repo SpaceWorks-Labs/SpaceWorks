@@ -119,6 +119,7 @@ ROWS = (
     *group("members", "membership.data_export", "data_export_ready", ("requester",)),  # decision 2125
     *group("members", "card_designs.card_notice", "card_issued event_card_issued programme_card_decided"),
     *group("members", "card_designs.design", "card_design_pending", ("staff",)),
+    *group("members", "card_designs.design", "card_design_withdrawn", ("requester",)),
     *group("members", "card_designs.photo_request", "card_photo_requested", ("requester",)),
     *group("members", "card_designs.job", "card_job_finished", ("requester",)),
     *group("members", "membership.guest_pass", "guest_pass_issued guest_pass_expiring guest_pass_sponsor_notice", ("requester",)),

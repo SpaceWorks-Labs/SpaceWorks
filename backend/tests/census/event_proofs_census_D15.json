@@ -207,6 +207,12 @@
     "once_or_absence": true
    }
   ],
+  "card_design_withdrawn": [
+   {
+    "citation": "tests/card_designs/test_notice_proofs_d15_cards_b.py::test_a_withdrawn_approval_request_tells_the_one_who_asked_once",
+    "once_or_absence": true
+   }
+  ],
   "card_issued": [
    {
     "citation": "tests/card_designs/test_notice_proofs_d15_cards.py::test_card_issued_reaches_only_the_holder_once_and_a_replay_or_disabled_space_adds_none",

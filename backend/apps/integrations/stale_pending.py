@@ -39,6 +39,7 @@ LASTING = {
     "hosting_invoice_issued": "invoice; checked to be still open",
     "hosting_invoice_overdue": "invoice; checked to be still open",
     "hosting_invoice_paid": "receipt; the invoice is checked again",
+    "hosting_invoice_payment_failed": "the bill is still unpaid; the invoice is checked to be still open",
     "hosting_invoice_voided": "invoice notice; checked to be still void",
     "accounts.authority_change": "security notice; checked against the account",
     "accounts.security_notice": "security notice without a link or code; checked against the account",

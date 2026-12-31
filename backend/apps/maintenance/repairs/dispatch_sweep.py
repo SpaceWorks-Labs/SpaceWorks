@@ -79,7 +79,7 @@ def _tell_not_sent(issue):
             title=gettext("A repair message was not sent"),
             body=gettext("The message to a technician about issue #%(id)s never left. Send it again or call them.")
             % {"id": issue.pk},
-            url_path=local_link(space, "admin", "maintenance")[:300])
+            url_path=local_link(space, "admin", "repairs")[:300])
 
 
 def fail_unsent_messages(*, now=None):

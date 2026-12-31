@@ -53,8 +53,9 @@ def test_a_place_that_ended_with_its_event_is_owed_in_full(monkeypatch, charges,
 
 
 def test_the_case_says_why_the_whole_amount_is_offered(monkeypatch):
-    single = World(monkeypatch, [("100", "0")], policy=False, ended_by="space")
-    single.cancel()
+    with monkeypatch.context() as patched:  # each world patches the same functions; a patched one cannot be specced
+        single = World(patched, [("100", "0")], policy=False, ended_by="space")
+        single.cancel()
     [case] = single.payments[0].refund_cases
     assert (case.status, case.policy_snapshot["rule"], case.policy_snapshot["area"]) == (
         "open", "space_ended_no_policy", "events")

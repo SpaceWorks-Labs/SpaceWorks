@@ -35,9 +35,14 @@ STAFF_WRITERS = {
 
 
 def permitted_in_read_only(name, body):
-    """Exports, a person ending something about themselves (decision 2365) and stopping a machine (2328)."""
+    """Exports, a person ending something about themselves (decision 2365) and stopping a machine (2328).
+
+    Clearing a shelf light is a stop. Showing one (`admin-adapter-indicate`) stays refused here.
+    """
     if name == "admin-adapter-binding-command":
         return is_stop(body.get("capability"), body.get("command"), body.get("params") or {})
+    if name == "admin-shelf-clear":
+        return True
     return name in READ_ONLY_EXPORTS | READ_ONLY_PLATFORM or name in personal_rights.ROUTES
 
 

@@ -207,6 +207,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 
 - **Read the [upgrade guide](upgrade-to-1.0.0.md) first.** It has the steps, the settings to check and what cannot be undone.
 - **Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer.
+- **Look at the refund queue after the update.** If one person held two paid places at one event, the update keeps one and
+  opens a refund case for the other. It writes no audit entry and sends nobody a notice; the updater only prints a line.
 - **Give the database step room.** The `migrate` container may now use 2048 MB (`SPACEWORKS_MIGRATION_MEM_LIMIT`; remove
   a lower value from `.env`). A first install builds the database and can take up to 45 minutes on a small server.
 - **Reload open check-in pages.** A check-in page that was left open during the update must be reloaded before the next event.
@@ -283,6 +285,12 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   guest passes or invitations and 200 paused memberships; server-wide lists have fixed sizes too (10 space pauses to
   lift, 100 imports, 200 backups without an off-site copy).
 - **Webhook deliveries of all spaces share one limit per run.** A space that sends very many can delay the others.
+- **More than about 1,200 refund steps of one space failing at the same time are not reported to staff.** They are still
+  tried again, and only the server log shows the failures.
+- **A refund that is still not confirmed after 30 days is checked once a week.** If the payment provider cannot be read at
+  that moment, the next check is a week later. Nothing is lost, and the provider's own message still settles the refund.
+- **A photo that was uploaded and never attached stays in storage.** It is removed only if you turn on evidence expiry,
+  or the clean-up of abandoned uploads, which must be on for the server and for the space. Both are off by default.
 - **While a space is being moved,** people can look but not change anything. Most downloads that are written to the audit
   log (reports, accounting, cards, tickets, quiz results, donations) are refused too, so download what you need before.
   Members who try to change something mostly read "Not found" instead of the reason. Tell them beforehand.

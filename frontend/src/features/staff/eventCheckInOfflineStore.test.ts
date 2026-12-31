@@ -2,7 +2,7 @@
 import { beforeEach, afterEach, describe, expect, it, vi } from "vitest";
 import { installMemoryIndexedDb } from "../../test/memoryIndexedDb";
 import { openEncryptedDatabase, transactionDone, encryptBytes, requestValue } from "../../lib/encryptedIndexedDb";
-import { UnsentCheckInsError, countUnsentOfOtherAccounts, noteConflicts, refuseOfflineState, removeOfflineNames, loadOfflineState, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster, startNewStationSignIn, tickOffLost, wipeOfflineState } from "./eventCheckInOfflineStore";
+import { UnsentCheckInsError, countUnsentOfOtherAccounts, noteConflicts, refuseOfflineState, removeOfflineNames, loadOfflineState, nextNamesDeadline, queueBadgeReceipt, queueOfflineCheckIn, applySyncResults, wipeOfflineScopes, pruneExpiredOfflineStates, saveOfflineRoster, startNewStationSignIn, tickOffLost, wipeOfflineState } from "./eventCheckInOfflineStore";
 import type { OfflineRoster } from "./eventCheckInOfflineApi";
 
 const roster: OfflineRoster = {
@@ -301,6 +301,45 @@ describe("a refused check-in says whose it was and when (P1 F7)", () => {
     await saveOfflineRoster(scope, { ...lease, registrations: [] });
     await leave();
     expect(await text()).not.toMatch(/Asha|Bo Lee/);
+  });
+
+  const newer = { ...lease, expires_at: "2026-10-12T08:00:00Z", sync_deadline: "2026-10-13T00:00:00Z", registrations: [person(3, "Cleo Unrelated")] };
+  /** The guests in the stored name record itself, read past what the store shows. */
+  async function storedNames() {
+    const db = await openEncryptedDatabase("spaceworks-event-checkin-v1", 1, [{ name: "keys" }, { name: "blobs", keyPath: "scope" }]);
+    const id = `again|${scope}`;
+    const blob = await requestValue(db.transaction("blobs").objectStore("blobs").get(id)) as { iv: ArrayBuffer; ciphertext: ArrayBuffer } | undefined;
+    const key = await requestValue(db.transaction("keys").objectStore("keys").get(id)) as CryptoKey | undefined;
+    db.close();
+    if (!blob || !key) return [];
+    const state = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: new Uint8Array(blob.iv) }, key, blob.ciphertext))) as { roster: OfflineRoster };
+    return state.roster.registrations.map(row => row.name);
+  }
+  it("a newer list with a later deadline does not keep the name longer (P1 F12)", async () => {
+    await saveOfflineRoster(scope, newer);
+    await saveOfflineRoster(scope, { ...newer, sync_deadline: "2026-10-14T00:00:00Z" });
+    at("2026-10-10T23:59:00Z");
+    await pruneExpiredOfflineStates();
+    expect(await storedNames()).toEqual(["Asha Rao", "Bo Lee"]);
+    expect(nextNamesDeadline((await loadOfflineState(scope))!)).toBe("2026-10-11T00:00:00Z");
+    at("2026-10-11T00:00:01Z");
+    expect((await loadOfflineState(scope))?.lostGuests).toBeUndefined();
+    await pruneExpiredOfflineStates();
+    expect(await storedNames()).toEqual([]);
+    const state = await loadOfflineState(scope);
+    expect(state?.conflicts).toMatchObject(refused);
+    expect(state?.roster.registrations.map(row => row.name)).toEqual(["Cleo Unrelated"]);
+    expect(nextNamesDeadline(state!)).toBe("2026-10-12T08:00:00Z");
+  });
+  it("and leaves a record it shares with a guest to check in again, who stays (P1 F12)", async () => {
+    await saveOfflineRoster(scope, newer);
+    await queueOfflineCheckIn(scope, { operation_id: "c", checkin_token: "CODE-3", reported_occurred_at: "2026-10-10T03:00:00Z" });
+    await startNewStationSignIn(scope);
+    expect(await storedNames()).toEqual(expect.arrayContaining(["Asha Rao", "Bo Lee", "Cleo Unrelated"]));
+    at("2026-10-11T00:00:01Z");
+    await pruneExpiredOfflineStates();
+    expect(await storedNames()).toEqual(["Cleo Unrelated"]);
+    expect((await loadOfflineState(scope))?.lostGuests?.map(row => row.name)).toEqual(["Cleo Unrelated"]);
   });
 });
 

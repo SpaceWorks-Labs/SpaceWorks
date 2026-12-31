@@ -3,11 +3,11 @@ import type { BadgeReceipt } from "./eventBadges/deskBadgeApi";
 import type { OfflineRoster, QueuedCheckIn, SyncOutcome } from "./eventCheckInOfflineApi";
 import { expired as isExpired } from "../../lib/encryptedIndexedDb";
 import {
-  allRecords, assemble, commit, hasLeftovers, onlyLostGuests, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames,
+  allRecords, assemble, commit, datedConflicts, hasLeftovers, onlyLostGuests, onlyNames, onlyUnsentGuests, openDatabase, readRecords, unsentCount, withoutNames, withoutPassedGuests,
   type OfflineCheckInState, type Records, type RefusedCheckIn,
 } from "./eventCheckInOfflineRecords";
 
-export { unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineRecords";
+export { nextNamesDeadline, unsentCount, type OfflineCheckInState } from "./eventCheckInOfflineRecords";
 
 /** No attendee list to scan against: the unsent work can only be sent or removed. */
 export function isSendOnly(state: OfflineCheckInState) {
@@ -91,10 +91,10 @@ export async function saveOfflineRoster(scope: string, roster: OfflineRoster, is
       const records = await readRecords(db, scope);
       const stored = await assemble(db, records);
       if (stored && unsentCount(stored)) throw new UnsentCheckInsError(stored);
-      // Refusals nobody has noted yet stay beside the new list.
-      // So do the guests to check in again: the new list leaves out whoever is checked in already (decision 2341).
+      // Refusals nobody has noted yet stay beside the new list, named no longer than before it. So do the guests to
+      // check in again: the new list leaves out whoever is checked in already (decision 2341).
       const again = stored && onlyLostGuests(stored, roster);
-      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored?.conflicts ?? [],
+      const next: OfflineCheckInState = { ...onlyNames(roster), conflicts: stored ? datedConflicts(stored, roster) : [],
         ...(stored?.lost ? { lost: stored.lost } : {}), ...(again ? { lostGuests: again.roster.registrations } : {}) };
       if (await commit(db, scope, records, { names: onlyNames(roster), work: hasLeftovers(next) ? withoutNames(next) : null, again }, isCurrent)) return next;
     }
@@ -237,9 +237,9 @@ export async function applySyncResults(scope: string, outcomes: SyncOutcome[], r
   const sent = new Set(sentReceipts.map((item) => item.operation_id));
   return update(scope, state => {
     // Results of an earlier batch come again with the next one, when their check-ins have left the queue already.
-    const recorded = new Map<string, Pick<RefusedCheckIn, "checkin_token" | "occurred_at">>([
+    const recorded = new Map<string, Omit<RefusedCheckIn, keyof SyncOutcome>>([
       ...state.operations.map(item => [item.operation_id, { checkin_token: item.checkin_token, occurred_at: item.reported_occurred_at }] as const),
-      ...state.conflicts.map(({ operation_id, checkin_token, occurred_at }) => [operation_id, { checkin_token, occurred_at }] as const)]);
+      ...state.conflicts.map(({ operation_id, checkin_token, occurred_at, names_until }) => [operation_id, { checkin_token, occurred_at, names_until }] as const)]);
     state.operations = state.operations.filter((item) => !completed.has(item.operation_id));
     state.badgeReceipts = (state.badgeReceipts ?? []).filter((item) => !sent.has(item.operation_id));
     state.conflicts = union(state.conflicts.filter((item) => !completed.has(item.operation_id)),
@@ -283,12 +283,18 @@ export async function wipeOfflineScopes(prefix: string) {
 
 /** Runs when the app starts and in the service worker. A record from before the split is split here, while there is room. */
 export async function pruneExpiredOfflineStates() {
+  /** No room to write the record without the guests whose time is over: then all its names go. */
+  const full = new Set<string>();
   await withDatabase(async db => {
+    for (const [scope, records] of await allRecords(db)) {
+      const again = await withoutPassedGuests(db, records);
+      if (again !== undefined) await commit(db, scope, records, { again }).catch(() => full.add(scope));
+    }
     for (const [scope, records] of await allRecords(db)) {
       if (!records.names || records.names.split || isExpired(records.names.expiresAt)) continue;
       const state = await assemble(db, records);
       if (state) await commit(db, scope, records, split(state)).catch(() => false);
     }
   });
-  await sweep((_scope, records) => ALL_NAMES.filter(name => records[name] && isExpired(records[name].expiresAt)));
+  await sweep((scope, records) => ALL_NAMES.filter(name => records[name] && (isExpired(records[name].expiresAt) || (name === "again" && full.has(scope)))));
 }

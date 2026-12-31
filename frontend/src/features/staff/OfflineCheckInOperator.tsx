@@ -21,6 +21,7 @@ import {
   isPastSyncDeadline,
   isSendOnly,
   loadOfflineState,
+  nextNamesDeadline,
   noteConflicts,
   pruneExpiredOfflineStates,
   queueBadgeReceipt,
@@ -130,8 +131,8 @@ export function OfflineCheckInOperator({
   }, [download, explain, isCurrent, scope]);
 
   useEffect(() => { void refresh(); }, [refresh]);
-  // A page left open past the roster's expiry, and later past the server's deadline, drops the names that go then.
-  const expiresAt = !state ? null : !isSendOnly(state) ? state.roster.expires_at : isPastSyncDeadline(state) ? null : state.roster.sync_deadline;
+  // A page left open past the roster's expiry, a refused guest's deadline or the server's drops the names that go then.
+  const expiresAt = state && nextNamesDeadline(state);
   useEffect(() => {
     if (!expiresAt) return;
     const timer = window.setTimeout(() => { setResolved(null); setScanning(false); void refresh(); }, Math.min(Math.max(Date.parse(expiresAt) - Date.now() + 1000, 0), 2 ** 31 - 1));

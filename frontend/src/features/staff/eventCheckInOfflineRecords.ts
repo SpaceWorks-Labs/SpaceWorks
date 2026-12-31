@@ -20,7 +20,10 @@ const AGAIN = "again|";
 export type LostCheckIn = { operation_id: string; checkin_token?: string; registration_id?: number; occurred_at: string };
 
 /** A check-in the server refused, with the code and time this device recorded: only so can staff tell whose it was. */
-export type RefusedCheckIn = SyncOutcome & Partial<Pick<LostCheckIn, "checkin_token" | "occurred_at">>;
+export type RefusedCheckIn = SyncOutcome & Partial<Pick<LostCheckIn, "checkin_token" | "occurred_at">> & {
+  /** The server's deadline when the refusal arrived, set once a newer list has another one: that does not extend it. */
+  names_until?: string;
+};
 
 export type OfflineCheckInState = {
   roster: OfflineRoster;
@@ -67,23 +70,47 @@ type GuestRef = { checkin_token?: string; registration_id?: number };
 export const findGuest = (rows: OfflineRosterRegistration[], item: GuestRef) => rows.find(row =>
   item.checkin_token ? row.checkin_token === item.checkin_token : row.registration_id === item.registration_id);
 
-/** A record of these guests and nobody else: it goes at the server's deadline, and at once when the names must leave. */
-function onlyGuests(rows: OfflineRosterRegistration[], items: GuestRef[], roster: OfflineRoster): OfflineCheckInState | null {
+/** A record of these guests and nobody else: it goes at `expires_at`, and at once when the names must leave. */
+function onlyGuests(rows: OfflineRosterRegistration[], items: GuestRef[], roster: OfflineRoster, expires_at = roster.sync_deadline): OfflineCheckInState | null {
   const found = new Map(items.map(item => findGuest(rows, item)).filter(row => row !== undefined).map(row => [row.registration_id, row]));
   const registrations = [...found.values()].map(({ registration_id, checkin_token, name, host_waiver_state }) => ({ registration_id, checkin_token, name, host_waiver_state }));
   return registrations.length ? { namesRemoved: true, ...onlyNames({
-    ...roster, registrations, badges: undefined, expires_at: roster.sync_deadline }) } : null;
+    ...roster, registrations, badges: undefined, expires_at }) } : null;
 }
 
 /** The list record after a refusal. */
 export const onlyUnsentGuests = (state: OfflineCheckInState) =>
   onlyGuests(state.roster.registrations, [...state.operations, ...state.badgeReceipts ?? []], state.roster);
 
+/** The refusals beside a newer list: each keeps the deadline it arrived under. */
+export const datedConflicts = ({ conflicts, roster }: OfflineCheckInState, newer: OfflineRoster): RefusedCheckIn[] =>
+  newer.sync_deadline === roster.sync_deadline ? conflicts
+    : conflicts.map(item => ({ ...item, names_until: item.names_until ?? roster.sync_deadline }));
+
+/** Whom staff still have to see to, each with the time until which this device may name them. */
+const waiting = (state: OfflineCheckInState, roster = state.roster) => [
+  ...(state.lost ?? []).map(({ checkin_token, registration_id }) => ({ guest: { checkin_token, registration_id } as GuestRef, refused: false, until: roster.sync_deadline })),
+  ...state.conflicts.map(({ checkin_token, registration_id, names_until }) => ({ guest: { checkin_token, registration_id } as GuestRef, refused: true, until: names_until ?? state.roster.sync_deadline })),
+].filter(({ until }) => !isExpired(until));
+
+const byTime = (left: string, right: string) => Date.parse(left) - Date.parse(right);
+
 /** The guests to check in again and the refused ones, whatever becomes of the list; `roster` is a new list whose
- * deadline counts from now on. Once the list is gone, a later refusal keeps no further name. */
-export const onlyLostGuests = (state: OfflineCheckInState, roster = state.roster) =>
-  onlyGuests([...state.lostGuests ?? [], ...state.roster.registrations], [...state.lost ?? [],
-    ...state.conflicts.filter(item => !state.namesRemoved || findGuest(state.lostGuests ?? [], item))], roster);
+ * deadline counts from now on for the guests to check in again. Once the list is gone, a later refusal keeps no
+ * further name. The record goes when the last of its guests does; `withoutPassedGuests` takes the others out before. */
+export function onlyLostGuests(state: OfflineCheckInState, roster = state.roster) {
+  const known = state.lostGuests ?? [];
+  const kept = waiting(state, roster).filter(({ guest, refused }) => !refused || !state.namesRemoved || findGuest(known, guest));
+  return onlyGuests([...known, ...state.roster.registrations], kept.map(({ guest }) => guest), roster,
+    kept.map(({ until }) => until).sort(byTime).at(-1));
+}
+
+/** When the next name has to leave this device, for a page that stays open. Null when no more will. */
+export function nextNamesDeadline(state: OfflineCheckInState): string | null {
+  const { expires_at, sync_deadline } = state.roster;
+  const times = [state.namesRemoved || isExpired(expires_at) ? sync_deadline : expires_at, ...waiting(state).map(({ until }) => until)];
+  return times.filter(time => !isExpired(time)).sort(byTime)[0] ?? null;
+}
 
 export async function readRecords(db: IDBDatabase, scope: string): Promise<Records> {
   const store = db.transaction(BLOB_STORE).objectStore(BLOB_STORE);
@@ -119,7 +146,18 @@ async function decode(db: IDBDatabase, blob?: StoredBlob): Promise<OfflineCheckI
 export async function assemble(db: IDBDatabase, records: Records): Promise<OfflineCheckInState | null> {
   const state = await listAndWork(db, records);
   const again = state?.lost?.length || state?.conflicts.length ? await decode(db, records.again) : undefined;
-  return state && again && !isExpired(again.roster.expires_at) ? { ...state, lostGuests: again.roster.registrations } : state;
+  if (!state || !again || isExpired(again.roster.expires_at)) return state;
+  const still = waiting(state);
+  const lostGuests = again.roster.registrations.filter(row => still.some(({ guest }) => findGuest([row], guest)));
+  return lostGuests.length ? { ...state, lostGuests } : state;
+}
+
+/** The record of `again` without the guests whose own deadline has passed; undefined when nobody has to leave it. */
+export async function withoutPassedGuests(db: IDBDatabase, records: Records) {
+  const stored = await decode(db, records.again);
+  const state = stored && await assemble(db, records);
+  if (!state || (state.lostGuests?.length ?? 0) === stored.roster.registrations.length) return undefined;
+  return state.lostGuests ? onlyLostGuests(state) : null;
 }
 
 /** With the attendee list while it is valid, else only what is left to send or note. */

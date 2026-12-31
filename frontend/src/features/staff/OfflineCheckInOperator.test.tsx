@@ -8,10 +8,10 @@ import type { OfflineRoster, QueuedCheckIn, SyncResponse } from "./eventCheckInO
 import type { OfflineCheckInState } from "./eventCheckInOfflineStore";
 
 // The encrypted store is covered by its own tests; here it is a plain in-memory map keyed by scope.
-const { store, record, elsewhere, fails } = vi.hoisted(() => ({ store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 }, fails: { prune: false, remove: false, load: false, held: undefined as Promise<void> | undefined } }));
+const { store, record, elsewhere, fails, prune } = vi.hoisted(() => ({ prune: vi.fn(), store: new Map<string, unknown>(), record: vi.fn(), elsewhere: { count: 0 }, fails: { prune: false, remove: false, load: false, held: undefined as Promise<void> | undefined } }));
 vi.mock("./eventCheckInOfflineStore", async () => ({
   ...await vi.importActual<typeof import("./eventCheckInOfflineStore")>("./eventCheckInOfflineStore"),
-  pruneExpiredOfflineStates: async () => { if (fails.prune) throw new DOMException("full", "QuotaExceededError"); },
+  pruneExpiredOfflineStates: async () => { prune(); if (fails.prune) throw new DOMException("full", "QuotaExceededError"); },
   loadOfflineState: async (scope: string) => { await fails.held; if (fails.load) throw new Error("unreadable"); return store.get(scope) ?? null; },
   saveOfflineRoster: async (scope: string, roster: OfflineRoster, isCurrent: () => boolean) => { if (!isCurrent()) return null; const s = { roster, operations: [], conflicts: [], lastSyncedAt: null, badgeReceipts: [] }; store.set(scope, s); return s; },
   queueOfflineCheckIn: async (scope: string, op: QueuedCheckIn) => { const s = store.get(scope) as OfflineCheckInState; const n = { ...s, operations: [...s.operations, op] }; store.set(scope, n); return n; },
@@ -527,6 +527,24 @@ describe("leftovers stay in sight (screens-01b-r3)", () => {
       expect(rows[index]).toHaveTextContent(`${name} · ${new Date(time).toLocaleString(formatLocale())}`);
       expect(rows[index]).toHaveTextContent("Someone who manages members can check.");
     });
+  });
+  it("a page left open lets a refused guest's name go at that refusal's deadline, beside a newer list (P1 F12)", async () => {
+    vi.useFakeTimers({ now: new Date("2026-11-02T00:00:00Z") });
+    try {
+      seed({ conflicts: [{ operation_id: "b", checkin_token: "GONE", occurred_at: "2026-11-01T09:05:00Z", outcome: "lending_rules", names_until: "2026-11-02T01:00:00Z" }],
+        lostGuests: [{ registration_id: 7, checkin_token: "GONE", name: "Cleo Diaz", host_waiver_state: "on_file" }] },
+        { expires_at: "2026-11-03T00:00:00Z", sync_deadline: "2026-11-04T00:00:00Z" });
+      await mount();
+      prune.mockClear();
+      await act(async () => { await vi.advanceTimersByTimeAsync(3_590_000); });
+      expect(prune).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("Cleo Diaz");
+      store.set(SCOPE, { ...store.get(SCOPE) as OfflineCheckInState, lostGuests: undefined }); // what the clean-up leaves
+      await act(async () => { await vi.advanceTimersByTimeAsync(12_000); });
+      expect(prune).toHaveBeenCalled();
+      expect(screen.getByRole("alert")).toHaveTextContent("No name on this device");
+      expect(screen.getByRole("button", { name: "Scan offline" })).toBeVisible();
+    } finally { vi.useRealTimers(); }
   });
   it("shows a refused check-in until the person has noted it (F4)", async () => {
     seed({ namesRemoved: true, conflicts: [{ operation_id: "left", outcome: "registration_changed" }] }, { registrations: [] });

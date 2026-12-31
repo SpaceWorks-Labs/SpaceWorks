@@ -3,12 +3,17 @@
 from datetime import timedelta
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.events import venue_fees
+from apps.events.models_venue_fees import EventVenueFee
 from apps.events.orders_errors import OrderRefused
 from apps.events.venue_fee_retry import GRACE, attempt_charge, retry_unraised_venue_fees
+from apps.events.venue_fee_stopped import stop_over_events
 from apps.notifications.models_inbox import NotificationInboxRow
+from apps.payments.money import money_text
 from tests.events.orders_helpers import l6_space, make_staff, verified
 from tests.events.test_venue_fee_retry_sweep import _event, _fee
 
@@ -103,3 +108,31 @@ def test_a_free_or_cancelled_events_fee_says_nothing(django_capture_on_commit_ca
     with django_capture_on_commit_callbacks(execute=True):
         retry_unraised_venue_fees()
     assert not NotificationInboxRow.objects.filter(makerspace=space, event="events.venue_fee_stopped").exists()
+
+
+@pytest.mark.parametrize("count", [6, 300])
+def test_a_backlog_is_one_summary_with_count_total_and_the_newest_events(count, django_capture_on_commit_callbacks):
+    space = _space(f"n1-backlog-{count}")
+    staff = make_staff(space)
+    payer = verified(f"n1-backlog-{count}")
+    fees = [_fee(_event(space, ends_in=timedelta(hours=-1 - index)), payer) for index in range(count)]
+    for index, fee in enumerate(fees[:3]):
+        type(fee.event).objects.filter(pk=fee.event_id).update(title=f"Newest {index}")
+    with CaptureQueriesContext(connection) as queries, django_capture_on_commit_callbacks(execute=True):
+        stop_over_events(space, before=timezone.now(), now=timezone.now())
+    rows = NotificationInboxRow.objects.filter(makerspace=space, event="events.venue_fee_stopped")
+    row = rows.get()
+    assert row.user_id == staff.pk and row.link.endswith("/admin/events")
+    assert row.title.startswith(f"{count} venue fees")
+    assert f"{money_text(50 * count)}." in row.summary
+    assert "Newest 0; Newest 1; Newest 2." in row.summary
+    assert EventVenueFee.objects.filter(makerspace=space, charge_retry_blocked=True).count() == count
+    # Apart from each fee's own audit row, the queries do not grow with the backlog.
+    reads = [query for query in queries.captured_queries if "audit_auditlog" not in query["sql"].lower()]
+    assert len(reads) <= 65, len(reads)  # 58 for 6 fees and for 300
+    with django_capture_on_commit_callbacks(execute=True):
+        stop_over_events(space, before=timezone.now(), now=timezone.now())
+    type(fees[0]).objects.filter(makerspace=space).update(charge_retry_blocked=False)
+    with django_capture_on_commit_callbacks(execute=True):
+        stop_over_events(space, before=timezone.now(), now=timezone.now())
+    assert rows.count() == 1

@@ -74,7 +74,7 @@ def retry_unraised_venue_fees(*, limit=50):
             with fanout_tenant_write(space.pk, operation="retry_venue_fees", counts=counts) as allowed:
                 if not allowed:
                     continue
-                stop_over_events(space, before=now - GRACE, now=now, limit=bounded.limit(limit))
+                stop_over_events(space, before=now - GRACE, now=now)
                 fees = EventVenueFee.objects.filter(
                     makerspace=space, status=EventVenueFee.Status.CONFIGURED, updated_at__lt=now - GRACE,
                     charge_retry_blocked=False,

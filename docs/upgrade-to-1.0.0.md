@@ -253,6 +253,9 @@ the end of its row and press **Refund**. A charge paid online is refunded throug
 offline, give the money back first; the same **Refund** button then records how and when it was returned. A person who
 cancels their own place still opens no case without a policy.
 
+**Venue fees that were never raised are named after the update.** For events that are already over, event staff get one
+notice for each such fee, or one summary with the number and total when a space has more than five.
+
 **A charge kept for a rejected or waiting-listed registration cannot be paid** until the person has a place again.
 
 **A machine start pressed before a stop is refused** when it arrives after it. Reload console pages that were open

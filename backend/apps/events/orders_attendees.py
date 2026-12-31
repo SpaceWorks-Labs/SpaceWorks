@@ -172,6 +172,11 @@ def prepare_invite(log):
             if seat is None:
                 return False
             seat.event = event
+            from .orders_money_back import money_back
+            # A claim mail may go days late: not for an event that is over or called off, nor a place paid back.
+            if (event.status != Event.Status.PUBLISHED or event.ends_at <= timezone.now()
+                    or money_back(seat, locked=False)):
+                return False
             if seat.claim_token_digest != values.get("digest") or seat.attendee_email != log.to_email:
                 return False
             token = next((candidate for secret in [settings.SECRET_KEY, *settings.SECRET_KEY_FALLBACKS]

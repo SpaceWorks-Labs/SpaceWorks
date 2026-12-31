@@ -60,8 +60,8 @@ def _shares(order, payment):
             {row.pk for row in seats if row.status == EventOrderSeat.Status.VOID})
 
 
-def money_back(seat, *, partly=False):
-    """True when no money is left behind this place (caller holds the seat lock).
+def money_back(seat, *, partly=False, locked=True):
+    """True when no money is left behind this place (caller holds the seat lock; `locked=False` only reads).
 
     `partly` also counts a part of its money: a person may still take such a place, but nothing
     fills it by itself. A waived or free order has no money to give back and stays fillable.
@@ -72,7 +72,7 @@ def money_back(seat, *, partly=False):
     order = seat.order
     if order.total <= 0:
         return False
-    payment = order_payment(order, locked=True)
+    payment = order_payment(order, locked=locked)
     if payment is None or payment.status not in PAID_PAYMENT_STATUSES:
         return False
     if unrefunded_balance(payment) <= 0:

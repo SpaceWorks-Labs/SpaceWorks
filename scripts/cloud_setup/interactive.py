@@ -5,6 +5,7 @@ from datetime import date
 from .errors import SetupError
 from .free_profile import FREE_NOTICE
 from .private_files import read_json
+from .service_probes import mail_security
 
 
 def ask(label, default=None):
@@ -77,7 +78,9 @@ def interactive():
     if answer["email_provider"] != "smtp":
         environment["EMAIL_PROVIDER_CONFIG_FILE"] = ask("Absolute private HTTP mail config JSON path", "/tmp/spaceworks-secrets/email.json" if provider in {"digitalocean", "koyeb", "railway", "cloud-run"} else "/secrets/email/config.json")
     else:
-        environment.update(EMAIL_HOST=ask("SMTP host"), EMAIL_PORT=str(number("SMTP port", 587)), EMAIL_USE_TLS="True")
+        host, port = ask("SMTP host"), number("SMTP port", 587)
+        ssl = port in mail_security().SSL_PORTS  # SSL from the first byte there, STARTTLS elsewhere
+        environment.update(EMAIL_HOST=host, EMAIL_PORT=str(port), EMAIL_USE_TLS=str(not ssl), EMAIL_USE_SSL=str(ssl))
     if answer["scan_policy"] == "external":
         environment.update(CLAMD_HOST=ask("Private ClamAV host"), CLAMD_PORT=str(number("Private ClamAV port", 3310)))
     answer["environment"] = environment

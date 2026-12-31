@@ -50,9 +50,9 @@ run_outside_checks() {
   SW_PROBE_SMTP_USER="$(outside_value EMAIL_HOST_USER)"
   SW_PROBE_SMTP_PASSWORD="$(outside_value EMAIL_HOST_PASSWORD)"
   SW_PROBE_SMTP_FROM="$(outside_value DEFAULT_FROM_EMAIL)"
-  SW_PROBE_SMTP_TLS="$([[ "$(outside_value EMAIL_USE_TLS)" == True ]] && echo 1 || echo 0)"
-  # The app's rule: STARTTLS when EMAIL_USE_TLS is on, otherwise SSL when EMAIL_USE_SSL is.
-  SW_PROBE_SMTP_SSL="$([[ "$SW_PROBE_SMTP_TLS" == 0 && "$(outside_value EMAIL_USE_SSL)" == True ]] && echo 1 || echo 0)"
+  # The saved words as they stand: the probe applies the app's own rule to them.
+  SW_PROBE_SMTP_TLS="$(outside_value EMAIL_USE_TLS)"
+  SW_PROBE_SMTP_SSL="$(outside_value EMAIL_USE_SSL)"
   SW_PROBE_TEST_EMAIL_TO=''
   [[ ! "${SMTP_TEST:-N}" =~ ^[Yy] ]] || SW_PROBE_TEST_EMAIL_TO="${ADMINEMAIL:-}"
   local passthrough=()

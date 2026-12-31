@@ -190,7 +190,9 @@ def check_storage():
 
 def check_email():
     host = env("SMTP_HOST")
-    use_tls, use_ssl = env("SMTP_TLS") == "1", env("SMTP_SSL") == "1"
+    from config.mail_security import UNSET, smtp_security  # the image's own rule, the one the app starts with
+
+    use_tls, use_ssl, _ = smtp_security(env("SMTP_TLS") or UNSET, env("SMTP_SSL"), env("SMTP_PORT") or "587")
     if not (use_tls or use_ssl) and not is_private(host) and (env("SMTP_USER") or env("SMTP_PASSWORD")):
         raise Fail("A mail server on another network must use STARTTLS when login credentials are set.")
     try:

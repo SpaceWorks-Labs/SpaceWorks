@@ -37,9 +37,9 @@ TELEGRAM_API_URL = env("TELEGRAM_API_URL", default="https://api.telegram.org")
 # callbacks.
 TELEGRAM_WEBHOOK_SECRET = env("TELEGRAM_WEBHOOK_SECRET", default="")
 
-# Decision 2416: STARTTLS unless EMAIL_USE_SSL asks for SSL (port 465). Both on keeps STARTTLS and warns.
-EMAIL_USE_TLS, EMAIL_USE_SSL, EMAIL_TLS_AND_SSL = smtp_security(
-    env("EMAIL_USE_TLS", default="auto"), env("EMAIL_USE_SSL", default="False"))
+# Decision 2416: SSL only on a direct SSL port; anywhere else as before, with a warning.
+EMAIL_USE_TLS, EMAIL_USE_SSL, EMAIL_SECURITY_WARNING = smtp_security(
+    env("EMAIL_USE_TLS", default="auto"), env("EMAIL_USE_SSL", default="False"), env("EMAIL_PORT", default="587"))
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND",
     default="django.core.mail.backends.console.EmailBackend",

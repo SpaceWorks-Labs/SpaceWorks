@@ -15,7 +15,7 @@ Platform SMTP, SMS, push and Stripe Connect credentials normally live encrypted 
 | `EMAIL_HOST_USER` | `''` | Fallback SMTP user. |
 | `EMAIL_PORT` | `587` | Fallback SMTP port. |
 | `EMAIL_USE_TLS` | `True`, or `False` when SSL is on | Use STARTTLS for the fallback SMTP connection. |
-| `EMAIL_USE_SSL` | `False` | Use SSL from the first byte (port 465). With both this and `EMAIL_USE_TLS` set to `True`, STARTTLS is used and a warning says what to change. |
+| `EMAIL_USE_SSL` | `False` | Use SSL from the first byte. Applies to port 465 (or 2465) with `EMAIL_USE_TLS` not `True`; otherwise it is ignored and a warning says what to change. |
 | `EMAIL_TIMEOUT` | `10` | Seconds a send over the fallback SMTP connection waits for the server, from 1 to 30. |
 | `GITHUB_API_TOKEN` | `''` | Optional; raises the GitHub rate limit for maker-profile contribution refresh and the hackathon first-commit flag. |
 | `WEB_PUSH_VAPID_PRIVATE_KEY` | `''` | Secret. Base64url raw P-256 private scalar for browser notifications (W3C Web Push); the public key is derived. Blank = browser notifications dormant. Generate once per deployment and keep it: rotating it invalidates every browser subscription. |

@@ -1,6 +1,8 @@
 """Bounded read-only service diagnostics and explicit selected test mail."""
 
+import importlib.util
 import json
+from pathlib import Path
 from urllib.request import Request, urlopen, HTTPRedirectHandler, build_opener
 
 from .errors import SetupError
@@ -78,16 +80,20 @@ def scanner_probe(values, answers):
     return {"status": "passed", "signature_and_stream_checks": "required"}
 
 
-def _both_on(values):
-    """The app's rule (backend/config/mail_security.py): TLS left unset gives way to SSL."""
-    def on(name):
-        value = values.get(name, "")
-        try:
-            return int(value) != 0
-        except ValueError:
-            return value.lower().strip() in ("true", "on", "ok", "y", "yes", "1")
+def mail_security():
+    """backend/config/mail_security.py, the one place for the rule; it sits under /app in the image."""
+    root = Path(__file__).resolve().parents[2]
+    path = root / "backend/config/mail_security.py"
+    spec = importlib.util.spec_from_file_location("mail_security_rule",
+                                                  path if path.is_file() else root / "config/mail_security.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
-    return on("EMAIL_USE_TLS") and on("EMAIL_USE_SSL")
+
+def _ignored_ssl(values):
+    return bool(mail_security().smtp_security(
+        values.get("EMAIL_USE_TLS", "auto"), values.get("EMAIL_USE_SSL", ""), values.get("EMAIL_PORT", 587))[2])
 
 
 def email_probe(values, answers, *, send=False):
@@ -95,8 +101,8 @@ def email_probe(values, answers, *, send=False):
     if answers["provider"] == "render" and answers["profile"] == "free" and provider == "smtp":
         raise SetupError("render_smtp_blocked", "Select an HTTP email provider for Render Free.")
     if provider == "smtp":
-        if not values.get("EMAIL_HOST") or _both_on(values):
-            raise SetupError("smtp_configuration", "Supply a real SMTP host and select TLS or SSL, never both.")
+        if not values.get("EMAIL_HOST") or _ignored_ssl(values):
+            raise SetupError("smtp_configuration", "Supply a real SMTP host; select TLS, or SSL on port 465 or 2465, never both.")
     else:
         from .secret_files import read_config
         path = values.get("EMAIL_PROVIDER_CONFIG_FILE")

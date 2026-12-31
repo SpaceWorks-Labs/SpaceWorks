@@ -1,12 +1,14 @@
 """Decision 2416: the app honours EMAIL_USE_SSL, and a new setup is refused the pair an old one keeps."""
 import importlib.util
+import os
+import re
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
 
-from config.mail_security import BOTH, smtp_security
+from config.mail_security import BOTH, OTHER_PORT, SSL_PORTS, smtp_security
 from tests.test_host_setup_questions_behavior import BASH
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -19,38 +21,47 @@ def probe():
     return importlib.import_module("cloud_setup.service_probes")
 
 
-@pytest.mark.parametrize(("tls", "ssl", "expected", "both"), [
-    ("auto", "False", (True, False), False),  # nothing set: STARTTLS, as before
-    ("True", "False", (True, False), False),
-    ("False", "False", (False, False), False),
-    ("", "False", (False, False), False),  # an empty value read as off before, and still does
-    ("auto", "True", (False, True), False),  # SSL alone
-    ("False", "True", (False, True), False),
-    ("True", "True", (True, False), True),  # sends as it did when SSL was ignored; only a new setup is refused it
-    ("yes", "1", (True, False), True),
-])
-def test_the_app_keeps_tls_for_a_pair_that_a_new_setup_is_refused(tls, ssl, expected, both):
-    values = {"EMAIL_HOST": "smtp.example.org", "EMAIL_USE_SSL": ssl}
-    if tls != "auto":
-        values["EMAIL_USE_TLS"] = tls
-    assert smtp_security(tls, ssl) == (*expected, both)
-    assert probe()._both_on(values) is both
+# Every pair on every port: what the release before EMAIL_USE_SSL was read did, and what happens now.
+TLS_VALUES = ("auto", "", "True", "true", "1", "yes", "False")
+SSL_VALUES = ("", "False", "True", "1")
+PORTS = (25, 465, 587, 2465, 2525)
 
 
-def test_a_running_server_with_both_on_is_warned_at_start_and_by_the_check(settings, caplog):
+def old_result(tls):
+    """`env.bool("EMAIL_USE_TLS", default=True)`; EMAIL_USE_SSL was never read."""
+    return (True if tls == "auto" else tls in ("True", "true", "1", "yes")), False
+
+
+@pytest.mark.parametrize("port", PORTS)
+@pytest.mark.parametrize("ssl", SSL_VALUES)
+@pytest.mark.parametrize("tls", TLS_VALUES)
+def test_only_a_direct_ssl_port_changes_what_a_running_server_does(tls, ssl, port):
+    asked, explicit = ssl in ("True", "1"), tls in ("True", "true", "1", "yes")
+    switched = asked and not explicit and port in (465, 2465)
+    warning = "" if switched or not asked else BOTH if explicit else OTHER_PORT
+    assert smtp_security(tls, ssl, str(port)) == (*((False, True) if switched else old_result(tls)), warning)
+    values = {"EMAIL_USE_SSL": ssl, "EMAIL_PORT": str(port), **({} if tls == "auto" else {"EMAIL_USE_TLS": tls})}
+    assert probe()._ignored_ssl(values) is bool(warning)  # a new setup is refused exactly the warned pairs
+
+
+def test_a_running_server_with_an_ignored_ssl_is_warned_at_start_and_by_the_check(settings, caplog):
     from apps.integrations.mail_security_check import tls_and_ssl_check, warn_at_start
 
-    settings.EMAIL_TLS_AND_SSL = False
+    settings.EMAIL_SECURITY_WARNING = ""
     warn_at_start()
     assert tls_and_ssl_check() == [] and "EMAIL_USE_SSL" not in caplog.text
-    settings.EMAIL_TLS_AND_SSL = True
-    warn_at_start()
-    assert [(found.id, found.msg) for found in tls_and_ssl_check()] == [("integrations.W2416", BOTH)]
-    assert BOTH in caplog.text and "set EMAIL_USE_TLS=False" in BOTH
+    for warning in (BOTH, OTHER_PORT):
+        settings.EMAIL_SECURITY_WARNING = warning
+        warn_at_start()
+        assert [(found.id, found.msg) for found in tls_and_ssl_check()] == [("integrations.W2416", warning)]
+        assert warning in caplog.text
 
 
-@pytest.mark.parametrize(("tls", "ssl", "expected"), [("0", "1", "SMTP_SSL"), ("1", "0", "SMTP")])
-def test_the_installer_check_connects_the_way_the_app_will(monkeypatch, tls, ssl, expected):
+@pytest.mark.parametrize(("tls", "ssl", "port", "expected"), [
+    ("False", "True", "465", ["SMTP_SSL"]), ("", "1", "2465", ["SMTP_SSL"]), ("true", "True", "587", ["SMTP", "starttls"]),
+    ("1", "", "587", ["SMTP", "starttls"]), ("", "", "587", ["SMTP", "starttls"]),
+    ("", "True", "587", ["SMTP", "starttls"]), ("False", "True", "25", ["SMTP"])])
+def test_the_installer_check_connects_the_way_the_app_will(monkeypatch, tls, ssl, port, expected):
     spec = importlib.util.spec_from_file_location("probe_external_ssl", ROOT / "scripts/installer/probe-external.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -60,27 +71,55 @@ def test_the_installer_check_connects_the_way_the_app_will(monkeypatch, tls, ssl
         def __init__(self, kind):
             opened.append(kind)
 
-        def __getattr__(self, _name):
-            return lambda *args, **kwargs: None
+        def __getattr__(self, name):
+            return lambda *args, **kwargs: opened.append(name) if name == "starttls" else None
 
     monkeypatch.setattr(module.smtplib, "SMTP", lambda *a, **k: Server("SMTP"))
     monkeypatch.setattr(module.smtplib, "SMTP_SSL", lambda *a, **k: Server("SMTP_SSL"))
-    for name, value in {"HOST": "smtp.example.org", "PORT": "465", "TLS": tls, "SSL": ssl}.items():
+    for name, value in {"HOST": "smtp.example.org", "PORT": port, "TLS": tls, "SSL": ssl}.items():
         monkeypatch.setenv("SW_PROBE_SMTP_" + name, value)
     module.check_email()
-    assert opened == [expected]
+    assert opened == expected
+
+
+def installer(script, **env):
+    preamble = ("set -uo pipefail\nsource scripts/installer/outside-services.sh\n"
+                "env_setting() { echo \"$1=$2\"; }\nwrite_signin_environment() { :; }\n")
+    return subprocess.run([BASH, "-c", preamble + script], cwd=ROOT, env={**os.environ, "EMAIL_USE_SSL": "", **env},
+                          text=True, capture_output=True, timeout=60)
 
 
 @pytest.mark.skipif(not BASH, reason="requires bash")
 @pytest.mark.parametrize(("port", "use_ssl", "tls_line", "ssl_line"), [
-    ("587", "", "True", "False"), ("465", "", "False", "True"), ("2525", "True", "False", "True")])
+    ("587", "", "True", "False"), ("465", "", "False", "True"), ("2465", "True", "False", "True")])
 def test_the_installer_saves_one_of_the_two(port, use_ssl, tls_line, ssl_line):
-    script = ("set -uo pipefail\nsource scripts/installer/outside-services.sh\n"
-              "env_setting() { echo \"$1=$2\"; }\nwrite_signin_environment() { :; }\n"
-              f"EMAIL_CHOICE=2 SMTP_PORT={port} SMTP_HOST=h SMTP_TLS=Y EMAIL_USE_SSL={use_ssl}\n"
-              "write_outside_environment\n")
-    out = subprocess.run([BASH, "-c", script], cwd=ROOT, text=True, capture_output=True, timeout=60).stdout
+    out = installer(f"EMAIL_CHOICE=2 SMTP_PORT={port} SMTP_HOST=h SMTP_TLS=Y\nwrite_outside_environment\n",
+                    EMAIL_USE_SSL=use_ssl).stdout
     assert f"EMAIL_USE_TLS={tls_line}" in out and f"EMAIL_USE_SSL={ssl_line}" in out
+
+
+@pytest.mark.skipif(not BASH, reason="requires bash")
+@pytest.mark.parametrize("port", ["25", "587", "2525"])
+def test_the_installer_refuses_ssl_on_another_port_before_saving(port):
+    result = installer("SETUP_NON_INTERACTIVE=1\n"
+                       f"question() {{ case $1 in EMAIL_CHOICE) EMAIL_CHOICE=2 ;; SMTP_PORT) SMTP_PORT={port} ;; "
+                       "*) printf -v \"$1\" x ;; esac; }\nask_outside_email\necho SAVED\n", EMAIL_USE_SSL="True")
+    assert result.returncode == 64 and "SAVED" not in result.stdout
+    assert f"port 465 or 2465: remove it, or give one of those ports instead of {port}." in result.stderr
+
+
+def test_the_installer_and_the_rule_name_the_same_ssl_ports():
+    shell = (ROOT / "scripts/installer/outside-services.sh").read_text(encoding="utf-8")
+    body = shell.split("outside_smtp_ssl() {")[1].split("}\n\n")[0]
+    assert tuple(int(found) for found in re.findall(r"== (\d+)", body)) == SSL_PORTS
+
+
+def test_the_cloud_setup_questions_save_ssl_for_port_465(monkeypatch):
+    probe()  # puts scripts/ on the path
+    interactive = importlib.import_module("cloud_setup.interactive")
+    source = (ROOT / "scripts/cloud_setup/interactive.py").read_text(encoding="utf-8")
+    assert "port in mail_security().SSL_PORTS" in source
+    assert interactive.mail_security().SSL_PORTS == SSL_PORTS
 
 
 @pytest.mark.parametrize("name", ["docker-compose.yml", "docker-compose.prod.yml", "docker-compose.cloud.yml",

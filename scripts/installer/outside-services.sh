@@ -178,9 +178,10 @@ ask_outside_storage() {
   fi
 }
 
-# SSL from the first byte (port 465, or EMAIL_USE_SSL given); STARTTLS is then not used.
+# Ports for SSL from the first byte; STARTTLS is then not used. The same two as backend/config/mail_security.py
+# (a test compares them): these questions run before there is an image to ask.
 outside_smtp_ssl() {
-  [[ "${SMTP_PORT:-587}" == 465 || "${EMAIL_USE_SSL:-}" =~ ^([Tt][Rr][Uu][Ee]|1|[Yy][Ee][Ss]|[Oo][Nn])$ ]]
+  [[ "${SMTP_PORT:-587}" == 465 || "${SMTP_PORT:-587}" == 2465 ]]
 }
 
 check_outside_email_tls() {
@@ -197,13 +198,18 @@ ask_outside_email() {
   [[ "$EMAIL_CHOICE" == 2 ]] || return 0
   question SMTP_HOST 'SMTP host' '' host || return 1
   question SMTP_PORT 'SMTP port' 587 integer:1:65535 || return 1
+  if ! outside_smtp_ssl && [[ "${EMAIL_USE_SSL:-}" =~ ^([Tt][Rr][Uu][Ee]|[1-9][0-9]*|[Yy]([Ee][Ss])?|[Oo][NnKk])$ ]]; then
+    echo "EMAIL_USE_SSL is for port 465 or 2465: remove it, or give one of those ports instead of $SMTP_PORT." >&2
+    if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 ]]; then exit 64; fi
+    return 64
+  fi
   question SMTP_USER 'SMTP user (blank = none)' '' optional || return 1
   question SMTP_PASSWORD 'SMTP password (blank = none)' '' secret || return 1
   if outside_smtp_ssl; then
     if [[ "${SETUP_NON_INTERACTIVE:-0}" == 1 && -n "${INPUT_ANSWERS[SMTP_TLS]+present}" ]]; then
       INPUT_USED[SMTP_TLS]=1
       [[ ! "${INPUT_ANSWERS[SMTP_TLS]}" =~ ^[Yy] ]] \
-        || { echo 'Port 465 and EMAIL_USE_SSL use SSL; remove SMTP_TLS or set it to N.' >&2; exit 64; }
+        || { echo 'Ports 465 and 2465 use SSL; remove SMTP_TLS or set it to N.' >&2; exit 64; }
     fi
     SMTP_TLS=N
   else

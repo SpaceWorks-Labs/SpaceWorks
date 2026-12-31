@@ -45,6 +45,9 @@ EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
+# Django waits for a silent SMTP server without limit unless this is set. It covers every send that opens no
+# connection of its own; the 1 to 30 second bounds are those of `mail_providers.connections`.
+EMAIL_TIMEOUT = min(max(env.int("EMAIL_TIMEOUT", default=10), 1), 30)
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="Makerspace <noreply@makerspace.local>")
 EMAIL_PROVIDER = env("EMAIL_PROVIDER", default="")
 EMAIL_PROVIDER_CONFIG_FILE = env("EMAIL_PROVIDER_CONFIG_FILE", default="")

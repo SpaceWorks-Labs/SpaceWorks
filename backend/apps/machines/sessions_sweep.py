@@ -77,6 +77,7 @@ def _failed_charges(now):
     from apps.machines.models import MachineSession
     from apps.machines.sessions_billing import CHARGE_FAILED, CHARGE_FREE, charge_audits
     from apps.makerspaces.scheduled_scope import live_space_ids
+    from apps.operations.cloud_jobs import rotation
     from apps.payments.models import Payment
 
     logs = charge_audits(makerspace_id=OuterRef("makerspace_id"), session_id=Cast(OuterRef("pk"), CharField()))
@@ -88,7 +89,9 @@ def _failed_charges(now):
         makerspace_id__in=live_space_ids((MACHINE_SESSIONS_FEATURE, "charges.enabled", "charges.machines")),
         ended_at__isnull=False, billable=True, service_request__isnull=True,
     ).filter(Exists(failures), ~Exists(recent), ~Exists(logs.filter(action=CHARGE_FREE)), ~Exists(payments))
-    return rbac.scope_for_scheduled_work(rows).select_related("makerspace", "machine", "member").order_by("pk")[:LIMIT]
+    # In turn: the sessions of a read-only or frozen space stay due and must not fill every run.
+    return rotation.turn(rbac.scope_for_scheduled_work(rows).select_related("makerspace", "machine", "member"),
+                         "machine-session-charges", LIMIT)
 
 
 def run_session_sweep(*, now=None):

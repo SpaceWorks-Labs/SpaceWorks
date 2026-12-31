@@ -28,7 +28,7 @@ def sweep_missing_loan_charges(*, now=None, limit=100, makerspace_id=None):
     from apps.hardware_requests.loan_charges_return import on_request_closed, void_uncollected_deposit
     from apps.hardware_requests.models import HardwareRequest
     from apps.makerspaces.scheduled_scope import live_space_ids
-    from apps.operations.cloud_jobs import bounded
+    from apps.operations.cloud_jobs import bounded, rotation
     from apps.payments.models import Payment
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
     from apps.tenant_migration.space_history import only_from_here
@@ -72,7 +72,9 @@ def sweep_missing_loan_charges(*, now=None, limit=100, makerspace_id=None):
             else:
                 missing &= ~Exists(payment)
             ready = missing if ready is None else ready | missing
-        for row in bounded.page(candidates.filter(ready).order_by("pk")[:limit], f"loan-missing-{stage}:{makerspace_id}"):
+        label = f"loan-missing-{stage}:{makerspace_id}"
+        # In turn: the loans of a read-only or frozen space stay due and must not fill every run.
+        for row in bounded.page(rotation.turn(candidates.filter(ready), label, limit), label):
             with fanout_tenant_write(row.makerspace_id, operation="loan_charge_recovery", counts=counts) as allowed:
                 if allowed:
                     if stage == "pickup_close":

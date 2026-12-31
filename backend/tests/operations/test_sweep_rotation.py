@@ -1,5 +1,5 @@
 """Bounded sweeps take turns, so rows that stay due never starve the rows behind them (servability L1)."""
-from contextlib import nullcontext
+from contextlib import contextmanager, nullcontext
 from types import SimpleNamespace
 from unittest import mock
 from uuid import UUID
@@ -219,6 +219,23 @@ def follow_ups():
         join_followup._send_for_space(Makerspace(pk=1), timezone.now())
 
 
+def loan_charges():
+    from apps.hardware_requests.tasks_loans import sweep_missing_loan_charges
+    sweep_missing_loan_charges(limit=5)
+
+
+def session_charges():
+    from django.utils import timezone
+    from apps.machines import sessions_sweep
+    list(sessions_sweep._failed_charges(timezone.now()))
+
+
+def report_exports():
+    from django.utils import timezone
+    from apps.operations.report_export_jobs import sweep_export_jobs
+    sweep_export_jobs(timezone.now())
+
+
 @pytest.mark.parametrize("sweep,passes", [
     (events_expiry, 1), (events_reminder, 1), (pay_window, 1), (broadcasts, 1), (certificate_batches, 2),
     (pledges, 1), (perks, 1), (job_flow, 5), (sessions, 1), (supervised, 1), (admissions, 8), (join_order, 2),
@@ -226,10 +243,11 @@ def follow_ups():
     (photo_batches, 1), (key_jobs, 1), (escalations, 1), (media_grants, 1),
     (import_payloads, 1), (trials, 1), (announcements, 2),
     (card_jobs, 3), (card_results, 2), (contributor_notices, 2), (follow_ups, 1),
+    (loan_charges, 3), (session_charges, 1), (report_exports, 2),
 ], ids=lambda value: getattr(value, "__name__", ""))
 def test_each_sweep_continues_after_the_last_run(monkeypatch, sweep, passes):
     """The due list starts behind the row where the previous run stopped."""
-    uuid_keys = sweep in (artifacts, expired_archives, subject_exports)
+    uuid_keys = sweep in (artifacts, expired_archives, subject_exports, report_exports)
     last = UUID(int=41) if uuid_keys else 41
     taken = []
     real = rotation.take
@@ -251,3 +269,35 @@ def test_each_sweep_continues_after_the_last_run(monkeypatch, sweep, passes):
     assert len(taken) == len(set(taken)) == passes
     after = last.hex if uuid_keys else f"> {last}"
     assert sum(" > " in sql and str(after) in sql.replace("-", "") for sql in queries) >= passes
+
+
+@pytest.mark.parametrize("raising", [False, True])
+def test_event_designs_that_stay_due_do_not_keep_card_jobs_out_of_a_free_chunk(monkeypatch, raising):
+    """R31 N3: 25 designs of a frozen space filled every chunk of 25, so no card job was ever worked on."""
+    from apps.card_designs import cutouts, job_runner, staff_card_hooks, tasks
+
+    done = []
+
+    @contextmanager
+    def frozen(space_id, **_values):
+        done.append(space_id)
+        yield False
+
+    def run_chunk(job_id):
+        done.append(f"job {job_id}")
+        if raising:
+            raise RuntimeError("no answer")
+
+    monkeypatch.setattr(cutouts, "resume_stuck", lambda **_k: 0)
+    monkeypatch.setattr(staff_card_hooks, "retry_staff_card_revocations", lambda **_k: None)
+    monkeypatch.setattr(job_runner, "run_chunk", run_chunk)
+    monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", frozen)
+    monkeypatch.setattr(rotation, "take", lambda _rows, _label, limit: [7][:limit])
+    monkeypatch.setattr(rotation, "batch", lambda _rows, _label, limit: SimpleNamespace(
+        values_list=lambda *_fields: [(pk, 5) for pk in range(1, 26)][:limit]))
+    with bounded.scope(SimpleNamespace(limit=25, checkpoint={}, check=lambda: None)) as progress:
+        try:
+            tasks.resume_card_jobs.run()
+        except bounded._StopChunk:
+            pass
+    assert done == ["job 7"] + [5] * 24 and progress.processed == 25

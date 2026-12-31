@@ -45,6 +45,15 @@ def resume_card_jobs(limit=25):
     from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
+    # First: on the free profile one job takes one row of the chunk, while designs that stay due can fill all of it.
+    rows = CardJob.objects.filter(servable_q("makerspace"), state__in=("queued", "running")).filter(
+        Q(lease_until__isnull=True) | Q(lease_until__lte=timezone.now()))
+    for job_id in bounded.items(rotation.take(rows, "card-jobs", bounded.rows(limit, heavy=True))):
+        with keep_going("card_job.resume", job_id=job_id):  # one that raises must not end the sweeps below
+            if not bounded.active():
+                dispatch(job_id)
+            elif run_chunk(job_id):
+                bounded.defer()
     resume_stuck(limit=bounded.rows(25))
     retry_staff_card_revocations(limit=limit)
     due_designs = CardDesign.objects.filter(
@@ -59,14 +68,6 @@ def resume_card_jobs(limit=25):
               fanout_tenant_write(space_id, operation="card_design.event_reconcile", counts=counts) as allowed):
             if allowed:
                 design_published(design_id)
-    rows = CardJob.objects.filter(servable_q("makerspace"), state__in=("queued", "running")).filter(
-        Q(lease_until__isnull=True) | Q(lease_until__lte=timezone.now()))
-    for job_id in bounded.items(rotation.take(rows, "card-jobs", bounded.rows(limit, heavy=True))):
-        if bounded.active():
-            if run_chunk(job_id):
-                bounded.defer()
-        else:
-            dispatch(job_id)
 
 
 @shared_task

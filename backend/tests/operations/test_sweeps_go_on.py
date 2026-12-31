@@ -84,6 +84,7 @@ def test_report_files_and_exports(worked, monkeypatch):
     worked.patch(files, "_queue_expired_file", worked.step)
     worked.patch(files, "_delete_one", worked.step)
     worked.patch(exports, "run_export_job", worked.step)
+    worked.patch(exports.rotation, "turn", lambda rows, _label, limit: rows)
     from django.utils import timezone
     files.sweep_report_files(timezone.now())
     exports.sweep_export_jobs(timezone.now())
@@ -105,6 +106,7 @@ def test_expired_exports(worked, monkeypatch):
         yield
 
     worked.patch(exports, "report_file_write", write)
+    worked.patch(exports.rotation, "turn", lambda rows, _label, limit: rows)
     worked.patch(exports, "lock_makerspace_rows", create_autospec(exports.lock_makerspace_rows, side_effect=lambda *args, **kwargs: (_ for _ in ()).throw(NotFound())))
     exports.sweep_export_jobs(timezone.now())
     assert worked.seen == [1, 2, 3]

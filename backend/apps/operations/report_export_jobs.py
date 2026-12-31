@@ -27,7 +27,7 @@ from apps.tenant_migration.gate_runtime import tenant_write
 from config.locale_resolution import override_for
 
 from . import reports
-from .cloud_jobs import bounded
+from .cloud_jobs import bounded, rotation
 from .models_report_exports import ReportExportJob
 from .models_report_schedules import ReportFileCleanup
 from .report_definitions_machines import MACHINE_REPORT_KEYS
@@ -242,12 +242,14 @@ def _run_locked_export(job_id, space_id):
 
 
 def sweep_export_jobs(now):
-    jobs = ReportExportJob.objects.filter(status="queued", expires_at__gt=now).order_by("created_at", "pk")
-    for job in bounded.page(jobs.only("pk")[:10], "queued-report-exports"):
+    # In turn, both: the jobs of a frozen or moved space stay in the list and must not fill every run.
+    jobs = ReportExportJob.objects.filter(status="queued", expires_at__gt=now)
+    for job in bounded.page(rotation.turn(jobs.only("pk"), "queued-report-exports", 10), "queued-report-exports"):
         with keep_going("report_export", job_id=str(job.pk)):
             run_export_job(job.pk)
     expired = ReportExportJob.objects.filter(expires_at__lte=now).order_by("pk")
-    for job in bounded.page(expired.only("pk", "makerspace")[:100], "expired-report-exports"):
+    page = rotation.turn(expired.only("pk", "makerspace"), "expired-report-exports", 100)
+    for job in bounded.page(page, "expired-report-exports"):
         with keep_going("report_export_expiry", job_id=str(job.pk)), suppress(SourceMigrationGateClosed), \
                 report_file_write(job.makerspace_id, "report_delivery_retention"):
             owners = (job.makerspace_id,)  # an archived space owes the deletion too

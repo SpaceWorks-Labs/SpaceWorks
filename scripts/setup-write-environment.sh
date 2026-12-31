@@ -184,7 +184,7 @@ check_supplied_continuity_keys() {
     stored="$(env_file_value "$name" "$file")" || return
     same_key "$name" "$stored" "${!name}" || refuse_other_stored_key "$name" "$file"
   done
-  check_key_ring_version "$file"
+  check_key_ring_version "$file" && check_account_key_is_its_own "$file"
 }
 
 write_continuity_keys() {

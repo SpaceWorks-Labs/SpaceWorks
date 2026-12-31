@@ -280,6 +280,31 @@ def test_the_event_keys_keep_the_one_alphabet_the_app_reads(tmp_path, name, valu
     assert result.returncode != 0 and f"{name} is not a complete key" in result.stderr
 
 
+@pytest.mark.parametrize("step", ["write_continuity_keys .env\n", "plan_key_backfill\n", "backfill_absent_continuity_keys\n"])
+def test_a_push_key_the_app_cannot_use_is_refused(tmp_path, step):
+    (tmp_path / ".env").write_bytes(b"SECRET_KEY=existing\n")
+    result = run(tmp_path, steps=step, PUSH_TOKEN_HMAC_KEY="s" * 31)  # integrations/views_push.py needs 32
+    assert result.returncode != 0 and "PUSH_TOKEN_HMAC_KEY is not a complete key" in result.stderr
+    assert (tmp_path / ".env").read_bytes() == b"SECRET_KEY=existing\n"
+    assert run(tmp_path, steps=step, PUSH_TOKEN_HMAC_KEY="s" * 32).returncode == 0
+
+
+@pytest.mark.parametrize("name", ["PII_MASTER_KEY", "PII_SEARCH_HASH_KEY", "AUDIT_MAC_MASTER_KEY", "PUSH_TOKEN_HMAC_KEY", "SECRET_KEY"])
+def test_the_account_key_must_be_a_key_of_its_own(tmp_path, name):
+    settings = tmp_path / ".env"
+    other = URL_SAFE.rstrip("=") if name == "PII_SEARCH_HASH_KEY" else URL_SAFE
+    original = f"{'' if name == 'SECRET_KEY' else 'SECRET_KEY=existing'}\n{name}={other}\n".encode()
+    settings.write_bytes(original)
+    for step in ("write_continuity_keys .env\n", "backfill_absent_continuity_keys\n"):
+        result = run(tmp_path, steps=step, ACCOUNT_PII_MASTER_KEY=PLAIN)
+        assert result.returncode != 0 and f"ACCOUNT_PII_MASTER_KEY and {name} must be two different keys" in result.stderr
+        assert settings.read_bytes() == original and PLAIN not in result.stderr
+    # Both stored already: an update never stops on it, also when the same keys are given again.
+    settings.write_bytes(original + f"ACCOUNT_PII_MASTER_KEY={URL_SAFE}\n".encode())
+    stored = run(tmp_path, steps='check_supplied_continuity_keys "$ROOT/.env"\n', ACCOUNT_PII_MASTER_KEY=PLAIN)
+    assert stored.returncode == 0, stored.stderr
+
+
 def test_a_stored_key_in_another_form_does_not_stop_the_same_given_one(tmp_path):
     (tmp_path / ".env").write_text("ACCOUNT_PII_MASTER_KEY=older-form\n")
     result = run(tmp_path, ACCOUNT_PII_MASTER_KEY="older-form")

@@ -47,7 +47,7 @@ check_key_form() {
     API_CLIENT_ENC_KEY|AUDIT_MAC_MASTER_KEY|PII_MASTER_KEY|PII_MASTER_KEY_PREVIOUS|ACCOUNT_PII_MASTER_KEY|ACCOUNT_PII_MASTER_KEY_PREVIOUS)
       [[ "$2" =~ ^[A-Za-z0-9+/_-]{43}=$ ]] ;;
     PII_SEARCH_HASH_KEY) [[ "$2" =~ ^[A-Za-z0-9+/_-]{43}=?$ ]] ;;
-    EVENT_STATION_PIN_PEPPER) (( ${#2} >= 32 )) ;;
+    EVENT_STATION_PIN_PEPPER|PUSH_TOKEN_HMAC_KEY) (( ${#2} >= 32 )) ;;
   esac || die "$1 is not a complete key. Copy the whole value from your saved settings, without the quotes around it. Nothing was changed."
   [[ "$2" != *\\* ]] || die "$1 contains a backslash; a restore could not put it back. Nothing was changed."
   env_quote "$1" "$2" || die "$1 cannot be written to the settings file. Nothing was changed."
@@ -93,6 +93,21 @@ check_key_ring_version() {
   [[ -n "$ring" || "$version" != 1 ]] || return 0
   [[ "$version" =~ ^[1-9][0-9]*$ && "$ring" =~ \"$version\"[[:space:]]*: ]] || die "$name must be the number of a key \
 in EVENT_REGISTRATION_CREDENTIAL_KEYS. Give both values from the same saved settings. Nothing was changed."
+}
+
+# The app refuses saved account details while their key is also another key (encryption.E101). Two keys that are both
+# stored already are left alone: an update must not stop on them, and neither may be replaced here.
+check_account_key_is_its_own() {
+  local file="$1" name account other stored
+  stored="$(env_file_value ACCOUNT_PII_MASTER_KEY "$file")" || return
+  account="${stored:-${ACCOUNT_PII_MASTER_KEY:-}}"
+  [[ -n "$account" ]] || return 0
+  for name in PII_MASTER_KEY PII_SEARCH_HASH_KEY AUDIT_MAC_MASTER_KEY PUSH_TOKEN_HMAC_KEY SECRET_KEY; do
+    other="$(env_file_value "$name" "$file")" || return
+    [[ -z "$stored" || -z "$other" ]] || continue
+    ! same_key ACCOUNT_PII_MASTER_KEY "$account" "${other:-${!name:-}}" \
+      || die "ACCOUNT_PII_MASTER_KEY and $name must be two different keys. Nothing was changed."
+  done
 }
 
 # The keys a new server never makes itself: only written when they were given.

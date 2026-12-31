@@ -131,6 +131,24 @@ registry (no installation used it). A single-box install must move to standard c
 - **Browser test tooling** — the browser tests use pinned Playwright and accessibility-checker versions, and
   `./scripts/dev.sh e2e` installs the matching browser first. The development stack now accepts event RSVPs, and its
   sample data gives a box a QR label so the handover steps can scan it.
+- **Request size** — a request to the app is at most 1 MiB, and at most 10 MiB on the listed upload routes; larger is
+  answered `413 request_too_large`. The shipped proxies stop at 10 MiB. Large move files go up in parts.
+- **At the desk** — a due time on handouts, a receipt to print, a returning walk-in recognised by name, a link by which a
+  walk-in confirms an address for loan mail, and one button that reminds members who have not accepted the waiver.
+- **Module switch-off** — staff see what is still open before they switch an area off, and a member keeps the way to an
+  item still out while lending is off.
+- **Mail after an interruption** — receipts, invoices, refund decisions and some confirmations may go up to seven days
+  late if they are still true; other mail is closed after six hours, and staff get a summary of what was not sent.
+- **For operators** — the console names the server's version, a superadmin can send a test e-mail, platform problems are
+  mailed once a day, a server error shows a reference to search the logs for, and the installer checks DNS before it
+  asks you to confirm. New host commands include `scripts/backup-now.sh`, `scripts/change-web-address.sh`,
+  `scripts/move-space.sh` and `scripts/recover-superadmin.sh`.
+- **Smaller additions** — change your own e-mail address, switch on browser notifications, report a problem from an
+  item's or machine's public page, renew every approved card of a programme at once, filter the audit list by a person's
+  name, and a notice to staff when a payment account or a platform sender changes.
+- **Tests on GitHub** — the committed test suites run on GitHub again: affected tests on a push, the full suite nightly,
+  by the `full-tests` label and for a pull request into `main` ([testing by area](docs/TESTING-BY-AREA.md)).
+- **Thanks** — to GitHub user TinkeringDao for pull requests 40, 41 and 42.
 - **Dependency updates** — vite, parse5, htmlparser2 and pypdf were updated past published advisories. One Pillow
   advisory has no fixed release; it is in a feature SpaceWorks does not use and is accepted until 31 January 2027.
 - **Release images** — each release build installs operating-system packages again instead of reusing a cached
@@ -202,6 +220,7 @@ registry (no installation used it). A single-box install must move to standard c
   hosted elsewhere.
 - **Upload limits fixed** — the built-in web server no longer rejects bulk inventory imports over 1 MB
   or tenant-migration archive uploads; API bodies allow 10 MB and the archive import route 20 GB.
+  (1.0.0 replaces these two numbers; see **Request size** above.)
 - **Tests run locally only** — run `./scripts/dev.sh test` and `./scripts/dev.sh e2e` (or
   `./scripts/dev.sh affected`) before pushing. GitHub Actions runs basic checks only: frontend
   type-check, lint and build; backend error lint, system checks and missing migrations; the OpenAPI,

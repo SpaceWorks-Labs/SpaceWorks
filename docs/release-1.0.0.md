@@ -126,6 +126,31 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Reminders as one message.** A reminder is sent on one channel: the member's saved order, then the space's fallback order, then email. The next channel is tried only when the first has failed or been refused. New reminder kinds cover grace ending, payment pending and application waiting beside renewal due, grace started and lapsed, and each space can word its reminders with `{first_name}`, `{space_name}`, `{plan}`, `{due_date}`, `{amount}` and `{link}`, with a text-message length counter.
 - **Free hosting behind Cloudflare.** The installer's HTTPS option 4 runs the bundled stack behind a Cloudflare Tunnel with no open ports, Cloudflare R2 for files and an outside email service. See [free hosting behind Cloudflare](hosting/cloudflare-free.md).
 
+## At the desk, for members and for operators
+
+- **Handouts** can carry a due time, and there is a receipt to print. The walk-in form names a person who is already
+  known and says what is stored. A walk-in can confirm an e-mail address by a link, so that loan mail reaches them.
+- **Waiver.** One button reminds the active members who have not accepted the current waiver.
+- **Events.** A buyer reads what happened to the money of a place that ended. Staff can see and cancel a ticket offer,
+  and can open, correct and close mentor rounds.
+- **Members** can change their own e-mail address, switch on browser notifications and report a problem from an item's
+  or machine's public page.
+- **Staff** can renew every approved card of a programme with one button, filter the audit list by a person's name and
+  take back a guest invitation. Staff who manage payments are told when a payment account changes, and whole-space staff
+  when a platform or organization mail or message sender changes.
+- **Switching an area off** shows first what members still have open there. A member keeps the way to an item that is
+  still out while lending is off.
+- **Offline handovers.** A handover of an accepted request that already happened at an offline station is recorded when
+  the station syncs, and the audit log names every rule it did not meet. An online issue always gets the full check.
+- **Exact personal reasons.** When somebody acts for another person, only people who manage members read the exact
+  reason for a refusal (age, eligibility, restriction, membership). Others read that they should ask one of them.
+- **Operators.** The console names the version the server runs, a superadmin can send a test e-mail to their own address,
+  platform problems are mailed to superadmins once a day, and a server error shows a reference to search the logs for.
+  The installer checks DNS before you confirm and names the key files to copy off the server. Host commands:
+  `scripts/backup-now.sh`, `scripts/change-web-address.sh`, `scripts/move-space.sh` (receive a space that moves here)
+  and `scripts/recover-superadmin.sh`. On a server with systemd, a daily task removes finished recovery copies older
+  than 14 days and always keeps the newest of each kind.
+
 ## Security, resilience and sign-in
 
 - **Security fixes.** This release fixes security issues found in reviews of the code. Everybody on an earlier version should
@@ -191,6 +216,8 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   can answer, it stops and names the changes. See [update and recovery](update-recovery.md#an-update-that-was-interrupted).
 - **Your own reverse proxy.** No request to the app is larger than 10 MiB. Let your proxy pass that much; larger exceptions
   for the app can go. See [run behind a reverse proxy](how-to/reverse-proxy-and-control-plane.md).
+- **API clients that send large requests.** Outside the upload routes a request is at most 1 MiB, and larger is answered
+  `413 request_too_large`. Split large imports and posts.
 
 ### How it works now
 
@@ -226,6 +253,9 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **A machine that could not be switched off.** When an automatic power off fails or gets no answer, staff get one notice
   that the machine may still be running. Go and check it.
 - **Walk-ins.** The desk can send a walk-in a link to make their own account. Their loans stay with them.
+- **Mail after an interruption.** Receipts, invoices, refund decisions and some confirmations may go up to seven days late
+  if they are still true then. Other mail is closed after six hours, codes and links are not sent late, and staff get a
+  summary of what was not sent.
 - **Profile pictures.** Changing or removing one is refused for as long as one of the person's spaces is being copied for a
   backup or a move. Try again when the copy is done.
 
@@ -246,6 +276,13 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **While the platform operator has paused a space,** it sends no mail and no staff notices. Mail that was already waiting
   goes out when the pause ends.
 - **Some account notices are not sent again after an outage when personal data is encrypted.**
+- **A whole-server backup from 0.9.x cannot be restored on 1.0.0.** Make a new backup right after the update.
+- **Card mails for a large event take time.** At most 50 go out every 15 minutes, shared by all events.
+- **Some clean-ups handle a fixed number per run.** Entries that fail every time can hold up later ones:
+  clean-up of kiosk replay commands and station sign-ins takes the first 500 spaces; per space, one run takes up to 500
+  guest passes or invitations and 200 paused memberships; server-wide lists have fixed sizes too (10 space pauses to
+  lift, 100 imports, 200 backups without an off-site copy).
+- **Webhook deliveries of all spaces share one limit per run.** A space that sends very many can delay the others.
 - **While a space is being moved,** people can look but not change anything. Most downloads that are written to the audit
   log (reports, accounting, cards, tickets, quiz results, donations) are refused too, so download what you need before.
   Members who try to change something mostly read "Not found" instead of the reason. Tell them beforehand.
@@ -261,4 +298,24 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 
 ## Verification status
 
-This is release documentation for a build that has not finished its release gates. The complete backend regression, the browser/role/module/money matrix, PostgreSQL scenarios for the new connections, deployment and old-version upgrade rehearsals, a proven 0.9.2 rollback and exact final-image checks are still pending. Earlier passing results for the 0.11.0 candidate do not establish that this release is green. The sample limits and physical-printer limits recorded in the [0.11.0 candidate notes](release-0.11.0.md#verification-and-accepted-sample-limits) still apply.
+This is release documentation for a build that has not passed its release gates. Nothing below may be read as tested,
+verified or released. Earlier passing results for the 0.11.0 candidate do not show that this release is green. The sample
+limits and physical-printer limits recorded in the [0.11.0 candidate notes](release-0.11.0.md#verification-and-accepted-sample-limits)
+still apply.
+
+| Release gate | State |
+| --- | --- |
+| Full backend and frontend test suites on the release commit | Not run |
+| PostgreSQL scenarios | Not run |
+| Linux installer: fresh install and API-only | Not run |
+| Upgrade from 0.9.x, failed update and rollback | Not run |
+| Browser journeys (role, module and money paths) | Not run |
+| Published images, checksums and signature | Not run; no 1.0.0 release exists yet |
+
+Before the release, each row needs its result, the commit it ran on and a link to the run or log. The
+[security verification summary](security-summary-0.12.0.md) needs the same.
+
+Thanks to GitHub user TinkeringDao for pull requests
+[40](https://github.com/SpaceWorks-Labs/SpaceWorks/pull/40),
+[41](https://github.com/SpaceWorks-Labs/SpaceWorks/pull/41) and
+[42](https://github.com/SpaceWorks-Labs/SpaceWorks/pull/42).

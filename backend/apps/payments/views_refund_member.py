@@ -43,9 +43,9 @@ class MemberRefundRequestView(APIView):
                    409: OpenApiResponse(ErrorSerializer, description="refund_request_exists.")},
     )
     def post(self, request, makerspace_id, payment_id):
+        _require_member(request.user, makerspace_id)  # before the body: it must not tell one space from another
         payload = MemberRefundRequestSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        _require_member(request.user, makerspace_id)
         if former_member(request.user, makerspace_id):  # they see and pay, no more (decision 2382)
             raise PermissionDenied(gettext("Your membership here has ended. Ask the space about a refund."))
         payment = member_payment_queryset(request.user, makerspace_id).filter(pk=payment_id).first()

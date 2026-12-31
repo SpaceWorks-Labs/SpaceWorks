@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { StructuredApiError } from "../../lib/api/errors";
 import { PiiAccessBanner } from "./PiiAccessBanner";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
@@ -51,5 +52,20 @@ describe("PiiAccessBanner", () => {
     expect(await screen.findByText("A platform administrator can see personal data in this space right now.")).toBeInTheDocument();
     expect(screen.getAllByText(/Checking a disputed loan/).length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: /Open personal data access/ })).not.toBeInTheDocument();
+  });
+
+  it("a failed read can be tried again from the banner", async () => {
+    staffRequest.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "raw" })).mockResolvedValue(status({}));
+    renderBanner();
+    fireEvent.click(await screen.findByRole("button", { name: "Retry" }));
+    expect(await screen.findByText("Personal data in this space is masked for you.")).toBeInTheDocument();
+    expect(staffRequest).toHaveBeenCalledTimes(2);
+  });
+
+  it("a refusal offers no retry, because it answers the same way again", async () => {
+    staffRequest.mockRejectedValue(new StructuredApiError(403, { code: "permission_denied", detail: "raw" }));
+    renderBanner();
+    expect(await screen.findByRole("alert")).toHaveTextContent("This content is no longer available for your access.");
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 });

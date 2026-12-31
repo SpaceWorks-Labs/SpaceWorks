@@ -5,6 +5,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Callout, ErrorText, Field, StatusPill } from "../../components/ui";
 import { closePiiAccess, getPiiAccess, openPiiAccess, piiAccessKey, type PiiAccessGrant, type PiiAccessStatus } from "../../lib/api/piiAccess";
+import { isRetryable } from "../../lib/api/errors";
 import { BoxArt } from "../../components/BoxSpinner";
 import { useUnsavedWork } from "../../lib/unsavedWork";
 
@@ -31,7 +32,13 @@ export function PiiAccessBanner({ makerspaceId, compact = false }: { makerspaceI
     onSuccess: data => { setReason(""); setAsking(false); settle(data); } });
   const close = useMutation({ mutationFn: () => closePiiAccess(makerspaceId), onSuccess: settle });
 
-  if (!status.data) return status.error ? <ErrorText message={t`Couldn't load personal data access. Try again.`} /> : null;
+  if (!status.data) {
+    if (!status.error) return null;
+    // Retry only where a retry can succeed; a refusal answers the same way again (decision 588).
+    return isRetryable(status.error)
+      ? <ErrorText message={t`Couldn't load personal data access. Try again.`} onRetry={() => { void status.refetch(); }} />
+      : <ErrorText message={t`This content is no longer available for your access.`} />;
+  }
   const data = status.data;
   const submit = (event: FormEvent) => { event.preventDefault(); if (reason.trim().length >= 10) open.mutate(); };
 

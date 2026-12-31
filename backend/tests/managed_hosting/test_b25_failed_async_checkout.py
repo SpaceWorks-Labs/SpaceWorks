@@ -59,3 +59,14 @@ def test_a_late_success_of_the_old_page_settles_once_and_closes_the_new_one(worl
     row = HostingInvoice.objects.get(pk=invoice.pk)
     assert row.status == HostingInvoice.Status.PAID and row.provider_session_id == ""
     assert row.receipts.count() == 1 and expire.call_args.args == ("cs_2",)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_billing_contacts_hear_of_a_failed_delayed_payment_once(world, monkeypatch):
+    space, invoice, create, _ = world
+    online.start_checkout(space.pk, invoice.pk)
+    failed = _verify(monkeypatch, "checkout.session.async_payment_failed", "cs_1", str(invoice.pk), 100)
+    online.settle(failed)
+    online.settle(failed)  # redelivery
+    notices = AuditLog.objects.filter(action="platform.hosting_invoice_notice", meta__kind="payment_failed")
+    assert notices.count() == 1 and notices.get().meta["operator_ids"] == []

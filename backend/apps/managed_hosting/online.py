@@ -227,7 +227,7 @@ def settle(event):
     if not event or not str(event.get("invoice_id") or "").isdigit():
         return False
     if event.get("failed_session"):
-        release_failed_checkout(int(event["invoice_id"]), event["failed_session"])
+        release_failed_checkout(int(event["invoice_id"]), event["failed_session"], failed=True)
         return False
     with transaction.atomic():
         invoice = lock_audited_rows(HostingInvoice.objects.filter(pk=int(event["invoice_id"])), role="write", for_pii=True).first()

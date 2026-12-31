@@ -21,17 +21,20 @@ from .models import HostingInvoice
 logger = logging.getLogger(__name__)
 SOURCE = "platform.hosting_invoice"
 ACTION = "platform.hosting_invoice_notice"
-KINDS = ("issued", "paid", "voided", "due_soon", "overdue", "refund_failed")
+KINDS = ("issued", "paid", "voided", "due_soon", "overdue", "refund_failed", "payment_failed")
 # A refund of an extra payment that the provider refused after first accepting it: what is true for each side.
 REFUND_FAILED_PAYER = gettext_noop("A refund of an extra payment on hosting invoice {number} did not go through, "
                                    "so that money has not been returned yet. Contact the platform operator.")
 REFUND_FAILED_OPERATOR = gettext_noop("Platform billing: the refund of an extra payment on hosting invoice "
                                       "{number} failed. Open platform billing and send it again.")
+# A delayed bank payment that did not go through: for the space's billing contacts only.
+PAYMENT_FAILED = gettext_noop("A payment of hosting invoice {number} did not go through, so the invoice is still "
+                              "unpaid. Sign in and pay it again.")
 SUBJECT = gettext_noop("Hosting invoice {number}: {kind}")
 BODY = gettext_noop("Hosting invoice {number}: {amount} {currency}. Due: {due_on}. Sign in to review billing.")
 LABELS = {"issued": gettext_noop("issued"), "paid": gettext_noop("paid"), "voided": gettext_noop("voided"),
           "due_soon": gettext_noop("due soon"), "overdue": gettext_noop("overdue"),
-          "refund_failed": gettext_noop("refund failed")}
+          "refund_failed": gettext_noop("refund failed"), "payment_failed": gettext_noop("payment did not go through")}
 
 
 def recipients(invoice):
@@ -74,6 +77,8 @@ def notify(invoice, kind, *, slot=None):
         if existing:
             return existing
         managers, operators = recipients(row)
+        if kind == "payment_failed":  # the payer's side only
+            operators = set()
         receipt = audit.record(None, ACTION, target=row, meta={"kind": kind, "revision": revision,
             "makerspace_id": row.makerspace_id, "manager_ids": sorted(managers), "operator_ids": sorted(operators),
             "skip_reason": "" if managers or operators else "no_authorized_recipients"})
@@ -107,6 +112,9 @@ def render(envelope):
     if envelope.event == "hosting_invoice_refund_failed":
         number = HostingInvoice.objects.filter(pk=envelope.source_id).values_list("number", flat=True).first()
         text = gettext(REFUND_FAILED_PAYER).format(number=number)
+    elif envelope.event == "hosting_invoice_payment_failed":
+        number = HostingInvoice.objects.filter(pk=envelope.source_id).values_list("number", flat=True).first()
+        text = gettext(PAYMENT_FAILED).format(number=number)
     return {"subject": gettext("Hosting billing update"), "text": text,
             "link": f"/m/{envelope.makerspace.slug}/admin/usage?invoice={envelope.source_id}"}
 
@@ -136,6 +144,10 @@ def prepare(log):
     templates = configured.get(variant, configured).get(receipt.meta["kind"], {})
     with override_for(user=user):
         values["kind"] = gettext(LABELS[receipt.meta["kind"]])
+        if receipt.meta["kind"] == "payment_failed":
+            mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),
+                         text_body=gettext(PAYMENT_FAILED).format(**values))
+            return True
         if receipt.meta["kind"] == "refund_failed":  # no configured wording and no amount: the invoice's is not the refund's
             wording = REFUND_FAILED_OPERATOR if variant == "operator" else REFUND_FAILED_PAYER
             mail_content(log, to_email=user.email, subject=gettext(SUBJECT).format(**values),

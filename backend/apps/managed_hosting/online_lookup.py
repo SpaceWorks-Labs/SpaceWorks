@@ -117,7 +117,7 @@ def _apply_page(settings_row, invoice, handle, unpaid):
     if page.state == PAID:
         settle(page.event)
     elif page.state == FAILED:
-        release_failed_checkout(invoice.pk, handle)  # only while it is still the stored page
+        release_failed_checkout(invoice.pk, handle, failed=True)  # only while it is still the stored page
     elif page.state == OPEN_PAGE:
         unpaid.add(handle)
     elif page.state == DEAD:

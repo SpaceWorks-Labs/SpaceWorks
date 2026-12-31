@@ -50,6 +50,8 @@ def world(monkeypatch):
     monkeypatch.setattr(minors, "_local_today", lambda space: minors.date(2026, 12, 23))
     monkeypatch.setattr(minors.audit, "record", lambda actor, action, **kw: state.audited.append(action) or state.metas.append(kw.get("meta")))
     monkeypatch.setattr(notifications_guardian, "notify_requested", lambda profile: None)
+    monkeypatch.setattr(notifications_guardian, "transaction", SimpleNamespace(  # the guardian mail waits for a commit
+        atomic=nullcontext, on_commit=lambda call, robust: None))
     monkeypatch.setattr(guardian_link, "connected_addresses", lambda profile: ["digest"])
     state.signer = "Ida Signer"  # who signed the consent on file, until a save ends it
     monkeypatch.setattr(minors, "signed_by", lambda profile: None if state.revoked else state.signer)

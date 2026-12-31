@@ -159,7 +159,8 @@ export function RecordMinorDialog({ makerspaceId, minor: opened, onClose, onSave
     </div>
   </Modal>
   {minor ? <ConfirmDialog open={removing} tone="danger" title={t`Remove the guardian of ${ph({ userName: minor.user_name })}?`} confirmLabel={t`Remove guardian`}
-    message={t`The guardian's name and contact details are erased and any consent on file ends. The minor is refused until a new guardian signs.`}
+    message={t`The guardian's name and contact details are erased and any consent on file ends. The minor is refused until a new guardian signs.`
+      + (minor.guardian_user_id === null && !minor.guardian_email ? ` ${t`No e-mail address is stored for this guardian, so they are not told.`}` : "")}
     pending={remove.isPending} error={remove.error} onCancel={() => setRemoving(false)} onConfirm={() => remove.mutate(minor)} /> : null}</>;
 }
 

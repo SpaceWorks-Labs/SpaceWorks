@@ -8,6 +8,7 @@ to the guardian: it never carries the minor's name, age or any detail (the guard
 in), and the minor is never notified. Staff made the record and the audit row keeps it.
 """
 import logging
+from functools import partial
 
 from django.db import transaction
 from django.utils.translation import gettext
@@ -107,14 +108,37 @@ def notify_terms_changed(makerspace):
     return sent
 
 
-def tell_ended(profile, former, ended):
+def tell_ended(profile, former, ended, address=""):
     """Call inside the change, after the save. ``former``: the account that was connected before it; ``ended``: how
-    many consents it ended. The former guardian hears that they were disconnected, the member that a consent ended."""
+    many consents it ended. ``address``: the guardian e-mail stored before it, used when there was no account.
+    The former guardian hears that they were disconnected, the member that a consent ended."""
     left = former if former is not None and former.pk != profile.guardian_user_id else None
     if left is not None:
         notify_ended(profile, left, "guardian", profile.updated_at.isoformat())
     if ended:
         notify_ended(profile, None, "member", profile.updated_at.isoformat())
+    if ended and former is None and address:  # signed at the desk: the e-mail is the only way to reach them
+        transaction.on_commit(partial(mail_ended, profile, address), robust=True)
+
+
+def mail_ended(profile, address):
+    """One neutral mail, saying no more about the minor than the consent mail did; none to a "not me" address."""
+    from apps.integrations.dispatch_outbox import dispatch_email
+    from apps.makerspaces.platform import feature_enabled
+    from apps.makerspaces.servability import is_servable
+    from config.locale_resolution import override_for
+
+    from .guardian_link import refuses
+
+    space = profile.makerspace
+    if not is_servable(space) or not feature_enabled(space, FEATURE) or refuses(profile, address):
+        return
+    with override_for(None, space):
+        subject = gettext("A guardian consent at %(space)s has ended") % {"space": space.name}
+        text = gettext("The guardian consent for a young person at %(space)s has ended. If you have questions, ask "
+                       "the staff there.") % {"space": space.name}
+    dispatch_email(to_email=address, subject=subject, text_body=text, makerspace=space, stream="membership",
+                   event=ENDED, audience="requester", feature="members")
 
 
 @safe_notification

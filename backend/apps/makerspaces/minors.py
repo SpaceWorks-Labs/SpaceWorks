@@ -151,7 +151,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         guardian = guardian_after_edit(profile, guardian_user, guardian_name, guardian_email, guardian_phone,
                                        guardian_change)
         signer = None if created else signed_by(profile)
-        former = None if created else profile.guardian_user
+        former, old_email = (None, "") if created else (profile.guardian_user, profile.guardian_email)
         if not created and guardian_change == CORRECTION and same_guardian(profile, guardian, guardian_change):
             audit_correction(actor, profile, guardian)
         if only_disconnects(profile, guardian, guardian_change):
@@ -170,7 +170,7 @@ def record_minor(actor, makerspace, user, *, date_of_birth="", declared_under_ag
         profile.guardian_link_due = due_after_save(actor, profile) if new_address and profile.guardian_email else None
         from .notifications_guardian import notify_requested, tell_ended
         notify_requested(profile)
-        tell_ended(profile, former, ended)
+        tell_ended(profile, former, ended, old_email)
     return profile
 
 
@@ -186,13 +186,13 @@ def remove_guardian(actor, makerspace, user, record_version=None):
         require_current(profile, record_version)
         if profile.guardian_user_id or profile.guardian_name or profile.guardian_email or profile.guardian_phone:
             former, revoked = profile.guardian_user, _revoke_live(actor, profile, "guardian_removed")
-            profile.guardian_user = None
+            old_email, profile.guardian_user = profile.guardian_email, None
             profile.guardian_name = profile.guardian_email = profile.guardian_phone = ""
             profile.save()
             audit.record(actor, "membership.minor_guardian_removed", makerspace=makerspace, target=profile,
                          meta={"consents_revoked": revoked})
             from .notifications_guardian import tell_ended
-            tell_ended(profile, former, revoked)
+            tell_ended(profile, former, revoked, old_email)
     return profile
 
 

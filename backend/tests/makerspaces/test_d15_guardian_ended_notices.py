@@ -64,3 +64,43 @@ def test_delivery_is_to_the_person_concerned_while_it_is_true(monkeypatch, role,
                                audience="requester", context={"role": role})
 
     assert notices.eligible(envelope) is expected
+
+
+@pytest.mark.parametrize(("former", "ended", "address", "mailed"), [
+    (None, 1, "g@family.test", 1),  # a signature at the desk
+    (None, 1, "", 0),  # nothing stored: nobody to write to
+    (None, 0, "g@family.test", 0),  # no consent ended
+    (5, 1, "g@family.test", 0),  # an account has the in-app notice
+])
+def test_a_guardian_without_an_account_is_mailed_after_the_commit(monkeypatch, former, ended, address, mailed):
+    later, mail = [], Mock()
+    monkeypatch.setattr(notices, "notify_ended", Mock())
+    monkeypatch.setattr(notices, "mail_ended", mail)
+    monkeypatch.setattr(notices.transaction, "on_commit", lambda call, robust: later.append(call))
+
+    notices.tell_ended(_profile(), SimpleNamespace(pk=former) if former else None, ended, address)
+
+    assert mail.call_count == 0
+    for call in later:
+        call()
+    assert mail.call_count == mailed
+
+
+@pytest.mark.parametrize("refused", [False, True])
+def test_the_mail_says_no_more_than_the_consent_mail_and_skips_a_not_me_address(monkeypatch, refused):
+    from contextlib import nullcontext
+
+    sent = Mock()
+    monkeypatch.setattr("apps.integrations.dispatch_outbox.dispatch_email", sent)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda *_: True)
+    monkeypatch.setattr("apps.makerspaces.guardian_link.refuses", lambda *_: refused)
+    monkeypatch.setattr("config.locale_resolution.override_for", lambda *_, **__: nullcontext())
+
+    notices.mail_ended(_profile(), "g@family.test")
+
+    assert sent.call_count == (0 if refused else 1)
+    if not refused:
+        words = (sent.call_args.kwargs["subject"] + " " + sent.call_args.kwargs["text_body"]).lower()
+        assert sent.call_args.kwargs["to_email"] == "g@family.test" and "rivera lab" in words
+        assert not any(word in words for word in ("removed", "replaced", "minor", "under age", "birth"))

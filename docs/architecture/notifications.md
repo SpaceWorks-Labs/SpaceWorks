@@ -88,6 +88,10 @@ flowchart LR
    `delivery_not_sent_in_time`. So is a code or link that was never stored. The limit is 6 hours. Only the kinds
    listed in `stale_pending.LASTING` may go out for 7 days: receipts and invoices, refund decisions, security notices,
    and invitations or places that are checked again, plus a guest booking that is still ahead and still stands.
+   Right before sending, the source asks again: a ticket claim is dropped when the event is over or called off
+   or the place was paid back, a card invite when the card is over, an event invitation when registration closed
+   while it waited, and a bill that waited past 6 hours when the charge is already paid or waived.
+   A new mail kind must be put on one of the two lists, or `tests/integrations/test_late_mail_kinds.py` fails.
    Staff get one summary alert per
    space and pass, except for rows from before the canonical outbox was activated. Security alerts keep their own recovery.
 6. **Copy.** Subjects and bodies are rendered in the recipient's language. They come from:

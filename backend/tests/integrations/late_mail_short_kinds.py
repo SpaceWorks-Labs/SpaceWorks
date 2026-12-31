@@ -1,8 +1,9 @@
 """Mail kinds that are closed after six hours. A new kind goes here, unless it stays true for seven days:
 then `stale_pending.LASTING` takes it, with the reason (decision 2404).
 
-A mail that stores no text and has no delivery source (codes, links, and notices such as `account_merged`,
-`security_email_notice` or `superadmin_recovered`) cannot be sent late at all, so it belongs here."""
+A mail that stores no text and has no delivery source (codes and links) cannot be sent late at all, so it
+belongs here. `account_merged`, `security_email_notice` and `superadmin_recovered` are listed by event, but
+their rows carry the source `accounts.security_notice`, which is lasting and writes the text again."""
 SHORT = frozenset("""
 accepted accepted_awaiting_form access_restored access_restricted account_merge_code account_merged
 account_restore accounts.security_alert accounts.sign_in_link adapter_access_denied adapter_attention

@@ -4,6 +4,7 @@ A call hands its event on as a literal, a module constant, or through a helper w
 the helper's callers are then read the same way. Anything else is reported as unreadable.
 """
 import ast
+from collections import Counter
 
 # The mail writers themselves. ``queue`` is a common name, so it counts only when it passes ``event=``.
 WRITERS = ("dispatch_email", "direct_mail_unless_routed", "queue")
@@ -84,9 +85,9 @@ def _parameters(function):
 
 
 def scan(sources):
-    """``sources``: module name -> text. Returns (event names, {(module, function) that cannot be read})."""
+    """``sources``: module name -> text. Returns (event names, unreadable calls per (module, function))."""
     modules = {name: _Module(name, text) for name, text in sources.items()}
-    helpers, events, unreadable = {}, set(), set()
+    helpers, events, unreadable = {}, set(), {}  # id(call) -> site
     while True:
         known = len(helpers)
         for module in modules.values():
@@ -101,8 +102,11 @@ def scan(sources):
                 spread = any(k.arg is None for k in call.keywords)  # ``**values`` hides its event
                 if target in helpers:
                     _, position, default = helpers[target]
-                    if expr is None and not spread:
-                        expr = call.args[position] if position is not None and position < len(call.args) else default
+                    starred = any(isinstance(a, ast.Starred) for a in call.args)  # positions unknown
+                    if expr is None and not starred and position is not None and position < len(call.args):
+                        expr = call.args[position]
+                    elif expr is None and not spread:
+                        expr = default
                 elif expr is None and name == "queue" and not spread:
                     continue
                 values = None if expr is None else _values(modules, module, expr)
@@ -115,9 +119,9 @@ def scan(sources):
                 if passed in positional + keyword:  # a helper: read what its callers pass
                     helpers.setdefault((module.name, function.name), _slot(function, passed))
                 else:
-                    unreadable.add(here)
+                    unreadable[id(call)] = here
         if len(helpers) == known:
-            return events - {""}, unreadable
+            return events - {""}, Counter(unreadable.values())
 
 
 def _slot(function, parameter):

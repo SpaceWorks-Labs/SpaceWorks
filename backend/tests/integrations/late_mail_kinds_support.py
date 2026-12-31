@@ -38,10 +38,14 @@ UNREADABLE = {
         "space_control_archive_reminder space_control_purge_reminder",
 }
 
+# How many unreadable mail calls a listed function holds, when it is not one. A further call added to a listed
+# function must be noticed too.
+CALLS = {("apps.operations.notifications_p2", "send"): 2}  # the built values, then their send
+
 
 @lru_cache(maxsize=1)
 def scanned():
-    """(events read from the mail calls, call sites whose event cannot be read)."""
+    """(events read from the mail calls, unreadable calls per (module, function))."""
     sources = {}
     for path in APPS.rglob("*.py"):
         if "migrations" not in path.parts:

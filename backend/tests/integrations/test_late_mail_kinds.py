@@ -1,6 +1,6 @@
 """Every mail kind is decided: late for seven days, or closed after six hours (database-free)."""
 from apps.integrations import stale_pending
-from tests.integrations.late_mail_kinds_support import UNREADABLE, named_events, scanned, written_kinds
+from tests.integrations.late_mail_kinds_support import CALLS, UNREADABLE, named_events, scanned, written_kinds
 from tests.integrations.late_mail_scan import scan
 from tests.integrations.late_mail_short_kinds import SHORT
 
@@ -22,8 +22,9 @@ def test_no_kind_is_on_both_lists_and_none_is_stale():
 
 def test_every_mail_call_whose_event_cannot_be_read_is_listed_with_its_events():
     unreadable = scanned()[1]
-    assert not unreadable - set(UNREADABLE), "Name the events of these mail calls in UNREADABLE."
-    assert not set(UNREADABLE) - unreadable, "These listed calls no longer exist or can be read now."
+    assert dict(unreadable) == {site: CALLS.get(site, 1) for site in UNREADABLE}, (
+        "Name the events of every unreadable mail call in UNREADABLE (and its number in CALLS), and drop "
+        "entries whose call is gone or can be read now.")
     assert not named_events() - LATE - SHORT
 
 
@@ -42,8 +43,8 @@ def test_the_scan_sees_each_way_a_new_mail_can_be_written():
             "    outer(row)\n"
             "    values = dict(to_email=row, event='built_values')\n"
             "def unreadable(row):\n    dispatch_email(event=row.event)\n"
-            "def spread(values):\n    dispatch_email(**values)\n"),
+            "def spread(values):\n    dispatch_email(**values)\n    dispatch_email(**values)\n"),
     }
     events, unreadable = scan(sample)
     assert events == {"routed_literal", "held_constant", "through_helper", "by_default", "built_values"}
-    assert unreadable == {("apps.a.mail", "unreadable"), ("apps.a.mail", "spread")}
+    assert unreadable == {("apps.a.mail", "unreadable"): 1, ("apps.a.mail", "spread"): 2}

@@ -12,20 +12,10 @@ def _row(level, event, title, body, url_path):
             "url_path": (url_path or "")[:300]}
 
 
-def write_staff_notice(makerspace, payload, *, source_intent="", readers=None, family=""):
-    """The one place that creates a staff feed row; the personal inbox copy goes with it.
-
-    The web app reads only the inbox, so a row created anywhere else reaches nobody there.
-    Callers want ``emit_notification``.
-    """
-    from apps.notifications.models import Notification
-
-    Notification.objects.create(makerspace_id=makerspace.pk, **payload)
-    _inbox_copy(makerspace, payload, source_intent=source_intent, readers=readers, family=family)
-
-
 def write_while_closed(makerspace, *, title, level, event, body, url_path, source_intent):
     """For what a space hears also while it is paused, suspended or frozen for a move.
+
+    This module alone creates feed rows; everything else calls ``emit_notification``.
 
     The feed row is written now, inside the caller's own lock; the inbox copy follows the commit.
     ``source_intent`` is the outbox identity, so an outbox inbox row and this one are the same row.
@@ -38,6 +28,7 @@ def write_while_closed(makerspace, *, title, level, event, body, url_path, sourc
 
 
 def _inbox_copy(makerspace, payload, *, source_intent="", readers=None, family=""):
+    """The web app reads only the inbox. It takes its own tenant gate, so a frozen space gets nothing."""
     try:
         with transaction.atomic():
             from apps.notifications.legacy_inbox import mirror_legacy_staff
@@ -85,6 +76,7 @@ def emit_notification(makerspace, *, title, level="info", event="", body="", url
             try:
                 from apps.accounts import rbac
                 from apps.makerspaces.servability import servable_queryset
+                from apps.notifications.models import Notification
 
                 # The workflow's HTTP boundary has ended when on_commit runs. Recheck
                 # the current tenant and hold the late gate through both inbox writes.
@@ -94,7 +86,9 @@ def emit_notification(makerspace, *, title, level="info", event="", body="", url
                     ).first()
                     if current is None or not module_enabled(current, "notifications") or not emit_live(current, event):
                         return
-                    write_staff_notice(current, payload, source_intent=source_intent, readers=readers, family=family)
+                    # Written here by id: the write-boundary guard must see which tenant this boundary writes.
+                    Notification.objects.create(makerspace_id=makerspace_id, **payload)
+                    _inbox_copy(current, payload, source_intent=source_intent, readers=readers, family=family)
             except Exception:
                 logger.exception(
                     "notification_emit_create_failed",

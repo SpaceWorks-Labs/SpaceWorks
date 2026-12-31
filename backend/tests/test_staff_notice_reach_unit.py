@@ -86,3 +86,42 @@ def test_the_restore_notice_opens_a_page_the_console_has():
             restore.content(SimpleNamespace(makerspace=SimpleNamespace(name="Lab"), stage=stage, report={},
                                             error_code=code, snapshot_at=timezone.now()))
     assert len(paths) == 3 and all(f'backups: "{path}"' in tabs for path in paths)
+
+
+def test_a_frozen_space_gets_no_notice_and_the_action_that_told_it_does_not_fail():
+    from apps.notifications import emit
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+
+    def frozen(*_args, **_kwargs):
+        raise SourceMigrationGateClosed("frozen", purpose="migration", source_state="quiesced")
+
+    with patch("apps.makerspaces.platform.module_enabled", return_value=True), \
+            patch("apps.integrations.notification_catalog_sources.emit_live", return_value=True), \
+            patch.object(emit, "makerspace_write_boundary", side_effect=frozen) as boundary, \
+            patch.object(emit.transaction, "on_commit", side_effect=lambda run, **_: run()), \
+            patch("apps.notifications.models.Notification.objects.create") as row:
+        emit.emit_notification(SimpleNamespace(pk=3), title="t", event="platform.sender_changed")
+    assert boundary.call_args.args == ((3,),) and boundary.call_args.kwargs == {"role": "write"}
+    assert not row.called
+
+
+def test_a_frozen_space_gets_no_inbox_copy_of_a_row_written_while_closed():
+    from apps.notifications import emit, legacy_inbox
+    from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+    members = [SimpleNamespace(user=SimpleNamespace(pk=1))]
+
+    def frozen(_pk):
+        raise SourceMigrationGateClosed("frozen", purpose="migration", source_state="quiesced")
+
+    with patch("apps.notifications.models.Notification.objects.create") as row, \
+            patch.object(emit.transaction, "on_commit", side_effect=lambda run, **_: run()), \
+            patch.object(emit.transaction, "atomic", nullcontext), \
+            patch.object(legacy_inbox.MakerspaceMembership, "staff_tracks"), \
+            patch.object(legacy_inbox.rbac, "scope_for_scheduled_work",
+                         return_value=SimpleNamespace(select_related=lambda *_: members)), \
+            patch("apps.integrations.notification_catalog.is_notification_enabled", return_value=True), \
+            patch.object(legacy_inbox, "tenant_write", side_effect=frozen) as gate, \
+            patch.object(legacy_inbox.NotificationInboxRow.objects, "get_or_create") as inbox:
+        emit.write_while_closed(SimpleNamespace(pk=3), title="t", level="info", event="tenant_migration.x",
+                                body="b", url_path="", source_intent="abc")
+    assert row.called and gate.called and not inbox.called

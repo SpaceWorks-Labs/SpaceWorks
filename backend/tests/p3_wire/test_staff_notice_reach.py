@@ -93,3 +93,24 @@ def test_rekey_and_move_notices_reach_the_space_managers_inbox_only(world, modul
         (notes.notify if hasattr(notes, "notify") else notes.notify_status)(row)
     assert NotificationInboxRow.objects.filter(makerspace=world.space, user=world.staff).count() == 1
     assert not NotificationInboxRow.objects.filter(makerspace=world.space, user=inventory).exists()
+
+
+def test_a_changed_payment_account_is_mailed_to_the_managers_whatever_they_switched_off(
+        world, django_capture_on_commit_callbacks):
+    """PostgreSQL. Decision 2425: the actor is a manager too, and gets both."""
+    from django.utils import timezone
+    from apps.integrations.delivery_sources import prepare
+    from apps.integrations.models_email import EmailLog
+    from apps.makerspaces.models import MakerspaceMembership
+    from apps.payments import account_change_notice
+    world.staff.email_verified_at = timezone.now()
+    world.staff.save(update_fields=["email_verified_at"])
+    MakerspaceMembership.staff_tracks.filter(user=world.staff).update(receives_notifications=False)
+    with django_capture_on_commit_callbacks(execute=True):
+        account_change_notice.space_account_changed(world.space.pk, world.staff, "razorpay")
+    mails = EmailLog.objects.filter(source_kind="payments.account_changed", event="payment_account_changed")
+    mine = mails.get(recipient_id=world.staff.pk)
+    assert prepare(mine) and "Razorpay" in mine._rendered_email.text_body
+    assert world.staff.pk in readers(world.space, "platform.payment_account_changed")
+    assert world.other.pk not in readers(world.space, "platform.payment_account_changed")
+    assert not mails.filter(recipient_id=world.other.pk).exists()

@@ -27,23 +27,26 @@ def write_while_closed(makerspace, *, title, level, event, body, url_path, sourc
     transaction.on_commit(lambda: _inbox_copy(makerspace, payload, source_intent=source_intent), robust=True)
 
 
-def _inbox_copy(makerspace, payload, *, source_intent="", readers=None, family=""):
+def _inbox_copy(makerspace, payload, *, source_intent="", readers=None, family="", required=False):
     """The web app reads only the inbox. It takes its own tenant gate, so a frozen space gets nothing."""
     try:
         with transaction.atomic():
             from apps.notifications.legacy_inbox import mirror_legacy_staff
-            mirror_legacy_staff(makerspace, payload, source_intent=source_intent, readers=readers, family=family)
+            mirror_legacy_staff(makerspace, payload, source_intent=source_intent, readers=readers, family=family,
+                                required=required)
     except Exception:
         # An optional personal mirror cannot roll back the legacy alert.
         logger.warning("notification_legacy_mirror_failed", extra={"makerspace_id": makerspace.pk})
 
 
 def emit_notification(makerspace, *, title, level="info", event="", body="", url_path="", source_intent="",
-                      readers=None, family=""):
+                      readers=None, family="", required=False):
     """Fail-safe emit of a staff Notification row.
 
     ``readers`` replaces the feed's area rule with the right to act on this very record: only
     staff for whom ``readers(user)`` is true get the inbox copy, filed under ``family``.
+
+    ``required`` is for a security warning (decision 2425): no category switch or personal choice hides it.
 
     A notification write must NEVER break the underlying workflow/dispatch, so
     the whole body is guarded and the actual create is deferred to
@@ -88,7 +91,8 @@ def emit_notification(makerspace, *, title, level="info", event="", body="", url
                         return
                     # Written here by id: the write-boundary guard must see which tenant this boundary writes.
                     Notification.objects.create(makerspace_id=makerspace_id, **payload)
-                    _inbox_copy(current, payload, source_intent=source_intent, readers=readers, family=family)
+                    _inbox_copy(current, payload, source_intent=source_intent, readers=readers, family=family,
+                                required=required)
             except Exception:
                 logger.exception(
                     "notification_emit_create_failed",

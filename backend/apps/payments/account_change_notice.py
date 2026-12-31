@@ -10,8 +10,9 @@ from django.db import transaction
 from django.utils.translation import gettext
 
 from apps.integrations.sender_change_notice import _value, open_spaces, tell_spaces
+from apps.payments import account_change_mail
+from apps.payments.account_change_mail import PROVIDERS
 
-PROVIDERS = {"stripe": "Stripe", "razorpay": "Razorpay", "connect": "Stripe Connect", "hosting": "hosting billing"}
 SPACE_FIELDS = ("provider", "stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret",
                 "razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret", "connect_account_id")
 CONNECT_FIELDS = ("stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret",
@@ -43,16 +44,20 @@ def _platform_team():
     return gettext("The platform team")
 
 
-def _queue(spaces, who, provider):
+def _queue(spaces, who, provider, *, query, actor=None):
+    """In the app and by mail (decision 2425): no switch or mute stops either."""
+    by = "user" if actor is not None else "platform" if who is _platform_team else "stripe"
+    account_change_mail.queue(query, actor, by, provider)
     transaction.on_commit(partial(tell_spaces, "payments", None, spaces=spaces,
-                                  event="platform.payment_account_changed",
+                                  event="platform.payment_account_changed", required=True,
                                   message=partial(_message, who, provider)), robust=True)
 
 
 def space_account_changed(makerspace_id, actor, provider):
     """``actor`` is None when Stripe itself reports that the account was disconnected."""
     who = _actor_name(actor) if actor is not None else (lambda: "Stripe")
-    _queue(open_spaces().filter(pk=makerspace_id), who, provider)
+    query = {"pk": makerspace_id}
+    _queue(open_spaces().filter(**query), who, provider, query=query, actor=actor)
 
 
 def changed_providers(before, row):
@@ -71,11 +76,11 @@ def space_settings_saved(before, row, actor):
 
 def connect_platform_saved(before, row):
     if _moved(before, row):
-        _queue(open_spaces().filter(payment_settings__provider="stripe",
-                                    payment_settings__connect_account_id__isnull=False),
-               _platform_team, "connect")
+        query = {"payment_settings__provider": "stripe", "payment_settings__connect_account_id__isnull": False}
+        _queue(open_spaces().filter(**query), _platform_team, "connect", query=query)
 
 
 def hosting_billing_saved(before, row):
     if _moved(before, row):
-        _queue(open_spaces().filter(hosting_plan_assignment__isnull=False), _platform_team, "hosting")
+        query = {"hosting_plan_assignment__isnull": False}
+        _queue(open_spaces().filter(**query), _platform_team, "hosting", query=query)

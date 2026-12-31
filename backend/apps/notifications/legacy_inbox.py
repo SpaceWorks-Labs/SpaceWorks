@@ -17,7 +17,7 @@ from django.db import transaction
 _PLATFORM_NOTICES = ("platform.", "reports.", "backup.", "encryption.", "tenant_migration.")
 
 
-def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, family=""):
+def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, family="", required=False):
     event = payload["event"]
     from apps.integrations.notification_catalog import is_notification_enabled
     from rest_framework.exceptions import PermissionDenied
@@ -25,16 +25,18 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, 
     family = family or ("printing" if event.startswith("machine_service.") else "stock" if event.startswith("stocktake.")
               else "api_access" if event == "email.failed" or event.startswith(_PLATFORM_NOTICES)
               else "hardware_requests")
-    matrix_enabled = is_notification_enabled(makerspace, family, "in_app")
+    # A required warning asks no switch: not the category, not the person's own (decision 2425).
+    matrix_enabled = not required and is_notification_enabled(makerspace, family, "in_app")
     # Direct hardware/printing alerts predate the opt-in matrix channel. Mirror them
     # unless the matrix already owns this edge, preventing both loss and duplication.
     if matrix_enabled and (event == "request.submitted" or event.startswith("machine_service.")):
         return
-    if family not in {"hardware_requests", "printing"} and not matrix_enabled:
+    if family not in {"hardware_requests", "printing"} and not matrix_enabled and not required:
         return
     memberships = rbac.scope_for_scheduled_work(MakerspaceMembership.staff_tracks.filter(
-        makerspace=makerspace, status="active", receives_notifications=True, user__is_active=True,
+        makerspace=makerspace, status="active", user__is_active=True,
         user__access_status=User.AccessStatus.ACTIVE, user__is_tenant_dump_stub=False,
+        **({} if required else {"receives_notifications": True}),
     )).select_related("user")
     event_key = uuid4()
     with tenant_write(makerspace.pk):
@@ -53,7 +55,7 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, 
                 from apps.notifications.legacy_feed_scope import event_visible
                 if not event_visible(user, makerspace.pk, event, url_path=payload.get("url_path", "")):
                     continue
-            if not personal_enabled(makerspace, user.pk, family, "in_app", event=event):
+            if not required and not personal_enabled(makerspace, user.pk, family, "in_app", event=event):
                 continue
             key = (uuid5(NAMESPACE_URL, f"p2:{source_intent}:u:{user.pk}")
                    if source_intent and (event.startswith(("stocktake.",) + _PLATFORM_NOTICES)

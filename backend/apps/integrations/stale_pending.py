@@ -42,6 +42,7 @@ LASTING = {
     "hosting_invoice_payment_failed": "the bill is still unpaid; the invoice is checked to be still open",
     "hosting_invoice_voided": "invoice notice; checked to be still void",
     "accounts.authority_change": "security notice; checked against the account",
+    "payments.account_changed": "security notice; says what changed at a named time, checked against its record",
     "accounts.security_notice": "security notice without a link or code; checked against the account",
     "accounts.platform_authority": "security notice; the authority is checked to be still held",
     "organization.authority_operational": "security notice; the authority is checked again",

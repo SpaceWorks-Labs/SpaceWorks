@@ -79,7 +79,8 @@ def _sender_message(channel):
     return gettext("How messages are sent has changed"), body
 
 
-def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", message=None):
+def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", message=None,
+                required=False):
     """One notice each. ``message`` returns (title, body) and is called in the space's language."""
     from apps.core.lock_order import lock_makerspaces
     from apps.makerspaces.platform import feature_enabled
@@ -105,7 +106,7 @@ def tell_spaces(channel, row, *, spaces=None, event="platform.sender_changed", m
                     title, body = message()
                     # After the commit; it reaches the in-app inbox of the space's managers.
                     emit_notification(space, event=event, level="warning", title=title, body=body,
-                                      url_path=local_link(space, "admin", "settings"))
+                                      url_path=local_link(space, "admin", "settings"), required=required)
         except Exception:  # one failing space never stops the others
             logger.warning("sender_change_notice_failed", extra={"makerspace_id": space.pk, "channel": channel})
 

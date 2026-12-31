@@ -23,6 +23,7 @@ from apps.hardware_requests.replay_throttles import (
     ReplayExecuteThrottle, ReplayPrepareThrottle, ReplayExecuteIpThrottle, ReplayPrepareIpThrottle,
 )
 from apps.makerspaces.kiosk_station_services import observed_station
+from apps.makerspaces.servability import admitting_paused
 from apps.makerspaces.station_auth import KioskStationCookieAuthentication
 from apps.makerspaces.station_views_public import LEASE_HEADER_PARAM, no_store
 from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
@@ -74,7 +75,9 @@ class _ReplayView(APIView):
             client_command_id = self.kwargs.get("client_command_id")
             if client_command_id is not None and client_command_id != envelope["client_command_id"]:
                 raise NotFound()
-            _, _, actor = identity.live(envelope["kind"])
+            # Only the lock notice: a paused space tells its live operator 423, so the handover is kept and sent later.
+            with admitting_paused():
+                _, _, actor = identity.live(envelope["kind"])
         except (ReplayFailure, ParseError, UnsupportedMediaType):
             raise NotFound() from None
         return actor

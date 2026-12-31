@@ -12,6 +12,7 @@ SEALS = ("apps.encryption.crypto", "encrypt")
 SEALS_SOURCE = ("apps.events.answer_derivations.crypto", "encrypt_source")
 # Reviewed: each writes registered columns, or the birth-date history in HISTORY_FIELDS.
 SEALING = {
+    "apps.backup.space_restore_sealing",  # registered fields only (`fields_for_label`)
     "apps.encryption.maintenance_programme", "apps.encryption.mappers", "apps.encryption.rekey_rows",
     "apps.events.answer_derivations.crypto", "apps.events.certificates.preparation", "apps.events.submissions.pii",
     "apps.tenant_migration.credential_block",  # sealed for the transfer file, never stored in a space's row
@@ -20,6 +21,7 @@ SEALING = {
     "apps.tenant_migration.pii_reimbursements",
 }
 SOURCE_SEALING = {
+    "apps.backup.space_restore_sealing",  # registered fields only (`fields_for_label`)
     ("apps.events.answer_derivations.lifecycle", "reopen_reason_envelope"),
     ("apps.events.answer_derivations.portability", "field"),  # passes on the name of the value it remaps
     ("apps.events.answer_derivations.preparation", "source_dob_envelope"),

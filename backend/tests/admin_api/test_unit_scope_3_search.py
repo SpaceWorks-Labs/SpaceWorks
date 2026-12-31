@@ -1,6 +1,6 @@
 """unit-scope-3 r2 F3 (decision 2242): whoever may not open the gift list finds no gift in the staff search.
 
-The case marked `django_db` needs PostgreSQL; the other does not.
+The cases marked `django_db` need PostgreSQL; the others do not.
 """
 import pytest
 
@@ -63,3 +63,33 @@ def test_the_search_narrows_guest_passes_as_the_pass_list_does(limits, monkeypat
     monkeypatch.setattr(member_unit_scope, "narrow_user_queryset", narrowed)
     with pytest.raises(LookupError):
         search.extra_hits(ACTOR, SPACE, "ann", 5)
+
+
+@pytest.mark.django_db(transaction=True)
+def test_the_search_and_the_pass_list_show_a_limited_lead_the_same_passes():
+    """Decisions 963 and 2429 with real rows: the holder decides, also when a member of the lead's unit sponsors."""
+    from datetime import timedelta
+
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from apps.makerspaces.models import GuestPass
+    from tests.return_helpers import make_user
+    world, lead, boss, unlimit = three("us3-pass")
+    visitor, now = make_user("us3-pass-visitor"), timezone.now()
+    passes = {person: GuestPass.objects.create(
+        makerspace=world.space, holder=person, sponsor=world.near.user, kind="day", issued_by=world.boss,
+        valid_from=now, valid_until=now + timedelta(hours=8), pass_date=now.date()).pk
+        for person in (world.near.user, world.far.user, visitor)}
+
+    def found(client):
+        searched = client.get(reverse("admin-search"), {"makerspace_id": world.space.pk, "q": "us3-pass-"})
+        listed = client.get(world.url("admin-guest-passes"))
+        assert (searched.status_code, listed.status_code) == (200, 200), (searched.content, listed.content)
+        hits = {row["id"] for row in searched.json()["results"] if row["entity"] == "passes"}
+        assert hits == {row["id"] for row in listed.json()["results"]}
+        return hits
+    assert found(lead) == {passes[world.near.user]}
+    assert found(boss) == set(passes.values())
+    unlimit()
+    assert found(lead) == set(passes.values())

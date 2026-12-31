@@ -172,7 +172,7 @@ def test_renewal_sweep_charges_nothing_with_tracking_off_and_expires_past_terms(
 
     counts = run_membership_renewals(now=now)
 
-    assert counts == {"charged": 0, "expired": 1, "skipped": 0, "failed": 0, "opened": 1}
+    assert counts == {"charged": 0, "expired": 1, "skipped": 0, "failed": 0, "opened": 1, "retried": 0}
     assert MembershipTerm.objects.filter(renewed_from=ending).count() == 1
     assert not Payment.objects.filter(subject_type=Payment.SubjectType.MEMBERSHIP_TERM).exists()
     ended.refresh_from_db()

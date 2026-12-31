@@ -68,9 +68,9 @@ def owner_reason(schedule, definition):
 
 
 def tell_managers(schedule, reason):
-    """One notice in the space's staff feed each time a schedule loses its owner."""
+    """One notice to the space's managers each time a schedule loses its owner."""
     from apps.integrations.notification_links import local_link
-    from apps.notifications.models import Notification
+    from apps.notifications.emit import emit_notification
     from config.locale_resolution import override_for
 
     space = schedule.makerspace
@@ -83,14 +83,14 @@ def tell_managers(schedule, reason):
         return
     audit.record(None, "report_schedule.paused", makerspace=space, target=schedule,
                  meta={"schedule_id": schedule.pk, "reason": reason})
-    with override_for(makerspace=space):  # a makerspace-wide row has no recipient
+    with override_for(makerspace=space):  # one text for every manager
         why = (gettext("It holds names and its owner is not staff of this space.") if reason == NOT_SPACE_STAFF
                else gettext("Its owner can no longer run this report."))
-        Notification.objects.create(
-            makerspace=space, event="reports.schedule_paused", level=Notification.Level.WARNING,
+        emit_notification(
+            space, event="reports.schedule_paused", level="warning",
             title=gettext("A scheduled report is paused"),
             body=f"{why} {gettext('A space manager can take it over on the Reports page.')}",
-            url_path=local_link(space, "admin", "reports")[:300])
+            url_path=local_link(space, "admin", "reports"))
 
 
 def dropped_addresses(schedule):
@@ -160,19 +160,19 @@ def take_over(schedule, actor, confirmed):
 
 
 def _tell_dropped(schedule, dropped):
-    """One staff-feed notice, so the space (its former owner included) sees that a report stopped reaching some."""
+    """One notice to the space's managers, so they see that a report stopped reaching some."""
     from apps.integrations.notification_links import local_link
-    from apps.notifications.models import Notification
+    from apps.notifications.emit import emit_notification
     from config.locale_resolution import override_for
 
     space = schedule.makerspace
     with override_for(makerspace=space):
-        Notification.objects.create(
-            makerspace=space, event="reports.recipients_dropped", level=Notification.Level.INFO,
+        emit_notification(
+            space, event="reports.recipients_dropped", level="info",
             title=gettext("A scheduled report has a new owner"),
             body=gettext("Recipients removed when it was taken over: %(count)s. Check it on the Reports page.")
             % {"count": dropped},
-            url_path=local_link(space, "admin", "reports")[:300])
+            url_path=local_link(space, "admin", "reports"))
 
 
 def may_take_over(user, schedule, definition):

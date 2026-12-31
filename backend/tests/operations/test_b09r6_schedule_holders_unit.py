@@ -74,7 +74,7 @@ def test_a_skipped_run_is_not_recorded_as_a_run_and_tells_the_managers():
 @pytest.mark.parametrize("already,notices", [(False, 1), (True, 0)])
 def test_the_managers_are_told_once(already, notices):
     with patch.object(holders.AuditLog.objects, "filter") as earlier, patch.object(holders.audit, "record"), \
-            patch("apps.notifications.models.Notification.objects.create") as create, \
+            patch("apps.notifications.emit.emit_notification") as create, \
             patch("apps.integrations.notification_links.local_link", return_value="/x"), \
             patch("config.locale_resolution.override_for", return_value=nullcontext()):
         earlier.return_value.order_by.return_value.values_list.return_value.first.return_value = (

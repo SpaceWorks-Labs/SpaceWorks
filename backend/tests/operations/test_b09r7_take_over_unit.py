@@ -92,7 +92,7 @@ def test_a_manager_can_take_over_when_the_owner_left_or_lost_the_right(creator):
 @pytest.mark.parametrize("last,notices", [(None, 1), ("report_schedule.paused", 0), ("report_schedule.taken_over", 1)])
 def test_the_space_is_told_once_for_each_time_the_owner_is_lost(last, notices):
     with patch.object(holders.AuditLog.objects, "filter") as earlier, patch.object(holders.audit, "record"), \
-            patch("apps.notifications.models.Notification.objects.create") as create, \
+            patch("apps.notifications.emit.emit_notification") as create, \
             patch("apps.integrations.notification_links.local_link", return_value="/x"), \
             patch("config.locale_resolution.override_for", return_value=nullcontext()):
         earlier.return_value.order_by.return_value.values_list.return_value.first.return_value = last

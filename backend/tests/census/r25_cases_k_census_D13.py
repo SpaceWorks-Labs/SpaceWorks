@@ -6,7 +6,7 @@ nothing. Registered through `r14_cases_census_D13.lane_modules()`. Django is imp
 from unittest import mock
 
 from tests.census.r14_support_census_D13 import reached_or_refused, truthy
-from tests.census.r18_support_census_D13 import APPS, D, actor, fresh, gated, member_row, ns, seed_member
+from tests.census.r18_support_census_D13 import APPS, D, actor, fresh, gated, member_row, ns, seed_member, seed_person
 from tests.census.r25_c_support_census_D13 import typed
 
 HR = APPS + 'hardware_requests/'
@@ -37,6 +37,34 @@ def _issue_demands(space, key):
             mock.patch.object(equipment_context_bridge, 'has_event_context', return_value=False):
         borrower_demands._demands(request)
     return 'asked' if asked.called else 'not asked'
+
+
+def _replay_demands(space, key):
+    """A replayed handover records a missing membership only where memberships exist."""
+    from apps.hardware_requests.borrower_demands import unmet_issue_demands
+    from apps.separability import equipment_context_bridge
+    items = mock.Mock()
+    items.filter.return_value.select_related.return_value = []
+    request = ns(makerspace=fresh(space), requester=space._d13_person, items=items,
+                 anonymous_idempotency_key_fingerprint='', anonymous_payload_fingerprint='')
+    with mock.patch.object(equipment_context_bridge, 'has_event_context', return_value=False):
+        return unmet_issue_demands(request)
+
+
+def seed_new_waiver(space):
+    from apps.makerspaces.models import MakerspaceWaiver
+    seed_member(space)
+    MakerspaceWaiver.objects.create(makerspace=space, version='d13-2', body='Rules', is_active=True)
+
+
+def _issue_waiver(space, key):
+    from apps.hardware_requests.guest_lending import require_member_waiver
+    from apps.presence.guard import WaiverAcceptanceRequired
+    try:
+        require_member_waiver(ns(makerspace=fresh(space), requester=space._d13_member.user))
+    except WaiverAcceptanceRequired:
+        return 'required'
+    return 'ok'
 
 
 def seed_public_catalogue(space):
@@ -253,6 +281,10 @@ CASES = {
                            seed=seed_booked_machine),
     'r25k_issue_demands': D((HR + 'borrower_demands.py', '_demands'), ('membership',), _issue_demands,
                             lambda key, on: 'asked' if on else 'not asked', modules=('membership',), seed=seed_member),
+    'r25k_replay_demands': D((HR + 'borrower_demands.py', '_account_checks'), ('membership',), _replay_demands,
+                             lambda key, on: {'membership_required'} if on else set(), seed=seed_person),
+    'r25k_issue_waiver': D((HR + 'guest_lending.py', 'require_member_waiver'), ('membership',), _issue_waiver,
+                           lambda key, on: 'required' if on else 'ok', seed=seed_new_waiver),
     'r25k_public_lending': D((HR + 'public_lending.py', 'lends_in_public'), ('public_inventory', 'feature:loans.enabled'),
                              _lends_in_public, truthy, modules=('public_inventory', 'request_workflow'),
                              features=('loans.enabled',), seed=seed_public_catalogue),

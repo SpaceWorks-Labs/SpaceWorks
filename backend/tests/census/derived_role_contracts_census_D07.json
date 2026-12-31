@@ -965,32 +965,6 @@
    ]
   ]
  },
- "apps.admin_api.views_machine_induction.EventInductionView": {
-  "POST": [
-   [
-    "all",
-    [
-     "manage_machines"
-    ]
-   ],
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.admin_api.views_machine_induction.GuestCertificationRevokeView": {
-  "POST": [
-   [
-    "machine",
-    [
-     "manage_machines"
-    ]
-   ]
-  ]
- },
  "apps.admin_api.views_machine_job_board.JobBoardView": {
   "GET": [
    [
@@ -1120,11 +1094,23 @@
     [
      "manage_machines"
     ]
+   ],
+   [
+    "machine",
+    [
+     "manage_machines"
+    ]
    ]
   ],
   "PATCH": [
    [
     "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
     [
      "manage_machines"
     ]
@@ -1149,6 +1135,12 @@
   "POST": [
    [
     "filter",
+    [
+     "manage_machines"
+    ]
+   ],
+   [
+    "machine",
     [
      "manage_machines"
     ]
@@ -1516,22 +1508,6 @@
   ]
  },
  "apps.admin_api.views_machines_actions.MachineRetireView": {
-  "POST": [
-   [
-    "filter",
-    [
-     "manage_machines"
-    ]
-   ],
-   [
-    "machine",
-    [
-     "manage_machines"
-    ]
-   ]
-  ]
- },
- "apps.admin_api.views_machines_actions.MachineSetStatusView": {
   "POST": [
    [
     "filter",
@@ -2044,6 +2020,12 @@
  "apps.admin_api.views_membership_desk.InviteLinkRevokeView": {
   "POST": [
    [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
     "filter",
     [
      "manage_members"
@@ -2298,6 +2280,12 @@
   ],
   "PUT": [
    [
+    "all",
+    [
+     "manage_members"
+    ]
+   ],
+   [
     "filter",
     [
      "manage_members"
@@ -2393,6 +2381,12 @@
     "all",
     [
      "manage_members"
+    ]
+   ],
+   [
+    "all",
+    [
+     "scan_member_cards"
     ]
    ],
    [
@@ -3634,17 +3628,7 @@
    [
     "filter",
     [
-     "manage_qr"
-    ]
-   ]
-  ]
- },
- "apps.boxes.api_views_qr.QrRevokeView": {
-  "POST": [
-   [
-    "all",
-    [
-     "manage_qr"
+     "edit_inventory"
     ]
    ],
    [
@@ -3655,7 +3639,7 @@
    ]
   ]
  },
- "apps.boxes.api_views_qr.QrScanView": {
+ "apps.boxes.api_views_qr.QrRevokeView": {
   "POST": [
    [
     "all",
@@ -3687,64 +3671,6 @@
     "grant",
     [
      "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.card_designs.views_cutout._StaffCutoutView": {
-  "DELETE": [
-   [
-    "any",
-    [
-     "manage_member_cards",
-     "manage_staff"
-    ]
-   ]
-  ],
-  "GET": [
-   [
-    "any",
-    [
-     "manage_member_cards",
-     "manage_staff"
-    ]
-   ]
-  ],
-  "PATCH": [
-   [
-    "any",
-    [
-     "manage_member_cards",
-     "manage_staff"
-    ]
-   ]
-  ],
-  "POST": [
-   [
-    "any",
-    [
-     "manage_member_cards",
-     "manage_staff"
-    ]
-   ]
-  ]
- },
- "apps.card_designs.views_design_actions.CardDesignApproveView": {
-  "POST": [
-   [
-    "all",
-    [
-     "approve_card_designs"
-    ]
-   ]
-  ]
- },
- "apps.card_designs.views_design_actions.CardDesignRejectView": {
-  "POST": [
-   [
-    "all",
-    [
-     "approve_card_designs"
     ]
    ]
   ]
@@ -4536,6 +4462,16 @@
    ],
    [
     "filter",
+    [
+     "manage_devices"
+    ]
+   ]
+  ]
+ },
+ "apps.devices.views_enrollment.DeviceEnrollmentCompleteView": {
+  "POST": [
+   [
+    "all",
     [
      "manage_devices"
     ]
@@ -7569,14 +7505,6 @@
   ]
  },
  "apps.events.staged_forms.views_admin.StageDefinitionListView": {
-  "GET": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ],
   "POST": [
    [
     "grant",
@@ -8334,36 +8262,8 @@
    ]
   ]
  },
- "apps.events.views_collaborators.EventCollaborationRemoveView": {
-  "POST": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.views_collaborators.EventCollaborationRespondView": {
-  "POST": [
-   [
-    "all",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
  "apps.events.views_collaborators.EventCollaboratorListView": {
   "GET": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ],
-  "PUT": [
    [
     "grant",
     [
@@ -8771,36 +8671,8 @@
    ]
   ]
  },
- "apps.events.views_series_collaboration.EventSeriesCollaborationRemoveView": {
-  "POST": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
- "apps.events.views_series_collaboration.EventSeriesCollaborationRespondView": {
-  "POST": [
-   [
-    "all",
-    [
-     "manage_events"
-    ]
-   ]
-  ]
- },
  "apps.events.views_series_collaboration.EventSeriesCollaboratorListView": {
   "GET": [
-   [
-    "grant",
-    [
-     "manage_events"
-    ]
-   ]
-  ],
-  "PUT": [
    [
     "grant",
     [
@@ -9727,14 +9599,12 @@
    ]
   ]
  },
- "apps.hardware_requests.cron_views.ReturnReminderCronView": {
-  "POST": [
+ "apps.hardware_requests.handover_views.IssueRequestView": {
+  "GET": [
    [
-    "any",
+    "filter",
     [
-     "manage_makerspace",
-     "manage_printing",
-     "view_inventory"
+     "issue_request"
     ]
    ]
   ]
@@ -10104,6 +9974,14 @@
   ]
  },
  "apps.machines.views_materials.MaterialDetailView": {
+  "POST": [
+   [
+    "all",
+    [
+     "manage_makerspace"
+    ]
+   ]
+  ],
   "PUT": [
    [
     "all",
@@ -10115,16 +9993,6 @@
     "filter",
     [
      "manage_makerspace"
-    ]
-   ]
-  ]
- },
- "apps.maintenance.repairs.views_maintenance.MachineScheduleRunView": {
-  "POST": [
-   [
-    "machine",
-    [
-     "manage_machines"
     ]
    ]
   ]
@@ -11203,177 +11071,8 @@
    ]
   ]
  },
- "apps.payments.donations.views_sponsor_logo.SponsorLogoView": {
-  "DELETE": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ],
-  "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ],
-  "PUT": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.ChargeEventOptionsView": {
-  "GET": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.ChargeListView": {
-  "GET": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ],
-  "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.ChargeReturnView": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.EventLinkDetailView": {
-  "DELETE": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.EventLinkListView": {
-  "GET": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ],
-  "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
  "apps.payments.donations.views_sponsors.EventSponsorChoicesView": {
   "GET": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.PerkFulfilView": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
    [
     "any",
     [
@@ -11410,51 +11109,6 @@
    ]
   ]
  },
- "apps.payments.donations.views_sponsors.SponsorArchiveView": {
-  "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.SponsorDetailView": {
-  "GET": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ],
-  "PATCH": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
  "apps.payments.donations.views_sponsors.SponsorListView": {
   "GET": [
    [
@@ -11466,24 +11120,6 @@
    ]
   ],
   "POST": [
-   [
-    "any",
-    [
-     "manage_donations",
-     "record_payment"
-    ]
-   ],
-   [
-    "any",
-    [
-     "manage_donations",
-     "view_finance"
-    ]
-   ]
-  ]
- },
- "apps.payments.donations.views_sponsors.TierDetailView": {
-  "PATCH": [
    [
     "any",
     [

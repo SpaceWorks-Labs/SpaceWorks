@@ -11,6 +11,8 @@ Every row's right is asked for the space of the addressed object, and a foreign 
 * lending: `_makerspace_for_action` + `_require` for the due time; `_scoped_action_request` for declare-lost;
   `_staff_space` plus a `scope_by_action` queryset (every id must be a loan of that space) for reminders.
 * operations: `gate_local_action` then `scope_by_action`; products and count lines are taken from that space or batch.
+* `SubjectExportListView.post` is the caller's own file (`own_data_membership`, else 404); the `manage_members` in
+  `subject_services` belongs to the branch for a file staff prepare.
 * price drop: `require_queue`, then `can(VIEW_FINANCE)`, then whole-space standing.
 """
 _A, _E, _H = "apps.admin_api.", "apps.events.", "apps.hardware_requests."
@@ -27,6 +29,7 @@ ROWS = (
     (_A + "views_member_privacy_requests", "MemberDataExportView", "GET POST", _MEMBERS),
     (_A + "views_member_privacy_requests", "MemberErasureRecordView", "POST", _MEMBERS),
     (_A + "views_setup_areas", "MakerspaceSetupAreasView", "GET POST", _SPACE),
+    ("apps.data_export.subject_views", "SubjectExportListView", "POST", (("self", ()),)),
     ("apps.event_reimbursements.views_admin", "StaffClaimView", "GET",
      (("any_except", ("manage_events", "view_finance")),)),
     (_E + "id_cards_views", "EventIdCardReissueView", "POST", _EVENT),

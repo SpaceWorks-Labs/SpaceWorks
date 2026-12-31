@@ -49,17 +49,37 @@ def test_the_deriver_agrees_with_every_hand_reviewed_action_it_also_classifies()
     from tests.census.adapters import d07_derive as derive
     from tests.census.adapters.d07_authority import REVIEWED_POLICY
     rows, _gaps = derive.derive()
+    both, disagreements = _compare(REVIEWED_POLICY, rows)
+    assert both, "the deriver classified none of the hand-reviewed rows"
+    assert not disagreements, disagreements
+
+
+def _compare(reviewed, rows):
+    """(the rows both sides classify, those whose actions have nothing in common)."""
     # The cut-out views dispatch on `self.kind` (`_StaffCutoutView.card`): the early-return branch hands the event card to
     # `EventCardStaffPhotoView.card_for` (event authority, reviewed `grant manage_events`), and the source deriver can only
     # follow the unconditional fall-through, which is the staff-card branch. Its row for the event card is therefore not a
     # statement about that view, and the hand-reviewed row stays the authority (R9 lane A shard 02).
-    kind_dispatched = {"apps.card_designs.views_cutout.EventIdCardCutoutView"}
-    both = [key for key in REVIEWED_POLICY if key in rows and key[0] not in kind_dispatched]
-    assert both, "the deriver classified none of the hand-reviewed rows"
+    # The member's own export: `create_subject_export` asks `manage_members` only on the branch for a file staff prepare
+    # (`prepared_by`), which `SubjectExportListView.post` never passes, so that route is the caller's own (`self`).
+    kind_dispatched = {"apps.card_designs.views_cutout.EventIdCardCutoutView",
+                       "apps.data_export.subject_views.SubjectExportListView"}
+    both = [key for key in reviewed if key in rows and key[0] not in kind_dispatched]
+    disagreements = []
     for key in both:
-        hand = {action for _kind, actions in REVIEWED_POLICY[key] for action in actions}
+        hand = {action for _kind, actions in reviewed[key] for action in actions}
         derived = {action for _kind, actions in rows[key] for action in actions}
-        assert hand & derived, (key, hand, derived)
+        if not hand & derived:
+            disagreements.append((key, hand, derived))
+    return both, disagreements
+
+
+def test_a_manage_members_route_reviewed_as_its_own_callers_is_still_caught():
+    from tests.census.adapters import d07_derive as derive
+    rows, _gaps = derive.derive()
+    key = ("apps.admin_api.views_member_privacy_requests.MemberDataExportView", "POST")
+    _both, disagreements = _compare({key: (("self", ()),)}, rows)
+    assert [found[0] for found in disagreements] == [key]
 
 
 def test_named_gaps_carry_their_fact_and_never_overlap_a_contract():

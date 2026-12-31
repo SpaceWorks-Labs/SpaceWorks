@@ -4,7 +4,7 @@ from django.db import transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 from apps.accounts.account_kind_guards import require_member_account
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.accounts.account_obligations import lock_owner_for
 from apps.makerspaces import limits
 from apps.machines.access_grants import require_access, require_type_access
 from apps.machines.models import MachineServiceRequest, ServiceQueue, get_or_create_default_bucket
@@ -51,7 +51,7 @@ def submit(bucket_or_machine, requester, *, requester_name, contact_email, conta
         _assert_submission_write_allowed(bucket_or_machine)
         # Hold tenant and owner authority before the queue or bucket machine.
         _require_module(_submission_makerspace_id(bucket_or_machine), locked=True)
-        owner = lock_obligation_owner(member if member is not None else requester)
+        owner = lock_owner_for(actor, _submission_makerspace_id(bucket_or_machine), member if member is not None else requester)
         if member is not None:
             member = owner
         else:
@@ -241,7 +241,7 @@ def create_reprint(service_request, actor, *, key=None, fault=""):
         assert_write_allowed(service_request.makerspace_id)
         _require_module(service_request.makerspace_id, locked=True)
         candidate = MachineServiceRequest.objects.select_related("member", "requester").get(pk=service_request.pk)
-        owner = lock_obligation_owner(candidate.member or candidate.requester)
+        owner = lock_owner_for(actor, service_request.makerspace_id, candidate.member or candidate.requester)
         original = _locked_request(service_request)
         if (original.member_id or original.requester_id) != getattr(owner, "pk", None):
             raise ServiceInvalidTransition(gettext("Write scope changed. Retry the whole command."))

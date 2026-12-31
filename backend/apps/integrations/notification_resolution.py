@@ -169,7 +169,7 @@ def selected_policy(envelope):
         return ["in_app"], False
     if getattr(envelope, "source_kind", "") in {"accounts.staff_role", "accounts.authority_summary", "machines.operator_authority"}:
         return ["email", "in_app"], True
-    if getattr(envelope, "source_kind", "") in {"event.reimbursement.queue", "finance.event_payout.review"}:
+    if getattr(envelope, "source_kind", "") in {"event.reimbursement.queue", "finance.event_payout.review", "events.certificate_batch"}:
         return ["in_app"], False
     if envelope.feature == "presence":
         return ["in_app", "native_push"], False

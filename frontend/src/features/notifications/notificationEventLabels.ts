@@ -88,6 +88,7 @@ export function notificationEventLabel(key: string): string {
     crew_invited: t`Crew invitation`, crew_decided: t`Crew decision available`,
     certificate_ready: t`Certificate ready`, certificate_revoked: t`Certificate revoked`,
     certificate_signature_requested: t`Certificate signature requested`,
+    certificate_batch_incomplete: t`Certificates that were not issued`,
     mentor_help_alert: t`Mentor help requested`, mentor_help_update: t`Mentor help request updated`,
     team_disbanded: t`Team disbanded`, team_eligibility_changed: t`Team eligibility changed`,
     team_invited: t`Team invitation`, team_join_requested: t`Team join request received`,

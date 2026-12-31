@@ -63,6 +63,7 @@ ROWS = (
     *group("events", "events.approval_digest", "approval_digest", ("staff", "member")),
     *group("events", "events.certificate", "certificate_ready certificate_revoked", ("requester",)),
     *group("events", "events.certificate_signature", "certificate_signature_requested", ("member",)),
+    *group("events", "events.certificate_batch", "certificate_batch_incomplete", ("member",)),
     *group("events", "events.application_stage", "application_stage_advanced", ("member",)),
     *group("events", "events.attendance", "attendance_confirmation attendance_reminder", ("member",)),
     *group("events", "events.attendance_reply", "attendance_replied", ("staff",)),

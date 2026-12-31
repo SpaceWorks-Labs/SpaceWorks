@@ -29,7 +29,7 @@ export function GrantedEventsPanel({ makerspaceId, grants = [], frame }: { maker
   const [params, setParams] = useSearchParams();
   // The next record starts on its first tab, not on the last one's (r2 F7).
   const forgetTabs = () => { if (params.has("eventTab") || params.has("seriesTab")) setParams((current) => {
-    const next = new URLSearchParams(current); next.delete("eventTab"); next.delete("seriesTab"); return next; }); };
+    const next = new URLSearchParams(current); next.delete("eventTab"); next.delete("seriesTab"); next.delete("certificateBatch"); return next; }); };
   const series = grants.filter((grant) => grant.event_id === null && grant.series_id !== null && (!makerspaceId || grant.makerspace_id === makerspaceId));
   const events = useAccessibleEvents(page, makerspaceId);
   const slugFor = (spaceId: number) => grants.find(grant => grant.makerspace_id === spaceId)?.makerspace_slug ?? "";

@@ -1,5 +1,6 @@
 import { ph, plural, t } from "@lingui/core/macro";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Award } from "lucide-react";
 import { CertificatePublicationControls } from "./CertificatePublicationControls";
 import { IssuedCertificatesList } from "./IssuedCertificatesList";
@@ -23,14 +24,24 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
   // Left out until the person chooses, so the server can issue without publishing where they may not switch it on.
   const [publish, setPublish] = useState<boolean>();
   const [confirmed, setConfirmed] = useState(false);
-  const [batchId, setBatchId] = useState<number | null>(null);
-  const [failuresPage, setFailuresPage] = useState(1);
+  // In the address, so a reload and the notice about people left out both open this batch again.
+  const [params, setParams] = useSearchParams();
+  const batchId = Number(params.get("certificateBatch")) || null;
+  const showBatch = (id: number) => setParams((current) => { const next = new URLSearchParams(current); next.set("certificateBatch", String(id)); return next; }, { replace: true });
+  const [failures, setFailures] = useState({ batchId, page: 1 });
+  const failuresPage = failures.batchId === batchId ? failures.page : 1;
+  const setFailuresPage = (page: number) => setFailures({ batchId, page });
   const [sampleUrl, setSampleUrl] = useState<string | null>(null);
   const planner = useIssuePlan(eventId), sample = useSample(eventId), issue = useIssue(eventId), batch = useBatch(eventId, batchId, failuresPage);
   useEffect(() => () => { if (sampleUrl) URL.revokeObjectURL(sampleUrl); }, [sampleUrl]);
   const error = planner.error || sample.error || issue.error || batch.error;
+  // Opened for a batch: its result lies below the designs, so bring it into view once it is there.
+  const result = useRef<HTMLDivElement>(null);
+  const [openedFor] = useState(batchId);
+  const arrived = openedFor !== null && batch.data?.id === openedFor;
+  useEffect(() => { if (arrived) result.current?.scrollIntoView?.({ block: "center" }); }, [arrived]);
   const reset = () => { setPlan(null); setConfirmed(false); setSampleUrl(null); };
-  return <details className="rounded-control border border-line p-3">
+  return <details open={batchId !== null} className="rounded-control border border-line p-3">
     <summary className="min-h-11 cursor-pointer font-semibold text-ink"><span className="inline-flex items-center gap-2"><Award size={18} aria-hidden="true" />{t`Issue certificates`}</span></summary>
     <div className="mt-3 grid gap-4">
       <fieldset className="grid gap-2"><legend className="text-sm font-semibold text-ink">{t`Who should receive one?`}</legend>
@@ -62,18 +73,18 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
           <label className="flex min-h-11 items-start gap-3 text-sm"><input type="checkbox" className="mt-1 h-5 w-5" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} />
             <span>{plural(ph({ recipientsCount: plan.recipients.length }), { one: "Issue # certificate as listed.", other: "Issue # certificates as listed." })}</span></label>
           <button type="button" className="desk-button-primary justify-self-start" disabled={!confirmed || issue.isPending}
-            onClick={() => issue.mutate({ plan, publish }, { onSuccess: (value) => { setBatchId(value.id); setFailuresPage(1); reset(); } })}>{t`Issue certificates`}</button>
+            onClick={() => issue.mutate({ plan, publish }, { onSuccess: (value) => { showBatch(value.id); reset(); } })}>{t`Issue certificates`}</button>
         </> : null}
       </div> : null}
       {issue.data?.notice ? <p role="status" className="text-sm text-ink">{issue.data.notice}</p> : null}
-      {batch.data ? <LiveStatus className="text-sm text-ink">{batch.data.state === "completed"
+      <div ref={result} className="grid gap-4 empty:hidden">{batch.data ? <LiveStatus className="text-sm text-ink">{batch.data.state === "completed"
         ? batch.data.failed ? t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failed })} need review.` : t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`
         : batch.data.failed ? t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failed })} need review.` : t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`}
         {" "}{t`Certificates waiting for a signatory's approval are issued as soon as they approve.`}</LiveStatus> : null}
       {batch.data?.failures.length ? <ul className="grid gap-1 text-sm" aria-label={t`Certificates that were not issued`}>
         {batch.data.failures.map((row) => <li key={row.id}>
           <span className="font-semibold text-ink">{row.name || t`Recipient ${ph({ subjectId: row.subject_id })}`}</span>: <span className="text-muted">{row.reason}</span></li>)}</ul> : null}
-      {batch.data && batch.data.failed > FAILURES_PAGE_SIZE ? <PagePager page={failuresPage} setPage={setFailuresPage} count={batch.data.failed} pageSize={FAILURES_PAGE_SIZE} /> : null}
+      {batch.data && batch.data.failed > FAILURES_PAGE_SIZE ? <PagePager page={failuresPage} setPage={setFailuresPage} count={batch.data.failed} pageSize={FAILURES_PAGE_SIZE} /> : null}</div>
       {error ? <p role="alert" className="text-sm text-danger">{error.message}</p> : null}
       <IssuedCertificatesList eventId={eventId} />
       <CertificatePublicationControls eventId={eventId} />

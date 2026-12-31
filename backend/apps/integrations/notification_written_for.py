@@ -49,6 +49,7 @@ STAFF_TEXT = frozenset({
     ("bookings.grant_alert", "member"),
     ("bookings.outcome", "member"),
     ("events.approval_digest", "member"),
+    ("events.certificate_batch", "member"),
     ("events.grant_staff", "member"),
     ("events.linked_booking_change_grant", "member"),
     ("events.linked_booking_notice_grant", "member"),

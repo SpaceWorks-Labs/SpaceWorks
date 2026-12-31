@@ -239,6 +239,12 @@
     "once_or_absence": true
    }
   ],
+  "certificate_batch_incomplete": [
+   {
+    "citation": "tests/events/programme/certificates/test_batch_item_failures_b01.py::test_a_batch_with_one_failure_tells_its_issuer_once_and_a_clean_one_nobody",
+    "once_or_absence": true
+   }
+  ],
   "certificate_ready": [
    {
     "citation": "tests/events/programme/attachments/test_default_pdfs.py::test_fresh_certificate_ready_attaches_immutable_owner_pdf",

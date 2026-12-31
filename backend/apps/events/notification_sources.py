@@ -223,6 +223,9 @@ def register_event_sources():
     # r2-idcards-best C4: a signatory is asked to approve a certificate design that prints them.
     from .certificates.signatory_notifications import SOURCE as SIGNATURE_SOURCE, eligible as signature_eligible
     register_source(SIGNATURE_SOURCE, NotificationSource(signature_eligible))
+    # A finished certificate batch that left people out tells its issuer.
+    from .certificates.batch_notices import SOURCE as BATCH_SOURCE, eligible as batch_eligible
+    register_source(BATCH_SOURCE, NotificationSource(batch_eligible))
     # Decision 216: linked event/booking/loan change notices (review prompts; nothing is moved).
     from .linked_booking_notices import register as register_linked_booking
     from .linked_change_notices import register as register_linked_changes

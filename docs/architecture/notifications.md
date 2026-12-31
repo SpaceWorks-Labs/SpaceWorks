@@ -292,6 +292,7 @@ under several families is a separate preference cell in each.
 | `mentor_help_alert` | `events.mentor_chat_alerts` |
 | `mentor_help_update` | `events.mentoring` |
 | `certificate_signature_requested` | - |
+| `certificate_batch_incomplete` | - |
 | `team_invited` | `events.hackathons` |
 | `team_join_requested` | `events.hackathons` |
 | `team_join_declined` | `events.hackathons` |

@@ -97,7 +97,7 @@ export function EventsPanel({ makerspaceId, enabledFeatures = [], enabledModules
   const closeSelection = () => {
     setSelectedId(null); setSelectedSeriesId(null);
     const next = new URLSearchParams(location.search);
-    for (const name of ["event", "eventTab", "seriesTab"]) next.delete(name);
+    for (const name of ["event", "eventTab", "seriesTab", "certificateBatch"]) next.delete(name);
     navigate({ pathname: location.pathname.replace(/\/events\/\d+(?:\/.*)?$/, "/events"), search: next.toString() });
   };
   const [creating, setCreating] = useState(false);

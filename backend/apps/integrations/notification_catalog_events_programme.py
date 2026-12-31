@@ -14,6 +14,8 @@ PROGRAMME_EVENTS = (
     "approval_digest", "registration_removed", "ticket_resent", "mentor_help_alert", MENTOR_HELP_PERSONAL_EVENT,
     # r2-idcards-best C4: a certificate design waits for its signatory's approval.
     "certificate_signature_requested",
+    # A finished certificate batch left people out: its issuer.
+    "certificate_batch_incomplete",
     # Decision 301 (hackathon review): team notices, registered so they are delivered and show in the inbox.
     "team_invited", "team_join_requested", "team_join_declined", "team_membership_updated", "team_reopened",
     "team_disbanded", "team_leadership_transferred", "team_member_removed",

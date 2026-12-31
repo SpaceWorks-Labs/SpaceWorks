@@ -338,6 +338,7 @@ alone is not delivery. Missing actual recipient/render/dispatch adapters must re
 | `judge_assigned`, `assignment_invalidated` | Exact assignment owner, live assignment version/state, current role and conflict policy; no unpublished score/project details |
 | `results_published` | Released result audience selected by live provider, exact result revision; no private draft/shortlist/notes |
 | `certificate_ready`, `certificate_revoked` | Direct registration/contribution/award recipient, live certificate revision/status; private navigation; only eligible ready active PDF is attachable |
+| `certificate_batch_incomplete` | The issuer of a finished batch that left people out, once, inbox by default; a number and a link to the batch, never a name; recheck that they may still manage the event |
 | Broadcast v2 | Explicit confirmed current audience and original sender authority; schedule at least five seconds ahead; cancelled/stale sources cannot deliver |
 
 Help transition names are internal intent kinds, not new broad notification preferences.

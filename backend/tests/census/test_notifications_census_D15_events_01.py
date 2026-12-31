@@ -89,6 +89,7 @@ EVENTS = (
     ('events', 'mentor_help_alert'),
     ('events', 'mentor_help_update'),
     ('events', 'certificate_signature_requested'),
+    ('events', 'certificate_batch_incomplete'),
     ('events', 'team_invited'),
     ('events', 'team_join_requested'),
     ('events', 'team_join_declined'),

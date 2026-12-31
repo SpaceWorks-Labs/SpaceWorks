@@ -6,7 +6,7 @@ import pytest
 from django.db import OperationalError
 from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.events.certificates import batches, item_failures, notifications
+from apps.events.certificates import batch_notices, batches, item_failures, notifications
 from apps.events.contributions.commands import active_member
 from apps.events.contributions.errors import ProgrammeError, SubjectRefused
 from apps.events.credentials.errors import CredentialKeyUnavailable
@@ -68,9 +68,48 @@ def test_one_refused_person_fails_alone_and_the_batch_completes(monkeypatch, ref
             refuse()
         return "certificate"
     monkeypatch.setattr(batches, "create_for_subject_locked", create)
+    told = []
+    monkeypatch.setattr(batch_notices, "tell_issuer", lambda _event, batch_id: told.append(batch_id))
     assert batches.run_chunk(9).state == "completed"
     assert [(item.state, item.error_code, item.certificate) for item in items] == [
         ("failed", "certificate_ineligible", None), ("completed", "", "certificate")]
+    assert told == [9]
+    batches.run_chunk(9)  # a repeated run of the finished batch
+    assert told == [9]
+
+
+def test_the_batch_notice_names_a_number_and_opens_that_batch(monkeypatch):
+    monkeypatch.setattr(batch_notices, "local_link", lambda _space, kind, tail: f"/{kind}/{tail}")
+    event = SimpleNamespace(pk=7, title="Hack night", makerspace=None)
+    one, more = (batch_notices._copy(event, 9, count) for count in (1, 3))
+    assert one["link"] == "/admin/events?event=7&eventTab=certificates&certificateBatch=9"
+    assert one["text"].startswith("1 certificate for Hack night could not be issued.")
+    assert more["text"].startswith("3 certificates for Hack night could not be issued.")
+
+
+@pytest.mark.parametrize(("change", "allowed", "expected"), [
+    ({}, True, True), ({}, False, False), ({"source_id": "8"}, True, False), ({"audience": "staff"}, True, False),
+    ({"makerspace_id": 4}, True, False)])
+def test_the_batch_notice_goes_only_to_an_issuer_who_may_still_open_it(monkeypatch, change, allowed, expected):
+    event = SimpleNamespace(makerspace=object(), makerspace_id=3)
+    batch = SimpleNamespace(pk=9, event=event, actor=object())
+    found = SimpleNamespace(filter=lambda **_: SimpleNamespace(first=lambda: batch))
+    monkeypatch.setattr("apps.events.certificates.models.CertificateIssueBatch",
+                        SimpleNamespace(objects=SimpleNamespace(select_related=lambda *_: found)))
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _: True)
+    monkeypatch.setattr("apps.makerspaces.platform.module_enabled", lambda *_: True)
+    monkeypatch.setattr("apps.events.event_authority.can", lambda *_: allowed)
+    envelope = SimpleNamespace(**{"event": batch_notices.EVENT, "audience": "member", "source_id": "9",
+                                  "makerspace_id": 3, "recipient_id": 5, "context": {"batch_id": 9, "event_id": 7}, **change})
+    assert batch_notices.eligible(envelope) is expected
+
+
+def test_the_batch_notice_goes_to_the_inbox_unless_the_issuer_chose_otherwise(monkeypatch):
+    from apps.integrations import notification_resolution
+    envelope = SimpleNamespace(source_kind=batch_notices.SOURCE, event=batch_notices.EVENT, audience="member",
+                               feature="events", makerspace=None, recipient=None)
+    monkeypatch.setattr(notification_resolution, "preference_for", lambda *_: None)
+    assert notification_resolution.selected_policy(envelope) == (["in_app"], False)
 
 
 @pytest.mark.parametrize("refuse", [_restricted, _no_hours])

@@ -71,6 +71,30 @@ def test_a_restricted_recipient_or_one_without_hours_fails_alone(monkeypatch):
         ("failed", "certificate_ineligible"), ("completed", ""), ("failed", "certificate_ineligible")]
 
 
+def test_a_batch_with_one_failure_tells_its_issuer_once_and_a_clean_one_nobody(monkeypatch, settings):
+    from apps.integrations.models_contract import NotificationEnvelope
+    from apps.integrations.notification_resolution import eligible
+    settings.NOTIFICATION_FANOUT_VIA_CELERY = False
+    batch, actor = _batch(monkeypatch, "p1-f13", ValidationError({"layout": "Text does not fit."}))
+    for _ in range(2):
+        run_chunk(batch.pk)
+    notice = NotificationEnvelope.objects.get(event="certificate_batch_incomplete")
+    assert (notice.recipient_id, notice.source_id, notice.makerspace_id) == (actor.pk, str(batch.pk), batch.event.makerspace_id)
+    assert "Too Long" not in notice.message_body and f"certificateBatch={batch.pk}" in notice.message_body
+    with admitted(batch.event, actor, command="services_capabilities.authority_read"):
+        assert eligible(notice)
+
+    monkeypatch.undo()
+    monkeypatch.setattr("apps.events.certificates.tasks.dispatch_batch", lambda batch_id: None)
+    space = make_space("p1-f13-clean")
+    event, issuer = make_event(space), make_staff(space, username="p1-f13-clean")
+    register(event, make_member(space, username="p1-f13-ada", display_name="Ada"), status="attended")
+    clean = enqueue(event.pk, actor=issuer, operation_id=uuid4(), expected_version=event.version, subjects=[],
+                    all_attended=True, confirmed_count=1, publish_event_details=False)
+    assert run_chunk(clean.pk).state == "completed"
+    assert NotificationEnvelope.objects.filter(event="certificate_batch_incomplete").count() == 1
+
+
 def test_a_database_error_still_rolls_the_chunk_back_for_a_retry(monkeypatch):
     batch, _actor = _batch(monkeypatch, "b01-transient", OperationalError("connection lost"))
     with pytest.raises(OperationalError):

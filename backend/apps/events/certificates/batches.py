@@ -12,7 +12,7 @@ from apps.makerspaces.member_unit_scope import is_narrowed, require_space_wide
 from apps.events import unit_scope
 from apps.events.credentials.boundary import advance, event_command, require_version
 from apps.events.credentials.errors import ProgrammeConflict
-from . import item_failures
+from . import batch_notices, item_failures
 from .issuance import create_for_subject_locked
 from .models import CertificateIssueBatch, CertificateIssueBatchItem, EventCertificatePublicationPolicy
 from .subjects import require_subject
@@ -153,6 +153,8 @@ def run_chunk(batch_id):
             batch.state, batch.completed_at = "completed", timezone.now()
             batch.save(update_fields=("state", "completed_at"))
             record(actor, "event.certificate_batch_completed", makerspace=event.makerspace, target=batch)
+            if batch.items.filter(state="failed").exists():
+                batch_notices.tell_issuer(event, batch.pk)
         return batch
 
 

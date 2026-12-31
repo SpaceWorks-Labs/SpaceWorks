@@ -89,6 +89,7 @@ PRODUCERS = (
     (('events', 'mentor_help_alert'), ('apps/events/mentoring/chat_alerts.py::post_help_alert',)),
     (('events', 'mentor_help_update'), ('apps/events/contributions/runtime_notices.py::deliver_help',)),
     (('events', 'certificate_signature_requested'), ('apps/events/certificates/signatory_notifications.py::notify',)),
+    (('events', 'certificate_batch_incomplete'), ('apps/events/certificates/batch_notices.py::tell_issuer.send',)),
     (('events', 'team_invited'), ('apps/events/hackathons/team_notifications.py::emit_invite_locked',)),
     (('events', 'team_join_requested'), ('apps/events/hackathons/team_notifications.py::deliver_team_notice', 'apps/events/hackathons/team_notifications.py::emit_invite_locked', 'apps/events/hackathons/team_notifications.py::emit_team_locked')),
     (('events', 'team_join_declined'), ('apps/events/hackathons/team_notifications.py::deliver_team_notice', 'apps/events/hackathons/team_notifications.py::emit_invite_locked', 'apps/events/hackathons/team_notifications.py::emit_team_locked')),

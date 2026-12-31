@@ -115,8 +115,9 @@ def quick_repeat(invoke, case, patch):
 
     end = case.bounds[1]
     row, _ = public_row("pending_verification", applicant_email="d04-quick-repeat@example.test")
-    freeze(patch, end - timedelta(seconds=60))
-    AuditLog.objects.create(action="hosting_request.link_resent", target_type=row._meta.label_lower, target_id=str(row.pk))
+    # The model default holds the real ``timezone.now``, which a patched clock does not reach: give the instant.
+    AuditLog.objects.create(action="hosting_request.link_resent", target_type=row._meta.label_lower, target_id=str(row.pk),
+                            created_at=end - timedelta(seconds=60))
     for at, refused in ((end - EDGE, True), (end, False), (end + EDGE, False)):
         freeze(patch, at)
         if refused:

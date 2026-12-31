@@ -11,7 +11,7 @@ import { LogoLoader } from "../../../../../components/LogoLoader";
 import { isRetryable } from "../../../../../lib/api/errors";
 import { useStepBackPage } from "../../../../../lib/useStepBackPage";
 import { ErrorText, Modal, PagePager } from "../../../../../components/ui";
-import { fetchStaffSessions, sessionErrorMessage, sessionKeys, staffStartSession } from "../../../../machine-sessions/api";
+import { fetchStaffSessions, sessionErrorMessage, sessionKeys, staffSessionErrorMessage, staffStartSession } from "../../../../machine-sessions/api";
 import type { Machine } from "../../../machinesApi";
 import { opsQueryState } from "../../../opsPresentation";
 import { SessionMemberSelect } from "./SessionMemberSelect";
@@ -74,7 +74,7 @@ function StartForMember({ makerspaceId, machines, onClose }: { makerspaceId: num
         </select>
       </label>
       <SessionMemberSelect machineId={Number(machine)} value={member} onChange={setMember} />
-      {start.isError ? <p role="alert" className="text-sm text-danger">{sessionErrorMessage(start.error)}</p> : null}
+      {start.isError ? <p role="alert" className="text-sm text-danger">{staffSessionErrorMessage(start.error)}</p> : null}
       <button className="desk-button-primary justify-self-start" disabled={start.isPending || !machine || !member}>
         {start.isPending ? <><BoxArt size={16} mono />{t`Starting…`}</> : t`Start session`}</button>
     </form>

@@ -98,7 +98,7 @@ def _start_attempt(machine, member, *, actor, source, digest, now, capacity_lock
         if not capacity_lock and quota_limit(machine.makerspace, "machine_sessions_monthly") is not None:
             # Never invert tenant -> machine ordering if a limit appeared mid-attempt.
             raise _SessionCapacityChanged
-        require_can_start(machine, member, now=now)
+        require_can_start(machine, member, actor=actor, now=now)
         from apps.managed_hosting.extra_quotas import check_extra_quota
         # Decision 284: refuses the START of a member/staff session; a DEVICE-reported session is a fact
         # about a job that already ran (sessions_device) and is counted, never refused.

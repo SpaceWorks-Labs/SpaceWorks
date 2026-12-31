@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { StructuredApiError } from "../../../../../lib/api/errors";
 import { expectNoA11yViolations } from "../../../../../test/axe";
-import type { StaffSession } from "../../../../machine-sessions/api";
+import { staffSessionErrorMessage, type StaffSession } from "../../../../machine-sessions/api";
 import { SessionList, SessionsScreen } from "./SessionsScreen";
 import { SessionSettingsEditor } from "./SessionSettingsEditor";
 
@@ -40,6 +40,17 @@ describe("staff machine sessions", () => {
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/machine-sessions/9/amend",
       { method: "POST", body: JSON.stringify({ minutes: 50, reason: "Left early" }) }));
     await expectNoA11yViolations(container);
+  });
+
+  it("speaks about the member, not to them, when a start for somebody else is refused (decision 2408)", () => {
+    const refused = (code: string) => staffSessionErrorMessage(new StructuredApiError(403, { code, detail: "Server text." }));
+    expect(refused("lending_rules")).toBe("This person doesn't meet the rules for this. Someone who manages members can check.");
+    for (const code of ["member_restricted", "membership_required", "membership_paused", "waiver_acceptance_required", "presence_required",
+      "no_machine_access", "machine_access_expired", "machine_quiz_required", "booking_required", "session_already_live"]) {
+      expect(refused(code)).toMatch(/^This person/);
+    }
+    expect(refused("machine_in_use")).toBe("Someone is using this machine right now.");
+    expect(refused("added_later")).toBe("Server text.");
   });
 
   it("confirms a session under review", async () => {

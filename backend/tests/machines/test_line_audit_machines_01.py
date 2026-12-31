@@ -727,7 +727,7 @@ def test_unretire_of_an_active_machine_skips_quota_and_audit(monkeypatch):
 def test_session_start_checks_the_grant_for_the_admitted_member(monkeypatch):
     from apps.machines import access_grants, sessions_rules
 
-    machine, member = object(), object()
+    machine, member = SimpleNamespace(makerspace_id=1), object()
     reason = next(iter(access_grants.REASON_TEXT))
     monkeypatch.setattr(sessions_rules, "_person", lambda *_: SimpleNamespace(guest_pass=None))
     monkeypatch.setattr(access_grants, "can_use", lambda *_, **__: (False, reason))
@@ -928,12 +928,14 @@ def test_booking_defaults_read_after_taking_the_tenant_lock(monkeypatch):
 
 
 def test_supervised_use_rejects_a_restricted_previously_admitted_account(monkeypatch):
+    from apps.hardware_requests import lending_privacy
     from apps.machines import supervised
 
     instructor = SimpleNamespace(is_active=True, access_status="active")
-    session = SimpleNamespace(makerspace=object(), closed_at=None, instructor=instructor, machine=object())
+    session = SimpleNamespace(makerspace=object(), makerspace_id=1, closed_at=None, instructor=instructor, machine=object())
     monkeypatch.setattr(supervised, "may_instruct", lambda *_: True)  # the instructor keeps the right
-    user = SimpleNamespace(is_active=True, access_status="restricted")
+    user, manager, leader = (SimpleNamespace(pk=pk, is_active=True, access_status="restricted") for pk in (1, 2, 3))
+    monkeypatch.setattr(lending_privacy, "may_see_rules", lambda viewer, _: viewer is manager)
     monkeypatch.setattr(supervised, "_locked", lambda value: value)
     monkeypatch.setattr(supervised, "require_supervised", lambda _: None)
     monkeypatch.setattr(supervised, "_lead", lambda *_: None)
@@ -941,8 +943,10 @@ def test_supervised_use_rejects_a_restricted_previously_admitted_account(monkeyp
     monkeypatch.setattr(supervised.SupervisedParticipant.objects, "filter",
                         lambda **_: SimpleNamespace(exists=lambda: True))
     with pytest.raises(ApiValidationError) as error:
-        supervised.start_use.__wrapped__(session, user, actor=object())
+        supervised.start_use.__wrapped__(session, user, actor=manager)
     assert (error.value.status_code, error.value.detail["user_id"].code) == (400, "invalid")
+    with pytest.raises(lending_privacy.LendingRulesNotMet):  # decision 2408: a leader without member management
+        supervised.start_use.__wrapped__(session, user, actor=leader)
 
 
 def test_consumable_profile_serializer_uses_the_precomputed_usage_flag():

@@ -24,12 +24,14 @@ class SessionRefused(APIException):
 
 
 def _person(machine, member):
+    from apps.hardware_requests.lending_privacy import about_person  # what only member managers read (2408)
     from apps.presence.guard import (
         MemberPresenceRequired, MembershipPaused, PresenceRequired, WaiverAcceptanceRequired)
     from apps.presence.guest_guard import require_member_or_guest
     if member is None or getattr(member, "access_status", "active") != "active" or not member.is_active:
-        raise SessionRefused("member_restricted", gettext("This account is restricted or suspended, so it cannot "
-                             "start a machine session."), status_code=403)
+        raise about_person(SessionRefused("member_restricted", gettext(
+            "This account is restricted or suspended, so it cannot start a machine session."), status_code=403),
+            "member_restricted")
     from apps.makerspaces.minors_guard import require_minor_clearance  # decision 223 (k)
     require_minor_clearance(member, machine.makerspace, "machine")
     try:
@@ -40,11 +42,12 @@ def _person(machine, member):
     except PresenceRequired:
         raise SessionRefused("presence_required", gettext("Check in at the space before starting a machine."))
     except MembershipPaused:
-        raise SessionRefused("membership_paused", gettext("This membership is paused in this space. Ask the people who "
-                             "manage members here to resume it."), status_code=403)
+        raise about_person(SessionRefused("membership_paused", gettext(
+            "This membership is paused in this space. Ask the people who manage members here to resume it."),
+            status_code=403), "membership_paused")
     except MemberPresenceRequired:
-        raise SessionRefused("membership_required", gettext("Only active members of this space can use its machines."),
-                             status_code=403)
+        raise about_person(SessionRefused("membership_required", gettext(
+            "Only active members of this space can use its machines."), status_code=403), "membership_required")
 
 
 def _machine(machine, member, now):
@@ -68,9 +71,12 @@ def _machine(machine, member, now):
         raise SessionRefused("machine_in_use", gettext("Someone is using this machine right now."))
 
 
-def require_can_start(machine, member, *, now=None):
+def require_can_start(machine, member, *, actor=None, now=None):
+    """`actor` is who starts it: for somebody else they read a personal refusal only if they manage members."""
+    from apps.hardware_requests.lending_privacy import refusals_about
     now = now or timezone.now()
-    admission = _person(machine, member)
+    with refusals_about(actor, machine.makerspace_id, member):
+        admission = _person(machine, member)
     if admission.guest_pass is None:
         from apps.machines.access_grants import REASON_TEXT, can_use
         allowed, reason = can_use(member, machine, now=now)

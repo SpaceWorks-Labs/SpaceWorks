@@ -21,6 +21,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.core.lock_order import lock_makerspaces
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit.services import record
+from apps.hardware_requests.lending_privacy import about_person, refusals_about
 from apps.makerspaces.guards import feature_off, require_module
 from apps.makerspaces.platform import feature_enabled
 
@@ -186,7 +187,8 @@ def add_supervisee(session, user, *, actor):
     if user.pk == session.instructor_id:
         raise ValidationError({"user_id": gettext("The instructor cannot supervise themselves.")})
     now = timezone.now()
-    _require_supervisee_rules(user, session.makerspace, now)
+    with refusals_about(actor, session.makerspace_id, user):  # the instructor may not read their rules (2408)
+        _require_supervisee_rules(user, session.makerspace, now)
     row, created = SupervisedParticipant.objects.get_or_create(
         session=session, user=user, defaults={"added_by": actor, "added_at": now})
     if not created and row.removed_at is not None:
@@ -207,7 +209,7 @@ def _require_supervisee_rules(user, makerspace, now):
     from apps.makerspaces.models import MakerspaceMembership
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
-        raise ValidationError({"user_id": gettext("This account is unavailable.")})
+        raise about_person(ValidationError({"user_id": gettext("This account is unavailable.")}), "member_restricted")
     if not MakerspaceMembership.objects.filter(makerspace=makerspace, user=user, status="active").exists():
         guest_pass = active_pass_for(user, makerspace, now)
         if guest_pass is None or pass_entitlements(guest_pass).machines not in ("supervised", "after_induction_cert"):
@@ -251,7 +253,8 @@ def start_use(session, user, *, actor, note=""):
     _require_still_instructs(session)
     if not SupervisedParticipant.objects.filter(session=session, user=user, removed_at__isnull=True).exists():
         raise SessionRefused("not_supervised", gettext("Add this person to the session first."), status_code=403)
-    _require_supervisee_rules(user, session.makerspace, timezone.now())
+    with refusals_about(actor, session.makerspace_id, user):
+        _require_supervisee_rules(user, session.makerspace, timezone.now())
     require_quiz_pass(user, session.machine)
     _require_machine_usable(session.machine)
     if SupervisedUse.objects.filter(session=session, user=user, ended_at__isnull=True).exists():

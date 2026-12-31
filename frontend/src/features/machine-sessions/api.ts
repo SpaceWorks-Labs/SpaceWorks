@@ -100,6 +100,25 @@ export function refusalText(refusal: SessionRefusal | null | undefined) {
   return REFUSALS()[refusal.code] ?? refusal.detail;
 }
 
+/** The same refusals for staff who start a session for somebody else: they are about the member, not the reader. */
+const STAFF_REFUSALS = (): Record<string, string> => ({
+  lending_rules: t`This person doesn't meet the rules for this. Someone who manages members can check.`,
+  member_restricted: t`This person's account is restricted, so they can't use machines right now.`,
+  membership_required: t`This person is not an active member of this space.`,
+  membership_paused: t`This person's membership is paused in this space. Someone who manages members can resume it.`,
+  waiver_acceptance_required: t`This person has to accept the space's current waiver in their member area first.`,
+  presence_required: t`This person has to check in at the space first.`,
+  no_machine_access: t`This person has not been given access to this machine yet.`,
+  machine_access_expired: t`This person's access to this machine has ended. Renew it first.`,
+  machine_quiz_required: t`This person has to pass the required test before using this machine.`,
+  booking_required: t`This person has to book this machine before using it.`,
+  session_already_live: t`This person already has a session running on this machine.`,
+});
+
+export function staffSessionErrorMessage(error: unknown) {
+  return (error instanceof StructuredApiError && error.code && STAFF_REFUSALS()[error.code]) || sessionErrorMessage(error);
+}
+
 export function sessionErrorMessage(error: unknown) {
   if (error instanceof StructuredApiError && error.code && REFUSALS()[error.code]) return REFUSALS()[error.code];
   return error instanceof Error ? error.message : t`Something went wrong. Try again.`;

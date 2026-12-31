@@ -97,8 +97,9 @@ flowchart LR
    read must be listed there with the events it writes. A mail that stores no text and has no delivery source
    (codes and links) cannot be sent late, so it is on the short list. Security notices without a link or code
    (accounts linked, address changed, superadmin recovered) store no text either, but their source writes it again,
-   so they go out up to 7 days late while they are true. With platform field encryption on, their address is not
-   stored and they are not recovered.
+   so an interrupted one goes out up to 7 days late while it is still true and its advice still works, saying when it
+   happened; a retry by hand keeps the same limit, and a worker that returns too late leaves it for the sweep. With
+   platform field encryption on, their address is not stored and they are not recovered.
    Staff get one summary alert per
    space and pass, except for rows from before the canonical outbox was activated. Security alerts keep their own recovery.
 6. **Copy.** Subjects and bodies are rendered in the recipient's language. They come from:

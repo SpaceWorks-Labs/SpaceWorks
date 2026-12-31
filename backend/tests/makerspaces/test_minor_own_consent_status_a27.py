@@ -4,7 +4,7 @@ from rest_framework.test import APIClient
 
 from apps.makerspaces import minors
 from tests.makerspaces.l4_helpers import features_off
-from tests.makerspaces.test_membership_j1 import user
+from tests.makerspaces.test_guest_pass_api import _member
 from tests.makerspaces.test_minors_consent import _record, _setup, _sign
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -41,7 +41,7 @@ def test_terms_missing_and_policy_rules_are_reported():
 
 def test_an_adult_gets_not_applicable():
     makerspace, _staff, _child = _setup("a27-adult")
-    data = _get(user("a27-adult-person"), makerspace).data
+    data = _get(_member(makerspace, "a27-adult-person"), makerspace).data
     assert (data["applies"], data["state"]) == (False, "not_applicable")
 
 

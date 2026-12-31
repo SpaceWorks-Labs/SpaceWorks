@@ -2,6 +2,7 @@
 
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.utils import timezone
@@ -14,6 +15,7 @@ from apps.operations.report_validation import validate_chart_spec
 from apps.payments.models import Payment
 from apps.payments.services import create_payment
 from tests.fixed_roles.helpers import assign_builtin_roles, staff_account
+from tests.makerspaces.guest_invite_help import known_here
 from tests.modules.family_helpers import account, client, family_space
 from .de_helpers_m1f2 import booking, registration
 
@@ -113,6 +115,13 @@ def test_module_off_omits_its_usage_and_membership_off_leaves_core_payments():
     assert client(actor).get(f"/api/v1/member/makerspaces/{space.pk}/activity").status_code == 404
 
 
+def assert_unknown(person, space):
+    """The space answers this person exactly like one that does not exist."""
+    answers = [client(person).get(url(target)) for target in (space, SimpleNamespace(pk=2147483647))]
+    assert [(answer.status_code, answer.data["code"]) for answer in answers] == [(404, "not_found")] * 2
+    assert answers[0].content == answers[1].content
+
+
 def test_account_only_borrower_can_read_only_their_money():
     space, actor, other = lab(), account("usage-account-only"), account("usage-other-account")
     charge(space, actor, amount="7.00")
@@ -121,7 +130,9 @@ def test_account_only_borrower_can_read_only_their_money():
     assert response.status_code == 200, response.data
     assert set(response.data) == {"usage_available", "payments"}
     assert response.data["payments"]["outstanding_by_currency"] == {"usd": "7.00"}
-    assert client(account("usage-no-charge")).get(url(space)).status_code == 403
+    # Somebody the space knows is told there is nothing to see; a stranger hears of no space at all.
+    assert client(known_here(space, account("usage-no-charge"))).get(url(space)).status_code == 403
+    assert_unknown(account("usage-stranger"), space)
 
 
 def test_revoked_membership_gets_its_own_old_money_and_no_usage():  # decision 2382
@@ -151,10 +162,10 @@ def test_restricted_accounts_can_read_only_their_own_money(access):
 def test_unrelated_and_unservable_tenant_usage_is_refused():
     space, other, actor = lab(), lab("usage-unrelated"), account("usage-boundary")
     assign_builtin_roles(actor, space, "member")
-    assert client(actor).get(url(other)).status_code == 403
+    assert_unknown(actor, other)
     other.lifecycle_state = "migrated_out"
     other.save(update_fields=["lifecycle_state"])
-    assert client(actor).get(url(other)).status_code == 404
+    assert_unknown(actor, other)
 
 
 def test_monthly_charts_use_tenant_zone_and_exclude_cancelled_bookings():

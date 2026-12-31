@@ -162,7 +162,7 @@ class _Jobs:
     def select_related(self, *names):
         return self
 
-    def filter(self, **lookups):
+    def filter(self, *queries, **lookups):
         return self
 
     def order_by(self, *names):
@@ -230,6 +230,7 @@ def test_tagging_out_holds_the_adapters_in_the_same_transaction(monkeypatch):
     from apps.separability import registry
     seen = []
     monkeypatch.setattr(registry, "runtime_active", lambda app: True)
+    monkeypatch.setattr(tagout, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor: seen.append((machine, actor)) or {"x": 1})
     assert tagout._hold_adapters("machine", "actor") == {"x": 1} and seen == [("machine", "actor")]
     monkeypatch.setattr(registry, "runtime_active", lambda app: False)
@@ -309,3 +310,124 @@ def test_the_adapter_of_a_job_the_tag_out_cancelled_is_told_to_undo_it(monkeypat
 
     adapter = MockAdapter(SimpleNamespace(post=post))
     assert adapter.lease_job("vendor-1") is None and adapter.stopped_jobs == ["vendor-1"]
+
+
+def test_a_failed_clean_up_never_loses_the_tag_out(monkeypatch):
+    from apps.separability import registry
+    written = []
+    monkeypatch.setattr(registry, "runtime_active", lambda app: True)
+    monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor: 1 / 0)
+    monkeypatch.setattr(tagout, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(tagout, "record", lambda actor, action, **kw: written.append((action, kw["meta"])))
+    machine = SimpleNamespace(pk=MACHINE, makerspace=None)
+    assert tagout._hold_adapters(machine, None) == {"stop_queued": False, "may_still_run": True}
+    assert written == [("devices.adapter_safety_failed", {"step": "tagout_hold", "machine_id": MACHINE})]
+
+
+@pytest.mark.parametrize("stop_state", ["waiting", "failed", "succeeded"])
+def test_stop_first_and_tag_out_second_still_says_it_may_run(monkeypatch, bridge, stop_state):
+    start(bridge, "power", {"on": True})
+    bridge.lease()
+    bridge.later(1)
+    bridge.send("control", "power", {"on": False})  # closes the fetched start as superseded
+    if stop_state != "waiting":
+        bridge.ack(bridge.lease(), stop_state)
+    told = Hold(monkeypatch, bridge).run()
+    assert told["may_still_run"] is (stop_state != "succeeded")
+    offs = [row for row in bridge.commands if row.params == {"on": False}]
+    assert len(offs) == (2 if stop_state == "failed" else 1)  # sent again only when none is on its way
+
+
+def test_a_second_tag_out_after_a_failed_stop_sends_it_again(monkeypatch, bridge):
+    start(bridge, "power", {"on": True})
+    bridge.lease()
+    Hold(monkeypatch, bridge).run()
+    bridge.ack(bridge.lease(), "failed")
+    assert Hold(monkeypatch, bridge).run() == {"stop_queued": True, "may_still_run": True}
+    assert queued_stops(bridge) == [("control", "power", {"on": False})]
+
+
+def test_the_retry_does_not_repeat_a_stop_made_since_the_tag_out(monkeypatch, bridge):
+    start(bridge, "power", {"on": True})
+    bridge.ack(bridge.lease())
+    since = timezone.now() - timedelta(seconds=5)
+    Hold(monkeypatch, bridge).run()
+    bridge.ack(bridge.lease(), "failed")
+    machine = SimpleNamespace(pk=MACHINE, makerspace_id=1, makerspace=bridge.space)
+    tagout_hold.hold_machine(machine, None, since=since)
+    assert queued_stops(bridge) == []
+
+
+def test_one_target_without_a_stop_is_not_called_stopped(monkeypatch, bridge):
+    start(bridge)
+    bridge.lease()
+    printer = job(bridge, "acknowledged", 1)
+    printer.device = SimpleNamespace(pk=uuid.uuid4())  # a printer: no binding, so no stop
+    assert Hold(monkeypatch, bridge, jobs=[printer]).run() == {"stop_queued": False, "may_still_run": True}
+
+
+@pytest.mark.parametrize("failed", [True, False])
+def test_the_sweep_does_the_clean_up_a_tag_out_could_not(monkeypatch, bridge, failed):
+    from apps.audit.models import AuditLog
+    done = []
+    row = SimpleNamespace(machine_id=MACHINE, started_at=SINCE)
+    monkeypatch.setattr(tagout_hold, "MachineDowntime", SimpleNamespace(objects=SimpleNamespace(filter=lambda **kw: [row])))
+    monkeypatch.setattr(AuditLog, "objects", SimpleNamespace(filter=lambda **kw: SimpleNamespace(exists=lambda: failed)))
+    monkeypatch.setattr(tagout_hold, "transaction", SimpleNamespace(atomic=nullcontext))
+    monkeypatch.setattr(tagout_hold, "lock_tenant", lambda space: None)
+    monkeypatch.setattr(tagout_hold, "_machine", lambda pk: "machine")
+    monkeypatch.setattr(tagout_hold, "open_tagout", lambda machine: row)
+    monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor, since=None: done.append((machine, actor, since)))
+    tagout_hold.retry_failed_holds(1, SINCE)
+    assert done == ([("machine", None, SINCE)] if failed else [])
+
+
+def test_the_agent_queue_hands_out_nothing_for_a_tagged_out_machine(monkeypatch):
+    from apps.devices import services_integration_queue as queue
+    request = SimpleNamespace(pk=1, status="in_progress", assigned_machine_id=MACHINE, estimated_minutes=1,
+                              planned_grams=None, accepted_at=None, started_at=None)
+
+    class Requests:
+        filter = order_by = lambda self, *args, **kwargs: self
+        __getitem__ = lambda self, part: [request]
+
+    machine = SimpleNamespace(pk=MACHINE, machine_type_id=1)
+    device = SimpleNamespace(makerspace_id=1, key_version=1)
+    monkeypatch.setattr(queue, "signed_read_admission", lambda *args, **kwargs: nullcontext(device))
+    monkeypatch.setattr(queue, "device_binding", lambda *args, **kwargs: (
+        SimpleNamespace(created_at=SINCE), machine, SimpleNamespace(kind="x", config_schema_version=1)))
+    monkeypatch.setattr(queue, "MachineServiceRequest", SimpleNamespace(objects=Requests()))
+    monkeypatch.setattr(queue, "jobs_in_command_scope", lambda *args: SimpleNamespace(filter=lambda **kw: []))
+    monkeypatch.setattr(queue, "job_generation_scopes", lambda *args: {})
+    monkeypatch.setattr(queue, "binding_generation", lambda *args: "g")
+    for tagged, handed in ((False, 1), (True, 0)):
+        monkeypatch.setattr(queue, "held_out", lambda pk: tagged)
+        monkeypatch.setattr(Requests, "filter", lambda self, *args, **kwargs: self)
+        assert len(queue.job_queue(None)["jobs"]) == handed
+
+
+def test_every_reader_of_the_panel_is_told_until_when_an_adapter_may_still_let_people_in(monkeypatch):
+    from apps.machines import views_tagout
+    until = SINCE + timedelta(hours=2)
+    asked = []
+
+    class Cache:
+        def filter(self, **lookups):
+            asked.append(lookups)
+            return SimpleNamespace(order_by=lambda name: SimpleNamespace(values_list=lambda *a, **k: SimpleNamespace(
+                first=lambda: until)))
+
+    monkeypatch.setattr(tagout_hold, "AdapterAccessCache", SimpleNamespace(objects=Cache()))
+    monkeypatch.setattr(views_tagout, "runtime_active", lambda app: True)
+    assert views_tagout._offline_access_until(SimpleNamespace(pk=MACHINE)) == until
+    assert asked[0]["binding__machine_id"] == MACHINE and asked[0]["entry_count__gt"] == 0
+    assert "expires_at__gt" in asked[0]
+
+
+def test_your_own_stop_after_a_start_still_shows_when_theirs_is_settled(monkeypatch, bridge):
+    stopped(bridge, 3600, 9)
+    row = start(bridge)
+    row.created_at, row.status = timezone.now() - timedelta(seconds=60), "succeeded"
+    mine = stopped(bridge, 10, 5)
+    told = stop_marks.stop_note(User(pk=5), 1, machine_id=MACHINE)
+    assert (told["last_stop_at"], told["last_stop_before_yours"]) == (mine.created_at, False)

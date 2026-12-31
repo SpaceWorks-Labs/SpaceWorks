@@ -272,10 +272,11 @@ def sweep_safety(*, now=None):
     from apps.space_controls.machine_stops import only_stops, stops_context
     from apps.space_controls.write_policy import retention_makerspaces
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
+    from apps.devices.tagout_hold import retry_failed_holds
     now = now or timezone.now()
     counts = {"auto_off": 0, "ending_soon": 0, "session_ended": 0, "skipped": 0}
     space_ids = AdapterBinding.objects.filter(
-        enabled=True, status__isnull=False, makerspace__in=retention_makerspaces(Makerspace.objects.all()),
+        enabled=True, makerspace__in=retention_makerspaces(Makerspace.objects.all()),
     ).values_list("makerspace_id", flat=True).distinct().order_by("makerspace_id")
     for space_id in space_ids:
         if not adapters_enabled(space_id):
@@ -286,6 +287,7 @@ def sweep_safety(*, now=None):
             if not should_process:
                 continue
             closed = only_stops(space_id)
+            retry_failed_holds(space_id, now)  # a tag-out whose clean-up failed
             bindings = AdapterBinding.objects.select_related("device", "status", "machine", "makerspace").filter(
                 makerspace_id=space_id, enabled=True, status__isnull=False, device__status="active")
             for binding in bindings:

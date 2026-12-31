@@ -5,12 +5,14 @@ import pytest
 from django.db import connection, connections, transaction
 
 from apps.devices import services_adapter_commands as commands
+from apps.devices import services_adapter_jobs
 from apps.devices.models import AdapterCommand, PrinterJob
 from apps.devices.services_locks import lock_tenant
 from apps.machines import tagout
 from apps.machines.tagout import MachineTaggedOut
 from tests.devices.test_start_after_stop_2411_pg import _adapter_job, _adapter_start, _printer_job
 from tests.parity_0120.adapter_api.adapter_case import adapter_case
+from tests.test_machine_service_workflow import in_progress
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -90,3 +92,35 @@ def test_tag_out_with_a_fetched_start_queues_a_stop_and_the_answer_says_so():
     row = tagout.tag_out(case["machine"], case["manager"], "Lens cracked")
     assert row.adapter_hold == {"stop_queued": True, "may_still_run": True}
     assert AdapterCommand.objects.filter(binding_id=case["binding_id"], status="queued", params={"on": False}).exists()
+
+
+def test_a_job_file_fetch_beside_a_tag_out_neither_deadlocks_nor_fails():
+    """The fetch takes a weaker makerspace lock, then the machine, as the tag-out does: one waits for the other."""
+    case = _case("tagout-files")
+    row = in_progress(case["space"], actor=case["manager"], target=case["machine"])
+    services_adapter_jobs.create_job(case["manager"], case["binding_id"], row.pk)
+    job = case["sim"].post("jobs/lease").data["job"]
+    acked = case["sim"].post(f"jobs/{job['job_id']}/ack",
+                             {"lease_token": job["lease_token"], "external_job_id": "vendor-1"})
+    assert acked.status_code == 200, acked.data
+    answers, errors, go = [], [], threading.Barrier(2)
+
+    def run(action):
+        try:
+            go.wait(timeout=30)
+            action()
+        except Exception as error:  # noqa: BLE001 - a deadlock is one of them
+            errors.append(repr(error))
+        finally:
+            connections.close_all()
+
+    threads = [threading.Thread(target=run, args=(action,)) for action in (
+        lambda: answers.append(case["sim"].get(f"jobs/{job['job_id']}/file").status_code),
+        lambda: tagout.tag_out(case["machine"], case["manager"], "Lens cracked"))]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join(timeout=30)
+    assert errors == [] and not any(thread.is_alive() for thread in threads)
+    assert answers == [200]  # an acknowledged job is the adapter's; its stop is queued, its files stay readable
+    assert AdapterCommand.objects.filter(binding_id=case["binding_id"], command="cancel_job").exists()

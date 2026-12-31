@@ -6,6 +6,7 @@ from apps.devices.models import Device
 from apps.devices.printer_access import jobs_in_command_scope
 from apps.devices.report_replay import binding_generation, job_generation_scopes
 from apps.devices.services_locks import signed_read_admission
+from apps.devices.tagout_hold import held_out
 from apps.machines.models import MachineServiceRequest
 
 QUEUE_LIMIT = 50
@@ -20,6 +21,8 @@ def job_queue(principal):
         rows = MachineServiceRequest.objects.filter(makerspace_id=device.makerspace_id).filter(
             Q(status=Status.ACCEPTED) & same_type | Q(status=Status.IN_PROGRESS, assigned_machine_id=machine.pk),
         ).order_by("accepted_at", "pk")[:QUEUE_LIMIT]
+        if held_out(machine.pk):
+            rows = []  # an agent that starts from this list is handed nothing for a tagged-out machine
         candidates = list(jobs_in_command_scope(device, machine).filter(
             created_at__gte=binding.created_at, state__in=LIVE_STATES, service_request_id__in=[row.pk for row in rows],
         ))

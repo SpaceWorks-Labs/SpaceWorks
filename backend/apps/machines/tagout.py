@@ -12,6 +12,7 @@ for staff and the member banner; nothing here ever unlocks a machine by itself.
   note stay in the raw audit row (the presentation catalogue lists ids and kind only).
 `downtime.track` leaves an open tag-out alone, so a status change cannot silently end it.
 """
+import logging
 from datetime import timedelta
 
 from django.db import transaction
@@ -22,6 +23,8 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 
 from apps.audit.services import record
 from apps.makerspaces.folded_capabilities import require_capability_locked
+
+logger = logging.getLogger(__name__)
 
 FEATURE = "safety.tagout"
 KIND = "tagout"
@@ -117,7 +120,7 @@ def tag_out(machine, actor, reason):
     stop_open_sessions(machine, actor, cause="machine_tagged_out")
     from .supervised_close import close_for_outage
     close_for_outage(machine, actor=actor, cause="machine_tagged_out")
-    row.adapter_hold = _hold_adapters(machine, actor)
+    row.adapter_hold = _hold_adapters(machine, actor)  # never undoes the tag-out, whatever happens in it
     _notify(machine, "tagged_out", row)
     return row
 
@@ -127,8 +130,15 @@ def _hold_adapters(machine, actor):
     from apps.separability.registry import runtime_active
     if not runtime_active("devices"):
         return None
-    from apps.devices.tagout_hold import hold_machine
-    return hold_machine(machine, actor)
+    from apps.devices.tagout_hold import FAILED_STEP, hold_machine
+    try:
+        with transaction.atomic():  # a savepoint: the tag-out above stays
+            return hold_machine(machine, actor)
+    except Exception as exc:  # noqa: BLE001 - the machine is held out in any case; the safety sweep tries again
+        logger.error("tagout_hold_failed", extra={"machine_id": machine.pk, "error_type": type(exc).__name__})
+        record(actor, "devices.adapter_safety_failed", makerspace=machine.makerspace, target=machine,
+               meta={"step": FAILED_STEP, "machine_id": machine.pk})
+        return {"stop_queued": False, "may_still_run": True}
 
 
 @transaction.atomic

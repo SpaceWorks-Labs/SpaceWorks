@@ -1,4 +1,5 @@
 """Lockout/tag-out routes for staff (safety.tagout). Off = 404; operate to tag out and read, manage to release."""
+from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from rest_framework import serializers
 from rest_framework.exceptions import PermissionDenied
@@ -11,6 +12,7 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.makerspaces.colleague_names import staff_name
 from apps.makerspaces.folded_capabilities import require_capability
 from apps.openapi_errors import errors
+from apps.separability.registry import runtime_active
 
 from . import access, tagout
 from .models import MachineDowntime
@@ -43,9 +45,12 @@ class TagOutRowSerializer(serializers.ModelSerializer):
 class TagOutStateSerializer(serializers.Serializer):
     tagged_out = serializers.BooleanField()
     # Answered by tagging out only: what the machine's adapters were told.
-    stop_queued = serializers.BooleanField(required=False, help_text="A stop was queued for an adapter.")
+    stop_queued = serializers.BooleanField(required=False, help_text="Everything that needs a stop has one on its way.")
     may_still_run = serializers.BooleanField(
         required=False, help_text="Something had already reached the machine: check it. False never means it is off.")
+    offline_access_until = serializers.DateTimeField(
+        required=False, allow_null=True,
+        help_text="A list already on an adapter may let people in without a connection until then.")
     current = TagOutRowSerializer(allow_null=True)
     history = TagOutRowSerializer(many=True)
     can_tag_out = serializers.BooleanField()
@@ -66,8 +71,16 @@ def _state(machine, user):
         machine=machine, kind=tagout.KIND)[:50]
     return TagOutStateSerializer({
         "tagged_out": current is not None, "current": current, "history": list(history),
+        "offline_access_until": _offline_access_until(machine) if current is not None else None,
         "can_tag_out": machine.is_active and access.can_operate_machine(user, machine),
         "can_release": access.can_manage_machine(user, machine)}, context={"actor": user}).data
+
+
+def _offline_access_until(machine):
+    if not runtime_active("devices"):
+        return None
+    from apps.devices.tagout_hold import offline_access_until
+    return offline_access_until(machine.pk, timezone.now())
 
 
 def _machine(request, pk, *, operate=True):

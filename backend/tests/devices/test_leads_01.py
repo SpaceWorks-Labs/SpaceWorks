@@ -201,6 +201,7 @@ class DeviceLeadTests(SimpleTestCase):
             patch.object(queue, "jobs_in_command_scope") as jobs,
             patch.object(queue, "job_generation_scopes", return_value={"12": "current", "13": "retired"}) as proofs,
             patch.object(queue, "binding_generation", return_value="current"),
+            patch.object(queue, "held_out", return_value=False),
         ):
             jobs.return_value.filter.return_value = candidates
             output = queue.job_queue(object())

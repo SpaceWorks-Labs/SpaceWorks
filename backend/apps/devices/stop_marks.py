@@ -84,7 +84,9 @@ def stop_note(actor, makerspace_id, *, machine_id, binding_id=None):
             created_by_id=actor.pk).order_by("-created_at", "-id").first()
         shown = others or newest
     if _started_since(makerspace_id, machine_id, binding_id, shown.created_at):
-        return note
+        if shown is newest or _started_since(makerspace_id, machine_id, binding_id, newest.created_at):
+            return note
+        shown = newest  # the older one is settled; the reader's own stop since that start still stands
     note.update(last_stop_at=shown.created_at, last_stop_before_yours=shown is not newest,
                 last_stop_age_seconds=max(0, int((now - shown.created_at).total_seconds())))
     return note

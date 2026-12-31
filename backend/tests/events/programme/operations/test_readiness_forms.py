@@ -40,7 +40,8 @@ def test_provider_counts_are_not_duplicated_by_ops(monkeypatch):
     summarize.assert_called_once()
 
 
-def test_frozen_form_preview_accepts_partial_answers_without_requiring_private_dob(monkeypatch):
+def test_frozen_form_preview_accepts_partial_answers_without_requiring_private_dob(monkeypatch, settings):
+    settings.PII_ENCRYPTION_ENABLED = True  # the frozen example asks for an age, which a server without it refuses
     monkeypatch.setattr(forms.event_authority, "require", Mock())
     data = json.loads((FIXTURES / "routes-v3.json").read_text(encoding="utf-8"))
     route = next(route for route in data["routes"] if route["name"] == "events-programme-admin-form-validate")

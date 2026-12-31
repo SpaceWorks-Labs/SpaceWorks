@@ -21,7 +21,6 @@ SEALING = {
     "apps.tenant_migration.pii_reimbursements",
 }
 SOURCE_SEALING = {
-    "apps.backup.space_restore_sealing",  # registered fields only (`fields_for_label`)
     ("apps.events.answer_derivations.lifecycle", "reopen_reason_envelope"),
     ("apps.events.answer_derivations.portability", "field"),  # passes on the name of the value it remaps
     ("apps.events.answer_derivations.preparation", "source_dob_envelope"),

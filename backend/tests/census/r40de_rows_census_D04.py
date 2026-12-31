@@ -76,6 +76,14 @@ class Rows:
             return Rows(_read(row, names[0].split("__")) for row in self.rows)
         return Rows(tuple(_read(row, name.split("__")) for name in names) for row in self.rows)
 
+    def values(self, *names):
+        return Rows(_read(row, names[0].split("__")) for row in self.rows) if len(names) == 1 else Rows(self.rows)
+
+    def delete(self):
+        for row in self.rows:
+            row.deleted = True
+        return len(self.rows), {}
+
     def first(self):
         return self.rows[0] if self.rows else None
 

@@ -38,7 +38,7 @@
   "[\"bookings/services_bookings.py::create_booking\",\"bookings\",\"bookings.views_recurrence::StaffRecurringBookingView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_bookings.py::create_booking\",\"bookings\",\"events.views_booking_decision_replacement::EventBookingReplacementView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_bookings.py::create_booking\",\"bookings\",\"events.views_machine_booking_links::EventWorkshopMachineReplacementView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"bookings/services_clone.py::clone_space\",\"bookable_spaces\",\"bookings.views_staff_tools::BookingCloneView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"bookings/services_clone.py::_admit\",\"bookable_spaces\",\"bookings.views_staff_tools::BookingCloneView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_gallery.py::attach_photo\",\"storage_public_images_bytes\",\"bookings.views_gallery::SpacePhotoListView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_gallery.py::presign_photo\",\"storage\",\"bookings.views_gallery::SpacePhotoPresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"bookings/services_restore.py::restore_booking\",\"bookings\",\"bookings.services_restore::restore_booking\",\"import_restore\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -57,7 +57,7 @@
   "[\"boxes/asset_rebind.py::move_asset_across_makerspaces\",\"assets\",\"boxes.admin::QrCodeAdmin.rebind_selected\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"boxes/asset_rebind.py::move_asset_across_makerspaces\",\"assets\",\"boxes.api_views_qr::QrRebindTargetView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"boxes/serializers.py::BoxSerializer.update\",\"boxes\",\"operations.views_containers::ContainerDetailView.perform_update\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"card_designs/assets.py::finalize\",\"storage_public_images_bytes\",\"card_designs.views_assets::CardAssetFinalizeView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"card_designs/assets.py::_attach\",\"storage_public_images_bytes\",\"card_designs.views_assets::CardAssetFinalizeView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/assets.py::finalize\",\"upload_bytes\",\"card_designs.views_assets::CardAssetFinalizeView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/assets.py::presign\",\"storage\",\"card_designs.views_assets::CardAssetUploadView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/cutouts.py::request\",\"photo_cutout_jobs_monthly\",\"card_designs.tasks::process_photo_batch\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -76,6 +76,9 @@
   "[\"card_designs/photos.py::attach_bytes\",\"upload_bytes\",\"card_designs.views_holder_photo::MyCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/photos.py::attach_bytes\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/photos.py::attach_bytes\",\"upload_bytes\",\"id_programmes.views_public::PublicProgrammeJoinView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"card_designs/photos.py::finalize\",\"upload_bytes\",\"card_designs.views_holder_photo::MyCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"card_designs/photos.py::finalize\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"card_designs/photos.py::finalize\",\"upload_bytes\",\"id_programmes.views_public::PublicProgrammeJoinView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/photos.py::presign\",\"storage\",\"card_designs.views_holder_photo::MyCardPhotoView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/photos.py::presign\",\"storage\",\"card_designs.views_staff_photo::_StaffCardPhotoView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/staff_card_services.py::auto_issue\",\"staff_cards_issued_monthly\",\"accounts.views_email_change::EmailChangeConfirmView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -112,7 +115,7 @@
   "[\"card_designs/templates.py::create_from_design\",\"card_templates\",\"card_designs.views_templates::CardTemplateCollectionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/templates.py::create_from_document\",\"card_templates\",\"card_designs.views_templates::CardTemplateCollectionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/templates.py::duplicate\",\"card_templates\",\"card_designs.views_templates::CardTemplateDuplicateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"card_designs/templates_files.py::import_file\",\"card_templates\",\"card_designs.views_templates::CardTemplateImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"card_designs/templates_files.py::import_file.write\",\"card_templates\",\"card_designs.templates_files::import_file.write\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/wallet/service.py::_check_platform_allowance\",\"platform_wallet_monthly\",\"card_designs.views_holder_photo::MyCardWalletView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/wallet/service.py::issue_from_job\",\"platform_wallet_monthly\",\"card_designs.job_runner::_process_direct_chunk\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"card_designs/wallet/service.py::request_pass\",\"wallet_passes\",\"card_designs.views_holder_photo::MyCardWalletView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -159,6 +162,8 @@
   "[\"events/orders_checkout.py::_payment\",\"payments_monthly_count\",\"events.views_ticketing_orders::MemberEventOrderCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"events/orders_checkout.py::place_order\",\"event_registrations_monthly\",\"events.views_ticketing_orders::MemberEventOrderCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"events/passes.py::place_pass_order\",\"event_registrations_monthly\",\"events.views_ticketing_claims::MemberSeriesPassView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"events/registration_quota.py::count_against_quota\",\"event_registrations_monthly\",\"events.hackathons.admission_bridge::CanonicalRegistrationBridge.create_pending_locked\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"events/registration_quota.py::count_against_quota\",\"event_registrations_monthly\",\"events.hackathons.admission_bridge::CanonicalRegistrationBridge.transition_locked\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"events/series_invites.py::add\",\"series_invites\",\"events.views_series_invites::SeriesInviteListView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"events/services_clone.py::_duplicate_fenced\",\"events_monthly\",\"events.views_staff_tools::EventDuplicateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"events/services_event_details.py::create_event\",\"events_monthly\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -289,16 +294,25 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"bookings.views_public::PublicBookingSubmissionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"bookings.views_recurrence::StaffRecurringBookingView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.designs::decide\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.designs::publish\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.email::_write_card_email\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.tasks::process_card_job\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.tasks::remind_photo_requests\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.tasks::resume_card_jobs\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_badges::CardDesignBadgeConvertView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_badges::CardDesignBadgeImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_badges::EventBadgeDesignRoleView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignPublishView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignResetView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignSubmitView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_designs::CardDesignDetailView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_history::CardDesignRestoreView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_templates::CardDesignApplyTemplateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"data_export.subject_tasks::run_subject_export_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"data_export.subject_tasks::sweep_subject_exports_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.adapter_event_handlers::_notify\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.notifications_p2::notify_device_state\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.services_adapter_off_alert::check_last_off\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.services_adapter_safety::enforce_session_limits\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.services_integration_reports::_finish_terminal\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.services_integration_reports::report_job\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -311,7 +325,11 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"encryption.admin_keys::MakerspaceKeysAdminMixin.keys_view\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"encryption.rekey_tasks::advance_key_jobs_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"encryption.views_space_keys::SpaceKeyRotateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.charge_sweep::_raise_owed\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.charge_sweep::missed_steps\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_event_changes::_rewindow\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_reconcile::_correct_live\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_reconcile::_issue_missing\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_registration::_saved\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.hackathons.admission_maintenance::expire_due\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.hackathons.admission_maintenance::promote_waiters\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -332,7 +350,6 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.hackathons.views_decisions::ExtendRsvpView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.hackathons.views_decisions::StaffRsvpView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.id_cards_views::EventIdCardListView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.id_cards_views::EventIdCardReissueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.judging.deposits::settle.run\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.judging.finalists::publish.run\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.linked_booking_notices::notify_organizers\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -393,7 +410,6 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.admin_request_review::RequestReviewAdminMixin.review_view\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.admin_requests::HardwareRequestAdmin.set_return_due\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.contextual_equipment_service::create_pending\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.cron_views::ReturnReminderCronView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.direct_loan_returns::return_direct_loan\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.direct_loan_views::DirectLoanListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.guest_signals::accountability_created\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -406,7 +422,6 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.loan_charges_return::on_request_closed\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.loan_depth_views::MemberWaitlistLeaveView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.loan_depth_views::MemberWaitlistView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.management.commands.send_return_reminders::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.manual_reminder_views::SendRemindersView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.notifications_p2_reminders::deliver\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.renewal_workflow::renew_loan\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -415,20 +430,19 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.return_workflow::return_items\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.self_checkout_issue::checkout_tool\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.self_checkout_returns::return_tool\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.tasks::send_return_reminders_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.services_return_reminders::run_return_reminders\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.tasks_loans::sweep_loan_pickups_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hosting_requests.admin::HostingRequestAdmin.approve_and_create_selected\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.invites::_deliver_invite\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_card_erase::ProgrammeCardEraseView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeCardListView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.holder_notices::decided_accounts\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.holder_notices::mail_holders\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.invites::_claim_invite\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeCardPhotoRequestView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeDecisionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_public::PublicProgrammeJoinView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.broadcasts_worker::broadcast_batch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.mail_providers.outbox::drain\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.management.commands.flush_email_outbox::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notification_delivery::_send_claim\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notification_legacy::recover.send\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notification_tasks::sweep_notification_outbox\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notifications_research::notify_family\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notify::notify_lifecycle.send\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.reminder_nudges::dispatch_application\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -502,6 +516,9 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.guardian_link::send_link\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.guest_pass_issue::issue_sponsored_pass\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.guest_pass_sponsoring::_dispatch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.lost_found_views::StaffItemClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.lost_found_views::StaffItemDeclineClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.lost_found_views::StaffItemDisposeView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.member_card_admin_views_l3::MemberCardPhotoRequestView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -516,7 +533,10 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_renewals::_run_one\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_revocation::revoke_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_self_service::leave_makerspace\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_verification::set_can_refer\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_verification::set_can_verify\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_verification::verify_member\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.notifications_guardian::mail_ended\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.notifications_p2_subdomains::notify_subdomain_request_resolved\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.notifications_p2_terms::notify_term\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.tasks_membership::notify_waiver_published_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -590,6 +610,7 @@
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_offline::StaffClaimConfirmView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_offline::StaffClaimRejectView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_pay_links::PublicPayLinkClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_price_drop_items::PriceDropOpenItemSettleView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_reconciliation::_PaymentActionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_reconciliation::_PaymentBulkActionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_refund_cases::RefundCaseApproveView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -639,11 +660,13 @@
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"events.services_staff_grants::_send_invite\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"events.views_broadcasts::EventBroadcastActionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"events.views_bulk_invites::EventBulkInviteView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"id_programmes.holder_notices::mail_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"id_programmes.views_cards::ProgrammeCardEmailView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"integrations.dispatch_admit::admit_held_email\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"integrations.document_email_dispatch::reserve_document_log.insert\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"makerspaces.member_card_admin_views_l3::MemberCardEmailView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"makerspaces.member_register_bulk::_do_email_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"makerspaces.notifications_guardian::mail_ended\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/messaging/eligibility.py::reserve_quota\",\"<dynamic>\",\"integrations.messaging.eligibility::reserve_quota\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/notification_quotas.py::reserve\",\"<dynamic>\",\"integrations.mail_providers.chunks::drain_chunk\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/notification_quotas.py::reserve\",\"<dynamic>\",\"integrations.notification_api_delivery::ContractTestView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -678,16 +701,26 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"bookings.services_transitions::mark_no_show\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"bookings.views_loan_context::BookingLoanContextView.delete\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"bookings.views_loan_context::BookingLoanContextView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.designs::reset\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.history::restore\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.tasks::process_card_job\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.tasks::remind_photo_requests\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.tasks::resume_card_jobs\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.templates::apply\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_badges::CardDesignBadgeConvertView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_badges::CardDesignBadgeImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_badges::EventBadgeDesignRoleView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_design_actions::CardDesignImportView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_design_actions::CardDesignPublishView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_design_actions::CardDesignSubmitView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_designs::CardDesignDetailView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"data_export.subject_tasks::_recover\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"data_export.subject_tasks::run_subject_export_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.adapter_event_handlers::_notify\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.notifications_p2::notify_device_state\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.services_adapter_access::log_decision\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.services_adapter_jobs::report\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.services_adapter_off_alert::tell_staff\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.services_adapter_safety::enforce_session_limits\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.services_adapter_sessions::stop\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"encryption.admin_keys::MakerspaceKeysAdminMixin._apply_key_action\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -697,7 +730,6 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.hackathons.admission_stage_flow::release_stage_locked\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.hackathons.admission_transactions::notice\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.id_cards::reconcile_event\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.id_cards::reissue\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.linked_booking_notices::notify_organizers\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.notices_r2_l21a::reply_notice.send\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.notifications::_send_event_notices\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -708,6 +740,7 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.programme_charges::close_charge\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.services_event_details::update_event\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.services_lifecycle::cancel\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.tasks_id_cards::_mail_holders\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.views_booking_decision::EventBookingDecisionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.views_event_with_room::EventWithRoomView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.views_loan_context::EventLoanContextView.delete\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -735,14 +768,12 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"hardware_requests.self_checkout_returns::return_tool\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"hardware_requests.tasks_loans::sweep_loan_pickups_task\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"hardware_requests.waitlist::schedule_offers\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.card_erase::erase_unlinked\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.cards::add\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.cards::decide_all\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.imports::commit\",\"import_restore\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.holder_notices::decided_accounts\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.views_cards::ProgrammeCardPhotoRequestView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.views_cards::ProgrammeDecisionView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.delivery_lease::lease_save\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.management.commands.flush_email_outbox::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notification_legacy::recover.send\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notification_tasks::sweep_notification_outbox\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notifications_research::notify_family\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notify::notify_lifecycle.send\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.reminder_nudges::dispatch_application\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -792,6 +823,9 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.guest_pass_issue::issue_staff_pass\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.guest_pass_sponsoring::_issue\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.guest_pass_sweeps::run_guest_pass_sweeps\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.lost_found_services::dispose\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.lost_found_services::hand_over\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.lost_found_views::StaffItemDeclineClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.member_card_admin_views_l3::MemberCardPhotoRequestView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -815,8 +849,10 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_legacy::invite_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_legacy::legacy_claim_invitation\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_legacy::refer_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_verification::_set_capability\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_verification::verify_member\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.minors::publish_terms\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.minors::remove_guardian\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.notifications_p2_subdomains::notify_subdomain_request_resolved\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.notifications_p2_terms::notify_term\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.tasks_membership::_run_related_sweeps\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -893,6 +929,7 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.terminal_settlement::promote_waived_to_paid_online\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.views_offline::MemberPaidClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.views_pay_links::PublicPayLinkClaimView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.views_price_drop_items::PriceDropOpenItemSettleView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.views_refund_cases::RefundCaseDeclineView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.views_refund_member::MemberRefundRequestView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments_rail.dispute_ingest::apply_razorpay_dispute_event\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -989,7 +1026,7 @@
   "[\"maintenance/repairs/storage.py::presign\",\"storage\",\"maintenance.repairs.views_member::MemberIssuePhotoUploadView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"maintenance/repairs/storage.py::presign\",\"storage\",\"maintenance.repairs.views_public::PublicIssuePhotoUploadView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"maintenance/repairs/storage.py::presign\",\"storage\",\"maintenance.repairs.views_staff::IssuePhotoUploadView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"maintenance/services_documents.py::finalize_log_document\",\"storage_public_images_bytes\",\"maintenance.services_documents::finalize_log_document\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"maintenance/services_documents.py::_attach_log_document\",\"storage_public_images_bytes\",\"maintenance.services_documents::finalize_log_document\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"maintenance/storage.py::presigned_upload\",\"storage\",\"maintenance.views_documents::MaintenanceLogDocumentPresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"maintenance/views_documents.py::MaintenanceLogDocumentPresignView.post\",\"storage\",\"maintenance.views_documents::MaintenanceLogDocumentPresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"makerspaces/admin_images.py::MakerspaceImageAdminMixin._upload_public_images\",\"storage_public_images_bytes\",\"makerspaces.admin_images::MakerspaceImageAdminMixin.save_model\",\"control\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -1040,44 +1077,40 @@
   "[\"makerspaces/member_card_services.py::issue_card\",\"member_cards_issued_monthly\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"makerspaces/member_card_services.py::issue_card\",\"member_cards_issued_monthly\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"makerspaces/member_card_services.py::issue_card\",\"member_cards_issued_monthly\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission_payments::resume_after_payment\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_join_order::decide_after_form\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_join_order::decide_automatically\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.views_admission::MemberAdmissionVouchView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission_payments::resume_after_payment\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_after_form\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_automatically\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.views_admission::MemberAdmissionVouchView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::advance\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_legacy::legacy_approve_request\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission_payments::resume_after_payment\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_after_form\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_automatically\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.views_admission::MemberAdmissionVouchView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"makerspaces/member_card_storage.py::presign_photo\",\"storage\",\"card_designs.views_staff_photo::_StaffCardPhotoView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"makerspaces/member_card_storage.py::presign_photo\",\"storage\",\"makerspaces.member_card_views::MemberCardPhotoView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"makerspaces/member_card_storage.py::replace_photo_bytes\",\"storage_public_images_bytes\",\"card_designs.tasks::process_photo_batch\",\"worker\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -1287,7 +1320,7 @@
   "[\"shop/views_staff_images.py::ShopProductImageView.put\",\"storage_public_images_bytes\",\"shop.views_staff_images::ShopProductImageView.put\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"tenant_migration/services_export_job.py::create_migration_export_job\",\"data_exports\",\"tenant_migration.views_admission_export::MigrationExportListCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"tenant_migration/tenant_restore_api_clients.py::reissue_approved_client\",\"api_clients\",\"tenant_migration.tenant_restore_api_clients::reissue_approved_client\",\"import_restore\"]": "Missing verified creator proof: admitted, last_slot, refused",
-  "[\"warranty/services.py::finalize_document\",\"storage_public_images_bytes\",\"warranty.views_documents::WarrantyDocumentCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"warranty/services.py::_attach_document\",\"storage_public_images_bytes\",\"warranty.views_documents::WarrantyDocumentCreateView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"warranty/storage.py::presigned_upload\",\"storage\",\"warranty.views_documents::WarrantyDocumentPresignView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused"
  },
  "joins": {
@@ -1633,13 +1666,13 @@
    "site": "bookings/services_bookings.py::create_booking",
    "transport": "http"
   },
-  "[\"bookings/services_clone.py::clone_space\",\"bookable_spaces\",\"bookings.views_staff_tools::BookingCloneView.post\",\"http\"]": {
+  "[\"bookings/services_clone.py::_admit\",\"bookable_spaces\",\"bookings.views_staff_tools::BookingCloneView.post\",\"http\"]": {
    "admitted": [],
    "key": "bookable_spaces",
    "last_slot": [],
    "refused": [],
    "root": "bookings.views_staff_tools::BookingCloneView.post",
-   "site": "bookings/services_clone.py::clone_space",
+   "site": "bookings/services_clone.py::_admit",
    "transport": "http"
   },
   "[\"bookings/services_gallery.py::attach_photo\",\"storage_public_images_bytes\",\"bookings.views_gallery::SpacePhotoListView.post\",\"http\"]": {
@@ -1804,13 +1837,13 @@
    "site": "boxes/serializers.py::BoxSerializer.update",
    "transport": "http"
   },
-  "[\"card_designs/assets.py::finalize\",\"storage_public_images_bytes\",\"card_designs.views_assets::CardAssetFinalizeView.post\",\"http\"]": {
+  "[\"card_designs/assets.py::_attach\",\"storage_public_images_bytes\",\"card_designs.views_assets::CardAssetFinalizeView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.views_assets::CardAssetFinalizeView.post",
-   "site": "card_designs/assets.py::finalize",
+   "site": "card_designs/assets.py::_attach",
    "transport": "http"
   },
   "[\"card_designs/assets.py::finalize\",\"upload_bytes\",\"card_designs.views_assets::CardAssetFinalizeView.post\",\"http\"]": {
@@ -1973,6 +2006,33 @@
    "refused": [],
    "root": "id_programmes.views_public::PublicProgrammeJoinView.post",
    "site": "card_designs/photos.py::attach_bytes",
+   "transport": "http"
+  },
+  "[\"card_designs/photos.py::finalize\",\"upload_bytes\",\"card_designs.views_holder_photo::MyCardPhotoView.put\",\"http\"]": {
+   "admitted": [],
+   "key": "upload_bytes",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_holder_photo::MyCardPhotoView.put",
+   "site": "card_designs/photos.py::finalize",
+   "transport": "http"
+  },
+  "[\"card_designs/photos.py::finalize\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": {
+   "admitted": [],
+   "key": "upload_bytes",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_staff_photo::_StaffCardPhotoView.put",
+   "site": "card_designs/photos.py::finalize",
+   "transport": "http"
+  },
+  "[\"card_designs/photos.py::finalize\",\"upload_bytes\",\"id_programmes.views_public::PublicProgrammeJoinView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "upload_bytes",
+   "last_slot": [],
+   "refused": [],
+   "root": "id_programmes.views_public::PublicProgrammeJoinView.post",
+   "site": "card_designs/photos.py::finalize",
    "transport": "http"
   },
   "[\"card_designs/photos.py::presign\",\"storage\",\"card_designs.views_holder_photo::MyCardPhotoView.post\",\"http\"]": {
@@ -2299,14 +2359,14 @@
    "site": "card_designs/templates.py::duplicate",
    "transport": "http"
   },
-  "[\"card_designs/templates_files.py::import_file\",\"card_templates\",\"card_designs.views_templates::CardTemplateImportView.post\",\"http\"]": {
+  "[\"card_designs/templates_files.py::import_file.write\",\"card_templates\",\"card_designs.templates_files::import_file.write\",\"internal\"]": {
    "admitted": [],
    "key": "card_templates",
    "last_slot": [],
    "refused": [],
-   "root": "card_designs.views_templates::CardTemplateImportView.post",
-   "site": "card_designs/templates_files.py::import_file",
-   "transport": "http"
+   "root": "card_designs.templates_files::import_file.write",
+   "site": "card_designs/templates_files.py::import_file.write",
+   "transport": "internal"
   },
   "[\"card_designs/wallet/service.py::_check_platform_allowance\",\"platform_wallet_monthly\",\"card_designs.views_holder_photo::MyCardWalletView.post\",\"http\"]": {
    "admitted": [],
@@ -2721,6 +2781,24 @@
    "root": "events.views_ticketing_claims::MemberSeriesPassView.post",
    "site": "events/passes.py::place_pass_order",
    "transport": "http"
+  },
+  "[\"events/registration_quota.py::count_against_quota\",\"event_registrations_monthly\",\"events.hackathons.admission_bridge::CanonicalRegistrationBridge.create_pending_locked\",\"internal\"]": {
+   "admitted": [],
+   "key": "event_registrations_monthly",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.hackathons.admission_bridge::CanonicalRegistrationBridge.create_pending_locked",
+   "site": "events/registration_quota.py::count_against_quota",
+   "transport": "internal"
+  },
+  "[\"events/registration_quota.py::count_against_quota\",\"event_registrations_monthly\",\"events.hackathons.admission_bridge::CanonicalRegistrationBridge.transition_locked\",\"internal\"]": {
+   "admitted": [],
+   "key": "event_registrations_monthly",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.hackathons.admission_bridge::CanonicalRegistrationBridge.transition_locked",
+   "site": "events/registration_quota.py::count_against_quota",
+   "transport": "internal"
   },
   "[\"events/series_invites.py::add\",\"series_invites\",\"events.views_series_invites::SeriesInviteListView.post\",\"http\"]": {
    "admitted": [],
@@ -3892,15 +3970,6 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.designs::publish\",\"internal\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "card_designs.designs::publish",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "internal"
-  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.email::_write_card_email\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -3937,12 +4006,93 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "worker"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_badges::CardDesignBadgeConvertView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_badges::CardDesignBadgeConvertView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_badges::CardDesignBadgeImportView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_badges::CardDesignBadgeImportView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_badges::EventBadgeDesignRoleView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_badges::EventBadgeDesignRoleView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignImportView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_design_actions::CardDesignImportView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignPublishView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_design_actions::CardDesignPublishView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignResetView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_design_actions::CardDesignResetView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_design_actions::CardDesignSubmitView.post\",\"http\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.views_design_actions::CardDesignSubmitView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_designs::CardDesignDetailView.put\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_designs::CardDesignDetailView.put",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_history::CardDesignRestoreView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_history::CardDesignRestoreView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"card_designs.views_templates::CardDesignApplyTemplateView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_templates::CardDesignApplyTemplateView.post",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "http"
   },
@@ -3979,6 +4129,15 @@
    "last_slot": [],
    "refused": [],
    "root": "devices.notifications_p2::notify_device_state",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"devices.services_adapter_off_alert::check_last_off\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "devices.services_adapter_off_alert::check_last_off",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
@@ -4090,12 +4249,48 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "http"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.charge_sweep::_raise_owed\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.charge_sweep::_raise_owed",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.charge_sweep::missed_steps\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.charge_sweep::missed_steps",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_event_changes::_rewindow\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
    "root": "events.guest_pass_event_changes::_rewindow",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_reconcile::_correct_live\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.guest_pass_reconcile::_correct_live",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.guest_pass_reconcile::_issue_missing\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.guest_pass_reconcile::_issue_missing",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
@@ -4276,15 +4471,6 @@
    "last_slot": [],
    "refused": [],
    "root": "events.id_cards_views::EventIdCardListView.post",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
-  },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"events.id_cards_views::EventIdCardReissueView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "events.id_cards_views::EventIdCardReissueView.post",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "http"
   },
@@ -4828,15 +5014,6 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.cron_views::ReturnReminderCronView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "hardware_requests.cron_views::ReturnReminderCronView.post",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
-  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.direct_loan_returns::return_direct_loan\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -4945,15 +5122,6 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "http"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.management.commands.send_return_reminders::Command.handle\",\"command\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "hardware_requests.management.commands.send_return_reminders::Command.handle",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "command"
-  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.manual_reminder_views::SendRemindersView.post\",\"http\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -5026,14 +5194,14 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.tasks::send_return_reminders_task\",\"worker\"]": {
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.services_return_reminders::run_return_reminders\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
-   "root": "hardware_requests.tasks::send_return_reminders_task",
+   "root": "hardware_requests.services_return_reminders::run_return_reminders",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "worker"
+   "transport": "internal"
   },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"hardware_requests.tasks_loans::sweep_loan_pickups_task\",\"worker\"]": {
    "admitted": [],
@@ -5053,32 +5221,32 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "control"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.invites::_deliver_invite\",\"internal\"]": {
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.holder_notices::decided_accounts\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
-   "root": "id_programmes.invites::_deliver_invite",
+   "root": "id_programmes.holder_notices::decided_accounts",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_card_erase::ProgrammeCardEraseView.post\",\"http\"]": {
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.holder_notices::mail_holders\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
-   "root": "id_programmes.views_card_erase::ProgrammeCardEraseView.post",
+   "root": "id_programmes.holder_notices::mail_holders",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
+   "transport": "internal"
   },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeCardListView.post\",\"http\"]": {
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.invites::_claim_invite\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
-   "root": "id_programmes.views_cards::ProgrammeCardListView.post",
+   "root": "id_programmes.invites::_claim_invite",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
+   "transport": "internal"
   },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeCardPhotoRequestView.post\",\"http\"]": {
    "admitted": [],
@@ -5086,33 +5254,6 @@
    "last_slot": [],
    "refused": [],
    "root": "id_programmes.views_cards::ProgrammeCardPhotoRequestView.post",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
-  },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeDecisionView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.views_cards::ProgrammeDecisionView.post",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
-  },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_cards::ProgrammeImportView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.views_cards::ProgrammeImportView.post",
-   "site": "integrations/dispatch_channels.py::dispatch_channel",
-   "transport": "http"
-  },
-  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"id_programmes.views_public::PublicProgrammeJoinView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "<dynamic>",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.views_public::PublicProgrammeJoinView.post",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "http"
   },
@@ -5134,6 +5275,15 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.management.commands.flush_email_outbox::Command.handle\",\"command\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "integrations.management.commands.flush_email_outbox::Command.handle",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "command"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notification_delivery::_send_claim\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -5151,6 +5301,15 @@
    "root": "integrations.notification_legacy::recover.send",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notification_tasks::sweep_notification_outbox\",\"worker\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "integrations.notification_tasks::sweep_notification_outbox",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "worker"
   },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"integrations.notifications_research::notify_family\",\"internal\"]": {
    "admitted": [],
@@ -5809,6 +5968,33 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.lost_found_views::StaffItemClaimView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.lost_found_views::StaffItemClaimView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.lost_found_views::StaffItemDeclineClaimView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.lost_found_views::StaffItemDeclineClaimView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.lost_found_views::StaffItemDisposeView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.lost_found_views::StaffItemDisposeView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -5935,12 +6121,39 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_verification::set_can_refer\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.membership_verification::set_can_refer",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_verification::set_can_verify\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.membership_verification::set_can_verify",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.membership_verification::verify_member\",\"internal\"]": {
    "admitted": [],
    "key": "<dynamic>",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_verification::verify_member",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"makerspaces.notifications_guardian::mail_ended\",\"internal\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.notifications_guardian::mail_ended",
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "internal"
   },
@@ -6601,6 +6814,15 @@
    "site": "integrations/dispatch_channels.py::dispatch_channel",
    "transport": "http"
   },
+  "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_price_drop_items::PriceDropOpenItemSettleView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "<dynamic>",
+   "last_slot": [],
+   "refused": [],
+   "root": "payments.views_price_drop_items::PriceDropOpenItemSettleView.post",
+   "site": "integrations/dispatch_channels.py::dispatch_channel",
+   "transport": "http"
+  },
   "[\"integrations/dispatch_channels.py::dispatch_channel\",\"<dynamic>\",\"payments.views_reconciliation::_PaymentActionView.post\",\"http\"]": {
    "admitted": [],
    "key": "<dynamic>",
@@ -7042,6 +7264,15 @@
    "site": "integrations/dispatch_outbox.py::_reserve_email",
    "transport": "http"
   },
+  "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"id_programmes.holder_notices::mail_cards\",\"internal\"]": {
+   "admitted": [],
+   "key": "platform_email_monthly",
+   "last_slot": [],
+   "refused": [],
+   "root": "id_programmes.holder_notices::mail_cards",
+   "site": "integrations/dispatch_outbox.py::_reserve_email",
+   "transport": "internal"
+  },
   "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"id_programmes.views_cards::ProgrammeCardEmailView.post\",\"http\"]": {
    "admitted": [],
    "key": "platform_email_monthly",
@@ -7084,6 +7315,15 @@
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_register_bulk::_do_email_cards",
+   "site": "integrations/dispatch_outbox.py::_reserve_email",
+   "transport": "internal"
+  },
+  "[\"integrations/dispatch_outbox.py::_reserve_email\",\"platform_email_monthly\",\"makerspaces.notifications_guardian::mail_ended\",\"internal\"]": {
+   "admitted": [],
+   "key": "platform_email_monthly",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.notifications_guardian::mail_ended",
    "site": "integrations/dispatch_outbox.py::_reserve_email",
    "transport": "internal"
   },
@@ -7393,6 +7633,24 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "http"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.designs::reset\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.designs::reset",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.history::restore\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.history::restore",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.tasks::process_card_job\",\"worker\"]": {
    "admitted": [],
    "key": "native_push",
@@ -7420,12 +7678,75 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "worker"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.templates::apply\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.templates::apply",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_badges::CardDesignBadgeConvertView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_badges::CardDesignBadgeConvertView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_badges::CardDesignBadgeImportView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_badges::CardDesignBadgeImportView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_badges::EventBadgeDesignRoleView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_badges::EventBadgeDesignRoleView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_design_actions::CardDesignImportView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_design_actions::CardDesignImportView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_design_actions::CardDesignPublishView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_design_actions::CardDesignPublishView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_design_actions::CardDesignSubmitView.post\",\"http\"]": {
    "admitted": [],
    "key": "native_push",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.views_design_actions::CardDesignSubmitView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"card_designs.views_designs::CardDesignDetailView.put\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "card_designs.views_designs::CardDesignDetailView.put",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "http"
   },
@@ -7480,6 +7801,15 @@
    "last_slot": [],
    "refused": [],
    "root": "devices.services_adapter_jobs::report",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"devices.services_adapter_off_alert::tell_staff\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "devices.services_adapter_off_alert::tell_staff",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
@@ -7561,15 +7891,6 @@
    "last_slot": [],
    "refused": [],
    "root": "events.id_cards::reconcile_event",
-   "site": "integrations/push.py::_reserve_staff_attempt",
-   "transport": "internal"
-  },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.id_cards::reissue\",\"internal\"]": {
-   "admitted": [],
-   "key": "native_push",
-   "last_slot": [],
-   "refused": [],
-   "root": "events.id_cards::reissue",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
@@ -7662,6 +7983,15 @@
    "root": "events.services_lifecycle::cancel",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.tasks_id_cards::_mail_holders\",\"worker\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "events.tasks_id_cards::_mail_holders",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "worker"
   },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"events.views_booking_decision::EventBookingDecisionView.post\",\"http\"]": {
    "admitted": [],
@@ -7906,41 +8236,14 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.card_erase::erase_unlinked\",\"internal\"]": {
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.holder_notices::decided_accounts\",\"internal\"]": {
    "admitted": [],
    "key": "native_push",
    "last_slot": [],
    "refused": [],
-   "root": "id_programmes.card_erase::erase_unlinked",
+   "root": "id_programmes.holder_notices::decided_accounts",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
-  },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.cards::add\",\"internal\"]": {
-   "admitted": [],
-   "key": "native_push",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.cards::add",
-   "site": "integrations/push.py::_reserve_staff_attempt",
-   "transport": "internal"
-  },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.cards::decide_all\",\"internal\"]": {
-   "admitted": [],
-   "key": "native_push",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.cards::decide_all",
-   "site": "integrations/push.py::_reserve_staff_attempt",
-   "transport": "internal"
-  },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.imports::commit\",\"import_restore\"]": {
-   "admitted": [],
-   "key": "native_push",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.imports::commit",
-   "site": "integrations/push.py::_reserve_staff_attempt",
-   "transport": "import_restore"
   },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.views_cards::ProgrammeCardPhotoRequestView.post\",\"http\"]": {
    "admitted": [],
@@ -7948,15 +8251,6 @@
    "last_slot": [],
    "refused": [],
    "root": "id_programmes.views_cards::ProgrammeCardPhotoRequestView.post",
-   "site": "integrations/push.py::_reserve_staff_attempt",
-   "transport": "http"
-  },
-  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"id_programmes.views_cards::ProgrammeDecisionView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "native_push",
-   "last_slot": [],
-   "refused": [],
-   "root": "id_programmes.views_cards::ProgrammeDecisionView.post",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "http"
   },
@@ -7969,6 +8263,15 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.management.commands.flush_email_outbox::Command.handle\",\"command\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "integrations.management.commands.flush_email_outbox::Command.handle",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "command"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notification_legacy::recover.send\",\"internal\"]": {
    "admitted": [],
    "key": "native_push",
@@ -7977,6 +8280,15 @@
    "root": "integrations.notification_legacy::recover.send",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notification_tasks::sweep_notification_outbox\",\"worker\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "integrations.notification_tasks::sweep_notification_outbox",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "worker"
   },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"integrations.notifications_research::notify_family\",\"internal\"]": {
    "admitted": [],
@@ -8419,6 +8731,33 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.lost_found_services::dispose\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.lost_found_services::dispose",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.lost_found_services::hand_over\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.lost_found_services::hand_over",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.lost_found_views::StaffItemDeclineClaimView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.lost_found_views::StaffItemDeclineClaimView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": {
    "admitted": [],
    "key": "native_push",
@@ -8626,6 +8965,15 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_verification::_set_capability\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.membership_verification::_set_capability",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.membership_verification::verify_member\",\"internal\"]": {
    "admitted": [],
    "key": "native_push",
@@ -8641,6 +8989,15 @@
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.minors::publish_terms",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"makerspaces.minors::remove_guardian\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.minors::remove_guardian",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
@@ -9325,6 +9682,15 @@
    "last_slot": [],
    "refused": [],
    "root": "payments.views_pay_links::PublicPayLinkClaimView.post",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "http"
+  },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"payments.views_price_drop_items::PriceDropOpenItemSettleView.post\",\"http\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "payments.views_price_drop_items::PriceDropOpenItemSettleView.post",
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "http"
   },
@@ -10192,13 +10558,13 @@
    "site": "maintenance/repairs/storage.py::presign",
    "transport": "http"
   },
-  "[\"maintenance/services_documents.py::finalize_log_document\",\"storage_public_images_bytes\",\"maintenance.services_documents::finalize_log_document\",\"internal\"]": {
+  "[\"maintenance/services_documents.py::_attach_log_document\",\"storage_public_images_bytes\",\"maintenance.services_documents::finalize_log_document\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "maintenance.services_documents::finalize_log_document",
-   "site": "maintenance/services_documents.py::finalize_log_document",
+   "site": "maintenance/services_documents.py::_attach_log_document",
    "transport": "internal"
   },
   "[\"maintenance/storage.py::presigned_upload\",\"storage\",\"maintenance.views_documents::MaintenanceLogDocumentPresignView.post\",\"http\"]": {
@@ -10651,346 +11017,310 @@
    "site": "makerspaces/member_card_services.py::issue_card",
    "transport": "command"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "admin_api.views_memberships::MembershipListCreateView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "admin_api.views_walk_in::WalkInMemberCreateView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.join_photo::on_form_completed",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.join_photo::on_membership_activated",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.views_staff_photo::_StaffCardPhotoView.put",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_card_admin_views::MemberCardIssueView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_card_views::MemberCardPhotoView.put",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_register_bulk::_do_issue_cards",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::advance\",\"internal\"]": {
+   "admitted": [],
+   "key": "storage_public_images_bytes",
+   "last_slot": [],
+   "refused": [],
+   "root": "makerspaces.membership_admission::advance",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
+   "transport": "internal"
+  },
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission::claim_invitation",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission::request_membership",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.membership_legacy::legacy_approve_request\",\"internal\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
-   "root": "makerspaces.membership_admission_bulk::bulk_decide",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "root": "makerspaces.membership_legacy::legacy_approve_request",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission_payments::resume_after_payment\",\"internal\"]": {
-   "admitted": [],
-   "key": "storage_public_images_bytes",
-   "last_slot": [],
-   "refused": [],
-   "root": "makerspaces.membership_admission_payments::resume_after_payment",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
-   "transport": "internal"
-  },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": {
-   "admitted": [],
-   "key": "storage_public_images_bytes",
-   "last_slot": [],
-   "refused": [],
-   "root": "makerspaces.membership_admission_payments::sweep_admissions",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
-   "transport": "internal"
-  },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_join_order::decide_after_form\",\"internal\"]": {
-   "admitted": [],
-   "key": "storage_public_images_bytes",
-   "last_slot": [],
-   "refused": [],
-   "root": "makerspaces.membership_join_order::decide_after_form",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
-   "transport": "internal"
-  },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.membership_join_order::decide_automatically\",\"internal\"]": {
-   "admitted": [],
-   "key": "storage_public_images_bytes",
-   "last_slot": [],
-   "refused": [],
-   "root": "makerspaces.membership_join_order::decide_automatically",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
-   "transport": "internal"
-  },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.views_admission::MemberAdmissionVouchView.post\",\"http\"]": {
-   "admitted": [],
-   "key": "storage_public_images_bytes",
-   "last_slot": [],
-   "refused": [],
-   "root": "makerspaces.views_admission::MemberAdmissionVouchView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
-   "transport": "http"
-  },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.views_renewal_self_service::MemberRenewalView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"storage_public_images_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": {
+  "[\"makerspaces/member_card_storage.py::_attach_upload\",\"storage_public_images_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "operations.management.commands.seed_showcase::Command.handle",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::_attach_upload",
    "transport": "command"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"admin_api.views_memberships::MembershipListCreateView.post\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "admin_api.views_memberships::MembershipListCreateView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"admin_api.views_walk_in::WalkInMemberCreateView.post\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "admin_api.views_walk_in::WalkInMemberCreateView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"card_designs.join_photo::on_form_completed\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.join_photo::on_form_completed",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"card_designs.join_photo::on_membership_activated\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.join_photo::on_membership_activated",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"card_designs.views_staff_photo::_StaffCardPhotoView.put\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "card_designs.views_staff_photo::_StaffCardPhotoView.put",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_card_admin_views::MemberCardIssueView.post\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_card_admin_views::MemberCardIssueView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_card_views::MemberCardPhotoView.put\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_card_views::MemberCardPhotoView.put",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.member_register_bulk::_do_issue_cards\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.member_register_bulk::_do_issue_cards",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission::claim_invitation\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission::claim_invitation",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission::request_membership\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission::request_membership",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission_bulk::bulk_decide\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission_bulk::bulk_decide",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission_payments::resume_after_payment\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission_payments::resume_after_payment\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission_payments::resume_after_payment",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_admission_payments::sweep_admissions\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_admission_payments::sweep_admissions",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_after_form\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_after_form\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_join_order::decide_after_form",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_automatically\",\"internal\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.membership_join_order::decide_automatically\",\"internal\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.membership_join_order::decide_automatically",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "internal"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.views_admission::MemberAdmissionVouchView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.views_admission::MemberAdmissionVouchView.post\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.views_admission::MemberAdmissionVouchView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"makerspaces.views_renewal_self_service::MemberRenewalView.post\",\"http\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "makerspaces.views_renewal_self_service::MemberRenewalView.post",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "http"
   },
-  "[\"makerspaces/member_card_storage.py::finalize_photo\",\"upload_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": {
+  "[\"makerspaces/member_card_storage.py::photo_upload\",\"upload_bytes\",\"operations.management.commands.seed_showcase::Command.handle\",\"command\"]": {
    "admitted": [],
    "key": "upload_bytes",
    "last_slot": [],
    "refused": [],
    "root": "operations.management.commands.seed_showcase::Command.handle",
-   "site": "makerspaces/member_card_storage.py::finalize_photo",
+   "site": "makerspaces/member_card_storage.py::photo_upload",
    "transport": "command"
   },
   "[\"makerspaces/member_card_storage.py::presign_photo\",\"storage\",\"card_designs.views_staff_photo::_StaffCardPhotoView.post\",\"http\"]": {
@@ -12874,13 +13204,13 @@
    "site": "tenant_migration/tenant_restore_api_clients.py::reissue_approved_client",
    "transport": "import_restore"
   },
-  "[\"warranty/services.py::finalize_document\",\"storage_public_images_bytes\",\"warranty.views_documents::WarrantyDocumentCreateView.post\",\"http\"]": {
+  "[\"warranty/services.py::_attach_document\",\"storage_public_images_bytes\",\"warranty.views_documents::WarrantyDocumentCreateView.post\",\"http\"]": {
    "admitted": [],
    "key": "storage_public_images_bytes",
    "last_slot": [],
    "refused": [],
    "root": "warranty.views_documents::WarrantyDocumentCreateView.post",
-   "site": "warranty/services.py::finalize_document",
+   "site": "warranty/services.py::_attach_document",
    "transport": "http"
   },
   "[\"warranty/storage.py::presigned_upload\",\"storage\",\"warranty.views_documents::WarrantyDocumentPresignView.post\",\"http\"]": {
@@ -13107,7 +13437,7 @@
     "events.views_machine_booking_links::EventWorkshopMachineReplacementView.post"
    ]
   },
-  "bookings/services_clone.py::clone_space": {
+  "bookings/services_clone.py::_admit": {
    "keys": [
     "bookable_spaces"
    ],
@@ -13217,9 +13547,16 @@
     "operations.views_containers::ContainerDetailView.perform_update"
    ]
   },
+  "card_designs/assets.py::_attach": {
+   "keys": [
+    "storage_public_images_bytes"
+   ],
+   "roots": [
+    "card_designs.views_assets::CardAssetFinalizeView.post"
+   ]
+  },
   "card_designs/assets.py::finalize": {
    "keys": [
-    "storage_public_images_bytes",
     "upload_bytes"
    ],
    "roots": [
@@ -13261,6 +13598,16 @@
     "card_designs.tasks::process_photo_batch",
     "card_designs.tasks::purge_expired_card_job_results",
     "card_designs.views_holder_photo::MyCardPhotoDecisionView.post",
+    "card_designs.views_holder_photo::MyCardPhotoView.put",
+    "card_designs.views_staff_photo::_StaffCardPhotoView.put",
+    "id_programmes.views_public::PublicProgrammeJoinView.post"
+   ]
+  },
+  "card_designs/photos.py::finalize": {
+   "keys": [
+    "upload_bytes"
+   ],
+   "roots": [
     "card_designs.views_holder_photo::MyCardPhotoView.put",
     "card_designs.views_staff_photo::_StaffCardPhotoView.put",
     "id_programmes.views_public::PublicProgrammeJoinView.post"
@@ -13351,12 +13698,12 @@
     "card_designs.views_templates::CardTemplateDuplicateView.post"
    ]
   },
-  "card_designs/templates_files.py::import_file": {
+  "card_designs/templates_files.py::import_file.write": {
    "keys": [
     "card_templates"
    ],
    "roots": [
-    "card_designs.views_templates::CardTemplateImportView.post"
+    "card_designs.templates_files::import_file.write"
    ]
   },
   "card_designs/wallet/service.py::_check_platform_allowance": {
@@ -13554,6 +13901,15 @@
    ],
    "roots": [
     "events.views_ticketing_claims::MemberSeriesPassView.post"
+   ]
+  },
+  "events/registration_quota.py::count_against_quota": {
+   "keys": [
+    "event_registrations_monthly"
+   ],
+   "roots": [
+    "events.hackathons.admission_bridge::CanonicalRegistrationBridge.create_pending_locked",
+    "events.hackathons.admission_bridge::CanonicalRegistrationBridge.transition_locked"
    ]
   },
   "events/series_invites.py::add": {
@@ -13850,16 +14206,25 @@
     "bookings.views_public::PublicBookingSubmissionView.post",
     "bookings.views_recurrence::StaffRecurringBookingView.post",
     "card_designs.designs::decide",
-    "card_designs.designs::publish",
     "card_designs.email::_write_card_email",
     "card_designs.tasks::process_card_job",
     "card_designs.tasks::remind_photo_requests",
     "card_designs.tasks::resume_card_jobs",
+    "card_designs.views_badges::CardDesignBadgeConvertView.post",
+    "card_designs.views_badges::CardDesignBadgeImportView.post",
+    "card_designs.views_badges::EventBadgeDesignRoleView.post",
+    "card_designs.views_design_actions::CardDesignImportView.post",
+    "card_designs.views_design_actions::CardDesignPublishView.post",
+    "card_designs.views_design_actions::CardDesignResetView.post",
     "card_designs.views_design_actions::CardDesignSubmitView.post",
+    "card_designs.views_designs::CardDesignDetailView.put",
+    "card_designs.views_history::CardDesignRestoreView.post",
+    "card_designs.views_templates::CardDesignApplyTemplateView.post",
     "data_export.subject_tasks::run_subject_export_task",
     "data_export.subject_tasks::sweep_subject_exports_task",
     "devices.adapter_event_handlers::_notify",
     "devices.notifications_p2::notify_device_state",
+    "devices.services_adapter_off_alert::check_last_off",
     "devices.services_adapter_safety::enforce_session_limits",
     "devices.services_integration_reports::_finish_terminal",
     "devices.services_integration_reports::report_job",
@@ -13872,7 +14237,11 @@
     "encryption.admin_keys::MakerspaceKeysAdminMixin.keys_view",
     "encryption.rekey_tasks::advance_key_jobs_task",
     "encryption.views_space_keys::SpaceKeyRotateView.post",
+    "events.charge_sweep::_raise_owed",
+    "events.charge_sweep::missed_steps",
     "events.guest_pass_event_changes::_rewindow",
+    "events.guest_pass_reconcile::_correct_live",
+    "events.guest_pass_reconcile::_issue_missing",
     "events.guest_pass_registration::_saved",
     "events.hackathons.admission_maintenance::expire_due",
     "events.hackathons.admission_maintenance::promote_waiters",
@@ -13893,7 +14262,6 @@
     "events.hackathons.views_decisions::ExtendRsvpView.post",
     "events.hackathons.views_decisions::StaffRsvpView.post",
     "events.id_cards_views::EventIdCardListView.post",
-    "events.id_cards_views::EventIdCardReissueView.post",
     "events.judging.deposits::settle.run",
     "events.judging.finalists::publish.run",
     "events.linked_booking_notices::notify_organizers",
@@ -13954,7 +14322,6 @@
     "hardware_requests.admin_request_review::RequestReviewAdminMixin.review_view",
     "hardware_requests.admin_requests::HardwareRequestAdmin.set_return_due",
     "hardware_requests.contextual_equipment_service::create_pending",
-    "hardware_requests.cron_views::ReturnReminderCronView.post",
     "hardware_requests.direct_loan_returns::return_direct_loan",
     "hardware_requests.direct_loan_views::DirectLoanListCreateView.post",
     "hardware_requests.guest_signals::accountability_created",
@@ -13967,7 +14334,6 @@
     "hardware_requests.loan_charges_return::on_request_closed",
     "hardware_requests.loan_depth_views::MemberWaitlistLeaveView.post",
     "hardware_requests.loan_depth_views::MemberWaitlistView.post",
-    "hardware_requests.management.commands.send_return_reminders::Command.handle",
     "hardware_requests.manual_reminder_views::SendRemindersView.post",
     "hardware_requests.notifications_p2_reminders::deliver",
     "hardware_requests.renewal_workflow::renew_loan",
@@ -13976,20 +14342,19 @@
     "hardware_requests.return_workflow::return_items",
     "hardware_requests.self_checkout_issue::checkout_tool",
     "hardware_requests.self_checkout_returns::return_tool",
-    "hardware_requests.tasks::send_return_reminders_task",
+    "hardware_requests.services_return_reminders::run_return_reminders",
     "hardware_requests.tasks_loans::sweep_loan_pickups_task",
     "hosting_requests.admin::HostingRequestAdmin.approve_and_create_selected",
-    "id_programmes.invites::_deliver_invite",
-    "id_programmes.views_card_erase::ProgrammeCardEraseView.post",
-    "id_programmes.views_cards::ProgrammeCardListView.post",
+    "id_programmes.holder_notices::decided_accounts",
+    "id_programmes.holder_notices::mail_holders",
+    "id_programmes.invites::_claim_invite",
     "id_programmes.views_cards::ProgrammeCardPhotoRequestView.post",
-    "id_programmes.views_cards::ProgrammeDecisionView.post",
-    "id_programmes.views_cards::ProgrammeImportView.post",
-    "id_programmes.views_public::PublicProgrammeJoinView.post",
     "integrations.broadcasts_worker::broadcast_batch",
     "integrations.mail_providers.outbox::drain",
+    "integrations.management.commands.flush_email_outbox::Command.handle",
     "integrations.notification_delivery::_send_claim",
     "integrations.notification_legacy::recover.send",
+    "integrations.notification_tasks::sweep_notification_outbox",
     "integrations.notifications_research::notify_family",
     "integrations.notify::notify_lifecycle.send",
     "integrations.reminder_nudges::dispatch_application",
@@ -14063,6 +14428,9 @@
     "makerspaces.guardian_link::send_link",
     "makerspaces.guest_pass_issue::issue_sponsored_pass",
     "makerspaces.guest_pass_sponsoring::_dispatch",
+    "makerspaces.lost_found_views::StaffItemClaimView.post",
+    "makerspaces.lost_found_views::StaffItemDeclineClaimView.post",
+    "makerspaces.lost_found_views::StaffItemDisposeView.post",
     "makerspaces.member_card_admin_views::MemberCardIssueView.post",
     "makerspaces.member_card_admin_views_l3::MemberCardPhotoRequestView.post",
     "makerspaces.member_register_bulk::_do_issue_cards",
@@ -14077,7 +14445,10 @@
     "makerspaces.membership_renewals::_run_one",
     "makerspaces.membership_revocation::revoke_membership",
     "makerspaces.membership_self_service::leave_makerspace",
+    "makerspaces.membership_verification::set_can_refer",
+    "makerspaces.membership_verification::set_can_verify",
     "makerspaces.membership_verification::verify_member",
+    "makerspaces.notifications_guardian::mail_ended",
     "makerspaces.notifications_p2_subdomains::notify_subdomain_request_resolved",
     "makerspaces.notifications_p2_terms::notify_term",
     "makerspaces.tasks_membership::notify_waiver_published_task",
@@ -14151,6 +14522,7 @@
     "payments.views_offline::StaffClaimConfirmView.post",
     "payments.views_offline::StaffClaimRejectView.post",
     "payments.views_pay_links::PublicPayLinkClaimView.post",
+    "payments.views_price_drop_items::PriceDropOpenItemSettleView.post",
     "payments.views_reconciliation::_PaymentActionView.post",
     "payments.views_reconciliation::_PaymentBulkActionView.post",
     "payments.views_refund_cases::RefundCaseApproveView.post",
@@ -14221,11 +14593,13 @@
     "events.services_staff_grants::_send_invite",
     "events.views_broadcasts::EventBroadcastActionView.post",
     "events.views_bulk_invites::EventBulkInviteView.post",
+    "id_programmes.holder_notices::mail_cards",
     "id_programmes.views_cards::ProgrammeCardEmailView.post",
     "integrations.dispatch_admit::admit_held_email",
     "integrations.document_email_dispatch::reserve_document_log.insert",
     "makerspaces.member_card_admin_views_l3::MemberCardEmailView.post",
-    "makerspaces.member_register_bulk::_do_email_cards"
+    "makerspaces.member_register_bulk::_do_email_cards",
+    "makerspaces.notifications_guardian::mail_ended"
    ]
   },
   "integrations/messaging/eligibility.py::reserve_quota": {
@@ -14281,16 +14655,26 @@
     "bookings.services_transitions::mark_no_show",
     "bookings.views_loan_context::BookingLoanContextView.delete",
     "bookings.views_loan_context::BookingLoanContextView.put",
+    "card_designs.designs::reset",
+    "card_designs.history::restore",
     "card_designs.tasks::process_card_job",
     "card_designs.tasks::remind_photo_requests",
     "card_designs.tasks::resume_card_jobs",
+    "card_designs.templates::apply",
+    "card_designs.views_badges::CardDesignBadgeConvertView.post",
+    "card_designs.views_badges::CardDesignBadgeImportView.post",
+    "card_designs.views_badges::EventBadgeDesignRoleView.post",
+    "card_designs.views_design_actions::CardDesignImportView.post",
+    "card_designs.views_design_actions::CardDesignPublishView.post",
     "card_designs.views_design_actions::CardDesignSubmitView.post",
+    "card_designs.views_designs::CardDesignDetailView.put",
     "data_export.subject_tasks::_recover",
     "data_export.subject_tasks::run_subject_export_task",
     "devices.adapter_event_handlers::_notify",
     "devices.notifications_p2::notify_device_state",
     "devices.services_adapter_access::log_decision",
     "devices.services_adapter_jobs::report",
+    "devices.services_adapter_off_alert::tell_staff",
     "devices.services_adapter_safety::enforce_session_limits",
     "devices.services_adapter_sessions::stop",
     "encryption.admin_keys::MakerspaceKeysAdminMixin._apply_key_action",
@@ -14300,7 +14684,6 @@
     "events.hackathons.admission_stage_flow::release_stage_locked",
     "events.hackathons.admission_transactions::notice",
     "events.id_cards::reconcile_event",
-    "events.id_cards::reissue",
     "events.linked_booking_notices::notify_organizers",
     "events.notices_r2_l21a::reply_notice.send",
     "events.notifications::_send_event_notices",
@@ -14311,6 +14694,7 @@
     "events.programme_charges::close_charge",
     "events.services_event_details::update_event",
     "events.services_lifecycle::cancel",
+    "events.tasks_id_cards::_mail_holders",
     "events.views_booking_decision::EventBookingDecisionView.post",
     "events.views_event_with_room::EventWithRoomView.post",
     "events.views_loan_context::EventLoanContextView.delete",
@@ -14338,14 +14722,12 @@
     "hardware_requests.self_checkout_returns::return_tool",
     "hardware_requests.tasks_loans::sweep_loan_pickups_task",
     "hardware_requests.waitlist::schedule_offers",
-    "id_programmes.card_erase::erase_unlinked",
-    "id_programmes.cards::add",
-    "id_programmes.cards::decide_all",
-    "id_programmes.imports::commit",
+    "id_programmes.holder_notices::decided_accounts",
     "id_programmes.views_cards::ProgrammeCardPhotoRequestView.post",
-    "id_programmes.views_cards::ProgrammeDecisionView.post",
     "integrations.delivery_lease::lease_save",
+    "integrations.management.commands.flush_email_outbox::Command.handle",
     "integrations.notification_legacy::recover.send",
+    "integrations.notification_tasks::sweep_notification_outbox",
     "integrations.notifications_research::notify_family",
     "integrations.notify::notify_lifecycle.send",
     "integrations.reminder_nudges::dispatch_application",
@@ -14395,6 +14777,9 @@
     "makerspaces.guest_pass_issue::issue_staff_pass",
     "makerspaces.guest_pass_sponsoring::_issue",
     "makerspaces.guest_pass_sweeps::run_guest_pass_sweeps",
+    "makerspaces.lost_found_services::dispose",
+    "makerspaces.lost_found_services::hand_over",
+    "makerspaces.lost_found_views::StaffItemDeclineClaimView.post",
     "makerspaces.member_card_admin_views::MemberCardIssueView.post",
     "makerspaces.member_card_admin_views_l3::MemberCardPhotoRequestView.post",
     "makerspaces.member_register_bulk::_do_issue_cards",
@@ -14418,8 +14803,10 @@
     "makerspaces.membership_legacy::invite_membership",
     "makerspaces.membership_legacy::legacy_claim_invitation",
     "makerspaces.membership_legacy::refer_membership",
+    "makerspaces.membership_verification::_set_capability",
     "makerspaces.membership_verification::verify_member",
     "makerspaces.minors::publish_terms",
+    "makerspaces.minors::remove_guardian",
     "makerspaces.notifications_p2_subdomains::notify_subdomain_request_resolved",
     "makerspaces.notifications_p2_terms::notify_term",
     "makerspaces.tasks_membership::_run_related_sweeps",
@@ -14496,6 +14883,7 @@
     "payments.terminal_settlement::promote_waived_to_paid_online",
     "payments.views_offline::MemberPaidClaimView.post",
     "payments.views_pay_links::PublicPayLinkClaimView.post",
+    "payments.views_price_drop_items::PriceDropOpenItemSettleView.post",
     "payments.views_refund_cases::RefundCaseDeclineView.post",
     "payments.views_refund_member::MemberRefundRequestView.post",
     "payments_rail.dispute_ingest::apply_razorpay_dispute_event",
@@ -14747,7 +15135,7 @@
     "maintenance.repairs.views_staff::IssuePhotoUploadView.post"
    ]
   },
-  "maintenance/services_documents.py::finalize_log_document": {
+  "maintenance/services_documents.py::_attach_log_document": {
    "keys": [
     "storage_public_images_bytes"
    ],
@@ -14895,9 +15283,30 @@
     "operations.management.commands.seed_showcase::Command.handle"
    ]
   },
-  "makerspaces/member_card_storage.py::finalize_photo": {
+  "makerspaces/member_card_storage.py::_attach_upload": {
    "keys": [
-    "storage_public_images_bytes",
+    "storage_public_images_bytes"
+   ],
+   "roots": [
+    "admin_api.views_memberships::MembershipListCreateView.post",
+    "admin_api.views_walk_in::WalkInMemberCreateView.post",
+    "card_designs.join_photo::on_form_completed",
+    "card_designs.join_photo::on_membership_activated",
+    "card_designs.views_staff_photo::_StaffCardPhotoView.put",
+    "makerspaces.member_card_admin_views::MemberCardIssueView.post",
+    "makerspaces.member_card_photo_review_views::MemberCardPhotoFromProfileView.post",
+    "makerspaces.member_card_views::MemberCardPhotoView.put",
+    "makerspaces.member_register_bulk::_do_issue_cards",
+    "makerspaces.membership_admission::advance",
+    "makerspaces.membership_admission::claim_invitation",
+    "makerspaces.membership_admission::request_membership",
+    "makerspaces.membership_legacy::legacy_approve_request",
+    "makerspaces.views_renewal_self_service::MemberRenewalView.post",
+    "operations.management.commands.seed_showcase::Command.handle"
+   ]
+  },
+  "makerspaces/member_card_storage.py::photo_upload": {
+   "keys": [
     "upload_bytes"
    ],
    "roots": [
@@ -15462,7 +15871,7 @@
     "tenant_migration.tenant_restore_api_clients::reissue_approved_client"
    ]
   },
-  "warranty/services.py::finalize_document": {
+  "warranty/services.py::_attach_document": {
    "keys": [
     "storage_public_images_bytes"
    ],

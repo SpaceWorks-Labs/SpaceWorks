@@ -32,7 +32,8 @@ export function PiiAccessBanner({ makerspaceId, compact = false }: { makerspaceI
     onSuccess: data => { setReason(""); setAsking(false); settle(data); } });
   const close = useMutation({ mutationFn: () => closePiiAccess(makerspaceId), onSuccess: settle });
 
-  if (!status.data) {
+  // A refusal also replaces what was already loaded: after access is lost the old windows must not stay on screen.
+  if (!status.data || (status.error && !isRetryable(status.error))) {
     if (!status.error) return null;
     // Retry only where a retry can succeed; a refusal answers the same way again (decision 588).
     return isRetryable(status.error)

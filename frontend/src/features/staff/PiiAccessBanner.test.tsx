@@ -62,6 +62,18 @@ describe("PiiAccessBanner", () => {
     expect(staffRequest).toHaveBeenCalledTimes(2);
   });
 
+  it("drops what was already shown once a later read is refused", async () => {
+    staffRequest.mockResolvedValueOnce(status({ pii_visible: true, active: grant, space_grants: [grant] }))
+      .mockRejectedValue(new StructuredApiError(403, { code: "permission_denied", detail: "raw" }));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><PiiAccessBanner makerspaceId={7} /></QueryClientProvider>);
+    expect(await screen.findByText(/Personal data is visible to you until/)).toBeInTheDocument();
+    await client.refetchQueries();
+    expect(await screen.findByRole("alert")).toHaveTextContent("This content is no longer available for your access.");
+    expect(screen.queryByText(/Personal data is visible to you until/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Checking a disputed loan/)).not.toBeInTheDocument();
+  });
+
   it("a refusal offers no retry, because it answers the same way again", async () => {
     staffRequest.mockRejectedValue(new StructuredApiError(403, { code: "permission_denied", detail: "raw" }));
     renderBanner();

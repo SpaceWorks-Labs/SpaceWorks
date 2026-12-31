@@ -216,3 +216,22 @@ def test_a_card_job_queues_for_approved_cards_of_a_live_and_an_archived_programm
     again = send(w.sm, "admin-id-programme-card-jobs", {"pk": programme.pk}, {"kind": "bulk_sheet"})
     assert pair(again) == (200, None) and again.json()["id"] == queued.json()["id"]  # idempotent per selection
     assert AuditLog.objects.filter(action="card_job.queued", makerspace=w.space).count() == 1
+
+
+def test_revoke_reinstate_and_a_deleted_request_reach_the_holder_once_each(django_capture_on_commit_callbacks):
+    from apps.integrations.models import NotificationEnvelope
+
+    w = _world("d15-ids")
+    holder = w.sm  # any account; the card is theirs
+    card = IdProgrammeCard.objects.get(pk=w.card.pk)
+    IdProgrammeCard.objects.filter(pk=card.pk).update(user=holder, source="form")
+    told = NotificationEnvelope.objects.filter(recipient=holder, event="programme_card_decided")
+    with django_capture_on_commit_callbacks(execute=True):
+        programme_cards.decide(w.sm, w.prog, "approve", [card.pk])
+    before = told.count()
+    for action, reason in (("revoke", "lost"), ("revoke", "lost"), ("reinstate", "")):
+        programme_cards.decide(w.sm, w.prog, action, [card.pk], reason)
+    assert told.count() == before + 2  # the second revoke changes nothing
+    other = programme_cards.add(w.sm, w.prog, name="B", email="", source="form", user=w.im)
+    programme_cards.delete(w.sm, other)
+    assert NotificationEnvelope.objects.filter(recipient=w.im, context__removed=True).count() == 1

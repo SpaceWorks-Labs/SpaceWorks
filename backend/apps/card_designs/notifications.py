@@ -202,6 +202,8 @@ def _eligible_card(envelope):
     kind = (envelope.context or {}).get("holder_kind")
     spec = registered().get(kind)
     card = spec.model().objects.filter(pk=envelope.source_id, makerspace_id=envelope.makerspace_id).first() if spec else None
+    if (envelope.context or {}).get("removed"):  # a deleted request (d15 S3): true while it stays deleted
+        return spec is not None and card is None
     return bool(card and spec.account_id(card) == envelope.recipient_id and spec.standing(card) is not None)
 
 

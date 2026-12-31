@@ -19,6 +19,7 @@ from rest_framework.exceptions import APIException, PermissionDenied, Validation
 from apps.core.lock_order import lock_makerspace, lock_makerspaces
 from apps.audit import services as audit
 
+from .holder_notices import tell
 from .models import IdProgramme, IdProgrammeCard
 from .numbering import prefix_from, validate_prefix
 from .questions import validate_schema
@@ -174,6 +175,11 @@ def delete(actor, programme):
         raise ArchiveInstead()
     for card in programme.cards.exclude(photo_object_key="").iterator():
         remove(actor, "programme_card", card)
+    # Who still waits: they asked, hold an account, or were sent an invite. A rejected applicant already knows.
+    waiting = list(programme.cards.filter(status="pending").filter(
+        Q(user__isnull=False) | Q(source=IdProgrammeCard.Source.FORM) | ~Q(invite_digest="")))
+    if waiting:
+        tell(programme.makerspace, waiting, removed=True)
     audit.record(actor, "id_programme.deleted", makerspace=programme.makerspace, target=programme,
                  meta={"programme_id": programme.pk})
     programme.delete()

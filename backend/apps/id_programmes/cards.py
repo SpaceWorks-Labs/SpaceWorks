@@ -19,6 +19,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 from apps.card_designs.lifecycle import on_issue, on_reissue, on_renew, on_revoke
 
+from .holder_notices import tell
 from .models import IdProgramme, IdProgrammeCard
 from .numbering import assign, expiry_for
 from .questions import validate_answers
@@ -136,6 +137,8 @@ def delete(actor, card):
     if card.photo_object_key:
         remove(actor, "programme_card", card)
     on_revoke("programme_card", card)
+    if card.status == "pending" and card.source == IdProgrammeCard.Source.FORM:
+        tell(card.makerspace, [card], removed=True)  # the person asked for this card and still waits
     audit.record(actor, "id_programme.card_deleted", makerspace=card.makerspace, target=card,
                  meta={"card_id": card.pk, "programme_id": card.programme_id})
     card.delete()
@@ -202,6 +205,8 @@ def decide(actor, programme, action, ids, reason=""):
         from apps.card_designs.notifications import programme_decided
         for card in changed:
             transaction.on_commit(lambda pk=card.pk: programme_decided(pk), robust=True)
+    elif changed:  # revoked, reinstated or renewed (decision 2418)
+        tell(programme.makerspace, changed)
     return changed
 
 

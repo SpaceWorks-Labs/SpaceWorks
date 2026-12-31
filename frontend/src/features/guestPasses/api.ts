@@ -33,8 +33,9 @@ export type SponsoredGuest = { id: number; guest_name: string; pass_date: string
 /** An address this member invited today that still uses one of their places (decision 2290). */
 export type SponsorInvite = { email: string; invited_at: string; ends_at: string };
 type OpenInvitation = { id: number; day: string; valid_until: string; sponsor_name: string; product_name: string };
-/** An address staff invited; nothing says whether it has an account (decision 2292b). */
-export type StaffInvitation = OpenInvitation & { email: string; created_at: string };
+/** An address staff invited; nothing says whether it has an account (decision 2292b). `blocked_by`: the guest cannot
+ * accept any more, because the sponsor or the staff member who sent it no longer qualifies. */
+export type StaffInvitation = OpenInvitation & { email: string; created_at: string; blocked_by?: "" | "sponsor" | "sender" };
 export type StaffInvited = { detail: string; invitation: StaffInvitation };
 /** The same invitation as the invited person sees it. */
 export type GuestInvitation = OpenInvitation & { amount: string; currency: string };

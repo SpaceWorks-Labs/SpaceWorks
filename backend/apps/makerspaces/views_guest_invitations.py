@@ -19,11 +19,11 @@ class MyGuestInvitationsView(APIView):
 
     @extend_schema(tags=[MEMBER_TAG], summary="Guest passes this space offers you",
                    description="Open invitations staff sent to the e-mail address your account has confirmed. "
-                               "The space learns who you are only when you accept. Needs membership.guest_passes.",
+                               "One that can no longer be accepted is left out. The space learns who you are only when you accept. Needs membership.guest_passes.",
                    responses={200: GuestInvitationSerializer(many=True), **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
-        rows = guest_pass_staff_invites.for_person(request.user, space).order_by("day", "pk")
+        rows = guest_pass_staff_invites.for_guest(request.user, space)
         return Response(GuestInvitationSerializer(rows, many=True).data, headers={"Cache-Control": PRIVATE_NO_STORE})
 
 

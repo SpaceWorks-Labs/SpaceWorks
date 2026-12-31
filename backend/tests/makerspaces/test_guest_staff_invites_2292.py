@@ -211,3 +211,17 @@ def test_the_offer_ends_with_its_day(world):
     world.issue(world.elsewhere.email)
     GuestPassInvite.objects.update(valid_until=timezone.now())
     assert world.offers(world.elsewhere).json() == []
+
+
+def test_an_offer_whose_sponsor_left_is_gone_for_the_guest_and_marked_for_the_desk(world):
+    sponsor = _member(world.space, "si-sponsor")
+    guest = world.elsewhere
+    assert world.issue(guest.email, sponsor_id=sponsor.pk).status_code == 202
+    [offer] = world.offers(guest).json()
+    listed = lambda: world.manager.get(world.url("admin-guest-invitations")).json()
+    assert [row["blocked_by"] for row in listed()] == [""]
+    MakerspaceMembership.objects.filter(makerspace=world.space, user=sponsor).update(status="revoked")
+    assert world.offers(guest).json() == []
+    refused = world.accept(guest, offer["id"])
+    assert (refused.status_code, refused.json()["code"]) == (404, "invitation_closed")
+    assert [(row["email"], row["blocked_by"]) for row in listed()] == [(guest.email, "sponsor")]

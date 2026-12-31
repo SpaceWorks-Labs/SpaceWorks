@@ -27,6 +27,10 @@ class _InvitationBase(serializers.Serializer):
 class StaffInvitationSerializer(_InvitationBase):
     email = serializers.CharField(help_text="As staff typed it. It does not say whether the address has an account.")
     created_at = serializers.DateTimeField()
+    blocked_by = serializers.ChoiceField(
+        choices=["", "sponsor", "sender"], default="", read_only=True,
+        help_text="Empty while the guest can accept. Otherwise who no longer qualifies: the sponsor named, or the staff "
+                  "member who sent it. The guest does not see such an offer; take it back and invite them again.")
 
 
 class GuestInvitationSerializer(_InvitationBase):

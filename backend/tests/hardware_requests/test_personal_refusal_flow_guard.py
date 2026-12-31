@@ -73,7 +73,6 @@ EXACT = {
     ("hardware_requests/request_workflow.py", "submit_request", "lock_obligation_owner"): OWN,
     ("machines/views_jobs_member.py", "post", "resubmit"): OWN,
     ("makerspaces/guest_pass_staff_invites.py", "accept", "issue_staff_pass"): OWN,
-    ("makerspaces/guest_pass_staff_invites.py", "accept", "_require_sponsor"): "answers only that the invitation ended",
     ("makerspaces/membership_admission.py", "approve_request", "lock_obligation_owner"): MANAGERS,
     ("makerspaces/membership_admission_payments.py", "charge_admission", "lock_obligation_owner"):
         "`advance` masks it; a direct admission has locked and checked the same account just before",

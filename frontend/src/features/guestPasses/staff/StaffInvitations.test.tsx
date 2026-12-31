@@ -44,6 +44,18 @@ it("lists open invitations with a way to take one back, and marks a walk-in's ad
   expect(staffRequest).toHaveBeenCalledWith("/admin/makerspaces/3/guest-passes/invitations/5/withdraw", expect.objectContaining({ method: "POST" }));
 });
 
+it("tells the desk which offers the guest can no longer accept, and what to do", async () => {
+  vi.mocked(staffRequest).mockImplementation(async (path: string) => path.endsWith("/invitations")
+    ? [{ ...invitation, sponsor_name: "Sam", blocked_by: "sponsor" }, { ...invitation, id: 6, email: "b@example.org", blocked_by: "sender" },
+      { ...invitation, id: 7, email: "c@example.org", blocked_by: "" }]
+    : { count: 0, next: null, previous: null, results: [] });
+  show(<GuestPassDesk makerspaceId={3} dayPassesOn={false} />);
+  const row = async (address: string) => (await screen.findByText(address)).closest("li")!;
+  expect(await row("new@example.org")).toHaveTextContent("Take it back and invite them again with another sponsor.");
+  expect(await row("b@example.org")).toHaveTextContent("the person who sent it can't give out passes any more");
+  expect(await row("c@example.org")).not.toHaveTextContent("can't accept");
+});
+
 it("shows the person the price before they accept an offered pass", async () => {
   let offers = [{ ...invitation, email: undefined, product_name: "Day pass", amount: "5.00", currency: "EUR" }];
   vi.mocked(memberRequest).mockImplementation(async (path: string) => {

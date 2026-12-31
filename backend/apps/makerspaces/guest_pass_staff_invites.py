@@ -43,6 +43,18 @@ def listed(actor, makerspace, now=None):
     return rows.none() if is_narrowed(actor, makerspace.pk, MEMBERS) else rows
 
 
+def for_desk(actor, makerspace, limit):
+    """The newest of `listed`, each with `blocked_by`: why its guest cannot accept it, if they cannot."""
+    rows = list(listed(actor, makerspace).select_related("product", "sponsor", "invited_by").order_by("-pk")[:limit])
+    known = {}  # most offers share a sender and a sponsor
+    for row in rows:
+        row.blocked_by = ""
+        if row.origin == GuestPassInvite.Origin.STAFF:
+            key = (row.invited_by_id, row.sponsor_id, bool(row.product_id))
+            row.blocked_by = known[key] = known[key] if key in known else blocked_by(makerspace, row)
+    return rows
+
+
 def invite(actor, makerspace, address, *, day=None, sponsor=None, product=None, now=None):
     """Keep the invitation. The same address, day and offer again changes nothing."""
     now = now or timezone.now()
@@ -91,6 +103,11 @@ def for_person(user, makerspace, now=None):
     return rows.filter(invite_key=invite_key(makerspace, address)).select_related("product", "sponsor", "invited_by")
 
 
+def for_guest(user, makerspace):
+    """`for_person` without what `accept` would refuse: the guest is offered only what they can take."""
+    return [row for row in for_person(user, makerspace).order_by("day", "pk") if not blocked_by(makerspace, row)]
+
+
 class OfferChanged(GuestPassError):
     """409: the price or the pass is not what the person read. The body carries the present offer, to show and ask again."""
 
@@ -114,15 +131,20 @@ def _closed():
         "This invitation can't be used any more. Ask the people at the space for a new one."), status_code=404)
 
 
-def _require_sponsor(makerspace, sponsor):
-    """The sponsor staff named still qualifies. The guest is told nothing about them."""
-    if sponsor is None:
-        return
+def blocked_by(makerspace, row):
+    """Who stands in the way of an open staff offer: its `sender` lost the right to give passes, the `sponsor` staff
+    named may not sponsor any more, or nobody. Only the desk is told which, and nobody is told why."""
+    staff = row.invited_by
+    if not (staff.is_active and rbac.can(staff, MEMBERS, makerspace.pk)):
+        return "sender"
+    if row.product_id or row.sponsor is None:  # a sold pass has no sponsor
+        return ""
     try:
-        sponsor_membership(makerspace, sponsor)
-        require_eligible(sponsor, makerspace, "guest_pass", "", {"purpose": "guest_pass"})
-    except (GuestPassError, EligibilityRefused) as refused:
-        raise _closed() from refused
+        sponsor_membership(makerspace, row.sponsor)
+        require_eligible(row.sponsor, makerspace, "guest_pass", "", {"purpose": "guest_pass"})
+    except (GuestPassError, EligibilityRefused):
+        return "sponsor"
+    return ""
 
 
 def accept(user, makerspace, invite_id, *, amount=Decimal(0), currency="", product_name=None):
@@ -134,7 +156,7 @@ def accept(user, makerspace, invite_id, *, amount=Decimal(0), currency="", produ
         if row is None:
             raise _closed()
         staff = row.invited_by
-        if not (staff.is_active and rbac.can(staff, MEMBERS, makerspace.pk)):
+        if blocked_by(makerspace, row):
             raise _closed()
         if row.product_id:  # locked before it is compared, so the price cannot change before the sale
             row.product = DayPassProduct.objects.select_for_update().get(pk=row.product_id)
@@ -142,7 +164,6 @@ def accept(user, makerspace, invite_id, *, amount=Decimal(0), currency="", produ
         if row.product_id:
             guest_pass, _payment = sell_day_pass(staff, makerspace, user, row.product, day=row.day)
         else:
-            _require_sponsor(makerspace, row.sponsor)
             guest_pass, _created = issue_staff_pass(staff, makerspace, user, day=row.day, sponsor=row.sponsor)
         row.guest_pass = guest_pass
         row.save(update_fields=["guest_pass"])

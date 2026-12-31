@@ -36,7 +36,7 @@ class GuestInvitationListView(APIView):
     def get(self, request, makerspace_id):
         space = staff_space(request.user, makerspace_id, "guest_passes")
         return Response(StaffInvitationSerializer(
-            guest_pass_staff_invites.listed(request.user, space).order_by("-pk")[:100], many=True).data)
+            guest_pass_staff_invites.for_desk(request.user, space, 100), many=True).data)
 
 
 class GuestInvitationWithdrawView(APIView):

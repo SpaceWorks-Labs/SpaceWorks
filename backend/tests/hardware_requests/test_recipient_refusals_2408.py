@@ -15,6 +15,7 @@ from apps.groupings.eligibility import EligibilityRefused
 from apps.hardware_requests import lending_privacy as privacy
 from apps.makerspaces import guest_pass_staff_invites as offers
 from apps.makerspaces.guest_pass_policy import GuestPassError
+from apps.makerspaces.serializers_guest_invites import StaffInvitationSerializer
 
 MANAGER, STAFF = SimpleNamespace(pk=1), SimpleNamespace(pk=2)
 RECIPIENT = SimpleNamespace(pk=3, is_active=False, is_authenticated=True, access_status="restricted")
@@ -114,6 +115,28 @@ def test_a_guest_reads_only_that_the_invitation_ended(monkeypatch, cause):
     assert (told.value.status_code, told.value.detail) == (404, {
         "code": "invitation_closed",
         "detail": "This invitation can't be used any more. Ask the people at the space for a new one."})
+
+
+@pytest.mark.parametrize("cause, blocked", [
+    ({}, ""), ({"member": False}, "sponsor"), ({"eligible": False}, "sponsor"), ({"staff_may": False}, "sender")])
+def test_a_dead_offer_leaves_the_guests_list_and_is_marked_for_the_desk(monkeypatch, cause, blocked):
+    try:
+        _accept(monkeypatch, **cause)  # sets the scene; what it answers is tested above
+    except GuestPassError:
+        assert blocked
+    sponsor, sender = SimpleNamespace(pk=4, display_name="Sam", username="sam"), SimpleNamespace(is_active=True)
+    row = SimpleNamespace(pk=6, id=6, origin="staff", invited_by=sender, invited_by_id=1, sponsor=sponsor, sponsor_id=4,
+                          product_id=None, email="guest@example.test", day=None, valid_until=None, created_at=None)
+
+    class Rows(list):
+        order_by = select_related = lambda self, *_: self
+    space = SimpleNamespace(pk=1)
+    monkeypatch.setattr(offers, "for_person", lambda *_: Rows([row]))
+    monkeypatch.setattr(offers, "listed", lambda *_: Rows([row]))
+    assert offers.for_guest(object(), space) == ([] if blocked else [row])
+    [shown] = StaffInvitationSerializer(offers.for_desk(object(), space, 100), many=True).data
+    assert shown["blocked_by"] == blocked
+    assert "Staff only." not in str(shown) and "active member" not in str(shown)
 
 
 def test_a_guest_still_reads_their_own_reason(monkeypatch):

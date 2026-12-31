@@ -37,12 +37,16 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
 
     now = now or timezone.now()
     limit = max(int(limit), 1)
-    # Keep frozen/not-restored tenants in the RBAC scan so the gate counts skips.
+    # Keep frozen/not-restored tenants in the RBAC scan so the gate counts skips. Their rows stay due, so the
+    # limit counts loans worked on, not rows read: 200 loans of a read-only space must not end the run.
     queryset = _legacy_rows(now).select_related("makerspace", "requester").order_by(
         F("return_reminder_retry_at").asc(nulls_first=True), "return_due_at", "id",
-    )[:limit]
+    )
     counts = {"sent": 0, "skipped": 0}
+    attempted = 0
     for hardware_request in bounded.page(queryset, "return-reminders"):
+        if attempted >= limit:
+            break
         with keep_going("return_reminder", request_id=hardware_request.pk), fanout_tenant_write(
             hardware_request.makerspace_id,
             operation="return_reminder",
@@ -82,6 +86,7 @@ def _run_legacy_return_reminders(*, now=None, limit=200) -> dict:
                     meta={"queued": bool(sent), "return_due_at": hardware_request.return_due_at.isoformat(),
                           "retry_at": retry_at.isoformat() if retry_at else None},
                 )
+            attempted += 1
             if sent:
                 counts["sent"] += 1
                 emit_notification(

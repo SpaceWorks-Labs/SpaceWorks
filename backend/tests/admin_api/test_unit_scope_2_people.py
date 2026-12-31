@@ -104,6 +104,39 @@ def test_a_far_member_who_asks_for_this_unit_is_decided_by_whole_space_staff():
     assert world.far.status == "revoked"
 
 
+def test_a_limited_manager_reads_the_exact_reason_about_an_applicant_of_the_unit():
+    """An applicant has no membership yet; the unit on the application says whose applicant they are."""
+    from apps.hardware_requests.lending_privacy import LendingRulesNotMet
+    from apps.makerspaces import minors
+    from apps.makerspaces.community_policy import CommunityError
+    from apps.makerspaces.membership_admission import advance
+    from apps.makerspaces.membership_admission_settings import settings_for
+    from tests.return_helpers import make_user
+    world, today = World("us2-reason"), timezone.localdate()
+    minors.publish_terms(world.boss, world.space, "I consent.", "v1")
+
+    def application(name, unit):
+        user = _verified(make_user(name))
+        minors.record_minor(world.boss, world.space, user,
+                            date_of_birth=today.replace(year=today.year - 15, day=1).isoformat())
+        row = MembershipRequest.objects.create(
+            makerspace=world.space, user=user, kind="request", state="requested", requested_by=user, admission_managed=True)
+        if unit:
+            MembershipRequestUnit.objects.create(makerspace=world.space, request=row, unit=unit)
+        return row
+
+    mine = application("us2-mine", world.inside)
+    with pytest.raises(CommunityError) as exact:
+        approve_request(world.lead, mine, _role(world))
+    assert "guardian" in exact.value.error_code
+    for row in (application("us2-theirs", world.outside), application("us2-nobodys", None)):
+        row.approved_at, row.assigned_role = timezone.now(), _role(world)
+        with pytest.raises(LendingRulesNotMet):
+            advance(world.lead, row, settings_for(world.space))
+        with pytest.raises(CommunityError):
+            advance(world.boss, row, settings_for(world.space))
+
+
 def test_an_active_member_of_the_unit_is_still_named_as_one():
     world = World("us2-near")
     near, far = _verified(world.near.user), _verified(world.far.user)

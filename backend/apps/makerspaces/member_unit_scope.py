@@ -158,12 +158,15 @@ def require_space_wide_any(actor, makerspace_id, actions):
         require_space_wide(actor, makerspace_id, held)
 
 
-def require_request_in_scope(actor, request_row, action=None):
+def request_in_scope(actor, request_row, action=None):
     """A join request is in scope through the unit its applicant chose (no unit: hidden from a scoped actor)."""
-    if not _is_narrowed(actor, request_row.makerspace_id, action):
-        return
-    if not narrow_by_unit_lookup(type(request_row).objects.filter(pk=request_row.pk), actor,
-                                 request_row.makerspace_id, "unit_choice__unit__path", action).exists():
+    return not _is_narrowed(actor, request_row.makerspace_id, action) or narrow_by_unit_lookup(
+        type(request_row).objects.filter(pk=request_row.pk), actor,
+        request_row.makerspace_id, "unit_choice__unit__path", action).exists()
+
+
+def require_request_in_scope(actor, request_row, action=None):
+    if not request_in_scope(actor, request_row, action):
         raise Http404()
 
 

@@ -267,9 +267,10 @@ def advance(actor, row, policy, *, check_expiry=True):
     """Re-evaluate gates under the makerspace/request locks; never grant staff actions. A voucher or the desk
     gets here for somebody else, so what is personal about the applicant stays neutral for them (decision 2408)."""
     from apps.hardware_requests.lending_privacy import refusals_about
+    from apps.makerspaces.membership_applicant_reasons import reader_of_applicant
     from apps.makerspaces.membership_plan_policy import plan_policy
     policy = plan_policy(row.makerspace, row.selected_plan, policy)
-    with refusals_about(actor, row.makerspace_id, row.user):
+    with refusals_about(reader_of_applicant(actor, row, outside=_is_member_outside), row.makerspace_id, row.user):
         row.user = lock_obligation_owner(row.user)
         if check_expiry and row.expires_at and row.expires_at <= timezone.now():
             raise AdmissionError("membership_request_expired", gettext("This membership application has expired."))

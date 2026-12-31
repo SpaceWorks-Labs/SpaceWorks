@@ -38,6 +38,29 @@ def recovery_scan(invoke, case, patch):
             dispatch.assert_not_called()
 
 
+def recovery_batch(invoke, case, patch):
+    from apps.audit.models import AuditLog
+    from apps.payments import refund_dispatch_recovery as module
+    from apps.payments.models import Refund
+
+    end = case.bounds[1]
+    row, space, _ = approved_refund(case, patch, last_attempt=end - timedelta(hours=1),
+                                    created=end - timedelta(hours=23), suffix="batch")
+    dispatch = Mock()
+    patch.setattr(module, "dispatch_refund", dispatch)
+    candidates = Refund.objects.filter(pk=row.pk)
+    for at, expired in ((end - EDGE, False), (end, True), (end + EDGE, True)):
+        dispatch.reset_mock()
+        invoke(candidates, at)
+        if expired:
+            dispatch.assert_not_called()
+        else:
+            dispatch.assert_called_once_with(row, actor=None, now=at)
+        logs = AuditLog.objects.filter(makerspace=space, action="payment.refund_dispatch_blocked",
+                                      meta__refund_id=row.pk, meta__reason="provider_key_window_elapsed")
+        assert logs.count() == int(expired)
+
+
 def dispatch(invoke, case, patch):
     from apps.payments import services_refunds as module
     from apps.payments_rail import provider_poll
@@ -105,9 +128,19 @@ CASES = {
     key(module, operation): callable_case(key(module, operation), exercise)
     for module, operation, exercise in (
         ("payments.refund_dispatch_recovery", "resume_refund_dispatches", recovery_scan),
+        ("payments.refund_dispatch_recovery", "_recover_batch", recovery_batch),
         ("payments.services_refunds", "dispatch_refund", dispatch),
         ("payments.services_refunds", "_send_to_provider", dispatch_after_lookup),
         ("payments.tasks", "rebuild_refund_cases_task", recovery_task),
     )
 }
 DATABASE_CASES = set(CASES)
+
+
+# The registry no longer counts this function; its proof is kept and still runs
+# (test_moved_time_rules_de_census_D04).
+MOVED_CASES = {operation: CASES.pop(operation) for operation in (
+    "apps/payments/refund_dispatch_recovery.py::_recover_batch",  # the window is judged in refund_dispatch_lookup
+)}
+MOVED_DATABASE = set(MOVED_CASES) & set(globals().get("DATABASE_CASES", ()))
+DATABASE_CASES = set(globals().get("DATABASE_CASES", ())) - set(MOVED_CASES)

@@ -92,8 +92,9 @@ def resume_certificates(limit=100):
     pending = Q(status__in=("pending", "failed")) | Q(status="rendering", render_started_at__lte=timezone.now()-timedelta(minutes=5)) | Q(status="rendering", render_started_at__isnull=True)
     from apps.events.tasks_sweeps import batch as rows_for, take_ids
     from apps.makerspaces.scheduled_scope import live_space_ids
-    ids = take_ids("certificate-renders", EventAttendanceCertificate.objects.filter(
-        pending, event__makerspace_id__in=live_space_ids("events")),
+    from .signatories import waiting_for_signatories
+    due = EventAttendanceCertificate.objects.filter(pending, event__makerspace_id__in=live_space_ids("events"))
+    ids = take_ids("certificate-renders", due.exclude(pk__in=waiting_for_signatories(due)),
                    limit=rows_for(limit, heavy=True))
     rows = EventAttendanceCertificate.objects.filter(pk__in=ids).order_by("pk")
     for row in bounded.items(rows):

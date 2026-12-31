@@ -107,6 +107,20 @@ def require_render_released(row):
                                 code="signatory_approval_pending")
 
 
+def waiting_for_signatories(rows):
+    """The ids of those of these certificates that `require_render_released` refuses. It is asked anew each time, so
+    a certificate is out of it as soon as the last signatory approves or the event stops asking for approval."""
+    from django.db.models import Q
+    waiting = Q(pk__in=())
+    # The certificates of one design share their signatories, so this is a short list.
+    designs = rows.filter(event__eventcertificatepublicationpolicy__signatory_approval_required=True).order_by(
+        ).values_list("event_id", "template_revision_id", "layout_snapshot__signatures").distinct()
+    for event_id, revision_id, signatures in designs:
+        if unapproved(event_id, revision_id, signatures):
+            waiting |= Q(event_id=event_id, template_revision_id=revision_id, layout_snapshot__signatures=signatures)
+    return rows.filter(waiting).values("pk")
+
+
 def design_status(event, revision):
     """Per printed slot of one revision: approved for the signatory's current details, or waiting."""
     from .signatory_models import EventCertificateSignatory, EventCertificateSignatoryApproval

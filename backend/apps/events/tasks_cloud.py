@@ -83,6 +83,7 @@ def resume_certificates_task(limit=25):
     from .certificates.batches import run_chunk
     from .certificates.models import CertificateIssueBatch
     from .certificates.lifecycle import render_certificate
+    from .certificates.signatories import waiting_for_signatories
     from .models_certificates import EventAttendanceCertificate
     from django.db.models import Q
     from django.utils import timezone
@@ -108,8 +109,8 @@ def resume_certificates_task(limit=25):
     pending = Q(status__in=("pending", "failed")) | Q(
         status="rendering", render_started_at__lte=timezone.now()-timedelta(minutes=5),
     ) | Q(status="rendering", render_started_at__isnull=True)
-    rows = rotation.batch(EventAttendanceCertificate.objects.filter(
-        served, pending, event__makerspace_id__in=live), "event-certificate-resume", limit)
+    due = EventAttendanceCertificate.objects.filter(served, pending, event__makerspace_id__in=live)
+    rows = rotation.batch(due.exclude(pk__in=waiting_for_signatories(due)), "event-certificate-resume", limit)
     for certificate in rows:
         with fanout_tenant_write(certificate.event.makerspace_id, operation="event_certificate_resume", counts=counts) as allowed:
             if not allowed:

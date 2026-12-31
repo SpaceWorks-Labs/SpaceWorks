@@ -3,8 +3,11 @@
 A row that reads ``queued`` may be one nobody will ever fetch: expired rows are only closed when the adapter next
 asks, and a revoked adapter, a disabled binding or a changed key never fetch it at all.
 """
+from datetime import timedelta
+
 from apps.devices.adapter_access import adapters_enabled, switch_for
 from apps.devices.models import AdapterCommand, Device
+from apps.devices.services_adapter_hello import POLL_SECONDS
 
 
 def fetch_rows(device, now):
@@ -21,10 +24,12 @@ def reachable(binding, capability):
 
 
 def still_fetchable(binding, row, now):
-    """A waiting command the adapter holds under a live lease, or would still be handed."""
+    """A waiting command the adapter holds under a live lease, or would still be handed with time left to ask."""
     if not reachable(binding, row.capability) or not fetch_rows(binding.device, now).filter(pk=row.pk).exists():
         return False
     if row.status == AdapterCommand.Status.LEASED and row.lease_expires_at > now:
         return True
+    if row.expires_at <= now + timedelta(seconds=POLL_SECONDS):
+        return False  # it may run out before the adapter asks again
     from apps.devices.services_adapter_commands import _undeliverable
     return not _undeliverable(binding.device, row)

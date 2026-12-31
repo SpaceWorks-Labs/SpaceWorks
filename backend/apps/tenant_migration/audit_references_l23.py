@@ -19,7 +19,7 @@ def _remap(model, *edges):
 EDGES = {
     **_remap("machines.MachineSession", *((f"machine_session.{action}", "session_id") for action in _ACTIONS)),
     **_remap("machines.Machine", *((f"machine_session.{action}", "machine_id") for action in
-                                   (*_ACTIONS, "device_skipped"))),
+                                   (*_ACTIONS, "device_skipped", "close_failed"))),
     **_remap("machines.MachineServiceRequest", ("machine_session.started", "service_request_id"),
              ("machine_session.device_skipped", "service_request_id")),
     **_remap("payments.Payment", ("machine_session.charge_raised", "payment_id")),

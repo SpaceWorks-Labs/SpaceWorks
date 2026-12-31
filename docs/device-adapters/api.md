@@ -170,10 +170,13 @@ Tagging out also does the following, in the same transaction:
   machine.
 - A stop counts as sent only while the adapter can still fetch it. `unreachable: true` says an adapter that would need
   one is revoked, switched off or without its binding: go to the machine and switch it off by hand.
-- A start the adapter later reported as `off`, or `idle` without power, in a report of the last five minutes, no longer
-  counts.
+- A report never stops a stop from being queued. It can only clear the `may_still_run` warning, and only when it is
+  from the last five minutes, its `observed_at` and its arrival are both more than five minutes after the start was
+  confirmed (or, unconfirmed, after it ran out), and it says `power: off`. `idle` alone clears a resume, never a power on.
+- A waiting stop with less than one poll interval left does not count; a new one is queued.
 - No job file is served for a tagged-out machine (`409 command_superseded`).
-- `session_not_closed: true` says a session on the machine could not be closed; the tag-out stands.
+- `session_not_closed: true` says a session on the machine could not be closed; the tag-out stands. The session sweep
+  tries again, adapter sessions included, and no session is charged for the time after a tag-out.
 - The tag-out is saved even when this clean-up fails. The answer then says `may_still_run`, the failure is in the audit
   log, and the adapter safety sweep does the clean-up again.
 - The offline access list (`access.cache`) of the machine is empty. A list an adapter fetched before stays valid until

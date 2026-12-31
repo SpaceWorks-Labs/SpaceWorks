@@ -63,3 +63,7 @@ means every check passed. The kit imports only `apps.devices.protocol` and `apps
   and a short `result_code` (for example `command_unknown`). Never with `succeeded`, and never with silence: staff read
   "stopped" on their screen only when you answered `succeeded`.
 - Answer `cancel_job` for a job you do not have, or that has ended, with `succeeded`: nothing of it runs.
+- Expect a stop after a safety tag-out whatever you reported: the server always queues one for a start you fetched until
+  you confirmed a stop. A report only clears the warning staff see, never the stop. One stop too many does no harm.
+- The server's memory is limited: a job you fetched and that was called back counts for 7 days, and a tag-out whose
+  clean-up failed is tried again for 24 hours. Do not keep a fetched start or job for later; act now or drop it.

@@ -21,6 +21,10 @@ def fetched_start_with_a_waiting_stop(bridge):
     return bridge.send("control", "power", {"on": False})
 
 
+def pauses(bridge):
+    return [row for row in bridge.commands if row.command == "pause"]
+
+
 def offs(bridge):
     return [row for row in bridge.commands if row.params == {"on": False}]
 
@@ -91,15 +95,17 @@ def report(state, power, *, age=0, received_ago=0):
 
 
 @pytest.mark.parametrize("status, runs", [
-    (report("idle", None), False), (report("offline", "off"), False), (report("idle", "on"), True),
-    (report("idle", None, age=3600), True),  # observed before the start
-    (report("idle", None, received_ago=3600), True),  # an old report says nothing about now
+    (lambda: report("idle", None), False), (lambda: report("offline", "off"), False), (lambda: report("idle", "on"), True),
+    (lambda: report("idle", None, age=3600), True),  # observed before the start
+    (lambda: report("idle", None, received_ago=3600), True),  # an old report says nothing about now
 ])
 def test_a_fresh_later_off_or_idle_report_settles_a_start(monkeypatch, bridge, status, runs):
     row = start(bridge)
     bridge.ack(bridge.lease())
     row.created_at = row.completed_at = timezone.now() - timedelta(seconds=600)
-    assert Hold(monkeypatch, bridge, status=status).run()["may_still_run"] is runs
+    told = Hold(monkeypatch, bridge, status=status()).run()
+    assert told["may_still_run"] is runs
+    assert told["stop_queued"] is True and len(offs(bridge)) + len(pauses(bridge)) == 1  # sent whatever is reported
 
 
 def test_a_tagged_out_machine_gets_no_file_even_for_an_acknowledged_job(monkeypatch):
@@ -113,9 +119,9 @@ def test_a_tagged_out_machine_gets_no_file_even_for_an_acknowledged_job(monkeypa
     assert refused.value.detail["code"] == "command_superseded"
 
 
-@pytest.mark.parametrize("broken", ["stop_open_sessions", "close_for_outage", "notify"])
+@pytest.mark.parametrize("broken", ["sessions", "notify"])
 def test_no_step_after_the_save_can_take_the_tag_out_back(monkeypatch, broken):
-    from apps.machines import access, out_of_service, supervised_close
+    from apps.machines import access, tagout_sessions
     machine = SimpleNamespace(pk=MACHINE, makerspace=None, makerspace_id=1, is_active=True)
     saved = SimpleNamespace(pk=1)
 
@@ -133,9 +139,8 @@ def test_no_step_after_the_save_can_take_the_tag_out_back(monkeypatch, broken):
     def fail(*args, **kwargs):
         raise RuntimeError("unexpected")
 
-    for module, name in ((out_of_service, "stop_open_sessions"), (supervised_close, "close_for_outage")):
-        monkeypatch.setattr(module, name, fail if broken == name else lambda *a, **k: None)
+    monkeypatch.setattr(tagout_sessions, "close_open", fail if broken == "sessions" else lambda *a: True)
     monkeypatch.setattr(tagout, "_notify", fail if broken == "notify" else lambda *a: None)
     row = tagout.tag_out.__wrapped__(machine, None, "Lens")
     assert row is saved
-    assert bool((row.adapter_hold or {}).get("session_not_closed")) is (broken != "notify")
+    assert bool((row.adapter_hold or {}).get("session_not_closed")) is (broken == "sessions")

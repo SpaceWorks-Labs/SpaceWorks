@@ -30,8 +30,9 @@ CLOSED_HERE = (SUPERSEDED, TAGGED_OUT, "attempts_exhausted", "capability_switche
 CALLED_BACK_FOR = timedelta(days=7)
 RETRY_FOR = timedelta(hours=24)
 FAILED_STEP = "tagout_hold"
-#: A report older than this says nothing about now.
+#: A report older than this says nothing about now; an adapter's clock may be this far off (the status route's limit).
 REPORT_FRESH = timedelta(minutes=5)
+CLOCK_DIFFERENCE = timedelta(seconds=300)
 #: A fetched job of an adapter that has no way to cancel it.
 NO_STOP = "no_stop"
 logger = logging.getLogger(__name__)
@@ -77,6 +78,7 @@ def hold_machine(machine, actor, *, since=None):
     """
     now = timezone.now()
     owed = _owed_stops(machine, now)  # before cancelling, which would make a fetched start look like a failed one
+    cleared = {binding.pk for binding, *_ in owed if _note_cleared(binding, now)}  # the note only, never the stop
     waiting = AdapterCommand.objects.select_for_update(of=("self",)).select_related("device").filter(
         makerspace_id=machine.makerspace_id, binding__machine_id=machine.pk, capability="control",
         status__in=(Status.QUEUED, Status.LEASED))
@@ -93,6 +95,8 @@ def hold_machine(machine, actor, *, since=None):
 
     for target in owed:
         send(*target)
+    noted = sum(1 for binding, *_ in owed if binding.pk not in cleared)
+    controls = len(sent)
     for job in _held_jobs(machine, now):
         try:
             with transaction.atomic():
@@ -107,7 +111,7 @@ def hold_machine(machine, actor, *, since=None):
             audit.record(actor, "devices.adapter_safety_failed", makerspace=machine.makerspace, target=job.device,
                          meta={"step": FAILED_STEP, "machine_id": machine.pk})
     return {"stop_queued": bool(sent) and all(sent) and not unstoppable and not failed,
-            "may_still_run": bool(sent) or bool(unstoppable) or failed, "unreachable": bool(unreachable)}
+            "may_still_run": bool(noted) or len(sent) > controls or bool(unstoppable) or failed, "unreachable": bool(unreachable)}
 
 
 def _bindings(machine, capability):
@@ -132,33 +136,25 @@ def _reached(row):
     return bool(row.attempts) and (row.status in (Status.QUEUED, Status.EXPIRED) or row.result_code in CLOSED_HERE)
 
 
-def _reported_off(status, start, now):
-    """A fresh report, later than the start, that the adapter's target is off (or idle and not powered)."""
-    if status is None or now - status.received_at > REPORT_FRESH:
-        return False
-    if status.observed_at <= (start.completed_at or start.created_at):
-        return False
-    power = status.payload.get("power")
-    return power == "off" or (status.state == "idle" and power != "on")
-
-
+# TWO RULES, NEVER ONE (review F24). ``_stop_for`` decides whether a stop is SENT and reads no report that could hold
+# it back: one stop too many does no harm, one too few leaves a machine running. ``_note_cleared`` decides only whether
+# staff are still warned "may still be running". Never call the second from the first.
 def _stop_for(binding, now):
-    """``(command, params, on_its_way)``, or None when nothing reached the machine that nothing settled since."""
+    """``(command, params, on_its_way)``, or None when no start reached the adapter since a confirmed stop."""
     rows = AdapterCommand.objects.filter(binding=binding, capability="control").order_by("-created_at", "-id")
     status = getattr(binding, "status", None)  # what the adapter reported
     waiting, confirmed, owed = [], None, None
     for row in rows.iterator(chunk_size=50):
         if is_motion_start(row):
             if _reached(row):
-                if not _reported_off(status, row, now):
-                    owed = ("pause", {}) if row.command == "resume" else ("power", {"on": False})
+                owed = ("pause", {}) if row.command == "resume" else ("power", {"on": False})
                 break
         elif row.status == Status.SUCCEEDED:
             confirmed = row  # carried out after every start seen so far
             break
         elif row.status in (Status.QUEUED, Status.LEASED):
             waiting.append(row)
-    if owed is None and status is not None and (  # maybe started at the machine itself
+    if owed is None and status is not None and (  # maybe started at the machine itself: a report only ADDS a stop
             confirmed is None or confirmed.completed_at is None or status.observed_at > confirmed.completed_at):
         if status.payload.get("power") == "on":
             owed = ("power", {"on": False})
@@ -168,6 +164,33 @@ def _stop_for(binding, now):
         return None
     return (*owed, any((row.command, row.params) in (owed, ("power", {"on": False}))
                        and still_fetchable(binding, row, now) for row in waiting))
+
+
+def _note_cleared(binding, now):
+    """Whether a fresh report shows that no fetched start is still in effect. When in doubt: False."""
+    status = getattr(binding, "status", None)
+    if status is None or status.received_at is None or now - status.received_at > REPORT_FRESH or status.state == "running":
+        return False
+    power = status.payload.get("power")
+    if power == "on":
+        return False
+    fetched = False
+    rows = AdapterCommand.objects.filter(binding=binding, capability="control").order_by("-created_at", "-id")
+    for row in rows.iterator(chunk_size=50):
+        if not is_motion_start(row):
+            if row.status == Status.SUCCEEDED:
+                break
+            continue
+        if not _reached(row):
+            continue
+        fetched = True
+        # A confirmed start was done by then; any other fetched one may be done until its time to run out has passed.
+        done_by = row.completed_at if row.status == Status.SUCCEEDED else row.expires_at
+        if done_by is None or min(status.observed_at, status.received_at) <= done_by + CLOCK_DIFFERENCE:
+            return False
+        if power != "off" and not (row.command == "resume" and status.state == "idle"):
+            return False  # "idle" says nothing about the power
+    return fetched
 
 
 def _held_jobs(machine, now):

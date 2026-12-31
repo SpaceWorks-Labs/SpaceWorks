@@ -37,7 +37,8 @@ def require_still_instructs(session):
 
 
 def _close(session, at, *, actor, cause):
-    at = max(at, session.opened_at)
+    from .tagout_sessions import billable_end
+    at = billable_end(session.machine_id, session.opened_at, max(at, session.opened_at))
     running = SupervisedUse.objects.filter(session=session, ended_at__isnull=True)
     running.filter(started_at__lt=at).update(ended_at=at)
     running.update(ended_at=F("started_at"))

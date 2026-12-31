@@ -115,6 +115,8 @@ def run_session_sweep(*, now=None):
             except Exception:
                 counts["skipped"] += 1
                 logger.exception("machine_session_sweep_failed", extra={"session_id": row.pk})
+    from apps.machines import tagout_sessions
+    tagout_sessions.retry_open(now, counts, LIMIT)
     from apps.machines import supervised_close
     for row in bounded.page(supervised_close.open_rows(LIMIT), "machine-supervised-sessions"):
         with fanout_tenant_write(row.makerspace_id, operation="supervised_close", counts=counts) as go:

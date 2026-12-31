@@ -117,14 +117,10 @@ def tag_out(machine, actor, reason):
            meta={"downtime_id": row.pk, "kind": KIND, "reason": reason[:300]})
     # The tag-out is saved; every later step has its own savepoint, so none of them can take it back.
     # Unsafe means unsafe now: live sessions stop here, flagged so staff confirm the charge.
-    from .out_of_service import stop_open_sessions
-    from .supervised_close import close_for_outage
-    closed = [
-        _step(machine, "sessions", lambda: stop_open_sessions(machine, actor, cause="machine_tagged_out"))[0],
-        _step(machine, "supervised", lambda: close_for_outage(machine, actor=actor, cause="machine_tagged_out"))[0],
-    ]
+    from .tagout_sessions import close_open
+    worked, all_closed = _step(machine, "sessions", lambda: close_open(machine, actor))
     row.adapter_hold = _hold_adapters(machine, actor)
-    if not all(closed):
+    if not (worked and all_closed):
         row.adapter_hold = {**(row.adapter_hold or {}), "session_not_closed": True}
     _step(machine, "notify", lambda: _notify(machine, "tagged_out", row))
     return row

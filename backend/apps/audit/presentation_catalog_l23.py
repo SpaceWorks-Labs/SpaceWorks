@@ -19,6 +19,7 @@ ENTRIES = (
     P("machine_session.confirmed", gettext_noop("Machine session confirmed"), (*_SESSION, "minutes")),
     P("machine_session.charge_raised", gettext_noop("Machine session charge raised"),
       (*_SESSION, "payment_id", "amount", "currency", "minutes")),
+    P("machine_session.close_failed", gettext_noop("Machine session could not be closed"), ("machine_id",)),
     P("machine_session.device_skipped", gettext_noop("Device session not opened"), ("machine_id", "service_request_id")),
     P("machine_type.session_settings_updated", gettext_noop("Machine type session settings changed"),
       ("machine_type_id", "session_max_minutes")),

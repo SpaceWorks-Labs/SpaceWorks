@@ -149,6 +149,10 @@ def stop(session, *, actor, reason, at=None, minutes=None, flag=False, cause=Non
         if session.ended_at is not None:
             raise SessionRefused("session_closed", gettext("This session has already stopped."))
         end = max(at or timezone.now(), session.started_at)
+        from apps.machines.tagout_sessions import billable_end
+        capped = billable_end(session.machine_id, session.started_at, end)  # nobody pays for time after a tag-out
+        if capped < end:
+            end, flag, minutes = capped, True, None
         seconds = (end - session.started_at).total_seconds()
         elapsed = max(1, round(seconds / 60)) if seconds else 0
         session.ended_at, session.stop_reason, session.stopped_by = end, reason, actor

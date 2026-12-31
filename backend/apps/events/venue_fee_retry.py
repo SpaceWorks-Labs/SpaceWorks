@@ -2,7 +2,8 @@
 
 `venue_fees.on_event_published` charges after commit. Failed attempts are visible in the fee
 panel and audit history. Automatic retry rotates through configured fees for published, upcoming
-events after a ten-minute grace period. A business-rule refusal needs staff review.
+events after a ten-minute grace period. A business-rule refusal needs staff review. A fee whose event
+is over is no longer tried; `venue_fee_stopped` says so once.
 """
 
 import logging
@@ -24,6 +25,7 @@ from .models import Event
 from .models_venue_fees import EventVenueFee
 from .orders_errors import OrderRefused
 from .venue_fee_notice import notify_blocked
+from .venue_fee_stopped import stop_over_events
 
 logger = logging.getLogger(__name__)
 GRACE = timedelta(minutes=10)
@@ -72,6 +74,7 @@ def retry_unraised_venue_fees(*, limit=50):
             with fanout_tenant_write(space.pk, operation="retry_venue_fees", counts=counts) as allowed:
                 if not allowed:
                     continue
+                stop_over_events(space, before=now - GRACE, now=now, limit=bounded.limit(limit))
                 fees = EventVenueFee.objects.filter(
                     makerspace=space, status=EventVenueFee.Status.CONFIGURED, updated_at__lt=now - GRACE,
                     charge_retry_blocked=False,

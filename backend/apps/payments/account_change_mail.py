@@ -6,11 +6,12 @@ category or personal mute stops it, and a space frozen for a move does not lose 
 """
 
 import logging
+from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
-from django.utils import formats
-from django.utils.translation import gettext
+from django.utils import formats, timezone
+from django.utils.translation import gettext, gettext_noop
 
 from apps.accounts.models import User
 from apps.audit import services as audit
@@ -24,17 +25,46 @@ SOURCE = "payments.account_changed"
 EVENT = "payment_account_changed"
 ACTION = "payments.account_change_notice_queued"
 PROVIDERS = {"stripe": "Stripe", "razorpay": "Razorpay", "connect": "Stripe Connect", "hosting": "hosting billing"}
+# What members read or follow when they pay, outside any provider. Named by kind only, never by value.
+DETAILS = {
+    "upi": gettext_noop("the UPI ID or payee name"),
+    "instructions": gettext_noop("the payment instructions"),
+    "unit_instructions": gettext_noop("the payment instructions of a member unit"),
+    "plan_instructions": gettext_noop("the payment instructions of a membership plan"),
+    "footer": gettext_noop("the text at the foot of bills"),
+}
+SETTLED = timedelta(days=7)
+ROLE_CHANGES = ("staff.created", "staff.roles_changed", "staff.membership_updated", "membership.role_changed",
+                "staff_role.granted", "staff_role.changed", "staff_role.restored", "staff_role.invitation_accepted")
 
 
 def _manager_accounts(space):
-    """Everybody who holds the Space Manager role here, whatever they chose to be told about."""
+    """Everybody who holds the Space Manager role here, whatever they chose to be told about.
+
+    Each carries ``held_since``: the latest moment their standing here was made or changed.
+    """
     role = MakerspaceMembership.Role.SPACE_MANAGER
-    held = MakerspaceMembership.objects.filter(
+    rows = MakerspaceMembership.staff_tracks.filter(
         Q(assigned_role__isnull=True, role=role) | Q(assigned_role__legacy_role=role, assigned_role__makerspace=space),
         makerspace=space, status="active", user__is_active=True,
         user__access_status=User.AccessStatus.ACTIVE, user__is_tenant_dump_stub=False,
-    )
-    return list(User.objects.filter(pk__in=held.values("user_id")).order_by("pk"))
+    ).select_related("user").order_by("user_id")
+    people = []
+    for row in rows:
+        user = row.user
+        user.held_since = _held_since(space, row)
+        people.append(user)
+    return people
+
+
+def _held_since(space, row):
+    """No time of the right itself is stored: the membership's own dates, or a later audit row about it."""
+    changed = AuditLog.objects.filter(
+        Q(target_type="accounts.user", target_id=str(row.user_id))
+        | Q(target_type="makerspaces.makerspacemembership", target_id=str(row.pk)),
+        makerspace=space, action__in=ROLE_CHANGES,
+    ).order_by("-created_at").values_list("created_at", flat=True).first()
+    return max(at for at in (row.created_at, row.activated_at, changed) if at is not None)
 
 
 def _platform_admins():
@@ -43,11 +73,13 @@ def _platform_admins():
     ).exclude(email="").order_by("pk"))
 
 
-def recipients(space):
-    """Managers with a confirmed address; with at most one manager the platform's administrators too."""
-    managers = _manager_accounts(space)
-    people = {user.pk: user for user in managers if user.email and user.email_verified_at}
-    if len(managers) <= 1:
+def recipients(space, actor):
+    """Managers with a confirmed address; the platform's administrators too, unless one of those managers
+    is somebody other than the actor and has held the role for a week."""
+    people = {user.pk: user for user in _manager_accounts(space) if user.email and user.email_verified_at}
+    settled = timezone.now() - SETTLED
+    actor_id = getattr(actor, "pk", None)
+    if not any(user.pk != actor_id and user.held_since <= settled for user in people.values()):
         people.update({user.pk: user for user in _platform_admins()})
     return list(people.values())
 
@@ -55,7 +87,7 @@ def recipients(space):
 def _queue_space(space, actor, by, provider):
     from apps.integrations.platform_mail_intents import queue as queue_mail
 
-    people = recipients(space)
+    people = recipients(space, actor)
     if not people:
         return
     receipt = audit.record(actor, ACTION, target=space, meta={"provider": provider, "by": by})
@@ -90,18 +122,25 @@ def _text(space, receipt):
     from apps.makerspaces.local_time import to_local
 
     at = to_local(space, receipt.created_at)
-    body = gettext(
-        "{who} changed the {provider} account or keys that payments of {space} go through, on {when}.\n\n"
-        "If you do not know about this change: sign in, open the space settings and check the payment account, "
-        "change your password, turn on two-step sign-in, and contact the platform operator."
-    ).format(who=_who(receipt), provider=PROVIDERS[receipt.meta["provider"]], space=space.name,
-             when=f"{formats.date_format(at, 'DATETIME_FORMAT')} {at.tzname()}")
-    return gettext("Where payments go has changed"), body
+    kind = receipt.meta["provider"]
+    check = gettext(
+        "If you do not know about this change: sign in, open the space settings and check the payment details, "
+        "change your password, turn on two-step sign-in, and contact the platform operator.")
+    if kind in DETAILS:
+        body = gettext("{who} changed {what} that members of {space} use to pay, on {when}.")
+    else:
+        body = gettext("{who} changed the {provider} account or keys that payments of {space} go through, on {when}.")
+        if receipt.meta.get("by") == "platform":  # their own account and settings hold nothing to repair
+            check = gettext("If you did not expect this change, ask the platform operator. "
+                            "There is nothing to change in your own account.")
+    body = body.format(who=_who(receipt), provider=PROVIDERS.get(kind), what=gettext(DETAILS.get(kind, "")),
+                       space=space.name, when=f"{formats.date_format(at, 'DATETIME_FORMAT')} {at.tzname()}")
+    return gettext("Where payments go has changed"), f"{body}\n\n{check}"
 
 
 def prepare(log):
     receipt = AuditLog.objects.filter(pk=log.source_id, action=ACTION).first()
-    if receipt is None or log.event != EVENT or receipt.meta.get("provider") not in PROVIDERS:
+    if receipt is None or log.event != EVENT or receipt.meta.get("provider") not in {*PROVIDERS, *DETAILS}:
         return False
     space = Makerspace.objects.filter(pk=receipt.target_id).first()
     user = User.objects.filter(pk=log.recipient_id, is_tenant_dump_stub=False,

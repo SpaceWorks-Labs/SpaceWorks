@@ -114,3 +114,20 @@ def test_a_changed_payment_account_is_mailed_to_the_managers_whatever_they_switc
     assert world.staff.pk in readers(world.space, "platform.payment_account_changed")
     assert world.other.pk not in readers(world.space, "platform.payment_account_changed")
     assert not mails.filter(recipient_id=world.other.pk).exists()
+
+
+def test_a_new_upi_id_is_mailed_to_every_manager(world, django_capture_on_commit_callbacks):
+    """PostgreSQL. Decision 2425: the space's own payment details warn like a provider account."""
+    from django.urls import reverse
+    from django.utils import timezone
+    from apps.integrations.models_email import EmailLog
+    second = world.person("wire-second", "space_manager", verified=True)
+    world.staff.email_verified_at = timezone.now()
+    world.staff.save(update_fields=["email_verified_at"])
+    with django_capture_on_commit_callbacks(execute=True):
+        response = world.client(world.staff).patch(
+            reverse("payment-billing-settings", args=[world.space.pk]), {"upi_vpa": "lab@okbank"}, format="json")
+    assert response.status_code == 200, response.data
+    mails = EmailLog.objects.filter(source_kind="payments.account_changed")
+    assert {world.staff.pk, second.pk} <= set(mails.values_list("recipient_id", flat=True))
+    assert not mails.filter(recipient_id=world.other.pk).exists()

@@ -30,6 +30,7 @@ from apps.makerspaces.membership_plan_policy import sync_plan_features
 from apps.makerspaces.membership_plan_services import cancel_term, create_term
 from apps.makerspaces.membership_renewal_credit import resolve_review
 from apps.makerspaces.models import MakerspaceMembership, MembershipPlan, MembershipTerm
+from apps.payments.account_change_notice import space_account_changed
 from apps.payments.price_drop.preview import PREVIEW_PARAMETER, previewable
 
 _MANAGE = rbac.Action.MANAGE_MEMBERS
@@ -90,6 +91,8 @@ class MembershipPlanListCreateView(APIView):
                     audit.record(request.user, "membership_plan.sac_changed", makerspace=makerspace, target=row,
                                  meta={"plan_id": row.pk, "cleared": False})
                 sync_plan_features(makerspace, actor=request.user)
+                if row.payment_instructions.strip():
+                    space_account_changed(makerspace.pk, request.user, "plan_instructions")
         except IntegrityError as exc:
             raise ValidationError({"name": gettext("A plan with this name or slug already exists.")}) from exc
         return Response(MembershipPlanSerializer(row).data, status=status.HTTP_201_CREATED)
@@ -126,6 +129,7 @@ class MembershipPlanDetailView(APIView):
                 prices_before = (row.amount, row.renewal_price)
                 cancel_unpaid = serializer.validated_data.pop("cancel_unpaid_admissions", False)
                 mode_before = row.join_mode
+                instructions_before = row.payment_instructions
                 row = serializer.save()
                 if cancel_unpaid:  # decision 2298: staff's choice once the plan is closed
                     from apps.makerspaces.membership_plan_promise import cancel_unpaid_admissions
@@ -142,6 +146,8 @@ class MembershipPlanDetailView(APIView):
                 audit.record(request.user, "membership_plan.updated", makerspace=makerspace,
                              target=row, meta={"plan_id": row.pk, "fields": sorted(serializer.validated_data)})
                 sync_plan_features(makerspace, actor=request.user)
+                if row.payment_instructions != instructions_before:
+                    space_account_changed(makerspace.pk, request.user, "plan_instructions")
                 if (row.amount, row.renewal_price) != prices_before:  # the editor always resends the price
                     # Lane L24: a lowered plan price opens refund cases for paid terms not yet started.
                     from apps.payments.price_drop.triggers import after_plan_price

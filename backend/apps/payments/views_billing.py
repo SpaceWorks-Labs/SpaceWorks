@@ -14,6 +14,7 @@ from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
+from apps.payments import account_change_notice
 from apps.payments.models import MakerspaceBillingSettings
 from apps.payments.schemas_billing import BILLING_POLICY_ERROR
 from apps.core.input_bounds import MaxItemsValidator
@@ -104,7 +105,9 @@ class BillingSettingsView(APIView):
         ).get_or_create(makerspace=space)
         serializer = BillingSettingsSerializer(policy, data=request.data, partial=True)
         serializer.is_valid(raise_exception=True)
+        before = account_change_notice.billing_snapshot(policy)
         serializer.save()
+        account_change_notice.billing_saved(before, policy, request.user)
         audit.record(request.user, "payment.billing_policy_updated", makerspace=space,
                      target=space, meta={"fields": sorted(serializer.validated_data)})
         return Response(serializer.data)

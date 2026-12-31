@@ -11,12 +11,14 @@ from django.utils.translation import gettext
 
 from apps.integrations.sender_change_notice import _value, open_spaces, tell_spaces
 from apps.payments import account_change_mail
-from apps.payments.account_change_mail import PROVIDERS
+from apps.payments.account_change_mail import DETAILS, PROVIDERS
 
 SPACE_FIELDS = ("provider", "stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret",
                 "razorpay_key_id", "razorpay_key_secret", "razorpay_webhook_secret", "connect_account_id")
 CONNECT_FIELDS = ("stripe_publishable_key", "stripe_secret_key", "stripe_webhook_secret",
                   "stripe_connect_client_id")
+BILLING_DETAILS = {"upi": ("upi_vpa", "upi_payee_name"), "instructions": ("payment_instructions",),
+                   "footer": ("footer",)}
 HOSTING_FIELDS = ("provider", "stripe_secret_key", "stripe_webhook_secret", "razorpay_key_id",
                   "razorpay_key_secret", "razorpay_webhook_secret")
 
@@ -32,6 +34,9 @@ def _moved(before, row):
 
 
 def _message(who, provider):
+    if provider in DETAILS:
+        body = gettext("{who} changed {what} that members use to pay.")
+        return gettext("Where payments go has changed"), body.format(who=who(), what=gettext(DETAILS[provider]))
     body = gettext("{who} changed the {provider} account or keys that payments go through.")
     return gettext("Where payments go has changed"), body.format(who=who(), provider=PROVIDERS[provider])
 
@@ -51,6 +56,18 @@ def _queue(spaces, who, provider, *, query, actor=None):
     transaction.on_commit(partial(tell_spaces, "payments", None, spaces=spaces,
                                   event="platform.payment_account_changed", required=True,
                                   message=partial(_message, who, provider)), robust=True)
+
+
+def billing_snapshot(row):
+    return {kind: tuple(getattr(row, field) or "" for field in fields) for kind, fields in BILLING_DETAILS.items()}
+
+
+def billing_saved(before, row, actor):
+    """The space's own UPI ID, payee name, instructions or bill footer (decision 2425)."""
+    after = billing_snapshot(row)
+    for kind in before:
+        if before[kind] != after[kind]:
+            space_account_changed(row.makerspace_id, actor, kind)
 
 
 def space_account_changed(makerspace_id, actor, provider):

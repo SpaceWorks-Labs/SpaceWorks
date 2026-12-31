@@ -1,7 +1,11 @@
 """Decision 2425: the changed-payment-account warning also goes by mail, whatever the reader has switched off."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta
+from datetime import timezone as dt_timezone
 from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
+
+import pytest
+from django.utils import timezone
 
 from apps.integrations.delivery_sources import SOURCES
 from apps.notifications import legacy_inbox
@@ -9,23 +13,59 @@ from apps.payments import account_change_mail as mail
 from apps.payments import account_change_notice as notice
 
 
-def _user(pk, *, confirmed=True):
-    return SimpleNamespace(pk=pk, email=f"u{pk}@example.test", email_verified_at=confirmed or None)
+def _user(pk, *, confirmed=True, days=30):
+    return SimpleNamespace(pk=pk, email=f"u{pk}@example.test", email_verified_at=confirmed or None,
+                           held_since=timezone.now() - timedelta(days=days))
 
 
-def _recipients(managers, admins):
+def _recipients(managers, admins, actor=None):
     with patch.object(mail, "_manager_accounts", return_value=managers), \
             patch.object(mail, "_platform_admins", return_value=admins):
-        return [user.pk for user in mail.recipients("space")]
+        return [user.pk for user in mail.recipients("space", actor)]
 
 
 def test_every_manager_with_a_confirmed_address_is_mailed():
-    assert _recipients([_user(1), _user(2), _user(3, confirmed=False)], [_user(9)]) == [1, 2]
+    assert _recipients([_user(1), _user(2), _user(3, confirmed=False)], [_user(9)], _user(1)) == [1, 2]
 
 
-def test_with_at_most_one_manager_the_platform_administrators_are_mailed_too():
-    assert _recipients([_user(1)], [_user(9)]) == [1, 9]
-    assert _recipients([], [_user(9)]) == [9]
+@pytest.mark.parametrize("managers", [
+    [], [_user(1)],  # nobody, or only the person who made the change
+    [_user(1), _user(2, confirmed=False)], [_user(1), _user(2, days=6)],  # no other one who counts
+])
+def test_the_platform_administrators_are_mailed_without_another_settled_manager(managers):
+    assert 9 in _recipients(managers, [_user(9)], _user(1))
+
+
+def test_another_manager_of_a_week_keeps_it_inside_the_space():
+    assert _recipients([_user(2, days=8)], [_user(9)], _user(1)) == [2]
+    assert _recipients([_user(2, days=8)], [_user(9)]) == [2]  # a platform change has no actor
+
+
+@pytest.mark.parametrize("kind", sorted(mail.DETAILS))
+def test_a_changed_payment_detail_is_named_by_kind_only(kind):
+    receipt = SimpleNamespace(actor=None, meta={"provider": kind, "by": "platform"},
+                              created_at=datetime(2027, 1, 1, tzinfo=dt_timezone.utc))
+    with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at):
+        _, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt)
+    assert mail.DETAILS[kind] in body and "change your password" in body
+
+
+def test_a_platform_key_change_asks_nothing_of_the_manager_account():
+    receipt = SimpleNamespace(actor=None, meta={"provider": "connect", "by": "platform"},
+                              created_at=datetime(2027, 1, 1, tzinfo=dt_timezone.utc))
+    with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at):
+        _, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt)
+    assert "ask the platform operator" in body and "change your password" not in body
+
+
+def test_each_billing_detail_that_moved_is_told_and_nothing_else():
+    row = SimpleNamespace(makerspace_id=4, upi_vpa="a@bank", upi_payee_name="Lab", payment_instructions="", footer="")
+    before = notice.billing_snapshot(row)
+    row.upi_vpa, row.footer = "b@bank", "Pay here"
+    with patch.object(notice, "space_account_changed") as told:
+        notice.billing_saved(before, row, "actor")
+        notice.billing_saved(notice.billing_snapshot(row), row, "actor")
+    assert [call.args for call in told.call_args_list] == [(4, "actor", "upi"), (4, "actor", "footer")]
 
 
 def test_one_mail_per_reader_hangs_on_one_receipt():
@@ -43,7 +83,7 @@ def test_one_mail_per_reader_hangs_on_one_receipt():
 def test_the_mail_says_what_when_and_who_and_what_to_do_and_no_key():
     actor = SimpleNamespace(display_name="Asha", get_username=lambda: "asha")
     receipt = SimpleNamespace(actor=actor, meta={"provider": "razorpay", "by": "user"},
-                              created_at=datetime(2027, 1, 1, 9, 30, tzinfo=timezone.utc))
+                              created_at=datetime(2027, 1, 1, 9, 30, tzinfo=dt_timezone.utc))
     with patch("apps.makerspaces.local_time.to_local", return_value=receipt.created_at):
         subject, body = mail._text(SimpleNamespace(name="Tinker Lab"), receipt)
     for part in ("Asha", "Razorpay", "Tinker Lab", "2027", "UTC", "change your password"):
@@ -95,3 +135,12 @@ def test_no_switch_and_no_mute_hides_the_in_app_warning():
     assert "receives_notifications" not in asked.kwargs and written == 1
     asked, written = _mirror(required=False)
     assert asked is None and written == 0  # the category is off, so nobody is even looked up
+
+
+def test_the_managers_are_read_from_the_staff_memberships():
+    """The default manager lists members only, where nobody holds a staff role."""
+    row = SimpleNamespace(user=SimpleNamespace(pk=3), pk=8, user_id=3)
+    with patch.object(mail.MakerspaceMembership, "staff_tracks") as staff, patch.object(mail, "_held_since") as since:
+        staff.filter.return_value.select_related.return_value.order_by.return_value = [row]
+        people = mail._manager_accounts("space")
+    assert people == [row.user] and people[0].held_since is since.return_value

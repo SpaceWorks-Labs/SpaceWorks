@@ -47,6 +47,11 @@ def _locked(space):
     return require_membership_feature_locked(space.pk, "units")
 
 
+def _tell_payment_details(space, actor):
+    from apps.payments.account_change_notice import space_account_changed
+    space_account_changed(space.pk, actor, "unit_instructions")
+
+
 def level_names(space):
     row = MemberUnitSettings.objects.filter(makerspace=space).first()
     return list(row.level_names) if row else []
@@ -148,6 +153,8 @@ def create_unit(actor, space, *, name, parent_id=None, code=None, payment_instru
             payment_instructions=str(payment_instructions or "")[:2000])
         audit.record(actor, "member_unit.created", makerspace=space, target=unit,
                      meta={"unit_id": unit.pk, "parent_id": parent.pk if parent else None, "level": level})
+        if unit.payment_instructions.strip():
+            _tell_payment_details(space, actor)
     return unit
 
 
@@ -185,6 +192,8 @@ def update_unit(actor, unit, data):
             unit.save()
             audit.record(actor, "member_unit.updated", makerspace=space, target=unit,
                          meta={"unit_id": unit.pk, "fields": sorted(changed)})
+        if "payment_instructions" in changed:
+            _tell_payment_details(space, actor)
     return unit
 
 

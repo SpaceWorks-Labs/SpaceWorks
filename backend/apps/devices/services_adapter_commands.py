@@ -26,6 +26,7 @@ from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused, 
 from apps.devices.services_adapter_core import AdapterError, audit_adapter, check, superseded
 from apps.devices.services_locks import lock_tenant
 from apps.devices.stop_commands import SUPERSEDED, is_cancelled_by, is_stop
+from apps.devices.stop_marks import NOT_SENT, is_start, refuse_stale_start
 from apps.space_controls.machine_stops import only_stops, refuse_a_start
 
 COMMAND_TTL_SECONDS = 600
@@ -34,7 +35,8 @@ ACK = obj({"lease_token": text(128, minLength=32), "outcome": {"type": "string",
 Status = AdapterCommand.Status
 
 
-def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=None, operation="adapter.command"):
+def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=None, operation="adapter.command",
+            after_stop=NOT_SENT):
     # Resolved through the actor's MANAGE_DEVICES scope, so another tenant's binding UUID is the same 404 as a
     # missing one, never a 403 that confirms it exists (L-A6). Machine scope and the switch are checked inside.
     binding = scoped_binding(actor, binding_id, child=switch_for(capability))
@@ -66,6 +68,8 @@ def enqueue(actor, binding_id, capability, command, params, *, idempotency_key=N
                 # A stop that has ended is no answer to somebody who presses stop again: that press is a new command.
                 if not is_stop(capability, command, params) or prior.status in (Status.QUEUED, Status.LEASED):
                     return prior
+        if is_start(capability, command, params):  # after the replay: a retry of an accepted start starts nothing
+            refuse_stale_start(actor, makerspace.pk, after_stop, machine_id=binding.machine_id, binding_id=binding.pk)
         if command == "snapshot":
             # Generic command enqueue is also a snapshot creator, independent of
             # the camera convenience endpoint. Both share the tenant fence.

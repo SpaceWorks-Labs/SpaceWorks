@@ -2,6 +2,7 @@
 from django.utils.translation import gettext
 from decimal import Decimal
 
+from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 from rest_framework.settings import api_settings
 
@@ -35,16 +36,28 @@ class BindingUpdateSerializer(StrictSerializer):
 
 
 class BindingSerializer(serializers.ModelSerializer):
+    last_stop_id = serializers.SerializerMethodField(help_text="The machine's newest stop; send it as `after_stop`.")
+
     class Meta:
         model = PrinterDeviceBinding
-        fields = ["id", "makerspace", "device", "machine", "enabled", "auto_apply_terminal", "created_at", "updated_at"]
+        fields = ["id", "makerspace", "device", "machine", "enabled", "auto_apply_terminal", "created_at", "updated_at",
+                  "last_stop_id"]
         read_only_fields = fields
+
+    @extend_schema_field(serializers.UUIDField(allow_null=True))
+    def get_last_stop_id(self, row):
+        from apps.devices.stop_marks import last_stop_id
+        return last_stop_id(row.makerspace_id, machine_id=row.machine_id)
 
 
 class JobCreateSerializer(StrictSerializer):
     binding_id = serializers.UUIDField()
     service_request_id = serializers.IntegerField(min_value=1)
     external_job_id = serializers.CharField(max_length=120)
+    after_stop = serializers.UUIDField(required=False, allow_null=True, help_text=(
+        "The `last_stop_id` of the printer's binding as the screen read it, or null if there was none. The job is then "
+        "refused with 409 `machine_stopped` if a newer stop of the machine is stored. Without the field nothing is "
+        "checked."))
 
 
 class ConsumptionSerializer(StrictSerializer):

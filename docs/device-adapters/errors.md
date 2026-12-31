@@ -78,7 +78,8 @@ Staff routes add `403` (missing MANAGE_DEVICES or outside the machine scope) and
 `400 weak_pin` (one repeated digit, a straight run or a well-known PIN), `400 config_secret_refused`,
 `400 webhook_url_refused`, `409 binding_exists`, `409 adapter_revoked`, `409 capability_not_declared`,
 `409 pose_not_calibrated`, `409 watch_ended`, `409 credential_in_use`, `409 adapter_unavailable`, `409 job_exists`,
-`409 audio_notice_required`, `409 capability_missing`, `413 config_too_large`, `429 too_many_presses`, plus the limit
+`409 audio_notice_required`, `409 capability_missing`, `409 machine_stopped` (a start behind a stop the sender did not
+know, see [the staff routes](api.md#a-start-behind-a-stop-after_stop)), `413 config_too_large`, `429 too_many_presses`, plus the limit
 refusals `adapter_bridges_quota_reached`, `adapter_watch_streams_quota_reached` and `adapter_snapshots_quota_reached`.
 Shelf-pointer staff routes add `400 invalid_pose` (an unknown pose `kind`, or one that fails its schema),
 `400 invalid_location` (a shelf check naming a location that is not this space's, or one twice) and

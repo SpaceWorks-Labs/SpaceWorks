@@ -18,6 +18,8 @@ export type EffectiveConfig = Record<string, { value: number | boolean; source: 
 export type Page<T> = { count: number; next: string | null; previous: string | null; results: T[] };
 export type Binding = { id: string; config?: SafetyConfig; effective_config?: EffectiveConfig; target_type: TargetType; machine_id: number | null; target_id: string; external_ref: string;
   capabilities: string[]; enabled: boolean; status: BindingStatus | null;
+  /** The newest stop of this target; a start sends it back as `after_stop` (decision 2411). */
+  last_stop_id?: string | null;
   offline_cache?: { version: number; entry_count: number; issued_at: string; expires_at: string; reconciled_at: string | null } | null };
 export type AdapterSummary = { online: boolean; offline_since: string | null; id: string; name: string; status: Device["status"]; last_seen_at: string | null; adapter_kind: string | null;
   vendor: string; software_version: string; capabilities: Capability[]; config_version: number; hello_at: string | null; bindings: Binding[];
@@ -82,9 +84,9 @@ export const adaptersApi = {
   unbind: (binding: string) => staffRequest<undefined>(`/admin/adapter-bindings/${binding}`, send("DELETE")),
   commands: (id: string) => staffRequest<AdapterCommand[]>(`/admin/adapters/${id}/commands`),
   events: (id: string) => staffRequest<AdapterEvent[]>(`/admin/adapters/${id}/events`),
-  command: (binding: string, capability: string, command: string, params: Record<string, unknown>, operation: string) =>
+  command: (binding: string, capability: string, command: string, params: Record<string, unknown>, operation: string, afterStop?: string | null) =>
     staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, {
-      ...send("POST", { capability, command, params }), headers: { "Idempotency-Key": operation },
+      ...send("POST", { capability, command, params, after_stop: afterStop }), headers: { "Idempotency-Key": operation },
     }),
   control: (binding: string, command: ControlCommand, params: Record<string, unknown> = {}) =>
     staffRequest<AdapterCommand>(`/admin/adapter-bindings/${binding}/commands`, send("POST", { capability: "control", command, params })),
@@ -92,7 +94,7 @@ export const adaptersApi = {
   accessDecisions: (id: string, query: string) => staffRequest<Page<AccessDecision>>(`/admin/adapters/${id}/access-decisions?${query}`),
   usage: (id: string, query: string) => staffRequest<Page<UsageRecord>>(`/admin/adapters/${id}/usage?${query}`),
   bindingJobs: (binding: string, query: string) => staffRequest<Page<BindingJob>>(`/admin/adapter-bindings/${binding}/jobs?${query}`),
-  dispatchJob: (binding: string, serviceRequestId: number) => staffRequest<{ job_id: string; state: string }>(`/admin/adapter-bindings/${binding}/jobs`, send("POST", { service_request_id: serviceRequestId })),
+  dispatchJob: (binding: string, serviceRequestId: number, afterStop?: string | null) => staffRequest<{ job_id: string; state: string }>(`/admin/adapter-bindings/${binding}/jobs`, send("POST", { service_request_id: serviceRequestId, after_stop: afterStop })),
   poses: (binding: string) => staffRequest<Pose[]>(`/admin/adapter-bindings/${binding}/poses`),
   savePose: (binding: string, body: { target_type: string; target_id: string; pose: Pose["pose"]; note?: string }) =>
     staffRequest<Pose>(`/admin/adapter-bindings/${binding}/poses`, send("PUT", body)),

@@ -65,6 +65,25 @@ sequenceDiagram
   A->>API: POST status (paused)
 ```
 
+## A start that arrives after a stop
+
+```mermaid
+sequenceDiagram
+  participant A as Person A
+  participant B as Person B
+  participant API as SpaceWorks
+  A->>API: GET admin/adapters/{id} (last_stop_id: null)
+  A-)API: POST .../commands {control, resume, after_stop: null}, slow
+  B->>API: POST .../commands {control, pause}
+  API-->>B: 201
+  API->>API: under the tenant lock, the newest stop of this machine is B's
+  API-->>A: 409 machine_stopped
+  A->>API: GET admin/adapters/{id} (last_stop_id: B's stop)
+  Note over A: looks at the machine, presses again
+  A->>API: POST .../commands {control, resume, after_stop: B's stop}
+  API-->>A: 201
+```
+
 ## Shelf pointer: calibrate, then indicate
 
 ```mermaid

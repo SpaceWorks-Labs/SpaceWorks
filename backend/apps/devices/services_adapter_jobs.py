@@ -23,6 +23,7 @@ from apps.devices.services_printer_apply import apply_report
 from apps.devices.services_printer_events import record
 from apps.devices.services_printer_reports import claim_result, require_result_command, telemetry
 from apps.devices.stop_commands import SUPERSEDED
+from apps.devices.stop_marks import NOT_SENT, refuse_stale_start
 from apps.machines.models import Machine, MachineServiceRequest
 
 KIND = "adapter_job"
@@ -31,7 +32,7 @@ TWO = Decimal("0.01")
 REPORT_ACK = "devices.adapter_job_report_acknowledged"
 
 
-def create_job(actor, binding_id, service_request_id):
+def create_job(actor, binding_id, service_request_id, *, after_stop=NOT_SENT):
     """Staff dispatch an in-progress request, assigned to the bound machine, to its adapter (audited, scoped)."""
     binding = scoped_binding(actor, binding_id)
     if binding.machine_id is None or "job.dispatch" not in binding.capabilities or not binding.enabled:
@@ -40,18 +41,14 @@ def create_job(actor, binding_id, service_request_id):
         with transaction.atomic():
             makerspace = lock_printer_tenant(binding.makerspace_id)
             device = Device.objects.select_for_update().get(pk=binding.device_id, makerspace=makerspace)
-            request = lock_domain_parent(
-                (makerspace.pk,), MachineServiceRequest.objects.filter(pk=service_request_id),
-                role="lock_only", pii_tenants=(),
-            ).first()
+            request = lock_domain_parent((makerspace.pk,), MachineServiceRequest.objects.filter(pk=service_request_id),
+                                         role="lock_only", pii_tenants=()).first()
             if (request is None or request.status != MachineServiceRequest.Status.IN_PROGRESS
                     or request.assigned_machine_id != binding.machine_id
                     or not request_in_scope(actor, request)):  # decision 2240: another unit's job reads as none
                 raise ValidationError(gettext("An in-progress request assigned to this machine is required."))
-            machine = lock_domain_parent(
-                (makerspace.pk,), Machine.objects.filter(pk=binding.machine_id, is_active=True),
-                role="lock_only", pii_tenants=(),
-            ).first()
+            machine = lock_domain_parent((makerspace.pk,), Machine.objects.filter(pk=binding.machine_id, is_active=True),
+                                         role="lock_only", pii_tenants=()).first()
             if machine is None or device.status != Device.Status.ACTIVE or device.kind != Device.Kind.ADAPTER:
                 raise AdapterError("adapter_unavailable", "The adapter or machine is not available.", status_code=409)
             binding = AdapterBinding.objects.select_for_update().filter(
@@ -61,6 +58,7 @@ def create_job(actor, binding_id, service_request_id):
             if binding is None:
                 raise NotFound()
             authorize_staff(actor, makerspace.pk, machine)
+            refuse_stale_start(actor, makerspace.pk, after_stop, machine_id=machine.pk)
             command = DeviceCommand.objects.create(
                 makerspace=makerspace, device=device, kind=KIND, device_key_version=device.key_version, created_by=actor)
             job = PrinterJob.objects.create(

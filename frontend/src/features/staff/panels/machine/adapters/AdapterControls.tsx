@@ -5,7 +5,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ConfirmDialog } from "../../../../../components/ui";
 import { adapterErrorMessage, controlLabel } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding } from "./adaptersApi";
-import { machineKey, sendStart, startsOf } from "./machineStarts";
+import { machineKey, noteStop, sendStart, startsOf } from "./machineStarts";
 import { StopFailed } from "./StopFailed";
 import { stopLast } from "./stopLast";
 import { warnStopFailed } from "./stopWarning";
@@ -13,7 +13,9 @@ import { useStopCheck } from "./useStopCheck";
 import { useOperationId } from "../../../eventProgramme/useOperationId";
 import { LiveStatus } from "../../../../../components/ui/LiveStatus";
 
-type Pending = { capability: string; command: string; params: Record<string, unknown>; label: string; danger?: boolean };
+type Pending = { capability: string; command: string; params: Record<string, unknown>; label: string; danger?: boolean;
+  /** The last stop the screen knew when the button was pressed (decision 2411). */
+  afterStop?: string | null };
 /** Commands people use to make a machine stop. */
 const stops = (action: Pending) => action.command === "pause" || action.command === "cancel" || (action.command === "power" && action.params.on === false);
 const UNLOCK_SECONDS = [5, 10, 30, 60];
@@ -34,8 +36,8 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   const startId = useOperationId();
   const unlockId = useOperationId();
   const idOf = (action: Pending) => action.capability === "door.access" ? unlockId : startId;
-  const send = ({ capability, command, params }: Pending, operation: string) => adaptersApi.command(binding.id, capability, command, params, operation);
-  const sendStop = (action: Pending) => send(action, crypto.randomUUID());
+  const send = ({ capability, command, params, afterStop }: Pending, operation: string) => adaptersApi.command(binding.id, capability, command, params, operation, afterStop);
+  const sendStop = (action: Pending) => send(action, crypto.randomUUID()).then(row => { noteStop(client, makerspaceId, binding, row.id); return row; });
   // A stop that failed is still said after this screen is left, also when the answer comes later (screens-02b L3).
   const stopFailed = useRef<FailedStop | null>(null);
   const left = useRef(false);
@@ -71,7 +73,7 @@ export function AdapterControls({ makerspaceId, adapterId, binding, name, disabl
   return <div className="grid gap-2 border-t border-line pt-3">
     <div className="flex flex-wrap items-end gap-2" role="group" aria-label={t`Controls for ${name}`}>
       {choices.map(choice => <button key={choice.label} type="button" className="desk-button" disabled={disabled || (!stops(choice) && run.isPending)}
-        onClick={() => { setSent(""); if (choice.command === "pause") confirm(choice); else setPending(choice); }}>{choice.label}</button>)}
+        onClick={() => { setSent(""); if (choice.command === "pause") confirm(choice); else setPending(stops(choice) ? choice : { ...choice, afterStop: binding.last_stop_id }); }}>{choice.label}</button>)}
       {door ? <>
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Unlock for`}</span>
           <select className="desk-input min-h-11" value={seconds} onChange={event => setSeconds(Number(event.target.value))}>

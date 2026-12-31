@@ -29,6 +29,10 @@ removes the binding. Disabling or deleting it cancels unprocessed commands and p
 The request must already be in progress and assigned to the exact bound machine. External identity
 is immutable, unique per device, and never inferred from a filename or request title.
 
+The body may also carry `after_stop`: the binding's `last_stop_id` as the screen read it, or `null`. A newer stop of
+the machine then refuses the job with `409 machine_stopped`; without the field nothing is checked. See
+[a start behind a stop](device-adapters/api.md#a-start-behind-a-stop-after_stop).
+
 Both staff collections support paginated GET. Job detail is
 `GET /api/v1/admin/printer-jobs/{id}`. Swagger documents request, response and refusal schemas.
 

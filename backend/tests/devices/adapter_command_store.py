@@ -40,6 +40,12 @@ def _matches(row, lookups):
     return True
 
 
+def _holds(row, query):
+    """A ``Q`` object, so that the real query is what decides here too."""
+    results = (_holds(row, child) if hasattr(child, "children") else _matches(row, dict([child])) for child in query.children)
+    return (all if query.connector == "AND" else any)(results) != query.negated
+
+
 class Rows:
     model = AdapterCommand
 
@@ -51,8 +57,9 @@ class Rows:
 
     select_for_update = select_related = all = _same
 
-    def filter(self, **lookups):
-        return Rows([row for row in self.rows if _matches(row, lookups)], self.store)
+    def filter(self, *queries, **lookups):
+        return Rows([row for row in self.rows if _matches(row, lookups) and all(_holds(row, q) for q in queries)],
+                    self.store)
 
     def exclude(self, **lookups):
         return Rows([row for row in self.rows if not _matches(row, lookups)], self.store)

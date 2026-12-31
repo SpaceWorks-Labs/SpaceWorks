@@ -10,7 +10,7 @@ import { useJobMutation } from "../integrations/printerApi";
 import { adapterErrorMessage } from "./adapterCopy";
 import { adapterKeys, adaptersApi, type Binding, type BindingJob } from "./adaptersApi";
 import { JobCancel } from "./JobCancel";
-import { machineKey, sendStart } from "./machineStarts";
+import { machineKey, noteStop, sendStart } from "./machineStarts";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { isRetryable } from "../../../../../lib/api/errors";
 import { useStepBackPage } from "../../../../../lib/useStepBackPage";
@@ -37,11 +37,11 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
   const running = board.data?.lanes?.find(lane => lane.machine_id === binding.machine_id)?.running ?? [];
   const refresh = () => { void client.invalidateQueries({ queryKey: ["device-adapters", makerspaceId, "binding-jobs", binding.id] }); };
   // "always": offline, a job must fail now, not start the machine by itself when the connection returns (screens-02b-r6 F1).
-  const send = useMutation({ networkMode: "always", mutationFn: () => sendStart(client, machineKey(binding), () => adaptersApi.dispatchJob(binding.id, Number(requestId))), onSuccess: () => { setRequestId(""); refresh(); } });
+  const send = useMutation({ networkMode: "always", mutationFn: (afterStop: string | null | undefined) => sendStart(client, machineKey(binding), () => adaptersApi.dispatchJob(binding.id, Number(requestId), afterStop)), onSuccess: () => { setRequestId(""); refresh(); } });
   const rows = jobs.data?.results ?? [];
   return <details className="text-sm"><summary className="cursor-pointer font-semibold">{t`Jobs`}</summary>
     <div className="mt-3 grid gap-3">
-      <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (requestId) send.mutate(); }}>
+      <form className="flex flex-wrap items-end gap-2" onSubmit={event => { event.preventDefault(); if (requestId) send.mutate(binding.last_stop_id); }}>
         <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Running job`}</span>
           <select className="desk-input min-h-11" value={requestId} disabled={disabled} onChange={event => setRequestId(event.target.value)}>
             <option value="">{running.length ? t`Choose a job…` : t`Nothing running on this machine`}</option>
@@ -61,7 +61,7 @@ export function AdapterJobs({ makerspaceId, adapterId, binding, name, disabled }
         <StatusPill tone={STATE[job.state].tone} label={STATE[job.state].label} />
         {job.state === "reported" || job.state === "needs_review" ? <button type="button" className="desk-button-primary min-h-11" disabled={apply.isPending}
           onClick={() => apply.mutate({ apply: job.id }, { onSuccess: refresh })}>{job.state === "needs_review" ? t`Review and apply` : t`Approve result`}</button> : null}
-        <JobCancel adapterId={adapterId} bindingId={binding.id} job={job} name={name} disabled={disabled}
+        <JobCancel adapterId={adapterId} bindingId={binding.id} job={job} name={name} disabled={disabled} stopped={id => noteStop(client, makerspaceId, binding, id)}
           reload={() => { refresh(); return jobs.refetch().then(({ data }) => data?.results); }} />
         {job.review_reason === "material_unconfirmed" ? <HeldMaterialNote disabled={apply.isPending}
           onWaive={() => apply.mutate({ apply: job.id, waive_material: true }, { onSuccess: refresh })} /> : null}

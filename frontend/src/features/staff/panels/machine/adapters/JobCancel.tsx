@@ -13,13 +13,15 @@ import { useStopCheck } from "./useStopCheck";
  * Calls one job back (screens-02b-r5 F1): before it starts, the server cancels it; a job the bridge already took is
  * stopped by the bridge, and counts as cancelled only when the bridge says so (F3). Each job follows its own stop.
  */
-export function JobCancel({ adapterId, bindingId, job, name, disabled, reload }: {
+export function JobCancel({ adapterId, bindingId, job, name, disabled, reload, stopped }: {
   adapterId: string; bindingId: string; job: BindingJob; name: string; disabled: boolean; reload: () => Promise<BindingJob[] | undefined>;
+  /** Tells the page the id of the stop that was stored. */
+  stopped: (stopId: string) => void;
 }) {
   const [asking, setAsking] = useState(false);
   const jobName = job.service_request_name;
   const check = useStopCheck("machine", adapterId, `job:${job.id}`, `${name} (${jobName})`);
-  const send = () => adaptersApi.command(bindingId, "job.dispatch", "cancel_job", { job_id: job.id }, crypto.randomUUID());
+  const send = () => adaptersApi.command(bindingId, "job.dispatch", "cancel_job", { job_id: job.id }, crypto.randomUUID()).then(row => { stopped(row.id); return row; });
   const cancel = useMutation({ networkMode: "always", mutationFn: send,
     onError: error => { check.fail({ error }, send); void reload(); },
     onSuccess: row => {

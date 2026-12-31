@@ -10,7 +10,9 @@ import { machineKey, sendStart } from "../adapters/machineStarts";
 import { invalidateJobViews } from "../machineJobsApi";
 
 export type PrinterBinding = { id: string; makerspace: number; device: string; machine: number | null; enabled: boolean;
-  auto_apply_terminal: boolean; created_at: string; updated_at: string };
+  auto_apply_terminal: boolean; created_at: string; updated_at: string;
+  /** The newest stop of the machine; a new job sends it back as `after_stop` (decision 2411). */
+  last_stop_id?: string | null };
 export type PrinterJobState = "awaiting" | "reported" | "applied" | "needs_review" | "cancelled";
 export type PrinterJob = { review_reason?: string; id: string; device: string; machine: number | null; service_request: number | null;
   machine_name: string; service_request_name: string; external_job_id: string; state: PrinterJobState;
@@ -72,7 +74,7 @@ export function useJobMutation(space: number) {
   return useMutation({
     // Offline, a job must fail now, not start the printer by itself when the connection returns (screens-02b-r6 F1).
     networkMode: "always",
-    mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string }; machineId: number | null } | { apply: string; waive_material?: boolean }) =>
+    mutationFn: (change: { create: { binding_id: string; service_request_id: number; external_job_id: string; after_stop?: string | null }; machineId: number | null } | { apply: string; waive_material?: boolean }) =>
       "create" in change ? sendStart(client, machineKey({ id: change.create.binding_id, machine_id: change.machineId }),
         () => staffRequest<PrinterJob>(`/admin/makerspace/${space}/printer-jobs`, json("POST", change.create)))
         : staffRequest<PrinterJob>(`/admin/printer-jobs/${change.apply}/apply`, json("POST", change.waive_material ? { waive_material: true } : {})),

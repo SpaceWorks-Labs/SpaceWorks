@@ -10,10 +10,11 @@ from apps.devices.models import Device, DeviceCommand, PrinterDeviceBinding, Pri
 from apps.devices.printer_access import authorize_staff, lock_printer_tenant, scope_printers
 from apps.devices.report_replay import binding_generation
 from apps.devices.services_printer_events import record
+from apps.devices.stop_marks import NOT_SENT, refuse_stale_start
 from apps.machines.models import Machine, MachineServiceRequest
 
 
-def create_job(actor, makerspace_id, *, binding_id, service_request_id, external_job_id):
+def create_job(actor, makerspace_id, *, binding_id, service_request_id, external_job_id, after_stop=NOT_SENT):
     external_job_id = str(external_job_id).strip()
     if not external_job_id or len(external_job_id) > 120:
         raise ValidationError(gettext("An external job identifier of at most 120 characters is required."))
@@ -49,6 +50,7 @@ def create_job(actor, makerspace_id, *, binding_id, service_request_id, external
                 not binding.enabled or binding.machine_id != machine.pk or not machine.is_active):
                 raise ValidationError(gettext("Binding is not available."))
             authorize_staff(actor, makerspace_id, machine)
+            refuse_stale_start(actor, makerspace.pk, after_stop, machine_id=machine.pk)
             command = DeviceCommand.objects.create(makerspace=makerspace, device=device,
                 device_key_version=device.key_version, created_by=actor)
             job = PrinterJob.objects.create(command=command, makerspace=makerspace, device=device,

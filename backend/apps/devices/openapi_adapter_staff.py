@@ -44,7 +44,10 @@ CACHE = _nullable(answer({"version": I, "entry_count": I, "issued_at": DT, "expi
 BINDING = answer({
     "id": UUID, "target_type": {"type": "string", "enum": list(TARGET_TYPES)}, "machine_id": _nullable(I),
     "target_id": S, "external_ref": S, "capabilities": _array(S), "enabled": B, "status": STATUS, "config": OBJ,
-    "effective_config": EFFECTIVE, "offline_cache": CACHE}, ["id", "target_type", "capabilities", "enabled"])
+    "effective_config": EFFECTIVE, "offline_cache": CACHE,
+    "last_stop_id": {**_nullable(UUID),
+                     "description": "The newest stop of this target; send it as `after_stop` with a start."}},
+    ["id", "target_type", "capabilities", "enabled"])
 ADAPTER = answer({
     "id": UUID, "name": S, "status": S, "last_seen_at": _nullable(DT), "adapter_kind": _nullable(S), "vendor": S,
     "software_version": S, "capabilities": _array(answer({"name": S, "version": I}, ["name"])), "config_version": I,

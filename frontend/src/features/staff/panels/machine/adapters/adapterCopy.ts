@@ -12,6 +12,7 @@ export function adapterErrorMessage(error: unknown): string {
       : t`This space has reached the number of bridges its plan allows. Revoke one you no longer use, or ask the platform operator to raise the limit.`;
     case "adapter_watch_streams_quota_reached": return t`Too many camera watches are open at once. End one, or wait for it to expire, then try again.`;
     case "adapter_snapshots_quota_reached": return t`This space has used all the camera snapshots its plan allows this month.`;
+    case "machine_stopped": return machineStopped(error);
     case "binding_exists": return t`That target is already bound to this adapter.`;
     case "adapter_revoked": return t`This adapter has been revoked and can no longer be used.`;
     case "capability_missing": return t`This target does not offer that action.`;
@@ -27,6 +28,14 @@ export function adapterErrorMessage(error: unknown): string {
     case "adapter_unavailable": return t`The adapter is offline right now, so the command was not sent.`;
     default: return error.message;
   }
+}
+
+/** A start that arrived after a stop the screen did not know (decision 2411). The server names who only to those who may read it. */
+function machineStopped(error: StructuredApiError): string {
+  const who = typeof error.body.stopped_by === "string" ? error.body.stopped_by : "";
+  if (who) return t`${who} stopped this machine in the meantime. Look at the machine, then press the start button again if it is safe.`;
+  if (error.body.automatic === "true") return t`This machine was switched off automatically in the meantime. Look at the machine, then press the start button again if it is safe.`;
+  return t`This machine was stopped in the meantime. Look at the machine, then press the start button again if it is safe.`;
 }
 
 /** The same plain words as an Error, for the shared dialogs and lists that take one. */

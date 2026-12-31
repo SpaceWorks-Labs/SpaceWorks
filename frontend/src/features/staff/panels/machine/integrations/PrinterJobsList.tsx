@@ -11,7 +11,8 @@ import { useJobBoard } from "../machineJobsApi";
 import { HeldMaterialNote } from "./HeldMaterialNote";
 import { useJobMutation, usePrinterJob, usePrinterJobs, type PrinterBinding, type PrinterJob, type PrinterJobState } from "./printerApi";
 import { BoxArt } from "../../../../../components/BoxSpinner";
-import { isRetryable } from "../../../../../lib/api/errors";
+import { isRetryable, StructuredApiError } from "../../../../../lib/api/errors";
+import { adapterError } from "../adapters/adapterCopy";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
 
 const states = (): Record<PrinterJobState, { label: string; tone: "neutral" | "accent" | "warn" | "success" | "danger" }> => ({
@@ -72,6 +73,9 @@ function JobDetail({ id }: { id: string }) {
   </dl>;
 }
 
+/** The refusal after a stop is said in the screen's own words; everything else as the server answered it. */
+const startError = (error: Error) => error instanceof StructuredApiError && error.code === "machine_stopped" ? adapterError(error) : error;
+
 function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   makerspaceId: number; machineTypeId: number; bindings: PrinterBinding[]; label: (row: PrinterBinding) => string;
 }) {
@@ -86,7 +90,7 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
   if (!bindings.length) return null;
   return <form className="flex flex-wrap items-end gap-2" onSubmit={event => {
     event.preventDefault();
-    send.mutate({ create: { binding_id: bindingId, service_request_id: Number(requestId), external_job_id: externalId.trim() }, machineId: binding?.machine ?? null },
+    send.mutate({ create: { binding_id: bindingId, service_request_id: Number(requestId), external_job_id: externalId.trim(), after_stop: binding?.last_stop_id }, machineId: binding?.machine ?? null },
       { onSuccess: () => { setRequestId(""); setExternalId(""); } });
   }}>
     <label className="grid gap-1 text-xs font-semibold text-muted"><span>{t`Printer`}</span>
@@ -103,6 +107,6 @@ function SendJob({ makerspaceId, machineTypeId, bindings, label }: {
     <button type="submit" className="desk-button min-h-11" disabled={!bindingId || !requestId || !externalId.trim() || send.isPending}>
       {send.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : t`Send to printer`}</button>
     {board.error ? <div className="basis-full"><ErrorBlock error={board.error} resource={t`running jobs`} onRetry={isRetryable(board.error) ? () => void board.refetch() : undefined} /></div> : null}
-    {send.error ? <div className="basis-full"><ErrorBlock error={send.error} /></div> : null}
+    {send.error ? <div className="basis-full"><ErrorBlock error={startError(send.error)} /></div> : null}
   </form>;
 }

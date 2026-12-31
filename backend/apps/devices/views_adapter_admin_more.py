@@ -181,7 +181,7 @@ class AdapterJobCreateView(APIView):
     def post(self, request, pk):
         from apps.devices import services_adapter_jobs as jobs
         _authorized(request, pk)
-        job = jobs.create_job(request.user, pk, _valid(JobCreateSerializer, request.data)["service_request_id"])
+        job = jobs.create_job(request.user, pk, **_valid(JobCreateSerializer, request.data))
         return Response({"job_id": str(job.pk), "state": job.state}, status=201)
 
 

@@ -60,10 +60,18 @@ class BindingSerializer(serializers.ModelSerializer):
         return config_view(obj)["effective_config"]
 
 
+def after_stop_field():
+    return serializers.UUIDField(required=False, allow_null=True, help_text=(
+        "The `last_stop_id` of this target as the screen read it, or null if there was none. A start is then refused "
+        "with 409 `machine_stopped` if a newer stop is stored (`stopped_by` when you may read it, `automatic` for a "
+        "stop by the system). Ignored on anything that is not a start. Without the field nothing is checked."))
+
+
 class CommandCreateSerializer(StrictSerializer):
     capability = serializers.ChoiceField(choices=CAPABILITY_CHOICES)
     command = serializers.CharField(max_length=32)
     params = serializers.DictField(required=False, default=dict, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(100)])
+    after_stop = after_stop_field()
 
 
 @extend_schema_serializer(component_name="AdapterCommand")
@@ -171,6 +179,7 @@ class WatchSerializer(serializers.ModelSerializer):
 @extend_schema_serializer(component_name="AdapterJobCreate")
 class JobCreateSerializer(StrictSerializer):
     service_request_id = serializers.IntegerField(min_value=1)
+    after_stop = after_stop_field()
 
 
 class BindingConfigSerializer(StrictSerializer):

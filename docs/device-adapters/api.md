@@ -121,6 +121,23 @@ routes with `kind: "adapter"`; `GET makerspace/{id}/adapters`, `GET adapters/{id
 `DELETE adapter-bindings/{id}`, `POST adapter-bindings/{id}/commands`, `GET adapters/{id}/commands|events`; poses,
 aim, jog, indicate and position for shelf pointers; credentials; camera watch sessions.
 
+### A start behind a stop (`after_stop`)
+
+A start that was pressed before a stop can arrive after it (slow network, a second tab or device). Three routes take an
+optional `after_stop` for this: `POST adapter-bindings/{id}/commands` (only `control` `resume` and power on),
+`POST adapter-bindings/{id}/jobs` and `POST makerspace/{id}/printer-jobs`.
+
+- Send the `last_stop_id` you last read for the target (in `bindings[]` of `GET adapters` and `GET adapters/{id}`, and on
+  each row of `device-printer-bindings`), or `null` when it was `null`. Take it when the person presses the button.
+- When a newer stop of that machine is stored, the answer is `409 machine_stopped` and nothing is queued. It carries
+  `stopped_by` if you may read that in the audit log, or `automatic: "true"` for a stop by the system. Read again, let
+  the person look at the machine, and only then send the start again.
+- A stop is `pause`, `cancel`, power off or `cancel_job`, sent by staff or by the system, through any adapter of the
+  machine, whether or not the machine has carried it out. A stop made on the machine itself is not known here.
+- A stop ignores the field: it is never refused or delayed by it. A repeat with the `Idempotency-Key` of an accepted
+  start answers that first command, which the later stop has already closed.
+- Without the field nothing is checked, so older clients and bridges work as before.
+
 ### Console read-back and log lists
 - `AdapterSummary` also carries `online: bool` (active, seen at least once, no open offline edge) and `offline_since:
   datetime|null` (null when online; for a never-seen adapter `online` is false and `offline_since` null). Each summary binding

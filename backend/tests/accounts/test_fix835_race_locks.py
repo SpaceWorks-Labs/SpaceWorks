@@ -31,4 +31,4 @@ def test_attestation_cutover_update_is_conditional_on_a_lower_cutover():
 def test_card_photo_remove_locks_the_holder_row_before_reading_the_key():
     src = inspect.getsource(photos.remove)
     assert src.index("transaction.atomic()") < src.index("select_for_update()") < src.index("if not card.photo_object_key")
-    assert "transaction.on_commit(lambda: delete_quietly(key))" in src
+    assert "transaction.on_commit(lambda: delete_quietly(key), robust=True)" in src

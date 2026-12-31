@@ -146,7 +146,8 @@ def expire_asset(invoke, case, patch):
     seen = {}
 
     @contextmanager
-    def locked(asset_id):
+    def locked(asset_id, *, retention=False):
+        assert retention is True, "the sweep takes the retention lock"
         yield seen["row"], None
 
     def expire(row, **given):

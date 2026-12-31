@@ -15,6 +15,7 @@ from django.utils import formats, timezone
 
 from tests.census.adapters.d04_points import Probe, point_adapter
 from tests.census.adapters.d04_world import seed_world
+from tests.census.round11_r40a_00_census_D04 import no_db
 from tests.census.scenarios_census_D04 import EDGE, key
 
 NY = ZoneInfo("America/New_York")
@@ -104,7 +105,7 @@ def pay_link_mail(case, patch):
 
 def area_reminder_day(case, patch):
     from apps.audit import services as audit
-    from apps.payments import area_reminder, checkout_subject, notifications, reconciliation
+    from apps.payments import area_reminder, checkout_subject, notifications, outstanding, reconciliation
     from apps.payments.models import Payment
 
     payment = NS(status=Payment.Status.PENDING, member=NS(email="a@example.test"), makerspace=case.space())
@@ -113,6 +114,9 @@ def area_reminder_day(case, patch):
     patch.setattr(area_reminder, "Payment", NS(objects=NS(filter=lambda **kwargs: rows), Status=Payment.Status))
     patch.setattr(area_reminder, "lock_makerspaces", lambda ids, **kwargs: None)
     patch.setattr(checkout_subject, "unplaced_reasons", lambda payments: {})  # 699898721
+    no_db(patch)  # send_reminder is one transaction; this proof is about its clock
+    asked = []
+    patch.setattr(outstanding, "uncollectable_ids", lambda charges: asked.append(charges) or set())  # nobody is refused
     patch.setattr(reconciliation, "_require_record_authority", lambda actor, payments: None)
     patch.setattr(audit, "record", lambda *args, **kwargs: None)
     occurrences = []
@@ -123,6 +127,7 @@ def area_reminder_day(case, patch):
         freeze(patch, at)
         yield Probe({"actor": None, "makerspace_id": 123, "payment_id": 1}, payment)
         assert occurrences == [day.isoformat()], (at, occurrences)
+    assert asked and all(charges is rows for charges in asked), "the closed-charge question is asked about this charge"
 
 
 def donation_export_name(case, patch):

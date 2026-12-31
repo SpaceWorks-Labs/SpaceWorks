@@ -166,6 +166,13 @@ def test_a_failed_flush_is_not_hidden_by_a_flush_of_everything(tmp_path):
     assert target.read_bytes() == b"SECRET=keep\nA=2\n"
 
 
+def test_one_new_setting_is_saved_whole_or_not_at_all(tmp_path):
+    target = write(tmp_path / "saved.conf", "SECRET=keep\n")
+    result = bash("die() { exit 9; }; mv() { return 1; }; env_setting HOST_DIR /var/lib/ops saved.conf", tmp_path)
+    assert result.returncode == 9 and target.read_bytes() == b"SECRET=keep\n"
+    assert [item.name for item in tmp_path.iterdir()] == ["saved.conf"]
+
+
 HARD = ["a\\b", "end\\", "\\", "it\\'s", "\\'", "'\\", "a\\\\b\\\\", 'q"\\"', "two  words \\", "$HOME \\'${X} #x", " lead\\'",
         "x\\ #not-a-comment\\", "\\n\\t\\$5\\'", "#\\", '"\\', "p$$w\\", "it's $5 \"#1\" 100%", "tab\there\\"]
 

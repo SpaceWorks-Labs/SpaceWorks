@@ -169,13 +169,18 @@ env_file_publish() {
   mv -fT -- "$1" "$2"
 }
 
-# Append one quoted assignment to a file being built. An existing setting is changed with env_file_update.
+# Append one quoted assignment: directly to the private file being built, else in one rename, so a power cut
+# never leaves half a line. An existing setting is changed with env_file_update.
 env_setting() {
   local file="${3:-${SETTINGS_FILE:-.env}}" ENV_QUOTED
+  if [[ -z "${SETTINGS_FILE:-}" ]]; then
+    env_settings_append "$file" "$1=$2" || die "$1 could not be saved in the settings file."
+    return
+  fi
   env_quote "$1" "$2" || die "$1 cannot be written to the settings file."
   [[ ! -s "$file" || -z "$(tail -c 1 "$file")" ]] || printf '\n' >> "$file" || die 'The settings file could not be written.'
   printf '%s\n' "$ENV_QUOTED" >> "$file" || die 'The settings file could not be written.'
-  [[ -z "${SETTINGS_FILE:-}" ]] || SETTINGS_LINES+=("$ENV_QUOTED")
+  SETTINGS_LINES+=("$ENV_QUOTED")
 }
 
 # Append KEY=VALUE... to FILE in one rename: all of them, or the file stays as it was. The first settings

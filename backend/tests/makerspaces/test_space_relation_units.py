@@ -86,23 +86,69 @@ class Rows:
         return self.found
 
 
-@pytest.mark.parametrize("rows, charges, standing, related, asked", [
-    ([True, False], False, False, True, [True]),  # the first tie settles it
-    ([False, True], False, False, True, [False, True]),
-    ([False], True, False, True, [False]),
-    ([False], False, True, True, [False]),
-    ([False, False], False, False, False, [False, False]),
+LATE_TIES = {
+    "charges": "apps.payments.member_access.member_may_see_own_charges",
+    "event": "apps.makerspaces.space_relation._has_event_place",
+    "organization": "apps.accounts.rbac_organizations._org_actions_for",
+    "grant": "apps.makerspaces.resource_grant_sources.has_authority",
+}
+
+
+@pytest.mark.parametrize("rows, late, related, asked", [
+    ([True, False], None, True, [True]),  # the first tie settles it
+    ([False, True], None, True, [False, True]),
+    *(([False], late, True, [False]) for late in LATE_TIES),
+    ([False, False], None, False, [False, False]),
 ])
-def test_one_tie_of_any_kind_is_enough(monkeypatch, rows, charges, standing, related, asked):
+def test_one_tie_of_any_kind_is_enough(monkeypatch, rows, late, related, asked):
     seen = []
     monkeypatch.setattr(space_relation, "_own_rows", lambda *args: (Rows(found, seen) for found in rows))
-    monkeypatch.setattr("apps.payments.member_access.member_may_see_own_charges", lambda *args: charges)
-    monkeypatch.setattr("apps.accounts.tenant_refusal.has_standing", lambda *args: standing)
+    for name, path in LATE_TIES.items():
+        monkeypatch.setattr(path, lambda *args, _found=name == late, **kwargs: {"any"} if _found else set())
     assert space_relation.has_to_do_with(person(), 7) is related
     assert seen == asked
 
 
-OWN = {"MakerspaceMembership", "GuestPass", "MinorProfile", "GuardianConsent", "MembershipRequest", "EventRegistration",
+def test_every_lookup_is_made_for_an_archived_space_too(monkeypatch):
+    """The questions are counted by the statements that would be sent: no lookup may depend on the space's state."""
+    from django.db.models.sql.compiler import SQLCompiler
+    from django.core.exceptions import EmptyResultSet
+    sent = []
+
+    def send(self, *args, **kwargs):
+        try:
+            sent.append(self.as_sql()[0])
+        except EmptyResultSet:
+            pass  # Django sends nothing for a question it can answer itself
+
+    monkeypatch.setattr(SQLCompiler, "execute_sql", send)
+    monkeypatch.setattr(SQLCompiler, "has_results", lambda self: bool(self.execute_sql()))
+    monkeypatch.setattr(SQLCompiler, "results_iter", lambda self, *args, **kwargs: iter(self.execute_sql() or ()))
+    monkeypatch.setattr("apps.accounts.address_ownership.confirmed_address", lambda user: "pat@example.org")
+    counts = []
+    for archived in (set(), {7}):
+        monkeypatch.setattr("apps.accounts.rbac.archived_makerspace_ids", lambda archived=archived: archived)
+        sent.clear()
+        assert space_relation.has_to_do_with(User(pk=5, is_active=True, access_status="active"), 7) is False
+        counts.append(len(sent))
+    assert counts[0] == counts[1] > 15
+
+
+def test_a_joint_event_booked_through_the_space_counts_and_is_asked_open(monkeypatch):
+    from django.db.models import QuerySet
+    from apps.tenant_rls.context import current, tenant_context
+    asked = []
+    monkeypatch.setattr(QuerySet, "exists", lambda self: asked.append((current(), str(self.query))) or True)
+    with tenant_context(7):
+        assert space_relation._has_event_place(User(pk=5), 7) is True
+        assert current().scope == {7}
+    (binding, query), = asked
+    where = query.split(" WHERE ")[1]
+    assert binding is None and '"registered_via_makerspace_id" = 7' in where and '"makerspace_id" = 7' in where
+    assert '"member_id" = 5' in where
+
+
+OWN = {"MakerspaceMembership", "GuestPass", "MinorProfile", "GuardianConsent", "MembershipRequest",
        "HardwareRequest", "PublicToolLoan", "Booking", "MachineServiceRequest", "PresenceSession", "VolunteerHourEntry",
        "VolunteerCredit"}
 

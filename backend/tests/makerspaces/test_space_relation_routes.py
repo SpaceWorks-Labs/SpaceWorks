@@ -85,13 +85,17 @@ def test_unknown_archived_and_unrelated_spaces_answer_a_stranger_alike(name, met
 @pytest.mark.parametrize("name", ["member-my-usage", "member-guest-passes", "member-guardian-consents"])
 def test_a_stranger_costs_as_many_questions_as_a_missing_space(name):
     space, _ = _ready("rel-cost")
+    archived, _ = _ready("rel-cost-archived")
+    paused, _ = _ready("rel-cost-paused")
+    type(archived).objects.filter(pk=archived.pk).update(archived_at=timezone.now())
+    type(paused).objects.filter(pk=paused.pk).update(lifecycle_state="suspended")
     client = authenticated_client(user("rel-cost-stranger"))
     asked = []
-    for pk in (MISSING, MISSING, space.pk):  # the first call fills the caches
+    for pk in (MISSING, MISSING, space.pk, archived.pk, paused.pk):  # the first call fills the caches
         with CaptureQueriesContext(connection) as queries:
             assert _answer(client, name, "get", pk)[0] == 404
         asked.append(len(queries))
-    assert asked[1] == asked[2]
+    assert len(set(asked[1:])) == 1
 
 
 @pytest.mark.parametrize("body", [{}, {"reason": 5}, {"reason": "Broken"}])
@@ -156,6 +160,12 @@ def _event_guest(space, person, manager):
     register(make_event(space), person)
 
 
+def _joint_event_guest(space, person, manager):
+    host, _ = space_with_manager("rel-host")
+    row = register(make_event(host), person)
+    type(row).objects.filter(pk=row.pk).update(registered_via_makerspace=space)
+
+
 def _borrower(space, person, manager):
     HardwareRequest.objects.create(makerspace=space, requester=person, requester_username=person.username,
                                    status=HardwareRequest.Status.RETURNED)
@@ -172,7 +182,7 @@ def _organization_staff(space, person, manager):
 
 
 TIES = [_charged, _former, _guardian, _minor, _guest, _sponsor, _applicant, _refused_applicant, _invited_to_join,
-        _invited_as_guest, _event_guest, _borrower, _helper, _organization_staff]
+        _invited_as_guest, _event_guest, _joint_event_guest, _borrower, _helper, _organization_staff]
 
 
 @pytest.mark.parametrize("tie", TIES)

@@ -69,6 +69,8 @@ def _holds(row, lookup, wanted):
     if op == "startswith":
         return got is not None and got.startswith(wanted)
     wanted = value(row, wanted)
+    if isinstance(got, int) and isinstance(wanted, str) and wanted.isdigit():
+        wanted = int(wanted)  # the ORM casts a text key to the column's type
     if op == "exact" and wanted is None:
         return got is None
     return got is not None and wanted is not None and _OPS[op](got, wanted)

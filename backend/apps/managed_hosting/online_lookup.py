@@ -12,7 +12,7 @@ from apps.space_controls.errors import SpaceControlConflict
 from apps.space_controls.write_policy import BOTH, permitted
 
 from .extra_payments import follow_refund, pending_refunds
-from .extra_refund_reading import refused
+from .extra_refund_reading import no_such_payment
 from .models import HostingInvoice, HostingInvoiceReceipt, PlatformHostingBillingSettings
 from .online_release import release_failed_checkout
 from .online_verify import _PaidEvent
@@ -210,7 +210,7 @@ def unpaid_pages():
                         if should_process:
                             _apply(settings_row, invoice, provider, handle, unpaid, kind)
         except Exception as exc:  # noqa: BLE001 - one invoice must not stop the others
-            if not (kind == "refund" and refused(exc)):  # a refund list the provider refuses is its answer
+            if not (kind == "refund" and no_such_payment(exc)):  # no list for this payment is an answer
                 note_failure("managed_hosting.unpaid_pages", exc)
             logger.warning("hosting_payment_lookup_failed", extra={
                 "hosting_invoice_id": invoice.pk, "error_class": type(exc).__name__})

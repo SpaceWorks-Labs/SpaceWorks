@@ -99,7 +99,7 @@ def test_a_hand_made_refund_that_fails_later_still_reopens(world, method):
 def test_a_refused_list_is_asked_once_a_day_and_does_not_fail_the_job(world, monkeypatch, method):
     world.provider.mode = "accepts"
     world.press(method)
-    error = requests.HTTPError(response=NS(status_code=401, json=lambda: {}))
+    error = requests.HTTPError(response=NS(status_code=404, json=lambda: {}))
     read = Mock(side_effect=error)
     monkeypatch.setattr(extra_payments, "_read", read)
     invoice = world.invoice
@@ -120,6 +120,11 @@ def test_a_refused_list_is_asked_once_a_day_and_does_not_fail_the_job(world, mon
     read.side_effect = requests.ConnectionError("no")  # no answer at all is still a failed job
     online_lookup.unpaid_pages()
     assert noted.call_count == 1
+    for count, status in enumerate((401, 403), start=2):  # refused keys are a failed job (J2)
+        world.cache.clear()
+        read.side_effect = requests.HTTPError(response=NS(status_code=status, json=lambda: {}))
+        online_lookup.unpaid_pages()
+        assert noted.call_count == count
 
 
 @pytest.mark.parametrize("method", PROVIDERS)

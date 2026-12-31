@@ -108,6 +108,12 @@ def refused(exc):
             and IN_PROGRESS not in _said(exc))
 
 
+def no_such_payment(exc):
+    """The provider's answer that it has no such list. Refused keys (401, 403) are not this."""
+    status = getattr(exc, "http_status", None) or getattr(getattr(exc, "response", None), "status_code", None)
+    return status in (400, 404)
+
+
 def _mark(row):
     notes = row.get("metadata") or row.get("notes") or {}
     if not isinstance(notes, dict):

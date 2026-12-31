@@ -40,22 +40,25 @@ def recovery_scan(invoke, case, patch):
 
 def recovery_batch(invoke, case, patch):
     from apps.audit.models import AuditLog
-    from apps.payments import refund_dispatch_recovery as module
+    from apps.payments import services_refunds
     from apps.payments.models import Refund
+    from apps.payments_rail import provider_poll
 
     end = case.bounds[1]
     row, space, _ = approved_refund(case, patch, last_attempt=end - timedelta(hours=1),
                                     created=end - timedelta(hours=23), suffix="batch")
-    dispatch = Mock()
-    patch.setattr(module, "dispatch_refund", dispatch)
+    # The window is judged inside dispatch_refund now, so the stand-ins sit at the provider calls below it.
+    send = Mock(return_value=None)
+    patch.setattr(services_refunds, "_send_to_provider", send)
+    patch.setattr(provider_poll, "find_refund", Mock(return_value=None))
     candidates = Refund.objects.filter(pk=row.pk)
     for at, expired in ((end - EDGE, False), (end, True), (end + EDGE, True)):
-        dispatch.reset_mock()
+        send.reset_mock()
         invoke(candidates, at)
         if expired:
-            dispatch.assert_not_called()
+            send.assert_not_called()
         else:
-            dispatch.assert_called_once_with(row, actor=None, now=at)
+            send.assert_called_once_with(row, at)
         logs = AuditLog.objects.filter(makerspace=space, action="payment.refund_dispatch_blocked",
                                       meta__refund_id=row.pk, meta__reason="provider_key_window_elapsed")
         assert logs.count() == int(expired)

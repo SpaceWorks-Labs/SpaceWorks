@@ -60,7 +60,7 @@ def _counts(makerspace_id):
     if runtime_active("events"):
         from apps.events.models import EventRegistration
         counts["event_places"] = EventRegistration.objects.filter(
-            event__makerspace_id=makerspace_id, event__ends_at__gte=now,
+            event__makerspace_id=makerspace_id, event__ends_at__gte=now, is_crew=False,  # crew are no places (2299)
             status__in=(EventRegistration.Status.PENDING_APPROVAL, EventRegistration.Status.REGISTERED,
                         EventRegistration.Status.WAITLISTED),
         ).exclude(event__status="cancelled").count()

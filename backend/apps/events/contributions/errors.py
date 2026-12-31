@@ -14,6 +14,10 @@ class ProgrammeError(APIException):
         self.detail = payload
 
 
+class SubjectRefused(ProgrammeError):
+    """About one person: asking again changes nothing until their account or their hours change."""
+
+
 def check_version(row, expected):
     if row.version != expected:
         raise ProgrammeError("stale_version", gettext("This item changed."), current_version=row.version)

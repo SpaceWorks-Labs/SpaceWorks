@@ -1,9 +1,14 @@
 """backend-B01 F2: which batch errors belong to one certificate, and their codes (no database)."""
+from contextlib import nullcontext
+from types import SimpleNamespace
+
 import pytest
 from django.db import OperationalError
 from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.events.certificates import item_failures
+from apps.events.certificates import batches, item_failures, notifications
+from apps.events.contributions.commands import active_member
+from apps.events.contributions.errors import ProgrammeError, SubjectRefused
 from apps.events.credentials.errors import CredentialKeyUnavailable
 
 
@@ -18,6 +23,64 @@ def test_a_deterministic_refusal_is_recorded_on_its_item(error, code):
     assert item_failures.reason_for(code)
 
 
-@pytest.mark.parametrize("error", [OperationalError("x"), CredentialKeyUnavailable()])
+@pytest.mark.parametrize("error", [
+    OperationalError("x"), CredentialKeyUnavailable(), ProgrammeError("programme_unavailable", "x", status=503)])
 def test_an_outage_is_left_to_the_retry(error):
     assert not isinstance(error, item_failures.PERMANENT)
+
+
+class Items(list):
+    def filter(self, **wanted):
+        return Items(item for item in self if item.state == wanted.get("state", item.state))
+
+    order_by = select_for_update = lambda self, *_: self
+    exists = lambda self: bool(self)
+
+
+def _restricted():
+    active_member(SimpleNamespace(is_active=True, is_authenticated=True, access_status="restricted"))
+
+
+def _no_hours():
+    raise SubjectRefused("hours_unverified", "Verified contribution hours are required.")
+
+
+@pytest.mark.parametrize("refuse", [_restricted, _no_hours])
+def test_one_refused_person_fails_alone_and_the_batch_completes(monkeypatch, refuse):
+    items = Items(SimpleNamespace(pk=pk, subject_kind="role_assignment", subject_id=pk, kind="volunteer_thanks", award_id=None,
+                                  result_revision_id=None, state="queued", error_code="", certificate=None,
+                                  save=lambda **_: None) for pk in (1, 2))
+    batch = SimpleNamespace(pk=9, event_id=7, actor=object(), state="queued", items=items,
+                            public_verification_enabled=False, save=lambda **_: None)
+    rows = SimpleNamespace(get=lambda **_: batch)
+    monkeypatch.setattr(batches, "CertificateIssueBatch", SimpleNamespace(objects=SimpleNamespace(
+        select_related=lambda *_: rows, select_for_update=lambda: rows)))
+    monkeypatch.setattr("apps.events.event_authority._active", lambda _: True)
+    monkeypatch.setattr("apps.events.event_authority.get_event", lambda *_: None)
+    monkeypatch.setattr("apps.events.services_capabilities.admit_capabilities", lambda *_, **__: None)
+    monkeypatch.setattr(batches, "prepare_issuance", lambda *_, **__: SimpleNamespace(account_ids=()))
+    monkeypatch.setattr(batches, "event_command", lambda *_, **__: nullcontext((SimpleNamespace(makerspace=None), None)))
+    monkeypatch.setattr(batches, "record", lambda *_, **__: None)
+    monkeypatch.setattr(batches, "transaction", SimpleNamespace(atomic=nullcontext))
+
+    def create(_event, *, subject_id, **_):
+        if subject_id == 1:
+            refuse()
+        return "certificate"
+    monkeypatch.setattr(batches, "create_for_subject_locked", create)
+    assert batches.run_chunk(9).state == "completed"
+    assert [(item.state, item.error_code, item.certificate) for item in items] == [
+        ("failed", "certificate_ineligible", None), ("completed", "", "certificate")]
+
+
+@pytest.mark.parametrize("refuse", [_restricted, _no_hours])
+def test_a_notice_about_a_certificate_that_lapsed_is_withheld(monkeypatch, refuse):
+    row = SimpleNamespace(event=SimpleNamespace(makerspace=None), recipient_member=object())
+    found = SimpleNamespace(select_related=lambda *_: SimpleNamespace(first=lambda: row))
+    monkeypatch.setattr(notifications, "EventAttendanceCertificate",
+                        SimpleNamespace(objects=SimpleNamespace(filter=lambda **_: found)))
+    monkeypatch.setattr(notifications, "is_servable", lambda _: True)
+    monkeypatch.setattr(notifications, "module_enabled", lambda *_: True)
+    monkeypatch.setattr("apps.events.certificates.subjects.require_read", lambda *_: refuse())
+    envelope = SimpleNamespace(event="certificate_ready", context={}, recipient_id=3, revision=1)
+    assert notifications.eligible(envelope) is False

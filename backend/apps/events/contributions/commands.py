@@ -15,7 +15,7 @@ from apps.events.contracts.providers import LockedContext
 from apps.events.models import Event
 from apps.makerspaces.guards import require_feature, require_module_locked
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
-from .errors import ProgrammeError
+from .errors import ProgrammeError, SubjectRefused
 from .ports import ports
 
 
@@ -34,7 +34,7 @@ def digest(value):
 def active_member(actor):
     if not event_authority._active(actor) or not is_person(actor):
         from apps.hardware_requests.lending_privacy import about_person
-        raise about_person(ProgrammeError("member_required", gettext("An active member account is required."),
+        raise about_person(SubjectRefused("member_required", gettext("An active member account is required."),
                                           status=403), "member_required")
 
 

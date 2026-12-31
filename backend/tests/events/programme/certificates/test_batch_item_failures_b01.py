@@ -9,6 +9,7 @@ from apps.accounts.models import User
 from apps.events import services_certificates
 from apps.events.certificates.batches import enqueue, project, run_chunk
 from apps.events.certificates.models import CertificateIssueBatchItem
+from apps.events.contributions.models_roles import EventRoleAssignment
 from tests.events.admitted_setup_r41_cx11a import admitted
 from tests.events.checkin_helpers import make_event, make_member, make_space, make_staff, register
 
@@ -47,6 +48,27 @@ def test_a_name_that_does_not_fit_fails_only_that_certificate(monkeypatch):
     [failure] = data["failures"]
     assert (failure["name"], failure["error_code"]) == ("Too Long", "layout_does_not_fit")
     assert failure["reason"]
+
+
+def test_a_restricted_recipient_or_one_without_hours_fails_alone(monkeypatch):
+    """The issuer manages members, so they get the exact refusal: it fails the item too, on the first run."""
+    monkeypatch.setattr("apps.events.certificates.tasks.dispatch_batch", lambda batch_id: None)
+    space = make_space("p1-f10")
+    event, actor = make_event(space), make_staff(space)
+    people = [make_member(space, username=f"p1-f10-{index}", display_name=f"Host {index}") for index in range(3)]
+    roles = [EventRoleAssignment.objects.create(event=event, makerspace=space, member=person, role=role, state="approved")
+             for person, role in zip(people, ("co_organizer", "co_organizer", "volunteer"))]
+    batch = enqueue(event.pk, actor=actor, operation_id=uuid4(), expected_version=event.version, subjects=[
+        {"subject_kind": "role_assignment", "subject_id": role.pk, "kind": "organiser_thanks"} for role in roles[:2]],
+        publish_event_details=False)
+    # Queued while their hours were verified; the hours were withdrawn since.
+    CertificateIssueBatchItem.objects.create(batch=batch, subject_kind="role_assignment", subject_id=roles[2].pk,
+                                             kind="volunteer_thanks")
+    User.objects.filter(pk=people[0].pk).update(access_status="restricted")
+    batch = run_chunk(batch.pk)
+    assert batch.state == "completed"
+    assert list(batch.items.order_by("subject_id").values_list("state", "error_code")) == [
+        ("failed", "certificate_ineligible"), ("completed", ""), ("failed", "certificate_ineligible")]
 
 
 def test_a_database_error_still_rolls_the_chunk_back_for_a_retry(monkeypatch):

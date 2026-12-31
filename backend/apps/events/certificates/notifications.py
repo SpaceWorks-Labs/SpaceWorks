@@ -3,6 +3,7 @@
 from django.http import Http404
 from rest_framework.exceptions import NotFound, PermissionDenied
 
+from apps.events.contributions.errors import SubjectRefused
 from apps.events.credentials.errors import ProgrammeConflict
 from apps.events.exceptions import EventInvalidTransition
 from apps.events.models_certificates import EventAttendanceCertificate
@@ -48,7 +49,7 @@ def eligible(envelope):
         from .subjects import require_read
         try:
             require_read(row, row.recipient_member)
-        except (EventInvalidTransition, Http404, NotFound, PermissionDenied, ProgrammeConflict):
+        except (EventInvalidTransition, Http404, NotFound, PermissionDenied, ProgrammeConflict, SubjectRefused):
             return False
     return True
 

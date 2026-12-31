@@ -152,8 +152,9 @@ class Inventory(ast.NodeVisitor):
                 if name in TIME_CALLS or name in {"shared_task", "task"}:
                     signals.add("call:" + name)
                 for kw in child.keywords:
-                    if kw.arg and TIME_FIELD.search(kw.arg) and kw.arg.endswith(("__lt", "__lte", "__gt", "__gte")):
-                        signals.add("query:" + kw.arg)
+                    if kw.arg and kw.arg.endswith(("__lt", "__lte", "__gt", "__gte")) and (
+                            TIME_FIELD.search(kw.arg) or dotted(kw.value).split(".")[-1] in {"now", "today"}):
+                        signals.add("query:" + kw.arg)  # a limit against the clock, whatever the column is called
             if isinstance(child, ast.Compare) and any(
                 isinstance(item, (ast.Name, ast.Attribute)) and TIME_FIELD.search(dotted(item))
                 for item in ast.walk(child)

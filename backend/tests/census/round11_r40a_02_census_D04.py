@@ -28,6 +28,17 @@ def holder_rows(invoke, case, patch):
     design = NS(domain="id_programme", makerspace_id=1, programme_id=2)
     kind, rows = invoke(design, "actor")
     assert kind == "programme_card" and [r.pk for r in rows] == [2, 7], (case.name, [r.pk for r in rows])
+    # The ID cards of an event: offered as holders only while still valid.
+    from apps.events import unit_scope
+    from apps.events.id_cards import LIVE_EVENT_STATUSES
+    patch.setattr(unit_scope, "narrow", lambda found, *args: found)
+    patch.setitem(batch_cards.RELATIONS, "event_card", ())
+    event = NS(status=sorted(LIVE_EVENT_STATUSES)[0])
+    cards.rows[:] = [row(i, makerspace_id=1, event_id=3, event=event, status="active", valid_until=case.now + step)
+                     for i, step in enumerate(STEPS)]
+    design = NS(domain="event_card", makerspace_id=1, event_id=3, ticket_type_id=None, card_role="")
+    kind, rows = invoke(design, "actor")
+    assert kind == "event_card" and [r.pk for r in rows] == [2], (case.name, [r.pk for r in rows])
 
 
 def adapter_test(invoke, case, patch):
@@ -85,6 +96,9 @@ def claim(invoke, case, patch):
 
 
 def email_refusal(invoke, case, patch):
+    from datetime import timedelta
+    from apps.card_designs.email import EXPLICIT_COOLDOWN
+    assert EXPLICIT_COOLDOWN == timedelta(minutes=10)  # the length itself: a changed number fails
     from apps.card_designs import views_holder as module
     from apps.card_designs.email import EXPLICIT_COOLDOWN
     freeze(case, patch)
@@ -132,6 +146,9 @@ def push_failure(invoke, case, patch):
 
 
 def due_passes(invoke, case, patch):
+    from datetime import timedelta
+    from apps.card_designs.wallet.push import RETRY_VOID_EVERY
+    assert RETRY_VOID_EVERY == timedelta(days=1)  # the length itself: a changed number fails
     from apps.card_designs import switches
     from apps.card_designs.wallet import push, service as module
     patch.setattr(switches, "live_holder_q", lambda **kw: Q(holder=True))

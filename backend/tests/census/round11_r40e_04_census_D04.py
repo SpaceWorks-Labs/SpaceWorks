@@ -219,7 +219,8 @@ def unknown_push(case, patch):
     from apps.notifications import tasks
     end = case.bounds[1]
     freeze(patch, end)
-    patch.setattr(tasks, "lock_delivery_envelopes", lambda *a, **k: None)
+    locked = []
+    patch.setattr(tasks, "lock_delivery_envelopes", lambda parents, **k: locked.append([p.pk for p in parents]))
     seen = []
 
     def hold(children, now):
@@ -231,6 +232,7 @@ def unknown_push(case, patch):
 
     for lease, wanted in ((end - EDGE, "held"), (end, "held"), (end + EDGE, "queued"), (None, "queued")):
         seen.clear()
+        locked.clear()
         child = NS(status="sending", lease_until=lease, envelope_delivery_id=1)
         parent = NS(pk=1, state="queued", retryable=True, next_attempt_at=end, last_error="", updated_at=None)
         other = NS(pk=2, state="queued", retryable=True, next_attempt_at=end, last_error="", updated_at=None)
@@ -239,7 +241,10 @@ def unknown_push(case, patch):
         patch.setattr(tasks.rbac, "scope_notification_policy", lambda qs, makerspace_id, rows=rows: rows)
         # A lease of None can only be held by the database-side hold; the parent still is not touched here.
         expected = (wanted if lease is not None else "queued", "queued")
-        yield (Rows([child]), 123), {}, expected, lambda _result, a=parent, b=other: (a.state, b.state)
+        # Only the parent of a child whose lease has ended (or has none) is locked at all.
+        taken = [[1]] if lease is None or lease <= end else []
+        yield (Rows([child]), 123), {}, (*expected, taken), \
+            lambda _result, a=parent, b=other: (a.state, b.state, locked)
 
 
 CASES = register((

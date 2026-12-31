@@ -79,6 +79,13 @@ def dotted(node):
     return ""
 
 
+def against_clock(value):
+    """``now`` or ``today``, or a span added to or taken from one (``now - LEASE``): a limit against the clock."""
+    sides = ((value,) if not isinstance(value, ast.BinOp) or not isinstance(value.op, (ast.Add, ast.Sub))
+             else (value.left, value.right))
+    return any(dotted(side).split(".")[-1] in {"now", "today"} for side in sides)
+
+
 def fingerprint(node):
     # ast.dump omits optional empty fields on 3.14 but includes them on CI's
     # 3.12. Normalize those defaults ourselves, without location attributes.
@@ -153,7 +160,7 @@ class Inventory(ast.NodeVisitor):
                     signals.add("call:" + name)
                 for kw in child.keywords:
                     if kw.arg and kw.arg.endswith(("__lt", "__lte", "__gt", "__gte")) and (
-                            TIME_FIELD.search(kw.arg) or dotted(kw.value).split(".")[-1] in {"now", "today"}):
+                            TIME_FIELD.search(kw.arg) or against_clock(kw.value)):
                         signals.add("query:" + kw.arg)  # a limit against the clock, whatever the column is called
             if isinstance(child, ast.Compare) and any(
                 isinstance(item, (ast.Name, ast.Attribute)) and TIME_FIELD.search(dotted(item))

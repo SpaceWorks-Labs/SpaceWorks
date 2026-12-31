@@ -587,6 +587,12 @@
     "once_or_absence": true
    }
   ],
+  "hosting_invoice_refund_failed": [
+   {
+    "citation": "tests/managed_hosting/test_b25_extra_refund.py::test_a_refund_that_fails_later_is_told_once_to_the_operator_and_the_payer",
+    "once_or_absence": true
+   }
+  ],
   "hosting_request_accepted": [
    {
     "citation": "tests/hosting_requests/test_notifications.py::test_each_event_goes_to_the_right_recipient_as_platform_mail",

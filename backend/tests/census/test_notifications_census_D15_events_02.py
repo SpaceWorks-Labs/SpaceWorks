@@ -112,6 +112,7 @@ EVENTS = (
     ('platform', 'platform.hosting_invoice_voided'),
     ('platform', 'platform.hosting_invoice_due_soon'),
     ('platform', 'platform.hosting_invoice_overdue'),
+    ('platform', 'platform.hosting_invoice_refund_failed'),
     ('platform', 'platform.space_suspended'),
     ('platform', 'platform.space_unsuspended'),
     ('platform', 'platform.space_read_only'),

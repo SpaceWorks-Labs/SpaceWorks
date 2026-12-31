@@ -29,14 +29,14 @@ def told(before, after, *, actor, recorded):
 def test_a_new_proposal_tells_only_the_member_left_out():
     before = {LEADER: held("500"), KEPT: held("300", "proposed"), DROPPED: held("200")}
     after = {LEADER: held("600"), KEPT: held("400", "proposed"), ADDED: held("10", "proposed")}
-    assert told(before, after, actor=LEADER, recorded=False) == {DROPPED: ("INR 200", "")}
+    assert told(before, after, actor=LEADER, recorded=False) == {DROPPED: ("INR 200.00", "")}
 
 
 def test_a_split_recorded_by_staff_tells_each_changed_member_their_own_amounts():
     before = {LEADER: held("500"), KEPT: held("300", "proposed"), DROPPED: held("200")}
     after = {LEADER: held("500"), KEPT: held("300"), ADDED: held("200")}
     assert told(before, after, actor=99, recorded=True) == {
-        KEPT: ("INR 300", "INR 300"), DROPPED: ("INR 200", ""), ADDED: ("", "INR 200")}
+        KEPT: ("INR 300.00", "INR 300.00"), DROPPED: ("INR 200.00", ""), ADDED: ("", "INR 200.00")}
 
 
 @pytest.mark.django_db

@@ -112,6 +112,7 @@ PRODUCERS = (
     (('platform', 'platform.hosting_invoice_voided'), ('apps/managed_hosting/billing_notices.py::notify',)),
     (('platform', 'platform.hosting_invoice_due_soon'), ('apps/managed_hosting/billing_notices.py::notify',)),
     (('platform', 'platform.hosting_invoice_overdue'), ('apps/managed_hosting/billing_notices.py::notify',)),
+    (('platform', 'platform.hosting_invoice_refund_failed'), ('apps/managed_hosting/billing_notices.py::notify',)),
     (('platform', 'platform.space_suspended'), ('apps/integrations/governance_notice_delivery.py::queue',)),
     (('platform', 'platform.space_unsuspended'), ('apps/integrations/governance_notice_delivery.py::queue',)),
     (('platform', 'platform.space_read_only'), ('apps/integrations/governance_notice_delivery.py::queue',)),

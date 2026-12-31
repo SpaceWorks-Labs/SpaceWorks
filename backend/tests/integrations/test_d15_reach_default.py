@@ -102,6 +102,7 @@ def _channels(envelope):
 
 LISTED = [*TOLD_AFTER_LEAVING, CARD]
 MATRIX = "integrations.NotificationPreference"
+CHANNEL = "integrations.ChannelConfiguration"
 
 
 def _stored_off(row):
@@ -129,11 +130,26 @@ def test_a_stored_off_is_respected(monkeypatch, row, who):
     assert _channels(_world(monkeypatch, row, who, stored=_stored_off(row))) == []
 
 
-@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
-def test_a_stored_email_channel_setting_takes_over(monkeypatch, row):
-    off = SimpleNamespace(enabled=False, personal_enabled=False, email_fallback=True)
+def _channel(enabled, personal=True):
+    return {CHANNEL: SimpleNamespace(enabled=enabled, personal_enabled=personal, email_fallback=True)}
 
-    assert _channels(_world(monkeypatch, row, "member", stored={"integrations.ChannelConfiguration": off})) == []
+
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_an_enabled_email_channel_without_a_box_still_sends(monkeypatch, row):
+    assert _channels(_world(monkeypatch, row, "member", stored=_channel(True))) == ["email"]
+
+
+@pytest.mark.parametrize(("enabled", "personal"), [(False, True), (True, False), (False, False)])
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_a_disabled_email_channel_is_respected(monkeypatch, row, enabled, personal):
+    assert _channels(_world(monkeypatch, row, "member", stored=_channel(enabled, personal))) == []
+
+
+@pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
+def test_a_stored_on_box_sends(monkeypatch, row):
+    on = {MATRIX: SimpleNamespace(feature=row[2], enabled=True)}
+
+    assert _channels(_world(monkeypatch, row, "member", stored=on)) == ["email"]
 
 
 @pytest.mark.parametrize("row", LISTED, ids=lambda row: row[1])
@@ -197,7 +213,8 @@ def test_other_staff_notices_stay_off(monkeypatch, row, context):
 @pytest.mark.parametrize(("stored", "expected"), [
     ({}, ["payments", "members", "events"]),
     ({MATRIX: SimpleNamespace(feature="payments", enabled=True)}, ["members", "events"]),
-    ({"integrations.ChannelConfiguration": SimpleNamespace()}, []),
+    ({CHANNEL: SimpleNamespace(enabled=True, personal_enabled=True)}, ["payments", "members", "events"]),
+    ({CHANNEL: SimpleNamespace(enabled=False, personal_enabled=False)}, []),
 ])
 def test_the_settings_screen_is_told_which_families_are_sent_by_default(monkeypatch, stored, expected):
     from apps.integrations.default_email import FEATURES, unchosen

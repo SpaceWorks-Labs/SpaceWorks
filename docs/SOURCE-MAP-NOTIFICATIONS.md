@@ -18,7 +18,7 @@ notification_builtin.py email/inbox/native push. notification_legacy.py preserve
 notification_fake.py is registered only by tests.
 
 `integrations/after_leaving.py` lists what a person who left is still told, and `integrations/default_email.py` what is
-e-mailed while a space has stored no e-mail choice (the settings screen reads it as `sent_by_default`).
+e-mailed while a space has neither saved the box nor disabled the channel (the settings screen reads it as `sent_by_default`).
 
 notification_api_access/channels/personal/delivery/errors/serializers and notification_contract_urls
 own the scoped HTTP surface. notification_proofs.py owns challenge creation, single-use provider

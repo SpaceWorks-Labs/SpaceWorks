@@ -1,8 +1,9 @@
 """The few messages that are e-mailed although their family's e-mail box is off by default (decision 2430).
 
-A space that has chosen nothing would otherwise tell a person nothing about their own money, claim or ID card. A stored
-choice of the space, the box for that family or any e-mail channel setting, takes over entirely. Everything else still
-counts: the `email` module, the recipient selection, the person's own choice, the account and a proven address.
+A space that has chosen nothing would otherwise tell a person nothing about their own money, claim or ID card. Two
+things are a choice of the space: a stored box for that family, on or off, and an e-mail channel stored as disabled. An
+enabled channel (its own sender, say) changes nothing here. Everything else still counts: the `email` module, the
+recipient selection, the person's own choice, the account and a proven address.
 """
 from apps.accounts import rbac
 from apps.integrations.models import NotificationPreference
@@ -24,11 +25,12 @@ def listed(envelope):
 
 
 def unchosen(space, features):
-    """Those of ``features`` for whose e-mail the space has stored no choice."""
+    """Those of ``features`` whose e-mail the space has neither boxed nor switched off."""
     def rows(model):
         return rbac.scope_notification_policy(model.objects.all(), makerspace_id=space.pk)
 
-    if rows(ChannelConfiguration).filter(channel="email").exists():
+    channel = rows(ChannelConfiguration).filter(channel="email").first()
+    if channel is not None and not (channel.enabled and channel.personal_enabled):
         return []
     stored = set(rows(NotificationPreference).filter(channel="email").values_list("feature", flat=True))
     return [feature for feature in features if feature not in stored]

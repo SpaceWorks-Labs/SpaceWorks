@@ -30,8 +30,8 @@ claim or ID card, these messages are e-mailed anyway while the space has made no
 | Members | An ID card from an ID programme was approved, rejected, revoked, reinstated, renewed or removed | the holder |
 | Events | A travel support step was given up | the claimant and the reviewers |
 
-A choice is a saved box for that row and e-mail, on or off, or saved e-mail channel settings (then the box decides, so
-an unticked box means off). **Settings → Notification channels** lists what is sent by default under the matrix, with a
+A choice is a saved box for that row and e-mail, on or off, or an e-mail channel saved as disabled. Saving an enabled
+channel, with your own sender for example, changes nothing here, and so does ticking or unticking any other box. **Settings → Notification channels** lists what is sent by default under the matrix, with a
 **Stop these e-mails** button for each row. The `email` module, the recipient selection, a person's own preference and
 a confirmed address still apply. Somebody who has left the space, or never joined it, has no inbox there and gets these
 by e-mail; a member also gets them in the inbox where the space switched the member inbox on.

@@ -22,7 +22,7 @@ export function NotificationDefaultEmails({ features, unchosen, busy, onStop }: 
     <div className="mt-3 rounded-md border border-line p-3 text-sm">
       <h5 className="font-semibold text-ink">{t`Sent by e-mail by default`}</h5>
       <p className="mt-1 text-muted">
-        {t`These messages are e-mailed although the e-mail box is not ticked. A choice you save for the feature or the e-mail channel applies instead.`}</p>
+        {t`These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off.`}</p>
       <ul className="mt-2 space-y-2">
         {shown.map(feature => (
           <li key={feature.key} className="flex flex-wrap items-center justify-between gap-2">

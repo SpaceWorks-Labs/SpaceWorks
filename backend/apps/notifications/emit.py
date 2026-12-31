@@ -16,11 +16,28 @@ def write_staff_notice(makerspace, payload, *, source_intent="", readers=None, f
     """The one place that creates a staff feed row; the personal inbox copy goes with it.
 
     The web app reads only the inbox, so a row created anywhere else reaches nobody there.
-    Callers want ``emit_notification``. This is for one that must write inside its own lock.
+    Callers want ``emit_notification``.
     """
     from apps.notifications.models import Notification
 
     Notification.objects.create(makerspace_id=makerspace.pk, **payload)
+    _inbox_copy(makerspace, payload, source_intent=source_intent, readers=readers, family=family)
+
+
+def write_while_closed(makerspace, *, title, level, event, body, url_path, source_intent):
+    """For what a space hears also while it is paused, suspended or frozen for a move.
+
+    The feed row is written now, inside the caller's own lock; the inbox copy follows the commit.
+    ``source_intent`` is the outbox identity, so an outbox inbox row and this one are the same row.
+    """
+    from apps.notifications.models import Notification
+
+    payload = _row(level, event, title, body, url_path)
+    Notification.objects.create(makerspace_id=makerspace.pk, **payload)
+    transaction.on_commit(lambda: _inbox_copy(makerspace, payload, source_intent=source_intent), robust=True)
+
+
+def _inbox_copy(makerspace, payload, *, source_intent="", readers=None, family=""):
     try:
         with transaction.atomic():
             from apps.notifications.legacy_inbox import mirror_legacy_staff

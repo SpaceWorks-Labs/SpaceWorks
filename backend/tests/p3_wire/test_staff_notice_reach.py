@@ -60,3 +60,36 @@ def test_an_unsent_repair_message_reaches_only_those_who_may_send_it_again(world
     got = readers(world.space, "maintenance.message_not_sent")
     assert {manager.pk, world.staff.pk} <= got
     assert outsider.pk not in got and world.owner.pk not in got
+
+
+@pytest.mark.parametrize("stage", ["completed", "failed"])
+def test_a_finished_restore_reaches_the_space_managers_inbox_once(world, stage, django_capture_on_commit_callbacks):
+    from django.utils import timezone
+    from apps.backup import space_restore_notifications as restore
+    from apps.backup.models import MakerspaceRestoreOperation
+    inventory = world.person("wire-inventory", "inventory_manager")
+    op = MakerspaceRestoreOperation(pk=1, makerspace=world.space, stage=stage, error_code="", report={},
+                                    snapshot_at=timezone.now())
+    with django_capture_on_commit_callbacks(execute=True):
+        restore.notify_outcome(op)
+    event = f"backup.space_restore_{stage}"
+    got = NotificationInboxRow.objects.filter(makerspace=world.space, user=world.staff, feature="api_access")
+    assert got.filter(event__in=[event, f"space_restore_{stage}"]).count() == 1
+    assert not NotificationInboxRow.objects.filter(makerspace=world.space, user=inventory).exists()
+
+
+@pytest.mark.parametrize("module", ["encryption.key_notifications", "tenant_migration.selfhost_move_notifications"])
+def test_rekey_and_move_notices_reach_the_space_managers_inbox_only(world, module, monkeypatch,
+                                                                  django_capture_on_commit_callbacks):
+    from importlib import import_module
+    from types import SimpleNamespace
+    notes = import_module(f"apps.{module}")
+    monkeypatch.setattr(notes, "content", lambda _: {"subject": "s", "text": "t", "link": "/admin/settings"})
+    monkeypatch.setattr(notes, "_email", lambda _: None)
+    inventory = world.person("wire-inventory", "inventory_manager")
+    row = SimpleNamespace(pk=1, makerspace=world.space, makerspace_id=world.space.pk, status="failed",
+                          completed_at=None, updated_at=None)
+    with django_capture_on_commit_callbacks(execute=True):
+        (notes.notify if hasattr(notes, "notify") else notes.notify_status)(row)
+    assert NotificationInboxRow.objects.filter(makerspace=world.space, user=world.staff).count() == 1
+    assert not NotificationInboxRow.objects.filter(makerspace=world.space, user=inventory).exists()

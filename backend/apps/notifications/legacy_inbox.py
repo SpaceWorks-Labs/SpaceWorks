@@ -13,8 +13,8 @@ from apps.tenant_migration.gate_runtime import tenant_write
 from django.db import transaction
 
 
-#: Notices about the space itself (its accounts, senders and scheduled reports), not about lending.
-_PLATFORM_NOTICES = ("platform.", "reports.")
+#: Notices about the space itself (accounts, senders, reports, restores, keys, moves), not about lending.
+_PLATFORM_NOTICES = ("platform.", "reports.", "backup.", "encryption.", "tenant_migration.")
 
 
 def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, family=""):
@@ -56,7 +56,8 @@ def mirror_legacy_staff(makerspace, payload, *, source_intent="", readers=None, 
             if not personal_enabled(makerspace, user.pk, family, "in_app", event=event):
                 continue
             key = (uuid5(NAMESPACE_URL, f"p2:{source_intent}:u:{user.pk}")
-                   if source_intent and (event.startswith("stocktake.") or event == "email.failed") else event_key)
+                   if source_intent and (event.startswith(("stocktake.",) + _PLATFORM_NOTICES)
+                                         or event == "email.failed") else event_key)
             _, created = NotificationInboxRow.objects.get_or_create(makerspace=makerspace, user=user, event_key=key,
                 defaults={"feature": family, "event": event[:64], "title": payload["title"],
                           "summary": payload["body"][:12000], "link": safe_link(payload["url_path"])})

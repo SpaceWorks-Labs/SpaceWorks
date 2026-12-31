@@ -12,7 +12,7 @@ from django.utils.translation import gettext
 from config.locale_resolution import override_for
 from apps.accounts import rbac
 from apps.integrations.notification_sources import NotificationSource, register_source
-from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
+from apps.operations.notifications_p2 import body, fanout, identity, revision, safe_notification, staff_link
 
 logger = logging.getLogger(__name__)
 SOURCE = "encryption.key_job"
@@ -69,14 +69,15 @@ def _email(job):
 
 
 def notify(job):
-    from apps.notifications.models import Notification
+    from apps.notifications.emit import write_while_closed
     try:
         with transaction.atomic(), override_for(makerspace=job.makerspace):
             message = content(job)
-            Notification.objects.create(
-                makerspace=job.makerspace, event=f"encryption.{EVENTS[job.status]}",
-                level=Notification.Level.INFO if job.status == "completed" else Notification.Level.CRITICAL,
-                title=message["subject"][:200], body=message["text"], url_path=message["link"][:300],
+            write_while_closed(
+                job.makerspace, event=f"encryption.{EVENTS[job.status]}",
+                level="info" if job.status == "completed" else "critical",
+                title=message["subject"], body=message["text"], url_path=message["link"],
+                source_intent=identity(job.makerspace_id, SOURCE, job.pk, source_revision(job), EVENTS[job.status]),
             )
     except Exception:
         logger.exception("key_notice_failed", extra={"job_id": job.pk})

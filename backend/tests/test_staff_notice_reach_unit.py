@@ -52,3 +52,24 @@ def mirrored(readers):
 
 def test_named_readers_get_the_inbox_copy_and_nobody_else():
     assert mirrored(lambda user: user.pk == 2) == [2]
+
+
+@pytest.mark.parametrize("event", ["backup.space_restore_failed", "encryption.emergency_rekey_started",
+                                   "tenant_migration.selfhost_move_status"])
+def test_restore_key_and_move_notices_are_for_the_space_manager_only(event):
+    assert visible({ACTIONS.MANAGE_MAKERSPACE}, event)
+    assert not visible({ACTIONS.VIEW_INVENTORY, ACTIONS.EDIT_INVENTORY}, event)
+
+
+def test_a_closed_space_gets_its_feed_row_at_once_and_the_inbox_copy_after_the_commit():
+    from apps.notifications import emit
+    later = []
+    with patch("apps.notifications.models.Notification.objects.create") as row, \
+            patch("apps.notifications.legacy_inbox.mirror_legacy_staff") as inbox, \
+            patch.object(emit.transaction, "on_commit", side_effect=lambda run, **_: later.append(run)), \
+            patch.object(emit.transaction, "atomic", nullcontext):
+        emit.write_while_closed(SimpleNamespace(pk=3), title="t", level="info", event="backup.done", body="b",
+                                url_path="/admin/backup", source_intent="abc")
+        assert row.call_args.kwargs["makerspace_id"] == 3 and not inbox.called
+        later[0]()
+    assert inbox.call_args.kwargs["source_intent"] == "abc"

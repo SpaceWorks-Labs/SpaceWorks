@@ -173,7 +173,7 @@ PRODUCTION_ALLOWLIST = {
              "A superadmin cancels a restore of a space in any state; the receipt commits with the stage."),
             ("backup/space_restore_services.py", "fail", "INSERT", AUDIT_TABLE,
              "A failed restore records its end although the space may still be closed for it."),
-            ("backup/space_restore_notifications.py", "notify_outcome", "INSERT", "notifications_notification",
+            ("notifications/emit.py", "write_while_closed", "INSERT", "notifications_notification",
              "The space is told how its restore ended, also when it stays paused."),
             ("backup/services_archives.py", "create_archive", "INSERT", "backup_backuparchive",
              "A backup only reads the space; a paused or archived space is still backed up."),

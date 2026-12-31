@@ -10,7 +10,7 @@ from config.locale_resolution import override_for
 from django.utils.translation import gettext
 from apps.accounts import rbac
 from apps.integrations.notification_sources import NotificationSource, register_source
-from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
+from apps.operations.notifications_p2 import body, fanout, identity, revision, safe_notification, staff_link
 
 SOURCE = "backup.space_restore"
 EVENTS = {"completed": "space_restore_completed", "failed": "space_restore_failed"}
@@ -68,13 +68,14 @@ def _email(op):
 
 
 def notify_outcome(op):
-    from apps.notifications.models import Notification
-    with override_for(makerspace=op.makerspace):  # a makerspace-wide row has no recipient
+    from apps.notifications.emit import write_while_closed
+    with override_for(makerspace=op.makerspace):  # one text for every manager
         message = content(op)
-    Notification.objects.create(
-        makerspace=op.makerspace, event=f"backup.{EVENTS[op.stage]}",
-        level=Notification.Level.INFO if op.stage == "completed" else Notification.Level.CRITICAL,
-        title=message["subject"][:200], body=message["text"], url_path=message["link"][:300],
+    write_while_closed(
+        op.makerspace, event=f"backup.{EVENTS[op.stage]}",
+        level="info" if op.stage == "completed" else "critical",
+        title=message["subject"], body=message["text"], url_path=message["link"],
+        source_intent=identity(op.makerspace_id, SOURCE, op.pk, source_revision(op), EVENTS[op.stage]),
     )
     _email(op)
 

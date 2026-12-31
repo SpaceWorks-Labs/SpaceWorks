@@ -15,7 +15,7 @@ from django.utils.translation import gettext, gettext_noop
 from apps.accounts import rbac
 from apps.core.lock_order import lock_makerspace
 from apps.integrations.notification_sources import NotificationSource, register_source
-from apps.operations.notifications_p2 import body, fanout, revision, safe_notification, staff_link
+from apps.operations.notifications_p2 import body, fanout, identity, revision, safe_notification, staff_link
 
 logger = logging.getLogger(__name__)
 SOURCE = "tenant_migration.selfhost_move"
@@ -67,17 +67,18 @@ def _email(move):
 
 
 def notify_status(move):
-    from apps.notifications.models import Notification
-    with override_for(makerspace=move.makerspace):  # a makerspace-wide row has no recipient
+    from apps.notifications.emit import write_while_closed
+    with override_for(makerspace=move.makerspace):  # one text for every manager
         message = content(move)
     try:
         with transaction.atomic():
             # "exported" is told while the space is still frozen for its move (review G2-2).
             lock_makerspace(move.makerspace_id, role="lock_only")
-            Notification.objects.create(
-                makerspace=move.makerspace, event=f"tenant_migration.{EVENT}",
-                level=Notification.Level.CRITICAL if move.status == "failed" else Notification.Level.INFO,
-                title=message["subject"][:200], body=message["text"], url_path=message["link"][:300])
+            write_while_closed(
+                move.makerspace, event=f"tenant_migration.{EVENT}",
+                level="critical" if move.status == "failed" else "info",
+                title=message["subject"], body=message["text"], url_path=message["link"],
+                source_intent=identity(move.makerspace_id, SOURCE, move.pk, source_revision(move), EVENT))
     except Exception:  # the notifications app may be tombstoned; the audit row remains
         logger.warning("tenant_migration.move_notice_failed", extra={"move_id": str(move.pk)}, exc_info=True)
     _email(move)

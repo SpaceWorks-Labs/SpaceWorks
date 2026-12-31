@@ -11,7 +11,7 @@ import pytest
 
 PRODUCT_DEFECTS = {
     "CENSUS-D04-2": {
-        "location": "apps/forms_schema/profile_fields.py:120",
+        "location": "apps/forms_schema/profile_fields.py:121",
         "evidence": "census-r4-12.log:5658",
         "fix": "In normalize_dob retain explicit caller today; replace date.today() fallback "
                "with timezone.now().astimezone(ZoneInfo(settings.TIME_ZONE)).date(). "

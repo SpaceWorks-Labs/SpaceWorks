@@ -135,18 +135,19 @@ def nightly_task(invoke, case, patch):
 def email_request(invoke, case, patch):
     from apps.accounts import audit_events, email_change
     from apps.integrations import email
-    asked = []
+    asked, stated = [], []
     patch.setattr(email, "email_enabled", lambda: True)
     patch.setattr(email_change, "_require_own_account", lambda user: None)
     patch.setattr(email_change, "_holder", lambda user, address: None)
     patch.setattr(email_change, "_blocks", lambda holder, now: asked.append(now) or True)
     patch.setattr(audit_events, "record_auth_event", lambda *a, **k: None)
     patch.setattr(email_change, "reserve_platform_otp_quota", lambda: True)
-    patch.setattr(email_change.email_change_mail, "send", lambda *a, **k: True)
+    patch.setattr(email_change.email_change_mail, "send", lambda *a, **k: stated.append(k["minutes"]) or True)
     for at in probes(case):
         freeze(patch, at)
         invoke(NS(pk=1, email="old@example.test"), "new@example.test")
         assert asked[-1] == at, (case.name, at)
+        assert stated[-1] == 60, (case.name, stated)  # the mail states the link's one hour
 
 
 def settle_due(invoke, case, patch):

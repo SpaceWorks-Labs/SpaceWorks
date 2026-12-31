@@ -3,6 +3,7 @@ from datetime import timedelta
 from io import BytesIO
 from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import uuid4
 
 import pytest
 from django.http import Http404
@@ -33,7 +34,11 @@ def test_disabled_config_rubric_validates_revision_even_without_criteria():
     for bad in ({"criteria": []}, {"revision": "1", "criteria": []}, {"revision": 1, "criteria": {}}):
         with pytest.raises(ValidationError) as error:
             ConfigInput().validate_review_rubric(bad)
-        assert (error.value.status_code, error.value.get_codes()) == (400, {"review_rubric": "invalid"})
+        # The field adds its own name, so the method answers the bare text and the whole form names it once.
+        assert (error.value.status_code, error.value.get_codes()) == (400, ["invalid"])
+        form = ConfigInput(data={"operation_id": str(uuid4()), "expected_version": 1, "review_rubric": bad})
+        assert not form.is_valid()
+        assert {key: [text.code for text in value] for key, value in form.errors.items()} == {"review_rubric": ["invalid"]}
 
 
 def test_finalist_preview_rejects_the_whole_invalid_manual_selection(monkeypatch):

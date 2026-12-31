@@ -97,3 +97,17 @@ def test_a_missing_pass_is_asked_for_again_under_the_space_lock(monkeypatch, sti
     rows = Row(filter=lambda **_k: Row(exists=lambda: calls.append("asked") or still))
     assert guest_pass_reconcile._issue.__wrapped__(rows, Row(pk=1), 6) is still
     assert calls == ["space", "asked"] + [6] * still
+
+
+def test_registrations_that_never_get_a_pass_do_not_hold_back_the_others(monkeypatch):
+    from apps.makerspaces.models import GuestPass
+    from apps.operations.cloud_jobs import rotation
+
+    asked, pairs = [], [(pk, 9) for pk in range(6, 0, -1)]
+    monkeypatch.setattr(guest_pass_reconcile, "_without_pass", lambda *_a, **_k: Row(values_list=lambda *_n: pairs))
+    monkeypatch.setattr(GuestPass, "objects", Row(filter=lambda **_k: Row(values_list=lambda *_a, **_kw: [])))
+    monkeypatch.setattr(guest_pass_reconcile, "_issue", lambda _rows, _space, pk: asked.append(pk) or False)
+    for hour in range(3):
+        monkeypatch.setattr(rotation, "hour", lambda now=hour: now)
+        assert guest_pass_reconcile._issue_missing(Row(), now=NOW, since=NOW, limit=2) == 0
+    assert asked == [6, 5, 4, 3, 2, 1]

@@ -111,13 +111,15 @@ def _without_pass(space, *, now, since):
 
 def _issue_missing(space, *, now, since, limit):
     from apps.makerspaces.models import GuestPass
+    from apps.operations.cloud_jobs import rotation
 
     rows = _without_pass(space, now=now, since=since)
     held = set(GuestPass.objects.filter(makerspace=space, kind=GuestPass.Kind.EVENT).values_list(
         "operation_id", flat=True))
     # The limit counts registrations still missing a pass: held ones must not use it up.
     missing = [pk for pk, event_id in rows.values_list("pk", "event_id") if operation_id(event_id, pk) not in held]
-    return sum(_issue(rows, space, pk) for pk in missing[:limit])
+    # In turn: registrations that can never get one (visit cap, restricted account) must not hold back the others.
+    return sum(_issue(rows, space, pk) for pk in rotation.hourly(missing, limit)[:limit])
 
 
 @transaction.atomic

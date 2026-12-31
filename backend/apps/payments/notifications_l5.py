@@ -23,12 +23,14 @@ def _payment(envelope):
         pk=envelope.context.get("payment_id")).first()
 
 
-def _rendered(payment, event, audience):
+def _rendered(payment, event, audience, *, duplicate=False):
     space = payment.makerspace
     subject = {"id": payment.pk, "status": str(payment.status)[:160]}
     if event == "checkout_unverifiable":
         subject["status"] = _unverifiable_count(space)
-    if event == "refund_needs_check":
+    if event == "refund_needs_check" and duplicate:
+        subject["status"] = gettext("a refund was paid twice, please check with the payment provider")
+    elif event == "refund_needs_check":
         subject["status"] = (
             gettext("a refund is still not confirmed, please check with the payment provider") if _refund_is_late(payment)
             else gettext("something was cancelled, but no refund was offered"))
@@ -73,18 +75,20 @@ def eligible(envelope):
 
 
 def render(envelope):
-    return _rendered(_payment(envelope), envelope.event, envelope.audience)
+    return _rendered(_payment(envelope), envelope.event, envelope.audience,
+                     duplicate=bool(envelope.context.get("duplicate")))
 
 
 def _notify(payment, row, event, marker, *, exclude_staff_ids=()):
     member_event = event in MEMBER_EVENTS
     space = payment.makerspace
+    duplicate = str(marker).startswith("duplicate:")  # one refund that was also sent again
     return fanout(row=row, space=space, feature="payments", stream="payments", event=event, source_kind=SOURCE,
         revision=revision(type(row).__name__, row.pk, event, marker),
         owner=payment.member if member_event else None,
         owner_body=_rendered(payment, event, "requester") if member_event else None,
-        staff_body=_rendered(payment, event, "staff"), staff=not member_event, exclude_staff_ids=exclude_staff_ids,
-        context={"payment_id": payment.pk, "row_kind": type(row).__name__},
+        staff_body=_rendered(payment, event, "staff", duplicate=duplicate), staff=not member_event, exclude_staff_ids=exclude_staff_ids,
+        context={"payment_id": payment.pk, "row_kind": type(row).__name__, **({"duplicate": True} if duplicate else {})},
         owner_context={"makerspace": bag(name=space.name), "event_name": event},
         staff_context={"makerspace": bag(name=space.name), "event_name": event})
 

@@ -6,6 +6,7 @@ import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
+from apps.integrations.models_contract import NotificationEnvelope
 from apps.payments.models import Payment, Refund
 from apps.payments.services_refund_webhooks import apply_razorpay_refund_event, apply_stripe_refund_event
 from tests.payments.test_refunds import paid_deposit, stripe_space
@@ -36,6 +37,11 @@ def test_a_released_refund_that_arrives_is_booked(monkeypatch, sent, second, boo
     refund.refresh_from_db()
     assert refund.status == ("succeeded" if booked else "failed")
     assert AuditLog.objects.filter(action="payment.refund_duplicate").exists() == second
+    told = NotificationEnvelope.objects.filter(event="refund_needs_check", context__duplicate=True)
+    before = told.count()
+    assert bool(before) == second  # finance staff hear of a double payment, and only of one
+    apply_stripe_refund_event(space, _event(payment, refund), provider=payment.stripe_provider)  # redelivered
+    assert told.count() == before
 
 
 @pytest.mark.parametrize(("name", "status", "booked"), [("refund.processed", "processed", True),

@@ -71,13 +71,38 @@ def test_the_flag_follows_the_case_not_the_amount(monkeypatch, released_from, ap
     monkeypatch.setattr("apps.payments.refund_places.name_from_case", named)
     monkeypatch.setattr("apps.payments.refund_policy.refund_principal", lambda *_: 100)
 
+    told = Mock()
+    monkeypatch.setattr("apps.payments.notifications_l5.notify_refund_needs_check", told)
+
     refund_dispatch_lookup.flag_duplicate_refund(refund, actor=None)
+
 
     if flagged is None:
         record.assert_not_called()
+        told.assert_not_called()
     else:
+        told.assert_called_once_with(payment, "duplicate:3")  # finance staff hear of it, once per refund
         meta = record.call_args.kwargs["meta"]
         assert {key: meta[key] for key in meta if key.endswith("case_id")} == flagged
         named.assert_called_once()
         # A refund of the same case counts however old: two released ones can both arrive.
         assert all("created_at__gt" not in call.kwargs for call in refunds.filter.call_args_list)
+
+
+def test_the_staff_notice_of_a_double_refund_says_it_was_paid_twice(monkeypatch):
+    from apps.payments import notifications_l5
+
+    monkeypatch.setattr(notifications_l5, "template", lambda _space, _stream, _audience, _event, values, link="": values)
+    monkeypatch.setattr(notifications_l5, "staff_link", lambda *_: "")
+    queued = Mock()
+    monkeypatch.setattr(notifications_l5, "fanout", queued)
+    monkeypatch.setattr(notifications_l5, "revision", lambda *parts: "|".join(str(part) for part in parts))
+    space = SimpleNamespace(name="Space", pk=1)
+    payment = SimpleNamespace(pk=7, status="paid", makerspace=space, member=None)
+
+    notifications_l5.notify_refund_needs_check.__wrapped__(payment, "duplicate:3")
+
+    sent = queued.call_args.kwargs
+    assert sent["staff"] is True and sent["owner"] is None
+    assert sent["context"]["duplicate"] is True
+    assert "paid twice" in sent["staff_body"]["subject"].status

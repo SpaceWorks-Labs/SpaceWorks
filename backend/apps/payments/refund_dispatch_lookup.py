@@ -95,6 +95,7 @@ def flag_duplicate_refund(refund, *, actor):
     whatever amount and however old; a refund of another case is no duplicate. Without a case, the same
     amount sent again outside any case is one. More than the charge is always flagged."""
     from apps.payments.models import RefundCase
+    from apps.payments.notifications_l5 import notify_refund_needs_check
     from apps.payments.refund_places import name_from_case
     from apps.payments.refund_policy import capture_for_refund, refund_principal
     from apps.payments.services_refund_cases import release_rows
@@ -134,6 +135,7 @@ def flag_duplicate_refund(refund, *, actor):
         audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                      meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
                            "currency": refund.currency})
+        notify_refund_needs_check(payment, f"duplicate:{refund.pk}")
         return
     # A case still open for this very refund asks for money that has now gone back: say so.
     waiting = RefundCase.objects.filter(payment=payment, refund_id=refund.pk,
@@ -142,7 +144,9 @@ def flag_duplicate_refund(refund, *, actor):
         audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                      meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
                            "currency": refund.currency, "case_id": case.pk})
+        notify_refund_needs_check(payment, f"duplicate:{refund.pk}")
         return
     audit.record(actor, "payment.refund_duplicate", makerspace=payment.makerspace, target=payment,
                  meta={"payment_id": payment.pk, "refund_id": refund.pk, "amount": str(refund.amount),
                        "currency": refund.currency, "case_id": case.pk, "open_case_id": waiting})
+    notify_refund_needs_check(payment, f"duplicate:{refund.pk}")

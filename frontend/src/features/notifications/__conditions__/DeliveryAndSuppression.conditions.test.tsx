@@ -38,16 +38,21 @@ it("guards delivery retry while queued and refreshes the delivery log", async ()
     if (path.endsWith("/notification-destinations")) return [];
     return page(rows);
   });
-  const { invalidate } = mount(<MemoryRouter><DeliveryLogScreen makerspaceId={7} /></MemoryRouter>);
+  const { client, invalidate } = mount(<MemoryRouter><DeliveryLogScreen makerspaceId={7} /></MemoryRouter>);
   const retry = await screen.findByRole("button", { name: "Retry failed delivery" });
   fireEvent.click(retry);
   await waitFor(() => expect(retry).toBeDisabled());
   fireEvent.click(retry);
   expect(writes()).toEqual([[retryPath, { method: "POST", body: '{"generation":7}' }]]);
-  rows = [{ ...failed, status: "pending", error: "" }];
+  // Queued just now: the worker has it, so no second send is offered.
+  rows = [{ ...failed, status: "pending", error: "", created_at: new Date().toISOString() }];
   complete(rows[0]);
   await waitFor(() => expect(retry).not.toBeInTheDocument());
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notification-deliveries", 7] });
+  // Still queued after more than 20 minutes: its worker stopped, so Retry is offered again.
+  rows = [{ ...failed, status: "pending", error: "", created_at: new Date(Date.now() - 21 * 60_000).toISOString() }];
+  await client.invalidateQueries({ queryKey: ["notification-deliveries", 7] });
+  expect(await screen.findByRole("button", { name: "Retry failed delivery" })).toBeEnabled();
 });
 
 it.each([

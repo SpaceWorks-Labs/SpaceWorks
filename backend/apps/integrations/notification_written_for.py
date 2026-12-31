@@ -12,7 +12,7 @@ OWN_AUDIENCES = frozenset({"requester", "member", "owner", "user", "applicant"})
 #: tests/integrations/test_notification_written_for.py reads every kind the code sends and asks for it here.
 OWN_TEXT = frozenset("""
     accounts.authority_medium accounts.security_medium accounts.staff_role apiclients.request bookings.broadcast
-    bookings.lifecycle bookings.outcome bookings.reminder card_designs.card_notice card_designs.job
+    bookings.lifecycle bookings.outcome bookings.reminder card_designs.card_notice card_designs.design card_designs.job
     card_designs.photo_request devices.adapter_access devices.adapter_event event.reimbursement event.stage_form
     event.stage_milestone event.stage_warning events.answer_date events.application events.application_stage
     events.attendance events.broadcast events.certificate events.certificate_signature events.contributor
@@ -34,7 +34,7 @@ OWN_TEXT = frozenset("""
 """.split())
 #: Sent to staff only.
 STAFF_ONLY = frozenset("""
-    accounts.authority_summary backup.space_restore bookings.hours_bank card_designs.design devices.state_edge
+    accounts.authority_summary backup.space_restore bookings.hours_bank devices.state_edge
     encryption.key_job event.reimbursement.queue events.attendance_reply events.collaboration
     events.linked_booking_change events.linked_venue_outage finance.event_payout.review hardware.charge
     hardware.fee_waiver hardware.problem_report inventory.threshold machines.certification_summary

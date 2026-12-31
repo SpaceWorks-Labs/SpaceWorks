@@ -323,6 +323,7 @@ under several families is a separate preference cell in each.
 | `finalists_announced` | `events.finalists` |
 | `prize_payout_recorded` | `events.prize_payouts` |
 | `prize_split_proposed` | `events.prize_payouts` |
+| `prize_split_changed` | `events.prize_payouts` |
 | `prize_claim_verified` | `events.prize_payouts` |
 | `prize_forfeited` | `events.prize_payouts` |
 | `prize_recovery_opened` | `events.prize_payouts` |

@@ -261,11 +261,21 @@ spaces.
 **Do you use waivers?** An accepted request is now checked against your current waiver when staff hand the item over. After
 you publish a new waiver, ask members with an open request to accept it, in the app or on paper at the desk.
 
+**Issuing an accepted request checks the borrower again,** the same way a direct handout does: a revoked, paused or
+lapsed membership, the minor and guardian rules, eligibility for the item and archived items stop it. Returns are never
+stopped. A handover that already happened at an offline station is recorded when the station syncs, and the audit log
+names the rules it did not meet.
+
+**Large requests (API clients and integrations).** A request to the app is at most 1 MiB. Only the upload routes take
+up to 10 MiB. Anything larger is answered `413 request_too_large`, so split large imports and posts.
+
 **Do you plan to move a space to another server?** Turn on encryption of personal data on both servers first; [the
 steps](scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs) take time. The [known
 limits](release-1.0.0.md#known-limits) say what does not work during a move.
 
-**Known limits.**
+**Known limits.** A server without encryption of personal data cannot move a space, and a whole-server backup from 0.9.x
+cannot be restored on 1.0.0. Event card mails go out at most 50 every 15 minutes, shared by all events. The [release
+notes](release-1.0.0.md#known-limits) have the full list.
 
 - A prepaid machine job that finished below its quote should open a refund case for the difference. If that step fails it
   is not tried again, so compare quote and final price and refund by hand where needed.
@@ -451,6 +461,8 @@ Operators coming from 0.9.2 or 0.9.3 also have every variable added for the 0.11
 
 To return to the previous release, run `bash scripts/update.sh --rollback` or select **8) Roll back to the previous release and restore the pre-update database** in the installer. It verifies and restores the pre-update PostgreSQL backup and host configuration, then starts the previous image tags and records the result in `deployment.log` if the activity check passes. This restore is the only way back: the migrations are not undone one by one, and `makerspaces` `0180` refuses to be undone once a data erasure request names a guest or holds the time at which the person was told, so that neither is lost. If the check finds post-update activity, roll forward with a fixed release. If uploaded files also need recovery, use the matching object-storage backup. See [Rolling back](install-and-update.md#rolling-back) and [database recovery](update-recovery.md).
 
-The upgrade rehearsal installs 0.9.3, inventories its schema, upgrades to the candidate build, and checks for new required columns on existing tables that lack database defaults. It then rolls back, compares the restored schema and seeded data with 0.9.3, and writes a record through the old backend image. It upgrades again, revokes a staff grant, and verifies that rollback refuses while the upgraded release stays healthy.
+The upgrade rehearsal (`scripts/ci/install-rehearsal.sh`, run by hand) is written to install 0.9.3, inventory its schema, upgrade to the candidate build and check for new required columns on existing tables that lack database defaults. It then rolls back, compares the restored schema and seeded data with 0.9.3, and writes a record through the old backend image. Last, it upgrades again, revokes a staff grant and checks that rollback refuses while the upgraded release stays healthy.
 
-Release status: the complete backend/runtime regression, browser suite, PostgreSQL scenarios for the new connections, deployment and old-version upgrade acceptance are still pending. Do not read this procedure as a record that those checks have already passed.
+Release status: **not released, and the release gates have not run.** Not run on the release commit: the full backend and
+frontend test suites, the PostgreSQL scenarios, the Linux installer, the upgrade from 0.9.x with rollback, the browser
+journeys and the checks of the published images. Do not read this procedure as a record that any of them has passed.

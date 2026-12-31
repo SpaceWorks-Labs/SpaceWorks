@@ -97,6 +97,15 @@ describe("MemberPaymentRows", () => {
     expect(screen.getAllByRole("button", { name: "Pay online" })).toHaveLength(1);
   });
 
+  it("still counts a charge with a reason while the space checks the payer's \"I paid\" note", () => {
+    const claim = { id: 1, reference: "UTR123456", paid_on: "2026-11-01", decision_note: "", method: "upi" as const, created_at: "2026-11-01T10:00:00Z", status: "submitted" as const };
+    render(<MemberPaymentRows onCheckout={vi.fn()} payments={[{
+      ...base, amount: "20.00", currency: "usd", status: "pending", not_payable_reason: "You are on the waiting list.",
+      offline_collection: { upi: null, instructions: "", instructions_unit: null, claimable: false, claim },
+    }]} />);
+    expect(screen.getByText("You owe $20.00.")).toBeTruthy();
+  });
+
   it("shows a pending donation as an unfinished gift, not a debt", () => {
     render(<MemberPaymentRows onCheckout={vi.fn()} payments={[{ ...base, subject_type: "donation", status: "pending" }]} />);
     expect(screen.getByText("Gift not completed")).toBeVisible();

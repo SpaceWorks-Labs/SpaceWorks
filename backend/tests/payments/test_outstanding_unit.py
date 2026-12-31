@@ -47,3 +47,25 @@ def test_only_a_list_of_what_is_to_pay_leaves_rows_out(monkeypatch):
     assert outstanding.to_collect("all", Payment.Status.WAIVED) == "all"
     assert outstanding.to_collect("all", Payment.Status.PENDING) == "left out"
     assert outstanding.to_collect("all", None, "overdue") == "left out"
+
+
+def test_a_closed_application_is_dead_without_waiting_for_its_time_to_pay():
+    sql = str(Payment.objects.filter(outstanding._closed()).query)
+    for state in ("expired", "canceled", "revoked"):
+        assert state in sql, state
+
+
+def test_the_members_own_totals_use_the_same_rule_as_the_finance_totals(monkeypatch):
+    """`collectable` gets the unfiltered rows, so a charge with an open claim is counted in both."""
+    from types import SimpleNamespace
+
+    from apps.makerspaces import member_dashboard_service, member_usage_service
+    from apps.payments import member_scope
+
+    rows, given = MagicMock(), []
+    monkeypatch.setattr(member_scope, "member_payment_queryset", lambda *_: rows)
+    monkeypatch.setattr(outstanding, "collectable", lambda queryset: given.append(queryset) or MagicMock())
+    monkeypatch.setattr(member_dashboard_service, "_dues_currency", lambda _space: "inr")
+    member_dashboard_service.membership_dues(MagicMock(plan=None))
+    member_usage_service.payment_usage(SimpleNamespace(pk=1), MagicMock())
+    assert given == [rows, rows.exclude.return_value]

@@ -58,8 +58,10 @@ const claimOpen = (payment: MemberPayment) =>
 const unpaidGift = (payment: MemberPayment) => payment.subject_type === "donation" && payment.status === "pending";
 
 // DEEP-UX-3: the member's own queue -- what is still to pay, what is settled, what was refunded.
-// A charge with a reason not to pay it now (no place at the event) is not owed either.
-const owes = (payment: MemberPayment) => payment.status === "pending" && !unpaidGift(payment) && !payment.not_payable_reason;
+// A charge with a reason not to pay it now (no place at the event) is not owed either, unless the
+// space is still checking an "I paid" note for it: the finance totals count that one too.
+const owes = (payment: MemberPayment) => payment.status === "pending" && !unpaidGift(payment)
+  && (!payment.not_payable_reason || claimOpen(payment));
 const STATUS_VIEWS: Record<string, (payment: MemberPayment) => boolean> = {
   "": () => true,
   to_pay: owes,

@@ -4,7 +4,7 @@ Every total and staff queue of money owed uses it, so they agree. It only reads:
 pending, and staff still find it under all payments, where they can waive it or record money they
 already hold. It rests on what already refuses a checkout (`checkout_subject`): a cancelled
 registration, event or booking, a registration without a place, a membership that is over and an
-application whose time to pay has passed.
+application that is closed or whose time to pay has passed.
 
 Money that may already be on its way is always still owed: an open "I've paid" claim, a settlement
 waiting for its second person, a bank debit and an unresolved capture.
@@ -29,10 +29,10 @@ from apps.separability.tombstones import app_is_tombstoned
 
 def _closed():
     """What the database can tell by itself; a lapsed application needs the space's own clock."""
-    from apps.makerspaces.membership_left_charges import over
+    from apps.makerspaces.membership_left_charges import dead_unpaid
 
     space, subject = OuterRef("makerspace_id"), OuterRef("subject_id")
-    closed = Q(over())
+    closed = Q(dead_unpaid())  # over, or an application that expired or was cancelled or revoked
     if not app_is_tombstoned("events"):
         kind = Payment.SubjectType.EVENT_REGISTRATION
         closed |= Q(Exists(cancelled_registrations(space).filter(pk=subject)), subject_type=kind)

@@ -8,7 +8,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.accounts import rbac
-from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.models import MakerspaceMembership, MembershipRequest
 from apps.operations.dashboard_counts import build_dashboard
 from apps.operations.reports_finance import build_payments_ledger
 from apps.operations.reports_payments import build_payment_reconciliation
@@ -60,8 +60,8 @@ def test_every_total_and_list_leaves_out_the_same_charge_and_changes_nothing():
 
 def test_a_payment_staff_still_check_is_still_owed():
     space, manager, payer, _real, dead = _space()
-    PaymentClaim.objects.create(payment=dead, makerspace=space, member=payer, reference="UTR1234567",
-                                paid_on=timezone.localdate())
+    PaymentClaim.objects.create(payment=dead, makerspace=space, claimant=payer, reference="UTR1234567",
+                                amount=dead.amount, currency="inr", paid_on=timezone.localdate())
     assert set(_totals(space, manager).values()) == {Decimal("175.00")}
 
 
@@ -76,3 +76,16 @@ def test_the_query_count_does_not_grow_with_the_number_of_charges():
     with CaptureQueriesContext(connection) as many:
         assert len(outstanding.uncollectable_ids(rows)) == 6
     assert len(many) == len(few)
+
+
+def test_a_closed_applications_stuck_charge_is_in_no_total_unless_a_claim_is_open():
+    space, manager, payer, _real, _dead = _space()
+    application = MembershipRequest.objects.create(
+        makerspace=space, user=payer, requested_by=payer, kind="request", state="expired", admission_managed=True)
+    stuck = Payment.objects.create(
+        makerspace=space, member=payer, created_by=payer, amount=Decimal("30.00"), currency="inr",
+        subject_type=Payment.SubjectType.MEMBERSHIP_REQUEST, subject_id=application.pk)
+    assert set(_totals(space, manager).values()) == {Decimal("75.00")}
+    PaymentClaim.objects.create(payment=stuck, makerspace=space, claimant=payer, reference="UTR7654321",
+                                amount=stuck.amount, currency="inr", paid_on=timezone.localdate())
+    assert set(_totals(space, manager).values()) == {Decimal("105.00")}

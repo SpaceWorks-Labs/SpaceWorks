@@ -11,7 +11,7 @@ from apps.events import event_authority
 from apps.events.capacity import fresh_registration_status, registration_is_open
 from apps.events.event_permissions import MANAGE_REGISTRATIONS
 from apps.events.models import EventOrderSeat, EventRegistration, EventTicketType
-from apps.events.registration_access import require_registration_access
+from apps.events.registration_access import require_staff_registration_access
 from apps.events.services_calendar import calendar_registration_changed
 from apps.events.services_registration_state import _lock_registration
 from apps.events.ticketing import select_ticket
@@ -166,8 +166,8 @@ def restore_registration(registration, *, actor):
     via = locked.registered_via_makerspace or event.makerspace
     from .notice_admission import home_space_binding
     with home_space_binding(event, via):  # the partner's membership row is not the host's
-        require_registration_access(event, locked.member, staff=True,
-                                    collaborative=via.pk != event.makerspace_id, via=via)
+        require_staff_registration_access(event, locked.member, actor,
+                                          collaborative=via.pk != event.makerspace_id, via=via)
     from .organization_audience import require_queued_admission
     require_queued_admission(event, locked)
     select_ticket(event, locked.ticket_type_id, locked.member)

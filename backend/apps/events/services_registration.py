@@ -6,7 +6,7 @@ from apps.accounts.account_kind_guards import require_member_account
 from django.conf import settings
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
-from apps.accounts.account_obligations import lock_obligation_owner
+from apps.accounts.account_obligations import lock_owner_for
 
 from apps.encryption.write_fence import assert_mapped_write_allowed
 from apps.events.capacity import (
@@ -112,7 +112,7 @@ def register(
         from .models import EventTicketType
         ticket = EventTicketType.objects.filter(event=locked, pk=ticket_type_id).first()
         check_quote_digest(quote_digest, locked.makerspace, "events", locked, {"ticket": ticket}, viewer=actor)
-    member = lock_obligation_owner(member)
+    member = lock_owner_for(actor, locked.makerspace_id, member)
     if collaborative:
         from .services_registration_helpers import require_collaborative_locked
         require_collaborative_locked(locked, member, via_makerspace)
@@ -145,9 +145,12 @@ def register(
         ):
             raise RegistrationClosed("Registration for this event is closed.")
         raise EventInvalidTransition("This event is not open for registration.")
-    from .registration_access import require_registration_access
+    from .registration_access import require_registration_access, require_staff_registration_access
     from .ticketing import select_ticket
-    require_registration_access(locked, member, staff=staff_registration, collaborative=collaborative, via=via_makerspace)
+    if staff_registration:
+        require_staff_registration_access(locked, member, actor, collaborative=collaborative, via=via_makerspace)
+    else:
+        require_registration_access(locked, member, collaborative=collaborative, via=via_makerspace)
     from .host_waivers import require_host_waiver, stamp_host_waiver
     waiver = None
     if locked.registration_audience == AUDIENCE or collaborative:
@@ -194,7 +197,7 @@ def register(
                       adding=0 if filling(locked) or (reuse and existing.created_at >= month_start()) else 1)
     if reuse:
         if member is None:
-            owner = lock_obligation_owner(existing.member)
+            owner = lock_owner_for(actor, locked.makerspace_id, existing.member)
             existing = EventRegistration.objects.select_for_update().get(pk=existing.pk, event=locked)
             if existing.member_id != getattr(owner, "pk", None) or existing.status != EventRegistration.Status.CANCELLED:
                 raise EventInvalidTransition(gettext("Write scope changed. Retry the whole command."))

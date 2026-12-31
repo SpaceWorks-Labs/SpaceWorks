@@ -71,9 +71,9 @@ def _booking_for(actor, maker, event, room):
         return booking_services.create_booking(space, actor=actor, house=True, **window)
     from django.shortcuts import get_object_or_404
     from apps.bookings.views_admin_booking_create import _members
-    from apps.presence.guard import require_active_member
+    from apps.bookings.access import require_member_booked_for
     membership = get_object_or_404(_members(actor, space), user_id=room["member_id"])
-    require_active_member(membership.user, maker)
+    require_member_booked_for(actor, membership.user, maker)
     return booking_services.create_booking(space, member=membership.user, actor=actor,
                                            price_confirmation=room.get("price_confirmation"), **window)
 

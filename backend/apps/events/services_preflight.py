@@ -190,11 +190,13 @@ def preflight(function, values, target, permission=False):
         for occurrence in covered_occurrences(target):
             require_registration_access(occurrence, values["member"])
     if module == "services_registration":
-        from .registration_access import require_registration_access
+        from .registration_access import require_registration_access, require_staff_registration_access
+        how = {"collaborative": values.get("collaborative", False), "via": values.get("via_makerspace")}
         if values.get("staff_registration"):
             event_authority.require(actor, target, "manage_registrations")
-        require_registration_access(target, values.get("member"), staff=values.get("staff_registration", False),
-            collaborative=values.get("collaborative", False), via=values.get("via_makerspace"))
+            require_staff_registration_access(target, values.get("member"), actor, **how)
+        else:
+            require_registration_access(target, values.get("member"), **how)
         from .inline_forms import require_preparation_gates
         require_preparation_gates(target, values.get("inline_forms") or {})
     if module == "online_delivery":

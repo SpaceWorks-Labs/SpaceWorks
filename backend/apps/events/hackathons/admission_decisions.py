@@ -68,9 +68,11 @@ def release_decision_locked(ctx, decision, *, auto=False):
     if state == "offered":
         from .admission_transactions import require_member
         from apps.events.registration_access import require_registration_access
+        from apps.hardware_requests.lending_privacy import refusals_about
         for app in applications:
-            require_member(app.member)
-            require_registration_access(ctx.event, app.member)
+            with refusals_about(ctx.actor, ctx.event.makerspace_id, app.member):
+                require_member(app.member)
+                require_registration_access(ctx.event, app.member)
         require_offer_room(ctx.event, ctx.config, len(applications))
     for app in applications:
         from .admission_answers import lock_answers_locked

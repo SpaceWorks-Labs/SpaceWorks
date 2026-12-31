@@ -277,9 +277,9 @@ def event_write(function=None, *, permission=False, paid_settlement=False, regis
                 from .models import EventRegistration
                 rows = EventRegistration.objects.filter(pk=values["registration"].pk, event=fresh)
                 if registration_owner:
-                    from apps.accounts.account_obligations import lock_obligation_owner
+                    from apps.accounts.account_obligations import lock_owner_for
                     source = get_object_or_404(rows.select_related("member"))
-                    owner = lock_obligation_owner(source.member)
+                    owner = lock_owner_for(actor, host, source.member)
                 registration = get_object_or_404(rows.select_for_update())
                 if registration_owner:
                     if registration.member_id != getattr(owner, "pk", None):

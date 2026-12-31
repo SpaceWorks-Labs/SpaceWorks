@@ -28,7 +28,7 @@ def test_undoing_a_cancellation_drops_the_old_reply(monkeypatch):
                           save=lambda **kw: None)
     monkeypatch.setattr(tools, "_lock", lambda registration, actor: (event, row))
     for name in ("require_ordinary_transition", "has_registration_charge", "has_registration_consumption",
-                 "require_registration_access", "select_ticket", "fresh_registration_status",
+                 "require_staff_registration_access", "select_ticket", "fresh_registration_status",
                  "require_exact_restore", "calendar_registration_changed"):
         monkeypatch.setattr(tools, name, lambda *a, **kw: False)
     monkeypatch.setattr(tools, "require_restorable", lambda *a, **kw: "pending_approval")

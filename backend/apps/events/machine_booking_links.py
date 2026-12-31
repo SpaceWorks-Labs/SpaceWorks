@@ -139,7 +139,7 @@ def replace_machine_link(actor, maker, event_id, link_id, *, expected_booking_id
     from apps.bookings.booking_authority import get_space
     from apps.bookings.services_replacement import replace_booking
     from apps.bookings.views_admin_booking_create import _members
-    from apps.presence.guard import require_active_member
+    from apps.bookings.access import require_member_booked_for
 
     event = authorized_workshop_event(actor, maker, event_id)
     link = EventMachineBookingLink.objects.filter(makerspace_id=maker.pk, event_id=event.pk,
@@ -158,7 +158,7 @@ def replace_machine_link(actor, maker, event_id, link_id, *, expected_booking_id
     require_feature(space, MACHINE_TIME_BOOKING_FEATURE)
     require_organizer_certification(event, space, actor, override_reason)
     membership = get_object_or_404(_members(actor, space), user_id=member_id)
-    require_active_member(membership.user, maker)
+    require_member_booked_for(actor, membership.user, maker)
     # The booking's own validation reads tenant-encrypted fields before any event boundary of its own exists; hold the
     # same live read admission the authority check above established (never wider than the event's tenant).
     with standing_read(actor, event, event_permissions.VIEW):

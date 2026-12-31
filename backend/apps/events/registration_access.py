@@ -80,6 +80,13 @@ def require_registration_access(event, member, *, staff=False, collaborative=Fal
         require_active_account(member, event.makerspace)
 
 
+def require_staff_registration_access(event, member, actor, **kwargs):
+    """`require_registration_access` for somebody `actor` registers: they hear a personal reason only as far as allowed."""
+    from apps.hardware_requests.lending_privacy import refusals_about
+    with refusals_about(actor, event.makerspace_id, member):
+        require_registration_access(event, member, staff=True, **kwargs)
+
+
 def has_active_event_membership(user, makerspace):
     return bool(
         module_enabled(makerspace, "membership")

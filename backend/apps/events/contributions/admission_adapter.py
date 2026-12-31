@@ -73,10 +73,12 @@ def admit(*, actor, event_id, assignment_id, payload):
 
     def authorize(event):
         from apps.events.registration_access import require_registration_access
+        from apps.hardware_requests.lending_privacy import refusals_about
         from apps.makerspaces.guards import require_feature
         require_feature(event.makerspace, "events.ticket_types")
         role = get_object_or_404(EventRoleAssignment.objects.select_related("member"), event=event, pk=assignment_id)
-        require_registration_access(event, role.member)
+        with refusals_about(actor, event.makerspace_id, role.member):
+            require_registration_access(event, role.member)
 
     def mutate(event, locks):
         from .models_admission import EventContributorAdmission

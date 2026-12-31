@@ -75,13 +75,14 @@ def place_locked(event, crew, actor):
     from apps.encryption.events_admission import outside_fence
     from apps.events.models import EventRegistration
     from apps.events.person_admission import shares_contact
+    from apps.hardware_requests.lending_privacy import refusals_about
     from apps.makerspaces.minors_guard import require_minor_clearance
 
     member = crew.member
     existing = EventRegistration.objects.select_for_update().filter(event=event, member=member).first()
     if existing is not None and existing.status in LIVE_REGISTRATION:
         return None  # a participant keeps their own registration; it is not converted
-    with outside_fence():
+    with outside_fence(), refusals_about(actor, getattr(event, "makerspace_id", None), member):
         require_minor_clearance(member, event.makerspace, "event")
     if existing is not None:
         # Rejoining reuses the canonical registration, whose unique crew link may

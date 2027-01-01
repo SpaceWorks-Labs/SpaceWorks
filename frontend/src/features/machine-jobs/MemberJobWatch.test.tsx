@@ -41,7 +41,8 @@ describe("Watch my job", () => {
     fireEvent.click(screen.getByRole("button", { name: "Watch my job" }));
     const clock = await screen.findByText(/^Closes in 0:/);
     expect(clock.closest('[role="status"], [aria-live], [role="alert"], [role="log"]')).toBeNull();
-    expect(screen.getByRole("status")).toHaveTextContent("One minute left in this watch.");
+    // The camera view has its own status note while it connects, so the milestone is found by its words.
+    expect(screen.getByText("One minute left in this watch.")).toHaveAttribute("role", "status");
   });
 
   it("says plainly when the machine has no camera to watch", async () => {

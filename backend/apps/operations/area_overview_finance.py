@@ -98,7 +98,7 @@ def _path(domain, type_id, machine_id, event_id, names):
     return path
 
 
-def finance_tree(actor, space, view, *, date_range=None, areas=None):
+def finance_tree(actor, space, view, *, date_range=None, areas=None, session=None):
     """The caller's finance, grouped. `areas` (a set) narrows to the chosen areas."""
     from apps.payments.reports_finance_ledger import visible_rows
 
@@ -106,6 +106,8 @@ def finance_tree(actor, space, view, *, date_range=None, areas=None):
     moved = []
     for row in visible_rows(space, date_range, actor):
         if areas and area_of(row.domain) not in areas:
+            continue
+        if session is not None and not session.shows(row.source_kind):
             continue
         moved.append(row)
         if row.domain == "machines" and row.subject_id:

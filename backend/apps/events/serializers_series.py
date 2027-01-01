@@ -114,6 +114,9 @@ class EventSeriesDetailSerializer(OrganizationAudienceFields, EventSeriesSummary
         request = self.context.get("request")
         if request is None or request.method != "GET":
             return None  # reading the ledger is for the detail read, not every mutation response
+        from apps.payments.payout_session import full_session
+        if not full_session(request):  # 224c: the card includes what was paid to people
+            return None
         from apps.operations.reports_events_money import series_money
         return series_money(obj.makerspace, obj, request.user)
 

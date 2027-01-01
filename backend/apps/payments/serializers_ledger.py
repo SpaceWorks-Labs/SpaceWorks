@@ -9,8 +9,12 @@ from apps.evidence.serializers import NormalisedMimeChoiceField
 from apps.payments.money import exponent_ok
 from apps.payments.money_fields import MoneyField
 
+from apps.payments.ledger_sources import undo_path
 from apps.payments.models_ledger_entries import LedgerEntry, OpeningBalance
 from apps.payments.serializers_l5 import page_of
+
+
+BROWSER_ONLY = "How many entries are left out here because they are only visible in the browser."
 
 
 class LedgerEntrySerializer(serializers.ModelSerializer):
@@ -18,13 +22,19 @@ class LedgerEntrySerializer(serializers.ModelSerializer):
     receipt_kind = serializers.SerializerMethodField(help_text="`pdf`, `image`, or blank without a receipt.")
     event_id = serializers.IntegerField(read_only=True, allow_null=True)
     machine_type_id = serializers.IntegerField(read_only=True, allow_null=True)
+    undo_path = serializers.SerializerMethodField(
+        help_text="Where the workflow that recorded this entry undoes it; blank when the entry itself can be voided.")
 
     class Meta:
         model = LedgerEntry
         fields = ("id", "kind", "domain", "machine_type_id", "machine_type_label", "event_id", "category", "method",
                   "account", "amount", "currency", "entry_date", "description", "counterparty", "reference",
-                  "source_kind", "source_id", "has_receipt", "receipt_kind", "created_at", "voided_at", "void_reason")
+                  "source_kind", "source_id", "has_receipt", "receipt_kind", "created_at", "voided_at", "void_reason",
+                  "undo_path")
         read_only_fields = fields
+
+    def get_undo_path(self, entry) -> str:
+        return undo_path(entry)
 
     def get_has_receipt(self, entry) -> bool:
         return entry.receipt_id is not None
@@ -106,4 +116,5 @@ class FinanceViewSerializer(serializers.Serializer):
     record_everything = serializers.BooleanField()
 
 
-LedgerEntryPage = page_of(LedgerEntrySerializer, "LedgerEntryPage")
+class LedgerEntryPage(page_of(LedgerEntrySerializer, "LedgerEntryRows")):
+    browser_only_entries = serializers.IntegerField(help_text=BROWSER_ONLY)

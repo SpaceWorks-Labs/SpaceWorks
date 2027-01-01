@@ -1934,11 +1934,11 @@ authenticator code or the e-mailed codes.
 | POST | `/admin/makerspace/{makerspace_id}/events/{event_id}/workshop-machines/{link_id}/replacement` | `api_v1_admin_makerspace_events_workshop_machines_replacement_create` | ok | H |
 | GET | `/admin/makerspace/{makerspace_id}/finance/access` | `api_v1_admin_makerspace_finance_access_retrieve` | ok | H |
 | GET | `/admin/makerspace/{makerspace_id}/finance/accounting-export` | `api_v1_admin_makerspace_finance_accounting_export_retrieve` | web-only | 403 `full_session_required`: browser only |
-| GET | `/admin/makerspace/{makerspace_id}/finance/entries` | `api_v1_admin_makerspace_finance_entries_list` | ok | H |
+| GET | `/admin/makerspace/{makerspace_id}/finance/entries` | `api_v1_admin_makerspace_finance_entries_list` | ok | H P |
 | POST | `/admin/makerspace/{makerspace_id}/finance/entries` | `api_v1_admin_makerspace_finance_entries_create` | ok | H |
-| GET | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}` | `api_v1_admin_makerspace_finance_entries_retrieve` | ok | H |
-| GET | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/receipt-url` | `api_v1_admin_makerspace_finance_entries_receipt_url_retrieve` | ok | H |
-| POST | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/void` | `api_v1_admin_makerspace_finance_entries_void_create` | ok | H |
+| GET | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}` | `api_v1_admin_makerspace_finance_entries_retrieve` | ok | H P |
+| GET | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/receipt-url` | `api_v1_admin_makerspace_finance_entries_receipt_url_retrieve` | ok | H P |
+| POST | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/void` | `api_v1_admin_makerspace_finance_entries_void_create` | ok | H P |
 | GET | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}` | `api_v1_admin_makerspace_finance_events_list` | web-only | 403 `full_session_required`: browser only |
 | PUT | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}/budget` | `api_v1_admin_makerspace_finance_events_budget_update` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}/linked` | `finance_event_linked_retrieve` | ok | H P |

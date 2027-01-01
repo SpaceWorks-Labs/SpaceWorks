@@ -42,6 +42,8 @@ class MoneyRow:
     #: The charge's subject id (member charges only), so a grouped view can place machine
     #: money on its machine (decision 241) without re-reading the payment.
     subject_id: int | None = None
+    #: What recorded a ledger entry or payout (`ledger_sources`); a member charge is open to every staff session.
+    source_kind: str = "manual"
 
 
 def _machine_types(makerspace_id, payment_subjects):
@@ -142,7 +144,8 @@ def _ledger_rows(space, date_range):
         yield MoneyRow(at=at, column="other_income" if entry.kind == "receipt" else "expenses",
                        domain=entry.domain, currency=entry.currency, amount=entry.amount,
                        machine_type_id=entry.machine_type_id, event_id=entry.event_id or entry.event_id_snapshot, category=entry.category,
-                       account=entry.account, method=entry.method, row_id=f"ledger:{entry.pk}")
+                       account=entry.account, method=entry.method, row_id=f"ledger:{entry.pk}",
+                       source_kind=entry.source_kind)
 
 
 def _payout_rows(space, date_range, *, owner_ids=None):
@@ -164,4 +167,5 @@ def _payout_rows(space, date_range, *, owner_ids=None):
         amount = Decimal(entry.amount_minor).scaleb(-minor_unit_exponent(entry.currency))
         yield MoneyRow(at=entry.paid_at, column="payouts", domain="events", currency=entry.currency.lower(),
                        amount=amount, event_id=entry.obligation.event_id or entry.obligation.event_id_snapshot, category="reimbursement",
-                       account=_account(entry.method), method=entry.method, row_id=f"payout:{entry.pk}")
+                       account=_account(entry.method), method=entry.method, row_id=f"payout:{entry.pk}",
+                       source_kind="payments.event_payout")

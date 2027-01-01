@@ -22,6 +22,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
+from apps.payments.ledger_sources import LedgerSession
 
 VIEWS = ("finance", "tobuy", "consumables", "repairs", "warranties")
 AREAS = ("inventory", "machines", "bookings", "events", "shop", "membership", "donations", "general")
@@ -87,6 +88,8 @@ class AreaOverviewSerializer(serializers.Serializer):
     totals = AreaGroupSerializer()
     groups = AreaGroupSerializer(many=True)
     truncated = serializers.BooleanField(help_text="More rows exist than the item cap lists; totals still count all.")
+    browser_only_entries = serializers.IntegerField(
+        help_text="Finance only: movements left out of every total because they are only visible in the browser.")
 
 
 def _areas_param(request):
@@ -134,16 +137,18 @@ class AreaOverviewView(APIView):
             raise NotFound()  # 224(d): the counter roles get a counter-only API
         areas = _areas_param(request)
         status = _status_param(request, view)
-        tree, present = self._tree(request, makerspace_id, view, areas, status)
-        payouts = view != "finance" or _full_session(request)
+        session = LedgerSession(request)
+        tree, present = self._tree(request, makerspace_id, view, areas, status, session)
+        payouts = view != "finance" or session.sources is None
         groups = tree.groups(payouts=payouts)
         if present is None:
             present = [group["key"].split(":", 1)[1] for group in groups]
         return Response({"view": view, "areas": present, "totals": tree.totals(payouts=payouts),
-                         "groups": groups, "truncated": tree.truncated})
+                         "groups": groups, "truncated": tree.truncated,
+                         "browser_only_entries": session.browser_only})
 
     @staticmethod
-    def _tree(request, makerspace_id, view, areas, status):
+    def _tree(request, makerspace_id, view, areas, status, session):
         if view == "finance":
             from apps.operations.area_overview_finance import finance_tree, visible_areas
             from apps.payments.l5_gates import finance_space
@@ -151,7 +156,8 @@ class AreaOverviewView(APIView):
 
             space, finance = finance_space(request, makerspace_id)
             _start, _end, window = _range(request, space)
-            return finance_tree(request.user, space, finance, date_range=window, areas=areas), visible_areas(finance)
+            return finance_tree(request.user, space, finance, date_range=window, areas=areas,
+                                session=session), visible_areas(finance)
         space = _space(request, makerspace_id)
         if view == "tobuy":
             from apps.operations.area_overview_upkeep import tobuy_tree
@@ -164,8 +170,3 @@ class AreaOverviewView(APIView):
             return repairs_tree(request.user, space, areas=areas, status=status or "open"), None
         from apps.operations.area_overview_care import warranties_tree
         return warranties_tree(request.user, space, areas=areas, status=status), None
-
-
-def _full_session(request):
-    from apps.payments.payout_session import full_session
-    return full_session(request)

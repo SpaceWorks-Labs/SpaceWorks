@@ -25,9 +25,11 @@ from apps.audit import services as audit
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now, local_wall_to_utc
 from apps.payments.l5_gates import finance_space, space_finance
+from apps.payments.ledger_sources import LedgerSession
 from apps.payments.money import exponent_ok
 from apps.payments.payout_session import full_session, require_full_session, strip_payout_columns
 from apps.payments.reports_finance_ledger import EVENT_FIELDS, FIELDS, build_income_spending, event_finance
+from apps.payments.serializers_ledger import BROWSER_ONLY
 from apps.operations.report_exports import _export_cell
 
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 401: OpenApiResponse(ErrorSerializer),
@@ -55,6 +57,7 @@ class SummarySerializer(serializers.Serializer):
     start = serializers.DateField()
     end = serializers.DateField()
     rows = SummaryRowSerializer(many=True)
+    browser_only_entries = serializers.IntegerField(help_text=BROWSER_ONLY)
 
 
 class EventFinanceRowSerializer(serializers.Serializer):
@@ -116,18 +119,20 @@ class FinanceSummaryView(APIView):
 
     @extend_schema(tags=["Finance"], summary="Income versus spending by month, area and machine type",
                    description="Every money movement in the caller's finance areas: member charges collected, "
-                               "other receipts, refunds, expenses and event payouts. Never mixes currencies.",
+                               "other receipts, refunds, expenses and event payouts. Never mixes currencies. "
+                               "Totals leave out money only a browser session sees; `browser_only_entries` counts it.",
                    parameters=RANGE, responses={200: SummarySerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space, _view = finance_space(request, makerspace_id)
         start, end, window = _range(request, space)
-        result = build_income_spending(space.pk, date_range=window, actor=request.user)
+        session = LedgerSession(request)
+        result = build_income_spending(space.pk, date_range=window, actor=request.user, session=session)
         rows = result.records
         if not full_session(request):
             # Payee money is session-only (#224c): tokens and OAuth clients get no payout figure,
             # nor the money-out/net totals that include it.
             rows = strip_payout_columns(rows)
-        return Response({"start": start, "end": end, "rows": rows})
+        return Response({"start": start, "end": end, "rows": rows, "browser_only_entries": session.browser_only})
 
 
 def _event(space, event_id):

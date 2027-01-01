@@ -25,6 +25,7 @@ from apps.operations.report_sources import filter_sources
 from apps.operations.serializers_platform_overview import (
     PlatformOverviewComputingSerializer, PlatformOverviewErrorSerializer, PlatformOverviewSerializer,
 )
+from apps.payments.payout_session import require_full_session
 from apps.constants import PRIVATE_NO_STORE, PRIVATE_NO_STORE_HEADERS
 
 RETRY_AFTER_SECONDS = 5
@@ -83,11 +84,13 @@ class PlatformOverviewView(APIView):
         tags=["Platform overview"], summary="Get the superadmin platform overview", request=None,
         description=("Combined totals across every live makerspace with the per-space breakdown beside them, "
                      "per domain block (shown only where its module is on somewhere) and money per currency. "
-                     "Counts and money only; no person data. Cached; heavy work runs in Celery."),
+                     "Counts and money only; no person data. Cached; heavy work runs in Celery. "
+                     "403 full_session_required outside an interactive browser session."),
         parameters=[*PARAMETERS, OpenApiParameter("refresh", OpenApiTypes.BOOL, description="Recompute now.")],
         responses={200: PlatformOverviewSerializer, 202: COMPUTING, 503: FAILED, **ERRORS},
     )
     def get(self, request):
+        require_full_session(request)  # its spending total includes money paid to people (224c)
         _platform_context_for_view(request)
         window, include_excluded = _request_args(request, PARAMS | {"refresh"})
         data = read_or_schedule(window, include_excluded,
@@ -103,12 +106,14 @@ class PlatformOverviewExportView(APIView):
 
     @extend_schema(
         tags=["Platform overview"], summary="Export the superadmin platform overview as CSV", request=None,
-        description="The same figures as the overview, one row per figure. Every export is audited.",
+        description="The same figures as the overview, one row per figure. Every export is audited. "
+                    "403 full_session_required outside an interactive browser session.",
         parameters=PARAMETERS,
         responses={(200, "text/csv"): OpenApiResponse(OpenApiTypes.STR, description="CSV file."),
                    202: COMPUTING, 503: FAILED, **ERRORS},
     )
     def get(self, request):
+        require_full_session(request)
         _platform_context_for_view(request)
         window, include_excluded = _request_args(request, PARAMS)
         data = read_or_schedule(window, include_excluded)

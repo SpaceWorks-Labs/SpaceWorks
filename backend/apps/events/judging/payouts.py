@@ -177,7 +177,8 @@ def reverse_payout(event_id, payout_id, *, actor, data):
             if recovery == "open":
                 raise ProgrammeError("recovery_open", gettext("Close the open recovery for this payout before reversing it."))
             from apps.payments.ledger_api import void
-            void(payout.ledger_entry, actor, values["reason"])
+            if payout.ledger_entry.voided_at is None:  # already void: the money is out of the totals, the payout still stands
+                void(payout.ledger_entry, actor, values["reason"])
             row = HackathonPrizePayout.objects.create(
                 makerspace=event.makerspace, event=event, award=payout.award,
                 peoples_choice_standing=payout.peoples_choice_standing, prize=payout.prize,

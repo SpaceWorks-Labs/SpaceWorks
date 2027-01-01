@@ -14,4 +14,5 @@ CLAIM_DETAIL = PolymorphicProxySerializer(component_name="ReimbursementClaimDeta
     serializers=[ClaimScreeningDetail, ClaimFinanceDetail], resource_type_field_name=None)
 REQUEST_PAGE = PolymorphicProxySerializer(component_name="ReimbursementRequestPage",
     serializers=[RequestPage, FinanceRequestPage], resource_type_field_name=None)
-FINANCE = "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication."
+FINANCE = ("Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access "
+           "tokens and connected apps); mutations require recent session reauthentication.")

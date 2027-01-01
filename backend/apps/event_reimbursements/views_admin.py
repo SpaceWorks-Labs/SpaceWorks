@@ -187,7 +187,8 @@ class StaffClaimView(PrivateView):
         return Response(staff_claims.claim_settings(event))
 
     @extend_schema(tags=TAGS, summary="File an expense claim for staff", parameters=IDEMPOTENCY, request=hm.StaffClaimCommand,
-                   description="Host VIEW_FINANCE or the review_reimbursements grant, and a full browser session. "
+                   description="Host VIEW_FINANCE or the review_reimbursements grant, in the browser or on the staff member's own "
+                               "phone (403 full_session_required for access tokens and connected apps). "
                                "The claim becomes a `kind=staff` request funded from the event's pool (crew pool when "
                                "there is one); 409 budget_exhausted when the pool cannot cover it, 409 "
                                "staff_claim_registration_required when the person has no live registration, 404 "

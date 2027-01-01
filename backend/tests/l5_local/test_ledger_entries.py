@@ -139,7 +139,7 @@ def test_finance_summary_accepts_a_valid_date_range():
     url = f"/api/v1/admin/makerspace/{space.pk}/finance/summary"
     response = client(manager).get(url, {"from": "2026-10-01", "to": "2026-10-31"})
     assert response.status_code == 200
-    assert response.json() == {"start": "2026-10-01", "end": "2026-10-31", "rows": []}
+    assert response.json() == {"start": "2026-10-01", "end": "2026-10-31", "rows": [], "browser_only_entries": 0}
 
 
 def test_opening_balances_are_append_only_revisions():

@@ -13,11 +13,12 @@ omitted when hidden:
   `bookings`). Counted once: it is never folded into the event's registration or budget
   totals (its ledger domain is `bookings`).
 * `reimbursements` -- the `event_reimbursements` module's claims; finance staff or an event
-  grant holding `review_reimbursements`; full sessions only.
+  grant holding `review_reimbursements`; the browser or their own phone,
+  like the claims themselves (decision 2472).
 * `payouts` -- the core payout ledger; finance staff (`view_finance`) only, full sessions only.
 
-"Full session" means an interactive account session: payee money is never read by an API
-client, a personal access token or an OAuth app connection (decision 219d).
+"Full session" means a browser session. No section with payee money is ever read by an API client,
+a personal access token or an OAuth app connection (decision 219d).
 * `budget` -- budget against actuals (`reports_finance_ledger.event_finance`); needs the
   `finance.ledger` capability and events finance authority.
 
@@ -26,7 +27,7 @@ Every amount is grouped by currency; nothing is summed across currencies.
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled, module_enabled
-from apps.payments.payout_session import full_session as _full_session
+from apps.payments.payout_session import full_session as _full_session, own_payout_session as _own_session
 from apps.payments.unit_payer_scope import payer_user_ids
 from apps.payments.event_linked_finance_totals import (
     booking_chain_ids, booking_payments, charge_totals, event_charge_payments, minor_amount, venue_fee_payments,
@@ -155,7 +156,7 @@ def linked_finance(request, space, event):
             sections["budget"] = _budget(space, event, actor)
     if whole and decision is not None and module_enabled(space, "bookings") and view.sees("bookings"):
         sections["booking_room_charge"] = _booking_room_charge(space, decision)
-    if (_full_session(request) and module_enabled(space, "event_reimbursements")
+    if (_own_session(request) and module_enabled(space, "event_reimbursements")
             and (finance or event_authority.can(actor, event, event_permissions.REVIEW_REIMBURSEMENTS))):
         sections["reimbursements"] = _reimbursements(event, members)
     if _full_session(request) and finance:

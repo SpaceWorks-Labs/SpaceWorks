@@ -186,7 +186,9 @@ def reached(func, owner, method, depth=DEPTH):
             target = _named(expression, scope, owner, func)
             if target is not None and NOT_A_CHECK.get((func.__module__, func.__name__)) is target:
                 continue
-            if callable(target) and not inspect.isclass(target):
+            if inspect.isclass(target) and target.__module__.startswith("apps."):
+                _merge(found, reached(target.__init__, target, method, depth - 1), sometimes=sometimes)
+            elif callable(target) and not inspect.isclass(target):
                 _merge(found, reached(target, owner, method, depth - 1), sometimes=sometimes)
         _known[key] = found
     return _known[key]

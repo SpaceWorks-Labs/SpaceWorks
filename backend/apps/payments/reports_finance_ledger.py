@@ -47,7 +47,8 @@ def _payer_ids(actor, space):
     return payer_user_ids(actor, space.pk, "view_finance")
 
 
-def visible_rows(space, date_range, actor, areas=None):
+def visible_rows(space, date_range, actor, areas=None, session=None):
+    """``session`` (a `LedgerSession`) leaves out, and counts, the movements only a browser session sees."""
     view = None
     if actor is not None:
         from apps.payments.finance_scope import finance_view
@@ -57,6 +58,8 @@ def visible_rows(space, date_range, actor, areas=None):
         if areas is not None and row.domain not in areas:
             continue
         if view is not None and not view.sees(row.domain, row.machine_type_id):
+            continue
+        if session is not None and not session.shows(row.source_kind):
             continue
         yield row
 
@@ -73,11 +76,11 @@ def _totals(values):
     return {**values, "money_in": money_in, "money_out": money_out, "net": money_in - money_out}
 
 
-def build_income_spending(makerspace_id, *, limit=None, date_range=None, actor=None, areas=None):
+def build_income_spending(makerspace_id, *, limit=None, date_range=None, actor=None, areas=None, session=None):
     records = []
     for space in _spaces(makerspace_id):
         groups = defaultdict(lambda: dict.fromkeys(COLUMNS, ZERO))
-        for row in visible_rows(space, date_range, actor, areas):
+        for row in visible_rows(space, date_range, actor, areas, session):
             key = (to_local(space, row.at).strftime("%Y-%m"), row.domain, row.machine_type_id, row.currency)
             groups[key][row.column] += row.amount
         names = _type_names({key[2] for key in groups})

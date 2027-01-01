@@ -22,6 +22,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now
 from apps.payments import ledger_api, ledger_entries
 from apps.payments.l5_gates import finance_space, space_finance
+from apps.payments.ledger_sources import LedgerSession, refuse_if_undone_elsewhere, require_source_session
 from apps.payments.models import MakerspacePaymentSettings
 from apps.payments.models_ledger_entries import LedgerEntry
 from apps.payments.serializers_ledger import (
@@ -33,14 +34,18 @@ from apps.payments.serializers_ledger import (
 ERRORS = {400: OpenApiResponse(ErrorSerializer), 401: OpenApiResponse(ErrorSerializer),
           403: OpenApiResponse(ErrorSerializer), 404: OpenApiResponse(ErrorSerializer)}
 CONFLICT = OpenApiResponse(ErrorSerializer, description="`ledger_source_conflict`, `ledger_entry_voided`, "
-                                                        "`void_reason_required`, `receipt_invalid` or `receipt_in_use`.")
+                                                        "`void_reason_required`, `receipt_invalid`, `receipt_in_use` or "
+                                                        "`ledger_entry_undone_elsewhere` (with `undo_path`).")
+GUARDED = "403 full_session_required when the workflow that recorded the entry is not open to this session."
 FILTERS = [OpenApiParameter("kind", OpenApiTypes.STR, enum=LedgerEntry.Kind.values),
            OpenApiParameter("domain", OpenApiTypes.STR, enum=LedgerEntry.Domain.values),
            OpenApiParameter("event", OpenApiTypes.INT), OpenApiParameter("include_void", OpenApiTypes.BOOL)]
 
 
 def _entry(request, makerspace_id, entry_id, view):
-    return get_object_or_404(ledger_entries.scoped_entries(request.user, makerspace_id, view), pk=entry_id)
+    entry = get_object_or_404(ledger_entries.scoped_entries(request.user, makerspace_id, view), pk=entry_id)
+    require_source_session(request, entry)
+    return entry
 
 
 class FinanceAccessView(APIView):
@@ -63,7 +68,9 @@ class LedgerEntryListView(APIView):
     @extend_schema(tags=["Finance"], summary="List expenses and other receipts in the caller's areas",
                    description="Space Managers and view_finance see every area; an area manager sees only "
                                "their area (a Machine Manager only their machine types). Void entries are "
-                               "listed, marked, unless `include_void=false`.",
+                               "listed, marked, unless `include_void=false`. An entry that a workflow with a guarded "
+                               "screen recorded is left out where that screen is closed, and counted in "
+                               "`browser_only_entries`.",
                    parameters=FILTERS, responses={200: LedgerEntryPage, **ERRORS})
     def get(self, request, makerspace_id):
         _space, view = space_finance(request, makerspace_id)
@@ -79,9 +86,12 @@ class LedgerEntryListView(APIView):
             rows = rows.filter(event_id=event_id) if event_id is not None else rows.none()
         if params.get("include_void", "true").lower() == "false":
             rows = rows.filter(voided_at__isnull=True)
+        rows, browser_only = LedgerSession(request).split(rows)
         pager = StaffListPagination()
-        return pager.get_paginated_response(
+        answer = pager.get_paginated_response(
             LedgerEntrySerializer(pager.paginate_queryset(rows, request, view=self), many=True).data)
+        answer.data["browser_only_entries"] = browser_only.count()
+        return answer
 
     @extend_schema(tags=["Finance"], summary="Record an expense or another receipt", parameters=KEYED,
                    description="The area's manager or finance staff (view_finance + record_payment). "
@@ -112,7 +122,7 @@ class LedgerEntryListView(APIView):
 class LedgerEntryDetailView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Finance"], summary="Read one ledger entry", responses={200: LedgerEntrySerializer, **ERRORS})
+    @extend_schema(tags=["Finance"], summary="Read one ledger entry", description=GUARDED, responses={200: LedgerEntrySerializer, **ERRORS})
     def get(self, request, makerspace_id, entry_id):
         _space, view = space_finance(request, makerspace_id)
         return Response(LedgerEntrySerializer(_entry(request, makerspace_id, entry_id, view)).data)
@@ -122,13 +132,15 @@ class LedgerEntryVoidView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Finance"], summary="Void a ledger entry with a reason (never deleted)",
-                   description="Whoever may record in the entry's area. Audited `ledger.entry_voided`.",
+                   description="Whoever may record in the entry's area. Audited `ledger.entry_voided`. A prize payout or "
+                               "a booked trip is undone where it was recorded (409 with `undo_path`). " + GUARDED,
                    request=VoidSerializer, responses={200: LedgerEntrySerializer, 409: CONFLICT, **ERRORS})
     def post(self, request, makerspace_id, entry_id):
         _space, view = space_finance(request, makerspace_id)
         entry = _entry(request, makerspace_id, entry_id, view)
         if not view.may_record(entry.domain, entry.machine_type_id):
             raise PermissionDenied(gettext("You cannot void money in this area."))
+        refuse_if_undone_elsewhere(entry)
         payload = VoidSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         return Response(LedgerEntrySerializer(ledger_api.void(entry, request.user,
@@ -165,7 +177,7 @@ class ReceiptUploadView(APIView):
 class ReceiptUrlView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Finance"], summary="A short-lived link to an entry's receipt (photo or PDF)",
+    @extend_schema(tags=["Finance"], summary="A short-lived link to an entry's receipt (photo or PDF)", description=GUARDED,
                    responses={200: ReceiptUrlSerializer, 409: OpenApiResponse(ErrorSerializer, description="`evidence_unusable`."), 410: EvidenceExpiredResponseSerializer,
                               503: OpenApiResponse(ErrorSerializer), **ERRORS})
     def get(self, request, makerspace_id, entry_id):

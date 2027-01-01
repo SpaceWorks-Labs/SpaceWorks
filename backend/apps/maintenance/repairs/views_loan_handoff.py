@@ -78,8 +78,8 @@ def _handoff_issue(issue, receipt):
         work = issue.work_order
         initial = receipt.get("work_order_initial_updated_at")
         updated_at = parse_datetime(initial) if initial else work.created_at
-        opened = WorkOrder(pk=work.pk, subject_type=work.subject_type, product_id=work.product_id, asset_id=work.asset_id,
-                           title=issue.title.strip(), description=issue.description, created_at=work.created_at,
+        opened = WorkOrder(pk=work.pk, makerspace=work.makerspace, subject_type=work.subject_type,
+                           product_id=work.product_id, asset_id=work.asset_id, title=issue.title.strip(), description=issue.description, created_at=work.created_at,
                            updated_at=updated_at)
         serializer = WorkOrderSerializer(opened)
         serializer.fields.pop("subject_label")

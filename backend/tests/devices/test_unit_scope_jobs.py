@@ -30,6 +30,8 @@ def world(monkeypatch):
     lead = staff_account(space, "jobs-lead")
     confine(space, lead, inside)
     case["lead"] = authenticated_client(lead)
+    # Two jobs in progress on one machine exist only inside a batch run; the one-job guard is not under test here.
+    monkeypatch.setattr("apps.machines.service_workflow_start._require_machine_free", lambda *_a: None)
     case["requests"] = {name: _running(case, member_of(space, name, unit).user)
                         for name, unit in (("near", inside), ("far", outside))}
     return case

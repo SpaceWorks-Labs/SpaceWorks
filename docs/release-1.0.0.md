@@ -136,12 +136,16 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Members** can change their own e-mail address, switch on browser notifications and report a problem from an item's
   or machine's public page.
 - **Staff** can renew every approved card of a programme with one button, filter the audit list by a person's name and
-  take back a guest invitation. Staff who manage payments are told when a payment account changes, and whole-space staff
-  when a platform or organization mail or message sender changes.
+  take back a guest invitation. Space managers are warned by e-mail and in the app when the account or details that
+  payments go to change; this warning cannot be switched off. Whole-space staff are told when a platform or organization
+  mail or message sender changes.
 - **Switching an area off** shows first what members still have open there. A member keeps the way to an item that is
   still out while lending is off.
 - **Offline handovers.** A handover of an accepted request that already happened at an offline station is recorded when
-  the station syncs, and the audit log names every rule it did not meet. An online issue always gets the full check.
+  the station syncs, the audit log names every rule it did not meet and staff get a notice. An online issue always gets
+  the full check. A queued handover is not recorded over one that staff entered in the meantime.
+- **Returns are counted once.** A return form that still shows old numbers is refused and asks you to check them again.
+- **Machine operators.** A staff account that is not also a member can be a machine operator.
 - **Exact personal reasons.** When somebody acts for another person, only people who manage members read the exact
   reason for a refusal (age, eligibility, restriction, membership). Others read that they should ask one of them.
 - **Operators.** The console names the version the server runs, a superadmin can send a test e-mail to their own address,
@@ -166,6 +170,9 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 ## Notifications, refusals and money tracking
 
 - **Notifications reach the right people everywhere.** Hosting invoices go to the space's managers (issued, due in seven days, due tomorrow, overdue on days 1, 8, 15, 22 and 29, receipt on payment). Staff-issued member cards send the same `card_issued` notice as automatic issue. A refund is announced as approved only after the payment provider accepts it. Nobody is notified of their own maker-checker action: the person who proposes a settlement is not told it awaits confirmation, the confirmers are. Event-payout holds and publication notify the payee.
+- **You hear about your own money, claim and card.** E-mail about a refund, travel support, a lost-property claim, a
+  guardian consent and an ID card is sent while the space has chosen nothing for that kind of notice; the space can switch
+  it off. Somebody who has left the space is still told about their own money or claim, and whom to ask.
 - **Security mail cannot be switched off.** New-device and passkey sign-ins, password, two-step and recovery changes, losing a staff, admin or money role, and a restricted or restored account are always sent to every verified address or phone. They ignore quiet hours, but never override a hard-bounced or unsubscribed address or a withdrawn consent. Gaining a role is an ordinary notice that members can turn off.
 - **Quiet hours and choices.** Each member can set quiet hours and per-event choices inside each notification category. Quiet hours hold back push, SMS and WhatsApp until the window ends; the inbox still records the notice at once, and security and time-critical notices ignore them.
 - **Failure alerts and quota warnings.** The first integration or delivery failure tells the space managers at once, a cooldown (default 6 hours, editable 1 to 24) stops repeats, and a failure that continues for 24 hours (editable 24 to 168) escalates to platform superadmins. Only the platform operator sets these times. Quota warnings at 80% and 100% go to space managers by email once per period per limit.
@@ -206,6 +213,10 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 ### Needs your action
 
 - **Read the [upgrade guide](upgrade-to-1.0.0.md) first.** It has the steps, the settings to check and what cannot be undone.
+- **Check your machine operators.** Assignments of staff who are not members were ignored until now and count again.
+- **Keys in `.env`.** Setup and updates stop when a key-broker or backup-recipient setting is only in the shell or in the
+  running app. Write it into `.env`; see [a setting that only the app has](update-recovery.md#a-setting-that-only-the-app-has).
+- **Reload open console pages** after the update, before you start or stop machines from them.
 - **Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer.
 - **Look at the refund queue after the update.** If one person held two paid places at one event, the update keeps one and
   opens a refund case for the other. It writes no audit entry and sends nobody a notice; the updater only prints a line.
@@ -252,6 +263,18 @@ A separate Inventory page and makerspace overview, light mode by default, delega
   refused at a direct handout, such as a paused membership or an archived item. Staff are told what is missing.
 - **Reminders after a pause or an update.** A loan, a charge, a membership that ends or a finished machine job gets one
   reminder, the latest that is due, not every one that was missed. Overdue loans and unpaid charges are still reminded.
+- **Tagging a machine out** refuses every new start from the app, cancels the starts and jobs still waiting and asks
+  the adapter to stop what it had already fetched. Nothing after the tag-out is charged. The screen warns while the machine
+  may still be running. A tag-out does not prove that a machine is off: go and look.
+- **A start pressed before a stop** is refused when it arrives after it. Your own scripts get this only if they send
+  [`after_stop`](device-adapters/api.md#a-start-behind-a-stop-after_stop).
+- **Money that nobody can pay** any more, for example for a cancelled booking or an ended membership, is no longer
+  counted as owed. Staff can waive it or record money already received.
+- **Deleting a hosted space.** On a server that bills spaces for hosting, a space is not finally deleted while an extra
+  hosting payment has not been returned for certain. The space card says why it waits and what to do.
+- **Mail on port 465.** `EMAIL_USE_SSL` is now honoured for a mail server on port 465 (or 2465): set `EMAIL_USE_SSL=True` and
+`EMAIL_USE_TLS=False`. On any other port, or with `EMAIL_USE_TLS=True`, the setting stays without effect, mail goes out
+as before and a warning says what to set.
 - **A machine that could not be switched off.** When an automatic power off fails or gets no answer, staff get one notice
   that the machine may still be running. Go and check it.
 - **Walk-ins.** The desk can send a walk-in a link to make their own account. Their loans stay with them.

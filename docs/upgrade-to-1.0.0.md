@@ -268,6 +268,22 @@ were refused. A tag-out does not prove the machine is off; check it, and an adap
 still let people in from its offline list until that list expires. See [a tagged-out
 machine](device-adapters/api.md#a-tagged-out-machine).
 
+**Machine operators: assignments count again.** A staff account that is not also a member of the space can be a machine
+operator. An operator assignment such an account already had was ignored before; after the update it counts again. Look
+through the operators of each machine and remove the ones you do not want.
+
+**Settings that choose a key must be in `.env`.** Setup, updates and the other host scripts stop before they start
+anything when the shell has one of the key-broker or backup-recipient settings and `.env` does not have the same value.
+Setup and updates also stop when only the running app has it. The message names the setting, never its value. Write the
+value into `.env`, or remove it from the shell if this server does not use it, and run the command again. The steps are
+in [a setting that only the app has](update-recovery.md#a-setting-that-only-the-app-has).
+
+**Mail server on port 465.** EMAIL_USE_SSL is now honoured for a mail server on port 465 (or 2465): set EMAIL_USE_SSL=True and EMAIL_USE_TLS=False. On any other port, or with EMAIL_USE_TLS=True, the setting stays without effect, mail goes out as before and a warning says what to set.
+
+**Some e-mails are now sent without being switched on.** A person is mailed about their own money, claim, guardian
+consent and ID card while the space has chosen nothing for that kind of notice. This needs working e-mail and the e-mail
+module. Your notification settings say which messages these are, and you can switch them off there.
+
 **Evidence photos of an archived space do not expire.** An archived space does not stop the photo clean-up of the other
 spaces.
 

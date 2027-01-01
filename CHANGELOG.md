@@ -148,6 +148,16 @@ longer built or published. A single-box install must move to standard containers
   name, and a notice to staff when a payment account or a platform sender changes.
 - **Tests on GitHub** — the committed test suites run on GitHub again: affected tests on a push, the full suite nightly,
   by the `full-tests` label and for a pull request into `main` ([testing by area](docs/TESTING-BY-AREA.md)).
+- **Notices that reach people** — e-mail about a person's own money, claim, guardian consent and ID card is on while a
+  space has chosen nothing; former members are still told about their own money or claim; space managers are warned when
+  the account or details that payments go to change.
+- **Machines** — a tag-out refuses starts, cancels waiting jobs and queues stops; a start pressed before a stop is
+  refused; staff who are not members can be machine operators, and assignments ignored until now count again.
+- **Money and returns** — money that nobody can pay is not counted as owed; a hosted space is not finally deleted while an
+  extra hosting payment is still to be returned; a return form with old numbers is refused.
+- **Installer and mail settings** — setup and updates stop when a key setting is only in the shell or the app, and say
+  what to do; `EMAIL_USE_SSL` applies to a mail server on port 465 or 2465
+  ([upgrade](docs/upgrade-to-1.0.0.md#review-changed-behavior-and-settings)).
 - **Thanks** — to GitHub user TinkeringDao for pull requests 40, 41 and 42.
 - **Dependency updates** — vite, parse5, htmlparser2 and pypdf were updated past published advisories. One Pillow
   advisory has no fixed release; it is in a feature SpaceWorks does not use and is accepted until 31 January 2027.

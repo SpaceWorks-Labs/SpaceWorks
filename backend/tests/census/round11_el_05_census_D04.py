@@ -28,14 +28,14 @@ def loan_renewed(case, invoke, patch):
     for at, _ in day_edges(case):
         row = NS(makerspace=named_space(case), return_due_at=at, pk=1, requester=None,
                  anonymous_idempotency_key_fingerprint="")
-        assert local(at).strftime(WALL) in invoke(row, by_staff=False)["own"]["text"], at
+        assert local(at).strftime(WALL) in invoke(row, by_staff=False)["own"]()["text"], at
 
 
 def waitlist_offer(case, invoke, patch):
     swap(patch, "apps.hardware_requests.notifications_loans", **recorder(_entry_revision=lambda row: "1"))
     for at, _ in day_edges(case):
         entry = NS(makerspace=named_space(case), offer_expires_at=at, product=NS(name="Tool"), pk=1, user=None)
-        assert local(at).strftime(WALL) in invoke(entry)["own"]["text"], at
+        assert local(at).strftime(WALL) in invoke(entry)["own"]()["text"], at
 
 
 def pickup_expiring(case, invoke, patch):

@@ -23,7 +23,9 @@ SECOND = timedelta(seconds=1)
 
 
 def _world(case):
-    return adapter_world(case, caps=CAPS)
+    from apps.machines.sessions_state import FEATURE
+    from tests.parity_0120.adapter_api.adapter_case import CHILDREN
+    return adapter_world(case, caps=CAPS, features=("machines.integrations", *CHILDREN, FEATURE))  # starting and stopping ask for the sessions switch
 
 
 def _credential(world, value):
@@ -103,12 +105,12 @@ def session_limits(invoke, case, patch):
 
 def session_stop(invoke, case, patch):
     from apps.machines.models import MachineSession
-    from apps.devices.services_adapter_sessions import REF
+    from apps.devices.services_adapter_sessions import binding_generation
     world = _world(case)
     for at in (case.bounds[1] - EDGE, case.bounds[1]):
         session = fill(MachineSession, {type(world["space"]): world["space"], type(world["manager"]): world["manager"]}, machine=world["machine"],
                        machine_type=world["machine"].machine_type, member=world["manager"], started_at=at - timedelta(minutes=20),
-                       source=MachineSession.Source.DEVICE, device_job_ref=REF.format(world["device"].pk))
+                       source=MachineSession.Source.DEVICE, device_job_ref=binding_generation(world["binding"], world["device"].key_version))  # as `start` stores it
         freeze(patch, at)
         out = invoke(world["principal"], session.pk, {"reason": "device"})
         assert out["stopped"] is True, (case.name, at)

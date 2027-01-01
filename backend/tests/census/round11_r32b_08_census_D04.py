@@ -4,7 +4,7 @@ World: ``mk_world`` (New York space, member = sponsor) with ``membership.guest_p
 
 * ``guest_pass_issue.issue_sponsored_pass``  the sponsor needs ``min_tenure_days`` of membership (exactly the tenure is enough, one microsecond short is refused) and the pass
   runs from the call to the end of the space's LOCAL day (``valid_until`` = the next local midnight; at that midnight it is the following day's end).
-  Calling the issuer with no resolved guest preserves the sponsor-only path and its strict concurrent cap: a pass counts only while ``valid_until > now``.
+  The sponsor's places count today's invitations (decision 2292b): a second address is refused until the instant the space's local day ends.
 * ``member_allowances.member_allowances``  the guest-pass meter counts a live sponsored pass only while ``valid_until > now`` (strict).
 * ``space_controls.health.problems``  hands every tenant-scope check the one call instant (``now``) and nothing else time-shaped.
 """
@@ -56,18 +56,14 @@ def issue(invoke, case, patch):
         invoke(world.member, world.space, guest, now=end - EDGE)
     assert (refusal.value.status_code, refusal.value.error_code) == (400, "sponsor_tenure"), case.name
     activated(world, end - EDGE - tenure)
-    assert invoke(world.member, world.space, None) == (None, False), case.name
     row, created = invoke(world.member, world.space, guest, now=end - EDGE)
     assert created and (row.valid_from, row.valid_until) == (end - EDGE, end), (case.name, row.valid_from, row.valid_until)
-    with pytest.raises(GuestPassError) as refusal:
-        invoke(world.member, world.space, None)
-    assert (refusal.value.status_code, refusal.value.error_code) == (400, "sponsor_limit"), case.name
-    for at in (end, end + EDGE):
-        freeze(patch, at)
-        assert invoke(world.member, world.space, None) == (None, False), at
-        assert type(row).objects.filter(makerspace=world.space, sponsor=world.member).count() == 1, at
-
     other = User.objects.create_user(username="r32b-h-" + case.name, email=f"r32b-h-{case.name}@example.test")
+    with pytest.raises(GuestPassError) as refusal:
+        invoke(world.member, world.space, other, now=end - EDGE)
+    assert (refusal.value.status_code, refusal.value.error_code) == (400, "sponsor_limit"), case.name
+    assert type(row).objects.filter(makerspace=world.space, sponsor=world.member).count() == 1, case.name
+
     freeze(patch, end)
     row, created = invoke(world.member, world.space, other, now=end)
     assert created and (row.valid_from, row.valid_until) == (end, local_midnight(case.date + 2 * DAY)), case.name

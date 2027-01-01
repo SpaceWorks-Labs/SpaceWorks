@@ -19,6 +19,10 @@ actions: manage_machines, edit_inventory, manage_bookings
 
 The person who reported it is told it's fixed. You see the reporter's first name only.
 
+## Work orders assigned to you
+
+Work orders given to you that do not belong to a repair job are listed on the same screen, under **Work orders assigned to you**. Use **Start work**, **Put on hold** and **Close work order**. You see your own orders even for a machine outside your areas.
+
 ## Quotes
 
 A quote you record waits for the area manager or the Space Manager to approve it before the work goes ahead. You never handle payment.

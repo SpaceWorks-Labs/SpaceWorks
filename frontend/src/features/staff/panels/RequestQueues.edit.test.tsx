@@ -9,7 +9,7 @@ import { Queues } from "./Queues";
 // UI-EDIT-A 1.0.0 (decision 1121): request edits per state. Which edit controls each queue (= request state) offers,
 // and what a refused edit says when the request already moved on (409 invalid_transition from the workflow module).
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 vi.mock("./QueuesModals", () => ({ AssignIssueModal: () => null, RejectRequestModal: () => null, ReturnRequestModal: () => null,
   ReturnDueModal: ({ open }: { open: boolean }) => open ? <div role="dialog" aria-label="Set due" /> : null }));
 vi.mock("./QueuesAcceptModal", () => ({

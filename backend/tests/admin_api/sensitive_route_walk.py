@@ -102,11 +102,15 @@ def _source(module, name):
     return ast.unparse(_defs(module)[name])
 
 
+#: Answers only whether a space is served; the "settlement" in it is a state of the space, not money.
+_NO_DATA = ("apps.makerspaces.servability", "is_servable")
+
+
 def _nearby(parts):
     """The handler's own source and what it references directly (its serializers and services)."""
     words = [ast.unparse(node) for _, node in parts]
     for module, name in {target for module, node in parts for target in _targets(module, node)}:
-        if not walk._SKIP.search(module):
+        if not walk._SKIP.search(module) and (module, name) != _NO_DATA:
             words.append(_source(module, name))
     return "\n".join(words)
 
@@ -129,6 +133,7 @@ def reached_by(parts):
 
 # Handlers that return a person's plain `name` in a way the words cannot show.
 BY_HAND = {
+    "events.judging.views_prize.PrizeClaimReveal.post": "person",  # the payee details of one winner
     "events.id_cards_views.EventCardScanView.post": "person",
     "events.views_checkin_station_admin.EventStationRevealView.post": "person",
     "events.views_checkin_station_admin.EventStationRotateView.post": "person",

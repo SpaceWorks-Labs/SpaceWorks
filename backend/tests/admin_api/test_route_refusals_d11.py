@@ -89,7 +89,12 @@ def test_a_stranger_is_refused_and_learns_nothing(name):
     stranger = make_user("d11-stranger-person", access_status="active")
     before = AuditLog.objects.filter(makerspace=space).count()
     answer = _send(authenticated_client(stranger), name, space)
-    assert answer.status_code in (400, 403, 404), (answer.status_code, getattr(answer, "data", None))
+    if name == "auth-email-change":
+        # The caller's own account, in no space: a stranger to the space is its rightful owner, so what refuses
+        # here is that this run has no mail set up.
+        assert (answer.status_code, answer.data["code"]) == (503, "email_unavailable")
+    else:
+        assert answer.status_code in (400, 403, 404), (answer.status_code, getattr(answer, "data", None))
     assert "private-" not in str(getattr(answer, "data", ""))
     assert AuditLog.objects.filter(makerspace=space).count() == before
 

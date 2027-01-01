@@ -31,6 +31,10 @@ def _snapshot():
             for model in (Payment, Refund, ManualSettlement, AuditLog)}
 
 
+ERROR_CLASSES = {"timeout": "APIConnectionError", "connection": "APIConnectionError",
+                 "http_503": "APIError", "malformed": "PaymentsUnavailable"}
+
+
 class NativeDiagnosticFailure(AssertionError):
     pass
 
@@ -70,7 +74,8 @@ def test_native_intent_failure_has_structured_diagnostic(
     response = context.payer_client.post(url, {}, format="json")
     selected.assert_called_once()
     assert (response.status_code, response.data["code"]) == (503, "payments_unavailable")
-    logs = [(r.__dict__.get("payment_id"), r.__dict__.get("error_code"))
+    logs = [(r.__dict__.get("payment_id"), r.__dict__.get("error_class"), r.__dict__.get("error_code"))
             for r in caplog.records if r.name == "apps.payments_rail.views_member_mobile"]
-    if logs != [(context.payment.pk, "payments_unavailable")]:
+    # Decision 2211: our id, the failing class and the provider's own code; these faults carry none.
+    if logs != [(context.payment.pk, ERROR_CLASSES[fault], "")]:
         raise NativeDiagnosticFailure(f"Expected payment availability log, got {logs!r}")

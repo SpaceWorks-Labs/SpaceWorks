@@ -348,7 +348,7 @@ def station_session(home, away):
     from tests.events.test_event_checkin_station import STATION_HEADERS, rotate_station, start_station, station_url
 
     home.settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode("ascii")
-    home.settings.EVENT_STATION_PIN_PEPPER = "d07-station-pepper"
+    home.settings.EVENT_STATION_PIN_PEPPER = "d07-station-pepper-of-at-least-32-bytes"
     home.settings.CORS_ALLOWED_ORIGINS = [STATION_HEADERS["HTTP_ORIGIN"]]
     cache.clear()
     soon = {"starts_at": timezone.now() - timedelta(hours=1), "ends_at": timezone.now() + timedelta(hours=1)}
@@ -373,6 +373,7 @@ def announcement_retry(home, away):
 
 
 def extra_refund(home, away):
+    home.settings.MANAGED_PLANS_ENABLED = True  # with plans off the route is 404 for everybody
     row = HostingInvoice.objects.create(
         number="D07G1-1", makerspace=away.space, makerspace_id_snapshot=away.space.pk,
         makerspace_name=away.space.name, description="Hosting", amount_minor=100, currency="INR",
@@ -381,7 +382,7 @@ def extra_refund(home, away):
 
 
 def resend_link(home, away):
-    home.monkeypatch.setattr("apps.hosting_requests.views_staff.admin_available", lambda: True)
+    home.settings.PUBLIC_SPACE_REQUESTS_ENABLED = True  # open for the view and for the service behind it
     row, _raw = invited_row()
     _platform_only(home, "admin-platform-hosting-request-resend-link", row.pk)
 

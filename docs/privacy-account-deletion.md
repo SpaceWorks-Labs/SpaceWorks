@@ -229,7 +229,10 @@ In more detail, the following records remain after account deletion:
 - Anonymous outcome records for SMS sends, device-attestation checks and email-provider events.
 - A late return fee that is raised after the account was deleted is still recorded as a debt and audited as `account.obligation_after_deletion`; refunds stay possible.
 
-Backups age out under their own retention. Restoring or importing deletion-requested
+Backups age out under their own retention. The newest backup that holds every file is kept longer when
+later ones lack some, but for at most 90 days beyond its normal end; so are its offsite copies. Offsite
+copies of a purged space end at the latest 90 days after the purge. Only when no newer backup exists at all
+does the last one stay until there is one. Restoring or importing deletion-requested
 identities keeps them inactive and preserves their deletion timestamps; purged identities
 remain anonymous.
 

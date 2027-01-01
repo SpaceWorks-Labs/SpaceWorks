@@ -33,7 +33,7 @@ df -h
 
 Do not delete older archives to make room. They are your only way back until a new backup succeeds.
 
-## "Complete, N files missing" is not a failure
+### "Complete, N files missing" is not a failure
 
 The backup is good, but the file storage had already lost N files when the backup was made, so it does not hold them.
 You get one "Backup complete, N files missing" email, and another only when a later backup lacks more files. The
@@ -41,8 +41,9 @@ Platform dashboard shows the backup check as a warning until a backup is complet
 
 1. Check the bucket: did someone delete files, or does a lifecycle rule delete them? If the warning says that all files
    of one bucket are gone, check the bucket name in the storage settings first.
-2. An older backup may still hold the files. The newest backup without missing files is never deleted by retention, on
-   the server or at an offsite destination.
+2. An older backup may still hold the files. The newest backup without missing files is kept for at
+   most 90 days beyond its normal end, on the server and at an offsite destination. The lists show the day, and one
+   email comes 14 days before it. Take the files you need out of it before then.
 3. If at least ten files of one bucket are gone, and they are more than half of it, the backup fails instead: the server
    then probably uses the wrong bucket or the wrong credentials.
 

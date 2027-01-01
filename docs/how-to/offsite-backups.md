@@ -18,7 +18,7 @@ SpaceWorks makes encrypted archives on a schedule. An **offsite copy** puts a ve
 | Pre-update dump | Before every update | The documented offline procedure |
 | Offsite copy | Every five minutes while a destination is enabled | Fetch it back, then restore as above |
 
-Nightly archives keep 7 daily and 4 weekly copies. The newest verified offsite copy of each destination is never pruned.
+Nightly archives keep 7 daily and 4 weekly copies. The newest verified offsite copy of each destination is never pruned. If it lacks files that the storage had lost, the newest one that holds every file stays too, for at most 90 days beyond its normal end. The copies of a purged space all end, at the latest 90 days after the purge.
 
 ## Add an offsite destination (superadmin)
 

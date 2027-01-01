@@ -8496,7 +8496,8 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   as the newest verified copy, and is pruned only when a newer verified one exists. This is byte
   integrity, not a restore drill.
 - **Retention never removes the newest verified copy** per destination (and per tenant), whatever its
-  age. Retiring a destination wipes its credentials and keeps the journal.
+  age. Copies of a deleted space are the exception: each ends with its retention, at the latest 90 days after
+  the purge (decision 2467). Retiring a destination wipes its credentials and keeps the journal.
 - **Primary archive retention is 7 daily + 4 weekly for nightly runs** (BK-09, `backup/retention.py`).
   Every run-produced archive expires after 7 days; the first one per scope/makerspace to complete in an
   ISO week is the weekly copy and expires after 4 weeks. On-demand archives keep the flat
@@ -8506,6 +8507,10 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
   (decision 2202, `retention.superseded_archives`). It stays downloadable, restorable and rehydratable:
   every such check goes through `retention.is_usable`, never through `expires_at` alone. A restore point
   extracted from a whole-platform backup never replaces a real backup. A deleted space keeps none.
+- **A backup that lacks files does not replace a complete one, for 90 days at most** (decisions 2459 and 2467,
+  `retention.LAST_COMPLETE_DAYS`). The newest complete one, and the newest complete copy per destination, outlive
+  their expiry by that much and no more, or erased personal data would stay in them for good. The operator gets one
+  mail 14 days before (`last_complete_notice`). The number is fixed: `privacy-account-deletion.md` promises it.
 - **A failed or unstarted nightly backup alerts the operator** through the platform incident mail
   (`operation_failure_hooks`). One-space backups are their own incident (`space_backups`), closed only when
   no servable space's last backup is a failure, so one good space backup cannot silence the platform's alert.

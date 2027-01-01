@@ -73,6 +73,9 @@ flowchart LR
   signed in in the last ten minutes (`recent_reauth_required`). Every step is audited.
 - A copy is only trusted once its read-back matches. A failed verification stays visible on the destination and is
   retried; it is never silently counted.
+- When a space is purged, its offsite copies are no longer kept as the last ones: each ends with its normal
+  retention, at the latest 90 days after the purge. Copies at a retired destination are out of reach for Space Works;
+  delete those at the provider.
 
 ## Files that are gone from the storage
 
@@ -81,8 +84,13 @@ single files are gone.
 
 - Only a file the storage itself reports as not existing is left out. The backup lists it and is shown as
   "Complete, N files missing". The superadmins get one email about it, and another only when a later backup
-  lacks more files. The newest backup without missing files is never deleted by retention, on the server or at
-  an offsite destination.
+  lacks more files.
+- The newest backup without missing files is kept longer than usual, on the server and at an offsite destination,
+  but for at most 90 days beyond its normal end. Otherwise data that people had erased would stay in it for good.
+  The lists show the day. 14 days before, the superadmins get one email: "the last complete backup of ... ends on
+  ...; later ones lack N files". If you still need files that only it holds, restore or download it before that day.
+  Only when no newer backup exists at all does the last one stay until there is one.
+- Offsite copies made before 1.0.0 count as complete: until then a backup failed when a file was gone.
 - An upload that was started and never finished is not a lost file. It is listed as never uploaded, is not
   counted and causes no warning and no tick. The same holds when a space moves to another server: the record
   moves without a file.
@@ -189,7 +197,7 @@ A damaged file does not block an emergency restore.
 - A file the storage still holds intact, or that no restored record needs, is not counted.
 - For any other file the preview says how many would be missing and which records lose them (type, number
   and the first few names).
-- To go on, tick **Restore without these N files** and type the space's slug. Without the tick the restore is
+- To go on, tick the box "Restore without these N files" and type the space's slug. Without the tick the restore is
   refused. The activity log records the number. Nothing the storage still holds is overwritten or deleted for it.
 - If more files are lost between the preview and the restore, it stops and asks for a new preview.
 - The safety backup taken first goes on without files that are already gone; the result and the activity log say

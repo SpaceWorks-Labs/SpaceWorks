@@ -64,6 +64,8 @@ SAMPLES = {
     "nullable relation in of": 'X.objects.select_for_update(of=("self", "membership")).select_related("membership").first()',
     "of is lost with values_list": 'X.objects.select_for_update(of=("self",)).values_list("membership__user_id").first()',
     "filter through a nullable relation": 'X.objects.select_for_update().filter(membership__user__isnull=True).first()',
+    "the first branch of a conditional Q":
+        'X.objects.select_for_update().filter(Q(membership__user__isnull=True) if pk else Q(pk=pk)).first()',
     "distinct": 'X.objects.select_for_update(of=("self",)).distinct().first()',
     # The expiry sweep of report exports (F36): the join came from a helper's Q built by ``**``.
     "exclude through a helper's spread lookup": 'X.objects.exclude(unclaimed()).select_for_update().first()',
@@ -89,6 +91,8 @@ def test_the_scan_accepts_a_lock_on_the_row_alone(line):
     'X.objects.select_for_update().filter(Q(**owner(pk)) | Q(pk=pk)).first()',
     'X.objects.filter(**{"pk": pk, **owner(pk)}).select_for_update().first()',
     'X.objects.select_for_update().filter(status="a").filter(**pk).first()',
+    'X.objects.select_for_update().filter(~Q(**owner(pk))).first()',
+    'X.objects.select_for_update().filter(Q(**owner(pk)) if pk else Q(pk=pk)).first()',
 ])
 def test_a_queryset_with_unreadable_filter_names_does_not_count_as_checked(line):
     report = _report(line)

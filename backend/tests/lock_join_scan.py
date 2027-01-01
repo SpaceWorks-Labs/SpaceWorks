@@ -99,6 +99,8 @@ class Scan:
             return tuple(self.value(item) for item in node.elts)
         if isinstance(node, ast.IfExp):
             chosen, other = self.value(node.body), self.value(node.orelse)
+            if isinstance(chosen, Q) or isinstance(other, Q):
+                return self.either(chosen, node.body, other, node.orelse)
             return chosen if isinstance(chosen, (QuerySet, Manager, tuple)) else other
         if isinstance(node, ast.Dict):  # lookups spread later with ``**``: names known, values read there
             found = {}
@@ -129,10 +131,18 @@ class Scan:
                 mark(kept, frozenset({self.site(lost)}))
             return kept
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Invert) and isinstance(self.value(node.operand), Q):
-            return ~self.value(node.operand)
+            inner = self.value(node.operand)
+            return mark(~inner, unread(inner))
         if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
             return self.value(node.value)
         return self.call(node) if isinstance(node, ast.Call) else None
+
+    def either(self, first, first_node, second, second_node):
+        """Both branches of ``a if x else b`` may reach the query, so the joins of both count."""
+        if isinstance(first, Q) and isinstance(second, Q):
+            return mark(first | second, unread(first) | unread(second))
+        known, lost = (first, second_node) if isinstance(first, Q) else (second, first_node)
+        return mark(known, frozenset({self.site(lost)}))
 
     def site(self, node, prefix=""):
         return self.path, node.lineno, prefix + ast.unparse(node)

@@ -198,7 +198,8 @@ def record_desk_gift(space, donor, *, actor, amount, settlement, campaign=None, 
     from apps.payments.reconciliation import reconcile_payments
 
     with transaction.atomic():
-        space = require_fundraising_locked(space, money=True, tax=tax)
+        # Full strength at once: settling offline below takes the row FOR UPDATE and cannot upgrade a weaker hold.
+        space = require_fundraising_locked(space, money=True, tax=tax, no_key=False)
         donation, payment = create_gift(space, donor, amount=amount, campaign=campaign, note=note, tax=tax,
                                         source=Donation.Source.DESK, actor=actor, recognize=recognize, key=key)
         reconcile_payments(actor=actor, makerspace_id=space.pk, payment_ids=[payment.pk],

@@ -139,7 +139,8 @@ def cleanup_artifact(found, *, now=None):
     from apps.devices.models import AdapterArtifact
     from apps.evidence import storage
     from apps.object_storage import delete_all_versions
-    from . import limits, storage_reservations as reservations
+    from . import storage_reservations as reservations
+    from .limits_usage import release_storage_locked
     now = now or timezone.now()
     with reservations.object_operation(found.object_key, wait=False) as owned:
         if not owned:
@@ -170,7 +171,7 @@ def cleanup_artifact(found, *, now=None):
                 raise storage.StorageUnavailable("Upload deletion claim changed.")
             first = not claimed.released
             if first and claimed.converted and space is not None:
-                limits.free_storage(space, claimed.size_bytes)
+                release_storage_locked(space, claimed.size_bytes)
             claimed.released, claimed.cleaning = True, False
             claimed.expires_at, claimed.next_attempt_at = now + timedelta(minutes=RECHECK_MINUTES), None
             claimed.save(update_fields=["released", "cleaning", "expires_at", "next_attempt_at"])
@@ -183,7 +184,8 @@ def cleanup_artifact(found, *, now=None):
 def purge_artifact(row, now):
     from apps.devices.models import AdapterArtifact
     from apps.devices.services_adapter_artifacts import due_artifacts, _delete_bytes, audit
-    from . import limits, storage_reservations as reservations
+    from . import storage_reservations as reservations
+    from .limits_usage import release_storage_locked
     with reservations.object_operation(row.object_key, wait=False) as owned:
         if not owned:
             return 0
@@ -203,7 +205,7 @@ def purge_artifact(row, now):
                     or fresh.object_key != row.object_key or fresh.size_bytes != row.size_bytes):
                 return 0
             if receipt.converted and not receipt.released:
-                limits.free_storage(space, receipt.size_bytes)
+                release_storage_locked(space, receipt.size_bytes)
             receipt.released, receipt.cleaning = True, False
             receipt.save(update_fields=["released", "cleaning"])
             AdapterArtifact.objects.filter(pk=fresh.pk).update(status="purged", purged_at=now)

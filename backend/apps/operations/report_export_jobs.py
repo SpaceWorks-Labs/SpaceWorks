@@ -262,5 +262,5 @@ def sweep_export_jobs(now):
     closed = rotation.turn(closed_expired_jobs(now).only("pk", "makerspace", "object_key"),
                            "closed-report-exports", 100)
     for job in bounded.page(closed, "closed-report-exports"):
-        with keep_going("report_export_expiry", job_id=str(job.pk)):
+        with keep_going("report_closed_export_expiry", job_id=str(job.pk)):
             retire_closed_export(job)

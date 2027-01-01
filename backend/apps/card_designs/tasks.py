@@ -90,7 +90,7 @@ def purge_expired_card_job_results(limit=200):
     from .photo_batch_apply import expire_stalled
     from .storage import StorageUnavailable, delete
     expire_stalled(limit=bounded.rows(20))
-    with keep_going("card_photo_batches"):
+    with keep_going("card_photo_batch_sweep"):
         purge_expired_batches(limit=bounded.rows(50))
     now = timezone.now()
     expired_result = Q(result_expires_at__lte=now) & ~Q(result_key="")

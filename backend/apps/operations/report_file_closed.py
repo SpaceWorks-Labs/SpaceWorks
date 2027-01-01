@@ -34,7 +34,7 @@ def sweep_closed_report_files(now):
     ).exclude(object_key__in=ReportExportJob.objects.values("object_key")).order_by("pk")
     page = rotation.turn(receipts, "closed-report-receipts", 100)
     for receipt in bounded.page(page, "closed-report-receipts"):
-        with keep_going("report_file_cleanup", receipt_id=receipt.pk):
+        with keep_going("report_closed_file_cleanup", receipt_id=receipt.pk):
             retire_closed_file(receipt.source_makerspace_id, receipt.object_key)
 
     # Deliveries whose file was never queued: the ordinary sweep passes a closed space by.
@@ -45,7 +45,7 @@ def sweep_closed_report_files(now):
     ).select_related("schedule").order_by("pk")
     page = rotation.turn(unqueued, "closed-report-deliveries", 100)
     for delivery in bounded.page(page, "closed-report-deliveries"):
-        with keep_going("report_delivery_retention", delivery_id=delivery.pk):
+        with keep_going("report_closed_delivery_retention", delivery_id=delivery.pk):
             retire_closed_file(delivery.schedule.makerspace_id, delivery.object_key)
 
 

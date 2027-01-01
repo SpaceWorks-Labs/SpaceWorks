@@ -41,12 +41,18 @@ def programme(world):
     event, actor = world.objects["event"], world.actor
     held = HackathonApplication.objects.filter(event=event, member=actor, state="draft").first()
     if held is not None:
-        HackathonApplication.objects.filter(pk=held.pk).update(state="submitted", submitted_at=timezone.now())
+        # A submitted application has a registration (constraint ha_submitted_registration). programme_rows
+        # reuses the actor's own one, so make it here when the draft has none.
+        from tests.events.checkin_helpers import register
+        own = held.registration or event.registrations.filter(member=actor).first() or register(event, actor)
+        HackathonApplication.objects.filter(pk=held.pk).update(
+            state="submitted", submitted_at=timezone.now(), registration=own)
     try:
         programme_rows(world)
     finally:
         if held is not None:
-            HackathonApplication.objects.filter(pk=held.pk).update(state="draft", submitted_at=held.submitted_at)
+            HackathonApplication.objects.filter(pk=held.pk).update(
+                state="draft", submitted_at=held.submitted_at, registration=held.registration_id)
     for key in ("application", "hackathon_application"):
         if key in world.objects:
             world.objects[key].refresh_from_db()

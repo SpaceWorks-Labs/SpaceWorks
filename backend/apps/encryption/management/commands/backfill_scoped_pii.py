@@ -11,7 +11,7 @@ from apps.encryption.crypto import PiiUnavailable, is_envelope
 from apps.encryption.look_alikes import key_history
 from apps.encryption.registry import fields_for_label, registered_labels
 from apps.encryption.maintenance_programme import IMMUTABLE_LABELS, MANDATORY_SOURCE_LABEL, encrypt_immutable
-from apps.encryption.write_fence import fence_operation
+from apps.encryption.write_fence import assert_mapped_write_allowed, fence_operation
 
 
 FILTERS = {
@@ -59,6 +59,8 @@ class Command(BaseCommand):
                 stack.enter_context(transaction.atomic())
                 if options.get("fence_operation"):
                     stack.enter_context(fence_operation(options["fence_operation"]))
+                if mutate:
+                    assert_mapped_write_allowed(makerspace_id)  # the fence before the rows, in every writer's order
                 rows = list(model.objects.select_for_update().filter(pk__in=ids).order_by("pk"))
                 for row in rows:
                     for field in fields_for_label(label):

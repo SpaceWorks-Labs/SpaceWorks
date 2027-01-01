@@ -35,13 +35,16 @@ export class StaffPanelErrorBoundary extends Component<Props, State> {
   render() {
     if (!this.state.error) return this.props.children;
 
+    // A page that cannot load without a connection is not broken, so it says offline and shows no picture.
+    const offline = navigator.onLine === false;
+
     // Whole-page use keeps the brand logo and its own <main>; a staff tab or the kiosk boundary draws neither.
     return <CenteredCardLayout standalone={Boolean(this.props.escapeHref)} state={{ status: "ready" }}
-      media={{ icon: "TriangleAlert", tone: "danger" }} title={t`This page couldn't load`}
-      body={t`Something went wrong on our side. Reloading usually fixes it.`}
+      media={{ icon: "TriangleAlert", tone: offline ? "warn" : "danger" }} title={offline ? t`You are offline.` : t`This page couldn't load`}
+      body={offline ? t`Reconnect, then reload this page.` : t`Something went wrong on our side. Reloading usually fixes it.`}
       primary={{ label: t`Reload page`, onClick: () => window.location.reload() }}
       escape={this.props.escapeHref ? { label: t`Go to the home page`, href: this.props.escapeHref } : undefined}
       // Woku only on the whole-page use; never inside a staff panel (WokuPose also skips kiosk and TV routes).
-      mascot={this.props.escapeHref ? <WokuPose pose="something-broke" /> : undefined} />;
+      mascot={this.props.escapeHref && !offline ? <WokuPose pose="something-broke" /> : undefined} />;
   }
 }

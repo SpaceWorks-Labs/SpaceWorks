@@ -7,6 +7,9 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
+msgid "Reconnect, then reload this page."
+msgstr "Verbinde dich wieder und lade dann diese Seite neu."
+
 msgid "Search table"
 msgstr "Tabelle durchsuchen"
 

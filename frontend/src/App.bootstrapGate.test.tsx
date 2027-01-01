@@ -52,6 +52,16 @@ it("refetches the bootstrap on Retry and renders the routes once it resolves", a
   expect(bootstrapTenant).toHaveBeenLastCalledWith({ tenant: "tenant-token" });
 });
 
+it("says offline in words, not that something broke", async () => {
+  vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+  bootstrapTenant.mockRejectedValue(new Error("Network down"));
+  renderApp();
+  expect(await screen.findByRole("heading", { name: "You are offline." })).toBeInTheDocument();
+  expect(screen.queryByRole("heading", { name: "Site unavailable" })).toBeNull();
+  expect(document.querySelector("[data-woku]")).toBeNull();
+  vi.restoreAllMocks();
+});
+
 // line-web-03-r3 F8: only a 404 says the address is wrong; any other failure asks for a retry.
 it("tells a connection failure apart from an unknown address", async () => {
   bootstrapTenant.mockRejectedValue(new Error("Network down"));

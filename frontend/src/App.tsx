@@ -73,10 +73,12 @@ function AppContent() {
   if (!accountUtility && tenant.mode === "single" && tenant.error) {
     // line-web-03-r3 F8: only a 404 means the address is wrong; a network error or an outage asks for a retry.
     const notFound = (tenant.error as { status?: number }).status === 404;
-    return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "TriangleAlert", tone: "danger" }}
-      title={t`Site unavailable`} body={notFound ? t`This makerspace address could not be found. Check the link, or ask the person who runs the site.`
+    // Offline is not our fault and not "broken": say so in words, with no picture.
+    const offline = !notFound && navigator.onLine === false;
+    return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "TriangleAlert", tone: offline ? "warn" : "danger" }}
+      title={offline ? t`You are offline.` : t`Site unavailable`} body={notFound ? t`This makerspace address could not be found. Check the link, or ask the person who runs the site.`
         : t`The site could not be loaded. Check your connection, then try again.`}
-      primary={retry} mascot={<WokuPose pose={notFound ? "lost-page" : "something-broke"} />} />;
+      primary={retry} mascot={offline ? undefined : <WokuPose pose={notFound ? "lost-page" : "something-broke"} />} />;
   }
   return <ProgrammeDelight><AppRoutes mode={tenant.mode} landing={<LandingGate landing={<HubLandingPage />} />} /><ReauthenticationDialog /><ChooseUsernameGate /></ProgrammeDelight>;
 }

@@ -43,7 +43,7 @@ def setup_live(monkeypatch):
     monkeypatch.setattr(Event.objects, "select_related", Mock(return_value=Mock(filter=Mock(return_value=Mock(first=Mock(return_value=event))))))
     monkeypatch.setattr(consent, "runtime", lambda: ports)
     monkeypatch.setattr(sponsors, "runtime", lambda: ports)
-    monkeypatch.setattr(sponsors.event_authority, "can", lambda *args: True)
+    monkeypatch.setattr(sponsors.event_authority, "can", lambda *args, **_more: True)
 
     ports.admission_calls = []
 

@@ -106,7 +106,7 @@ def world(monkeypatch, settings):
     monkeypatch.setattr(admission_transactions, "boundary_tenant_write", lambda *args: nullcontext())
     # Authority itself is tested by G's policy suite; this double isolates A state.
     monkeypatch.setattr("apps.events.event_authority.require", lambda *args: None)
-    monkeypatch.setattr("apps.events.event_authority.get_event", lambda actor, pk, permission: Event.objects.get(pk=pk))
+    monkeypatch.setattr("apps.events.event_authority.get_event", lambda actor, pk, permission, **_more: Event.objects.get(pk=pk))
     return SimpleNamespace(space=space, event=event, owner=owner, other=other, config=config,
                            bridge=bridge, forms=forms, notices=notices, order=order)
 

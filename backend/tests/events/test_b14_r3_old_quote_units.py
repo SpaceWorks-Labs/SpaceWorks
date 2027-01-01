@@ -63,7 +63,7 @@ def test_a_moved_refund_share_names_the_refund_at_its_new_id():
 
 def test_a_case_grown_by_a_failed_refund_says_so_in_the_audit_log(monkeypatch):
     logged = []
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda payment: Decimal("10"))
+    monkeypatch.setattr(refund_policy, "refundable_balance", lambda payment, **_more: Decimal("10"))
     monkeypatch.setattr(services_refund_cases, "record_case",
                         lambda actor, action, case, **meta: logged.append((actor, action, meta)))
     case = SimpleNamespace(due_amount=Decimal("3"), policy_snapshot={}, save=lambda **_: None)

@@ -67,7 +67,7 @@ def test_the_taken_back_notice_says_so_and_stays_deliverable(monkeypatch):
         select_related=lambda *a: SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: reply)))))
     for name in ("feature_enabled", "module_enabled"):
         monkeypatch.setattr(platform, name, lambda *a: True)
-    monkeypatch.setattr(servability, "is_servable", lambda space: True)
+    monkeypatch.setattr(servability, "is_servable", lambda space, **_more: True)
     envelope = SimpleNamespace(context=sent["context"], audience="staff", source_id=3, makerspace_id=5)
     assert notices_r2_l21a.reply_eligible(envelope)
     reply.answer = "no"

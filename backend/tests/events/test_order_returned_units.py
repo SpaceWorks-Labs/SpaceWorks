@@ -92,8 +92,8 @@ def order(monkeypatch):
         filter=lambda **k: NS(first=lambda: row))))
     monkeypatch.setattr("apps.events.orders_returned.returned", lambda order, payment, without=None: state.back)
     monkeypatch.setattr("apps.events.orders_settlement.place_share", lambda seat, payment: D(10))
-    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda payment: state.balance)
-    monkeypatch.setattr("apps.payments.refund_policy.refundable_balance", lambda payment: state.balance)
+    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda payment, **_more: state.balance)
+    monkeypatch.setattr("apps.payments.refund_policy.refundable_balance", lambda payment, **_more: state.balance)
     monkeypatch.setattr("apps.payments.services_refund_cases._active", lambda payment: None)
     monkeypatch.setattr(orders_refund_places, "_named_by_case", lambda order, payment, case: state.named)
     return state

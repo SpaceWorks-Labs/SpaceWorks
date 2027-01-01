@@ -75,10 +75,10 @@ def test_refreshed_actor_reaches_subsequent_permission_checks_and_audit(monkeypa
     real_can, real_audit = event_authority.can, services_website.audit
     checks, audits = [], []
 
-    def check(current, target, permission):
+    def check(current, target, permission, **_more):
         assert current is not actor and current.display_name == "Current account"
         checks.append(permission)
-        return real_can(current, target, permission)
+        return real_can(current, target, permission, **_more)
 
     def audit(current_page, current, action, **meta):
         assert current is not actor and current.display_name == "Current account"

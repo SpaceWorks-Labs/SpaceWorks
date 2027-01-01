@@ -56,7 +56,7 @@ def test_one_refused_person_fails_alone_and_the_batch_completes(monkeypatch, ref
     monkeypatch.setattr(batches, "CertificateIssueBatch", SimpleNamespace(objects=SimpleNamespace(
         select_related=lambda *_: rows, select_for_update=lambda: rows)))
     monkeypatch.setattr("apps.events.event_authority._active", lambda _: True)
-    monkeypatch.setattr("apps.events.event_authority.get_event", lambda *_: None)
+    monkeypatch.setattr("apps.events.event_authority.get_event", lambda *_, **_more: None)
     monkeypatch.setattr("apps.events.services_capabilities.admit_capabilities", lambda *_, **__: None)
     monkeypatch.setattr(batches, "prepare_issuance", lambda *_, **__: SimpleNamespace(account_ids=()))
     monkeypatch.setattr(batches, "event_command", lambda *_, **__: nullcontext((SimpleNamespace(makerspace=None), None)))
@@ -96,9 +96,9 @@ def test_the_batch_notice_goes_only_to_an_issuer_who_may_still_open_it(monkeypat
     found = SimpleNamespace(filter=lambda **_: SimpleNamespace(first=lambda: batch))
     monkeypatch.setattr("apps.events.certificates.models.CertificateIssueBatch",
                         SimpleNamespace(objects=SimpleNamespace(select_related=lambda *_: found)))
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _, **_more: True)
     monkeypatch.setattr("apps.makerspaces.platform.module_enabled", lambda *_: True)
-    monkeypatch.setattr("apps.events.event_authority.can", lambda *_: allowed)
+    monkeypatch.setattr("apps.events.event_authority.can", lambda *_, **_more: allowed)
     envelope = SimpleNamespace(**{"event": batch_notices.EVENT, "audience": "member", "source_id": "9",
                                   "makerspace_id": 3, "recipient_id": 5, "context": {"batch_id": 9, "event_id": 7}, **change})
     assert batch_notices.eligible(envelope) is expected

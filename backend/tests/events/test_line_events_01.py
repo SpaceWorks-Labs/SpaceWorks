@@ -83,7 +83,7 @@ def test_approval_digest_refuses_if_any_included_event_is_out_of_scope(monkeypat
     envelope = SimpleNamespace(
         makerspace=space, recipient_id=staff.pk, context={"event_ids": [pending.pk, revoked.pk]},
     )
-    monkeypatch.setattr(event_authority, "can", lambda actor, event, permission: event.pk == pending.pk)
+    monkeypatch.setattr(event_authority, "can", lambda actor, event, permission, **_more: event.pk == pending.pk)
 
     assert approval_digest.digest_eligible(envelope) is False
     envelope.context = {"event_ids": [pending.pk]}
@@ -328,7 +328,7 @@ def test_public_certificate_share_image_cannot_be_cached(monkeypatch):
     from apps.events.certificates import output_views, outputs
 
     monkeypatch.setattr(output_views, "verified_row", lambda *args: object())
-    monkeypatch.setattr(outputs, "share_image", lambda row: b"image")
+    monkeypatch.setattr(outputs, "share_image", lambda row, **_more: b"image")
     response = output_views.PublicShareImageView().get(object(), verification_id="unused")
 
     assert response.status_code == 200
@@ -501,7 +501,7 @@ def test_unavailable_gallery_entry_does_not_hide_a_different_live_member_card(mo
     monkeypatch.setattr(photo_registration, "Event", SimpleNamespace(objects=rows))
     monkeypatch.setattr(editions, "public_surface_available", lambda key: True)
     monkeypatch.setattr(platform, "module_enabled", lambda *args: True)
-    monkeypatch.setattr(servability, "is_servable", lambda *args: True)
+    monkeypatch.setattr(servability, "is_servable", lambda *args, **_more: True)
     monkeypatch.setattr(ports, "runtime", lambda: SimpleNamespace(require_programme=lambda *args, **kwargs: None))
     entries = Mock()
     entries.filter.return_value = [object(), object()]

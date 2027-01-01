@@ -55,7 +55,7 @@ def test_readiness_uses_the_series_cover_unless_the_occurrence_overrides_it():
                             series_override_fields=[], starts_at=None, ends_at=None, status="draft", custom_form=None)
     with (
         patch.object(readiness.event_authority, "require"),
-        patch.object(readiness.event_authority, "can", side_effect=lambda actor, event, action: action == "edit_details"),
+        patch.object(readiness.event_authority, "can", side_effect=lambda actor, event, action, **_more: action == "edit_details"),
         patch.object(readiness, "aggregate", return_value={}),
         patch.object(readiness, "readiness_providers", return_value=()),
     ):

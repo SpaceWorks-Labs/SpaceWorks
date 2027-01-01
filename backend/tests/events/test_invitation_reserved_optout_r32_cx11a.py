@@ -48,8 +48,8 @@ def test_reserved_platform_invitation_readmits_live_optin_without_a_second_slot(
     original, selected, kept = email.makerspace_mail_connection, [], []
 
     with ExitStack() as guards, monkeypatch.context() as timing:
-        def selected_before_optout(space):
-            transport, sender = original(space)
+        def selected_before_optout(space, **_more):
+            transport, sender = original(space, **_more)
             assert type(transport).__module__ == "apps.integrations.mail_providers.resend"
             assert (transport.provider_source, sender,
                     transport.spaceworks_mail_config.credentials["api_key"]) == (
@@ -93,7 +93,7 @@ def test_reserved_platform_invitation_readmits_live_optin_without_a_second_slot(
         return original_send(message, **kwargs)
 
     with monkeypatch.context() as recovery:
-        recovery.setattr(email, "makerspace_mail_connection", lambda space: (transport, sender))
+        recovery.setattr(email, "makerspace_mail_connection", lambda space, **_more: (transport, sender))
         recovery.setattr(EmailMultiAlternatives, "send", accepted)
         _deliver(log)
     world.log.refresh_from_db()

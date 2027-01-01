@@ -32,7 +32,7 @@ def test_one_failing_step_leaves_the_others_their_refund(monkeypatch, caplog):
         done.append(order_id)
 
     monkeypatch.setattr(orders_refunds, "refund_step", step, raising=False)
-    monkeypatch.setattr(transaction, "on_commit", lambda work: work())
+    monkeypatch.setattr(transaction, "on_commit", lambda work, **_more: work())
     monkeypatch.setattr(orders_refunds, "EventOrder", NS(objects=NS(filter=lambda **_: _Rows([1, 2, 3]))))
     orders_refunds.after_event_charges(NS(pk=7), None)
     assert done == [2, 3, None]
@@ -41,7 +41,7 @@ def test_one_failing_step_leaves_the_others_their_refund(monkeypatch, caplog):
 
 @pytest.mark.parametrize("status", ["registered", "pending_approval", "waitlisted"])
 def test_a_step_that_comes_late_leaves_a_place_that_was_given_back(monkeypatch, status):
-    monkeypatch.setattr(services_write_boundary, "event_write", lambda work: work)
+    monkeypatch.setattr(services_write_boundary, "event_write", lambda work, **_more: work)
     monkeypatch.setattr(models.EventRegistration, "objects", NS(select_related=lambda *_: NS(get=lambda pk: NS(
         pk=pk, status=status, cancelled_at=None))))
     monkeypatch.setattr(orders_refunds, "seat_cancelled", lambda *a, **k: pytest.fail("a standing place was ended"))

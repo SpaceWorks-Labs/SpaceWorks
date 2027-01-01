@@ -111,7 +111,7 @@ def test_released_review_coverage_ignores_revoked_reviewer(world, monkeypatch):
     assignment = ApplicationReviewAssignment.objects.create(event=world.event, application=app,
         reviewer=world.other, state="submitted")
     ApplicationReview.objects.create(assignment=assignment, scores={"craft": 3})
-    monkeypatch.setattr("apps.events.event_authority.can", lambda *args: False)
+    monkeypatch.setattr("apps.events.event_authority.can", lambda *args, **_more: False)
     with pytest.raises(ProgrammeError) as exc:
         require_reviews(world.config, app, SimpleNamespace(review_override_code=""))
     assert exc.value.detail["code"] == "review_coverage_required"

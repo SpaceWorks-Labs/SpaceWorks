@@ -111,7 +111,7 @@ def test_a_cheaper_ticket_leaves_the_unsure_part_as_an_open_item(monkeypatch):
     charge = place_money.ChargeMoney(payment=NS(currency="usd"), payer_id=1, paid=D(100), price=D(100),
                                      unknown=D(80), taken=D(80))
     cases, items = [], []
-    monkeypatch.setattr(orders_give_back, "place_money", lambda _row: [charge])
+    monkeypatch.setattr(orders_give_back, "place_money", lambda _row, **_more: [charge])
     monkeypatch.setattr(orders_give_back, "_open", lambda _charge, _row, amount, **_: cases.append(amount) or amount)
     monkeypatch.setattr("apps.payments.price_drop.open_items.record", lambda *args: items.append(args[-1]))
 
@@ -158,8 +158,8 @@ def test_a_price_drop_offers_the_sure_part_and_keeps_the_rest_open(monkeypatch, 
     """100 paid, 50 of the order's money went back without a place."""
     charge = place_money.ChargeMoney(payment=NS(pk=1, currency="usd"), payer_id=1, paid=D(100), price=D(100),
                                      unknown=D(50), taken=D(50))
-    monkeypatch.setattr(place_money, "place_money", lambda _row: [charge])
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment: D(150))
+    monkeypatch.setattr(place_money, "place_money", lambda _row=None, **_more: [charge])
+    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment, **_more: D(150))
     monkeypatch.setattr(seat_charges, "type_change_paid", lambda _row: True)
     monkeypatch.setattr(find_tickets, "available", lambda _payment: D(150))
     event = NS(title="Class", starts_at=None, timezone_name="UTC", makerspace=None)
@@ -173,7 +173,7 @@ def test_a_price_drop_offers_the_sure_part_and_keeps_the_rest_open(monkeypatch, 
 def test_a_cancelled_pass_date_is_not_paid_out_of_money_without_a_place(monkeypatch):
     payment = NS(status="paid_online", tax_snapshot=None, currency="usd")
     charge = place_money.ChargeMoney(payment=payment, payer_id=1, paid=D(100), unknown=D(20), taken=D(20))
-    monkeypatch.setattr(orders_settlement, "order_payment", lambda _order: payment)
+    monkeypatch.setattr(orders_settlement, "order_payment", lambda _order, **_more: payment)
     monkeypatch.setattr(orders_refunds, "place_money", lambda **_: [charge])
 
     assert orders_refunds._occurrence_owed(NS(order=None), D(30)) == 10

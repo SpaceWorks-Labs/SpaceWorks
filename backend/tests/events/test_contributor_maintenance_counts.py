@@ -24,7 +24,7 @@ def test_a_space_without_offers_to_send_adds_nothing_to_the_count(monkeypatch, r
         monkeypatch.setattr(module, name, MagicMock())
     for worker in (contribution, mentoring):
         monkeypatch.setattr(worker, "candidates", MagicMock())
-    monkeypatch.setattr(tasks_contributions.rotation, "take", lambda *_: [])
+    monkeypatch.setattr(tasks_contributions.rotation, "take", lambda *_, **_more: [])
     resend.__name__ = "resend_unsent_offers"
     counts = {"processed": 0, "failed": 0, "skipped": 0}
     tasks_contributions.maintain_tenant(SimpleNamespace(pk=1), counts)

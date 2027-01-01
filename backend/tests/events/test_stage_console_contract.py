@@ -28,7 +28,7 @@ MANAGER = SimpleNamespace(pk=1)
 
 
 def stub_authority(monkeypatch, *, edit=True, full=True):
-    monkeypatch.setattr(event_authority, "can", lambda actor, event, permission: edit)
+    monkeypatch.setattr(event_authority, "can", lambda actor, event, permission, **_more: edit)
     monkeypatch.setattr(event_authority, "can_manage_grants", lambda actor, event: full)
     monkeypatch.setattr(console, "published_revisions", lambda space, ids: {pk: list(PUBLISHED) for pk in ids})
     monkeypatch.setattr(activation_runs, "recent_runs", lambda definition, actor: [])

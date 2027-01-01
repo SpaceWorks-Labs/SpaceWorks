@@ -27,7 +27,7 @@ def test_a_draft_cannot_hide_the_published_block_from_the_buttons(monkeypatch):
     from apps.events import event_authority
     from apps.events.staged_forms.serializers import StageDefinitionDetailSerializer
 
-    monkeypatch.setattr(event_authority, "can", lambda actor, event, action: True)
+    monkeypatch.setattr(event_authority, "can", lambda actor, event, action, **_more: True)
     monkeypatch.setattr(event_authority, "can_manage_grants", lambda actor, event: False)
     row = EventStageForm(pk=1, event=Event(pk=1), state="published", missed_action="block",
                          current_revision=EventFormRevision(pk=1, revision=1), published_revision_number=1,

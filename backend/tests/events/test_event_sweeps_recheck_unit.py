@@ -27,8 +27,8 @@ def test_a_team_charge_is_raised_only_while_it_is_owed(monkeypatch, owes, charge
     monkeypatch.setattr(charge_sweep, "lock_makerspace", lambda *a, **k: calls.append("space"))
     monkeypatch.setattr(charge_sweep, "Event", Row(objects=Row(select_related=lambda *_a: Row(get=lambda **_k: event))))
     monkeypatch.setattr(team_payments, "missing_charges", lambda _event: calls.append("asked") or [team] * owes)
-    monkeypatch.setattr(programme_charges, "find_charge", lambda *_a: charge)
-    monkeypatch.setattr(team_payments, "raise_team_charge", lambda _team: calls.append("raised"))
+    monkeypatch.setattr(programme_charges, "find_charge", lambda *_a, **_more: charge)
+    monkeypatch.setattr(team_payments, "raise_team_charge", lambda _team, *_rest: calls.append("raised"))
     charge_sweep._raise_owed.__wrapped__(event, 3)
     assert calls == ["space", "asked"] + ["raised"] * raised
 

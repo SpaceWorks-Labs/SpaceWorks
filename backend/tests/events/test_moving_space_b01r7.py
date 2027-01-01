@@ -20,10 +20,10 @@ def test_a_moving_space_is_skipped_with_one_line_and_no_alert(monkeypatch):
     monkeypatch.setattr(operation_failure_policy, "safely", lambda **kw: sent.append(kw))
     monkeypatch.setattr(tasks_programme, "runtime_active", lambda app: True)
     monkeypatch.setattr(tasks_programme, "servable_queryset", lambda rows, **kw: rows)
-    monkeypatch.setattr(tasks_programme.bounded, "page", lambda rows, label: rows)
+    monkeypatch.setattr(tasks_programme.bounded, "page", lambda rows, label, **_more: rows)
     monkeypatch.setattr(tasks_programme, "logger", SimpleNamespace(
         info=lambda message, **kw: lines.append("info"), exception=lambda message, **kw: lines.append("error")))
-    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda source: {5})
+    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda source, *_rest: {5})
     monkeypatch.setattr(HackathonConfig, "objects", SimpleNamespace(filter=lambda **kw: SimpleNamespace(
         select_related=lambda *a: SimpleNamespace(order_by=lambda *b: [config]))))
     monkeypatch.setattr(admission_transactions, "feature_enabled", lambda space, key: True)

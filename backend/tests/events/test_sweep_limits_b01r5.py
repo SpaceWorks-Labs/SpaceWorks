@@ -58,7 +58,7 @@ def test_offers_of_finished_events_close_without_mail(monkeypatch, status, quiet
     told = []
     _sweepable(monkeypatch, event, offer)
     monkeypatch.setattr(admission_rsvp, "end_group_locked", lambda ctx, rows, state, **kw: told.append(kw["quiet"]))
-    monkeypatch.setattr(admission_promotion, "promote_after_release", lambda ctx: None)
+    monkeypatch.setattr(admission_promotion, "promote_after_release", lambda ctx, **_more: None)
     assert maintenance.expire_due(event_id=1) == 1 and told == [quiet]
 
 
@@ -95,6 +95,6 @@ def test_missed_offers_are_not_expired_while_their_renewal_fails(monkeypatch):
     event = SimpleNamespace(status="published", ends_at=timezone.now() + timedelta(days=1))
     _sweepable(monkeypatch, event, None)
     monkeypatch.setattr(maintenance, "HackathonApplication", SimpleNamespace(objects=Rows()))
-    monkeypatch.setattr(admission_promotion, "promote_after_release", lambda ctx: None)
+    monkeypatch.setattr(admission_promotion, "promote_after_release", lambda ctx, **_more: None)
     assert maintenance.expire_due(event_id=1, keep_missed=True) == 0
     assert asked[-1]["rsvp_due_at__gt"] < timezone.now() - timedelta(minutes=55)

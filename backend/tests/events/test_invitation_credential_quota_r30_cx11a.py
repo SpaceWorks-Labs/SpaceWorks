@@ -224,11 +224,11 @@ def test_queued_invitation_rechecks_platform_reservation_after_claim_before_tran
             guards.enter_context(no_writes())
         else:
             original = email.makerspace_mail_connection
-            def changed(space):
+            def changed(space, **_more):
                 remove_own(world, space, inherit=True)
                 snapshots.append(snapshot(world))
                 guards.enter_context(no_writes())
-                return original(space)
+                return original(space, **_more)
             timing.setattr(email, "makerspace_mail_connection", changed)
         _deliver(claimed)
     assert len(snapshots) == 1 and snapshot(world) == snapshots[0]

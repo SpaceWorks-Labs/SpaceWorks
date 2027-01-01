@@ -36,7 +36,7 @@ class World:
         monkeypatch.setattr(notifications, "card_issued", self.card_issued)
         monkeypatch.setattr(notice_admission, "run_admitted", lambda _event, work: work())
         monkeypatch.setattr(id_cards, "reconcile_due", lambda limit: sorted(world.events))
-        monkeypatch.setattr(id_cards, "reconcile_event", lambda _pk, mails: (0, 0))
+        monkeypatch.setattr(id_cards, "reconcile_event", lambda _pk, mails=10, **_more: (0, 0))
 
     def event(self, pk, holders, starts_in=timedelta(days=1), answer=WRITTEN, before=()):
         self.events[pk] = models.Event(pk=pk, makerspace_id=3, starts_at=NOW + starts_in)

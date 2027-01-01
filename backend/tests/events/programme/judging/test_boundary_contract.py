@@ -54,7 +54,7 @@ def test_fences_are_acquired_before_the_event_and_authority_rows(monkeypatch):
     monkeypatch.setattr(boundary, "runtime", lambda: ports)
     monkeypatch.setattr("apps.events.services_write_boundary.write_boundary", write_boundary)
     monkeypatch.setattr("apps.events.programme_locks.current_locks", lambda event_id: object())
-    monkeypatch.setattr(boundary.event_authority, "get_event", lambda *args: event)
+    monkeypatch.setattr(boundary.event_authority, "get_event", lambda *args, **_more: event)
     monkeypatch.setattr(boundary.event_authority, "require", lambda *args: None)
     with boundary.mutation(42, actor, account_ids=(5,)):
         observed.append("domain")

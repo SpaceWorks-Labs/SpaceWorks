@@ -58,9 +58,9 @@ def test_selected_platform_http_credentials_require_one_slot_even_after_own_cred
     before = snapshot(world)
 
     with ExitStack() as guards, monkeypatch.context() as timing:
-        def select_then_restore(space):
+        def select_then_restore(space, **_more):
             remove_own(world, space, inherit=True)
-            transport, sender = original(space)
+            transport, sender = original(space, **_more)
             # This is the actual HTTP backend/configuration, not a mocked tuple.
             assert type(transport).__module__ == "apps.integrations.mail_providers.resend"
             assert (transport.spaceworks_mail_config.provider, transport.spaceworks_mail_config.sender,
@@ -110,7 +110,7 @@ def test_selected_platform_http_credentials_require_one_slot_even_after_own_cred
         return original_send(message, **kwargs)
 
     with monkeypatch.context() as recovery:
-        recovery.setattr(email, "makerspace_mail_connection", lambda space: (transport, sender))
+        recovery.setattr(email, "makerspace_mail_connection", lambda space, **_more: (transport, sender))
         recovery.setattr(EmailMultiAlternatives, "send", accepted)
         _deliver(claimed)
     world.log.refresh_from_db()

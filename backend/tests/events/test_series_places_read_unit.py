@@ -25,7 +25,7 @@ def boundary(monkeypatch):
 
 
 def _read(monkeypatch, *, series_staff, series=SERIES, events=OCCURRENCES):
-    monkeypatch.setattr(views.event_authority, "can", lambda actor, target, permission: series_staff)
+    monkeypatch.setattr(views.event_authority, "can", lambda actor, target, permission, **_more: series_staff)
     with strict_scope(fresh=True):
         issue_grant(event_ids=OCCURRENCES[:1], tenant_ids=(7,), account_ids=(), subject=("one",), capabilities=("events",))
         with views.places_read(object(), series, 7):

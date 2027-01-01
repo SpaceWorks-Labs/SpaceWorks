@@ -20,7 +20,7 @@ def run(monkeypatch):
     monkeypatch.setattr(work_models, "StageActivationJob", SimpleNamespace(objects=rows))
     monkeypatch.setattr(transactions, "require_outer", lambda *a: None)
     monkeypatch.setattr(activation_runs.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(activation_runs.event_authority, "can", lambda *a: True)
+    monkeypatch.setattr(activation_runs.event_authority, "can", lambda *a, **_more: True)
     audits = []
     monkeypatch.setattr("apps.audit.services.record", lambda *a, **k: audits.append(k["meta"]))
     monkeypatch.setattr(trigger_service, "catchup_subject", lambda definition, *, event, owner_id: owner_id)

@@ -52,7 +52,7 @@ def test_a_crew_place_on_a_cancelled_row_drops_the_old_reply(monkeypatch):
     monkeypatch.setattr(crew_workflow, "EventCrewMember", SimpleNamespace(objects=SimpleNamespace(
         select_for_update=lambda: SimpleNamespace(filter=lambda **kw: SimpleNamespace(first=lambda: None)))))
     monkeypatch.setattr(events_admission, "outside_fence", nullcontext)
-    monkeypatch.setattr(minors_guard, "require_minor_clearance", lambda *a: None)
+    monkeypatch.setattr(minors_guard, "require_minor_clearance", lambda *a, **_more: None)
     monkeypatch.setattr(person_admission, "shares_contact", lambda *a: False)
     monkeypatch.setattr("apps.events.services_calendar.calendar_registration_changed", lambda row: None)
     monkeypatch.setattr(crew_workflow.audit, "record", lambda *a, **kw: None)

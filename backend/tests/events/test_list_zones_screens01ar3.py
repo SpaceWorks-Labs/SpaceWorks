@@ -64,7 +64,7 @@ def test_insights_and_series_turnout_name_each_events_zone(monkeypatch):
 
 def test_the_loans_linked_event_names_its_zone(monkeypatch):
     monkeypatch.setattr(loan_context_services, "_event", lambda *_args: _event())
-    monkeypatch.setattr(event_authority, "can", lambda *_args: False)
+    monkeypatch.setattr(event_authority, "can", lambda *_args, **_more: False)
     link = SimpleNamespace(makerspace_id=3, active=True, event_id=7, participant_registration_id=None, revision=1)
     answer = loan_context_services._view(None, SimpleNamespace(makerspace_id=3), link, None)
     assert answer["timezone_name"] == ZONE and "timezone_name" in EventContextResponse().fields
@@ -72,7 +72,7 @@ def test_the_loans_linked_event_names_its_zone(monkeypatch):
 
 def test_the_event_beside_a_check_in_names_its_zone(monkeypatch):
     monkeypatch.setattr(related, "module_enabled", lambda *_args: True)
-    monkeypatch.setattr(event_authority, "can", lambda *_args: True)
+    monkeypatch.setattr(event_authority, "can", lambda *_args, **_more: True)
     session = SimpleNamespace(event_registration=SimpleNamespace(event=_event(), status="attended"))
     answer = related._event(None, SimpleNamespace(pk=3), session)
     assert RelatedEventSerializer(answer).data["timezone_name"] == ZONE

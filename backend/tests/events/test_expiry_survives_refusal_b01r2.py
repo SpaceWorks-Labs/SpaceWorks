@@ -8,7 +8,7 @@ from apps.events.hackathons import admission_maintenance as maintenance, admissi
 
 
 def test_the_sweep_returns_when_promotion_is_refused(monkeypatch):
-    def refuse(ctx):
+    def refuse(ctx, **_more):
         raise ValidationError({"registration_audience": ["Enable this event audience feature first."]})
 
     monkeypatch.setattr(maintenance, "maintenance_boundary", lambda event_id: nullcontext(SimpleNamespace(event=SimpleNamespace(

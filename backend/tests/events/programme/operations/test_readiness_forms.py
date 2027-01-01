@@ -18,7 +18,7 @@ def test_readiness_does_not_query_inaccessible_counts_or_providers(monkeypatch):
     event = SimpleNamespace(pk=42, version=4, status="published", makerspace=object(), registrations=Mock())
     summarize = Mock()
     monkeypatch.setattr(readiness.event_authority, "require", Mock())
-    monkeypatch.setattr(readiness.event_authority, "can", lambda *args: False)
+    monkeypatch.setattr(readiness.event_authority, "can", lambda *args, **_more: False)
     monkeypatch.setattr(readiness, "readiness_providers", lambda: (
         ReadinessProvider("help", "mentor_queue", "Help", "mentoring", "events.mentoring", summarize),))
     data = readiness.project_readiness(event, actor=object())
@@ -30,7 +30,7 @@ def test_readiness_does_not_query_inaccessible_counts_or_providers(monkeypatch):
 def test_provider_counts_are_not_duplicated_by_ops(monkeypatch):
     event = SimpleNamespace(pk=42, version=4, status="published", makerspace=object(), registrations=Mock())
     monkeypatch.setattr(readiness.event_authority, "require", Mock())
-    monkeypatch.setattr(readiness.event_authority, "can", lambda actor, event, permission: permission == "mentor_queue")
+    monkeypatch.setattr(readiness.event_authority, "can", lambda actor, event, permission, **_more: permission == "mentor_queue")
     monkeypatch.setattr(readiness, "feature_enabled", lambda *args: True)
     summarize = Mock(return_value={"status": "action", "count": 3})
     monkeypatch.setattr(readiness, "readiness_providers", lambda: (

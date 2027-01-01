@@ -55,7 +55,7 @@ def test_only_the_buyers_own_place_gets_the_reason(monkeypatch, buyers, back, ke
     monkeypatch.setattr(orders_seating, "_open_seat", lambda event, seat_id: NS(order=NS(), seating_problem=""))
     monkeypatch.setattr(orders_seating, "mark", lambda seat, problem, **k: marked.append(problem))
     monkeypatch.setattr(orders_attendees, "is_buyer_seat", lambda seat: buyers)
-    monkeypatch.setattr(orders_money_back, "money_back", lambda seat, partly=False: back)
+    monkeypatch.setattr(orders_money_back, "money_back", lambda seat, partly=False, **_more: back)
     unwrap(orders_seating._keep_reason)(None, actor=None, seat_id=1, problem="closed")
     assert marked == [kept]
 

@@ -19,7 +19,7 @@ def test_rtl_reorders_each_wrapped_line_without_moving_last_words_to_first(monke
         def wrap(self, width, height):
             return width, 10 if len(self.markup.split()) <= 2 else 20
 
-    def visual(text, family, bold):
+    def visual(text, family, bold, **_more):
         return get_display(reshape(text))
 
     monkeypatch.setattr(reportlab.platypus, "Paragraph", TwoWordLine)
@@ -44,7 +44,7 @@ def test_rtl_unbreakable_word_requests_smaller_font_instead_of_clipping(monkeypa
             return width, 20
 
     monkeypatch.setattr(reportlab.platypus, "Paragraph", TooWide)
-    monkeypatch.setattr(printable_pdf, "font_markup", lambda text, family, bold: text)
+    monkeypatch.setattr(printable_pdf, "font_markup", lambda text, family, bold, **_more: text)
     assert printable_pdf.rtl_markup(
         "\u0627\u0633\u0645\u0637\u0648\u064a\u0644", {"font": "sans", "bold": False}, SimpleNamespace(leading=10), 1,
     ) is None

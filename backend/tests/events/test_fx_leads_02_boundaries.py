@@ -160,7 +160,7 @@ def test_masked_guest_search_does_not_query_guest_pii(monkeypatch):
     request = SimpleNamespace(user=object())
     monkeypatch.setattr(views_staff_lists, "resolve", lambda *args: (event, spec, project, {"q": "Guest"}))
     monkeypatch.setattr(views_staff_lists, "columns_for", lambda spec, event: [])
-    monkeypatch.setattr("apps.accounts.pii_presentation.pii_visible", lambda *args: False)
+    monkeypatch.setattr("apps.accounts.pii_presentation.pii_visible", lambda *args, **_more: False)
     page = Mock(return_value=object())
     monkeypatch.setattr(views_staff_lists, "paginated", page)
     views_staff_lists.EventStaffList().get(request, 1, "guests")

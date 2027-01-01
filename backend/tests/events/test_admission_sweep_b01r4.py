@@ -18,9 +18,9 @@ def test_an_applications_only_space_is_swept(monkeypatch):
     monkeypatch.setattr(operation_failure_policy, "safely", lambda **kw: None)
     monkeypatch.setattr(tasks_programme, "runtime_active", lambda app: True)
     monkeypatch.setattr(tasks_programme, "servable_queryset", lambda rows, **kw: rows)
-    monkeypatch.setattr(tasks_programme.bounded, "page", lambda rows, label: rows)
+    monkeypatch.setattr(tasks_programme.bounded, "page", lambda rows, label, **_more: rows)
     monkeypatch.setattr(scheduled_scope, "live_space_ids",
-                        lambda source: {5} if "events.applications" in source.split("|") else set())
+                        lambda source, *_rest: {5} if "events.applications" in source.split("|") else set())
     monkeypatch.setattr(HackathonConfig, "objects", SimpleNamespace(filter=lambda **kw: SimpleNamespace(
         select_related=lambda *a: SimpleNamespace(
             order_by=lambda *b: [config] if kw["event__makerspace_id__in"] else []))))

@@ -27,9 +27,9 @@ def test_the_first_ticket_and_a_paid_change_are_each_payers(monkeypatch):
     orders = MagicMock()
     orders.filter.return_value.order_by.return_value = [NS(pk=5, total=D(200))]
     monkeypatch.setattr(EventOrder, "objects", orders)
-    monkeypatch.setattr(orders_settlement, "order_payment", lambda row: change if getattr(row, "pk", 0) == 5 else first)
+    monkeypatch.setattr(orders_settlement, "order_payment", lambda row, **_more: change if getattr(row, "pk", 0) == 5 else first)
     monkeypatch.setattr(orders_settlement, "place_share", lambda *_: D(100))
-    monkeypatch.setattr(orders_returned, "returned", lambda *_: orders_returned.Returned())
+    monkeypatch.setattr(orders_returned, "returned", lambda *_, **_more: orders_returned.Returned())
     monkeypatch.setattr(open_items, "rows_for_registration", lambda *_: {})
     monkeypatch.setattr(open_items, "hand_refunds", lambda *_: D(0))
     monkeypatch.setattr(Refund, "counted_total", classmethod(lambda cls, payment, capture=None: D(0)))
@@ -57,9 +57,9 @@ def test_a_refund_without_a_name_is_the_only_places(monkeypatch, addon, left, un
     monkeypatch.setattr("apps.events.orders_money_back.room_for", lambda *_: D(0))
     payment = _payment(1, member=10)
     order = NS(seats=NS(count=lambda: 1), lines=NS(filter=lambda **_: NS(exists=lambda: addon)))
-    monkeypatch.setattr(orders_settlement, "order_payment", lambda _order: payment)
+    monkeypatch.setattr(orders_settlement, "order_payment", lambda _order, **_more: payment)
     monkeypatch.setattr(orders_settlement, "place_share", lambda *_: D(100))
-    monkeypatch.setattr(orders_returned, "returned", lambda *_: orders_returned.Returned(unknown=D(100)))
+    monkeypatch.setattr(orders_returned, "returned", lambda *_, **_more: orders_returned.Returned(unknown=D(100)))
     monkeypatch.setattr(open_items, "hand_refunds", lambda *_: D(0))
     monkeypatch.setattr(Refund, "counted_total", classmethod(lambda cls, payment, capture=None: D(100)))
 

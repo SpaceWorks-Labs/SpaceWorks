@@ -19,7 +19,7 @@ SUBJECTS = [{"subject_kind": "registration", "subject_id": OUTSIDE, "kind": "att
 @pytest.fixture(autouse=True)
 def limited_actor(monkeypatch):
     monkeypatch.setattr(unit_scope, "allowed_ids", lambda *args: {IN_UNIT})
-    monkeypatch.setattr(event_authority, "get_event", lambda *args: EVENT)
+    monkeypatch.setattr(event_authority, "get_event", lambda *args, **_more: EVENT)
     monkeypatch.setattr(event_authority, "require", lambda *args: None)
 
 
@@ -92,7 +92,7 @@ def test_the_progress_report_does_not_name_a_judge_outside_the_unit(monkeypatch)
     monkeypatch.setattr(progress, "runtime", lambda: SimpleNamespace(
         require_programme=lambda event: None, judge=lambda pk: SimpleNamespace(member_id=OUTSIDE)))
     monkeypatch.setattr(progress, "round_calculation", lambda round: {"rows": []})
-    monkeypatch.setattr(pii_presentation, "pii_visible", lambda *args: True)
+    monkeypatch.setattr(pii_presentation, "pii_visible", lambda *args, **_more: True)
     person = SimpleNamespace(pk=OUTSIDE, display_name="Named Judge", username="judge")
     monkeypatch.setattr(User, "objects", SimpleNamespace(
         filter=lambda pk__in: SimpleNamespace(only=lambda *a: [person] if OUTSIDE in pk__in else [])))

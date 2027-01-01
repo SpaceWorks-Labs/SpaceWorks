@@ -16,7 +16,7 @@ def test_the_programme_editor_the_application_settings_and_the_posting_carry_it(
     row = SimpleNamespace(form_schema=AGED, **{key: None for key in (
         "briefing", "skills", "visibility", "approval_required", "opens_at", "closes_at",
         "requirements", "permission_preset")})
-    monkeypatch.setattr(projections, "posting", lambda item: {})
+    monkeypatch.setattr(projections, "posting", lambda item, **_more: {})
     monkeypatch.setattr("django.forms.models.model_to_dict", lambda *a, **k: {})
     monkeypatch.setattr(admission_config, "occupancy", lambda *a: {})
     monkeypatch.setattr(admission_config.HackathonCocRevision, "objects",

@@ -44,7 +44,7 @@ def test_disabled_config_rubric_validates_revision_even_without_criteria():
 def test_finalist_preview_rejects_the_whole_invalid_manual_selection(monkeypatch):
     from apps.events.judging import feature
 
-    monkeypatch.setattr(event_authority, "get_event", lambda *args: object())
+    monkeypatch.setattr(event_authority, "get_event", lambda *args, **_more: object())
     monkeypatch.setattr(finalists, "runtime", lambda: SimpleNamespace(require_programme=lambda event: None))
     monkeypatch.setattr(feature, "require_capability", lambda *args: None)
 
@@ -262,7 +262,7 @@ def test_only_the_requested_ballot_page_is_projected(monkeypatch):
 
     monkeypatch.setattr(views.ballots, "listing", lambda *args, **kwargs: (SimpleNamespace(makerspace_id=2), rows, False))
     monkeypatch.setattr(views.ballots, "row_projection", project)
-    monkeypatch.setattr(views, "PeoplesChoiceVoteRowRead", lambda values, **kwargs: SimpleNamespace(data=values))
+    monkeypatch.setattr(views, "PeoplesChoiceVoteRowRead", lambda values=None, **kwargs: SimpleNamespace(data=values))
     request = Request(APIRequestFactory().get("/vote-log", {"page": 2}))
     request.user = object()
 

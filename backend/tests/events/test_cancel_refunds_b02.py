@@ -63,7 +63,7 @@ def test_settlement_that_arrives_after_the_event_closed_owes_the_money_back():
 def test_a_failed_refund_hook_logs_its_cause(monkeypatch, caplog, django_capture_on_commit_callbacks):
     _space, event, staff, _ticket = ticketed_event(amount=0)
 
-    def broken(function):
+    def broken(function, **_more):
         def run(*args, **kwargs):
             raise RuntimeError("boom")
         return run

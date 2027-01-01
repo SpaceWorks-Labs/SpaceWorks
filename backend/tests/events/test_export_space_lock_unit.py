@@ -69,7 +69,7 @@ def scores(monkeypatch):
     monkeypatch.setattr(views_e_b4, "require_capability", lambda *args: None)
     monkeypatch.setattr(views_e_b4.exports, "scores_columns", lambda *args: ["rank"])
     monkeypatch.setattr(views_e_b4.exports, "scores_rows", lambda *args, **kwargs: [])
-    monkeypatch.setattr(pii_presentation, "pii_visible", lambda *args: True)
+    monkeypatch.setattr(pii_presentation, "pii_visible", lambda *args, **_more: True)
     monkeypatch.setattr(unit_scope, "allowed_ids", lambda *args: None)
     views_e_b4.ScoresExport().get(NS(user=None, query_params={}), 3)
 

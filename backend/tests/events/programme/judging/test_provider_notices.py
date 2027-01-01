@@ -45,7 +45,7 @@ def test_assigned_notice_refuses_conflicted_or_superseded_work(monkeypatch):
 def test_disabled_volunteering_suppresses_withdrawal_notices(monkeypatch):
     from apps.events.contributions.runtime_notices import contribution_recipients
     from apps.makerspaces import platform, servability
-    monkeypatch.setattr(servability, "is_servable", lambda _: True)
+    monkeypatch.setattr(servability, "is_servable", lambda _, **_more: True)
     monkeypatch.setattr(platform, "module_enabled", lambda *args: True)
     monkeypatch.setattr(platform, "feature_enabled", lambda *args: False)
     row = SimpleNamespace(event=SimpleNamespace(makerspace=object()), signup_id=9, kind="cancelled",

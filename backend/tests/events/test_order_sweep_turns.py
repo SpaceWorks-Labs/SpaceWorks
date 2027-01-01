@@ -28,7 +28,7 @@ def expired_order(slug, hours, *, hold=True):
 @pytest.mark.parametrize("how", CLOSED)
 def test_both_spaces_get_their_turn_to_expire(monkeypatch, how):
     monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids",
-                        lambda source: set(EventOrder.objects.values_list("makerspace_id", flat=True)))
+                        lambda source, *_rest: set(EventOrder.objects.values_list("makerspace_id", flat=True)))
     closed, waiting = expired_order(f"turn-closed-{how}", 40), expired_order(f"turn-open-{how}", 1)
     close(closed.makerspace, how)
     asked = []
@@ -45,7 +45,7 @@ def test_both_spaces_get_their_turn_to_expire(monkeypatch, how):
 @pytest.mark.parametrize("how", CLOSED)
 def test_a_closed_space_is_not_reminded_and_holds_nobody_back(monkeypatch, how):
     monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids",
-                        lambda source: set(EventOrder.objects.values_list("makerspace_id", flat=True)))
+                        lambda source, *_rest: set(EventOrder.objects.values_list("makerspace_id", flat=True)))
     closed, waiting = (expired_order(f"remind-{name}-{how}", 48, hold=False) for name in ("closed", "open"))
     close(closed.makerspace, how)
 

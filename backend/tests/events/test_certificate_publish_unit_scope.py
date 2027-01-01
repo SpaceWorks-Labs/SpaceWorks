@@ -26,7 +26,7 @@ def _enqueue(monkeypatch, *, limited, already_on=False, requested=None):
                                recipient=lambda kind, pk: SimpleNamespace(member_id=pk))
     monkeypatch.setattr(member_unit_scope, "_is_narrowed", lambda *args: limited)
     monkeypatch.setattr(unit_scope, "allowed_ids", lambda *args: {MEMBER} if limited else None)
-    monkeypatch.setattr(event_authority, "get_event", lambda *args: EVENT)
+    monkeypatch.setattr(event_authority, "get_event", lambda *args, **_more: EVENT)
     monkeypatch.setattr(services_capabilities, "admit_capabilities", create_autospec(services_capabilities.admit_capabilities, return_value=None))
     monkeypatch.setattr(batches, "prepare_issuance", lambda *args, **kwargs: prepared)
     monkeypatch.setattr(batches, "event_command", lambda *args, **kwargs: nullcontext((EVENT, object())))

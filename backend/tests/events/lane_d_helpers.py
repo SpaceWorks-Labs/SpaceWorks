@@ -47,7 +47,7 @@ def smtp(monkeypatch):
     from django.core.mail import EmailMultiAlternatives
     send = Mock(return_value=1)
     monkeypatch.setattr(EmailMultiAlternatives, "send", send)
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda space: (None, "staff@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda space, **_more: (None, "staff@example.test"))
     return send
 
 

@@ -19,12 +19,12 @@ def test_files_of_another_owner_do_not_use_up_the_limit(monkeypatch):
     monkeypatch.setattr(models, "Event", Row(objects=Row(only=lambda *_n: Row(filter=lambda **_k: one))))
     monkeypatch.setattr(services_core, "lock_event_parent", lambda *_a, **_k: one)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", lambda _space: None)
-    monkeypatch.setattr(website_revisions, "prune_history_locked", lambda _page: None)
+    monkeypatch.setattr(website_revisions, "prune_history_locked", lambda _page, **_more: None)
     monkeypatch.setattr(website_revisions, "draft_asset_ids", lambda _page: ())
     monkeypatch.setattr(cleanup.website_assets, "owns", lambda key, *_a, **_k: int(key) > 60)
     monkeypatch.setattr(cleanup, "schedule", lambda asset: asset.pk)
     monkeypatch.setattr(transaction, "on_commit", lambda *_a, **_k: None)
-    monkeypatch.setattr(services_website, "bump", lambda _page: None)
+    monkeypatch.setattr(services_website, "bump", lambda _page, *_rest: None)
     monkeypatch.setattr(cleanup, "record", lambda *_a, **_k: None)
 
     assert cleanup.collect_unattached.__wrapped__(9) == 50

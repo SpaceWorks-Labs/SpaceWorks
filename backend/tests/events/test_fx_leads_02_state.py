@@ -101,7 +101,7 @@ def test_free_tick_resumes_other_certificate_batches_after_an_error(monkeypatch)
     batches = [SimpleNamespace(pk=1), SimpleNamespace(pk=2)]
     rows.filter.return_value.order_by.return_value = batches
     monkeypatch.setattr(models.CertificateIssueBatch, "objects", rows)
-    monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda key: ())
+    monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda key, *_rest: ())
     monkeypatch.setattr(tasks_sweeps, "take_ids", lambda *args, **kwargs: [1, 2])
     monkeypatch.setattr(tasks.bounded, "active", lambda: True)
     monkeypatch.setattr(tasks.bounded, "items", iter)
@@ -291,7 +291,7 @@ def test_certificate_list_projects_annotated_publication_without_policy_lookup(m
 def test_issued_certificates_do_not_send_oversized_offsets(monkeypatch):
     from apps.events.certificates import issue_views
 
-    monkeypatch.setattr(issue_views.event_authority, "get_event", lambda *args: SimpleNamespace(makerspace_id=7))
+    monkeypatch.setattr(issue_views.event_authority, "get_event", lambda *args, **_more: SimpleNamespace(makerspace_id=7))
     rows = Mock()
     rows.select_related.return_value.order_by.return_value = rows
     rows.count.return_value = 3
@@ -626,7 +626,7 @@ def test_pending_prize_notice_is_refused_when_payouts_are_turned_off(monkeypatch
     manager.filter.return_value.exists.return_value = False
     monkeypatch.setattr(HackathonPrizePayout, "objects", manager)
     monkeypatch.setattr("apps.makerspaces.platform.module_enabled", lambda *args: True)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda *args: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda *args, **_more: True)
     envelope = SimpleNamespace(source_id="12", context={"payout_id": 12, "event_id": 24},
                                recipient_id=5, makerspace_id=9, audience="requester")
     monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda space, key: True)

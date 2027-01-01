@@ -18,11 +18,11 @@ from apps.payments.models import Payment, RefundCase
 def _setup(monkeypatch, status, *, balance=10, decided=False):
     payment = SimpleNamespace(status=status, amount=10, pk=1)
     raised, voided = Mock(), Mock()
-    monkeypatch.setattr(programme_charges, "find_charge", lambda *args: payment)
+    monkeypatch.setattr(programme_charges, "find_charge", lambda *args, **_more: payment)
     monkeypatch.setattr(programme_charges, "raise_charge", raised)
     monkeypatch.setattr(promotion_fees, "entry_fee", lambda event: 10)
     monkeypatch.setattr(services_refund_cases, "void_reversed_due_case", voided)
-    monkeypatch.setattr(refund_policy, "unrefunded_balance", lambda row: balance)
+    monkeypatch.setattr(refund_policy, "unrefunded_balance", lambda row, **_more: balance)
     cases = Mock()
     cases.filter.return_value.exists.return_value = decided
     monkeypatch.setattr(RefundCase, "objects", cases)
@@ -93,7 +93,7 @@ def test_a_repeated_promotion_still_names_the_refunded_fees(monkeypatch):
     port.receipt.return_value = kept
     monkeypatch.setattr(stage_promotion, "boundary", lambda: port)
     monkeypatch.setattr(event_authority, "require", Mock())
-    monkeypatch.setattr(stage_shortlists, "_stage", lambda event, pk: pk)
+    monkeypatch.setattr(stage_shortlists, "_stage", lambda event, pk, **_more: pk)
     monkeypatch.setattr(stage_shortlists, "projection", lambda event, stage: {"entries": []})
     again = stage_promotion.promote_next(actor=SimpleNamespace(pk=1), event_id=1, stage_id=2,
                                          values={"withdrawn_submission_id": 3, "operation_id": "x"})

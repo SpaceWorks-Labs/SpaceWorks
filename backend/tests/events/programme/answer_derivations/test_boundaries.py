@@ -74,7 +74,7 @@ def test_encryption_flag_off_fails_before_key_loader(settings, monkeypatch):
 def test_projection_omits_source_dob_and_key_data(monkeypatch):
     event = SimpleNamespace(starts_at=datetime(2026, 12, 1, tzinfo=UTC), timezone_name="UTC")
     row = SimpleNamespace(question_id="age", locked_at=None, event=event, source_dob_envelope="secret")
-    monkeypatch.setattr(serialization, "decrypt_source", lambda row: "2004-05-12")
+    monkeypatch.setattr(serialization, "decrypt_source", lambda row, **_more: "2004-05-12")
     assert serialization._project(row) == {
         "id": "age", "type": "age_at_event", "value": 22,
         "as_of_date": "2026-12-01", "locked": False,

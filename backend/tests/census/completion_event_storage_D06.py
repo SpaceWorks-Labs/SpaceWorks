@@ -94,7 +94,9 @@ def prepare(site, fault, monkeypatch):
             asset.declared_bytes = SINGLE_LIMIT
             call = lambda: store.initialize(asset, now=timezone.now())
         elif owner == "complete":
-            sdk.list_parts.return_value = {"Parts": [{"PartNumber": 1, "ETag": "etag", "Size": 4}]}
+            # One part of four bytes: as many as the declared size needs, so completion reaches the provider.
+            # An override, because the recorder's side effect ignores ``return_value``.
+            fault.overrides["list_parts"] = lambda **_: {"Parts": [{"PartNumber": 1, "ETag": "etag", "Size": 4}]}
             call = lambda: store.complete(asset)
         elif owner == "freeze":
             call = lambda: store.freeze(FrozenObject("staging/" + KEY, 4, "etag", "v1"), KEY)

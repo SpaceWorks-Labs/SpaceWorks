@@ -1,5 +1,6 @@
 """An error nobody expected in mail delivery is visible, and never strands a claimed row."""
 import logging
+from datetime import timedelta
 
 import pytest
 from celery.exceptions import Retry
@@ -8,7 +9,9 @@ from django.utils import timezone
 from apps.integrations import delivery_sources, dispatch_delivery
 from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 from apps.integrations.dispatch_outbox import _create_email_log, _enqueue
+from apps.integrations.mail_retry_policy import HANDED_OVER
 from apps.integrations.models import EmailLog
+from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.integrations.tasks import deliver_email_task
 from apps.makerspaces.models import Makerspace
 
@@ -48,7 +51,7 @@ def test_unexpected_error_marks_the_claimed_row_failed_and_says_why(kind, monkey
         deliver_email_task.delay(healthy.pk)
     broken.refresh_from_db()
     healthy.refresh_from_db()
-    assert (broken.status, broken.error) == (EmailLog.Status.FAILED, "email_delivery_failed:AssertionError")
+    assert (broken.status, broken.error) == (EmailLog.Status.FAILED, "email_delivery_unexpected:AssertionError")
     assert broken.attempts >= 1
     assert healthy.status == EmailLog.Status.SENT and len(mailoutbox) == 1
     assert _logged(caplog, "email_delivery_unexpected")
@@ -89,6 +92,43 @@ def test_a_row_that_keeps_breaking_ends_as_failed_and_the_operator_is_told_once(
     assert told == [log.pk]
 
 
+@pytest.mark.parametrize("free", [False, True])
+def test_a_person_can_try_an_ended_row_once_more(free, monkeypatch, django_capture_on_commit_callbacks):
+    if free:
+        _free_profile(monkeypatch)
+    log = _row("platform")
+    _broken_preparation(monkeypatch, {log.pk})
+    EmailLog.objects.filter(pk=log.pk).update(
+        status="failed", error="email_delivery_unexpected:AssertionError",
+        attempts=ENVELOPE_DELIVERY_MAX_ATTEMPTS, email_retryable=False)
+    log.refresh_from_db()
+    deliver_email_task.delay(log.pk)  # no worker takes it by itself
+    log.refresh_from_db()
+    assert log.attempts == ENVELOPE_DELIVERY_MAX_ATTEMPTS
+    queued = []
+    monkeypatch.setattr("apps.integrations.services.enqueue_email", queued.append)
+    with django_capture_on_commit_callbacks(execute=True):
+        retry_email_log(None, log)
+    assert queued == [log.pk]
+    try:
+        deliver_email_task.delay(log.pk)
+    except Retry:
+        pass
+    deliver_email_task.delay(log.pk)  # the task's own retry takes nothing
+    log.refresh_from_db()
+    assert (log.status, log.attempts, log.email_retryable) == ("failed", ENVELOPE_DELIVERY_MAX_ATTEMPTS + 1, False)
+
+
+def test_the_button_stays_shut_for_a_permanently_refused_address(monkeypatch):
+    _free_profile(monkeypatch)
+    log = _row("platform")
+    EmailLog.objects.filter(pk=log.pk).update(
+        status="failed", error="email_delivery_failed:SMTPRecipientsRefused", attempts=1, email_retryable=False)
+    log.refresh_from_db()
+    with pytest.raises(EmailRetryError):
+        retry_email_log(None, log)
+
+
 def test_unclaimed_row_stays_pending_for_the_sweep(monkeypatch, caplog, mailoutbox):
     log = _row("platform")
     _broken_preparation(monkeypatch, {log.pk})
@@ -112,7 +152,14 @@ def test_row_handed_to_the_provider_is_never_marked_for_a_resend(monkeypatch, ca
     with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError):
         deliver_email_task.delay(log.pk)
     log.refresh_from_db()
-    assert log.status == EmailLog.Status.SENDING and len(mailoutbox) == 1
+    assert (log.status, log.error, len(mailoutbox)) == (EmailLog.Status.SENDING, HANDED_OVER, 1)
+    # Long after: neither the button nor a worker sends it a second time.
+    EmailLog.objects.filter(pk=log.pk).update(updated_at=timezone.now() - timedelta(days=1))
+    log.refresh_from_db()
+    with pytest.raises(EmailRetryError):
+        retry_email_log(None, log)
+    deliver_email_task.delay(log.pk)
+    assert len(mailoutbox) == 1
     assert _logged(caplog, "email_delivery_unexpected")
 
 

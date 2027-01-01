@@ -11,6 +11,7 @@ from apps.audit import services as audit
 from .budget_config import free_profile
 from .delivery import deadline, execution_guard
 from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
+from apps.integrations.mail_retry_policy import HANDED_OVER
 
 
 @contextmanager
@@ -33,6 +34,8 @@ def enqueue_inline_allowed(*, sync=False, persist_body=True):
 
 def claim_due(log, *, now=None):
     """Call inside existing locked _claim_log / manual-retry transaction."""
+    if log.error == HANDED_OVER:
+        return False
     if log.source_kind == "notification.envelope":
         if log.attempts >= ENVELOPE_DELIVERY_MAX_ATTEMPTS:
             return False

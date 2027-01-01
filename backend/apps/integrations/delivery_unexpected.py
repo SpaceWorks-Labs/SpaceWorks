@@ -11,6 +11,7 @@ from django.db import transaction
 
 from .constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 from .delivery_lease import LeaseLost, lease_save
+from .mail_retry_policy import HANDED_OVER, UNEXPECTED
 from .models import EmailLog
 from .smtp_validation import sanitize_email_error
 
@@ -32,7 +33,7 @@ def _fail(row, exc):
     from .mail_providers.budget_config import free_profile
     from .mail_providers.outbox import failed_delivery
 
-    row.status, row.error = EmailLog.Status.FAILED, sanitize_email_error(exc)
+    row.status, row.error = EmailLog.Status.FAILED, UNEXPECTED + type(exc).__name__
     fields = ["status", "error", "attempts", "updated_at", "email_retryable", "email_retry_at"]
     if free_profile():  # the drain takes a retryable row at once unless it is told when
         failed_delivery(row, exc)
@@ -45,14 +46,20 @@ def _fail(row, exc):
 
 
 def _close_claim(log):
-    """Mark a claimed row that never reached a provider as failed, so it is retried and counted.
+    """The row this worker still holds as SENDING, if any.
 
-    A row still PENDING stays: the sweep sends it again. One that was handed to a provider stays
-    SENDING: only a person may repeat it, because it may have gone out.
+    A row still PENDING stays: the sweep sends it again.
     """
-    if log.handed_to_transport or not log.lease_token:
+    if not log.lease_token:
         return None
     return EmailLog.objects.filter(pk=log.pk, lease_token=log.lease_token, status=EmailLog.Status.SENDING).first()
+
+
+def _hold(row):
+    """It reached a provider: stays SENDING, marked so that no worker and no button sends it again."""
+    row.error, row.email_retryable, row.email_retry_at = HANDED_OVER, False, None
+    lease_save(row, ["error", "email_retryable", "email_retry_at", "updated_at"])
+    return row
 
 
 def reported(deliver):
@@ -72,6 +79,9 @@ def reported(deliver):
             try:
                 row = _close_claim(log)
                 if not row:
+                    raise exc
+                if log.handed_to_transport:
+                    _hold(row)
                     raise exc
                 ended = _fail(row, exc)
             except Exception as again:

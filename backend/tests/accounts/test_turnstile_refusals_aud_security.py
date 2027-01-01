@@ -100,7 +100,7 @@ def test_the_operator_mail_says_what_to_correct_and_where_to_get_in(monkeypatch)
     assert operator_alerts.check()["captcha"] == "refused"
     monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
     monkeypatch.setattr("apps.integrations.email.platform_mail_connection", lambda: (None, "server@example.org"))
-    monkeypatch.setattr("config.locale_resolution.override_for", lambda **_: nullcontext())
+    monkeypatch.setattr("config.locale_resolution.override_for", lambda *_rest, **_: nullcontext())
     from apps.accounts.models import User
 
     monkeypatch.setattr(operator_alerts, "recipients", lambda: [User(email="owner@example.org")])

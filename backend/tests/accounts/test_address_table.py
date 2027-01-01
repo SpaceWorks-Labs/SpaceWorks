@@ -153,7 +153,7 @@ def test_the_export_asks_with_the_addresses_it_was_given(monkeypatch):
     asked, person, addresses = [], SimpleNamespace(pk=1), object()
     monkeypatch.setattr(selectors, "actor_ids_for", lambda user: [1])
     monkeypatch.setattr(selectors, "address_pks", lambda label, own, space: asked.append((label, own, space)) or {7})
-    monkeypatch.setattr(selectors.rbac, "scope_by_makerspace", lambda queryset, **kwargs: queryset)
+    monkeypatch.setattr(selectors.rbac, "scope_by_makerspace", lambda queryset, *_rest, **kwargs: queryset)
     query = selectors.subject_query(Donation, person, 5, addresses=addresses)
     assert asked == [("payments.Donation", addresses, 5)] and "IN (7)" in str(query.query)
     selectors.subject_query(Donation, person, 5)

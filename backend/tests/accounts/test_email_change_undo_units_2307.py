@@ -45,7 +45,7 @@ def _control(monkeypatch, *, own=False, proven=True, walk_in=False, undo=None):
 
     steps = []
 
-    def revoke(user, *, reason, actor):
+    def revoke(user, *, reason, actor=None):
         steps.append(("revoked", reason, actor.pk))
         user.credential_generation += 1
         return {"browser_alerts": 2}
@@ -105,7 +105,7 @@ def test_the_admin_form_reports_only_a_real_change(monkeypatch, address, told):
 
     seen = []
     locked = User(pk=7, username="u", email="new@example.test" if not told else "was@example.test")
-    monkeypatch.setattr("apps.accounts.authority_notice_signals.lock_access_user", lambda pk, no_key: locked)
+    monkeypatch.setattr("apps.accounts.authority_notice_signals.lock_access_user", lambda pk, no_key=True: locked)
     monkeypatch.setattr("apps.accounts.email_change_undo.changed_in_control",
                         lambda request, user, before: seen.append((user.email, before.email)))
 

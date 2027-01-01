@@ -131,7 +131,7 @@ def test_a_worker_that_comes_back_late_leaves_a_waiting_notice_to_the_sweep(monk
     monkeypatch.setattr(notification_cutover, "sending_allowed", lambda: True)
     monkeypatch.setattr(tasks_transient, "record_worker_heartbeat", lambda: None)
     monkeypatch.setattr(transient_mail, "unseal", lambda sealed: None)  # the sealed text has expired
-    monkeypatch.setattr(transient_mail, "fail_email", lambda log_id, error: marked.append(error))
+    monkeypatch.setattr(transient_mail, "fail_email", lambda log_id, error, **_more: marked.append(error))
     row = {"pk": 7, "source_kind": source_kind, "status": status}
     monkeypatch.setattr(EmailLog.objects, "filter", lambda **wanted: SimpleNamespace(
         exists=lambda: all(row[name] == value for name, value in wanted.items())))

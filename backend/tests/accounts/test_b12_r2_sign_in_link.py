@@ -25,7 +25,7 @@ def test_a_link_is_needed_only_when_nothing_else_is_left(monkeypatch, password, 
     policy = SimpleNamespace(password_enabled=password, passkeys_enabled=passkeys)
     monkeypatch.setattr(PlatformLoginMethods, "load", classmethod(lambda cls: policy))
     monkeypatch.setattr("apps.accounts.staff_identity.is_person", lambda user: True)
-    monkeypatch.setattr("apps.accounts.staff_identity.has_staff_role", lambda user: False)
+    monkeypatch.setattr("apps.accounts.staff_identity.has_staff_role", lambda user, *_rest: False)
 
     assert security_sign_in_link.needed(object(), {"kept_passkeys": older}) is expected
 

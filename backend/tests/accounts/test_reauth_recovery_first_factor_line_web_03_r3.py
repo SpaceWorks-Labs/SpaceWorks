@@ -59,8 +59,8 @@ def wired(monkeypatch):
     monkeypatch.setattr(service.transaction, "atomic", lambda: nullcontext())
     monkeypatch.setattr(service, "active", lambda user: None)
     monkeypatch.setattr(service, "binding", lambda request: ("sid", "member"))
-    monkeypatch.setattr(service, "current", lambda request: state.proof)
-    monkeypatch.setattr(service, "stamp", lambda request: actions.append("stamped"))
+    monkeypatch.setattr(service, "current", lambda request, **_more: state.proof)
+    monkeypatch.setattr(service, "stamp", lambda request, **_more: actions.append("stamped"))
     # One module serves both callers, so this also records ``step_up``'s auth.mfa_recovery_used.
     monkeypatch.setattr(service.audit_events, "record_auth_event", lambda user, action, **kw: actions.append(action))
     monkeypatch.setattr(service.UserMFA, "objects", SimpleNamespace(

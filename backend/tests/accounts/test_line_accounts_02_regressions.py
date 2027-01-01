@@ -349,7 +349,7 @@ def test_staff_role_notice_reads_each_scope_once(monkeypatch):
     machine_scope = Mock(return_value=[7])
     monkeypatch.setattr(staff_role_notices, "_row", lambda env: row)
     monkeypatch.setattr(staff_role_notices, "revision_for", lambda membership: "current")
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space, **_more: True)
     monkeypatch.setattr("apps.accounts.staff_account_policy.role_keys", lambda membership: ["machine_manager"])
     monkeypatch.setattr("apps.machines.member_scope_services.current_scope", type_scope)
     monkeypatch.setattr("apps.machines.member_scope_services.current_machine_scope", machine_scope)

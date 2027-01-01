@@ -65,7 +65,7 @@ def test_beatless_due_only_runs_purge_once_per_day(monkeypatch):
 def test_celery_task_sweeps_apple_revocations_before_purging_accounts(monkeypatch):
     from apps.accounts import account_purge
     calls = []
-    monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda: calls.append("apple"))
+    monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda *_rest: calls.append("apple"))
     real_purge = account_purge.purge_account
 
     def purge(user_id, counts):

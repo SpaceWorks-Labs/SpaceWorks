@@ -71,7 +71,7 @@ def test_the_step_to_an_account_ends_every_live_staff_role(monkeypatch):
         objects=SimpleNamespace(select_for_update=lambda: SimpleNamespace(get=lambda pk: user))))
     monkeypatch.setattr(MakerspaceMembership, "staff_tracks", Rows([role]))
     monkeypatch.setattr("apps.card_designs.staff_card_hooks.after_access_ended", lambda actor, row: done.append("card"))
-    monkeypatch.setattr("apps.makerspaces.public_profile_handles.claim_for_signup", lambda *_a: None)
+    monkeypatch.setattr("apps.makerspaces.public_profile_handles.claim_for_signup", lambda *_a, **_more: None)
     monkeypatch.setattr(transition_services.audit, "record", lambda actor, action, **kw: done.append((action, kw.get("meta"))))
     assert transition_services.transition_walk_in_to_account(user, actor=None) is user
     assert role.status == "revoked" and role.revoked_at and "status" in saved[0]

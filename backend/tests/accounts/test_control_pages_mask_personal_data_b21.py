@@ -155,7 +155,7 @@ def _details(monkeypatch, row):
 @pytest.mark.parametrize("window", [False, True])
 def test_raw_activity_details_of_a_space_need_a_window_on_it(monkeypatch, window):
     """r8 F3."""
-    monkeypatch.setattr(pii_presentation, "pii_visible", lambda viewer, space: window and space == 4)
+    monkeypatch.setattr(pii_presentation, "pii_visible", lambda viewer, space, **_more: window and space == 4)
     row = AuditLog(pk=1, action="member_card.revoked", makerspace_id=4, meta={"card_id": 31, "reason": "Hit a guest"})
     text = _details(monkeypatch, row)
     assert ("Hit a guest" in text) is window and "31" in text

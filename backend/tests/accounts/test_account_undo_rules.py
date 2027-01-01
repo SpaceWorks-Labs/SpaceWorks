@@ -183,7 +183,7 @@ def test_a_linked_account_is_never_called_secured(linked, monkeypatch):
 
 def test_an_account_waiting_for_deletion_gets_no_sign_in_link(monkeypatch, linked):
     linked.merged_into_id, linked.deletion_requested_at = None, NOW
-    monkeypatch.setattr(email_change_undo, "undo_link", lambda row: row)
+    monkeypatch.setattr(email_change_undo, "undo_link", lambda row, **_more: row)
     monkeypatch.setattr("apps.accounts.email_change.can_return", lambda user, undo: True)
     monkeypatch.setattr(security_not_me, "plan", lambda *a, **k: {"passkeys": [], "providers": []})
     monkeypatch.setattr(security_not_me.security_sign_in_link, "needed", lambda user, found: True)
@@ -201,7 +201,7 @@ def test_a_restored_account_without_a_way_in_gets_a_sign_in_link(queries, monkey
 
     made = []
     monkeypatch.setattr(security_sign_in_link, "needed", lambda user, found: needed)
-    monkeypatch.setattr(security_sign_in_link, "create", lambda user: made.append(user.pk) or "raw")
+    monkeypatch.setattr(security_sign_in_link, "create", lambda user, *_rest, **_more: made.append(user.pk) or "raw")
     monkeypatch.setattr(account_restore_email.transaction, "on_commit", lambda run, robust: None)
     account_restore_email._way_in(User(pk=7, phone_e164=phone))
     assert len(made) == links

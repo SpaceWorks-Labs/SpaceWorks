@@ -36,7 +36,7 @@ def test_a_platform_account_is_never_held_a_link(monkeypatch):
     made = []
     monkeypatch.setattr("apps.accounts.staff_identity.is_platform", lambda user: True)
     monkeypatch.setattr(security_sign_in_link, "needed", lambda user, found: True)
-    monkeypatch.setattr(security_sign_in_link, "create", lambda user: made.append(user))
+    monkeypatch.setattr(security_sign_in_link, "create", lambda user, *_rest, **_more: made.append(user))
     security_sign_in_link.hold_for_reset(object())
 
     assert made == []

@@ -121,7 +121,10 @@ def test_finance_browser_retains_exact_payout_list_and_detail(finance_bundle):
                      "payee_revision_id": payee.pk}],
         "reason_codes": reason_codes(),  # line-web-02-r2 F13: the codes the screens offer
         # line-web-02-r4 F6: what the finance screen reads for receipts, acknowledgement and cancelling.
-        "attachments": [], "eligibility_evidence": row.eligibility_evidence,
+        # The claim's own receipt is bound to the payout; nothing else is listed.
+        "attachments": [{"id": bundle.asset.pk, "generation": 1, "mime": "application/pdf", "bytes": 10,
+                         "sha256": "a" * 64, "state": "attached", "allowed_actions": ["download"]}],
+        "eligibility_evidence": row.eligibility_evidence,
         "expected_pool_version": coordination.pool_version(row),
     }
     listed = client.get(_finance_url(bundle, "list"))

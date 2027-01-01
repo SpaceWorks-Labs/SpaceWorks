@@ -97,7 +97,7 @@ def resolve(invoke, case, patch):
     end = case.bounds[1]
     for at, dead in zip((end - EDGE, end, end + EDGE), (False, True, True), strict=True):
         _, event, operator, member, registration, credential = _issued(case, patch)
-        token = owner_ticket_read(registration, actor=member, project=lambda: owner_payload(registration, actor=member))
+        token = owner_ticket_read(registration, actor=member, project=lambda live: owner_payload(live, actor=member))
         freeze(patch, at)
         try:
             with admitted(event, operator, command="credentials.workflow.command", permission="check_in"):

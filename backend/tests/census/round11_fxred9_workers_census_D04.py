@@ -72,7 +72,7 @@ def purge_receipts(invoke, case, patch, *, single):
         delete.reset_mock()
         freeze(patch, at)
         if single:
-            assert invoke(row.pk, at) is due
+            assert invoke(row.pk, at, held=False) is due  # no living row names the file
         else:
             assert invoke(makerspace_id=space.pk) == int(due)
         row.refresh_from_db()
@@ -88,7 +88,7 @@ def purge_receipts(invoke, case, patch, *, single):
     row = receipt("unconfirmed")
     freeze(patch, end)
     if single:
-        assert invoke(row.pk, end) is False
+        assert invoke(row.pk, end, held=False) is False
     else:
         assert invoke(makerspace_id=space.pk) == 0
     delete.assert_called_once_with(client, bucket="test", key=row.object_key)

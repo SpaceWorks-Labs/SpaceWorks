@@ -10,6 +10,8 @@ No instant is read by these task bodies; each is run for real with its collabora
 from types import SimpleNamespace as NS
 from uuid import uuid4
 
+import pytest
+
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mk_world_census_D04 import fill, mk_world
 from tests.census.round11_r16_05_census_D04 import _certificate
@@ -60,7 +62,10 @@ def push(invoke, case, patch):
     patch.setattr("apps.backup.offsite_push.push_due_uploads", step("pushed", 2))
     patch.setattr("apps.backup.offsite_retention.prune_offsite_copies", broken)
     patch.setattr("apps.backup.offsite_reverify.reverify_offsite_copies", step("reverified", 1))
-    assert invoke() == {"enqueued": 3, "pushed": 2, "pruned": 0, "reverified": 1}, case.name
+    # One failing step never stops the others, and the run is then reported as failed.
+    from apps.operations.sweep_isolation import SweepRunFailed
+    with pytest.raises(SweepRunFailed):
+        invoke()
     assert order == ["enqueued", "pushed", "pruned", "reverified"], case.name
 
 

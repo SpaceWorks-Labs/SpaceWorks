@@ -47,7 +47,7 @@ def schedule_ids(invoke, world, row, low, high):
 
 
 def reservation_ids(invoke, world, row, low, high):
-    return {item.pk for item in invoke(world.space.pk, "bookable_space", row.space_id, (low, high), None)}
+    return {item.pk for item in invoke(world.space.pk, "bookable_space", row.space_id, (low, high), None, None)}  # no row cap, no reader to narrow to
 
 
 def occupancy_ids(invoke, world, row, low, high):
@@ -80,7 +80,7 @@ def broadcast_bookings(case, invoke, patch):
     rows = {name: confirmed(world, at, at + HOUR, name) for name, at in (
         ("before_window", start - EDGE), ("at_start", start), ("inside", end - HOUR), ("at_end", end))}
     campaign = NS(space_id=rows["inside"].space_id, makerspace_id=world.space.pk, statuses=("pending", "confirmed"),
-                  window_start=start, window_end=end)
+                  window_start=start, window_end=end, created_by_id=None)  # no sender: the unit narrowing is not under proof
     for name in ("before_window", "at_start", "at_end"):  # one campaign per space: probe the other rooms separately
         other = NS(**{**vars(campaign), "space_id": rows[name].space_id})
         freeze_clock(patch, start - HOUR - HOUR)

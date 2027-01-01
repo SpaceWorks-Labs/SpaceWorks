@@ -62,7 +62,7 @@ def _reverify(invoke, tenant, at, row):
     from apps.backup.models import BackupDestinationUpload
     before = row.verified_at
     with mock.patch.object(offsite_client, "destination_client", return_value=_Remote()), \
-            mock.patch.object(offsite_client, "read_back", return_value=None):
+            mock.patch.object(offsite_client, "read_back", return_value=(row.expected_size_bytes, row.expected_sha256)):
         invoke(limit=50)
     return [row.pk] if BackupDestinationUpload.objects.get(pk=row.pk).verified_at != before else []
 

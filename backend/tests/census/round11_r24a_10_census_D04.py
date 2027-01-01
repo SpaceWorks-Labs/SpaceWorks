@@ -68,8 +68,9 @@ def consume_locked(invoke, case, patch):
     from apps.integrations import notification_media as module
     end = case.bounds[1]
     reference = NS(document_id=1, revision="")
+    scopes = set()  # the source space is the delivery's own
     patch.setattr(module, "live_delivery", lambda delivery: True)
-    patch.setattr(module, "_discover", lambda delivery: (reference, {1}))
+    patch.setattr(module, "_discover", lambda delivery: (reference, scopes))
     patch.setattr(module, "media_source_for", lambda ref: NS(media_field="document"))
     patch.setattr(module, "_matches", lambda grant, ref: True)
     patch.setattr(module, "authorized_attachment", lambda *a, **k: None)
@@ -78,7 +79,9 @@ def consume_locked(invoke, case, patch):
     for at, live in ((end - EDGE, True), (end, False)):
         world, grant, _token = grant_world(case, expires_at=end)
         freeze(patch, at)
-        result = invoke(grant, reference, {1}, world.space.pk)
+        scopes.clear()
+        scopes.add(world.space.pk)
+        result = invoke(grant, reference, scopes, world.space.pk)
         stored = type(grant).objects.get(pk=grant.pk).consumed_at
         assert (result == ("receipt.pdf", b"%PDF")) is live and (stored == at if live else stored is None), (case.name, at)  # strict expiry; consume stamps the clock
 

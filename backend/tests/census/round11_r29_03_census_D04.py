@@ -56,7 +56,7 @@ def poll_call(invoke, tenant, at, row):
     import apps.payments_rail.provider_poll as provider
     abandoned = []
     with mock.patch.object(resolution, "source_for_payment", lambda payment: object()), \
-            mock.patch.object(provider, "poll_checkout", lambda payment, source: NS(paid=False, capture_id="")), \
+            mock.patch.object(provider, "poll_checkout", lambda payment, source: provider.PolledCapture(paid=False)), \
             mock.patch.object(module, "_abandon", lambda payment_id, intent_id="": abandoned.append(payment_id) or True):
         invoke(row, at)
     return abandoned

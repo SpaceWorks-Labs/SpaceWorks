@@ -143,12 +143,19 @@ def eligibility_modifiers(invoke, case, patch):
         assert invoke(w.member, w.space, {"audience": "members", "min_age": AGE}, {}) == code, (case.name, at)
 
 
+class _AgeValue(int):
+    """An age limit that also lists as itself: ``_match_facts`` keys its request cache on ``tuple(value)``."""
+
+    def __iter__(self):
+        yield int(self)
+
+
 def eligibility_match_facts(invoke, case, patch):
     w = _rule_world(case, patch)
     start, _, _ = probes(case)
     for at, want in ((start - EDGE, False), (start, True)):
         freeze(patch, at)
-        assert bool(invoke(w.membership, w.space, {"field": "age", "op": "gte", "value": AGE})) is want, (case.name, at)
+        assert bool(invoke(w.membership, w.space, {"field": "age", "op": "gte", "value": _AgeValue(AGE)})) is want, (case.name, at)
 
 
 def eligibility_certified(invoke, case, patch):
@@ -164,10 +171,10 @@ def eligibility_certified(invoke, case, patch):
     rule = {"certification_type_ids": [kind.pk]}
     for at, want in ((end - EDGE, True), (end, False), (end + EDGE, False)):
         freeze(patch, at)
-        assert invoke(w.membership, w.space, rule) is want, (case.name, at)
+        assert invoke(w.membership, rule) is want, (case.name, at)
     CertificationGrant.objects.filter(pk=grant.pk).update(expires_at=None, revoked_at=end)
     freeze(patch, end - EDGE)
-    assert invoke(w.membership, w.space, rule) is False, case.name
+    assert invoke(w.membership, rule) is False, case.name
 
 
 def _ek(name):

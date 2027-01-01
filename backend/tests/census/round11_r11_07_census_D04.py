@@ -9,7 +9,7 @@ instant that is not the UTC midnight in any scenario); a fresh persisted tenant 
   ``MEMBER_CLAIM_SESSION_TTL_SECONDS`` of elapsed time) and is refused AT ``end`` (``expires_at <= now``)
 * ``services_claim.revoke_claim_code``  ``revoked_at`` is the revoke instant
 * ``claim_tokens._tokens_for_claim``  tokens exist while ``absolute_expires_at > now`` and the session is refused at the instant
-* ``services_registration.issue_challenge`` / ``services_phone._issue``  a new code lasts ``CHALLENGE_TTL`` and a second request is refused
+* ``services_registration.issue_challenge`` / ``services_phone._issue``  a new code lasts its TTL and a second request is refused
   while ``last_sent_at >= now - RESEND_COOLDOWN`` (inclusive: refused AT the cooldown end, allowed one microsecond later)
 * ``login_code_flow.issue``  the stored login code stops working ``LOGIN_CODE_TTL_SECONDS`` after it is sent
 """
@@ -101,13 +101,14 @@ def _email_world(case):
 
 def registration_issue(invoke, case, patch):
     from apps.accounts import services_registration as module
+    from apps.accounts.constants import EMAIL_VERIFICATION_RESEND_COOLDOWN, EMAIL_VERIFICATION_TTL
     from apps.accounts.models_email import EmailVerificationChallenge
     end = case.bounds[1]
     for shift, refused in ((-EDGE, True), (timedelta(0), True), (EDGE, False)):
         own = _email_world(case)
         user = own.member
         fill(EmailVerificationChallenge, own.ctx, user=user, email=user.email.strip().lower(), code_digest="x" * 8,
-             expires_at=end + timedelta(hours=1), last_sent_at=end - module.RESEND_COOLDOWN)
+             expires_at=end + timedelta(hours=1), last_sent_at=end - EMAIL_VERIFICATION_RESEND_COOLDOWN)
         freeze(patch, end + shift)
         try:
             row = invoke(user)
@@ -115,7 +116,7 @@ def registration_issue(invoke, case, patch):
             assert refused, (case.name, shift)
         else:
             assert not refused, (case.name, shift)
-            assert row.last_sent_at == end + shift and row.expires_at == end + shift + module.CHALLENGE_TTL, (case.name, shift)
+            assert row.last_sent_at == end + shift and row.expires_at == end + shift + EMAIL_VERIFICATION_TTL, (case.name, shift)
 
 
 def phone_issue(invoke, case, patch):

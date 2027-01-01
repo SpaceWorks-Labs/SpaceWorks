@@ -94,7 +94,7 @@ def collected_after(ctx, at, outcome, value):
 
 
 def receipt(invoke, ctx, at):
-    return invoke(None, "cash", "R" * 80, None)
+    return invoke("cash", "R" * 80, None)
 
 
 def receipt_after(ctx, at, outcome, value):

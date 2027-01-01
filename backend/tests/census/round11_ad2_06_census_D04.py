@@ -29,7 +29,7 @@ def job_complete(case, patch):
         job = import_job(world, "running")
         freeze(patch, at)
         result = {"created": 2, "summary": {"update": 3, "errors": 1, "warnings": 0}}
-        yield (job.pk, result, 6), {}, None, None
+        yield (job, result, 6), {}, None, None
         stored = BulkImportJob.objects.get(pk=job.pk)
         assert (stored.status, stored.completed_at) == ("completed", at), at
         assert (stored.created_count, stored.updated_count, stored.error_count, stored.warning_count,
@@ -72,13 +72,11 @@ def subject_job(world, expires_at, **columns):
 
 def stub_subject_gates(patch):
     from apps.data_export import subject_services
-    from apps.makerspaces.models import Makerspace
 
-    patch.setattr(subject_services, "require_feature_locked",
-                  lambda space, key: space if hasattr(space, "pk") else Makerspace.objects.get(pk=space))
+    patch.setattr(subject_services, "require_feature", lambda *args, **kwargs: None)
     patch.setattr(subject_services, "require_module", lambda *args, **kwargs: None)
     # The census actor holds no member row; the membership check is a gate here, not the time rule under proof.
-    patch.setattr(subject_services, "active_membership", lambda user, makerspace_id: object())
+    patch.setattr(subject_services, "own_data_membership", lambda user, makerspace_id: object())
     patch.setattr(subject_services.limits, "check_quota", lambda *args, **kwargs: None)
     return subject_services
 

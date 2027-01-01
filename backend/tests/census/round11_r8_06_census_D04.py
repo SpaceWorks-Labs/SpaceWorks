@@ -46,7 +46,7 @@ def _used_alert(tenant, value):
 
 def _prepare(invoke, tenant, at, row):
     log = SimpleNamespace(text_body="census", source_id=row.pk, source_metadata={"attempt_id": row.attempt_id},
-                          recipient_id=row.user_id)
+                          recipient_id=row.user_id, to_email=row.user.email)  # mailed to the person's own address
     return [row.pk] if invoke(log) else []
 
 

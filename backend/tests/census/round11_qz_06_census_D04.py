@@ -50,7 +50,7 @@ def reset_complete(ctx):
 
 
 def complete_upload(invoke, ctx, at):
-    return invoke(ctx.actor, ctx.job.pk, None)
+    return invoke(ctx.actor, ctx.job.pk)
 
 
 def complete_after(ctx, at, outcome, value):

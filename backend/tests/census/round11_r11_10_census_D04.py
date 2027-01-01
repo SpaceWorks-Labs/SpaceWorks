@@ -74,7 +74,7 @@ def _stored_status(tenant, value):
 
 def _report(invoke, tenant, at, row):
     item = {"binding_id": str(row.binding_id), "observed_at": row.received_at.timestamp(), "state": "idle"}
-    return [row.pk] if invoke(row.binding, item, at) == "stored" else []
+    return [row.pk] if invoke(row.binding, item, at, row.received_at) == "stored" else []
 
 
 _B, _S = "integrations.mail_providers.budget", "devices.services_adapter_status"

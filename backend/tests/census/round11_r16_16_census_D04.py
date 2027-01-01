@@ -39,7 +39,7 @@ def _cleanup(invoke, tenant, at, row):
     with (mock.patch.object(print_custody, "shared_boundary", lambda space_id: nullcontext()),
           mock.patch.object(print_custody, "require_retention_ready", lambda space_id: None),
           mock.patch.object(print_custody.print_storage, "delete", lambda key: None),
-          mock.patch.object(print_custody.limits, "free_storage", lambda *args: None)):
+          mock.patch.object(print_custody, "release_storage_locked", lambda *args: None)):
         return invoke(row.pk)
 
 

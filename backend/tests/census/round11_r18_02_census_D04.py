@@ -52,7 +52,7 @@ def export_journal(invoke, case, patch):
     from apps.payments import accounting_export
     w = member_world(case)
     seen = []
-    patch.setattr(accounting_export, "money_rows", lambda space, window: (seen.append(window), [])[1])
+    patch.setattr(accounting_export, "money_rows", lambda space, window, payer_ids=None: (seen.append(window), [])[1])
     start, end = case.bounds
     assert invoke(w.space, case.date, case.date) == [] and seen == [(start, end)], (case.name, seen)
 

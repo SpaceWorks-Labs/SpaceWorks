@@ -21,8 +21,8 @@ def _rebuild(operation):
         from apps.payments import refund_case_sweeper as module
         mk_world(case)
         now, seen = case.now, []
-        patch.setattr(module, "missed_registration_cases", lambda space, since, limit: seen.append(since) or [])
-        patch.setattr(module, "missed_membership_cases", lambda space, since, limit: seen.append(since) or [])
+        patch.setattr(module, "missed_registration_cases", lambda space, *, since: seen.append(since) or [])
+        patch.setattr(module, "missed_membership_cases", lambda space, *, since: seen.append(since) or [])
         for watermark, expected in ((now - WEEK - 24 * 3600 * timedelta(seconds=1), now - WEEK), (now - WEEK - EDGE, now - WEEK),
                                     (now - WEEK, now - WEEK), (now - WEEK + EDGE, now - WEEK + EDGE), (now - EDGE, now - EDGE)):
             seen.clear()

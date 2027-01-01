@@ -30,7 +30,7 @@ def cleanup_job(scenario, patch):
     revision = EventBadgeTemplateRevision.objects.create(event=event, document={}, stock="cr80-landscape")
     deleted, free = [], Mock()
     patch.setattr(print_cleanup.print_storage, "delete", lambda object_key: deleted.append(object_key))
-    patch.setattr(print_cleanup.limits, "free_storage", free)
+    patch.setattr(print_cleanup, "release_storage_locked", free)
     for at, expired in ((end - EDGE, False), (end, True), (end + EDGE, True)):
         job = BadgePrintJob.objects.create(event=event, operation_id=uuid4(), request_sha256="a" * 64, fields_sha256="b" * 64, template={}, template_revision=revision,
                                            stock=revision.stock, registration_ids=[], object_key="print/r25-" + uuid4().hex, size_bytes=40, expires_at=end)

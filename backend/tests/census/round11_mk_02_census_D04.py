@@ -134,7 +134,7 @@ def affected(case, invoke, patch):
     room = fill(BookableSpace, world.ctx, makerspace=world.space, name="Census room")
     booking = fill(Booking, world.ctx, space=room, starts_at=start, ends_at=end, status="confirmed",
                    name="Census booker", email="census-booker@example.test")
-    outage = SimpleNamespace(room_id=room.pk, started_at=start - timedelta(hours=1), expected_back_at=None)
+    outage = SimpleNamespace(room_id=room.pk, makerspace_id=world.space.pk, started_at=start - timedelta(hours=1), expected_back_at=None)
     for at, hit in zip(edges(case), ([booking.pk], [], []), strict=True):
         freeze(patch, at)
         assert [row.pk for row in invoke(outage)] == hit, at

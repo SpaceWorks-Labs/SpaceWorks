@@ -81,7 +81,7 @@ def paid_admission(invoke, case, patch):
     from apps.payments.models import Payment
 
     world, end = mk_world(case), case.bounds[1]
-    advance = Mock(side_effect=lambda actor, row, policy: row)
+    advance = Mock(side_effect=lambda actor, row, policy, check_expiry=True: row)  # the caller has judged expiry itself
     patch.setattr(membership_admission, "advance", advance)
     ensure = Mock(return_value=NS())
     patch.setattr(membership_admission_payments, "ensure_join_allowed", ensure)

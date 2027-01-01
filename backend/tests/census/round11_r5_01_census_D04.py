@@ -199,7 +199,11 @@ def watch_liveness(case, invoke, patch):
     from apps.devices.services_adapter_core import AdapterError
 
     end = case.bounds[1]
-    row = NS(pk=0, status=AdapterWatch.Status.ACTIVE, expires_at=end)
+    from apps.devices import services_adapter_media as module
+    # Who may still look is checked after the expiry rule and is not under proof here.
+    patch.setattr(module, "require_live_viewer", lambda *args, **kwargs: None)
+    patch.setattr(module, "watch_job_id", lambda *args, **kwargs: None)
+    row = NS(pk=0, status=AdapterWatch.Status.ACTIVE, expires_at=end, viewer=None, binding=NS(device=None))
     freeze(patch, end - EDGE)
     invoke(row)
     for at in (end, end + EDGE):

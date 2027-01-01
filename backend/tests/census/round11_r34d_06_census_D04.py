@@ -67,6 +67,10 @@ def export_job(case, patch):
     current = compute_pending_closure(space)
     approval = DisclosureClosureApproval.objects.create(makerspace=space, closure_digest=current["digest"], identity_ids=[str(item["id"]) for item in current["identities"]],
                                                         approved_identity_ids=[], approved_by=actor)
+    from apps.tenant_migration import services_export_job
+    # The recipient's form and the server's readiness to move have their own tests; only the retention stamp is under proof.
+    patch.setattr(services_export_job, "canonical_recipient", lambda raw: raw)
+    patch.setattr(services_export_job, "check_server_can_move", lambda space: None)
     job = create_migration_export_job(actor=actor, makerspace=space, approval=approval, target_age_recipient="age1" + "q" * 24)
     assert job.expires_at == at + timedelta(seconds=RETENTION), (case.name, job.expires_at)
 

@@ -20,7 +20,7 @@ def registration_for(invoke, case, patch):
     end = case.bounds[1]
     for at, dead in zip((end - EDGE, end, end + EDGE), (False, True, True), strict=True):
         _, event, operator, member, registration, credential = _issued(case, patch)
-        payload = owner_ticket_read(registration, actor=member, project=lambda: owner_payload(registration, actor=member))
+        payload = owner_ticket_read(registration, actor=member, project=lambda live: owner_payload(live, actor=member))
         patch.setattr("apps.events.badge_prints.desk_print_on", lambda makerspace: True)
         freeze(patch, at)
         got = invoke(event, payload)

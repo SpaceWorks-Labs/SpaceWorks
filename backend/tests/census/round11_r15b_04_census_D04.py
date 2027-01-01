@@ -38,7 +38,7 @@ def _abandoned(invoke, tenant, at, row):
     from apps.operations.models import PeriodicTaskRun
     PeriodicTaskRun.objects.filter(name__startswith="tenant-import-").delete()
     seen = []
-    with mock.patch("apps.tenant_migration.object_import.rollback_import_objects", side_effect=lambda job: seen.append(job.pk)):
+    with mock.patch("apps.tenant_migration.import_rollback.rollback_import_objects", side_effect=lambda job: seen.append(job.pk)):
         invoke(now=at)
     return [pk for pk in seen if pk == row.pk]
 

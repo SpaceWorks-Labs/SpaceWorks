@@ -41,7 +41,7 @@ _FINISHED = make("apps.hardware_requests.models_replay.ReplayCommand", "complete
 def _slug(invoke, tenant, at, row):
     from apps.organizations.services_console import OrganizationConflict
     try:
-        invoke(row.slug)
+        invoke(row.slug, actor=None)  # a release by the system: who asked is not under proof
     except OrganizationConflict:
         return [row.pk]
     return []

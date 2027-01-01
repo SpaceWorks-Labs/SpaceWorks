@@ -27,7 +27,8 @@ def restart_deadline(invoke, case, patch):
     patch.setattr(module, "online_rail", lambda space: True)
     patch.setattr(module, "order_payment", lambda order: NS(pk=7, status="pending"))
     patch.setattr(module.audit, "record", lambda *args, **kwargs: None)
-    patch.setattr(checkout_module, "checkout_url", lambda payment: URL)
+    patch.setattr(checkout_module, "checkout_url", lambda payment, **kwargs: URL)
+    patch.setattr(module, "lock_makerspaces", lambda *args, **kwargs: None)  # the space below is a stand-in
     space = NS(pk=1)
 
     def order(expires_at):

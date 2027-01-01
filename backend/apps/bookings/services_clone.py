@@ -16,7 +16,7 @@ from .models import BookableSpace
 from .clone_images import cover_image, prepare_images
 from .services_bookings import _audit, _locked_space
 from .services_rules import RULE_FIELDS
-from .services_spaces import _canonical_form, _machine_type, _validate
+from .services_spaces import _canonical_form, _machine_type, _require_price_authority, _validate
 
 COPY_FIELDS = frozenset({
     "name", "kind", "description", "capacity", "location", "custom_form",
@@ -55,6 +55,8 @@ def _admit(space_id, actor, copy_booking_rules, idempotency_key):
     source = _locked_space(space_id)
     booking_authority.require_tenant(actor, source.makerspace)
     require_feature(source, "bookings.clone")
+    if source.payment_amount:  # decision 2301: a copy of a priced room creates a price, as creating one does
+        _require_price_authority(actor, source.makerspace_id)
     submission = SubmissionKey.parse(
         idempotency_key, actor=actor, operation="booking.space_cloned",
         payload={"source_id": source.pk, "copy_booking_rules": copy_booking_rules},

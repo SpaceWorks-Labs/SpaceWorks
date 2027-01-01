@@ -21,7 +21,7 @@ def _boundary(*args, **kwargs):
 
 def safe_integer_cases(field, world):
     import sys
-    top = sys.modules[type(field).__module__].MAX_SAFE_INTEGER
+    top = sys.modules[type(field).__module__].MAX_SAFE_JSON_INTEGER
     low = field.minimum
     return (_boundary("safe:min", low), _boundary("safe:max", top), _boundary("safe:below", low - 1, "invalid"),
             _boundary("safe:above", top + 1, "invalid"), _boundary("safe:string", "1", "invalid"),

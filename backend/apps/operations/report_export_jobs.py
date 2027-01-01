@@ -31,6 +31,7 @@ from .cloud_jobs import bounded, rotation
 from .models_report_exports import ReportExportJob
 from .models_report_schedules import ReportFileCleanup
 from .report_definitions_machines import MACHINE_REPORT_KEYS
+from .report_export_closed import behind_closed_gate, closed_expired_jobs, retire_closed_export
 from .report_delivery_retention import queue_report_file, report_file_write
 from .report_delivery_storage import CONTENT_TYPES, report_object_key, store_report_stream
 from .report_export_authority import aggregate_context, disclosure_signature, require_job_session
@@ -247,7 +248,7 @@ def sweep_export_jobs(now):
     for job in bounded.page(rotation.turn(jobs.only("pk"), "queued-report-exports", 10), "queued-report-exports"):
         with keep_going("report_export", job_id=str(job.pk)):
             run_export_job(job.pk)
-    expired = ReportExportJob.objects.filter(expires_at__lte=now).order_by("pk")
+    expired = ReportExportJob.objects.filter(expires_at__lte=now).exclude(behind_closed_gate()).order_by("pk")
     page = rotation.turn(expired.only("pk", "makerspace"), "expired-report-exports", 100)
     for job in bounded.page(page, "expired-report-exports"):
         with keep_going("report_export_expiry", job_id=str(job.pk)), \
@@ -258,3 +259,8 @@ def sweep_export_jobs(now):
             if locked is not None:
                 record(None, "report.export_expired", makerspace=locked.makerspace, target=locked)
                 locked.delete()
+    closed = rotation.turn(closed_expired_jobs(now).only("pk", "makerspace", "object_key"),
+                           "closed-report-exports", 100)
+    for job in bounded.page(closed, "closed-report-exports"):
+        with keep_going("report_export_expiry", job_id=str(job.pk)):
+            retire_closed_export(job)

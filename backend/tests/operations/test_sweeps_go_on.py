@@ -77,7 +77,7 @@ def test_report_files_and_exports(worked, monkeypatch):
     lists = {
         "report-expired-files": [Row(pk=pk, schedule=Row(makerspace_id=pk)) for pk in (1, 2)],
         "report-file-cleanup": [Row(pk=1), Row(pk=3)],
-        "queued-report-exports": [Row(pk=1), Row(pk=4)], "expired-report-exports": [],
+        "queued-report-exports": [Row(pk=1), Row(pk=4)], "expired-report-exports": [], "closed-report-exports": [],
     }
     worked.patch(bounded, "page", lambda rows, label, **kwargs: lists[label])
     worked.patch(files, "fanout_tenant_write", worked.admit)

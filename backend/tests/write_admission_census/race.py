@@ -36,6 +36,9 @@ STAFF_WRITERS = {
 }
 
 
+HANDLE_ROUTES = {"member-global-profile-handle", "member-profile-handle"}
+
+
 def permitted_in_read_only(name, body):
     """Exports, a person ending something about themselves (decision 2365) and stopping a machine (2328).
 
@@ -45,6 +48,8 @@ def permitted_in_read_only(name, body):
         return is_stop(body.get("capability"), body.get("command"), body.get("params") or {})
     if name == "admin-shelf-clear":
         return True
+    if name in HANDLE_ROUTES:
+        return not (body or {}).get("handle")  # giving a handle up ends something; claiming one does not
     return name in READ_ONLY_EXPORTS | READ_ONLY_PLATFORM | READ_ONLY_OWN_DATA or name in personal_rights.ROUTES
 
 

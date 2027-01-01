@@ -15,7 +15,7 @@ from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from . import account_profile
@@ -96,16 +96,18 @@ class AccountHandleView(AccountOwnerView):
     @extend_schema(tags=["Member profile"], summary="Release the profile handle", request=None,
                    responses={204: None, **ERRORS})
     def delete(self, request, **kwargs):
-        _release_in_open_spaces(self.actor(request, **kwargs))
+        _release_holding_space(self.actor(request, **kwargs))
         return Response(status=204)
 
 
-def _release_in_open_spaces(user):
-    """The release writes the redirect and the profile of the handle's space, so a frozen or read-only one refuses.
+def _release_holding_space(user):
+    """The release writes the redirect and the profile of the handle's space, so one frozen for a move refuses. A
+    paused, read-only or archived one does not: the person only ends something (``space_controls.personal_rights``).
     The space is locked first: spaces stand above accounts in the lock order."""
     with transaction.atomic():
         held = PublicHandle.objects.filter(user_id=user.pk).values_list("profile__membership__makerspace_id", flat=True)
-        lock_makerspaces(set(held), role="write")
+        spaces = set(held) - {None}
+        list(lock_makerspace_rows(spaces, role="write", no_key=True, archived_cleanup=spaces))
         release_handle(user)
 
 

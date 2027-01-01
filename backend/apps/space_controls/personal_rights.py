@@ -1,7 +1,7 @@
 """Ending something about yourself works in a paused and in a read-only space (aud-security-3-r6 F1).
 
 Neither state ends by itself, so a refusal would hold a person for as long as the operator likes. Leaving, withdrawing a
-consent, asking for erasure and unsubscribing create nothing for the space and protect the person. Giving a consent or
+consent, giving up a handle, asking for erasure and unsubscribing create nothing for the space and protect the person. Giving a consent or
 switching a message on stays refused. A person also downloads the copy of their data that the platform operator prepared for
 them; ``data_export.paused_download`` refuses every other file in a paused space (decision 2365). The person still needs what the view always asks for, and the audit row is written.
 
@@ -19,6 +19,9 @@ ROUTES = {
     "member-account-leave": "POST",
     "member-account-cancel": "POST",
     "member-membership-consents": "DELETE",
+    # Giving up a handle also hides the public profile and withdraws that consent (account route and per-space route).
+    "member-global-profile-handle": "DELETE",
+    "member-profile-handle": "DELETE",
     "member-erasure-requests": "POST",
     "member-guardian-consent-revoke": "POST",
     "member-guardian-leave": "POST",

@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from django.apps import apps
 
+from .document_people import collect_document_people
 from .omitted_fields import OMITTED_FIELD_RECONSTRUCTIONS, OmittedFieldDisposition
 from .closure_references import (
     CROSS_TENANT_DEPENDENT_REFERENCES,
@@ -145,6 +146,7 @@ def preallocate_model(
             accounting.increment("dropped", label)
             continue
         required_identities.add_row(model, row)
+        collect_document_people(required_identities, model, row)
         resolved_pk = _seeded_target_pk(label, row, target)
         if resolved_pk is not None:
             pk_map.add_many(model, [(source_pk(model, row), resolved_pk)])

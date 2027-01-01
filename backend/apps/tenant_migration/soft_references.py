@@ -8,6 +8,8 @@ stop, or the number would point at an unrelated record of the new server.
 
 A record that IS in the archive and has no mapping is a fault of the import itself, and still stops it.
 """
+from contextlib import contextmanager
+
 from django.apps import apps
 
 from .insertion_errors import PrimaryKeyMapUnavailable
@@ -29,6 +31,15 @@ def remap_plain(label, row, map_id):
     field, target = PLAIN_REFERENCES.get(label, (None, None))
     if field and row[field] is not None:
         row[field] = map_id(target, row[field])
+
+
+@contextmanager
+def named(model_label, field):
+    """A refusal for a number inside a document says which model and field hold it (never the value)."""
+    try:
+        yield
+    except PrimaryKeyMapUnavailable as exc:
+        raise PrimaryKeyMapUnavailable(f"{exc} It is named by {model_label}.{field}.") from exc
 
 
 def map_reference(source_label, target_label, value, pk_map, references):

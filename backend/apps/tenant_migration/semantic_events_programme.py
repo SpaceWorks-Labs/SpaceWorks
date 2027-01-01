@@ -3,6 +3,8 @@ from copy import deepcopy
 import hashlib
 import json
 
+from .soft_references import named
+
 SLOTS = {
     "events.HackathonSubmission": {
         "asset_ids.*": "SubmissionAsset", "public_asset_ids.*": "SubmissionAsset",
@@ -102,7 +104,8 @@ def remap_programme(label, source, row, map_id):
             continue
         if root in row:
             row[root] = deepcopy(row[root])
-        _walk(row, path.split("."), target, map_id)
+        with named(label, path):
+            _walk(row, path.split("."), target, map_id)
     if label == "events.CertificateIssueBatchItem":
         target = {"registration": "events.EventRegistration", "role_assignment": "events.EventRoleAssignment"}.get(row["subject_kind"])
         if target is None:

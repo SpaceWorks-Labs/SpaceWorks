@@ -25,6 +25,8 @@ def rebind_programme_document(model, name, raw, *, source, row, target_id, sourc
         return None
     from apps.events.answer_derivations.portability import remap_canonical_answers
     from apps.events.submissions.portability import remap_snapshot
+
+    from .soft_references import named
     envelope = is_envelope(raw)
     if envelope:
         version = parse_envelope(raw)[0]
@@ -45,8 +47,9 @@ def rebind_programme_document(model, name, raw, *, source, row, target_id, sourc
         members = source.get("sealed_member_ids")
         if isinstance(members, str):
             members = json.loads(members)
-        remapped = remap_snapshot(project=document, sealed_member_ids=members,
-            source_hash=source.get("source_content_sha256") or source["content_sha256"], map_id=map_id)
+        with named(label, "project"):
+            remapped = remap_snapshot(project=document, sealed_member_ids=members,
+                source_hash=source.get("source_content_sha256") or source["content_sha256"], map_id=map_id)
         document = remapped.pop("project")
         row.update(remapped)
     else:

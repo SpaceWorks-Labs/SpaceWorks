@@ -17,7 +17,7 @@ from .references import (
     PAYMENT_SUBJECT_REFERENCES,
     normalize_audit_target_type,
 )
-from .soft_references import map_reference, mapper, optional_reference, remap_plain
+from .soft_references import map_reference, mapper, named, optional_reference, remap_plain
 
 
 def remap_semantic_references(label, source, row, pk_map, references):
@@ -35,7 +35,8 @@ def remap_semantic_references(label, source, row, pk_map, references):
         intent = dict(row.get("issuing_intent", {}))
         for field, target in INTENT_REFERENCE_MODELS.items():
             if intent.get(field) is not None:
-                intent[field] = map_id(target, intent[field])
+                with named(label, f"issuing_intent.{field}"):
+                    intent[field] = map_id(target, intent[field])
         row["issuing_intent"] = intent
     if label in {edge[0] for edge in DISCRIMINATOR_REFERENCES}:
         _remap_discriminator(label, source, row, pk_map, references)
@@ -81,7 +82,8 @@ def remap_semantic_references(label, source, row, pk_map, references):
         row["asset_ids"] = _remap_list("inventory.InventoryAsset", row["asset_ids"], map_id)
         row["qr_ids"] = _remap_list("boxes.QrCode", row["qr_ids"], map_id)
     elif label == "machines.ServiceRequestFile" and row["owner_user_id"] is not None:
-        row["owner_user_id"] = map_id("accounts.User", row["owner_user_id"])
+        with named(label, "owner_user_id"):
+            row["owner_user_id"] = map_id("accounts.User", row["owner_user_id"])
     elif label == "tenant_migration.ExternalTenantReference" and row["target_object_id"]:
         target = apps.get_model(row["target_model_label"])
         row["target_object_id"] = str(pk_map.lookup(target, row["target_object_id"]))

@@ -47,8 +47,11 @@ def _expiries(space):
 def test_the_row_of_a_closed_space_is_retired_exactly_once(gate, archived, monkeypatch):
     monkeypatch.setattr(storage, "delete_object", lambda key: True)  # also a file an earlier run already removed
     space, job = _expired_job(f"closed-{gate or 'archived'}", gate=gate, archived=archived)
+    # "skipped" counts the refusals of the live scan. It still lists a frozen space that is not archived, so
+    # that row is refused there and then retired by the closed scan of the same run.
+    refused = 1 if gate is not None and not archived else 0
     with collect() as failures:
-        assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 0}
+        assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": refused}
         assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
     assert failures.count == 0
     assert not DataExportJob.objects.filter(pk=job.pk).exists()
@@ -100,7 +103,7 @@ def test_the_dead_run_of_a_frozen_space_is_left_for_the_freeze_sweep(gate, monke
     space, job = _running_job(f"frozen-{gate}", gate=gate, archived=False,
                               deadline=-timedelta(seconds=5), expires=timedelta(days=1))
     SourceMigrationGate.objects.filter(pk=space.pk).update(owner_id=job.pk)  # the move's own export
-    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 1}  # refused by the gate, left as it is
     assert release_interrupted_freezes() == 1
     assert SourceMigrationGate.objects.get(pk=space.pk).state == State.OPEN
     assert DataExportJob.objects.get(pk=job.pk).status == "failed"
@@ -130,7 +133,7 @@ def test_another_crashed_run_of_a_frozen_space_still_loses_its_expired_file(gate
     monkeypatch.setattr(storage, "delete_object", lambda key: removed.append(key) or True)
     space, job = _running_job(f"other-{gate}", gate=gate, archived=False,  # the freeze is another run's
                               deadline=-timedelta(seconds=5), expires=-timedelta(seconds=5))
-    assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 0}
+    assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 1}  # refused live, taken as closed
     assert removed == [job.object_key] and not DataExportJob.objects.filter(pk=job.pk).exists()
     assert _expiries(space) == 1
 
@@ -140,7 +143,7 @@ def test_the_failed_run_that_owns_a_freeze_is_kept_for_the_freeze_sweep(monkeypa
     space, job = _expired_job("owner-failed", gate=State.DRAINING, archived=False)
     DataExportJob.objects.filter(pk=job.pk).update(status="failed")
     SourceMigrationGate.objects.filter(pk=space.pk).update(owner_id=job.pk)
-    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 1}  # the live scan's refusal
     assert DataExportJob.objects.filter(pk=job.pk).exists()
 
 

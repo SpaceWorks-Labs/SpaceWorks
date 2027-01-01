@@ -44,6 +44,7 @@ def test_drift_guard_detects_new_root_in_empty_backend_include(tmp_path):
     (tmp_path / "backend/config").mkdir(parents=True)
     (tmp_path / "deploy").mkdir()
     (tmp_path / "frontend/src/AppRoutes.tsx").write_text('<Route path="/new-front" />')
+    (tmp_path / "frontend/src/App.tsx").write_text("")  # read for the pages picked by hand
     (tmp_path / "frontend/nginx.conf").write_text('location /new-proxy/ { }')
     (tmp_path / "backend/config/urls.py").write_text('path("", include("config.extra"))')
     (tmp_path / "backend/config/extra.py").write_text('path("new-back/", view)')

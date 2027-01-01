@@ -161,6 +161,10 @@ def archive_contact(actor, contact):
     if not contact.is_archived:
         contact.is_archived = True
         contact.save(update_fields=["is_archived", "updated_at"])
+        from apps.maintenance.models import IssueAssignment
+        from .assignee_release import release_orders
+        release_orders(actor, contact.person,
+                       IssueAssignment.objects.filter(contact=contact).values("issue_id"))
         audit.record(actor, "technician.archived", makerspace=contact.makerspace, target=contact,
                      meta={"contact_id": contact.pk})
     return contact

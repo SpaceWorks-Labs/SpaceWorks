@@ -20,6 +20,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.maintenance import work_orders
 
 from . import areas, authority, errors, history, notify, photos
+from .assignee_release import release_orders
 from .repair_closed_notices import notify_reporter
 
 
@@ -241,8 +242,9 @@ def unassign(actor, issue, assignment_id):
     row = IssueAssignment.objects.filter(issue=issue, pk=assignment_id).first()
     if row is None:
         raise ValidationError({"assignment_id": gettext("That assignment is not on this issue.")})
-    contact, row_id = row.contact, row.pk
+    contact, row_id, person = row.contact, row.pk, row.person or getattr(row.contact, "person", None)
     row.delete()
+    release_orders(actor, person, [issue.pk])
     history.step(issue, "unassigned", actor, "issue.unassigned", contact=contact,
                  meta={"assignment_id": row_id})
     return issue

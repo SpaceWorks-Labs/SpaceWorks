@@ -53,7 +53,6 @@ const SILENT_BOOTSTRAP_READERS: Record<string, string> = {
   "features/members/calendarFeeds/MemberCalendarLinks.tsx": "Optional calendar links; hidden while the space is unknown.",
   "features/staff/SpaceScope.tsx": "The staff shell's space scope; the console shows its own load errors.",
   "lib/charges.ts": "A charge-switch read; each caller shows its own errors.",
-  "features/events/hackathonSubmissions/ProgrammeCharges.tsx": "A payments flag inside a programme page that shows its own errors.",
   "features/events/programme/ProgrammeDelight.tsx": "Decorative effects; there is nothing to retry.",
   "features/inventory/PublicRequestPanel.tsx": "The geofence flag for the check-in sheet; the inventory page reports the failure.",
   // Chrome and branding only: the page's own query fails the same way and shows its error with Retry.

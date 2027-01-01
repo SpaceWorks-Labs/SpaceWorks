@@ -190,8 +190,8 @@ def create_booking(
     )
     if house:
         _audit(locked_space, actor, 'booking.house_created', booking, {'booking_id': booking.pk})
-    elif defer_notice:  # a series sends them after its commit, so mail work does not hold the space
-        transaction.on_commit(lambda row=booking: notifications.notify_booking_status(row, 'created'), robust=True)
+    elif defer_notice:  # a series stores each date's job here and runs it after its commit
+        notifications.queue_created_notice(booking)
     else:
         notifications.notify_booking_status(booking, 'created')
     from apps.bookings.included_hours_ledger import consume

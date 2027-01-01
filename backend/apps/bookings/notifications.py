@@ -17,7 +17,7 @@ toggle, grant) before every send, retry and deferred release.
 
 import logging
 
-from apps.integrations.fanout_jobs import deferred_fanout
+from apps.integrations.fanout_jobs import defer_enabled, deferred_fanout, enqueue_job
 from django.db import transaction
 from django.utils.translation import gettext
 
@@ -155,6 +155,16 @@ def _emit(row, event, recipient_id, audience, source_kind, rendered):
     except Exception:
         # Notification failure must never undo or block the booking decision itself.
         logger.warning("booking_envelope_emit_failed", extra={"booking_id": row.pk, "event": event, "audience": audience})
+
+
+def queue_created_notice(booking):
+    """Store the `created` notice as a job in the caller's transaction and run it after the commit.
+
+    With no worker it runs in this process, outside the space lock; either way the stored job is what the outbox
+    sweeper retries after a failure or a dead process."""
+    fn = f"{notify_booking_status.__module__}.{notify_booking_status.__qualname__}"
+    enqueue_job(booking.space.makerspace, fn, (booking, "created"), {}, feature="bookings",
+                event="notify_booking_status", key=f"{booking.pk}:created", inline=not defer_enabled())
 
 
 @deferred_fanout(feature="bookings")

@@ -32,14 +32,20 @@ def _series_room(settings):
 
 
 def test_a_series_sends_its_notices_after_the_space_is_released(settings, monkeypatch):
+    from apps.integrations import fanout_jobs
+
     staff, room, member = _series_room(settings)
-    sent = []
-    monkeypatch.setattr("apps.bookings.notifications.notify_booking_status",
-                        lambda booking, event: sent.append((booking.pk, event, connection.in_atomic_block)))
+    run, ran_under_lock = fanout_jobs.run, []
+
+    def watched(envelope):
+        ran_under_lock.append(connection.in_atomic_block)
+        return run(envelope)
+
+    monkeypatch.setattr(fanout_jobs, "run", watched)
     start = timezone.now() + timedelta(days=2)
-    rows = create_recurring_bookings(room, actor=staff, member=member, count=3,
-                                     starts_at=start, ends_at=start + timedelta(hours=1))
-    assert sent == [(row["booking_id"], "created", False) for row in rows]
+    create_recurring_bookings(room, actor=staff, member=member, count=3,
+                              starts_at=start, ends_at=start + timedelta(hours=1))
+    assert ran_under_lock == [False, False, False]
 
 
 def test_a_year_of_weekly_bookings_costs_the_same_per_date_however_many_bookings_exist(settings, capsys):

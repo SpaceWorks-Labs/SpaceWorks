@@ -60,7 +60,7 @@ def create_recurring_bookings(space, *, actor, starts_at, ends_at, count, interv
             continue
         try:
             # Each create has a savepoint, so a conflict rolls back its charge/audit only.
-            booking = create_booking(locked, actor=actor, starts_at=start, ends_at=end, **values)
+            booking = create_booking(locked, actor=actor, starts_at=start, ends_at=end, defer_notice=True, **values)
         except (BookingConflict, BookingInvalidTransition, ValidationError) as exc:
             # A conflict's own message (a machine under repair is also an APIException with a dict detail).
             detail = str(exc) if isinstance(exc, BookingConflict) else str(getattr(exc, 'detail', exc))

@@ -1,8 +1,8 @@
-"""How long a recurring series holds the space lock: queries per date, with few and with many bookings.
+"""How long a recurring series holds the space lock: queries per date and for a year as a whole.
 
-The ceiling is the measured cost of one `create_booking` (admission, quota, hours, audit, notices): 354.9 on
-PostgreSQL, the same in an empty room and with 352 bookings (CI run 53120965443). It is a fixed cost per date;
-the second assertion is the guard against growth with what the room already holds."""
+Notices are sent after the series commits; while they ran under the lock one date cost 355 queries on PostgreSQL
+(CI run 53120965443). Without them it is about 70 on the SQLite harness, mostly the per-date re-check of the space
+locks, admission and audit; tighten the ceilings to the printed numbers once a PostgreSQL run has shown them."""
 from datetime import timedelta
 
 import pytest
@@ -16,12 +16,11 @@ from tests.support.lock_meter import space_lock_meter
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_bookings]
 
-DATES, EXISTING, CEILING_PER_DATE = 52, 300, 360
+DATES, EXISTING, CEILING_PER_DATE = 52, 300, 100
+CEILING_SERIES = DATES * CEILING_PER_DATE  # the whole year of weekly dates under one lock
 
 
-def test_a_year_of_weekly_bookings_costs_the_same_per_date_however_many_bookings_exist(settings, capsys):
-    if connection.vendor != "postgresql":
-        pytest.skip("Requires PostgreSQL row locks")
+def _series_room(settings):
     settings.MANAGED_PLANS_ENABLED = False
     space, staff, room, member, _, _ = setup("staff", "bookings")
     space.enabled_features = sorted(set(space.enabled_features) | {"bookings.recurring"})
@@ -29,6 +28,24 @@ def test_a_year_of_weekly_bookings_costs_the_same_per_date_however_many_bookings
     space.save(update_fields=["enabled_features", "resource_limit_overrides"])
     BookableSpace.objects.filter(pk=room.pk).update(max_booking_advance_days=500)
     room.refresh_from_db()
+    return staff, room, member
+
+
+def test_a_series_sends_its_notices_after_the_space_is_released(settings, monkeypatch):
+    staff, room, member = _series_room(settings)
+    sent = []
+    monkeypatch.setattr("apps.bookings.notifications.notify_booking_status",
+                        lambda booking, event: sent.append((booking.pk, event, connection.in_atomic_block)))
+    start = timezone.now() + timedelta(days=2)
+    rows = create_recurring_bookings(room, actor=staff, member=member, count=3,
+                                     starts_at=start, ends_at=start + timedelta(hours=1))
+    assert sent == [(row["booking_id"], "created", False) for row in rows]
+
+
+def test_a_year_of_weekly_bookings_costs_the_same_per_date_however_many_bookings_exist(settings, capsys):
+    if connection.vendor != "postgresql":
+        pytest.skip("Requires PostgreSQL row locks")
+    staff, room, member = _series_room(settings)
     first = timezone.now() + timedelta(days=2)
 
     def series(offset_hours):
@@ -51,4 +68,5 @@ def test_a_year_of_weekly_bookings_costs_the_same_per_date_however_many_bookings
         print(f"\nLOCK-HOLD bookings dates={DATES} existing={DATES + EXISTING} queries/date={per_date:.1f} "
               f"(empty room {when_empty:.1f}) seconds_held={full.seconds_held:.2f}")
     assert per_date <= CEILING_PER_DATE
+    assert full.queries <= CEILING_SERIES
     assert per_date <= when_empty + 1

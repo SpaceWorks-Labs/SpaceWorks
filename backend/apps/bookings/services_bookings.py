@@ -84,7 +84,7 @@ def create_booking(
     space, *, starts_at, ends_at, member=None, name=None, email=None, phone=None,
     custom_answers=None, note='', actor=None, certification_override_reason='',
     price_confirmation=None, replaces=None, house=False, organization=None,
-    submission=None, event_id=None, check_price=None,
+    submission=None, event_id=None, check_price=None, defer_notice=False,
 ):
     """`price_confirmation`: a staff preview digest verified after locked admission
     (`staff_price_confirmation`); a stale one raises 409 before anything is written.
@@ -190,6 +190,8 @@ def create_booking(
     )
     if house:
         _audit(locked_space, actor, 'booking.house_created', booking, {'booking_id': booking.pk})
+    elif defer_notice:  # a series sends them after its commit, so mail work does not hold the space
+        transaction.on_commit(lambda row=booking: notifications.notify_booking_status(row, 'created'), robust=True)
     else:
         notifications.notify_booking_status(booking, 'created')
     from apps.bookings.included_hours_ledger import consume

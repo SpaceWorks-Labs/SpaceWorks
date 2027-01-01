@@ -288,3 +288,10 @@ def test_actions_are_pinned_jobs_time_out_and_no_event_value_reaches_a_shell():
             if "uses" in step and not step["uses"].startswith("./"):
                 assert re.search(r"@[0-9a-f]{40}$", step["uses"]), step["uses"]
             assert "${{" not in step.get("run", "").replace("${{ matrix.", ""), (name, step.get("name"))
+
+
+def test_a_full_run_switches_the_release_guards_on_and_dev_sh_passes_the_switch_in():
+    step = JOBS["backend"]["steps"][-1]
+    assert step["env"]["FLOW_GUARD_RELEASE"] == "${{ needs.plan.outputs.mode == 'full' && '1' || '' }}"
+    runner = (ROOT / "scripts/dev.sh").read_text(encoding="utf-8")
+    assert 'TEST_ENV+=(-e "FLOW_GUARD_RELEASE=$FLOW_GUARD_RELEASE")' in runner

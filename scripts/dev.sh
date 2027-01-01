@@ -215,6 +215,8 @@ test_suite() {
   [[ -z "${TOMBSTONED_APPS:-}" ]] || TEST_ENV+=(-e "TOMBSTONED_APPS=$TOMBSTONED_APPS")
   # A nonempty probe role forces RLS for the X-8 regression.
   [[ -z "${TENANT_RLS_PROBE_ROLE:-}" ]] || TEST_ENV+=(-e "TENANT_RLS_PROBE_ROLE=$TENANT_RLS_PROBE_ROLE")
+  # The edit-flow release guards (decisions 707, 1195) skip without this; a full CI run sets it.
+  [[ -z "${FLOW_GUARD_RELEASE:-}" ]] || TEST_ENV+=(-e "FLOW_GUARD_RELEASE=$FLOW_GUARD_RELEASE")
   # TEST_ENTRYPOINT swaps pytest for another program in the same throwaway infrastructure
   # (the mutation runner, scripts/mutation/mutate.py); its arguments are passed through verbatim.
   local entry=pytest lead=(-p no:cacheprovider)

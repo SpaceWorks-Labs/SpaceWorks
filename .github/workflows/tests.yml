@@ -176,6 +176,9 @@ jobs:
       # -v names every test with its file and --durations lists the slowest, so a part that runs long or is
       # cancelled shows which file to rebalance (decision 1508).
       - name: Run the part in the isolated test runner
+        env:
+          # A full run is the proof for a merge into main, so the edit-flow release guards run in it (707, 1195).
+          FLOW_GUARD_RELEASE: ${{ needs.plan.outputs.mode == 'full' && '1' || '' }}
         run: bash scripts/dev.sh test -v --durations=40 @.ci-shard-tests.txt
 
   backend-heavy:

@@ -14,17 +14,30 @@ PAYOUT_REPORT_KEYS = frozenset({"prizes-owed", "event-finance", "receipts-paymen
 PAYOUT_DERIVED_COLUMNS = ("payouts", "money_out", "net", "budget_left")
 
 
+def own_payout_session(request):
+    """Decision 2458: a person reads their OWN payout and payee data in a browser session or on their own device in
+    the native app, never through an API client, a personal access token or an OAuth app connection."""
+    return getattr(request, "api_client", None) is None and getattr(request, "person_credential", None) is None
+
+
 def full_session(request):
     """No API client, person credential or native device grant (decision 226g)."""
     from apps.accounts.native_session import is_native_session
-    return (getattr(request, "api_client", None) is None
-            and getattr(request, "person_credential", None) is None
-            and not is_native_session(getattr(request, "user", None)))
+    return own_payout_session(request) and not is_native_session(getattr(request, "user", None))
+
+
+def _refusal():
+    return PermissionDenied({"detail": gettext("Payout money needs an interactive session."), "code": "full_session_required"})
 
 
 def require_full_session(request):
     if not full_session(request):
-        raise PermissionDenied({"detail": gettext("Payout money needs an interactive session."), "code": "full_session_required"})
+        raise _refusal()
+
+
+def require_own_payout_session(request):
+    if not own_payout_session(request):
+        raise _refusal()
 
 
 def is_payout_report(definition):

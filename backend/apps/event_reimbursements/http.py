@@ -16,6 +16,7 @@ from apps.makerspaces.servability import is_servable
 from apps.makerspaces.space_relation import hide_from_strangers
 from apps.presence.guard import require_active_principal
 from apps.payments.event_payouts.errors import require
+from apps.payments.payout_session import own_payout_session
 from .transactions import authorize, check_origin
 
 
@@ -33,8 +34,7 @@ class PrivateView(BasePrivateView):
 
 def check_read(request, event, *, owner=False, retained_finance=False):
     # Payee money is session-only (decision 219d): no API client, PAT or OAuth token reads it.
-    require(getattr(request, "api_client", None) is None and getattr(request, "person_credential", None) is None
-            and (is_person(request.user) or is_platform(request.user)), "full_session_required", status=403)
+    require(own_payout_session(request) and (is_person(request.user) or is_platform(request.user)), "full_session_required", status=403)
     binding(request)
     require(claim_context(request.user) is None, "full_session_required", status=403)
     require_active_principal(request.user, event.makerspace)
@@ -46,6 +46,7 @@ def check_read(request, event, *, owner=False, retained_finance=False):
 
 
 def member_event(request, pk, makerspace_id, *, asset_id=None, owner_lookup=None):
+    require(own_payout_session(request), "full_session_required", status=403)  # decision 2458: before any lookup
     event = Event.objects.select_related("makerspace").filter(pk=pk, makerspace_id=makerspace_id).first()
     # Match the authorization refusal's body as well as its status and error code.
     require(event is not None, "not_found", status=404)

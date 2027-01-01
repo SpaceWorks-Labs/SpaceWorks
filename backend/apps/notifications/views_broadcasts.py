@@ -132,4 +132,4 @@ class AnnouncementFeedView(APIView):
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response(InboxSerializer(page, many=True).data)
+        return paginator.get_paginated_response(InboxSerializer(page, many=True, context={"request": request}).data)

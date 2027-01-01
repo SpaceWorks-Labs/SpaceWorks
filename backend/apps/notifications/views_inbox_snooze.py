@@ -71,7 +71,7 @@ class _InboxRowAction(InboxBase):
                 setattr(row, field, value)
             row.save(update_fields=list(values))
             _audit_change(request.user, space, row, self.action)
-        return Response(InboxSerializer(row).data)
+        return Response(InboxSerializer(row, context={"request": request}).data)
 
 
 class InboxSnoozeView(_InboxRowAction):

@@ -76,7 +76,7 @@ class InboxListView(InboxBase):
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows, request, view=self)
-        return paginator.get_paginated_response(InboxSerializer(page, many=True).data)
+        return paginator.get_paginated_response(InboxSerializer(page, many=True, context={"request": request}).data)
 
 
 class FamiliesSerializer(serializers.Serializer):
@@ -112,7 +112,7 @@ class InboxReadView(InboxBase):
                 row.read_at = timezone.now()
                 row.save(update_fields=["read_at"])
                 audit.record(request.user, "notification.inbox_read", makerspace=space, target=space)
-        return Response(InboxSerializer(row).data)
+        return Response(InboxSerializer(row, context={"request": request}).data)
 
 
 class InboxReadAllView(InboxBase):

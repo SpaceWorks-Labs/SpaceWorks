@@ -3,6 +3,7 @@ from django.shortcuts import get_object_or_404
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
+from apps.payments.payout_session import own_payout_session
 from .authority import authorize
 from .errors import require, PayoutError
 from .obligation_models import EventPayoutObligation
@@ -60,6 +61,7 @@ def body(request, serializer):
 def obligation(request, obligation_id, *, makerspace_id=None, owner=False):
     rows = EventPayoutObligation.objects.select_related("makerspace", "current_revision")
     if owner:
+        require(own_payout_session(request), "full_session_required", status=403)  # decision 2458: before any lookup
         rows = rows.filter(owner_member=request.user)
     if makerspace_id is not None:
         rows = rows.filter(makerspace_id=makerspace_id)

@@ -128,7 +128,13 @@ Payout reports (`prizes-owed`, `event-finance`, any report with a payout column)
 finance view, an event's prize pages (payouts, People's Choice payouts, claims, pool and outcomes) and the
 reimbursement routes answer `403 {"code": "full_session_required"}`.
 Finance summaries and the linked event-finance view answer without the `payouts`, `money_out`,
-`net` and `budget_left` fields. Other reports still follow the staff role's area: a token only
+`net` and `budget_left` fields.
+
+This holds for the person's **own** payouts too. Your prizes, the prize split, share and claim commands, your event
+payouts, your travel support and the download of your personal data export answer the same 403 to a token, an app
+connection or a signed client, before anything is looked up. They open in the browser and, except for event payouts,
+on your own device in the native app. Inbox notices that state such an amount reach a token with an empty `summary`.
+Other reports still follow the staff role's area: a token only
 reads the reports its holder's role manages.
 
 ```sh

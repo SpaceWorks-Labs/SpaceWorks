@@ -69392,7 +69392,7 @@
         "/api/v1/admin/events/{id}/prize-outcomes/": {
             "get": {
                 "operationId": "api_v1_admin_events_prize_outcomes_retrieve",
-                "description": "Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager).",
+                "description": "Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager). 403 full_session_required outside an interactive browser session.",
                 "summary": "List prize outcomes",
                 "parameters": [
                     {

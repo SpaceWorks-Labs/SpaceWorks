@@ -64,7 +64,7 @@ Its limits: `MAX_PORTABLE_CSV_FIELD_CHARS` (67,108,864).
 ## Calls
 
 `accounts`, `admin_api`, `audit`, `backup`, `core`, `encryption`, `hardware_requests`, `makerspaces`, `operations`,
-`presence`, `separability`, `space_controls`, `tenant_migration`.
+`payments`, `presence`, `separability`, `space_controls`, `tenant_migration`.
 
 ## Called by
 

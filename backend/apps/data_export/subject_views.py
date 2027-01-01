@@ -20,6 +20,7 @@ from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature, require_module
 from apps.makerspaces.own_data_access import own_data_membership
+from apps.payments.payout_session import require_own_payout_session
 
 from . import storage
 from .models import DataExportJob
@@ -142,9 +143,12 @@ class SubjectExportDetailView(SubjectExportBaseView):
 
 class SubjectExportDownloadView(SubjectExportBaseView):
     @extend_schema(tags=["Member account"], summary="Sign a short-lived personal export download URL",
+                   description="The file holds the person's own payouts. 403 full_session_required for access tokens and "
+                               "API clients.",
                    request=None, responses={200: DataExportDownloadUrlSerializer,
                    503: OpenApiResponse(ErrorSerializer, description="Object storage unavailable."), **ERRORS})
     def post(self, request, makerspace_id, job_id):
+        require_own_payout_session(request)  # decision 2458: the file lists what the person was paid
         space = self.makerspace(request, makerspace_id)
         job = get_object_or_404(visible_own_jobs(request.user, space), pk=job_id)
         try:

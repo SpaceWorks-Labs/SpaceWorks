@@ -6,7 +6,7 @@ from rest_framework.response import Response
 
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.makerspaces.member_unit_scope import require_space_wide
-from apps.payments.payout_session import require_full_session
+from apps.payments.payout_session import require_full_session, require_own_payout_session
 from apps.makerspaces.space_relation import hide_from_strangers
 
 from . import prize_claims, prize_outcomes, prize_reads, prize_shares
@@ -116,40 +116,53 @@ class PrizePool(PrivateView):
         return Response(PrizePoolRead(prize_reads.prize_pool(event)).data)
 
 
-class MemberPrizeSplit(MemberView):
+class OwnPayoutView(MemberView):
+    """A member's own prize money: the answer holds shares or payee details, so no token or API client (2458)."""
+
+    def authorize_command(self, request, kwargs):
+        require_own_payout_session(request)
+        super().authorize_command(request, kwargs)
+
+
+class MemberPrizeSplit(OwnPayoutView):
     @schema(summary="Propose a prize split", request=SplitInput, response=AwardSplitRead,
-            description="The winning team's leader proposes how the prize is shared; members confirm each share.")
+            description="The winning team's leader proposes how the prize is shared; members confirm each share. "
+                        "403 full_session_required for access tokens and API clients.")
     def post(self, request, pk, makerspace_id, award_id):
         self.event(request, pk, makerspace_id)
         return Response(prize_shares.propose(pk, award_id, actor=request.user, data=request.data))
 
 
-class MemberShareConfirm(MemberView):
+class MemberShareConfirm(OwnPayoutView):
     accept = True
 
-    @schema(summary="Confirm my prize share", request=ShareRespondInput, response=AwardSplitRead, description="Answer a proposed prize share.")
+    @schema(summary="Confirm my prize share", request=ShareRespondInput, response=AwardSplitRead,
+            description="Answer a proposed prize share. 403 full_session_required for access tokens and API clients.")
     def post(self, request, pk, makerspace_id, share_id):
         self.event(request, pk, makerspace_id)
         return Response(prize_shares.respond(pk, share_id, actor=request.user, data=request.data, accept=self.accept))
 
 
 @extend_schema_view(post=schema(summary="Decline my prize share", request=ShareRespondInput,
-                                response=AwardSplitRead, description="Answer a proposed prize share."))
+                                response=AwardSplitRead,
+                                description="Answer a proposed prize share. 403 full_session_required for access tokens and API clients."))
 class MemberShareDecline(MemberShareConfirm):
     accept = False
 
 
-class MemberPrizeClaim(MemberView):
+class MemberPrizeClaim(OwnPayoutView):
     @schema(summary="Submit my prize claim", request=PrizeClaimInput, response=ClaimRead,
             description="Give where to be paid (the space's accepted payee templates) and, optionally, a PAN. "
-                        "Encrypted; returned masked. 409 claim_window_closed after the window.")
+                        "Encrypted; returned masked. 409 claim_window_closed after the window."
+                        " 403 full_session_required for access tokens and API clients.")
     def post(self, request, pk, makerspace_id, award_id):
         self.event(request, pk, makerspace_id)
         return Response(prize_claims.submit(pk, award_id, actor=request.user, data=request.data))
 
 
-class MemberPrizeClaimRemove(MemberView):
-    @schema(summary="Remove my prize claim details", request=CommandInput, response=ClaimRead, description="Remove my payee details and PAN while unpaid.")
+class MemberPrizeClaimRemove(OwnPayoutView):
+    @schema(summary="Remove my prize claim details", request=CommandInput, response=ClaimRead,
+            description="Remove my payee details and PAN while unpaid. 403 full_session_required for access tokens and API clients.")
     def post(self, request, pk, makerspace_id, award_id):
         self.event(request, pk, makerspace_id)
         return Response(prize_claims.remove(pk, award_id, actor=request.user, data=request.data))
@@ -157,8 +170,10 @@ class MemberPrizeClaimRemove(MemberView):
 
 class MyPrizes(MemberView):
     @schema(summary="List my event prizes", response=MyPrizeRead(many=True), page=True,
-            description="My prizes in this space: status, my share, my payout (gross, tax, net) and my claim, masked.")
+            description="My prizes in this space: status, my share, my payout (gross, tax, net) and my claim, masked. "
+                        "403 full_session_required for access tokens and API clients.")
     def get(self, request, makerspace_id):
+        require_own_payout_session(request)
         from .boundary import active_member
         active_member(request.user)
         hide_from_strangers(request.user, makerspace_id)  # a paused space is "not found", so is a missing one

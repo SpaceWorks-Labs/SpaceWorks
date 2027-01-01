@@ -68,7 +68,7 @@ Its limits: `MAX_FAILURES` (5), `ACTIVE_BROWSER_SUBSCRIPTION_LIMIT` (20), `BROAD
 ## Calls
 
 `accounts`, `admin_api`, `apiclients`, `audit`, `core`, `encryption`, `integrations`, `machines`, `makerspaces`,
-`managed_hosting`, `operations`, `separability`, `space_controls`, `tenant_migration`, `tenant_rls`.
+`managed_hosting`, `operations`, `payments`, `separability`, `space_controls`, `tenant_migration`, `tenant_rls`.
 
 ## Called by
 

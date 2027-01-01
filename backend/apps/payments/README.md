@@ -82,9 +82,9 @@ Some of its limits: `DEFAULT_DAYS` (14), `MAX_BILLING_PDF_BYTES` (5,242,880), `M
 
 ## Called by
 
-`accounts`, `admin_api`, `bookings`, `encryption`, `event_reimbursements`, `events`, `evidence`, `forms_schema`,
+`accounts`, `admin_api`, `bookings`, `data_export`, `encryption`, `event_reimbursements`, `events`, `evidence`, `forms_schema`,
 `hardware_requests`, `integrations`, `inventory`, `machines`, `maintenance`, `makerspaces`, `managed_hosting`,
-`operations`, `payments_rail`, `presence`, `procurement`, `shop`, `tenant_migration`.
+`notifications`, `operations`, `payments_rail`, `presence`, `procurement`, `shop`, `tenant_migration`.
 
 ## When its module is off
 

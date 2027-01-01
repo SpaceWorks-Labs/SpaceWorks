@@ -5360,6 +5360,11 @@ refuses (`staffAccess.ts`), but the server is the authority.
   403 `full_session_required` on payout reports (`prizes-owed`, `event-finance`, any report with a
   payout field), event finance, prize payouts, claims, pool and outcomes, and reimbursement routes, and lose `payouts`/`money_out`/`net`/
   `budget_left` from finance summaries and the linked event-finance view. Never re-derive it per view.
+  A person's **own** payout and payee data (decision 2458) uses `own_payout_session` in the same file: a browser session
+  and the person's own device pass, tokens, app connections and API clients do not, and it is asked before any lookup
+  (prizes, prize split/share/claim commands, travel support, personal export download). Own event payouts stay
+  browser-only (1461). A personal notice that states such an amount belongs in `PAYOUT_NOTICES`
+  (`notifications/serializers_inbox.py`), which empties its text for a token.
 - **Handout-only roles get a counter-only API (224d).** When `rbac.is_handout_only`, the report
   catalogue, every inventory-wide report and export are refused (`operations/views_report_helpers.py`);
   item lookup, availability and the role's own issue/return lists remain.

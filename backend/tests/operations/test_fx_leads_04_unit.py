@@ -9,6 +9,7 @@ from openpyxl import load_workbook
 from rest_framework import serializers
 from rest_framework.test import APIRequestFactory
 
+from apps.accounts.models import User
 from apps.accounts.reauthentication import RecentAuthenticationRequired
 from apps.admin_api import bulk_import_qr, cloud_work, exports, member_register_filters, views_inventory_images
 from apps.admin_api import views_machine_candidates, views_machine_operators
@@ -20,6 +21,7 @@ from apps.integrations.messaging.webhook_payloads import meta_payloads
 from apps.integrations.notification_wa_meta_callbacks import verified_item_event
 from apps.integrations.models import EmailLog
 from apps.managed_hosting import limit_thresholds, plan_overlimit
+from apps.makerspaces.models import MakerspaceMembership
 from apps.operations.cloud_jobs import rollups
 from apps.notifications import preferences
 from apps.operations.serializers_report_views import ReportViewStateSerializer
@@ -40,19 +42,22 @@ def test_machine_operator_patch_rejects_non_object_after_authority(monkeypatch):
 
 def test_machine_operator_candidates_exclude_dump_accounts(monkeypatch):
     machine = SimpleNamespace(makerspace_id=44)
-    memberships = MagicMock()
-    memberships.filter.return_value.select_related.return_value.order_by.return_value = []
-    monkeypatch.setattr(views_machine_candidates.MakerspaceMembership, "objects", memberships)
+    members, staff, users = MagicMock(), MagicMock(), MagicMock()
+    users.filter.return_value.filter.return_value.order_by.return_value = []
+    monkeypatch.setattr(User, "objects", users)
+    monkeypatch.setattr(MakerspaceMembership, "objects", members)
+    monkeypatch.setattr(MakerspaceMembership, "staff_tracks", staff)
     monkeypatch.setattr(views_machine_candidates, "resolve_machine", lambda *a: machine)
     monkeypatch.setattr(views_machine_candidates.access, "can_delegate_operators", lambda *a: True)
     monkeypatch.setattr(views_machine_candidates, "require_module", Mock())
-    monkeypatch.setattr(views_machine_candidates, "narrow_memberships", lambda rows, *a: rows)
+    monkeypatch.setattr(views_machine_candidates, "narrow_user_queryset", lambda rows, *a: rows)
     response = views_machine_candidates.MachineOperatorCandidatesView().get(SimpleNamespace(user=object()), 5)
 
     assert response.status_code == 200
     assert response.data == []
-    assert memberships.filter.call_args.kwargs["makerspace_id"] == 44
-    assert memberships.filter.call_args.kwargs["user__is_tenant_dump_stub"] is False
+    assert members.filter.call_args.kwargs["makerspace_id"] == 44
+    assert staff.filter.call_args.kwargs["makerspace_id"] == 44
+    assert users.filter.call_args.kwargs["is_tenant_dump_stub"] is False
 
 
 def test_member_register_chip_narrows_before_details(monkeypatch):

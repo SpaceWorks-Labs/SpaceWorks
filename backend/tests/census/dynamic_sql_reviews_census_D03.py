@@ -5,6 +5,9 @@ product defect: no request-controlled text reaches any statement. A genuinely un
 pinned in DEFECTS with a new CENSUS-D03 id instead, never listed here.
 """
 REASONS = {
+    "module_constants": (
+        "text is joined only from constants of the same module, chosen by one boolean the caller passes; row ids are bound parameters and no stored or request value enters it"
+    ),
     "catalogue_replay": (
         "text is a snapshot read from this cluster's own catalogue (regprocedure/regclass text, pg_get_*def, ACL entries) or a code-defined analytics view, replayed in the same transaction; identifiers go through the injected quoter"
     ),
@@ -27,6 +30,10 @@ REASONS = {
 }
 
 REVIEWED = {
+    "apps/makerspaces/migration_support/duplicate_places.py::cancel_extra_places::execute#1": (
+        "0f226cd36fd6654a4a614406cccd70bf36d9def9e94b0bd06ab76f55a56f57b5", "module_constants"),
+    "apps/makerspaces/migration_support/duplicate_places.py::duplicate_place_notice::execute#1": (
+        "a3624c5b7b6dce7687e583292c02651a5b43ecdf2a34d5eb09bfd574971801a6", "module_constants"),
     "apps/core/lock_order.py::_acquire_rows::execute#1": (
         "67d0bbdb153e5b0f0caaa8ab441bd9aff76ff3a1c73062838f07ae28847f419a",
         "orm_compiled",

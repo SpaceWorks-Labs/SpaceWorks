@@ -32,7 +32,6 @@ RULES = (
     rule("machines-storage", r"^apps/machines/(job_files|service_storage|service_storage_attach|public_printer_service)\.py", M4),
     rule("maintenance-self", r"^apps/maintenance/calendar_feed\.py", M2),
     rule("maintenance-records", r"^apps/maintenance/(incidents/services|repairs/maintenance_subjects|repairs/optin|repairs/services_contacts|repairs/services_issues|services_documents|work_orders)", M5),
-    rule("managed-hosting-payment-mismatch", r"^apps/managed_hosting/(online\.py::_flag_mismatch|online_unapplied\.py::flag_unapplied)$", M6),
     rule("managed-hosting-config", r"^apps/managed_hosting/", M1),
     rule("operations-reads", r"^apps/operations/(report_download|reports|views_platform_overview)\.py", M3),
     rule("operations-ledger", r"^apps/operations/(services_qr_assets|services_stocktake_workflow|views_containers|views_qr_batches|admin_qr_batches)\.py", M6),

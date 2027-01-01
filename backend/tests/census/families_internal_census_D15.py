@@ -29,6 +29,7 @@ RULES = (
     ("closed-checkout", r"^apps/payments/unplaced_checkout\.py::_forget$", "clears the handles of a payment page the provider confirmed closed; the charge stays pending for the same amount, and losing the place was told by the registration change"),
     ("reminder-claim", r"^apps/operations/reminder_services\.py::release_claim$", "gives back a claim that handed nothing to the sender: the reminder stays pending and its notice goes out at the retry time"),
     ("account-secured-links", r"^apps/accounts/(security_not_me_links\.py|guest_record\.py::_let_go)", "clean-up behind a decision that is already told: the owner secured the account, or every space erased the guest"),
+    ("tagout-adapter-cleanup", r"^apps/machines/tagout\.py::_hold_adapters$", "writes only the trail of an adapter clean-up that failed, which the safety sweep reads to try it again; the tag-out itself is told by tag_out"),
 )
 
 from tests.census.families_events_audit_census_D15 import INTERNAL as _EVENTS  # noqa: E402  (decision 626)

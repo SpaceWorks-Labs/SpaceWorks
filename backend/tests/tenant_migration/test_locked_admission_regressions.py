@@ -545,8 +545,9 @@ def test_pledge_fallback_uses_route_missing_space_lookup():
 
     concealed, missing = pause(space.pk), pause(MISSING)
     _assert_same_refusal(concealed, missing, 404, "not_found")
-    _assert_post_response(concealed, 404, {"detail": "Makerspace not found.", "code": "not_found"})
-    assert concealed.content == b'{\n    "detail": "Makerspace not found.",\n    "code": "not_found"\n}'
+    # A stranger is answered before the space is looked up, in the words every unrelated space gets.
+    _assert_post_response(concealed, 404, {"detail": "Not found.", "code": "not_found"})
+    assert concealed.content == b'{\n    "detail": "Not found.",\n    "code": "not_found"\n}'
 
     member = make_user("locked-pledge-member")
     make_membership(member, space)

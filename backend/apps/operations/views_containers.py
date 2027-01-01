@@ -18,7 +18,7 @@ class ContainerPagination(PageNumberPagination):
     max_page_size = 1000
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff, gate_local_action, require_action
+from apps.admin_api.permissions import IsActiveStaff, deny_local, gate_local_action, require_action
 from apps.audit import services as audit
 from apps.boxes.exceptions import Conflict
 from apps.boxes.models import Box, QrCode
@@ -62,8 +62,8 @@ class ContainerListCreateView(generics.ListCreateAPIView):
 
     def get_queryset(self):
         makerspace_id = self.kwargs["makerspace_id"]
-        gate_local_action(self.request.user, rbac.Action.VIEW_INVENTORY, Makerspace.objects.all(), field="id",
-                          pk=makerspace_id, before=lambda sid: require_module(sid, "containers"))
+        if not rbac.can(self.request.user, rbac.Action.VIEW_INVENTORY, makerspace_id):
+            deny_local(self.request.user, makerspace_id, before=lambda sid: require_module(sid, "containers"))
         require_module(makerspace_id, "containers")
         scoped = rbac.scope_by_action(self.request.user, rbac.Action.VIEW_INVENTORY, Box.objects.filter(makerspace_id=makerspace_id))
         return _with_active_box_qr(narrow_containers(scoped, self.request.query_params)).order_by("label")

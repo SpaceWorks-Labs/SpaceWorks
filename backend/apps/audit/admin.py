@@ -35,6 +35,7 @@ class AuditLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     def actor_name(self, obj):
         return NOT_CARRIED if actor_not_carried(obj) else obj.actor
 
+    list_select_related = ("actor", "makerspace")  # the name column reads the actor of every row
     list_display = (
         "created_at",
         "actor_name",

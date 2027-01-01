@@ -128,7 +128,7 @@ SHOWN = _table("""
     apiclients.ApiClientImportApproval: source_catalog_sha256 source_client_ref source_entry_sha256
     apiclients.ApiKeyRequest: allowed_origins label reason resolution_note
     audit.AuditBatch: signer_fingerprint
-    audit.AuditLog: action target_id target_type
+    audit.AuditLog: action actor_name() target_id target_type
     audit.AuditSigningKey: activation_payload fingerprint
     audit.AuditSigningKeyRotation: new_fingerprint old_fingerprint payload
     audit.AuditVerificationRun: action_filter filter_fingerprint target_id_filter target_type_filter

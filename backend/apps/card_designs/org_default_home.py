@@ -44,7 +44,26 @@ def _count(space, delta):
     Makerspace.objects.filter(pk=space.pk).update(storage_bytes_used=Greatest(F("storage_bytes_used") + delta, Value(0)))
 
 
-def _carry(asset, source, target, *, shared, count_source=True):
+def _move(row, target, *fields, leaving_closed):
+    row.makerspace = target
+    if leaving_closed:
+        _save_leaving_closed(row, fields)
+    else:
+        row.save(update_fields=["makerspace", *fields])
+
+
+def _save_leaving_closed(row, fields):
+    """The only write a closed, moved-out or purged space sees: the card's row leaves it. No writer can be admitted
+    there, so the write tracker names this function, and only for such a move."""
+    row.save(update_fields=["makerspace", *fields])
+
+
+def _record_in_closed_space(*args, **kwargs):
+    """A purge's last resort moved the card into a closed space: its record goes there. Named to the write tracker."""
+    audit.record(*args, **kwargs)
+
+
+def _carry(asset, source, target, *, shared, purging):
     """Give the target the picture. An unshared one moves with its id, so saved versions still resolve; a picture
     the old space also uses is copied under a new id. -> the new id when it changed."""
     data = get_bytes(asset.object_key)
@@ -63,9 +82,9 @@ def _carry(asset, source, target, *, shared, count_source=True):
             mean_colour=asset.mean_colour, ready=True, uploaded_by=asset.uploaded_by)
         return str(asset_id)
     old_key, size = asset.object_key, asset.size_bytes
-    asset.makerspace, asset.object_key = target, key
-    asset.save(update_fields=["makerspace", "object_key"])
-    if count_source:
+    asset.object_key = key
+    _move(asset, target, "object_key", leaving_closed=purging)
+    if not purging:  # the count of a space about to be purged goes with the space
         _count(source, -size)
     transaction.on_commit(lambda: delete_quietly(old_key), robust=True)
     return None
@@ -126,8 +145,8 @@ def rehome(actor, organization_id, *, leaving=None):
         documents = [design.document, design.published_document,
                      *CardDesignRevision.objects.filter(design=design).values_list("document", flat=True)]
         used = set().union(*(asset_ids(document) for document in documents if document))
-        design.makerspace = target
-        design.save(update_fields=["makerspace", "updated_at"])  # first: it no longer counts as the old space's use
+        # First: it no longer counts as the old space's use.
+        _move(design, target, "updated_at", leaving_closed=not writes_source)
         renamed, pictures, ends = {}, 0, time.monotonic() + MOVE_SECONDS
         try:
             for asset in CardDesignAsset.objects.select_for_update().filter(
@@ -136,8 +155,7 @@ def rehome(actor, organization_id, *, leaving=None):
                     raise StorageUnavailable("The pictures take too long to move.")
                 old_id = str(asset.asset_id)
                 shared = not purging and (not writes_source or bool(_documents_mentioning(source, asset.asset_id)))
-                # The count of a space about to be purged is left as it is: it goes with the space.
-                new_id = _carry(asset, source, target, shared=shared, count_source=not purging)
+                new_id = _carry(asset, source, target, shared=shared, purging=purging)
                 pictures += 1
                 if new_id:
                     renamed[old_id] = new_id
@@ -147,7 +165,8 @@ def rehome(actor, organization_id, *, leaving=None):
             design.document = _rewrite(design.document, renamed)
             design.published_document = _rewrite(design.published_document, renamed)
             design.save(update_fields=["document", "published_document", "updated_at"])
-        audit.record(actor, "card_design.org_default_moved", makerspace=target, target=design,
+        record = audit.record if is_in_use(target) else _record_in_closed_space
+        record(actor, "card_design.org_default_moved", makerspace=target, target=design,
                      meta={"design_id": design.pk, "organization_id": organization_id,
                            "from_makerspace_id": source.pk, "to_makerspace_id": target.pk, "pictures": pictures})
     return design

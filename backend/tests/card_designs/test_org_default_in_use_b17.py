@@ -1,5 +1,6 @@
 """backend-B17 r4 F1 (decision 2302): only the organisation's spaces that are in use count for its default card."""
 import uuid
+from contextlib import nullcontext
 from datetime import datetime, timezone
 from types import SimpleNamespace
 
@@ -38,6 +39,50 @@ def test_a_space_does_not_take_an_organisations_design_to_another_server(model, 
     assert predicate.includes({**own, shared: None}, 5) is True
     assert predicate.includes({**own, shared: 8}, 5) is False
     assert f"{shared}__isnull" in str(predicate.as_q(5))
+
+
+@pytest.mark.parametrize("archived", [False, True], ids=["open-source", "closed-source"])
+def test_a_move_admits_the_write_on_the_space_it_leaves_only_when_that_space_is_open(monkeypatch, archived):
+    from apps.card_designs import org_default_home
+    from apps.card_designs.models import CardDesignRevision
+    from apps.tenant_rls import context
+
+    target, source = _space(1), _space(2, archived=archived)  # the card sits on 2 and belongs on 1
+    design = SimpleNamespace(pk=7, makerspace=source, document=None, published_document=None,
+                             save=lambda **_: None)
+    rows = SimpleNamespace(values_list=lambda *_, **__: SimpleNamespace(first=lambda: source.pk))
+    checked, locks = [], []
+    monkeypatch.setattr(context, "bind", lambda _binding: nullcontext())
+    monkeypatch.setattr(org_default, "owned_space_ids", lambda _organization_id: [1, 2])
+    monkeypatch.setattr(org_default_home, "_lock_organization", lambda _organization_id: None)
+    monkeypatch.setattr(Makerspace.objects, "in_bulk", lambda ids: {1: target, 2: source}, raising=False)
+    monkeypatch.setattr(CardDesign.objects, "filter", lambda **_: rows, raising=False)
+    monkeypatch.setattr(org_default_home, "lock_domain_parent",
+                        lambda *_, **__: SimpleNamespace(first=lambda: design))
+    monkeypatch.setattr(org_default_home, "assert_write_allowed", checked.append)
+    monkeypatch.setattr(org_default_home, "lock_makerspaces",
+                        lambda ids, *, role, **_: locks.extend((pk, role) for pk in ids))
+    monkeypatch.setattr(CardDesignRevision.objects, "filter",
+                        lambda **_: SimpleNamespace(values_list=lambda *_, **__: []), raising=False)
+    monkeypatch.setattr(CardDesignAsset.objects, "select_for_update",
+                        lambda: SimpleNamespace(filter=lambda **_: []), raising=False)
+    monkeypatch.setattr(org_default_home.audit, "record", lambda *_, **__: None)
+
+    org_default_home.rehome.__wrapped__(None, 9)
+
+    assert design.makerspace is target
+    assert checked == ([1] if archived else [1, 2])
+    assert locks == [(1, "write")] + ([] if archived else [(2, "write")])
+
+
+@pytest.mark.parametrize("table", ["card_designs_carddesign", "card_designs_carddesignasset"])
+def test_only_the_move_out_of_a_closed_space_is_declared_to_the_write_tracker(table):
+    from tests.write_admission_tracker import WriteAdmissionTracker
+
+    site = ["card_designs/org_default_home.py:1:rehome", "card_designs/org_default_home.py:2:_move"]
+    closed = [*site, "card_designs/org_default_home.py:3:_save_leaving_closed"]
+    assert not WriteAdmissionTracker._exempt("UPDATE", table, site)
+    assert WriteAdmissionTracker._exempt("UPDATE", table, closed)
 
 
 @pytest.mark.django_db

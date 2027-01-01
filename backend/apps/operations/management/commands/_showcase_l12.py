@@ -8,7 +8,6 @@ and a loan pickup policy. Nothing here moves money.
 
 from decimal import Decimal
 
-from apps.audit import services as audit
 from apps.machines import service_workflow_review as review
 from apps.machines.models import Machine, MakerspaceMachineTypePricing, ServiceQueue
 from apps.machines.service_workflow import submit

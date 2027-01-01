@@ -73,6 +73,6 @@ def _tell(row, missing, *, space, link, destination=""):
                                        event="backup_last_complete_ending", emails=[user.email])
     if not sent:
         return 0  # nobody has it: the next daily run tries again
-    audit.record(None, _ACTION, makerspace=space, target=row,
+    audit.record(None, "backup.operator_notice_sent", makerspace=space, target=row,
                  meta={"notice": _NOTICE, "files_missing": missing, "recipients": sent})
     return 1

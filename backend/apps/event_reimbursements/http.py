@@ -12,6 +12,8 @@ from apps.events.models import Event
 from apps.events.staged_forms.http import PrivateView as BasePrivateView, body, paginated
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
+from apps.makerspaces.servability import is_servable
+from apps.makerspaces.space_relation import hide_from_strangers
 from apps.presence.guard import require_active_principal
 from apps.payments.event_payouts.errors import require
 from .transactions import authorize, check_origin
@@ -47,6 +49,8 @@ def member_event(request, pk, makerspace_id, *, asset_id=None, owner_lookup=None
     event = Event.objects.select_related("makerspace").filter(pk=pk, makerspace_id=makerspace_id).first()
     # Match the authorization refusal's body as well as its status and error code.
     require(event is not None, "not_found", status=404)
+    if not is_servable(event.makerspace):  # an archived space is gone for whoever has nothing there
+        hide_from_strangers(request.user, makerspace_id)
     # Establish private-event participation and origin before revealing switch state.
     authorize(request.user, event, owner=True, request=request, audience=False)
     # Addressed subjects must belong to this caller before any switch is disclosed.

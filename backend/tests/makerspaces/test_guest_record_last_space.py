@@ -3,6 +3,7 @@ from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.db import connection, transaction
 from django.urls import reverse
 from django.utils import timezone
 
@@ -26,6 +27,13 @@ def _erase_in(guest, space):
     assert answer.status_code == 200, answer.data
     guest.holder.refresh_from_db()
     return guest.holder
+
+
+def _drop_pass(row):
+    """Passes are evidence: the database refuses a delete outside the purge scope."""
+    with transaction.atomic(), connection.cursor() as cursor:
+        cursor.execute("SELECT set_config('app.allow_immutable_delete', 'on', true)")
+        GuestPass.objects.filter(pk=row.pk).delete()
 
 
 @pytest.mark.django_db(transaction=True)
@@ -82,7 +90,7 @@ def test_a_third_space_keeps_the_record_until_it_is_gone(probe, guest):  # noqa:
     assert _erase_in(guest, guest.space).deletion_requested_at is None
     assert _erase_in(guest, guest.foreign).deletion_requested_at is None
     assert account_purge.purge_deleted_accounts()["purged"] == 0
-    last.delete()
+    _drop_pass(last)
     assert account_purge.purge_deleted_accounts() == {"purged": 1, "skipped": 0, "failed": 0}
 
 
@@ -156,7 +164,7 @@ def test_the_record_goes_when_every_space_is_deleted(guest, order, third):  # no
 
 @pytest.mark.django_db(transaction=True)
 def test_a_marked_person_who_signs_in_or_joined_an_organization_stays(guest):  # noqa: F811
-    GuestPass.objects.filter(pk=guest.live.pk).delete()
+    _drop_pass(guest.live)
     guest.holder.set_password("a-Long-pass-phrase-42")
     guest.holder.deletion_username = "erased_guest"
     guest.holder.save(update_fields=["password", "deletion_username"])
@@ -190,7 +198,7 @@ def test_a_row_without_a_time_keeps_nobody_and_a_dated_one_after_the_erasure_doe
 def test_a_walk_in_erased_only_as_a_member_goes_with_the_last_space(guest):  # noqa: F811
     from apps.makerspaces.membership_erasure import approve
     from tests.accounts.account_factories import make_membership
-    GuestPass.objects.filter(pk=guest.live.pk).delete()
+    _drop_pass(guest.live)
     type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
     other = make_staff(guest.foreign, username="guest-foreign-staff")
     first, last = (MembershipErasureRequest.objects.create(makerspace=space, membership=make_membership(guest.holder, space))

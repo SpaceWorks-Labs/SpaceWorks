@@ -6,6 +6,7 @@ other change. A paused space is not told: nothing is sent from it meanwhile.
 
 import logging
 
+from apps.backup.capture_managers import every_row
 from apps.makerspaces.models_member_units import MemberUnit
 from apps.makerspaces.models_membership_plans import MembershipPlan
 from apps.payments import account_change_notice as notice
@@ -30,7 +31,7 @@ def _details(makerspace):
     """What members read or follow when they pay, by kind; blank entries do not count."""
     policy = (MakerspaceBillingSettings.objects.filter(makerspace=makerspace).first()
               or MakerspaceBillingSettings(makerspace=makerspace))
-    texts = {kind: {row.pk: row.payment_instructions for row in model.objects.filter(makerspace=makerspace)
+    texts = {kind: {row.pk: row.payment_instructions for row in every_row(model).filter(makerspace=makerspace)
                     if row.payment_instructions.strip()}
              for kind, model in (("unit_instructions", MemberUnit), ("plan_instructions", MembershipPlan))}
     return {**notice.billing_snapshot(policy), **texts}

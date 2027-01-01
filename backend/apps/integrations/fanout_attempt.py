@@ -7,6 +7,7 @@ from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 from django.db import transaction
 
 _current = ContextVar("fanout_attempt", default=None)
+_shell = ContextVar("fanout_shell", default=None)
 
 
 def job_transaction(function):
@@ -27,6 +28,23 @@ def attempt(envelope_id, job):
         yield destinations
     finally:
         _current.reset(token)
+
+
+@contextmanager
+def holding_shell(function, envelope_id):
+    """The job envelope the running job writes again at its end, inside the same transaction.
+
+    It is older than every envelope the job creates, so a job that locks envelopes takes it together with
+    them (``lock_delivery_envelopes``). A ``fanout_autonomous`` job ends in a transaction of its own."""
+    token = _shell.set(None if getattr(function, "fanout_autonomous", False) else envelope_id)
+    try:
+        yield
+    finally:
+        _shell.reset(token)
+
+
+def held_shell_id():
+    return _shell.get()
 
 
 def current_envelope_id():

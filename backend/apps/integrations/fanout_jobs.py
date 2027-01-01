@@ -43,7 +43,7 @@ REGISTRY = {}
 _in_job = ContextVar("fanout_in_job", default=False)
 
 
-from .fanout_attempt import attempt, job_transaction, recipient_outcomes, stable_event_key as stable_event_key  # noqa: E402
+from .fanout_attempt import attempt, holding_shell, job_transaction, recipient_outcomes, stable_event_key as stable_event_key  # noqa: E402
 from .fanout_codec import SubjectGone, _decode, _encode  # noqa: E402
 
 
@@ -261,7 +261,8 @@ def run(envelope):
         args = [_decode(item) for item in job["args"]]
         kwargs = {key: _decode(item) for key, item in job["kwargs"].items()}
         with attempt(locked.pk, job) as destinations, job_transaction(function):
-            function(*args, **kwargs)
+            with holding_shell(function, locked.pk):
+                function(*args, **kwargs)
             progress = {key: value for key, value in (
                 ("destinations", destinations), ("recipients", recipient_outcomes()),
             ) if value}

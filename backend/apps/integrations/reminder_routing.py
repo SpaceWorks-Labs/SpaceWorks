@@ -24,6 +24,7 @@ A verified WhatsApp delivery or read settles the reminder even if a fallback sti
 from django.db.models import F
 from apps.core.lock_order import lock_makerspaces as lock_notification_makerspaces
 
+from .fanout_attempt import held_shell_id
 from .models_contract import NotificationEnvelope
 from .reminder_kinds import ROUTED_EVENT_SOURCES, kind_for
 
@@ -99,10 +100,16 @@ def lock_delivery_envelopes(rows=None, *, envelopes=None, makerspace_ids=(), ser
     if rows is not None:
         parent_ids = rows.filter(envelope__makerspace_id=F("makerspace_id")).order_by().values("envelope_id")
         envelopes = NotificationEnvelope.objects.using(using).filter(pk__in=parent_ids)
-    if envelopes is not None:
-        return list(envelopes.order_by("pk").select_for_update(no_key=not for_delete, skip_locked=skip_locked)
-            .values_list("pk", flat=True))
-    return []
+    if envelopes is None:
+        return []
+    wanted, shell = None, held_shell_id()
+    if shell is not None:
+        # In one fan-out job: its older envelope first, in the same PK-ordered statement.
+        wanted = set(envelopes.values_list("pk", flat=True))
+        envelopes = NotificationEnvelope.objects.using(using).filter(pk__in=sorted(wanted | {shell}))
+    locked = (envelopes.order_by("pk").select_for_update(no_key=not for_delete, skip_locked=skip_locked)
+        .values_list("pk", flat=True))
+    return [pk for pk in locked if wanted is None or pk in wanted]
 
 
 def fallback_order(space_id):

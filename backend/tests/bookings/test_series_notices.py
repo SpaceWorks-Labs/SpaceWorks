@@ -69,3 +69,35 @@ def test_a_notice_that_fails_stops_nothing_and_stays_for_a_retry(settings, monke
     assert sent == [(booked[0], "created"), None, (booked[2], "created")]
     left = [job for job in _jobs() if job.processed_at is None]
     assert [(int(job.subject_id), job.context["fanout"]["state"]) for job in left] == [(booked[1], "failed")]
+
+
+def test_a_notice_job_that_dies_half_way_is_repeated_exactly_once(settings, monkeypatch,
+                                                                  django_capture_on_commit_callbacks):
+    from apps.bookings import notifications
+
+    staff, room, member = _series_room(settings)
+    start = timezone.now() + timedelta(days=2)
+    emit, calls = notifications._emit, []
+
+    def dies_after_the_first(*args):
+        calls.append(args)
+        if len(calls) == 2:
+            raise RuntimeError("process died")
+        return emit(*args)
+
+    monkeypatch.setattr(notifications, "_emit", dies_after_the_first)
+    with django_capture_on_commit_callbacks(execute=True):
+        booking = create_recurring_bookings(room, actor=staff, member=member, count=2,
+                                            starts_at=start, ends_at=start + timedelta(hours=1))[0]["booking_id"]
+    notices = NotificationEnvelope.objects.filter(source_id=str(booking), source_kind=notifications.LIFECYCLE_SOURCE)
+    assert len(calls) >= 2 and not notices.exists()  # the first notice went back with the dead attempt
+    before = len(calls)
+    job = _jobs().first()
+    assert job.processed_at is None and job.context["fanout"]["state"] == "failed"
+    for _ in range(2):
+        NotificationEnvelope.objects.filter(pk=job.pk, processed_at=None).update(available_at=timezone.now())
+        with django_capture_on_commit_callbacks(execute=True):
+            fanout_jobs.run(_jobs().first())
+    recipients = list(notices.values_list("recipient_id", flat=True))
+    assert len(calls) > before and recipients and len(recipients) == len(set(recipients))
+    assert _jobs().first().processed_at is not None

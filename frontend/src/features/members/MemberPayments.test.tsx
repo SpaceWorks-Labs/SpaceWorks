@@ -19,6 +19,7 @@ const base: MemberPayment = {
   refunds: [],
   created_at: "2026-10-01T10:00:00Z",
   offline_collection: { upi: null, instructions: "", instructions_unit: null, claim: null, claimable: false },
+  still_owed: false,
 };
 
 describe("MemberPaymentRows", () => {

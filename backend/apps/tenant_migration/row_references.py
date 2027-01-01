@@ -23,6 +23,11 @@ def _remap_foreign_keys(model, source, row, job, pk_map, target, references):
         source_value = row[field.column]
         if source_value is None:
             continue
+        if (model._meta.label, field.name) == ("audit.AuditLog", "actor"):
+            # Never carried (`semantic_remap._remap_audit`): a source account is not named as the actor here.
+            # So it is not looked up either: a person named only by audit rows has no mapping.
+            row[field.column] = None
+            continue
         edge_policy = FK_POLICIES.get((model._meta.label, field.name))
         if staff and (model._meta.label, field.name) in {
             ("makerspaces.MakerspaceMembership", "assigned_role"),
@@ -39,14 +44,14 @@ def _remap_foreign_keys(model, source, row, job, pk_map, target, references):
             row[field.column] = references.member_role_pk
             continue
         if field.related_model._meta.label == "accounts.User":
-            row[field.column] = pk_map.lookup(field.related_model, source_value)
+            row[field.column] = _mapped(pk_map, model, field, source_value)
         elif field.related_model._meta.label == "encryption.SearchKeyGeneration":
             continue
         elif field.related_model._meta.label == "accounts.MemberClaimCode":
             row[field.column] = None
         else:
             try:
-                row[field.column] = pk_map.lookup(field.related_model, source_value)
+                row[field.column] = _mapped(pk_map, model, field, source_value)
             except PrimaryKeyMapUnavailable:
                 if field.name == "profile" and model._meta.label in {
                     "makerspaces.MakerspacePublicPageRevisionMember", "events.EventPageRevisionMember",
@@ -62,6 +67,14 @@ def _remap_foreign_keys(model, source, row, job, pk_map, target, references):
                 else:
                     raise
     return True
+
+
+def _mapped(pk_map, model, field, source_value):
+    """The target ID, or a refusal that names the model and field for the operator (never a value)."""
+    try:
+        return pk_map.lookup(field.related_model, source_value)
+    except PrimaryKeyMapUnavailable as exc:
+        raise PrimaryKeyMapUnavailable(f"{exc} It is named by {model._meta.label}.{field.name}.") from exc
 
 
 def _null_with_provenance(label, field_name, source, references):

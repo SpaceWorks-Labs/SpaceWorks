@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 from django.utils import timezone
 
@@ -85,8 +87,8 @@ def test_mark_all_read_keeps_out_of_scope_service_notices_unread(world, monkeypa
     late = []
 
     # RBAC implies printing for Machine Managers. Exercise the provenance pass after the event-area filter.
-    scoped_passes = iter((False, True))
-    monkeypatch.setattr(legacy_feed_scope, "_machine_scoped", lambda *_: next(scoped_passes))
+    monkeypatch.setattr(legacy_feed_scope, "_machine_scoped",
+                        lambda *_: sys._getframe(1).f_code.co_name == "scope_feed")
     in_machine_scope = legacy_feed_scope._in_machine_scope
 
     def scope_then_insert(actor, space_id, request_ids):

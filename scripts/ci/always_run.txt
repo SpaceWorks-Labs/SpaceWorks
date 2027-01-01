@@ -67,6 +67,7 @@ tests/test_path_pins_exist.py
 tests/test_phase9_code_quality.py
 tests/test_rbac.py
 tests/test_shipped_python_scripts_import.py
+tests/test_stand_ins_fit.py
 tests/test_version_consistency.py
 tests/test_write_admission_race_census.py
 tests/test_write_admission_route_exercise.py

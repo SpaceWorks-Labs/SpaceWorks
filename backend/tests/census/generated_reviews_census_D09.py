@@ -160,7 +160,7 @@ def lifecycle_born_in_default(model, calls):
 class _Reference:
     def to_internal_value(self, data):
         if not isinstance(data, Mapping):
-            raise serializers.ValidationError(gettext("Expected an object."))
+            refuse_body(self, gettext("Expected an object."))
         unknown = set(data) - {name for name, field in self.fields.items() if not field.read_only}
         if unknown:
             raise serializers.ValidationError({name: "Unexpected field." for name in sorted(unknown)})
@@ -170,12 +170,14 @@ class _Reference:
 from collections.abc import Mapping  # noqa: E402  (names the reference body resolves, never executed)
 from django.utils.translation import gettext  # noqa: E402
 from rest_framework import serializers  # noqa: E402
+from apps.core.closed_input import refuse_body  # noqa: E402
 
 
 def root_decoder(schema):
     """None for DRF's own root decoder, "strict" for the reviewed strict-mapping decoder, else a SourceGap.
 
-    Strict grammar: a non-mapping root is `non_field_errors: [invalid]`; every key that is not a writable
+    Strict grammar: a non-mapping root is `non_field_errors: [invalid]` (`refuse_body` files the text there on a
+    top-level serializer; inside a parent the parent files it under the field's name); every key that is not a writable
     field (unknown OR read-only) is refused as `{key: [invalid]}`; otherwise DRF's own decoding runs.
     """
     decoder = inspect.unwrap(schema.to_internal_value)

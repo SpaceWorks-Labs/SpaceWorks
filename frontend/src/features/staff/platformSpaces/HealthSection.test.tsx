@@ -61,6 +61,14 @@ describe("HealthSection", () => {
     expect(staffRequest).toHaveBeenCalledWith("/admin/platform/space-health?page=1", {}, "platform");
   });
 
+  it("says why a purge past its date waits", async () => {
+    setup(healthCard({ schedule: { archive_on: null, purge_due_at: "2026-11-01T00:00:00Z", purge_grace_days: 30, note: "",
+      scheduled_by: null, scheduled_at: null, reminders_sent: [], waiting_for: ["The platform still owes money."] } }));
+    const card = await screen.findByRole("article", { name: "North Lab" });
+    expect(within(card).getByText("The scheduled purge is waiting.")).toBeInTheDocument();
+    expect(within(card).getByText("The platform still owes money.")).toBeInTheDocument();
+  });
+
   it.each([
     [/^Suspend/, "suspend", true],
     [/^Make read-only/, "read-only", true],

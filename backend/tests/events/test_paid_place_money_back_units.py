@@ -23,7 +23,7 @@ def test_which_places_have_no_money_behind_them(monkeypatch, total, status, bala
     locks = []
     monkeypatch.setattr("apps.events.orders_settlement.order_payment",
                         lambda order, locked=False: locks.append(locked) or NS(status=status))
-    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda payment: D(balance))
+    monkeypatch.setattr("apps.payments.refund_policy.unrefunded_balance", lambda payment, **_more: D(balance))
     monkeypatch.setattr(orders_money_back, "returned", lambda order, payment: _back(back))
     monkeypatch.setattr(orders_money_back, "_shares", lambda order, payment: ({1: D(10), 2: D(10)}, set()))
     monkeypatch.setattr(orders_money_back, "_kept_fee", lambda payment: D(0))
@@ -78,7 +78,7 @@ def test_the_sweep_keeps_the_reason_instead_of_filling_a_refunded_place(monkeypa
     monkeypatch.setattr(orders_seating, "_open_seat", lambda event, seat_id: seat)
     monkeypatch.setattr(orders_seating, "mark", lambda row, problem, **kwargs: marked.append(problem))
     monkeypatch.setattr(orders_seating, "fill_buyer_seat", lambda *a, **k: pytest.fail("a refunded place was filled"))
-    monkeypatch.setattr(orders_money_back, "money_back", lambda seat, partly=False: partly)
+    monkeypatch.setattr(orders_money_back, "money_back", lambda seat, partly=False, **_more: partly)
     assert unwrap(orders_seating._retry)(None, member=None, actor=None, seat_id=1) is False
     assert marked == ["refunded"]
 

@@ -27,7 +27,7 @@ claim or ID card, these messages are e-mailed anyway while the space has made no
 | Payments | A refund was recorded, approved, declined or is being reviewed; a price drop was settled | the payer |
 | Payments | A refund was paid out twice | finance staff |
 | Members | A lost property claim was closed or declined; a guardian consent ended | the claimant, the member or guardian |
-| Members | An ID card from an ID programme was approved, rejected, revoked, reinstated, renewed or removed | the holder |
+| Members | An ID card from an ID programme was approved, rejected, revoked, reinstated, renewed or removed | the holder (a holder who has left the space is not told about a rejection or revocation) |
 | Events | A travel support step was given up | the claimant and the reviewers |
 
 A choice is a saved box for that row and e-mail, on or off, or an e-mail channel saved as disabled. Saving an enabled

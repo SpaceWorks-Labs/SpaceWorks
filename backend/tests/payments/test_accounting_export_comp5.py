@@ -140,3 +140,20 @@ def test_account_code_keys_for_the_export_validate_and_junk_is_refused():
         validate_account_codes({"nonsense": "1"})
     with pytest.raises(ValidationError):
         validate_account_codes({"rent": ""})
+
+
+def test_a_device_is_refused_for_its_session_before_it_learns_a_role_or_a_switch():
+    """The journal holds payout money, which a device never reads (224c/226g): every device gets the same answer."""
+    from tests.modules.switch_matrix_object_helpers import client_for
+
+    space, manager, _charge = _seed("acx-device")
+    area = staff("acx-device", space, "inventory_manager")
+
+    def answers():
+        found = [client_for(person, space, True).get(_url(space), _window()) for person in (manager, area)]
+        return [(answer.status_code, answer.data["code"]) for answer in found]
+
+    assert answers() == [(403, "full_session_required")] * 2
+    switch(space, "finance.ledger", on=False)
+    assert answers() == [(403, "full_session_required")] * 2
+    assert client(area).get(_url(space), _window()).data["code"] != "full_session_required"

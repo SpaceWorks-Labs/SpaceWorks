@@ -84,8 +84,8 @@ class AccountingJournalExportView(APIView):
         responses={200: OpenApiResponse(JournalPreviewSerializer, description="`output=preview`; `output=csv` "
                                         "returns `text/csv` instead."), **ERRORS})
     def get(self, request, makerspace_id):
+        require_full_session(request)  # #224c/226g: a device or token is refused before it learns a switch or a role
         space = action_space(request, makerspace_id, rbac.Action.VIEW_FINANCE, feature="finance.ledger")
-        require_full_session(request)
         query = JournalQuerySerializer(data=request.query_params)
         query.is_valid(raise_exception=True)
         data = query.validated_data

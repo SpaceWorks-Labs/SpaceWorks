@@ -124,7 +124,10 @@ def retire_row(case, end):
 
 
 def verified_upload(case, end):
-    return upload(case, state="bytes_verified", verified_size_bytes=1, verified_at=case.now, next_attempt_at=case.now - DAY)
+    from apps.backup.models import BackupArchive
+    source = fill(BackupArchive, {}, scope="deployment", status="available", expires_at=end + 400 * DAY, completed_at=case.now,
+                  archive_sha256="ab" * 32, size_bytes=5)  # a lost copy is queued again only while its source is usable
+    return upload(case, state="bytes_verified", archive_id_snapshot=source.pk, verified_size_bytes=1, verified_at=case.now, next_attempt_at=case.now - DAY)
 
 
 _L, _P, _RD, _R, _SR, _SO, _REC, _AK = ("backup.artifact_ledger", "backup.offsite_retention", "backup.restore_drill", "backup.runs",
@@ -141,7 +144,7 @@ CASES = {
     key(_L, "mark_managed_bytes_deleted"): stamps(key(_L, "mark_managed_bytes_deleted"), ledger("available"),
                                                   lambda invoke, row, at: invoke(row.pk), reread(_LED, "bytes_deleted_at")),
     key(_P, "_mark_deleted"): stamps(key(_P, "_mark_deleted"), verified_upload, lambda invoke, row, at: invoke(row.pk), reread(_UP, "deleted_at")),
-    key(_RV, "_requeue"): stamps(key(_RV, "_requeue"), verified_upload, lambda invoke, row, at: invoke(row.pk), reread(_UP, "next_attempt_at")),
+    key(_RV, "_requeue"): stamps(key(_RV, "_requeue"), verified_upload, lambda invoke, row, at: invoke(row.pk, "census"), reread(_UP, "next_attempt_at")),
     key(_PU, "push_due_uploads"): callable_case(key(_PU, "push_due_uploads"), push_due),
     key(_RD, "_record"): stamps(key(_RD, "_record"), drill_row, lambda invoke, row, at: invoke(row, at, {"row_total": 1}, None, None), drill_read),
     key(_R, "open_run"): callable_case(key(_R, "open_run"), open_run),

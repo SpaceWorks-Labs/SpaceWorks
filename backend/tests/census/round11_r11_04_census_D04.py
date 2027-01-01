@@ -23,7 +23,8 @@ from tests.census.round11_r8_world_census_D04 import ZERO, new_user
 from tests.census.scenarios_census_D04 import key
 
 HOUR = timedelta(hours=1)
-_ARCHIVE = make("apps.backup.models.BackupArchive", "expires_at", status="available", scope="deployment")
+_ARCHIVE = make("apps.backup.models.BackupArchive", "expires_at", status="available", scope="deployment",
+                completed_at=lambda tenant, value: value - timedelta(days=30))
 _NIGHTLY = make("apps.backup.models.BackupArchive", "created_at", scope="makerspace", trigger="nightly", status="available",
                 expires_at=lambda tenant, value: value + 30 * timedelta(days=1))
 _SIGNUP = make("apps.accounts.models.User", "self_registered_at", username=lambda tenant, value: "r11-" + uuid4().hex[:12],
@@ -61,6 +62,11 @@ def _pin(tenant, value):
 
 
 def _archives(invoke, tenant, at, row):
+    # The newest good archive of a scope never expires (commit c08e44f14), so the archive under test gets a newer one.
+    from apps.backup.models import BackupArchive
+    if not BackupArchive.objects.filter(completed_at__gt=row.expires_at + timedelta(days=300)).exists():
+        newer = row.expires_at + timedelta(days=400)
+        fill(BackupArchive, {}, scope="deployment", status="available", expires_at=newer, completed_at=newer)
     return invoke(at)
 
 

@@ -19,14 +19,22 @@ def archive(world, **columns):
     from apps.backup.models import BackupArchive
 
     columns.setdefault("status", BackupArchive.Status.AVAILABLE)
+    if columns.get("expires_at"):
+        columns.setdefault("completed_at", columns["expires_at"] - 30 * DAY)
     return BackupArchive.objects.create(scope=BackupArchive.Scope.MAKERSPACE, makerspace=world.space,
                                         object_key="census/" + uuid4().hex, **columns)
+
+
+def replacement(world, end):
+    """The newest good archive of a scope never expires (commit c08e44f14), so the archive under test gets a newer one."""
+    return archive(world, expires_at=end + 400 * DAY)
 
 
 def download_issue(case, patch):
     from rest_framework.exceptions import ValidationError
 
     world, end = seed_world(case.now), case.bounds[1]
+    replacement(world, end)
     for at, ok in zip(edges(case), (True, False, False), strict=True):
         row = archive(world, expires_at=end)
         freeze(patch, at)
@@ -40,6 +48,7 @@ def download_consume(case, patch):
     from apps.backup.services_access import DownloadTokenError
 
     world, end = seed_world(case.now), case.bounds[1]
+    replacement(world, end)
     for at, ok in zip(edges(case), (True, False, False), strict=True):  # the bearer token's own expiry
         raw = "census-" + uuid4().hex
         row = archive(world, expires_at=end + DAY, download_token_digest=hashlib.sha256(raw.encode()).hexdigest(),
@@ -62,9 +71,11 @@ def purge_archives(case, patch):
     from apps.backup.models import BackupArchive
 
     world, end = seed_world(case.now), case.bounds[1]
+    patch.setattr(storage, "stream_verify", lambda key, **expected: None)  # the newer backup reads back whole
     patch.setattr(storage, "delete_archive", lambda key: True)
     patch.setattr(storage, "delete_archive_prefix", lambda prefix: True)
     waiting = archive(world, status="pending", expires_at=end - DAY)
+    replacement(world, end)
     for at, gone in zip(edges(case), (0, 1, 1), strict=True):
         row = archive(world, expires_at=end)
         freeze(patch, at)

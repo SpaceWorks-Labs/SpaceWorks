@@ -19,7 +19,8 @@ def recovery_rows(stage, *, archive_expires_at, object_expires_at, terminal=True
 
     prefix = f"d04/{uuid4().hex}"
     archive = BackupArchive.objects.create(scope="deployment", status="available",
-                                           object_key=f"{prefix}/archive", expires_at=archive_expires_at)
+                                           object_key=f"{prefix}/archive", expires_at=archive_expires_at,
+                                           completed_at=archive_expires_at - timedelta(days=30))
     restore = RestoreOperation.objects.create(archive=archive, kind=RestoreOperation.Kind.ROLLBACK_IN_PLACE,
                                               stage=stage, completed_at=object_expires_at - timedelta(days=1) if terminal else None)
     return RestoreRollbackObject.objects.create(restore=restore, bucket_kind="private",
@@ -32,7 +33,11 @@ def prunable(invoke, case, patch):
 
     end = case.bounds[1]
     held = recovery_rows("rolling_back", archive_expires_at=end - EDGE, object_expires_at=end, terminal=False)
-    ready = BackupArchive.objects.create(scope="deployment", status="available", object_key=f"d04/{uuid4()}", expires_at=end)
+    # The newest good archive of a scope never expires (commit c08e44f14), so the archive under test gets a newer one.
+    BackupArchive.objects.create(scope="deployment", status="available", object_key=f"d04/{uuid4()}",
+                                 expires_at=end + timedelta(days=400), completed_at=end + timedelta(days=400))
+    ready = BackupArchive.objects.create(scope="deployment", status="available", object_key=f"d04/{uuid4()}", expires_at=end,
+                                         completed_at=end - timedelta(days=30))
     frozen = BackupArchive.objects.create(scope="deployment", status="running", object_key=f"d04/{uuid4()}", expires_at=end - EDGE)
     for at, expected in ((end - EDGE, set()), (end, {ready.pk}), (end + EDGE, {ready.pk})):
         freeze(patch, at)

@@ -30,6 +30,10 @@ def edges(case):
 
 def archive(expires_at, **given):
     from apps.backup.models import BackupArchive
+    # The newest good archive of a scope never expires (commit c08e44f14), so the archive under test gets a newer one.
+    fill(BackupArchive, {}, scope="deployment", status="available", expires_at=expires_at + timedelta(days=400),
+         completed_at=expires_at + timedelta(days=400), archive_sha256="cd" * 32, size_bytes=5)
+    given.setdefault("completed_at", expires_at - timedelta(days=30))
     return fill(BackupArchive, {}, scope="deployment", status="available", expires_at=expires_at, archive_sha256="ab" * 32, size_bytes=5,
                 **given)
 

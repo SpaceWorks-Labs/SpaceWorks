@@ -115,12 +115,13 @@ def _session(principal, sid, *, handover=False):
         if (not data or data["device_id"] != str(device.pk) or data["key_version"] != device.key_version
                 or data["makerspace_id"] != device.makerspace_id):
             raise NotFound()
+        # Users come before machines in the lock order: lock the member first, refuse only after the binding is proven.
+        member = User.objects.select_for_update(no_key=True).filter(
+            pk=data["user_id"], is_active=True, access_status="active").first()
         binding = locked_report_binding(device, "checkout.kiosk", binding_id=data["binding_id"])
         generation = data.get("binding_generation")
         if generation is not None and generation != binding_generation(binding, device.key_version):
             raise NotFound()
-        member = User.objects.select_for_update(no_key=True).filter(
-            pk=data["user_id"], is_active=True, access_status="active").first()
         if member is None:
             cache.delete(KEY.format(sid))
             raise NotFound()

@@ -7,6 +7,12 @@ from django.utils.translation import gettext_noop
 from .presentation_catalog_types import P
 
 ENTRIES = (
+    P("booking.space_created", gettext_noop("Bookable space created")),
+    P("booking.space_updated", gettext_noop("Bookable space updated")),
+    P("booking.space_deactivated", gettext_noop("Bookable space deactivated")),
+    P("booking.space_reactivated", gettext_noop("Bookable space reactivated")),
+    P("booking.space_image_updated", gettext_noop("Bookable space picture updated")),
+    P("booking.space_image_removed", gettext_noop("Bookable space picture removed")),
     P("booking.space_photo_added", gettext_noop("Space photo added")),
     P("booking.space_photo_updated", gettext_noop("Space photo caption updated")),
     P("booking.space_photo_removed", gettext_noop("Space photo removed")),

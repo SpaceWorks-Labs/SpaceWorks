@@ -35,10 +35,11 @@ def _audited():
 
 def _refused_below_superadmin(url, root, *, missing, body=None):
     lab = space("d11-plat")
+    plain, staff = member(lab, "d11-plat-member"), manager(lab)  # granting a role is audited: before the count
     before = _audited()
     assert APIClient().post(url, body or {}, format="json").status_code in {401, 403}
-    assert api(member(lab, "d11-plat-member")).post(url, body or {}, format="json").status_code == 403
-    assert api(manager(lab)).post(url, body or {}, format="json").status_code == 403
+    assert api(plain).post(url, body or {}, format="json").status_code == 403
+    assert api(staff).post(url, body or {}, format="json").status_code == 403
     stale = _stale(root).post(url, body or {}, format="json")
     assert (stale.status_code, stale.data["code"]) == (403, "recent_reauth_required")
     if missing:
@@ -91,11 +92,12 @@ def test_the_platform_mail_test_is_refused_below_superadmin(monkeypatch):
     sent = []
     _probe(monkeypatch, sent)
     lab = space("d11-mail-lab")
+    plain, staff = member(lab, "d11-mail-member"), manager(lab)
     before = _audited()
     url = reverse("admin-platform-email-test")
     assert APIClient().post(url).status_code in {401, 403}
-    assert api(member(lab, "d11-mail-member")).post(url).status_code == 403
-    assert api(manager(lab)).post(url).status_code == 403
+    assert api(plain).post(url).status_code == 403
+    assert api(staff).post(url).status_code == 403
     assert sent == [] and _audited() == before
 
 
@@ -154,10 +156,11 @@ def test_taking_over_a_schedule_is_refused_without_the_whole_space_right():
     schedule = _ownerless_schedule(world_)
     away = space("d11-take-away")
     url = reverse("report-schedule-take-over", args=[schedule.pk])
+    plain, outsider = member(world_.space, "d11-take-member"), manager(away)
     before = _audited()
     assert APIClient().post(url).status_code in {401, 403}
-    assert api(member(world_.space, "d11-take-member")).post(url).status_code == 404
-    foreign = api(manager(away))
+    assert api(plain).post(url).status_code == 404
+    foreign = api(outsider)
     answer, missing = foreign.post(url), foreign.post(reverse("report-schedule-take-over", args=[schedule.pk + 999]))
     assert answer.status_code == 404
     assert (answer.status_code, answer.data) == (missing.status_code, missing.data)

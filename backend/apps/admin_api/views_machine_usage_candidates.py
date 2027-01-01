@@ -48,4 +48,4 @@ class MachineUsageCandidatesView(APIView):
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(query.select_related("user").order_by("user__username", "pk"), request)
-        return paginator.get_paginated_response(OperatorCandidateSerializer(page, many=True).data)
+        return paginator.get_paginated_response(OperatorCandidateSerializer([row.user for row in page], many=True).data)

@@ -89,7 +89,9 @@ def deliver(makerspace, source, row, now, local_tz, *, current, enabled):
 def hand_over(makerspace, source, row_id, now, local_tz, *, current, enabled):
     """Claim, build and hand over one step in one transaction. None when another worker has it."""
     with _reminder_write(makerspace.pk):
-        lock_makerspaces((makerspace.pk,), role="write", for_pii=True)
+        # Full strength from the start: a dispatch that mails an owner serialises on the space, and the
+        # key share taken here cannot be upgraded afterwards.
+        lock_makerspaces((makerspace.pk,), role="write", serialize=True, for_pii=True)
         row = _locked(makerspace, row_id, now)
         if row is not None and source.normalize_claim is not None:
             row = _locked(makerspace, source.normalize_claim(makerspace, row).pk, now)

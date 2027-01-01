@@ -8,6 +8,7 @@ from django.db import models
 from django.db.models import Q
 
 from apps.backup.build_errors import BackupBuildError
+from apps.core.modelless_tables import CACHE_TABLE, MIGRATIONS_TABLE
 from apps.data_export.datasets import DATASET_SPECS
 from apps.data_export.models import MODELS
 from apps.data_export.types import TenantPredicate
@@ -50,14 +51,14 @@ class BoundaryRule:
 NON_MODEL_TABLES = {
     # Schema bookkeeping. Carries no tenant data and the restored deployment
     # needs it to know which migrations have run.
-    "django_migrations": True,
+    MIGRATIONS_TABLE: True,
     # Django's DatabaseCache table, used when no CACHE_URL is configured. It
     # holds throttle counters keyed by caller identity, so its rows are
     # tenant-derived even though no model owns them. Cache state is ephemeral
     # and rebuilds itself, so it is emptied rather than reasoned about
     # row-by-row -- carrying it would put sovereign identities back into the
     # readable main this projection exists to clear.
-    "spaceworks_cache": False,
+    CACHE_TABLE: False,
 }
 DJANGO_RUNTIME_TABLES = frozenset(NON_MODEL_TABLES)
 EMPTIED_NON_MODEL_TABLES = frozenset(

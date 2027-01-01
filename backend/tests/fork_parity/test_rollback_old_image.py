@@ -68,7 +68,8 @@ class Imports(ast.NodeVisitor):
             self.generic_visit(node)
 
     def visit_FunctionDef(self, node):
-        if node.name != "dump_with_snapshot":  # only the selected image dumps
+        # Only the selected image dumps, and only it arms (arm -> registered_tables).
+        if node.name not in {"dump_with_snapshot", "registered_tables"}:
             self.generic_visit(node)
 
     def visit_If(self, node):

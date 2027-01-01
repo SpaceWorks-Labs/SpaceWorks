@@ -25,6 +25,18 @@ Operators must also fence external clients, schedulers and other writers; the up
 processes outside its Compose installation. Explicit rollback requires a verified migration
 checkpoint. Use the supervised recovery procedure below if the updater stopped before it could record one.
 
+A refusal names the tables. `rollback_post_update_activity (tables: ...)` means those tables were
+written after the checkpoint, or between the backup and the migrations: judge from the names whether
+people did something that the old database would lose. `rollback_unclassified_tables` means the
+database holds tables no model of the release knows, for example left over by something outside
+SpaceWorks; the guard could not be set up and nothing was written to them.
+
+A few technical tables are not watched: `operations_periodictaskrun` (when each scheduled job last ran),
+`events_eventprogrammesweepcursor`, `payments_financesweepcursor` and `operations_reportrollupcursor`
+(where a scheduled job continues next time), and `spaceworks_cache` (rate limits and temporary values on an
+installation without Redis). The rollback empties `spaceworks_cache`, as a Redis restart would, so that no
+used one-time value returns. A table is watched again as soon as a release adds a column to it.
+
 Before it stops anything, the updater asks the new release whether a migration would refuse data that is already there
 (`manage.py preflight_upgrade`, which only reads). If so it names the entries and what to change, and the old release
 keeps running. If the check itself cannot run (the database does not answer, for example), the updater says that instead;

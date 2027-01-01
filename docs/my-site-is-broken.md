@@ -140,7 +140,8 @@ use exactly that command.
 | `Another backup, restore, verification, or update is running.` | Wait until it ends, then try again. |
 | `A release rollback is incomplete.` | Finish it first: `bash scripts/update.sh --rollback`. |
 | `Could not validate an eligible published main release.` | The app must run before an update. Start it with `bash scripts/spaceworks-compose.sh bundled up -d`, then try again. |
-| `rollback_post_update_activity` | People already used the new version, so going back would delete their work. Stay on it and update again when a fixed release is out. |
+| `rollback_post_update_activity` | Something was written after the update, so going back would delete it. The message names the tables. Stay on the new version and update again when a fixed release is out. |
+| `rollback_unclassified_tables` | The database has tables the new version does not know, so it cannot guard a rollback. Stay on the new version and report the names in the message. |
 | `rollback_backup_unverified` | The backup from before the update is missing or changed. The server stays on the new version. Do not copy another file in its place. |
 
 Every other message of the installer is in [Install and update](install-and-update.md#troubleshooting). Did an update finish,

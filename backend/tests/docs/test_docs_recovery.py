@@ -89,6 +89,7 @@ def test_the_broken_site_page_starts_from_what_people_see():
     ("A release rollback is incomplete.", "scripts/update.sh"),
     ("Could not validate an eligible published main release.", "scripts/update.sh"),
     ("rollback_post_update_activity", "scripts/installer/update-rollback-state.sh"),
+    ("rollback_unclassified_tables", "scripts/installer/update-rollback-state.sh"),
     ("--override-lock", "scripts/installer/update-options.sh"),
 ])
 def test_the_broken_site_page_quotes_real_messages(message, source):

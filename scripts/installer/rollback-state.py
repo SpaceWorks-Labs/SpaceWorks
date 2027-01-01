@@ -10,7 +10,7 @@ from tempfile import TemporaryDirectory
 from urllib.parse import quote
 import uuid
 
-from rollback_watermarks import PostUpdateActivity, arm, compare, snapshot
+from rollback_watermarks import PostUpdateActivity, UnclassifiedTables, arm, compare, snapshot
 
 
 # Named in the refusal so an operator can tell where it stopped; never a value or a message.
@@ -74,6 +74,10 @@ def rotate_session_authority(cursor, backup):
 
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
+    # The restored cache would bring used one-time values back; like a Redis restart, it starts empty.
+    cursor.execute("SELECT to_regclass('public.spaceworks_cache')")
+    if cursor.fetchone()[0]:
+        cursor.execute("DELETE FROM public.spaceworks_cache")
     action = "rollback.session_authority_rotated"
     if AuditLog.objects.filter(action=action, meta__backup=backup).exists():
         return
@@ -152,13 +156,27 @@ def main(action, name, oid, identity, backup):
         print(json.dumps(state))
 
 
+def report_refusal(action, refusal):
+    """One fixed sentence with the table names; the update also records them (stdout)."""
+    names = ", ".join(refusal.tables) or "unknown"
+    if isinstance(refusal, UnclassifiedTables):
+        kind = "unclassified"
+        print(f"rollback_unclassified_tables: This release does not know these tables and cannot guard them: "
+              f"{names}. Nothing was written to them. Roll forward with a fixed release instead.", file=sys.stderr)
+    else:
+        kind = "writes"
+        print(f"rollback_post_update_activity: Post-update activity exists (tables: {names}). "
+              "Roll forward with a fixed release instead.", file=sys.stderr)
+    if action in {"arm", "compare-backup"}:
+        print(f"{kind}|{','.join(refusal.tables)}")
+    return 65
+
+
 if __name__ == "__main__":
     try:
         main(*sys.argv[1:])
-    except PostUpdateActivity:
-        print("rollback_post_update_activity: Post-update activity exists. Roll forward with a fixed release instead.",
-              file=sys.stderr)
-        sys.exit(65)
+    except PostUpdateActivity as refusal:
+        sys.exit(report_refusal(sys.argv[1], refusal))
     except Exception as error:
         # One fixed sentence, never the exception's own text.
         hint = (" Only PostgreSQL 16 and 17 servers are supported."

@@ -4,6 +4,7 @@ import os
 import sys
 
 from apps.backup.database_grants import GrantTarget, provision_runtime_role
+from apps.core.modelless_tables import MODELLESS_TABLES
 from config.cloud_database import connect_database, database_spec
 from config.cloud_database.probes import probe_extensions, probe_session_transport
 
@@ -157,7 +158,7 @@ def run_release(*, adopt=False):
             tables = {model._meta.db_table for model in apps.get_models(include_auto_created=True) if model._meta.managed}
             # The model-less tables migrations create: bookkeeping and the DatabaseCache
             # table (operations 0007), which the brokerless runtime reads and writes.
-            tables.update(("django_migrations", "spaceworks_cache"))
+            tables.update(MODELLESS_TABLES)
             application_tables(cursor, tables)
             probe_extensions(cursor)
         guard.assert_valid()

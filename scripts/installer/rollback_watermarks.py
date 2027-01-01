@@ -9,8 +9,43 @@ ROW_TRIGGER = "spaceworks_rollback_row"
 TRUNCATE_TRIGGER = "spaceworks_rollback_truncate"
 
 
+# The most table names one database keeps for the refusal message.
+NAME_LIMIT = 50
+# Technical tables that take neither triggers nor watermarks, each with its exact columns: a schema
+# change here needs a review before the new columns are eligible. Never a table that holds people,
+# money, audit or files.
+EXCLUSIONS = {
+    # Idle scheduler ticks record their own diagnostics.
+    ("public", "operations_periodictaskrun"): ("scheduler_bookkeeping", {"id", "name", "last_run_at", "last_error"}),
+    # The cache of an installation without Redis: rate limits and temporary values. The rollback
+    # empties it (rollback-state.py), so no used one-time value comes back with the old database.
+    ("public", "spaceworks_cache"): ("temporary_cache", {"cache_key", "value", "expires"}),
+    # Where a sweep continues next tick. It moves with nothing to do; whatever a sweep does to a
+    # record is written to that record's own table, which stays guarded.
+    ("public", "events_eventprogrammesweepcursor"): ("sweep_cursor", {"id", "namespace", "last_id"}),
+    ("public", "payments_financesweepcursor"): ("sweep_cursor", {"key", "last_id"}),
+    # How far the daily report roll-up has looked; the figures themselves are in their own table.
+    ("public", "operations_reportrollupcursor"): ("rollup_cursor", {
+        "id", "makerspace_id", "source_module", "rolled_through", "last_success_at", "last_error_code",
+        "bucket_zones", "updated_at",
+    }),
+}
+
+
 class PostUpdateActivity(Exception):
-    pass
+    """Something was written; `tables` names where (table names only, never content)."""
+
+    def __init__(self, tables=()):
+        super().__init__(*sorted(tables))
+        self.tables = list(self.args)
+
+
+class UnclassifiedTables(PostUpdateActivity):
+    """Tables this release does not know, so it cannot guard them. Nobody wrote anything."""
+
+
+def display(table):
+    return table[1] if table[0] == "public" else ".".join(table)
 
 
 def registered_tables(registry):
@@ -19,8 +54,10 @@ def registered_tables(registry):
         options = model._meta
         if options.managed and not options.proxy and not options.swapped:
             tables.add(("public", options.db_table))
-    # Django's migration recorder uses a private Apps registry.
-    return tables | {("public", "django_migrations")}
+    # Imported here: only arming asks, and it runs in the new image. Rotation runs in the old one.
+    from apps.core.modelless_tables import MODELLESS_TABLES
+
+    return tables | {("public", name) for name in MODELLESS_TABLES}
 
 
 def inventory(cursor):
@@ -41,17 +78,14 @@ def inventory(cursor):
     return tables
 
 
-def scheduler_bookkeeping(table, columns):
-    # Idle scheduler ticks record their own diagnostics. A schema change here
-    # requires review before any additional columns are eligible for exclusion.
-    return table == ("public", "operations_periodictaskrun") and columns.keys() == {
-        "id", "name", "last_run_at", "last_error",
-    }
+def exclusion(table, columns):
+    reason, expected = EXCLUSIONS.get(table, (None, None))
+    return reason if columns.keys() == expected else None
 
 
 def table_marks(cursor, table, columns):
-    if scheduler_bookkeeping(table, columns):
-        return {"scheduler_bookkeeping": True}
+    if reason := exclusion(table, columns):
+        return {reason: True}
     if table == AUDIT:
         cursor.execute("SELECT count(*), max(id) FROM public.audit_auditlog")
         count, max_id = cursor.fetchone()
@@ -93,17 +127,18 @@ def compare(cursor, baseline, backup, *, guarded=False):
     tables = inventory(cursor)
     marks = {tuple(item["relation"]): item["marks"] for item in baseline["tables"]}
     if tables.keys() != marks.keys():
-        raise PostUpdateActivity
+        raise PostUpdateActivity(map(display, tables.keys() ^ marks.keys()))
     if guarded:
         prove_quiet(cursor, tables)
-    for table, columns in tables.items():
-        if table_marks(cursor, table, columns) != marks[table]:
-            raise PostUpdateActivity
+    changed = [display(table) for table, columns in tables.items()
+               if table_marks(cursor, table, columns) != marks[table]]
+    if changed:
+        raise PostUpdateActivity(changed)
 
 
 def require_classified(tables, registry):
-    if tables.keys() - registered_tables(registry):
-        raise PostUpdateActivity
+    if unknown := tables.keys() - registered_tables(registry):
+        raise UnclassifiedTables(".".join(table) for table in unknown)
 
 
 def arm(cursor, backup, registry):
@@ -116,16 +151,20 @@ def arm(cursor, backup, registry):
         CREATE TABLE spaceworks_rollback.activity (relation text NOT NULL);
         CREATE FUNCTION spaceworks_rollback.mark_activity() RETURNS trigger
         LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog AS $$
+        DECLARE
+            written text := CASE WHEN TG_TABLE_SCHEMA = 'public' THEN TG_TABLE_NAME
+                                 ELSE TG_TABLE_SCHEMA || '.' || TG_TABLE_NAME END;
         BEGIN
-            IF NOT EXISTS (SELECT 1 FROM spaceworks_rollback.activity) THEN
-                INSERT INTO spaceworks_rollback.activity VALUES (TG_TABLE_NAME);
+            IF NOT EXISTS (SELECT 1 FROM spaceworks_rollback.activity WHERE relation = written)
+               AND (SELECT count(*) FROM spaceworks_rollback.activity) < %s THEN
+                INSERT INTO spaceworks_rollback.activity VALUES (written);
             END IF;
             RETURN NULL;
         END;
         $$;
-    """)
+    """ % NAME_LIMIT)
     for table, columns in tables.items():
-        if scheduler_bookkeeping(table, columns):
+        if exclusion(table, columns):
             continue
         # Row triggers ignore zero-row statements and record changes even when
         # subsequent statements undo them or delete the inserted row.
@@ -145,9 +184,9 @@ def arm(cursor, backup, registry):
 
 
 def prove_quiet(cursor, tables):
-    cursor.execute("SELECT EXISTS (SELECT 1 FROM spaceworks_rollback.activity)")
-    if cursor.fetchone()[0]:
-        raise PostUpdateActivity
+    cursor.execute("SELECT DISTINCT relation FROM spaceworks_rollback.activity")
+    if written := [row[0] for row in cursor.fetchall()]:
+        raise PostUpdateActivity(written)
     cursor.execute("""
         SELECT n.nspname, c.relname, t.tgname, t.tgtype
         FROM pg_trigger t
@@ -158,8 +197,8 @@ def prove_quiet(cursor, tables):
     # pg_trigger encodes ROW | INSERT | DELETE | UPDATE as 29 and TRUNCATE as 32.
     expected = {
         (*table, trigger, event_type)
-        for table, columns in tables.items() if not scheduler_bookkeeping(table, columns)
+        for table, columns in tables.items() if not exclusion(table, columns)
         for trigger, event_type in ((ROW_TRIGGER, 29), (TRUNCATE_TRIGGER, 32))
     }
-    if set(cursor.fetchall()) != expected:
-        raise PostUpdateActivity
+    if unguarded := set(cursor.fetchall()) ^ expected:
+        raise PostUpdateActivity({display(row[:2]) for row in unguarded})

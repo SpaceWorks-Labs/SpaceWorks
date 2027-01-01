@@ -43,14 +43,27 @@ create_rollback_snapshot() {
   fi
 }
 
+# The one line rollback-state.py writes when it refuses: "writes|table,table" or "unclassified|table".
+rollback_refusal_detail() {
+  tr -d '\r' | grep -E '^(writes|unclassified)\|[A-Za-z0-9_.$,]*$' | tail -n 1
+}
+
 post_update_activity() {
-  printf '%s\n' 'rollback_post_update_activity: Post-update activity exists. Roll forward with a fixed release instead.' >&2
+  local kind="${1%%|*}" names="${1#*|}" where=''
+  [[ "$1" == *'|'* && -n "$names" ]] || names=''
+  names="${names//,/, }"
+  if [[ "$kind" == unclassified ]]; then
+    printf 'rollback_unclassified_tables: This release does not know these tables and cannot guard them: %s. Nothing was written to them. Roll forward with a fixed release instead.\n' "$names" >&2
+    return 65
+  fi
+  [[ -z "$names" ]] || where=" (tables: $names)"
+  printf 'rollback_post_update_activity: Post-update activity exists%s. Roll forward with a fixed release instead.\n' "$where" >&2
   return 65
 }
 
 check_rollback_activity() {
   case "$proof" in
-    dirty) post_update_activity ;;
+    dirty) post_update_activity "${detail:-}" ;;
     checkpoint) rollback_state_run compare "$name" "$oid" "$uuid" "$ROOT/.spaceworks-rollback.json" ;;
     *) printf '%s\n' 'rollback_state_unverified: No verified migration checkpoint.' >&2; return 1 ;;
   esac
@@ -59,8 +72,13 @@ check_rollback_activity() {
 check_update_backup_before_migration() {
   # Old writers can commit between the dump and the stop. Such an update can
   # proceed, but will never get a checkpoint that would hide those writes.
+  local output
   UPDATE_ROLLBACK_ACTIVITY=0
-  rollback_state_run compare-backup "$@" "$ROOT/backups/$backup_name.state.json" || UPDATE_ROLLBACK_ACTIVITY=1
+  UPDATE_ROLLBACK_DETAIL=''
+  output="$(rollback_state_run compare-backup "$@" "$ROOT/backups/$backup_name.state.json")" || {
+    UPDATE_ROLLBACK_ACTIVITY=1
+    UPDATE_ROLLBACK_DETAIL="$(rollback_refusal_detail <<< "$output")" || UPDATE_ROLLBACK_DETAIL=''
+  }
 }
 
 checkpoint_migrated_release() {
@@ -73,8 +91,9 @@ checkpoint_migrated_release() {
       rm -f -- "$temporary"
       return "$status"
     fi
+    UPDATE_ROLLBACK_DETAIL="$(rollback_refusal_detail < "$temporary")" || UPDATE_ROLLBACK_DETAIL=''
     rm -f -- "$temporary"
   fi
-  rollback_record activity || return
+  rollback_record activity ${UPDATE_ROLLBACK_DETAIL:+"$UPDATE_ROLLBACK_DETAIL"} || return
   warn 'Rollback is unavailable for this update. Roll forward with a fixed release if needed.'
 }

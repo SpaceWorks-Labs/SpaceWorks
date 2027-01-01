@@ -16,6 +16,8 @@ spec.loader.exec_module(receipts)
 
 RELEASE = re.compile(r"\d+\.\d+\.\d+-main\.\d+\.[0-9a-f]{12}", re.ASCII)
 IDENTITY = re.compile(r"[A-Za-z_][A-Za-z0-9_$]{0,62}\|[1-9][0-9]*(?:\|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})?")
+# Why rollback is unavailable, with table names only.
+REFUSAL = re.compile(r"(?:writes|unclassified)\|[A-Za-z0-9_.$,]{0,4000}", re.ASCII)
 BACKUP = re.compile(r"(?:pre-update-\d{8}T\d{6}Z-\d+\.(?:sql\.gz|dump)|pre-h1-\d{8}T\d{6}Z-\d+\.dump)")
 HOST = re.compile(r"host-config-\d{8}T\d{6}Z-\d+")
 
@@ -116,7 +118,9 @@ def main(action, root, repository, *args):
             proof = "checkpoint"
         else:
             raise ValueError("The deployment has no verified migration checkpoint")
-        print(*(record[key] for key in ("prior", "target", "identity", "backup", "host", "phase")), proof)
+        detail = record.get("refusal", "") if proof == "dirty" else ""
+        print(*(record[key] for key in ("prior", "target", "identity", "backup", "host", "phase")), proof,
+              *([detail] if REFUSAL.fullmatch(detail) else []))
     elif action in {"checkpoint", "activity"} and record["phase"] == "prepared":
         if record.get("activity") or "checkpoint" in record:
             raise ValueError("The migration checkpoint is already recorded")
@@ -127,6 +131,8 @@ def main(action, root, repository, *args):
             record["checkpoint"] = checkpoint
         else:
             record["activity"] = True
+            if args and REFUSAL.fullmatch(args[0]):
+                record["refusal"] = args[0]
         write_record(journal, record)
     elif action == "abort" and record["phase"] == "prepared":
         log(root, record, "aborted")

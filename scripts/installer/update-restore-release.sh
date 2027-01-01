@@ -135,7 +135,7 @@ abort_release_rollback() {
 }
 
 restore_previous_release() {
-  local facts prior target identity host phase proof name oid uuid edge=frontend db_container live_proof marker status=0
+  local facts prior target identity host phase proof detail name oid uuid edge=frontend db_container live_proof marker status=0
   local refusal='rollback_backup_unverified: No verified pre-update backup for this deployment. A dump may still be in backups/: see docs/update-recovery.md.'
   [[ -f "$ROOT/.spaceworks-rollback.json" && ! -L "$ROOT/.spaceworks-rollback.json" ]] || die "$refusal"
   [[ "${SPACEWORKS_OPERATION_LOCK_HELD:-0}" == 1 ]] || die 'Release rollback requires the shared Linux host operation lock.'
@@ -149,7 +149,7 @@ restore_previous_release() {
   [[ "$installed" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || die "$refusal"
   rollback_image="$MAKERSPACE_BACKEND_IMAGE:$installed"
   facts="$(rollback_record verify)" || die "$refusal"
-  read -r prior target identity backup_name host phase proof <<< "$facts"
+  read -r prior target identity backup_name host phase proof detail <<< "$facts"
   IFS='|' read -r name oid uuid <<< "$identity"
   HOST_CONFIG_BACKUP_DIR="$ROOT/backups/$host"
   [[ "$(deployment_value SPACEWORKS_RUN_FRONTEND)" != no ]] || edge=api-edge

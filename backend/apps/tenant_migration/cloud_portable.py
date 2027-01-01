@@ -9,6 +9,7 @@ from django.conf import settings
 from django.db import connections
 from psycopg2 import sql
 
+from apps.core.modelless_tables import MODELLESS_TABLES
 from config.cloud_database import connect_database, database_spec
 from config.cloud_database.scratch import scratch_specs, qualify_scratch, ScratchUnavailable
 from config.cloud_database.guards import TransactionGuard
@@ -69,7 +70,7 @@ def qualify_portable_export():
 
 def registered_tables():
     return {model._meta.db_table for model in apps.get_models(include_auto_created=True)
-            if model._meta.managed and not model._meta.proxy} | {"django_migrations", "spaceworks_cache"}
+            if model._meta.managed and not model._meta.proxy} | set(MODELLESS_TABLES)
 
 
 def allocated_database(name):

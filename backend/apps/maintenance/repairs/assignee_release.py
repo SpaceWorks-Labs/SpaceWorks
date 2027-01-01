@@ -8,14 +8,14 @@ Callers hold the makerspace lock and have checked the manager's authority.
 
 from apps.audit.services import record
 
-from .authority import assigned_q, may_hold_work_orders
+from .authority import assigned_q, works_own_order
 
 
 def _stays(issue):
-    """The first person left on the issue who can be given its work order."""
+    """The first person left on the issue who may work its order; a restricted account would only block it."""
     for row in issue.assignments.select_related("person", "contact__person").order_by("pk"):
         person = row.person or (row.contact.person if row.contact and not row.contact.is_archived else None)
-        if person is not None and may_hold_work_orders(person, issue.makerspace_id):
+        if person is not None and works_own_order(person, issue.makerspace_id):
             return person
     return None
 

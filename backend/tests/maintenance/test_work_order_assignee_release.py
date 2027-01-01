@@ -5,7 +5,7 @@ from apps.audit.models import AuditLog
 from apps.maintenance.models import IssueAssignment, WorkOrder
 from apps.maintenance.repairs import services_contacts, services_issues
 from tests.maintenance.l16_helpers import in_house, world
-from tests.return_helpers import authenticated_client
+from tests.return_helpers import authenticated_client, make_member
 
 pytestmark = pytest.mark.django_db
 
@@ -70,3 +70,21 @@ def test_an_order_given_to_somebody_else_stays_with_them():
 
     order.refresh_from_db()
     assert order.assignee_id == w.manager.pk
+
+
+@pytest.mark.parametrize("next_person", [True, False])
+def test_a_restricted_person_left_on_the_issue_does_not_get_the_order(next_person):
+    w, _person, _contact, issue, order = _assigned(f"wo-rel-restricted-{next_person}")
+    first = IssueAssignment.objects.get(issue=issue)
+    blocked = make_member(f"wo-rel-blocked-{w.space.pk}", w.space, "inventory_manager")
+    services_issues.assign(w.manager, issue, contact=in_house(w, blocked))
+    if next_person:
+        services_issues.assign(w.manager, issue, contact=in_house(w, w.tech))
+    blocked.access_status = "restricted"
+    blocked.save(update_fields=["access_status"])
+
+    services_issues.unassign(w.manager, issue, first.pk)
+
+    expected = w.tech.pk if next_person else None
+    listed = authenticated_client(w.manager).get(f"/api/v1/admin/makerspaces/{w.space.pk}/work-orders").json()["results"]
+    assert [(row["id"], row["assignee_id"]) for row in listed] == [(order.pk, expected)]

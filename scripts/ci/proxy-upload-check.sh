@@ -35,7 +35,7 @@ for port in (80, 9000):
     threading.Thread(target=ThreadingHTTPServer(("", port), Handler).serve_forever, daemon=True).start()
 ThreadingHTTPServer(("", 8000), Handler).serve_forever()
 PY
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "//CN=app.space-works.tech" \
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=app.space-works.tech" \
   -keyout "$WORK/spaceworks.key" -out "$WORK/spaceworks.crt" 2>/dev/null
 head -c $((9 * 1024 * 1024)) /dev/zero >"$WORK/nine"
 head -c $((11 * 1024 * 1024)) /dev/zero >"$WORK/eleven"

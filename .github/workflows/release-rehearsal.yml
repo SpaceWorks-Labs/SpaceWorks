@@ -93,6 +93,18 @@ jobs:
 
   # The backend tests run in a container without git or Docker, where these skip. They run here, on the
   # plain runner with the release tags, and a skip fails the job.
+  proxy-upload:
+    name: uploads through the shipped proxies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: 9 MiB arrives, 11 MiB is refused
+        run: bash scripts/ci/proxy-upload-check.sh
+
   host-tests:
     name: tests that need git or a real host
     runs-on: ubuntu-latest
@@ -123,6 +135,7 @@ jobs:
         run: >-
           python -m pytest -rs -p no:cacheprovider --junitxml="$RUNNER_TEMP/host-tests.xml"
           tests/test_update_from_0_9_3.py
+          tests/fork_parity/test_rollback_old_image.py
           tests/test_privileged_script_modes.py
           tests/test_line_install_02_continuity.py
           tests/r2_tidy_local/test_check_rules_mojibake.py

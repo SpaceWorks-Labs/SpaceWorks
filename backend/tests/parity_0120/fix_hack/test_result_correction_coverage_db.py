@@ -24,7 +24,7 @@ def test_a_reinstated_project_is_corrected_through_a_new_round(world, monkeypatc
     old = EventResultRound.objects.select_related("round").get(result=award.result).round
     client = APIClient()
     client.force_authenticate(world.manager)
-    url = reverse("events-programme-admin-results-correct", args=[world.space.pk, world.event.pk])
+    url = reverse("events-programme-admin-results-correct", args=[world.event.pk])
 
     def correct(round):
         return client.post(url, command(

@@ -4,6 +4,7 @@ from datetime import timedelta
 
 import pytest
 from celery.exceptions import Retry
+from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 
 from apps.integrations import delivery_sources, dispatch_delivery
@@ -14,6 +15,7 @@ from apps.integrations.models import EmailLog
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.integrations.tasks import deliver_email_task
 from apps.makerspaces.models import Makerspace
+from apps.operations.cloud_jobs.reconciliation import _require_domain_reconciled
 
 pytestmark = pytest.mark.django_db
 
@@ -139,7 +141,9 @@ def test_unclaimed_row_stays_pending_for_the_sweep(monkeypatch, caplog, mailoutb
     assert _logged(caplog, "email_delivery_unexpected")
 
 
-def test_row_handed_to_the_provider_is_never_marked_for_a_resend(monkeypatch, caplog, mailoutbox):
+def test_row_handed_to_the_provider_ends_failed_and_is_never_sent_again(monkeypatch, caplog, mailoutbox):
+    told = []
+    monkeypatch.setattr("apps.integrations.operation_failure_hooks.email", lambda row: told.append(row.pk))
     log = _row("platform")
     real = dispatch_delivery.lease_save
 
@@ -149,18 +153,35 @@ def test_row_handed_to_the_provider_is_never_marked_for_a_resend(monkeypatch, ca
         real(row, fields)
 
     monkeypatch.setattr(dispatch_delivery, "lease_save", lease_save)
-    with caplog.at_level(logging.ERROR), pytest.raises(RuntimeError):
+    with caplog.at_level(logging.ERROR), pytest.raises(Retry):  # the task's retry finds nothing to claim
         deliver_email_task.delay(log.pk)
     log.refresh_from_db()
-    assert (log.status, log.error, len(mailoutbox)) == (EmailLog.Status.SENDING, HANDED_OVER, 1)
+    assert (log.status, log.error, len(mailoutbox)) == (EmailLog.Status.FAILED, HANDED_OVER, 1)
     # Long after: neither the button nor a worker sends it a second time.
     EmailLog.objects.filter(pk=log.pk).update(updated_at=timezone.now() - timedelta(days=1))
     log.refresh_from_db()
     with pytest.raises(EmailRetryError):
         retry_email_log(None, log)
     deliver_email_task.delay(log.pk)
-    assert len(mailoutbox) == 1
+    assert len(mailoutbox) == 1 and told == [log.pk]
+    _require_domain_reconciled()  # it no longer counts as a send in flight
     assert _logged(caplog, "email_delivery_unexpected")
+
+
+def test_the_operator_is_told_when_the_first_failure_is_already_permanent(monkeypatch):
+    _free_profile(monkeypatch)
+    told = []
+    monkeypatch.setattr("apps.integrations.operation_failure_hooks.email", lambda row: told.append(row.pk))
+
+    def prepare(row):
+        raise ImproperlyConfigured("settings")
+
+    monkeypatch.setattr(delivery_sources, "prepare", prepare)
+    log = _row("platform")
+    with pytest.raises(Retry):
+        deliver_email_task.delay(log.pk)
+    log.refresh_from_db()
+    assert (log.attempts, log.email_retryable, told) == (1, False, [log.pk])
 
 
 def test_queueing_failure_is_logged_with_its_traceback(monkeypatch, caplog):

@@ -38,7 +38,8 @@ def _fail(row, exc):
     if free_profile():  # the drain takes a retryable row at once unless it is told when
         failed_delivery(row, exc)
     row.attempts += 1
-    ended = row.attempts >= ENVELOPE_DELIVERY_MAX_ATTEMPTS
+    # The ordinary failure path may already have made it permanent before the last attempt.
+    ended = not row.email_retryable or row.attempts >= ENVELOPE_DELIVERY_MAX_ATTEMPTS
     if ended:
         row.email_retryable, row.email_retry_at = False, None
     lease_save(row, fields)
@@ -56,10 +57,21 @@ def _close_claim(log):
 
 
 def _hold(row):
-    """It reached a provider: stays SENDING, marked so that no worker and no button sends it again."""
-    row.error, row.email_retryable, row.email_retry_at = HANDED_OVER, False, None
-    lease_save(row, ["error", "email_retryable", "email_retry_at", "updated_at"])
-    return row
+    """It reached a provider, so the outcome is unknown: failed for good, and nothing sends it again.
+
+    Never left SENDING: that counts as in flight for ever and holds up the send reconciliation.
+    """
+    from .delivery_sources import asks_before_repeat
+
+    row.status, row.error = EmailLog.Status.FAILED, HANDED_OVER
+    row.attempts += 1
+    row.email_retryable, row.email_retry_at = False, None
+    fields = ["status", "error", "attempts", "updated_at", "email_retryable", "email_retry_at"]
+    if asks_before_repeat(row):
+        row.source_metadata = {**row.source_metadata, "acceptance": "unknown"}
+        fields.append("source_metadata")
+    lease_save(row, fields)
+    return True
 
 
 def reported(deliver):
@@ -80,10 +92,7 @@ def reported(deliver):
                 row = _close_claim(log)
                 if not row:
                     raise exc
-                if log.handed_to_transport:
-                    _hold(row)
-                    raise exc
-                ended = _fail(row, exc)
+                ended = _hold(row) if log.handed_to_transport else _fail(row, exc)
             except Exception as again:
                 if again is not exc:
                     logger.error("email_delivery_unexpected_not_recorded", exc_info=True,

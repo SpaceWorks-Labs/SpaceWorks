@@ -63,6 +63,13 @@ def subject_pair(http, _body):
     names(http.send({"subject_kind": "no-such-kind", "subject_id": 1}), "subject_kind")
 
 
+def no_subject_filters(http, _body):
+    """A deployment report spans every space, so it takes no subject filter at all."""
+    for body in ({"subject_kind": "member", "subject_id": 1}, {"subject_kind": "member"}, {"subject_id": 1}):
+        response = http.send(body)
+        assert response.status_code == 400 and "cannot be scheduled or aggregated" in str(answer_of(response)), answer_of(response)
+
+
 def download_ticket(http, _body):
     """The form ticket is the credential: any other value is 401, and only a form is read."""
     form = "application/x-www-form-urlencoded"
@@ -145,8 +152,10 @@ MOVES = [
 REPORTS = [
     Row(name, "POST", SUBJECT, _REPORTS, args={"surface": surface}, ok=202, audit="report.export_queued", query={},
         extra=subject_pair)
-    for surface, name in (("tenant", "report-export-job"), ("platform", "platform-tenant-report-job"),
-                          ("aggregate", "report-export-job-aggregate"))
+    for surface, name in (("tenant", "report-export-job"), ("platform", "platform-tenant-report-job"))
+] + [
+    Row("report-export-job-aggregate", "POST", {}, _REPORTS, args={"surface": "aggregate"}, ok=202,
+        audit="report.export_queued", query={}, extra=no_subject_filters)
 ] + [
     Row(name, "POST", {"ticket": text(req=True)}, _REPORTS, args={"surface": surface}, audit="report.downloaded",
         extra=download_ticket, only_extra=True)

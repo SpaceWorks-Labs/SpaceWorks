@@ -43,6 +43,8 @@ def snapshot():
     for model in apps.get_models():
         if not model._meta.managed or model._meta.proxy or model._meta.swapped or model._meta.app_label == "sessions":
             continue
+        if model._meta.label == "accounts.WebSessionActivityDay":
+            continue  # signing in records the day, as it moves last_used_at, whatever the body says
         row, where = "to_jsonb(t)", ""
         if model is AuditLog:
             where = " WHERE t.action <> 'rls.capability_used'"

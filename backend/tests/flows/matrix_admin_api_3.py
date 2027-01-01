@@ -112,7 +112,10 @@ EDIT_FLOW_MATRIX = {
     ),
     ("admin-platform-email-test", "POST"): E(
         "generic",
-        states={"live": ["tests/admin_api/test_platform_email_test_local.py::test_the_test_goes_only_to_the_superadmins_own_address"]},
+        states={"live": ["tests/admin_api/test_platform_writes_d11.py::test_the_platform_mail_test_reaches_only_the_callers_address_and_is_audited"]},
+        na={"closed_or_archived": "A platform mail check with no makerspace: there is no space that could be closed.",
+            "tenancy": "No object or space id in the path or the body: the mail goes to the caller's own address."},
+        roles=["tests/admin_api/test_platform_writes_d11.py::test_the_platform_mail_test_is_refused_below_superadmin"],
     ),
     ("admin-platform-payment-settings", "PATCH"): E(
         "generic",
@@ -171,29 +174,40 @@ EDIT_FLOW_MATRIX = {
     ),
 }
 
-# Declared by backend-reds-2: the cells nothing drives yet stay UNCOVERED; `seen` lists the tests that reach the route.
+# Every cell cites a test that drives the route (release guard, decisions 707 and 1195).
 _SPD = "tests/data_export/test_staff_prepared_export.py::"
+_D11 = "tests/flows/test_d11_writes_g.py::"
+_OWN = "tests/space_controls/test_route_closed_space_d11.py::test_a_closed_space_refuses_all_but_a_persons_own_rights"
+_DESK = "tests/census/test_member_desk_roles_census_D07.py::test_member_desk_route_admits_exactly_its_roles[%s-POST]"
+_PROBE = "tests/census/test_inv_lane_g_01_D07.py::test_foreign_answers_like_missing[%s]"
+_PW = "tests/admin_api/test_platform_writes_d11.py::"
+
+
+def _member_privacy(route, probe, live):
+    return E("generic", states={"live": [_SPD + live], "closed_or_archived": [f"{_OWN}[paused-open_routes0-{route}]"]},
+             roles=[_DESK % route], tenancy=[_PROBE % probe])
+
+
+_WALK_IN = "test_a_walk_ins_file_is_handed_over_by_staff_and_audited"
 EDIT_FLOW_MATRIX.update({
     ("admin-makerspace-setup-areas", "POST"): E(
         "generic",
-        seen=["tests/makerspaces/test_setup_areas_web.py::test_ticking_membership_equals_the_installer",
-              "tests/makerspaces/test_setup_areas_web.py::test_only_the_spaces_own_manager_may_choose_and_only_known_areas",
-              "tests/makerspaces/test_setup_areas_web.py::test_a_manager_limited_to_one_unit_chooses_no_areas"],
+        states={"live": ["tests/makerspaces/test_setup_areas_web.py::test_ticking_membership_equals_the_installer"],
+                "closed_or_archived": [_D11 + "test_a_closed_space_refuses_the_write[admin-makerspace-setup-areas-post-archived]"]},
+        roles=[_DESK % "admin-makerspace-setup-areas"],
+        tenancy=["tests/makerspaces/test_setup_areas_web.py::test_only_the_spaces_own_manager_may_choose_and_only_known_areas"],
     ),
-    ("admin-member-data-export", "POST"): E(
-        "generic",
-        seen=[_SPD + "test_the_prepared_file_is_the_members_own_and_only_theirs",
-              _SPD + "test_a_walk_ins_file_is_handed_over_by_staff_and_audited"],
-    ),
-    ("admin-member-data-export-download", "POST"): E(
-        "generic",
-        seen=[_SPD + "test_the_prepared_file_is_the_members_own_and_only_theirs",
-              _SPD + "test_a_walk_ins_file_is_handed_over_by_staff_and_audited"],
-    ),
-    ("admin-member-erasure-record", "POST"): E("generic", seen=[_SPD + "test_a_recorded_erasure_waits_in_the_same_queue"]),
+    ("admin-member-data-export", "POST"): _member_privacy("admin-member-data-export", "data-export-start", _WALK_IN),
+    ("admin-member-data-export-download", "POST"): _member_privacy(
+        "admin-member-data-export-download", "data-export-download", _WALK_IN),
+    ("admin-member-erasure-record", "POST"): _member_privacy(
+        "admin-member-erasure-record", "erasure-record", "test_a_recorded_erasure_waits_in_the_same_queue"),
     ("report-schedule-take-over", "POST"): E(
         "generic",
-        seen=["tests/operations/test_b09r7_take_over_unit.py::test_taking_over_asks_for_a_recent_sign_in"],
+        states={"live": [_PW + "test_a_whole_space_manager_takes_over_a_schedule_over_the_route"],
+                "closed_or_archived": [f"{_OWN}[paused-open_routes0-report-schedule-take-over]"]},
+        roles=["tests/census/test_lending_money_roles_census_D07.py::test_lending_and_money_route_admits_exactly_its_roles[report-schedule-take-over-POST]"],
+        tenancy=[_PW + "test_taking_over_a_schedule_is_refused_without_the_whole_space_right"],
     ),
 })
 

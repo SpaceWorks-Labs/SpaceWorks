@@ -7,10 +7,12 @@ _COMMAND = "A management command run by the operator or the scheduler: no reques
 _RAIL = "tests/payments/test_recover_money_rail_1_0_0.py::"
 
 EDIT_FLOW_MATRIX = {
-    # No test drives this route with real rows yet, so its state, role and tenancy cells stay uncovered.
     ("price-drop-open-item-settle", "POST"): E(
         "generic",
-        seen=["tests/payments/test_price_drop_settle_route_unit.py::PriceDropSettleRouteTests::test_without_the_right_or_the_whole_space_nothing_is_settled"],
+        states={"live": ["tests/flows/test_d11_writes_g.py::test_a_finance_approver_settles_an_open_price_drop_item_once"],
+                "closed_or_archived": ["tests/flows/test_d11_writes_g.py::test_a_closed_space_refuses_the_write[price-drop-open-item-settle-post-archived]"]},
+        roles=["tests/census/test_lending_money_roles_census_D07.py::test_lending_and_money_route_admits_exactly_its_roles[price-drop-open-item-settle-POST]"],
+        tenancy=["tests/flows/test_d11_writes_g.py::test_a_price_drop_item_is_not_settled_by_outsiders"],
     ),
     ("command", "issue_missing_bills"): E(
         "Command",

@@ -13,7 +13,7 @@ SPACE_ROUTES = {
     "admin-member-card-print-face": (1,), "admin-staff-card-print-face": (1,), "hardware_requests:request-declare-lost": (1,),
     "admin-bookable-space-reactivate": (1,), "stocktake-cancel": (1,), "stocktake-count-line-delete": (1, 1),
     "member-event-registration-answers": (1, 1), "member-ticket-transfer": (1, 1), "member-guardian-consents": (1,),
-    "member-guardian-leave": (1, 1), "member-guest-invitation-accept": (1, 1), "member-sponsored-invite-withdraw": (1,),
+    "member-guardian-leave": (1, 1), "report-schedule-take-over": (1,), "member-guest-invitation-accept": (1, 1), "member-sponsored-invite-withdraw": (1,),
 }
 METHODS = {"stocktake-count-line-delete": "delete", "member-ticket-transfer": "delete",
            "member-event-registration-answers": "patch"}

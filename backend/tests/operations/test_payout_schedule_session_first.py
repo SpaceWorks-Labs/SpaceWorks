@@ -6,6 +6,7 @@ from django.utils import timezone
 from apps.accounts.models_devices import DeviceRefreshFamily
 from apps.accounts.models_reauthentication import ReauthenticationSession
 from apps.accounts.reauthentication import versions
+from apps.operations import report_schedule_services
 from apps.operations.models import ReportSchedule
 from tests.l5_local.helpers import setup, staff
 from tests.modules.switch_matrix_object_helpers import client_for
@@ -69,3 +70,27 @@ def test_a_device_is_refused_before_it_learns_that_reports_are_off(world, report
     assert (row.report_key, row.cadence) == (key, "weekly")
     missing = getattr(device, method)(f"/api/v1/admin/report-schedules/{row.pk + 999}{step}", body, format="json")
     assert _answer(missing) != REFUSED  # a schedule that is not there is told as such
+
+
+def _plain_schedule(space, manager):
+    return ReportSchedule.objects.create(makerspace=space, report_key=PLAIN, format="csv", cadence="weekly",
+                                         next_run_at=timezone.now(), created_by=manager)
+
+
+@pytest.fixture
+def no_outside_calls(monkeypatch):
+    for name, answer in (("store_report_object", None), ("signed_download_url", ""), ("_send", [])):
+        monkeypatch.setattr(report_schedule_services, name, lambda *a, answer=answer, **k: answer)
+
+
+@pytest.mark.parametrize("step", ["/run-now", "/take-over"])
+def test_a_report_name_in_the_body_of_a_bodyless_change_counts_for_nothing(world, no_outside_calls, step):
+    space, manager, device, _area = world
+    _reports(space, True)
+    row = _plain_schedule(space, manager)
+    url = f"/api/v1/admin/report-schedules/{row.pk}{step}"
+    plain = _answer(device.post(url, {}, format="json"))
+    assert plain != REFUSED
+    assert _answer(device.post(url, {"report_key": PAYOUT}, format="json")) == plain
+    row.refresh_from_db()
+    assert (row.report_key, row.cadence) == (PLAIN, "weekly")

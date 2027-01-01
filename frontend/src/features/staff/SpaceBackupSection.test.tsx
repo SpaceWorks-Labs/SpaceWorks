@@ -175,6 +175,12 @@ describe("one-space backup and restore", () => {
     expect(screen.getByText(/Nobody can manage the whole space now/)).toBeVisible();
   });
 
+  it("names the payments that lost what they were for on the done screen too", async () => {
+    flow({ stage: "completed", report: { payments_without_subject: { count: 1, rows: [{ kind: "Ticket order", name: "Later", person: "Ada",
+      amount: "20.000", currency: "usd", status: "paid_online", outcome: "removed" }] } } });
+    expect(await screen.findByText(/Ticket order · Later · Ada .*removed by the restore/)).toBeVisible();
+  });
+
   it("starts a one-space backup now", async () => {
     mount();
     await screen.findByRole("option", { name: "One space: Lab" });

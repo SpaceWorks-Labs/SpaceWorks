@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tansta
 import { FlowLayout } from "../../components/layouts";
 import { Callout, ErrorText, StatusPill } from "../../components/ui";
 import { abortSpaceRestore, confirmSpaceRestore, getSpaceRestore, type SpaceRestore } from "./spaceRestoreApi";
-import { SharedDesignsKept, SpaceRestorePreview, WithdrawalsKept } from "./SpaceRestorePreview";
+import { PaymentsWithoutSubject, SharedDesignsKept, SpaceRestorePreview, WithdrawalsKept } from "./SpaceRestorePreview";
 import { LogoLoader } from "../../components/LogoLoader";
 import { isRetryable } from "../../lib/api/errors";
 import { LiveStatus } from "../../components/ui/LiveStatus";
@@ -84,6 +84,7 @@ function RestoreWork({ op, slug, onSlug }: { op: SpaceRestore; slug: string; onS
   </LiveStatus>;
   if (op.stage === "completed") return <>
     <Callout size="panel" tone="success" lead={t`Restored.`} body={t`${ph({ makerspaceName: op.makerspace_name })} is back at its restore point. Payment records made after it and kept for review: ${ph({ moneyAfterRestorePointCount: op.report.money_after_restore_point?.length ?? 0 })}. Files restored: ${ph({ objectsRestored: op.report.objects_restored ?? 0 })}.`} />
+    <PaymentsWithoutSubject payments={op.report.payments_without_subject} />
     <SharedDesignsKept designs={op.report.shared_card_designs_kept} />
     <WithdrawalsKept rows={op.report.withdrawals_kept} />
     {op.report.no_manager_left ? <Callout size="panel" tone="warn" lead={t`Nobody can manage the whole space now.`} body={t`Name a Space Manager with Transfer ownership in the space's platform controls.`} /> : null}

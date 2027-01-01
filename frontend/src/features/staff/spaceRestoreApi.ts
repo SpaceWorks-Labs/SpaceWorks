@@ -61,7 +61,7 @@ export type SpaceRestore = Refine<Omit<ApiSpaceRestore, "preview_ready_at" | "ap
   preview: Partial<SpaceRestorePreview>;
   progress: { step?: string; percent?: number };
   report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[];
-    shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean };
+    shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean; payments_without_subject?: SpaceRestorePreview["payments_without_subject"] };
 }>;
 export type BackupSchedule = {
   automatic_backups_enabled: boolean;

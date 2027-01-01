@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { Callout } from "../../components/ui";
 import { formatLocale } from "../../lib/format";
 import { formatMoney } from "../../lib/money";
-import type { RestoreBlock, SharedDesign, SpaceRestore, Withdrawn } from "./spaceRestoreApi";
+import type { RestoreBlock, SharedDesign, SpaceRestore, SpaceRestorePreview as Preview, Withdrawn } from "./spaceRestoreApi";
 
 type Named = { label: string; name?: string };
 
@@ -42,10 +42,21 @@ export function WithdrawalsKept({ rows }: { rows?: Withdrawn[] }) {
 
 const paymentAccounts = (): Record<string, string> => ({ stripe: t`Stripe`, razorpay: t`Razorpay`, connect: t`Stripe Connect` });
 
+/** Kept payments whose order, term or payout goes or rolls back: shown before the restore, and again after it. */
+export function PaymentsWithoutSubject({ payments }: { payments?: Preview["payments_without_subject"] }) {
+  return <>
+    {payments?.count ? <details open><summary className="min-h-11 cursor-pointer py-2">{t`Payments that lose what they were for: ${ph({ paymentCount: payments.count })}`}</summary>
+      <p className="text-muted">{t`The money records stay. Check each one after the restore.`}</p>
+      <ul className="grid gap-1">{payments.rows.map((row, index) => <li key={index} className="break-words tabular-nums">
+        {[row.kind, row.name, row.person].filter(Boolean).join(" · ")} · {formatMoney(row.amount, row.currency)} · {row.outcome === "removed"
+          ? t`removed by the restore` : row.outcome === "refunded"
+            ? t`was refunded, or has a refund waiting, and comes back as paid` : t`goes back to how it was before the payment`}</li>)}</ul></details> : null}
+  </>;
+}
+
 /** What a restore would keep, lose, clear or refuse, with the names of what is affected. */
 export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
   const { preview } = op;
-  const payments = preview.payments_without_subject;
   const cleared = total(preview.archive_references_cleared);
   const skipped = total(preview.archive_rows_skipped);
   const hidden = (preview.blocking_count ?? 0) - (preview.blocking?.length ?? 0);
@@ -56,12 +67,7 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
       {hidden > 0 ? <li>{t`More that are not shown: ${ph({ hidden })}`}</li> : null}</ul> : null}
     {preview.no_manager_left ? <Callout size="inline" tone="warn" lead={t`After this restore nobody can manage the whole space.`} body={t`The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls.`} /> : null}
     {preview.payment_accounts_changed?.length ? <Callout size="inline" tone="warn" lead={t`This restore changes where online payments go.`} body={t`The payment account or keys go back to those in the backup for: ${ph({ providers: preview.payment_accounts_changed.map(key => paymentAccounts()[key] ?? key).join(", ") })}. The people who manage payments are told.`} /> : null}
-    {payments?.count ? <details open><summary className="min-h-11 cursor-pointer py-2">{t`Payments that lose what they were for: ${ph({ paymentCount: payments.count })}`}</summary>
-      <p className="text-muted">{t`The money records stay. Check each one after the restore.`}</p>
-      <ul className="grid gap-1">{payments.rows.map((row, index) => <li key={index} className="break-words tabular-nums">
-        {[row.kind, row.name, row.person].filter(Boolean).join(" · ")} · {formatMoney(row.amount, row.currency)} · {row.outcome === "removed"
-          ? t`removed by the restore` : row.outcome === "refunded"
-            ? t`was refunded, or has a refund waiting, and comes back as paid` : t`goes back to how it was before the payment`}</li>)}</ul></details> : null}
+    <PaymentsWithoutSubject payments={preview.payments_without_subject} />
     <SharedDesignsKept designs={preview.shared_card_designs_kept} />
     {preview.seats_reopened ? <p>{t`Paid event places without their registration, open to be filled again: ${ph({ seats: preview.seats_reopened })}.`}</p> : null}
     {preview.variants_unlinked?.length ? <div><p>{t`Shop items that lose their stock link, because the stock is newer than the backup:`}</p>

@@ -84,6 +84,8 @@ def finalize(user, *, object_key, consent, crop=None, consent_version=PROFILE_PH
     with object_operation(object_key):
         existing = AccountProfilePhoto.objects.filter(user=user).first()
         if existing is not None and existing.object_key == object_key:
+            with transaction.atomic():
+                lock_obligation_owner(user)  # a closing account is refused on a repeat as on a first save
             return existing
         _require_usable(object_key)
         staging = storage.staging_key(object_key)

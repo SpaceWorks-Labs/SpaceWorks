@@ -117,6 +117,19 @@ seal_update_backups() {
   seal_recovery_batch "$UPDATE_SCRIPT_DIR" "$ROOT" "$outcome" "${paths[@]}"
 }
 
+# The snapshot helper is the selected release's code and runs in the selected release's image:
+# an installed image has only its own packages (0.9.x has no config.cloud_database).
+pull_target_backend() {
+  docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" \
+    || die "Could not download release $version. Nothing was changed: ${current:-the installed release} still runs. Check the internet connection and free disk space, then run the same command again."
+}
+
+# The installed Compose files and their record are still checked by the installed image.
+snapshot_with_target_image() {
+  MAKERSPACE_IMAGE_TAG="$version" HOST_CONFIG_IMAGE="${current:+$MAKERSPACE_BACKEND_IMAGE:$current}" \
+    create_rollback_snapshot "$@"
+}
+
 create_update_backup() {
   [[ ! -L "$ROOT/backups" ]] || die 'The backup directory cannot be a symlink.'
   mkdir -p "$ROOT/backups"
@@ -138,7 +151,8 @@ create_update_backup() {
   require_upgrade_capacity "$backup_database" || die 'Insufficient verified capacity; update cancelled.'
   require_operation_capacity upgrade || die 'Measured peak capacity admission failed; update cancelled.'
   [[ "$backup_database" == "$SPACEWORKS_PRIVILEGED_TARGET_NAME" ]] || die 'The backup database changed.'
-  create_rollback_snapshot "$backup_database" "$SPACEWORKS_PRIVILEGED_TARGET_OID" "$SPACEWORKS_PRIVILEGED_TARGET_UUID" \
+  pull_target_backend
+  snapshot_with_target_image "$backup_database" "$SPACEWORKS_PRIVILEGED_TARGET_OID" "$SPACEWORKS_PRIVILEGED_TARGET_UUID" \
     || die 'Cannot snapshot the database and its rollback watermarks. Update cancelled.'
 }
 
@@ -147,7 +161,8 @@ create_external_update_backup() {
   backup_name="pre-update-$(date -u +%Y%m%dT%H%M%SZ)-$$.dump"
   say "Creating database backup backups/$backup_name (outside database)."
   require_operation_capacity upgrade || die 'Measured peak capacity admission failed; update cancelled.'
-  ( umask 077; create_rollback_snapshot "$SPACEWORKS_PRIVILEGED_TARGET_NAME" "$SPACEWORKS_PRIVILEGED_TARGET_OID" \
+  pull_target_backend
+  ( umask 077; snapshot_with_target_image "$SPACEWORKS_PRIVILEGED_TARGET_NAME" "$SPACEWORKS_PRIVILEGED_TARGET_OID" \
     "$SPACEWORKS_PRIVILEGED_TARGET_UUID" ) || die 'Cannot snapshot the outside database. Check the owner connection and database identity.'
 }
 

@@ -192,8 +192,6 @@ if [[ -z "${PRE_H1_BACKUP:-}" && "$UPDATE_RESUME" == 0 ]]; then
   admit_privileged_target "$UPDATE_SCRIPT_DIR" || die 'Cannot prove the privileged migration target; no host configuration was changed.'
   create_update_backup
   export MAKERSPACE_IMAGE_TAG="$version"
-  docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" \
-    || die "Could not download release $version. Nothing was changed: $current still runs. Check the internet connection and free disk space, then run the same command again."
   provision_update_recovery "$(cd "$UPDATE_SCRIPT_DIR/../.." && pwd -P)" \
     || die 'Could not provision protected recovery tools for the selected release.'
   plan_key_backfill

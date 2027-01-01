@@ -1,0 +1,141 @@
+"""A first update runs new updater scripts next to the installed release.
+
+What runs in the installed (0.9.x) image may import only what that image has. What needs newer
+packages runs in the selected release's image.
+"""
+import ast
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[3]
+SCRIPTS = ROOT / "scripts"
+TAGS = ("v0.9.3-main.29.c1f9518a5eed", "v0.9.2-main.27.913df57c490a")
+# Sent into the installed release's container or image by the updater or the manual way back.
+OLD_IMAGE = (
+    "installer/rollback-state.py", "installer/rollback_watermarks.py", "installer/key-backfill-probe.py",
+    "installer/capacity-metrics.py", "installer/retention.py", "installer/retention-receipts.py",
+    "installer/legacy-identity.py", "restore-database-identity.py", "select-main-release.py",
+)
+# What those scripts take from the application; checked against both tags below.
+OLD_APPLICATION = {
+    "apps.audit.models": {"AuditLog"},
+    "apps.audit.services": {"record"},
+    "apps.backup.host_marker": {"MarkerState", "read_marker"},
+    "apps.backup.models": {"RestoreOperation"},
+    "apps.encryption.models": {"MakerspaceEncryptionKey", "SearchKeyGeneration"},
+    "apps.evidence.storage": {"_client"},
+}
+THIRD_PARTY = {"boto3", "botocore", "django", "psycopg2", "rest_framework_simplejwt"}
+
+
+class Imports(ast.NodeVisitor):
+    def __init__(self):
+        self.found = set()
+
+    def visit_Try(self, node):
+        # An import the script itself survives without.
+        if any(isinstance(h.type, ast.Name) and h.type.id == "ImportError" for h in node.handlers):
+            for item in node.handlers + node.orelse + node.finalbody:
+                self.visit(item)
+        else:
+            self.generic_visit(node)
+
+    def visit_FunctionDef(self, node):
+        if node.name != "dump_with_snapshot":  # only the selected image dumps
+            self.generic_visit(node)
+
+    def visit_If(self, node):
+        # rollback-state.py: these actions run in the selected image, before Django is loaded.
+        if ast.unparse(node.test).startswith("action in {'backup'"):
+            return
+        self.generic_visit(node)
+
+    def visit_Import(self, node):
+        self.found.update((alias.name, None) for alias in node.names)
+
+    def visit_ImportFrom(self, node):
+        self.found.update((node.module, alias.name) for alias in node.names)
+
+
+def imports(name):
+    visitor = Imports()
+    visitor.visit(ast.parse((SCRIPTS / name).read_text(encoding="utf-8")))
+    return visitor.found
+
+
+@pytest.mark.parametrize("script", OLD_IMAGE)
+def test_a_script_for_the_installed_image_imports_only_what_it_has(script):
+    local = {Path(item).stem for item in OLD_IMAGE}
+    for module, name in imports(script):
+        root = module.split(".")[0]
+        if root in sys.stdlib_module_names or root in THIRD_PARTY or root in local:
+            continue
+        assert name in OLD_APPLICATION.get(module, ()), f"{script}: {module}.{name} is not in 0.9.x"
+
+
+@pytest.mark.parametrize("tag", TAGS)
+def test_the_listed_names_are_in_the_old_release(tag):
+    def show(path):
+        return subprocess.run(["git", "show", f"{tag}:{path}"], cwd=ROOT, capture_output=True, text=True,
+                              encoding="utf-8")
+
+    if not shutil.which("git") or show("backend/manage.py").returncode:
+        pytest.skip("The old release tag is not in this checkout.")
+    for module, names in OLD_APPLICATION.items():
+        base = "backend/" + module.replace(".", "/")
+        source = show(base + ".py")
+        if source.returncode:
+            source = show(base + "/__init__.py")
+        assert not source.returncode, module
+        tree = ast.parse(source.stdout)
+        defined = {node.name for node in tree.body if hasattr(node, "name")}
+        defined |= {alias.asname or alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
+                    for alias in node.names}
+        assert names <= defined, (module, names - defined)
+
+
+def test_the_pre_update_snapshot_runs_in_the_selected_image():
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("Requires bash.")
+    program = r"""
+set -euo pipefail
+source scripts/installer/update-backup.sh
+MAKERSPACE_BACKEND_IMAGE=registry/backend version=new current=old
+docker() { echo "docker $*"; }
+create_rollback_snapshot() { echo "snapshot tag=$MAKERSPACE_IMAGE_TAG check=$HOST_CONFIG_IMAGE $*"; }
+pull_target_backend
+snapshot_with_target_image name oid uuid
+echo "after=${MAKERSPACE_IMAGE_TAG:-unset}"
+"""
+    env = {key: value for key, value in os.environ.items() if key != "MAKERSPACE_IMAGE_TAG"}
+    done = subprocess.run([bash, "-c", program], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+    assert done.stdout.splitlines() == [
+        "docker pull registry/backend:new",
+        "snapshot tag=new check=registry/backend:old name oid uuid",
+        "after=unset",
+    ]
+    backup = (SCRIPTS / "installer/update-backup.sh").read_text(encoding="utf-8")
+    body = backup[backup.index("create_update_backup() {"):]
+    assert body.count("snapshot_with_target_image") == 2 and "create_rollback_snapshot" not in body.split(
+        "# Complete migrations")[0]
+
+
+def test_a_refusal_names_the_step_and_the_exception_class_only():
+    program = (
+        "import runpy, sys; sys.path.insert(0, 'scripts/installer'); "
+        "sys.argv = ['rollback-state.py', 'backup', 'secretname', '1', '', 'pre-update-x.sql.gz']; "
+        "runpy.run_path('scripts/installer/rollback-state.py', run_name='__main__')"
+    )
+    env = {key: value for key, value in os.environ.items() if not key.startswith("SW_ROLLBACK_")}
+    done = subprocess.run([sys.executable, "-c", program], cwd=ROOT, env=env, capture_output=True, text=True)
+    assert done.returncode == 1
+    assert done.stderr.strip() == (
+        "rollback_state_unverified: Could not verify the database rollback state "
+        "(step: read the owner settings; error: KeyError)."
+    )

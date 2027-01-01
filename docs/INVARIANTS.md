@@ -1011,10 +1011,12 @@ every write, audited (`space_control.*`), the web console primary and `/control/
     controls), `SETTLEMENT_ROUTES` (payment and hosting-invoice webhooks), `SETTLEMENT_OPERATIONS`
     sweeps and the named privacy cleanup operations below. Queued messages are held, never dropped,
     and go after unblocking.
-  - **Paused cleanup is narrowly named (decisions 1621, 1959).** `paused_cleanup_permitted()` uses
-    `PAUSED_RETENTION_OPERATIONS` for `evidence_object_expiry`, `evidence_abandoned_upload_cleanup`
-    and `expired_data_export_purge` on paused, unarchived tenants. These operations still pass source
-    admission. `require_open_space()` disables the permit.
+  - **Paused cleanup is narrowly named (decisions 1621, 1959, 2455).** `paused_cleanup_permitted()` uses
+    `PAUSED_RETENTION_OPERATIONS` for `evidence_object_expiry`, `evidence_abandoned_upload_cleanup`,
+    `expired_data_export_purge`, `card_photo_batch_expiry` (batch photos, stalled batches, finished card files) and
+    `kiosk_operator_lease_cleanup` on paused, unarchived tenants. These operations still pass source
+    admission. Every other retention waits for the space to reopen; `docs/privacy-account-deletion.md` tells people
+    which, so a change here changes that list too. `require_open_space()` disables the permit.
   - **Stopping a machine is never refused for the state of the space (decision 2328).** `machine_stops` opens one
     unsafe request for exactly the commands of `devices/stop_commands.is_stop` (pause, cancel, power off, pointer
     `clear`), in a paused, read-only or backup-frozen space, for people who could send them otherwise; the console never
@@ -5356,7 +5358,7 @@ refuses (`staffAccess.ts`), but the server is the authority.
 - **Payee/payout money is session-only everywhere (224c, extends 219d).** One predicate,
   `payments/payout_session.py`: API clients, personal access tokens and OAuth app connections get
   403 `full_session_required` on payout reports (`prizes-owed`, `event-finance`, any report with a
-  payout field), event finance and reimbursement routes, and lose `payouts`/`money_out`/`net`/
+  payout field), event finance, prize payouts, claims, pool and outcomes, and reimbursement routes, and lose `payouts`/`money_out`/`net`/
   `budget_left` from finance summaries and the linked event-finance view. Never re-derive it per view.
 - **Handout-only roles get a counter-only API (224d).** When `rbac.is_handout_only`, the report
   catalogue, every inventory-wide report and export are refused (`operations/views_report_helpers.py`);

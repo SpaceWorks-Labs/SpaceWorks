@@ -51,6 +51,28 @@ Only when the new server is gone for good, open the space here again instead: **
 **The move to this server was cancelled.** Choose **Purge** on the copy that is left here. It is refused as long as the old
 server could still switch over; stop the import for good first.
 
+## What is deleted by age while a space is paused
+
+Decision 2455. A paused (suspended) space keeps its records, but some data is still deleted when its time is up:
+
+- temporary photos of a bulk card photo upload, and finished card files: 7 days
+- old sign-ins at a shared station: 7 days after they ended, unless the operator set another time
+  (`KIOSK_OPERATOR_LEASE_RETENTION_SECONDS`)
+- photos of issues and returns, abandoned photo uploads and expired data exports, by their own settings
+
+An account deletion also goes on in a paused space.
+
+Other clean-up by age waits while the space is paused and catches up after **Unblock**. This data can therefore stay longer
+than its usual time, for as long as the pause lasts. Among it:
+
+- notifications and the records of messages that were sent
+- recordings and data of device adapters
+- files of scheduled reports and report exports
+- stored answers of kiosk commands
+
+In a read-only space everything named here runs as usual. In a space that is being moved to another server, all of it
+waits until the move has ended; only expired export files are still removed.
+
 ## Sign-in memory (devices, networks, alerts)
 
 To notice unusual sign-ins, Space Works remembers which devices and networks you signed in from. A device

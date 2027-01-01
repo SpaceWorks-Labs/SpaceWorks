@@ -657,7 +657,7 @@ confirm your identity and is audited); `/control/` → Makerspaces offers the sa
 
 | Need | Do this | What people see |
 |---|---|---|
-| Stop a space for now (abuse, dispute, unpaid) | **Suspend** with a reason | Staff and members get "This space is paused"; public pages go offline; scheduled jobs and outgoing messages stop. Nothing is deleted; payments already made still settle. **Unblock** restores everything. |
+| Stop a space for now (abuse, dispute, unpaid) | **Suspend** with a reason | Staff and members get "This space is paused"; public pages go offline; scheduled jobs and outgoing messages stop. Its records are kept; only a few kinds of short-lived data still expire ([What is deleted by age while a space is paused](privacy-account-deletion.md#what-is-deleted-by-age-while-a-space-is-paused)). Payments already made still settle. **Unblock** restores everything. |
 | Freeze changes but keep it readable | **Make read-only** with a reason | A banner explains it; everyone can still view and export, nothing new can be created. **Lift read-only** to end it. |
 | The Space Manager is leaving | **Transfer ownership** to the new manager's email | The new person becomes Space Manager at once if they already belong to the space (otherwise they get an invitation); the old manager stays as staff with the roles you pick, is revoked, or stays a co-manager. |
 | Close a space down | **Schedule archive & purge** (date + grace period, 90 days by default) | Space Managers get reminder emails before archiving and 30, 7 and 1 days before deletion. **Cancel schedule** stops it at any time before it runs. |

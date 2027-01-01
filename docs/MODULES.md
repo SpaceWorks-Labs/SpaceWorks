@@ -1366,7 +1366,8 @@ space. They live in the web superadmin console's **Spaces** tab, with `/control/
 fallback, and every action is superadmin-only, needs a fresh identity check and is audited.
 
 - **Pause (suspend)**: staff and members see "This space is paused", the public pages go offline,
-  scheduled jobs and outbound messages for the space stop, nothing is deleted. Money a payer already
+  scheduled jobs and outbound messages for the space stop. Its records are kept; only a few kinds of short-lived
+  data still expire (see [What is deleted by age while a space is paused](privacy-account-deletion.md#what-is-deleted-by-age-while-a-space-is-paused)). Money a payer already
   sent still settles. **Unblock** restores everything; queued messages then go out. The Space Managers
   are emailed both times.
 - **Read-only**: everyone can view and export, but nothing new can be created (no loans, bookings, jobs,

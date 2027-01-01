@@ -13,6 +13,7 @@ the subject, so they are pinned open; the tenant scoping, owner-liveness and win
 """
 from datetime import timedelta
 from types import SimpleNamespace as NS
+from uuid import uuid4
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_r19_world_census_D04 import DAY, EDGE, plain, make, mk_world, refetched, stored, tenants, with_stamps
@@ -56,7 +57,7 @@ def _term(grace_after_end, ends_before_value):
 
 
 def _subjects(result):
-    return [subject.subject for subject in result]
+    return [subject.subject.split(":")[0] for subject in result]  # a grace subject also carries the last day
 
 
 def _call_discover(invoke, tenant, at, row):
@@ -77,7 +78,7 @@ def _application_reminder(row):
 
 def _grace_reminder(row):
     from apps.makerspaces.membership_renewals import grace_end
-    return NS(subject=str(row.pk), due_at=grace_end(row) - DAY)
+    return NS(pk=0, subject=str(row.pk), due_at=grace_end(row) - DAY, claim_token=uuid4())
 
 
 def _current(reminder_of, *, wrong_due=True):

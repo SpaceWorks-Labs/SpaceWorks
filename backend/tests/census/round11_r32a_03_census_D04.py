@@ -149,7 +149,8 @@ def build_and_deliver(invoke, case, patch):
     from apps.operations.cloud_jobs import admission
     own, _ = tenants(mk_world(case))
     row = _schedule(own, next_run_at=case.now, created_by=own.actor)
-    definition = NS(key="r32a", version=1)
+    from apps.accounts import rbac
+    definition = NS(key="r32a", version=1, required_action=rbac.Action.MANAGE_MAKERSPACE)
     patch.setattr(settings, "REPORT_DELIVERY_URL_TTL_SECONDS", 900, raising=False)
     patch.setattr(settings, "SPACEWORKS_DEPLOYMENT_PROFILE", "full", raising=False)
     patch.setattr(admission, "assert_report", lambda schedule: None)
@@ -169,7 +170,7 @@ def build_and_deliver(invoke, case, patch):
     patch.setattr(services, "_send", lambda *args, **kwargs: [])
     patch.setattr(notifications_p2_reports, "notify_report", lambda delivery: None)
     sent = invoke(row, definition, case.now, own.actor)
-    assert (sent.status, sent.expires_at) == ("sent", case.now + timedelta(seconds=900)), (case.name, sent.expires_at)
+    assert (sent.status, sent.expires_at) == ("sent", case.now + timedelta(seconds=900)), (case.name, sent.status, sent.error)
     assert signed == [(sent.object_key, case.now.date())]
 
     def fail_sign(object_key, report_date):

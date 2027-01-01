@@ -208,3 +208,34 @@ def test_the_sweep_settles_what_the_queue_missed(world):
     GuestPassInvite.objects.update(created_at=timezone.now() - timedelta(minutes=6))
     run_guest_pass_sweeps()
     assert GuestPass.objects.filter(makerspace=world.space, holder=world.guest).count() == 1
+
+
+def test_ended_invitations_of_one_space_that_fail_do_not_hold_up_the_others(monkeypatch):
+    from apps.operations import sweep_isolation
+
+    spaces = [_on(make_space(f"ended-invites-{number}")) for number in range(3)]
+    inviter, ended = user("inv-ended"), timezone.now() - timedelta(hours=1)
+    for space in spaces:
+        GuestPassInvite.objects.create(makerspace=space, invited_by=inviter, origin="staff", invite_key="k" * 64,
+                                       day=ended.date(), valid_until=ended)
+    real = sponsoring.ended_invites
+
+    class Broken:
+        def delete(self):
+            raise RuntimeError("broken space")
+
+    class Rows:
+        def __init__(self, now):
+            self.rows = real(now)
+
+        def order_by(self, *fields):
+            return self.rows.order_by(*fields)
+
+        def filter(self, makerspace_id):
+            return Broken() if makerspace_id == spaces[1].pk else self.rows.filter(makerspace_id=makerspace_id)
+
+    monkeypatch.setattr(sponsoring, "ended_invites", Rows)
+    with sweep_isolation.collect() as failures:
+        run_guest_pass_sweeps()
+    assert failures.summary == "failed=1 job=makerspaces.ended_guest_invites first_error=RuntimeError"
+    assert list(GuestPassInvite.objects.values_list("makerspace_id", flat=True)) == [spaces[1].pk]

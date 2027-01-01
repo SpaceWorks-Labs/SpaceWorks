@@ -44,7 +44,7 @@ OPERATIONS = {
     'apps/machines/tagout.py::release': '7672961a9b5fc3e8e661a8034f1e354eed7184c20f64e50842f6e0852403a56f',
     'apps/machines/tagout.py::tag_out': '9e8995aad54234c323567f3aa89744af9842a0c4f961f422ebe4602d7a3ea325',
     'apps/makerspaces/application_files_attach.py::attach': '19c75587f0c2c4391202d9b35c2d5f52212de1e1b8f68263eea1b828b7d3855e',
-    'apps/makerspaces/application_files_erase.py::retention_days': '07b63fb4e7556bd1ab109ec112c6e3333ae02f50deb399d5dd9fbea7b17356b0',
+    'apps/makerspaces/application_files_erase.py::retention_days': '5cdbc7ca19c3a4ab18541cd896db7b69c38f0311b7bcf0cb778f7013854fe1a0',
     'apps/makerspaces/local_time.py::local_wall_to_utc': 'd85e28e7fc4cc87300331f6650de27395c4f2864b2953b75f30df8d2400e8609',
     'apps/makerspaces/lost_found_services.py::dispose': '8cb15dde206c0536804956de4b757aa52cdc57c138b813e45392bc12e74b058f',
     'apps/makerspaces/lost_found_services.py::hand_over': '6806486bb6b8fbde50a62ae961b93ee981c3de64e0bb12dd3cc50548e97f5427',

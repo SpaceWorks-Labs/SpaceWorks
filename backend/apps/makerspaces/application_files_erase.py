@@ -6,6 +6,7 @@ the row that names them and a row never disappears while its bytes remain. Audit
 count only, never a file or a hash.
 """
 import logging
+from contextlib import suppress
 from datetime import timedelta
 
 from django.conf import settings
@@ -22,7 +23,7 @@ from apps.space_controls.write_policy import require_open_space
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from apps.tenant_rls.context import tenant_context
-from apps.operations.sweep_isolation import note_failure
+from apps.operations.sweep_isolation import keep_going, note_failure
 
 logger = logging.getLogger(__name__)
 TERMINAL = ("expired", "canceled", "revoked")  # a request that never became (or no longer is) a membership
@@ -109,13 +110,15 @@ def run_sweep(now=None):
     tenants = list((stale | ended).order_by("makerspace_id").values_list("makerspace_id", flat=True).distinct())
     marked = 0
     for tenant_id in tenants:
-        try:
-            with require_open_space(), makerspace_write_boundary((tenant_id,), role="write"):
-                with tenant_context(tenant_id, label="application_file_sweep"):
-                    for rows, reason in ((stale, "abandoned"), (ended, "retention")):
-                        for row in rows.filter(makerspace_id=tenant_id).order_by("pk").select_for_update(of=("self",)):
-                            mark(row, reason=reason)
-                            marked += 1
-        except (SourceMigrationGateClosed, NotFound):
-            continue
+        # One space that fails never keeps the files of the others, nor the pending deletions below.
+        with (keep_going("makerspaces.application_file_sweep", makerspace_id=tenant_id),
+              suppress(SourceMigrationGateClosed, NotFound),
+              require_open_space(), makerspace_write_boundary((tenant_id,), role="write"),
+              tenant_context(tenant_id, label="application_file_sweep")):
+            found = 0
+            for rows, reason in ((stale, "abandoned"), (ended, "retention")):
+                for row in rows.filter(makerspace_id=tenant_id).order_by("pk").select_for_update(of=("self",)):
+                    mark(row, reason=reason)
+                    found += 1
+            marked += found
     return {"marked": marked, "deleted": purge_pending()}

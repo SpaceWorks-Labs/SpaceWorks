@@ -514,3 +514,28 @@ def test_the_application_builder_accepts_a_sensitive_application_file_and_refuse
         field.to_internal_value(wrong_purpose)
     with pytest.raises(serializers.ValidationError):  # no context at all: a file question stays illegal elsewhere
         CustomFormSchemaField().to_internal_value(raw)
+
+
+def test_a_space_whose_files_cannot_be_marked_does_not_hold_up_the_others(monkeypatch):
+    from apps.operations import sweep_isolation
+
+    spaces = [make_space(f"application-files-turn-{number}") for number in range(3)]
+    owner, ended = user("sweep-turn"), timezone.now() - timedelta(minutes=1)
+    for space in spaces:
+        File.objects.create(makerspace=space, owner=owner, question_id="q", expected_bytes=1, actual_bytes=1,
+                            declared_mime="application/pdf", canonical_mime="application/pdf", sha256="a" * 64,
+                            scan_status="clean", object_key=f"application-files/{space.pk}/turn", expires_at=ended)
+    broken, real, purged = spaces[1], erase.mark, []
+
+    def mark(row, **kwargs):
+        if row.makerspace_id == broken.pk:
+            raise RuntimeError("broken space")
+        return real(row, **kwargs)
+
+    monkeypatch.setattr(erase, "mark", mark)
+    monkeypatch.setattr(erase, "purge_pending", lambda *_args, **_kwargs: purged.append(1) or 0)
+    with sweep_isolation.collect() as failures:
+        assert erase.run_sweep()["marked"] == 2
+    assert purged  # the pending deletions still run
+    assert failures.summary == "failed=1 job=makerspaces.application_file_sweep first_error=RuntimeError"
+    assert list(File.objects.exclude(state=File.State.DELETING).values_list("makerspace_id", flat=True)) == [broken.pk]

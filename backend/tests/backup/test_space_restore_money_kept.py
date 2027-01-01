@@ -50,7 +50,7 @@ def test_ledger_claims_and_cash_recorded_later_stay_and_are_listed(tmp_path):
         listed = {(row["model"], row["pk"]) for row in preview["money_after_restore_point"]}
         assert {("payments.LedgerEntry", str(entry.pk)), ("payments.PaymentClaim", str(claim.pk)),
                 ("shop.ShopCashSession", str(till.pk))} <= listed
-        assert {"label": "payments.LedgerEntry", "live": 1, "returned": 0} in preview["money_kept"]
+        assert {"label": "payments.LedgerEntry", "name": "Ledger entries", "live": 1, "returned": 0} in preview["money_kept"]
         assert preview["blocked"] is False and preview["references_cleared"]["payments.LedgerEntry.event"] == 1
 
         _apply(space, archive)

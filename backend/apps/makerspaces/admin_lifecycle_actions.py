@@ -30,8 +30,10 @@ def visible_archive_impacts(makerspaces):
         hosting = hold_lines(space)
         rows.append({"object": space, "import_lines": notice_lines(space) + moved + hosting, "moved": bool(moved),
                      "hosting": bool(hosting), "copy_lines": [ngettext(
-                         "{count} copy lies at a destination that is no longer connected: {destination}. Delete it there yourself.",
-                         "{count} copies lie at a destination that is no longer connected: {destination}. Delete them there yourself.",
+                         "{count} copy lies at a destination that is no longer connected: {destination}. "
+                         "The app cannot delete it. It holds the data until you delete it there.",
+                         "{count} copies lie at a destination that is no longer connected: {destination}. "
+                         "The app cannot delete them. They hold the data until you delete them there.",
                          row["copies"]).format(count=row["copies"], destination=row["destination_name"])
                          for row in copies_out_of_reach(space)],
                      **lifecycle.archive_impact(space)})

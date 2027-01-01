@@ -170,6 +170,7 @@ def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, m
 
 def test_expired_exports_and_backups(worked):
     from apps.backup import services_access as backups
+    from apps.backup.retention import extra_days_over
     from apps.data_export import tasks as exports
     from apps.operations.cloud_jobs import rotation
     lists = {"overdue-export-recovery": [], "expired-export-purge": [Row(pk=1, makerspace_id=1), Row(pk=2, makerspace_id=2)],
@@ -181,6 +182,7 @@ def test_expired_exports_and_backups(worked):
     worked.patch(exports, "fanout_tenant_write", worked.admit)
     worked.patch(exports, "_purge_expired_job", worked.step)
     worked.patch(exports, "_purge_frozen_job", worked.step)
+    worked.patch("apps.backup.retention.extra_days_over", create_autospec(extra_days_over, return_value=[]))  # reads once
     worked.patch(backups, "_may_go", lambda archive, checked: True)
     worked.patch(backups, "_purge_archive", worked.step)
     assert exports.purge_expired_exports_task.run()["deleted"] == 2

@@ -271,6 +271,8 @@ def test_the_purge_pages_count_only_the_copies_at_a_retired_destination():
         for days in (3, 2, 1):
             _copy(destination, now - days * DAY + shift, expires=now, space_id=space.pk)
         _copy(destination, now + shift, expires=now, space_id=other.pk)
+        _copy(destination, space.created_at - DAY + shift, expires=now)  # the whole server, before the space was there
+        _copy(destination, space.created_at + DAY + shift, expires=now)  # the whole server, with its data
     gone, waiting, retired = BackupDestinationUpload.objects.filter(
         destination=old, makerspace_id_snapshot=space.pk).order_by("archive_completed_at_snapshot")
     BackupDestinationUpload.objects.exclude(pk=waiting.pk).update(uploaded_at=now)
@@ -278,9 +280,9 @@ def test_the_purge_pages_count_only_the_copies_at_a_retired_destination():
     BackupDestinationUpload.objects.filter(pk=retired.pk).update(state="abandoned", last_error_code="destination_retired")
     assert offsite_retention.copies_out_of_reach(space) == []
     BackupDestination.objects.filter(pk=old.pk).update(retired_at=now)
-    assert offsite_retention.copies_out_of_reach(space) == [{"copies": 1, "destination_name": old.name}]
+    assert offsite_retention.copies_out_of_reach(space) == [{"copies": 2, "destination_name": old.name}]
     BackupDestinationUpload.objects.filter(pk=waiting.pk).update(uploaded_at=now)
     page = render_to_string("admin/makerspaces/purge_confirmation.html", {
         "impacts": admin_lifecycle_actions.visible_archive_impacts([space])})
-    assert f"2 copies lie at a destination that is no longer connected: {old.name}. Delete them there yourself." in page
-    assert health.card(space)["backups"]["copies_out_of_reach"] == [{"copies": 2, "destination_name": old.name}]
+    assert f"3 copies lie at a destination that is no longer connected: {old.name}. The app cannot delete them." in page
+    assert health.card(space)["backups"]["copies_out_of_reach"] == [{"copies": 3, "destination_name": old.name}]

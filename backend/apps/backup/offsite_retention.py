@@ -73,9 +73,11 @@ def last_complete_copies():
 
 
 def copies_out_of_reach(space):
-    """This space's copies at retired destinations: their access keys are gone, so only the operator can delete them."""
+    """Copies with data of this space, whole-server ones too, at retired destinations: only the operator can delete them."""
+    whole_server = Q(scope_snapshot=BackupArchive.Scope.DEPLOYMENT, archive_completed_at_snapshot__gte=space.created_at)
     return list(BackupDestinationUpload.objects.filter(
-        makerspace_id_snapshot=space.pk, destination__retired_at__isnull=False, uploaded_at__isnull=False,
+        Q(makerspace_id_snapshot=space.pk) | whole_server,
+        destination__retired_at__isnull=False, uploaded_at__isnull=False,
     ).exclude(state=BackupDestinationUpload.State.DELETED).order_by("destination__name").values(
         "destination__name").annotate(copies=Count("pk")).values("copies", destination_name=F("destination__name")))
 

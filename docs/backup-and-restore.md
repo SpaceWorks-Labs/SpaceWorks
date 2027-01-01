@@ -74,8 +74,8 @@ flowchart LR
 - A copy is only trusted once its read-back matches. A failed verification stays visible on the destination and is
   retried; it is never silently counted.
 - When a space is purged, its offsite copies are no longer kept as the last ones: each ends with its normal
-  retention, at the latest 90 days after the purge. Copies at a retired destination are out of reach for Space Works;
-  delete those at the provider.
+  retention, at the latest 90 days after the purge. Copies at a retired destination, of a space or of the whole server, are out of
+  reach for Space Works: they never expire and hold the data until you delete them at the provider. The purge screen counts them.
 
 ## Files that are gone from the storage
 

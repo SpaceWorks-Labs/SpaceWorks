@@ -83,3 +83,9 @@ def test_the_payment_ledger_needs_no_module(monkeypatch, source_kind):
     monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda *_: False)
 
     assert feature_available(SimpleNamespace(pk=1), "payments", source_kind=source_kind, event="charge_raised")
+
+
+@pytest.mark.parametrize("asked", [{}, {"source_kind": ""}, {"source_kind": "finance.event_payout.review"}])
+def test_a_policy_asked_without_a_message_is_not_a_question_about_somebody_who_left(asked):
+    """Personal preferences, digest schedules and money digests ask what a person would get, with no event."""
+    assert after_leaving.mail_only(SimpleNamespace(recipient_id=8, **asked)) is None

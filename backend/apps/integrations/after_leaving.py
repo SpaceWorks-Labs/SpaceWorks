@@ -41,7 +41,9 @@ def admits(space, envelope):
 
 
 def _left(envelope):
-    if (envelope.source_kind, envelope.event) not in KEEPS or envelope.audience == "staff":
+    # A policy is also asked about a person with no message at hand: preferences and digests carry no event.
+    listed = (getattr(envelope, "source_kind", ""), getattr(envelope, "event", "")) in KEEPS
+    if not listed or envelope.audience == "staff":
         return False
     membership = owner_membership(envelope.makerspace, envelope.recipient_id)
     return membership is not None and membership.status != "active"

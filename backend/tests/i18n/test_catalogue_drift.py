@@ -1,4 +1,5 @@
 """The committed English catalogue matches a fresh makemessages run (msgids only)."""
+import ast
 import shutil
 import subprocess
 import sys
@@ -18,7 +19,7 @@ def _canonical_catalogue(path):
     )
     return "".join(
         line for line in text.splitlines(keepends=True)
-        if not line.startswith('"POT-Creation-Date: ')
+        if not line.startswith(('"POT-Creation-Date: ', "#, "))  # gettext versions guess format flags differently
     )
 
 
@@ -36,6 +37,23 @@ def test_committed_po_has_every_extracted_message(tmp_path):
     finally:
         PO.write_bytes(original)
     assert fresh == _canonical_catalogue(committed)
+
+
+def test_no_text_is_translated_inside_an_f_string():
+    """Older xgettext does not look inside an f-string, so such a text would never reach a translator."""
+    names = {"_", "gettext", "ngettext", "pgettext", "npgettext", "gettext_lazy", "ngettext_lazy"}
+    found = []
+    for path in sorted((BACKEND / "apps").rglob("*.py")):
+        source = path.read_text(encoding="utf-8")
+        if "gettext" not in source:
+            continue
+        for outer in ast.walk(ast.parse(source)):
+            if not isinstance(outer, ast.JoinedStr):
+                continue
+            found += [f"{path.relative_to(BACKEND).as_posix()}:{call.lineno}" for call in ast.walk(outer)
+                      if isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id in names
+                      and call.args and isinstance(call.args[0], ast.Constant)]
+    assert found == []
 
 
 def test_only_the_official_catalogues_are_committed():

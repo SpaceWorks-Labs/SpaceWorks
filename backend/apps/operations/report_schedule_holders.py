@@ -86,10 +86,12 @@ def tell_managers(schedule, reason):
     with override_for(makerspace=space):  # one text for every manager
         why = (gettext("It holds names and its owner is not staff of this space.") if reason == NOT_SPACE_STAFF
                else gettext("Its owner can no longer run this report."))
+        # Not inside the f-string: some gettext versions miss it there.
+        take_over = gettext("A space manager can take it over on the Reports page.")
         emit_notification(
             space, event="reports.schedule_paused", level="warning",
             title=gettext("A scheduled report is paused"),
-            body=f"{why} {gettext('A space manager can take it over on the Reports page.')}",
+            body=f"{why} {take_over}",
             url_path=local_link(space, "admin", "reports"))
 
 

@@ -69,7 +69,8 @@ def _words(registration, payment, url):
             first = gettext("%(space)s added you to %(title)s. Your ticket costs %(amount)s.")
         else:
             first = gettext("Your place at %(title)s (%(space)s) is not paid yet. Amount due: %(amount)s.")
-        text = f"{first % values}\n{gettext('Sign in and pay here: %(url)s') % values}\n"
+        pay_here = gettext("Sign in and pay here: %(url)s")  # not inside the f-string: some gettext versions miss it there
+        text = f"{first % values}\n{pay_here % values}\n"
         return gettext('Payment for {title}').format(title=event.title), text
 
 

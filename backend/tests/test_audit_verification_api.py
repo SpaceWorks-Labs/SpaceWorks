@@ -236,8 +236,8 @@ def test_stale_sweep_rechecks_after_the_run_lock(monkeypatch):
     original = runs.lock_run
 
     def start_before_lock(rows):
-        monkeypatch.setattr(timezone, "now", lambda: cutoff + timedelta(seconds=1))
-        runs.append_event(run, State.RUNNING, 1)
+        # The column's default holds the real clock function, so the later moment is given explicitly.
+        runs.append_event(run, State.RUNNING, 1, created_at=cutoff + timedelta(seconds=1))
         return original(rows)
 
     monkeypatch.setattr(runs, "lock_run", start_before_lock)

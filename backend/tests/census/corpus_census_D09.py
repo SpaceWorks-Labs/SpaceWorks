@@ -3,7 +3,8 @@ from rest_framework import serializers as s
 
 MARKUP = '<script>alert("D09")</script><img src=x onerror=alert("D09")>'
 UNICODE = "\u202e\u2066\u200b\u200d\u0645\u0631\u062d\u0628\u0627\U0001f527"
-MEGABYTE = "X" * 1_048_576
+# Just under the 1 MiB request cap (decision 2402), so the field rules still answer; the cap has its own tests.
+MEGABYTE = "X" * 1_000_000
 TRAVERSAL = "../../../../etc/passwd"
 UNKNOWN = "__CENSUS_D09_UNKNOWN__"
 NESTED = UNKNOWN

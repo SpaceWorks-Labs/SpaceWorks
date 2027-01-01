@@ -376515,6 +376515,11 @@
                         "nullable": true,
                         "readOnly": true,
                         "description": "Set on the last complete backup while all later ones lack files: when it is deleted at the latest."
+                    },
+                    "uploads_still_checked": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Uploads still being checked when the backup was made. They are not in it and do not count as lost."
                     }
                 },
                 "required": [
@@ -376538,7 +376543,8 @@
                     "size_bytes",
                     "started_at",
                     "status",
-                    "trigger"
+                    "trigger",
+                    "uploads_still_checked"
                 ]
             },
             "BackupArchiveScopeEnum": {

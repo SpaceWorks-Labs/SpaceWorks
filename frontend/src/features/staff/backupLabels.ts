@@ -19,6 +19,9 @@ export function backupArchiveStatusLabel(status: string): string {
 /** A backup made without files the storage had lost: complete, with a warning. */
 export const filesMissingLabel = (count: number) => plural(count, { one: "Complete, # file missing", other: "Complete, # files missing" });
 
+/** Uploads that were still being checked when the backup was made, so it does not hold them. Not a loss. */
+export const uploadsCheckedLabel = (count: number) => plural(count, { one: "# upload was still being checked and is not in it.", other: "# uploads were still being checked and are not in it." });
+
 /** The last backup, or outside copy of one, that holds every file while all later ones lack some: its end date. */
 export const lastCompleteLabel = (until: string) => { const date = formatDate(until); return t`The last complete one. Deleted on ${date} at the latest.`; };
 

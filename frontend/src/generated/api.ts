@@ -5082,6 +5082,7 @@ export type BackupArchive = {
   "release_command": string;
   "files_missing": number;
   "last_complete_until": string | null;
+  "uploads_still_checked": number;
 };
 
 export type BackupArchiveScopeEnum = "deployment" | "makerspace";

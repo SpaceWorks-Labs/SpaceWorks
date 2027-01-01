@@ -23,6 +23,8 @@ export type BackupArchive = {
   restores_on_this_release?: boolean | null;
   /** Files the storage had lost when it was made, so the backup does not hold them. */
   files_missing?: number;
+  /** Uploads still being checked when it was made: not in it, and not lost. */
+  uploads_still_checked?: number;
   /** Set on the last complete backup while all later ones lack files: when it is deleted at the latest. */
   last_complete_until?: string | null;
   /** The command that gets the needed release, when this server runs another one. */

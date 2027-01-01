@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from apps.backup import release_match
 from apps.backup.key_copies import key_copies, key_copy_due
-from apps.backup.lost_files import files_missing
+from apps.backup.lost_files import files_missing, uploads_still_checked
 from apps.backup.models import (
     ARCHIVE_PURGE_WARNING,
     BackupArchive,
@@ -32,6 +32,8 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
         help_text="Whole-server backups: the command that gets the needed release, when this server runs another.")
     files_missing = serializers.SerializerMethodField(
         help_text="Files the storage no longer had when the backup was made, so it does not hold them. 0 for a complete one.")
+    uploads_still_checked = serializers.SerializerMethodField(
+        help_text="Uploads still being checked when the backup was made. They are not in it and do not count as lost.")
     last_complete_until = serializers.SerializerMethodField(
         help_text="Set on the last complete backup while all later ones lack files: when it is deleted at the latest.")
 
@@ -42,7 +44,7 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
             "age_encrypted", "failure_detail", "started_at", "completed_at",
             "expires_at", "created_at", "purge_warning", "trigger", "format", "restorable_in_app",
             "made_with_release", "restores_on_this_release", "release_command", "files_missing",
-            "last_complete_until",
+            "last_complete_until", "uploads_still_checked",
         )
         read_only_fields = fields
 
@@ -51,6 +53,9 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
 
     def get_files_missing(self, instance) -> int:
         return files_missing(instance.manifest)
+
+    def get_uploads_still_checked(self, instance) -> int:
+        return uploads_still_checked(instance.manifest)
 
     @cached_property
     def _last_complete(self):  # one query for a whole list: every row goes through the same child serializer

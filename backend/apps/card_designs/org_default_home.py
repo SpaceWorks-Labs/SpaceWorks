@@ -58,9 +58,16 @@ def _save_leaving_closed(row, fields):
     row.save(update_fields=["makerspace", *fields])
 
 
-def _record_in_closed_space(*args, **kwargs):
+def _record_move(actor, design, source, target, organization_id, pictures):
+    """The action and the meta are written out here: an export refuses to run while it cannot read an audit call."""
+    audit.record(actor, "card_design.org_default_moved", makerspace=target, target=design,
+                 meta={"design_id": design.pk, "organization_id": organization_id,
+                       "from_makerspace_id": source.pk, "to_makerspace_id": target.pk, "pictures": pictures})
+
+
+def _record_in_closed_space(*move):
     """A purge's last resort moved the card into a closed space: its record goes there. Named to the write tracker."""
-    audit.record(*args, **kwargs)
+    _record_move(*move)
 
 
 def _carry(asset, source, target, *, shared, purging):
@@ -165,10 +172,8 @@ def rehome(actor, organization_id, *, leaving=None):
             design.document = _rewrite(design.document, renamed)
             design.published_document = _rewrite(design.published_document, renamed)
             design.save(update_fields=["document", "published_document", "updated_at"])
-        record = audit.record if is_in_use(target) else _record_in_closed_space
-        record(actor, "card_design.org_default_moved", makerspace=target, target=design,
-                     meta={"design_id": design.pk, "organization_id": organization_id,
-                           "from_makerspace_id": source.pk, "to_makerspace_id": target.pk, "pictures": pictures})
+        record = _record_move if is_in_use(target) else _record_in_closed_space
+        record(actor, design, source, target, organization_id, pictures)
     return design
 
 

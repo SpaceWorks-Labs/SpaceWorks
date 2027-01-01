@@ -51,7 +51,8 @@ class SchedulerTests(TestCase):
         self.assertEqual(admission._query_bytes(User.objects.filter(pk__in=[])), 0)
         with tempfile.TemporaryDirectory() as directory, override_settings(SPACEWORKS_DEPLOYMENT_PROFILE="free"):
             path = Path(directory) / "rows.csv"
-            for payload in (b"column\r\n\xff", b"column\r\n" + b"a" * (135 * 1024)):
+            # A long cell is valid since the reader takes the portable limit (test_csv_cell_limits).
+            for payload in (b"column\r\n\xff", b'column\r\n"never closed'):
                 with self.subTest(size=len(payload)):
                     path.write_bytes(payload)
                     with self.assertRaisesRegex(admission.FreeJobTooLarge, "invalid CSV"):

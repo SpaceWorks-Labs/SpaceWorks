@@ -23,7 +23,7 @@ def _row(model=EmailLog, *, age=HOUR, idle=HOUR, **values):
     ({}, True),
     ({"idle": timedelta(minutes=19)}, False),
     ({"error": "deferred:quiet_hours"}, False),
-    ({"email_retry_at": timezone.now() + HOUR}, False),
+    ({"email_retry_at": timezone.now() + 365 * 24 * HOUR}, False),  # built at collection: far, so a long run stays before it
     ({"email_retry_at": timezone.now() - HOUR}, True),
 ])
 def test_only_a_waiting_row_nobody_holds_back_is_stale(values, stale):

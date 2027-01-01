@@ -21,7 +21,7 @@ from tests.modules.test_switch_matrix_objects_rest_support import no_domain_writ
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_bookings]
 CREATE = "apps.bookings.services_spaces.create_space"
-CLONE = "apps.bookings.services_clone.clone_space"
+CLONE = "apps.bookings.services_clone._create"
 PACK = "apps.makerspaces.space_pack_services.apply_pack"
 # These are builders for the discovered writer roots, not an operation list.
 ACTIONS = {CREATE: "booking.space_created", CLONE: "booking.space_cloned"}

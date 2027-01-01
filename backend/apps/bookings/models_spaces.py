@@ -181,10 +181,10 @@ class BookableSpace(models.Model):
         self.name = (self.name or "").strip()
         if not self.name:
             raise ValidationError({"name": gettext("This field may not be blank.")})
-        if self.pk:
-            original = type(self).objects.only("public_token", "makerspace_id").get(
-                pk=self.pk
-            )
+        # A new row may carry a reserved id already (a copy names its images after it), so there is no
+        # stored row to keep those two from.
+        original = self.pk and type(self).objects.only("public_token", "makerspace_id").filter(pk=self.pk).first()
+        if original:
             self.public_token = original.public_token
             self.makerspace_id = original.makerspace_id
         super().save(*args, **kwargs)

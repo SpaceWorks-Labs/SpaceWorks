@@ -18,7 +18,7 @@ from apps.apiclients.scope_registry_coverage import unclassified_routes
 from apps.makerspaces.origin_scope_routes import MODEL_LOOKUPS, request_route_targets
 from tests.api_r2.test_person_credentials import _bearer
 from tests.hardware_requests.test_phase2_person_credential_boundary import delegated_credential
-from tests.return_helpers import make_member, make_space
+from tests.return_helpers import make_member, make_product, make_space
 
 # (url name, reverse kwargs, methods). `pk` routes resolve their space through MODEL_LOOKUPS.
 NEW_ROUTES = (
@@ -101,6 +101,22 @@ def test_bearer_tokens_cannot_make_linked_writes_but_keep_ordinary_reads(setting
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("kind", ["pat", "oauth"])
+def test_bearer_token_still_records_ordinary_stock_use(settings, kind):
+    settings.API_CLIENT_AUTH_REQUIRED = False
+    settings.HMAC_PROTECTED_PATH_PREFIXES = ["/api/v1/public/"]
+    maker = make_space(f"item18-stock-{kind}")
+    actor = make_member(f"item18-stock-{kind}-manager", maker)
+    item = make_product(maker, name="Glue sticks", is_consumable=True, total_quantity=4, available_quantity=4)
+    api = _bearer(delegated_credential(kind, actor, maker))
+    response = api.post(reverse("admin-consumable-use", args=[maker.pk, item.pk]), {"quantity": 3, "note": "class"},
+                        format="json")
+    assert response.status_code == 200, response.content
+    item.refresh_from_db()
+    assert item.available_quantity == 1
+
+
+@pytest.mark.django_db(transaction=True)
+@pytest.mark.parametrize("kind", ["pat", "oauth"])
 def test_bearer_token_cannot_move_a_shop_pickup_but_keeps_the_desk_actions(settings, kind):
     from apps.shop.models import ShopOrder
     from tests.shop.test_move_event_pickup import _event_order
@@ -123,6 +139,8 @@ MUTATIONS = (
     ("POST", "admin-event-booking-link", {"makerspace_id": 1, "event_id": 1}),
     ("POST", "admin-event-booking-replacement", {"makerspace_id": 1, "event_id": 1}),
     ("PUT", "admin-request-event-context", {"makerspace_id": 1, "request_id": 1}),
+    ("DELETE", "admin-request-event-context", {"makerspace_id": 1, "request_id": 1}),
+    ("PUT", "admin-request-booking-context", {"makerspace_id": 1, "request_id": 1}),
     ("DELETE", "admin-request-booking-context", {"makerspace_id": 1, "request_id": 1}),
 )
 

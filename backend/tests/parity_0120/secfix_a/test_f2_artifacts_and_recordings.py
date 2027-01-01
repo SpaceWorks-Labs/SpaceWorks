@@ -212,7 +212,7 @@ def test_recording_retention_prelocks_the_tenant_and_still_expires_when_devices_
     with CaptureQueriesContext(connection) as queries:
         assert sweep_recordings(now=expiry) == {"purged": 1, "skipped": 0}
     statements = [query["sql"] for query in queries]
-    tenant = next(i for i, sql in enumerate(statements) if 'FROM "makerspaces_makerspace"' in sql and "FOR KEY SHARE" in sql)
+    tenant = next(i for i, sql in enumerate(statements) if 'FROM "makerspaces_makerspace"' in sql and "FOR NO KEY UPDATE" in sql)
     watch_write = next(i for i, sql in enumerate(statements) if sql.startswith('UPDATE "devices_adapterwatch"'))
     reservation = next(i for i, sql in enumerate(statements) if sql.startswith('UPDATE "makerspaces_storagequotareservation"'))
     assert tenant < watch_write < reservation

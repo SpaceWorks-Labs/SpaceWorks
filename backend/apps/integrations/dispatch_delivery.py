@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.integrations.models import EmailLog
 from apps.integrations.smtp_validation import sanitize_email_error
 from .delivery_lease import LeaseLost, assert_lease, lease_guarded, lease_save
+from .delivery_unexpected import reported
 
 logger = logging.getLogger(__name__)
 
@@ -39,6 +40,7 @@ def _disabled_document_reason(log):
 
 @guarded()
 @lease_guarded
+@reported
 def _deliver(log):
     if not sending_allowed():
         return log
@@ -200,6 +202,7 @@ def _deliver(log):
             log.status = EmailLog.Status.SENDING
             lease_save(log, ["status", "updated_at"])
         assert_lease(log)  # holder check right before the outbound call; no DB lock is held
+        log.handed_to_transport = True
         send(log, msg)  # raises unless the transport accepted the message
         # Provider backends may expose an accepted-message ID; SMTP itself does not.
         message_id = getattr(msg, "provider_message_id", "") or getattr(msg, "spaceworks_provider_message_id", "")

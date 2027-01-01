@@ -79,7 +79,7 @@ SITES = (
     ('apps/integrations/broadcasts_worker.py::broadcast_batch', ('8aa3441f54c9af708dfa035a5af7da816fa5bef7c274f4ee79c6fc140b8e02fd', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/delivery_views.py::DeliveryTestView.post', ('6c4e423ba1cc67fad53aa3d1f75563dcf58bc7e499cfde1f2f91e9f6d72f869f', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/destination_health.py::disable', ('ba9e14915a8ac6737719bf87653e4965b96be43a0f02132072926cb86d8d5d21', ('apps.notifications.emit.emit_notification',))),
-    ('apps/integrations/dispatch_delivery.py::_deliver', ('bdc43834a9eeb11318d92637a554df42cfb4049189660e52378d5c0d9ca4d9cc', ('apps.notifications.emit.emit_notification',))),
+    ('apps/integrations/dispatch_delivery.py::_deliver', ('8bd9db92df02a5638e82f55c0fc322509529aa4f6e3d4895603daccd543caa03', ('apps.notifications.emit.emit_notification',))),
     ('apps/integrations/email.py::send_email_verification_otp', ('d38f5b8fbe46729ddff4c1288c2fb903ec74a8e6571e81ad0cf69c7fd8407934', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/email.py::send_makerspace_email', ('c30bcd345d785a704b59a07899562fa000c79294a8f39f8327404be1b1097e7b', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/email.py::send_password_reset_email', ('b151b98ecbb0315612fd89a33947434d519db87b7fe535a1abc0cc6d77f4dd5f', ('apps.integrations.dispatch_outbox.dispatch_email',))),

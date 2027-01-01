@@ -7,11 +7,11 @@ from django.utils import timezone
 
 from apps.core.lock_order import enter_pii_fence, lock_makerspaces
 from apps.integrations.models import DailyEmailCounter, EmailLog
-from apps.integrations.smtp_validation import sanitize_email_error
 from apps.makerspaces import limits
 from apps.transaction_guards import in_domain_transaction
 from .dispatch_policy import email_module_blocks
 from .delivery_sources import DeliverySource, register
+from .delivery_unexpected import enqueue_failed
 
 logger = logging.getLogger(__name__)
 
@@ -270,21 +270,7 @@ def _enqueue(log_id):
     try:
         deliver_email_task.delay(log_id)
     except Exception as exc:
-        from apps.encryption.write_fence import assert_mapped_write_allowed
-
-        with transaction.atomic():
-            candidate = EmailLog.objects.only("makerspace_id").filter(pk=log_id).first()
-            if candidate is not None:
-                assert_mapped_write_allowed(candidate.makerspace_id)
-                log = EmailLog.objects.select_for_update().filter(pk=log_id).first()
-                if log and log.status == EmailLog.Status.PENDING and not (log.error or log.lease_token):
-                    log.status = EmailLog.Status.FAILED
-                    log.error = sanitize_email_error(exc)
-                    log.save(update_fields=["status", "error", "updated_at"])
-        logger.error(
-            "email_enqueue_failed",
-            extra={"email_log_id": log_id, "error_class": type(exc).__name__},
-        )
+        enqueue_failed(log_id, exc, logger)
 
 
 def _prepare_ticket_claim(log):

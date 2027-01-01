@@ -2,6 +2,7 @@
 import pytest
 
 from apps.events import join_followup
+from apps.integrations.models import NotificationPreference
 from apps.integrations.models_contract import NotificationEnvelope
 from apps.integrations.notification_resolution import eligible, target_eligible
 from apps.makerspaces.models import CommunityPolicy, MakerspaceMembership
@@ -18,6 +19,7 @@ def _opted_in(slug):
     space.enabled_modules = sorted(set(space.enabled_modules) | {"email"})
     space.save(update_fields=["enabled_modules"])
     CommunityPolicy.objects.create(makerspace=space, join_followup_enabled=True, join_followup_delay_hours=24)
+    NotificationPreference.objects.create(makerspace=space, feature="members", channel="email", enabled=True)  # off by default
     return space
 
 

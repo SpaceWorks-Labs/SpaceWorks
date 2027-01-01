@@ -1,6 +1,7 @@
 """REVIEW-960 F7-F10 (and the F1/F2 sweep): each test fails against the code before REVIEWFIX-960."""
 import json
 import threading
+from contextlib import nullcontext
 from datetime import timedelta
 from unittest.mock import Mock
 
@@ -49,10 +50,14 @@ def test_renewal_photo_replaces_the_card_photo_and_is_marked_applied(monkeypatch
     card = member_card_services.issue_card(manager, membership)
     key = f"member-cards/{space.pk}/rev960photo"
     monkeypatch.setattr(join_fields, "_photo", lambda s, raw, size=None: {"object_key": key, "content_type": "image/png"})
+    monkeypatch.setattr(join_fields, "photo_size", lambda space_id, raw: 3)  # read from storage before any lock
     finalized = []
+    # The storage work runs first and on its own, outside every row lock; finalize takes what it prepared.
+    monkeypatch.setattr(member_card_storage, "photo_upload", lambda card, **kw: nullcontext(b"png"))
     monkeypatch.setattr(member_card_storage, "finalize_photo", lambda actor, card, **kw: finalized.append((card.pk, kw)))
     conditions.confirm_renewal(applicant, membership, photo={"object_key": key})
     assert finalized and finalized[0][0] == card.pk and finalized[0][1]["object_key"] == key
+    assert finalized[0][1]["prepared"] == b"png"
     row = MembershipRequest.objects.filter(user=applicant, state="active").latest("pk")
     assert join_fields.stored(row)["photo"]["applied"] is True
     assert MemberCard.objects.get(pk=card.pk)  # untouched row (finalize is faked)

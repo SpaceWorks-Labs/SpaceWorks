@@ -6,7 +6,7 @@ import { StaffListContext } from "../StaffListContext";
 import { Queues } from "./Queues";
 import { expectNoA11yViolations } from "../../../test/axe";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 vi.mock("./QueuesModals", () => ({ AssignIssueModal: () => null, RejectRequestModal: () => null, ReturnDueModal: () => null, ReturnRequestModal: () => null }));
 vi.mock("./QueuesAcceptModal", () => ({ AcceptRequestModal: () => null }));
 const empty = { count: 0, results: [] };

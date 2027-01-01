@@ -13,6 +13,15 @@ import uuid
 from rollback_watermarks import PostUpdateActivity, arm, compare, snapshot
 
 
+# Named in the refusal so an operator can tell where it stopped; never a value or a message.
+STEP = "start"
+
+
+def at(step):
+    global STEP
+    STEP = step
+
+
 def prove_owner(cursor, name, oid, uuid):
     cursor.execute("SELECT current_database(), oid::text, current_user = pg_get_userbyid(datdba) "
                    "FROM pg_database WHERE datname = current_database()")
@@ -84,11 +93,13 @@ def rotate_session_authority(cursor, backup):
 
 
 def main(action, name, oid, identity, backup):
+    at("read the owner settings")
     configure_owner(name)
     sys.path.insert(0, "/app")
     if action in {"backup", "compare-backup", "compare", "migrations"}:
         # In the 0.9.3 transition the selected image connects to the old schema
         # without loading Django settings from the legacy environment.
+        at("load the database tools")
         from config.cloud_database.connection import connect_database, database_spec
 
         if not identity and (os.environ.get("SW_ROLLBACK_OWNER_URL") or not backup.startswith("pre-h1-")):
@@ -98,9 +109,12 @@ def main(action, name, oid, identity, backup):
             managed=os.environ.get("SPACEWORKS_DEPLOYMENT_MODE") == "managed",
             statement_timeout_ms=3600000,
         )
+        at("connect to the database")
         with connect_database(spec, autocommit=False) as database, database.cursor() as cursor:
             cursor.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            at("prove the database owner")
             prove_owner(cursor, name, oid, identity)
+            at({"backup": "dump and snapshot", "migrations": "read the migrations"}.get(action, "compare"))
             cursor.execute("SET LOCAL row_security = off; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'")
             if action == "migrations":
                 cursor.execute("SELECT count(*), coalesce(max(id), 0) FROM public.django_migrations")
@@ -115,6 +129,7 @@ def main(action, name, oid, identity, backup):
                     compare(cursor, baseline, backup)
         return
 
+    at("load the application")
     os.environ.setdefault("DJANGO_SETTINGS_MODULE", "config.settings")
     import django
     django.setup()
@@ -122,7 +137,9 @@ def main(action, name, oid, identity, backup):
     from django.db import connection, transaction
 
     with transaction.atomic(), connection.cursor() as cursor:
+        at("prove the database owner")
         prove_owner(cursor, name, oid, identity)
+        at("arm the write guard" if action == "arm" else "rotate the sessions")
         cursor.execute("SET LOCAL row_security = off")
         if action == "arm":
             cursor.execute("SET LOCAL lock_timeout = '5s'; SET LOCAL TIME ZONE 'UTC'; SET LOCAL DateStyle = 'ISO, YMD'")
@@ -142,5 +159,6 @@ if __name__ == "__main__":
         print("rollback_post_update_activity: Post-update activity exists. Roll forward with a fixed release instead.",
               file=sys.stderr)
         sys.exit(65)
-    except Exception:
-        sys.exit("rollback_state_unverified: Could not verify the database rollback state.")
+    except Exception as error:
+        sys.exit("rollback_state_unverified: Could not verify the database rollback state "
+                 f"(step: {STEP}; error: {type(error).__name__}).")

@@ -5788,6 +5788,10 @@ not module keys** (one app can own several keys — `printing`/`machines`/`machi
 
 ## Machine scoping — `MANAGE_MACHINES` is per person by type, and fails CLOSED
 
+**One exception, for a single work order (decision 2441).** The live staff member an order is assigned to sees
+and works that order, whatever their reach to its subject, and nothing else about the machine
+(`repairs/authority.works_own_order`). A restricted account gains nothing from it.
+
 - **A machine maintenance run outside the actor's reach answers 404 (decision 230(d), D07-R11).** `POST maintenance/schedules/<id>/run` for a schedule whose machine is outside the machine types or machines a scoped Machine Manager or an uncovered Technician may reach answers 404, not 403: that schedule does not exist for them. Staff standing in the space who hold neither `manage_machines` nor `run_maintenance` answer 403 `permission_denied` after the Machines switch (593(1)), and an actor with no standing keeps the uniform 404.
 - **Device adapters honour machine scope too (security review M5, decision 336(i)).** `devices/adapter_access.py`
   narrows adapter-level staff reads (access decisions, usage, events, commands, the adapter summary) to bindings

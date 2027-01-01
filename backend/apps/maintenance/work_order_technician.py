@@ -15,8 +15,9 @@ from apps.maintenance.repairs import authority
 
 def technician_q(actor, space):
     allowed = Q(pk__in=[])
+    if authority.works_own_order(actor, space.pk):
+        allowed |= Q(assignee_id=actor.pk)  # decision 2441: the assignee always sees their own order
     if rbac.can(actor, rbac.Action.WORK_REPAIRS, space.pk):
-        allowed |= Q(assignee_id=actor.pk)
         allowed |= Q(issue__assignments__person_id=actor.pk)
         allowed |= Q(issue__assignments__contact__person_id=actor.pk, issue__assignments__contact__is_archived=False)
     if rbac.can(actor, rbac.Action.RUN_MAINTENANCE, space.pk):

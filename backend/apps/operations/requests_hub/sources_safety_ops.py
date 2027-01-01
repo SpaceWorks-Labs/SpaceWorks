@@ -69,9 +69,8 @@ TO_BUY = Source(
 
 def _work_order_available(actor, space):
     switches = ("machines.maintenance", "inventory.maintenance", "bookings.room_maintenance")
-    return any(feature_enabled(space, key) for key in switches) and any(
-        rbac.can(actor, action, space.pk) for action in (A.MANAGE_MACHINES, A.EDIT_INVENTORY, A.MANAGE_BOOKINGS,
-                                                         A.WORK_REPAIRS))
+    from apps.maintenance.repairs.authority import may_hold_work_orders
+    return any(feature_enabled(space, key) for key in switches) and may_hold_work_orders(actor, space.pk)
 
 
 def _work_orders(actor, space, now):

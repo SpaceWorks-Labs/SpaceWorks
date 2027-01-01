@@ -15,10 +15,28 @@ Every query here is makerspace-scoped; rbac decides the actions.
 from django.db.models import Q
 
 from apps.accounts import rbac
+from apps.accounts.models import User
 
 from . import areas
 
 Action = rbac.Action
+
+#: A work order can be assigned to a holder of any of these here (`work_orders.assign`).
+ASSIGNEE_ACTIONS = (Action.MANAGE_MACHINES, Action.EDIT_INVENTORY, Action.MANAGE_BOOKINGS,
+                    Action.MANAGE_MAKERSPACE, Action.WORK_REPAIRS)
+
+
+def may_hold_work_orders(actor, space_id):
+    """Staff here who can be given a work order."""
+    return any(rbac.can(actor, action, space_id) for action in ASSIGNEE_ACTIONS)
+
+
+def works_own_order(actor, space_id):
+    """Whether an assignment to `actor` opens that one order, whatever their reach to its subject
+    (decision 2441). A Technician keeps it as before; the others need an account that is not restricted."""
+    if rbac.can(actor, Action.WORK_REPAIRS, space_id):
+        return True
+    return actor.access_status == User.AccessStatus.ACTIVE and may_hold_work_orders(actor, space_id)
 
 
 def contact_for(actor, space_id):
@@ -131,14 +149,14 @@ def technician_on_machine(actor, machine):
 
 
 def technician_may_work_order(actor, order):
-    """The work-order seam (`work_orders.may_manage`): a Technician assigned to the order
-    or to the issue it carries, or covering the subject of a scheduled maintenance order."""
+    """The work-order seam (`work_orders.may_manage`): the order's assignee (decision 2441), a Technician
+    assigned to the issue it carries, or one covering the subject of a scheduled maintenance order."""
     space_id = order.makerspace_id
     if order.pk is None:
         return False  # opening work orders stays with the managers
+    if order.assignee_id == actor.pk and works_own_order(actor, space_id):
+        return True
     if rbac.can(actor, Action.WORK_REPAIRS, space_id):
-        if order.assignee_id == actor.pk:
-            return True
         issue = getattr(order, "issue", None)
         if issue is not None and is_assigned(actor, issue):
             return True

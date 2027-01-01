@@ -39,7 +39,7 @@ def may_manage(actor, order):
         allowed = rbac.can(actor, rbac.Action.MANAGE_BOOKINGS, order.makerspace_id)
     else:
         allowed = rbac.can(actor, rbac.Action.EDIT_INVENTORY, order.makerspace_id)
-    # L16: a Technician works the orders assigned to them (#128 C-3).
+    # The assignee works their own order (2441); a Technician also their issues and coverage (#128 C-3).
     from .repairs.authority import technician_may_work_order
     return allowed or technician_may_work_order(actor, order)
 
@@ -164,9 +164,8 @@ def assign(actor, order, assignee):
     _check(actor, order)
     if order.status not in WorkOrder.OPEN_STATUSES:
         raise ValidationError({"status": gettext("Only an open work order can be reassigned.")})
-    staff = (rbac.Action.MANAGE_MACHINES, rbac.Action.EDIT_INVENTORY, rbac.Action.MANAGE_BOOKINGS,
-             rbac.Action.MANAGE_MAKERSPACE, rbac.Action.WORK_REPAIRS)
-    if assignee is not None and not any(rbac.can(assignee, action, order.makerspace_id) for action in staff):
+    from .repairs.authority import may_hold_work_orders
+    if assignee is not None and not may_hold_work_orders(assignee, order.makerspace_id):
         raise ValidationError({"assignee_id": gettext("Assign a staff member of this makerspace.")})
     order.assignee = assignee
     order.save(update_fields=["assignee", "updated_at"])

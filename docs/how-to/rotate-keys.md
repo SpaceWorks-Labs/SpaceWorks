@@ -48,6 +48,8 @@ The site key is in every page of the public site, so seeing it is normal. Do thi
 3. Put the new key into every website of your own that uses it. Until then those pages cannot load the space's data.
 4. Set `PUBLISHABLE_KEY_ROTATION_GRACE_HOURS=72` again and run `bash scripts/apply-settings.sh`.
 
+The grace time setting covers the whole server: until you set it back, every other space that replaces its key loses the old one at once as well.
+
 ## SECRET_KEY
 
 There are two ways to change it. If somebody else may have seen the key, take the first one.

@@ -12,6 +12,7 @@ from apps.boxes.models import BoxScan
 from apps.evidence.models import EvidencePhoto
 from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem, ReturnEvent
 from apps.inventory.models import InventoryProduct
+from apps.makerspaces.models import MakerspaceMembership
 from tests.return_helpers import (
     authenticated_client, check_in_borrower, make_accepted_request, make_box, make_issued_request, make_issue_evidence, make_member,
     make_product, make_return_evidence, make_space, return_payload, return_url)
@@ -52,6 +53,31 @@ def test_issue_without_a_box_scan_is_refused_400_and_nothing_moves(monkeypatch):
     assert _snapshot(request, product, evidence) == before
     assert before[0] == HardwareRequest.Status.ACCEPTED
     assert before[3:6] == (3, 2, 0)  # still reserved, nothing issued
+
+
+def test_issue_to_a_borrower_whose_membership_ended_is_refused_403_and_nothing_moves(monkeypatch):
+    """Decision 2401: box, photo and check-in are in order; only the active membership is missing."""
+    space = make_space("m1-hr-nomember")
+    admin = make_member("m1-hr-nomember-admin", space)
+    product = make_product(space, total_quantity=5, available_quantity=5)
+    request = make_accepted_request(space, product, 1)
+    _reserve(product, 1, 5)
+    box = make_box(space)
+    request.assigned_box = box
+    request.save(update_fields=["assigned_box"])
+    BoxScan.objects.create(makerspace=space, box=box, request=request, actor=admin, context=BoxScan.Context.ISSUE)
+    evidence = make_issue_evidence(space, admin)
+    monkeypatch.setattr("apps.evidence.storage.object_exists", Mock(return_value=True))
+    assert "membership" in space.enabled_modules
+    assert MakerspaceMembership.objects.filter(makerspace=space, user=request.requester).update(status="revoked") == 1
+    before = _snapshot(request, product, evidence)
+
+    response = authenticated_client(admin).post(
+        f"/api/v1/admin/requests/{request.pk}/issue", {"evidence_id": evidence.pk, "remark": "x"}, format="json")
+
+    assert response.status_code == 403 and response.data["code"] == "membership_required"
+    assert _snapshot(request, product, evidence) == before
+    assert before[0] == HardwareRequest.Status.ACCEPTED
 
 
 def test_issue_without_an_uploaded_photo_is_refused_409_and_nothing_moves(monkeypatch):

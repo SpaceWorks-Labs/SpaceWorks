@@ -113,13 +113,11 @@ def test_a_new_code_while_the_box_is_in_an_accepted_request(lent):
     """r3 F4: the request holds the box, not the code; it is issued and returned with the new one."""
     from apps.hardware_requests import workflow
     from apps.hardware_requests.workflow_errors import BoxValidationError
-    from tests.accounts.account_factories import make_membership
     from tests.return_helpers import make_accepted_request, make_issue_evidence, make_return_evidence
     space, actor, client, box, old, product = lent
     product.available_quantity, product.reserved_quantity = 9, 1
     product.save()
     row = make_accepted_request(space, product, 1)
-    make_membership(row.requester, space)
     row = workflow.assign_box(actor, row, box.code)
     _replace_label(client, space, box, old)
     row.refresh_from_db()

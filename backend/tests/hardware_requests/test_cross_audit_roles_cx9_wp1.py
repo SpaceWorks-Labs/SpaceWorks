@@ -115,11 +115,8 @@ def test_real_issue_entrypoints_charge_zero_or_exact_rental_without_online_rail(
     if entry == "reviewed":
         from apps.hardware_requests.models import HardwareRequest
         from tests.return_helpers import make_box
+        # The helper's borrower is a checked-in member: this matrix exercises member rental fees.
         row = make_accepted_request(space, product, 2)
-        from tests.accounts.account_factories import make_membership
-        # The helper creates a new non-member. Decision 223 requires a live
-        # guest pass for that person; this matrix exercises member rental fees.
-        make_membership(row.requester, space)
         HardwareRequest.objects.filter(pk=row.pk).update(status="pending_approval")
         row = workflow.accept_request(actor, row)
         workflow.assign_box(actor, row, make_box(space).code)

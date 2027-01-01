@@ -184,14 +184,18 @@ def make_issued_request(makerspace, actor, product_quantities):
 
 
 def check_in_borrower(makerspace, borrower):
-    """The borrower stands at the desk: a reviewed issue asks for an open check-in (decision 2132)."""
+    """A member stands at the desk: a reviewed issue asks for an active membership (decision 2401) and an open
+    check-in (decision 2132). A membership that is already there keeps its status, so a test can end or pause it."""
     from datetime import timedelta
 
     from django.utils import timezone
 
     from apps.presence.guest_guard import open_session
     from apps.presence.models import PresenceSession
+    from tests.accounts.account_factories import make_membership
 
+    if not MakerspaceMembership.objects.filter(makerspace=makerspace, user=borrower).exists():
+        make_membership(borrower, makerspace)
     now = timezone.now()
     return open_session(borrower, makerspace) or PresenceSession.objects.create(
         makerspace=makerspace, member=borrower, account=borrower, started_at=now, expires_at=now + timedelta(days=1))

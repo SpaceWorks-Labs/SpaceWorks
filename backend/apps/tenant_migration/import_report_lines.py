@@ -17,8 +17,13 @@ def report_lines(report):
                f"and {'were' if pictures > 1 else 'was'} left out.")
     for record in report.get("files_without_records") or ():
         yield f"Moved without a file (never uploaded, or removed): {record['key']}."
-    for name in report.get("uploads_not_moved") or ():
-        yield f"Not moved, the file was still being checked: {name}."
+    waiting = report.get("uploads_not_moved") or ()
+    if waiting:
+        yield f"{len(waiting)} uploads were still being checked and did not move. On the old server:"
+    for item in waiting:
+        where = [f"event {item['event']}", item["form"] and f"form {item['form']}",
+                 item["entry"] and f"entry {item['entry']}"]
+        yield f"- {item['kind']} {item['record']}, {', '.join(part for part in where if part)}."
     links = report.get("organization_links") or {}
     for row in links.get("cleared", ()):
         called = f" ({row['name']})" if row["name"] else ""

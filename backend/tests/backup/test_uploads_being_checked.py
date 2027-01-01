@@ -52,9 +52,32 @@ def test_a_move_waits_for_fresh_uploads_but_not_for_stuck_ones(monkeypatch):
 
 
 def test_the_import_report_names_what_did_not_move():
-    rows = {"events.SubmissionAsset": [{"id": 7, "state": "validating", "original_filename": "demo.mp4"}],
-            "events.StageFormAsset": [{"id": 3, "state": "uploaded", "original_filename": "sealed"},
-                                      {"id": 4, "state": "ready", "original_filename": "sealed"}]}
-    names = uploads_not_moved(SimpleNamespace(rows=lambda label: rows.get(label, [])))
-    assert names == ["StageFormAsset 3", "SubmissionAsset demo.mp4"]
-    assert "demo.mp4" in list(report_lines({"uploads_not_moved": names}))[-1]
+    rows = {"events.SubmissionAsset": [{"id": 7, "state": "validating", "event_id": 2,
+                                        "original_filename": "jane-doe.mp4"}],
+            "events.StageFormAsset": [{"id": 3, "state": "uploaded", "event_id": 2, "assignment_id": 5,
+                                       "response_id": 9, "original_filename": "sealed"},
+                                      {"id": 4, "state": "ready", "event_id": 2, "original_filename": "sealed"}]}
+    records = uploads_not_moved(SimpleNamespace(rows=lambda label: rows.get(label, [])))
+    assert [(item["kind"], item["record"]) for item in records] == [("stage form file", 3), ("submission file", 7)]
+    lines = list(report_lines({"uploads_not_moved": records}))
+    assert "jane-doe" not in str(records) + str(lines)
+    assert "2 uploads" in lines[-3] and lines[-2] == "- stage form file 3, event 2, form 5, entry 9."
+
+
+def test_a_cancelled_upload_arrives_settled_so_nothing_expects_its_file():
+    from apps.evidence.models import EvidencePhoto
+    from apps.tenant_migration.object_import import mark_never_uploaded
+    from tests.backup.space_restore_helpers import seed_space
+    from tests.encryption.conftest import enabled_encryption
+
+    with enabled_encryption():
+        member = make_user("arrives-member")
+        space, _request = seed_space("arrives", member)
+        photo = EvidencePhoto.objects.create(makerspace=space, evidence_type="issue", object_key="new/cancelled.jpg",
+                                             uploaded_by=member)
+        mark_never_uploaded(space, [{"bucket_kind": "private", "key": "old/cancelled.jpg"}],
+                            {"old/cancelled.jpg": "new/cancelled.jpg"})
+        photo.refresh_from_db()
+        assert photo.object_retention_state.status == "unusable"
+        assert photo.object_retention_state.last_error == "never_uploaded"
+        assert lost_files._what_names("private", "new/cancelled.jpg") == ""  # no backup of the target counts it

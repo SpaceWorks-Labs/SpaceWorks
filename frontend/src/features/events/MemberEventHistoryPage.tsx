@@ -15,6 +15,7 @@ import { useMemberEventHistoryPage, type HistoryCursor } from "./eventHistoryApi
 import { JoinButton } from "../community/member/JoinButton";
 import { isRetryable, isSurfaceOff } from "../../lib/api/errors";
 import { MyCertificates } from "../members/certificates/MyCertificates";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 /**
  * `member/events/history`: the events this account registered for or spoke at here. It sits
@@ -50,7 +51,7 @@ export function MemberEventHistoryPage() {
     state={restoring || identity.isLoading || history.isLoading || bootstrap.isLoading ? { status: "loading" } : { status: "ready" }}
     body={t`Events you registered for or spoke at in this space.`}
     content={<div className="grid gap-4">
-      {nothingYet ? <EmptyState message={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
+      {nothingYet ? <EmptyState mascot={<WokuPose pose="nothing-here" />} message={t`No event history here yet. Events you register for or speak at will appear here.`} /> : null}
       {error && !nothingYet ? <ErrorText message={isRetryable(error) ? t`Couldn't load your event history. Try again.`
         : isSurfaceOff(error) ? t`Events aren't turned on at this makerspace.` : refusalText(error)} onRetry={[identity.error, history.error].filter(Boolean).some(isRetryable) ? () => { void (identity.error ? identity.refetch() : history.refetch()); } : undefined} /> : null}
       {bootstrap.error ? <ErrorText message={isRetryable(bootstrap.error) ? (t`Unable to load this makerspace.`) : refusalText(bootstrap.error)} onRetry={isRetryable(bootstrap.error) ? () => { void bootstrap.refetch(); } : undefined} /> : null}

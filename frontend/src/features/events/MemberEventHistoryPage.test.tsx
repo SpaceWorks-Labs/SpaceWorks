@@ -13,6 +13,7 @@ vi.mock("../inventory/usePublicInventory", () => ({ useTenantBootstrap: () => ({
 vi.mock("../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>History account sign in</p> }));
 
 import { MemberEventHistoryPage } from "./MemberEventHistoryPage";
+import { wokuOff, wokuOn, wokus } from "../../test/woku";
 
 const event = (id: number, title: string) => ({ id, title, starts_at: "2026-09-01T10:00:00Z", ends_at: "2026-09-01T12:00:00Z", location: "Lab", status: "completed" });
 let historyResult: () => Promise<unknown>;
@@ -78,10 +79,13 @@ describe("member event history", () => {
   });
 
   it("answers a 403 with a friendly empty state, not an error", async () => {
+    wokuOn();
     historyResult = () => Promise.reject(new StructuredApiError(403, { detail: "You do not have permission." }));
     show();
     expect(await screen.findByText(/No event history here yet/)).toBeVisible();
     expect(screen.queryByText("You do not have permission.")).toBeNull();
+    expect(wokus()).toEqual(["nothing-here"]);
+    wokuOff();
   });
 
   it("tells a newcomer the same when the space answers not found", async () => {

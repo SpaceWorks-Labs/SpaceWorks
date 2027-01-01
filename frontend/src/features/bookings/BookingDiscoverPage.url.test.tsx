@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, cleanup } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { publicV1Request } from "../../lib/api";
 import { BookingDiscoverPage } from "./BookingDiscoverPage";
+import { wokuOff, wokuOn, wokus } from "../../test/woku";
 
 vi.mock("../../lib/api", async (original) => ({ ...(await original<typeof import("../../lib/api")>()), publicV1Request: vi.fn() }));
 
@@ -26,4 +27,17 @@ it("reads the search from the address, writes it back, and Back restores it", as
   await waitFor(() => expect(router.state.location.search).toBe("?q=wood&kind=bench"));
   await router.navigate(-1);
   await waitFor(() => expect(box).toHaveValue("laser"));
+});
+
+it("shows Woku nothing-here with an empty directory and lost-page when a search matches nothing", async () => {
+  wokuOn();
+  try {
+    show("/discover/bookings");
+    await screen.findByText(/No bookable rooms or machines match/);
+    expect(wokus()).toEqual(["nothing-here"]);
+    cleanup();
+    show("/discover/bookings?q=zzz");
+    await screen.findByText(/No bookable rooms or machines match/);
+    expect(wokus()).toEqual(["lost-page"]);
+  } finally { wokuOff(); }
 });

@@ -20,6 +20,10 @@ import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
 import { ReportProblem } from "../repairs/ReportProblem";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import { WokuPose } from "../../components/delight/WokuPose";
+
+/** Refusals that mean a role, an induction or access is missing: Woku's "no-access" moment. */
+const NEEDS_ACCESS = ["membership_required", "no_machine_access", "machine_access_expired", "machine_quiz_required"];
 
 /** The "Use this machine" sheet: what a session costs and its rules, then Start. */
 function StartSheet({ memberHref, preview, onStart, starting, error, makerspaceId, eventId, onEvent, timeZone }: {
@@ -40,6 +44,7 @@ function StartSheet({ memberHref, preview, onStart, starting, error, makerspaceI
     </dl>
     <p className="text-sm text-muted">{t`A session you forget to stop ends by itself at the longest length, when you check out or at closing time.`}{preview.billing ? t` The price shown is the price used; staff confirm any charge.` : ""}</p>
     <EventPurposePicker makerspaceId={makerspaceId} value={eventId} onChange={onEvent} disabled={starting} />
+    {!preview.can_start && NEEDS_ACCESS.includes(preview.refusal?.code ?? "") ? <WokuPose pose="no-access" size={96} /> : null}
     {preview.can_start ? null : <LiveStatus as="div"><Callout size="inline" tone="warn" lead={refusalText(preview.refusal)} /></LiveStatus>}
     {preview.refusal?.code === "machine_quiz_required" && preview.refusal.quiz_id ? <RouteLink className="desk-button min-h-11 justify-self-start" href={`${memberHref}?test=${preview.refusal.quiz_id}#tests`}>{t`Take the test`}</RouteLink> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}
@@ -74,7 +79,7 @@ function UseMachine({ machineId, context }: { machineId: number; context: Member
       : preview.isError && !missing ? { status: "error", error: isRetryable(preview.error) ? (t`Couldn't load this machine. Try again.`) : (preview.error instanceof Error ? preview.error.message : t`This content is no longer available for your access.`), onRetry: isRetryable(preview.error) ? () => { void preview.refetch(); } : undefined }
       : { status: "ready" }}
     isEmpty={missing || machineId <= 0}
-    empty={{ message: t`This machine isn't available for sessions here. Ask staff if you think it should be.`, action: { label: t`My machine sessions`, href: history } }}
+    empty={{ mascot: <WokuPose pose="no-access" />, message: t`This machine isn't available for sessions here. Ask staff if you think it should be.`, action: { label: t`My machine sessions`, href: history } }}
     title={data?.machine_name ?? t`Machine`} identity={{ kind: "icon", icon: "Cog", tone: "accent" }}
     status={data ? <StatusPill tone={live ? "info" : data.can_start ? "success" : "warn"} label={live ? t`In use by you` : data.can_start ? t`Ready` : t`Not available now`} /> : undefined}
     meta={data ? [data.machine_type_name] : undefined}

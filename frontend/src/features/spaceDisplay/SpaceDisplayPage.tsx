@@ -43,7 +43,7 @@ export function useNow(everyMs: number) {
 /**
  * /display: a TV or kiosk browser, including Anthias on a Raspberry Pi. It shows only the logged-out public
  * view of its space, needs no cookies or sign-in (the screen's secret is its own link), and never shows
- * Patch. Layout is fluid in rem-free Tailwind steps, so 1080p and 4K both fill the screen.
+ * Woku. Layout is fluid in rem-free Tailwind steps, so 1080p and 4K both fill the screen.
  */
 export function SpaceDisplayPage() {
   const view = useDisplayScreen();

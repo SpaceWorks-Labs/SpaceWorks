@@ -15,6 +15,7 @@ import { LogoLoader } from "../../components/LogoLoader";
 import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 /** `starts_at`/`timezone_name` (line-web-02-r3 F10/F4) are optional until the generated types are refreshed. */
 type Card = import("../../generated/api").DiscoveryCard & { starts_at?: string | null; timezone_name?: string };
@@ -107,7 +108,7 @@ export function EventDiscoverPage() {
             {availabilityLabels[row.availability] ? <StatusPill label={availabilityLabels[row.availability]} tone={row.availability === "Full" ? "warn" : "success"} /> : null}
             {row.registration_count != null ? <span className="text-sm tabular-nums text-muted">{plural(ph({ registrationCount: row.registration_count }), { one: "# registered", other: "# registered" })}</span> : null}
           </div>} />)}
-        {!query.data.results.length ? <EmptyState message={t`No events match. Try another search or date, or check back soon.`} /> : null}
+        {!query.data.results.length ? <EmptyState mascot={<WokuPose pose={Object.values(filters).some(Boolean) ? "lost-page" : "nothing-here"} />} message={t`No events match. Try another search or date, or check back soon.`} /> : null}
         <PagePager page={page} setPage={next => commit(filters, next)} count={query.data.count} next={query.data.next} />
       </section> : null}
     </div>

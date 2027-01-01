@@ -17,6 +17,7 @@ import { publicErrorState } from "../inventory/publicErrorState";
 import { BookingConfirmation } from "./BookingConfirmation";
 import { spaceKindLabel } from "./bookingStatusLabel";
 import { usePublicSpaces } from "./publicBookingsApi";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 const KINDS: readonly string[] = ["dev_room", "bench", "meeting", "other", "machine"];
 
@@ -51,7 +52,7 @@ export function PublicBookingsPage() {
       {confirmationToken ? <BookingConfirmation slug={makerspaceSlug} token={confirmationToken} /> : null}
       <DiscoveryControls state={discovery} searchLabel={t`Search spaces`} filters={KINDS.map(value => ({ value, label: spaceKindLabel(value) }))} />
       <p role="status" className="mb-4 text-sm text-muted">{plural(ph({ visibleSpacesCount: visibleSpaces.length }), { one: "# matching space", other: "# matching spaces" })}</p>
-      {!visibleSpaces.length ? <EmptyState message={spaces.data?.length ? t`No spaces match these filters. Try another search.` : t`No bookable spaces yet. Check back soon.`} /> : null}
+      {!visibleSpaces.length ? <EmptyState mascot={<WokuPose pose={spaces.data?.length ? "lost-page" : "nothing-here"} />} message={spaces.data?.length ? t`No spaces match these filters. Try another search.` : t`No bookable spaces yet. Check back soon.`} /> : null}
       <div className="grid gap-4">{visibleSpaces.map(space => {
         const detail = tenantPath(`bookings/${space.public_token}`);
         return <article key={space.public_token}>

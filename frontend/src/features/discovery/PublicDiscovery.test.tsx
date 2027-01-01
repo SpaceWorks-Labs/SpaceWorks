@@ -6,6 +6,7 @@ import { PublicEventsPage } from "../inventory/PublicEventsPage";
 import { PublicBookingsPage } from "../bookings/PublicBookingsPage";
 import { TenantProvider } from "../../lib/tenant";
 import { expectNoA11yViolations } from "../../test/axe";
+import { wokuOff, wokuOn, wokus } from "../../test/woku";
 
 const { request, state } = vi.hoisted(() => ({ request: vi.fn(), state: { timeZone: "" } }));
 vi.mock("../../lib/api", async () => ({ ...await vi.importActual<typeof import("../../lib/api")>("../../lib/api"), tenantPublicRequest: request }));
@@ -41,7 +42,7 @@ function space(name: string, kind = "bench", published = true, names = false) {
     custom_form: null, image_url: "", show_public_availability: published, show_public_booker_names: names };
 }
 beforeEach(() => { state.timeZone = ""; request.mockReset(); vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-10-11T00:00:00Z")); });
-afterEach(() => { vi.restoreAllMocks(); });
+afterEach(() => { vi.restoreAllMocks(); wokuOff(); });
 
 it("restores event search/free/month filters from a deep link and renders the month calendar", async () => {
   request.mockResolvedValue([event("Woodwork"), event("Woodwork paid", "25"), event("Electronics"), event("Woodwork December", "0", "12")]);
@@ -58,6 +59,7 @@ it("restores event search/free/month filters from a deep link and renders the mo
 });
 
 it("replaces the history entry for search and month edits and preserves Back to the prior page", async () => {
+  wokuOn();
   request.mockResolvedValue([event("Woodwork"), event("Electronics")]);
   show("/m/lab/events", "/m/lab/events?q=wood");
   await screen.findByText("Woodwork", { selector: ".title-section" });
@@ -66,6 +68,7 @@ it("replaces the history entry for search and month edits and preserves Back to 
   fireEvent.change(search, { target: { value: "no-match" } });
   fireEvent.change(screen.getByLabelText("Month"), { target: { value: "2026-12" } });
   expect(screen.getByText("No matching events. Try another search, filter or month.")).toBeVisible();
+  expect(wokus()).toEqual(["lost-page"]);
   expect(screen.getByText("?q=no-match&month=2026-12")).toBeVisible();
   fireEvent.click(screen.getByText("Back"));
   expect(screen.getByText("?q=wood")).toBeVisible();

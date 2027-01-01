@@ -36,6 +36,7 @@ import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 import { useOutstandingSelfCheckout } from "../members/borrowingHistoryApi";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 const PAGE_SIZE = 24;
 
@@ -118,7 +119,7 @@ export function PublicInventoryPage({ embedded, resolvedSlug, inheritBranding = 
       <button className="desk-button-brand" type="submit">{t`Search`}</button>
       {query ? <button className="desk-button" type="button" onClick={() => { setSearchInput(""); list.update({ q: "" }); }}>{t`Clear`}</button> : null}
     </form></Card>
-    <QueryContent state={state} isEmpty={!products.length} empty={{ message: query ? t`No matching items. Try another search.` : t`No public items yet. Check back soon.`, action: query ? { label: t`Clear search`, onClick: () => { setSearchInput(""); list.update({ q: "" }); } } : undefined }}>
+    <QueryContent state={state} isEmpty={!products.length} empty={{ mascot: <WokuPose pose={query ? "lost-page" : "nothing-here"} />, message: query ? t`No matching items. Try another search.` : t`No public items yet. Check back soon.`, action: query ? { label: t`Clear search`, onClick: () => { setSearchInput(""); list.update({ q: "" }); } } : undefined }}>
     {/* Columns come from the space the catalogue actually has (it shares the row with the request panel
       at xl, and with the request column on the desk kiosk), not from the viewport width. */}
     <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,15rem),1fr))] gap-4">{products.map(product => <ProductCard key={product.id} product={product} requestable={requestEnabled}

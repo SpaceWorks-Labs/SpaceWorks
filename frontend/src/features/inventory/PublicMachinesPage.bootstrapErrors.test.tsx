@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 import { bootstrapTenant, StructuredApiError, tenantPublicRequest, type TenantBootstrap } from "../../lib/api";
 import { PublicMachinesPage } from "./PublicMachinesPage";
+import { wokuOn, wokus } from "../../test/woku";
 
 vi.mock("../../lib/api", async original => ({ ...await original<typeof import("../../lib/api")>(),
   bootstrapTenant: vi.fn(), tenantPublicRequest: vi.fn(),
@@ -24,6 +25,7 @@ it.each([[503, "service_unavailable"], [403, "permission_denied"], [404, "not_fo
     vi.mocked(bootstrapTenant).mockRejectedValue(new StructuredApiError(status, { code, detail: `Bootstrap ${code}` }));
     vi.mocked(tenantPublicRequest).mockResolvedValue({ count: 0, next: null, previous: null, results: [] });
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    wokuOn();
     render(<QueryClientProvider client={client}><MemoryRouter initialEntries={["/m/lab/machines"]}><Routes>
       <Route path="/m/:slug/machines" element={<PublicMachinesPage />} />
     </Routes></MemoryRouter></QueryClientProvider>);
@@ -37,6 +39,7 @@ it.each([[503, "service_unavailable"], [403, "permission_denied"], [404, "not_fo
       vi.mocked(bootstrapTenant).mockResolvedValue(bootstrap);
       fireEvent.click(screen.getByRole("button", { name: "Retry" }));
       await screen.findByText("No machines listed yet. Check back soon.");
+      expect(wokus()).toEqual(["nothing-here"]);
       expect(bootstrapTenant).toHaveBeenCalledTimes(2);
       expect(tenantPublicRequest).toHaveBeenCalledTimes(1);
       expect(tenantPublicRequest).toHaveBeenCalledWith("lab", "/public/lab/machines?page=1&page_size=24");

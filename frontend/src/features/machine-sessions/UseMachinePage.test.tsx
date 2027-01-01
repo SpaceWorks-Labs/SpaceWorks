@@ -10,6 +10,7 @@ import { NetworkError } from "../../lib/api/errors";
 import type { MemberSession, SessionPreview } from "./api";
 import { SessionTimerCard } from "./SessionTimerCard";
 import { UseMachinePage } from "./UseMachinePage";
+import { wokuOff, wokuOn, wokus } from "../../test/woku";
 
 const api = vi.hoisted(() => ({ fetchSessionPreview: vi.fn(), startSession: vi.fn(), stopSession: vi.fn() }));
 vi.mock("./api", async original => ({ ...(await original<object>()), ...api }));
@@ -34,8 +35,8 @@ function show() {
 }
 
 describe("Use this machine", () => {
-  beforeEach(() => { Object.values(api).forEach(fn => fn.mockReset()); shell.features = []; });
-  afterEach(() => vi.useRealTimers());
+  beforeEach(() => { Object.values(api).forEach(fn => fn.mockReset()); shell.features = []; wokuOn(); });
+  afterEach(() => { vi.useRealTimers(); wokuOff(); });
 
   it("offers Lead a supervised session only to a qualifier, and Report this machine broken to any member (F12/F14)", async () => {
     shell.features = ["machines.supervised_sessions", "machines.issue_reporting"];
@@ -81,7 +82,16 @@ describe("Use this machine", () => {
     show();
     expect(await screen.findByText(/You have not been given access to this machine yet\. Ask the machine's manager/)).toBeVisible();
     expect(screen.getByRole("button", { name: "Start session" })).toBeDisabled();
+    expect(wokus()).toEqual(["no-access"]);
   });
+
+  it.each([["machine_access_expired", ["no-access"]], ["membership_required", ["no-access"]], ["machine_booked", []], ["presence_required", []]] as const)(
+    "a %s refusal shows Woku %j", async (code, poses) => {
+      api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false, refusal: { code, detail: "x" } }));
+      show();
+      await screen.findByRole("button", { name: "Start session" });
+      expect(wokus()).toEqual(poses);
+    });
 
   it("a required test comes with a link to it (persona-fx-workshop F2)", async () => {
     api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,

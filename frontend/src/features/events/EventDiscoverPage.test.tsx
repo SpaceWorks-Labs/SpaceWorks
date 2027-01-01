@@ -7,6 +7,7 @@ import { expect, it, vi } from "vitest";
 
 import { publicV1Request } from "../../lib/api";
 import { EventDiscoverPage } from "./EventDiscoverPage";
+import { wokuOff, wokuOn, wokus } from "../../test/woku";
 
 vi.mock("../../lib/api", async original => ({
   ...await original<typeof import("../../lib/api")>(), publicV1Request: vi.fn(),
@@ -48,3 +49,14 @@ it.each([["Pacific/Kiritimati", "January 16, 2027"], ["Pacific/Pago_Pago", "Janu
     render(<QueryClientProvider client={client}><MemoryRouter><EventDiscoverPage /></MemoryRouter></QueryClientProvider>);
     expect(await screen.findByLabelText(day)).toBeVisible();
   });
+
+it.each([["/discover", "nothing-here"], ["/discover?q=zzz", "lost-page"]])("an empty result at %s shows Woku %s", async (entry, pose) => {
+  vi.mocked(publicV1Request).mockImplementation(async () => ({ count: 0, next: null, results: [] }));
+  wokuOn();
+  try {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(<QueryClientProvider client={client}><MemoryRouter initialEntries={[entry]}><EventDiscoverPage /></MemoryRouter></QueryClientProvider>);
+    await screen.findByText(/No events match/);
+    expect(wokus()).toEqual([pose]);
+  } finally { wokuOff(); }
+});

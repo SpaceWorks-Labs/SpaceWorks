@@ -12,6 +12,7 @@ import { SearchField } from "../../components/ui/SearchField";
 import { isRetryable } from "../../lib/api/errors";
 import { useUrlListState } from "../../lib/useUrlListState";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 type Results = Paginated<{ title: string; description: string; url: string; location: string; makerspace_name: string }>;
 const field = "grid min-w-0 flex-1 basis-40 gap-1 text-sm font-semibold sm:flex-none";
@@ -51,7 +52,7 @@ export function BookingDiscoverPage() {
           identity={{ kind: "icon", icon: "Calendar", tone: "info" }}
           meta={<><span>{[row.makerspace_name, row.location].filter(Boolean).join(" · ")}</span>
             {row.description ? <span className="mt-1 block line-clamp-2">{row.description}</span> : null}</>} />)}
-        {!query.data.count ? <EmptyState message={t`No bookable rooms or machines match. Try another search, place or kind.`} /> : null}
+        {!query.data.count ? <EmptyState mascot={<WokuPose pose={filters.q || filters.kind || filters.location ? "lost-page" : "nothing-here"} />} message={t`No bookable rooms or machines match. Try another search, place or kind.`} /> : null}
         <PagePager page={page} setPage={setPage} count={query.data.count} next={query.data.next} />
       </section> : null}
     </div>

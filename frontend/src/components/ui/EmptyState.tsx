@@ -80,11 +80,13 @@ export function useStatusAnnouncement(message: string | undefined) {
   return useAnnouncedText(() => message ?? "") ? undefined : "status";
 }
 
-export type EmptyStateProps = EmptyProps | { title: string; description?: string; action?: ReactNode };
+/** `mascot` is decoration above real words (a Woku pose); the words must work without it. */
+export type EmptyStateProps = EmptyProps | { title: string; description?: string; action?: ReactNode; mascot?: ReactNode };
 export function EmptyState(props: EmptyStateProps) {
   const modern = "message" in props;
   const status = useStatusAnnouncement(modern ? props.message : props.description ?? props.title);
   return <div className="flex min-h-32 flex-col items-center justify-center gap-3 rounded-2xl border border-dashed border-line p-6 text-center">
+    {props.mascot}
     {modern ? <p role={status} className="max-w-md text-[15px] text-muted">{props.message}</p>
       : <><h3 className="title-section">{props.title}</h3>
         {props.description ? <p className="max-w-md text-sm text-muted">{props.description}</p> : null}</>}

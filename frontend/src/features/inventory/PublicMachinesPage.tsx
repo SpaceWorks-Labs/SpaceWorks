@@ -25,6 +25,7 @@ import { fetchJobTypes, jobKeys } from "../machine-jobs/api";
 import { Pagination } from "../../components/ui/Pagination";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { useStepBackPage } from "../../lib/useStepBackPage";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 type PublicMachine = {
   id?: number;
@@ -129,14 +130,14 @@ export function PublicMachinesPage() {
         ? { primary: { label: t`Request a job`, href: tenantPath("machine-jobs/new") }, secondary: { label: t`Member area`, href: tenantPath("member") } }
         : { primary: { label: t`Member area`, href: tenantPath("member") } }) }}
       state={bootstrapQuery.error ? publicErrorState(bootstrapQuery.error, { surface: "machines" }, () => { void bootstrapQuery.refetch(); }) : !bootstrap || machines.isLoading ? { status: "loading" } : machines.error ? publicErrorState(machines.error, { surface: "machines" }, () => { void machines.refetch(); }) : { status: "ready" }}
-      isEmpty={!groups.length && !kind && !trainingOnly} empty={{ message: t`No machines listed yet. Check back soon.` }}>
+      isEmpty={!groups.length && !kind && !trainingOnly} empty={{ message: t`No machines listed yet. Check back soon.`, mascot: <WokuPose pose="nothing-here" /> }}>
       {!intakeAvailable && bootstrap ? <LiveStatus>{t`Online machine requests aren't available here. Ask space staff for help.`}</LiveStatus> : null}
       <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t`Filter machines`}>
         <button className={!kind ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={!kind} onClick={() => setFilters({ kind: "" })}>{t`All kinds`}</button>
         {kinds.map(group => <button key={group.name} className={kind === group.name ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={kind === group.name} onClick={() => setFilters({ kind: group.name })}>{group.name}</button>)}
         {detailEnabled ? <button className={trainingOnly ? "desk-button-brand" : "desk-button"} type="button" aria-pressed={trainingOnly} onClick={() => setFilters({ training: !trainingOnly })}>{t`Access needed`}</button> : null}
       </div>
-      {!visibleGroups.length ? <EmptyState message={t`No machines match these filters.`} action={{ label: t`Clear filters`, onClick: () => setFilters({ kind: "", training: false }) }} /> : null}
+      {!visibleGroups.length ? <EmptyState mascot={<WokuPose pose="lost-page" />} message={t`No machines match these filters.`} action={{ label: t`Clear filters`, onClick: () => setFilters({ kind: "", training: false }) }} /> : null}
       <div className="grid gap-6">{visibleGroups.map(group => <CollapsibleSection headingLevel={2} key={group.name} title={group.name} icon={group.icon || null}
         count={group.machines.length} open={!collapsed.has(group.name)} onToggle={() => toggleGroup(group.name)}>
         <div className="grid gap-3 p-3">{group.machines.map((machine, index) => <div key={machine.id ?? `${index}-${machine.name}`}>

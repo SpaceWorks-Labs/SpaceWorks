@@ -22,7 +22,7 @@ export type Identity = { kind: "date"; date: string; timeZone?: string } | { kin
   { kind: "code"; code: string };
 export type QueryState = { status: "loading" | "error" | "ready"; error?: string; onRetry?: () => void;
   /** Shown above content that is still there, e.g. when only the last refresh failed. */ notice?: CalloutProps };
-export type EmptyProps = { message: string; action?: Action };                                 // P17 dashed card
+export type EmptyProps = { message: string; action?: Action; mascot?: ReactNode };                                 // P17 dashed card
 export type PageHeaderProps = { eyebrow?: string; title: string; subtitle?: string; meta?: ReactNode;
   primary?: Action; secondary?: SecondaryAction; overflow?: Action[]; headingLevel?: 1 | 2;
   stickyPrimaryOnMobile?: boolean };

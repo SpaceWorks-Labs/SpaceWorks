@@ -6,6 +6,7 @@ import { formatEventDateTime } from "../events/formatEventDateTime";
 import { bookingStatusLabel } from "../bookings/bookingStatusLabel";
 import type { MemberActivity } from "./MemberActivity";
 import { registrationStatusLabel } from "./registrationLabels";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 type Kind = "loans" | "bookings" | "events";
 type Entry = { kind: Kind; key: string; title: string; at: string; /** An event's own zone; loans and bookings use the space's. */ timeZone?: string; status: { label: string; tone: "danger" | "warn" | "info" | "success" } };
@@ -44,11 +45,13 @@ export function MemberComingUp({ activity, modules, memberBase, now = Date.now()
       {kinds.length > 1 ? <SegmentedControl label={t`Show in Coming up`} value={filter} onChange={choose}
         options={[{ value: "all", label: t`All` }, ...kinds.map(kind => ({ value: kind, label: labels[kind] }))]} /> : null}
     </div>
+    {/* The borrower's own page: the only place "overdue" may show. */}
+    {activity.active_hardware_loans.some(loan => loan.overdue) && entries.some(entry => entry.kind === "loans") ? <WokuPose pose="overdue" size={96} /> : null}
     {shown.length ? <ul className="grid gap-2">{shown.slice(0, SHOWN).map(entry => <li key={entry.key}>
       <ListRow title={entry.title} identity={{ kind: "date", date: entry.at, timeZone: entry.timeZone ?? timeZone }} href={`${memberBase}/${entry.kind}`}
         meta={`${labels[entry.kind]} · ${entry.timeZone ? formatEventDateTime(entry.at, entry.timeZone) : formatZonedDateTime(entry.at, timeZone)}`}
         right={<StatusPill label={entry.status.label} tone={entry.status.tone} />} />
-    </li>)}</ul> : <EmptyState message={t`Nothing coming up. Loans you borrow, rooms you book and events you register for will show here by date.`} />}
+    </li>)}</ul> : <EmptyState mascot={<WokuPose pose="nothing-here" />} message={t`Nothing coming up. Loans you borrow, rooms you book and events you register for will show here by date.`} />}
     {shown.length > SHOWN ? <p className="text-sm text-muted">{plural(ph({ shownCount: shown.length - SHOWN }), {
       one: "# more is on its own tab.", other: "# more are on their own tabs." })}</p> : null}
   </section>;

@@ -23,6 +23,7 @@ import { useTenantBootstrap } from "./usePublicInventory";
 import { knownZone } from "../../lib/format";
 
 import type { PublicEventDetail as PublicEvent } from "../events/eventTicketTypes";
+import { WokuPose } from "../../components/delight/WokuPose";
 
 const PUBLIC_EVENTS_PATH: ApiPath = "/api/v1/public/{makerspace_slug}/events/";
 
@@ -107,7 +108,7 @@ export function PublicEventsPage() {
       <label className="grid min-w-0 flex-1 basis-48 gap-1 text-sm font-semibold sm:max-w-xs">{t`Tag`}<select className="desk-input w-full font-normal" value={tag} onChange={e => discovery.update({ tag: e.target.value })}><option value="">{t`All tags`}</option>{[...tags].sort().map(value => <option key={value}>{value}</option>)}</select></label></div>
       <p role="status" className="mb-4 text-sm text-muted">{plural(ph({ visibleEventsCount: visibleEvents.length }), { one: "# matching event", other: "# matching events" })}</p>
       {discovery.view === "calendar" && discovery.month ? <MonthCalendar month={discovery.month} timeZone={discovery.timeZone} label={t`Upcoming public events`} entries={visibleEvents.map(item => ({ id: item.public_token, startsAt: item.starts_at, endsAt: item.ends_at, label: item.title, href: `#event-${item.public_token}` }))} /> : null}
-      {!visibleEvents.length ? <EmptyState message={events.data?.length ? t`No matching events. Try another search, filter or month.` : t`No upcoming events. Check back soon.`} /> : null}
+      {!visibleEvents.length ? <EmptyState mascot={<WokuPose pose={events.data?.length ? "lost-page" : "nothing-here"} />} message={events.data?.length ? t`No matching events. Try another search, filter or month.` : t`No upcoming events. Check back soon.`} /> : null}
       <div className="grid gap-7">{groupedEvents.map(group => <section key={group.key} aria-label={group.title ?? undefined}>
         {group.title ? <div className="mb-3"><p className="text-sm text-muted">{t`Recurring series`}</p><h2 className="title-panel">{group.title}</h2>
           {showPrice && group.items[0]?.series?.id && group.items[0].series.passes_enabled ? <a className="mt-2 inline-flex text-sm font-semibold text-brand-ink underline"

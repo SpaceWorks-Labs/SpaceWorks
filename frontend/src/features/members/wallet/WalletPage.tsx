@@ -12,6 +12,7 @@ import { MemberAuthPanel } from "../MemberAuthPanel";
 import { CardHolderSettings } from "./CardHolderSettings";
 import { HolographicCard } from "./HolographicCard";
 import { downloadMyCard, useEmailMyCard, useMemberIdentity, useMyCards, useWalletPass, type MyCard } from "./api";
+import { WokuPose } from "../../../components/delight/WokuPose";
 
 
 const statusLabels = () => ({ valid: { label: t`Valid`, tone: "success" }, expired: { label: t`Expired`, tone: "warn" },
@@ -31,7 +32,7 @@ export function WalletPage() {
     content={<div className="grid gap-6">
       {identity.error ? <ErrorBlock error={identity.error} onRetry={() => void identity.refetch()} /> : null}
       {cards.error && !identity.error ? <ErrorBlock error={cards.error} onRetry={() => void cards.refetch()} /> : null}
-      {!identity.error && cards.data && !rows.length ? <EmptyState message={t`No cards yet. A card appears here once a space, programme or event issues one to you.`} /> : null}
+      {!identity.error && cards.data && !rows.length ? <EmptyState mascot={<WokuPose pose="nothing-here" />} message={t`No cards yet. A card appears here once a space, programme or event issues one to you.`} /> : null}
       {!identity.error && rows.map((card) => <CardEntry key={`${card.kind}-${card.id}`} card={card} />)}
     </div>} />;
 }

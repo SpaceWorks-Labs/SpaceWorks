@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router-dom";
-import { beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi, afterEach } from "vitest";
 
 import { DelightProvider } from "../../../components/delight/DelightProvider";
 import { getAccessToken, memberRequest, memberRequestBlob, StructuredApiError } from "../../../lib/api";
@@ -11,6 +11,7 @@ import { CardHolderSettings } from "./CardHolderSettings";
 import { HolographicCard } from "./HolographicCard";
 import { InviteAcceptPage } from "./InviteAcceptPage";
 import { WalletPage } from "./WalletPage";
+import { wokuOff, wokuOn, wokus } from "../../../test/woku";
 
 vi.mock("../../../lib/api", async (original) => ({ ...await original<typeof import("../../../lib/api")>(),
   getAccessToken: vi.fn(), memberRequest: vi.fn(), memberRequestBlob: vi.fn() }));
@@ -34,6 +35,8 @@ function mount(node: ReactNode) {
   </QueryClientProvider>) };
 }
 
+afterEach(wokuOff);
+
 beforeEach(() => {
   vi.mocked(getAccessToken).mockReturnValue("session");
   request.mockReset();
@@ -46,6 +49,7 @@ it.each([
 ] as const)("renders and retries a non-401 identity outage on %s", async (screenName, component) => {
   request.mockRejectedValueOnce(new StructuredApiError(503, { code: "service_unavailable", detail: "Account details are unavailable." }))
     .mockResolvedValueOnce({ id: 1 }).mockResolvedValueOnce([]);
+  wokuOn();
   const { client } = mount(component);
   expect(await screen.findByText("Account details are unavailable.")).toBeVisible();
   expect(client.getQueryState(identityKey)?.error).toMatchObject({ status: 503, code: "service_unavailable" });
@@ -56,6 +60,7 @@ it.each([
   fireEvent.click(screen.getByRole("button", { name: "Retry" }));
   if (screenName === "wallet") {
     expect(await screen.findByText("No cards yet. A card appears here once a space, programme or event issues one to you.")).toBeVisible();
+    expect(wokus()).toEqual(["nothing-here"]);
   } else {
     await waitFor(() => {
       expect(screen.getByRole("button", { name: "Accept the invite" })).toBeEnabled();

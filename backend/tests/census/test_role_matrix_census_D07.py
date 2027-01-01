@@ -1376,6 +1376,8 @@ def _assert_role_matrix(op, world, settings, transport, *, committed=False, fixt
             scoped_rows = batch11.operations.empty_projection(case, held(role.slug))  # 1290 sweep: require the exact empty result for an unassigned or uncovered role; backend/apps/maintenance/repairs/views_staff.py:54-65,98-114
         if decided == ADMITTED and case == batch12.spaces.SCHEDULES:
             scoped_rows = batch12.empty_projection(case, held(role.slug))  # 1290 sweep: confirm an exact empty list for staff without a managed or covered schedule; backend/apps/maintenance/repairs/maintenance_subjects.py:143-153
+        if decided == ADMITTED and case == ("admin-room-outages", "GET") and "manage_bookings" not in held(role.slug):
+            scoped_rows = []  # A Technician reads only the rooms on their own list, and covers none here.
         if scoped_rows is not None:
             decided = "filtered"
         # 1290 sweep: an uncovered technician sees exactly the same answer as for a missing schedule; backend/apps/maintenance/repairs/views_maintenance.py:146-174

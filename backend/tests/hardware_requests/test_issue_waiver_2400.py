@@ -4,7 +4,7 @@ from django.utils import timezone
 
 from apps.hardware_requests import handover_workflow
 from apps.hardware_requests.issue_blocks import issue_blocked_reason
-from apps.hardware_requests.models import HardwareRequest
+from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
 from apps.makerspaces.models import MakerspaceMembership, MakerspaceWaiver
 from apps.presence.guard import WaiverAcceptanceRequired
 from tests.accounts.account_factories import make_membership
@@ -21,6 +21,7 @@ def _accepted(tag):
     make_membership(borrower, space)
     assert _submit(space, borrower, make_product(space, "Planned lathe")).status_code == 201
     HardwareRequest.objects.update(status="accepted")
+    HardwareRequestItem.objects.update(accepted_quantity=1)  # an item nobody accepted is not handed over, so not judged
     _presence_session(borrower, space)
     return space, borrower, HardwareRequest.objects.get()
 

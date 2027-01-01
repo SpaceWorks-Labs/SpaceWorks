@@ -55,10 +55,18 @@ def send(invitation, email, raw_token, actor):
         emailed = getattr(log, "status", "") not in {"failed", "skipped"}
     except Exception:
         logger.warning("organization_invitation_email_failed", extra={"invitation_id": invitation.pk})
-    space = chat_space(organization)
-    if space is not None:
-        chatted = dispatch_invite_chat(space, feature="members", invite=invitation, email=email,
-                                       label=label, link=link) is not None
-    audit.record(actor, "organization.invitation_delivered", target=invitation,
-                 meta={"organization_id": organization.pk, "emailed": emailed, "chat_offered": chatted})
+    try:
+        space = chat_space(organization)
+        if space is not None:
+            chatted = dispatch_invite_chat(space, feature="members", invite=invitation, email=email,
+                                           label=label, link=link) is not None
+    except Exception:
+        # No exception text: a provider failure can carry the link or a credential.
+        logger.warning("organization_invitation_chat_failed", extra={"invitation_id": invitation.pk})
+    try:
+        audit.record(actor, "organization.invitation_delivered", target=invitation,
+                     meta={"organization_id": organization.pk, "emailed": emailed, "chat_offered": chatted})
+    except Exception:
+        # The invitation exists and its link is shown only once, so the answer must still arrive.
+        logger.error("organization_invitation_audit_failed", extra={"invitation_id": invitation.pk}, exc_info=True)
     return emailed, chatted

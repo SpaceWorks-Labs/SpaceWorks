@@ -96,10 +96,14 @@ def _send_invite(row, email, token):
         email_accepted = False
     if not email_accepted:
         logger.error("booking_staff_invitation_email_failed", extra={"invite_id": row.pk})
-        with transaction.atomic():  # after the commit: the row is a write of its own
-            lock_makerspace(row.makerspace_id, role="write", no_key=True)
-            audit.record(row.created_by, "booking.staff_grant_email_failed", makerspace=row.makerspace,
-                         target=row, meta={"invite_id": row.pk})
+        try:
+            with transaction.atomic():  # after the commit: the row is a write of its own
+                lock_makerspace(row.makerspace_id, role="write", no_key=True)
+                audit.record(row.created_by, "booking.staff_grant_email_failed", makerspace=row.makerspace,
+                             target=row, meta={"invite_id": row.pk})
+        except Exception:
+            # The space may be closed by now. The answer still carries the token, which is shown only once.
+            logger.error("booking_staff_invitation_audit_failed", extra={"invite_id": row.pk}, exc_info=True)
     if dispatched:
         try:
             from apps.integrations.invite_chat import dispatch_invite_chat  # X37: chat beside email

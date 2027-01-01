@@ -242,4 +242,5 @@ def schedule_sync(row):
         return
     from .tasks_anthias import sync_anthias_player_task
     for pk in ids:
-        transaction.on_commit(lambda pk=pk: sync_anthias_player_task.delay(pk))
+        # robust: a broker that is down must not lose the answer; a rotated address is shown only once.
+        transaction.on_commit(lambda pk=pk: sync_anthias_player_task.delay(pk), robust=True)

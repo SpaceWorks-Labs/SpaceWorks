@@ -102,6 +102,32 @@ def test_sf16_booking_invite_links_survive_dispatch_failure(monkeypatch):
 
 
 @pytest.mark.django_db(transaction=True)
+def test_booking_invite_token_arrives_when_the_space_closes_before_the_mail(monkeypatch):
+    """The token is shown once: an audit refused after the commit must not turn the answer into an error."""
+    from apps.bookings.models_staff_grants import BookingSpaceStaffGrantInvite
+    from apps.makerspaces.models import Makerspace
+    from tests.accounts.reauth_helpers import force_recent_authenticate
+    from tests.bookings.route_support_cx11b_g1 import Route, world
+
+    w = world(Route("admin-booking-staff-invites"), native=False)
+    w.tenant.enabled_features = sorted(set(w.tenant.enabled_features) | {"bookings.staff_grants"})
+    w.tenant.save(update_fields=["enabled_features"])
+    force_recent_authenticate(w.client, w.actor)
+
+    def close_then_fail(*_args, **_kwargs):
+        Makerspace.objects.filter(pk=w.tenant.pk).update(archived_at=timezone.now())
+        raise RuntimeError("injected failure")
+
+    monkeypatch.setattr("apps.integrations.dispatch_outbox.dispatch_email", close_then_fail)
+    response = w.client.post(reverse("admin-booking-staff-invites", args=[w.room.pk]),
+        {"permissions": ["manage_reservations"], "email": w.member.email, "send_email": True}, format="json")
+    assert response_pair(response) == (201, None)
+    assert response.data["email_sent"] is False and response.data["token"]
+    assert BookingSpaceStaffGrantInvite.objects.filter(pk=response.data["id"]).exists()
+    assert not _audit(w.tenant, "booking.staff_grant_email_failed").exists()
+
+
+@pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("capacity", [1, 2])
 def test_sf17_staff_card_auto_issue_serializes_numbering_and_quota(capacity, settings):
     from apps.card_designs import staff_card_services

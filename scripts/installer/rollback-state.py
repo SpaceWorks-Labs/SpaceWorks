@@ -160,5 +160,8 @@ if __name__ == "__main__":
               file=sys.stderr)
         sys.exit(65)
     except Exception as error:
+        # One fixed sentence, never the exception's own text.
+        hint = (" Only PostgreSQL 16 and 17 servers are supported."
+                if type(error).__name__ == "PostgresClientUnavailable" else "")
         sys.exit("rollback_state_unverified: Could not verify the database rollback state "
-                 f"(step: {STEP}; error: {type(error).__name__}).")
+                 f"(step: {STEP}; error: {type(error).__name__}).{hint}")

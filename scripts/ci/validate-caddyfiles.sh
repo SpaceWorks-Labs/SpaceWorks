@@ -10,7 +10,9 @@ image="$(sed -n 's/^ *image: *\(caddy:[^ ]*\).*/\1/p' "$repo/docker/compose.tls.
 
 mkdir -p "$work/edge-trust" "$work/certs"
 cp "$repo"/deploy/Caddyfile* "$repo"/deploy/*.caddy "$work/"
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "//CN=example.com" \
+# Caddy refuses a certificate without a name. Git Bash would turn /CN=... into a path, hence the exclusion.
+MSYS2_ARG_CONV_EXCL='/CN=' openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=example.com" \
+  -addext "subjectAltName=DNS:example.com,DNS:*.example.com" \
   -keyout "$work/certs/spaceworks.key" -out "$work/certs/spaceworks.crt" >/dev/null 2>&1
 chmod -R a+rX "$work"
 

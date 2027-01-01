@@ -29,6 +29,21 @@ def _source_standing(source):
     return {"access_status": status, "restriction_reason": source.get("restriction_reason", "")}
 
 
+def restriction_notice_spaces(source, target):
+    """The spaces `merge_person_standing` will serialise on, when it will change this person at all."""
+    if _ACCESS_RANK[_source_standing(source)["access_status"]] <= _ACCESS_RANK[target.access_status]:
+        return set()
+    from apps.accounts.staff_account_lifecycle import _access_notice_spaces
+    return _access_notice_spaces(target.pk)
+
+
+def lock_notice_spaces(space_ids):
+    """Taken before the first person is locked: spaces and their fences stand above accounts in the lock order."""
+    if space_ids:
+        from apps.accounts.staff_account_lifecycle import _lock_access_notice_spaces
+        _lock_access_notice_spaces(space_ids)
+
+
 def merge_person_standing(source, target, actor):
     standing = _source_standing(source)
     if _ACCESS_RANK[standing["access_status"]] <= _ACCESS_RANK[target.access_status]:

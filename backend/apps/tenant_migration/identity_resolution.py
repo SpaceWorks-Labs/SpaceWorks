@@ -6,7 +6,7 @@ import hashlib
 from apps.accounts.models import User
 
 from .portable_people import _create_walk_in, audit_staff_grant, create_person  # noqa: F401 -- re-exported
-from .portable_people import merge_person_standing
+from .portable_people import lock_notice_spaces, merge_person_standing, restriction_notice_spaces
 from .insertion_errors import IdentityResolutionError, PrimaryKeyMapUnavailable
 from .link_targets import refuse_unlinkable
 from .models_import_job import ImportIdentityDecision
@@ -132,7 +132,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
     """Validate the complete closure, create bounded walk-ins, and populate its PK map."""
     from apps.accounts import staff_identity
 
-    seen_count = 0
+    seen_count, notice_spaces = 0, set()
     for source in archive.rows("accounts.User"):
         source_id = source["id"]
         if not required.should_resolve(job, source_id):
@@ -154,6 +154,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
             if not staff_identity.is_person(decision.target_user):
                 raise IdentityResolutionError("Member identities may link only to live member (person) accounts.")
             refuse_unlinkable(decision.target_user, decision)  # backend-B07-r8 F2
+            notice_spaces |= restriction_notice_spaces(source, decision.target_user)
             if source.get("deletion_requested_at") or source.get("account_purged_at"):
                 raise IdentityResolutionError("A deleted source identity must be imported as a separate inactive identity.")
         elif decision.identity_resolution == decision.IdentityResolution.CREATE_WALK_IN:
@@ -170,6 +171,7 @@ def resolve_identities(archive, job, pk_map, required, deks=None):
         raise IdentityResolutionError(
             "A retained source identity is absent from global/users.csv."
         )
+    lock_notice_spaces(notice_spaces)
 
     linked = created = installed = 0
     reported, shells, without_address = [], [], set()

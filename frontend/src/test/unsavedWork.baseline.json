@@ -27,6 +27,7 @@
   "features/members/calendarFeeds/CalendarFeedLink.tsx": "Shows a link to copy; nothing is typed here.",
   "features/members/memberProfile/ProjectEditor.tsx": "Draws a project its parent keeps, and no page shows it today.",
   "features/notifications/ConnectChannel.tsx": "One short field, quickly typed again: a code that expires.",
+  "features/notifications/DeliveryLogScreen.tsx": "Only a search or a filter; nothing is typed that could be lost.",
   "features/notifications/SuppressionAdmin.tsx": "One short field, quickly typed again: an email address.",
   "features/printing/PublicPrintRequestForm.tsx": "Draws a draft its parent keeps; every parent tells the guard.",
   "features/printing/PublicPrintRequestParts.tsx": "Single field parts and a status list; the print request page keeps the draft and tells the guard.",

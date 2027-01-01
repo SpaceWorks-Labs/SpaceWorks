@@ -85,6 +85,8 @@ Overdue maintenance **locks out** the machine until it is logged.
 2. From the job's menu: **Log a visit** (date, who came, what happened, photos), **Add a remark**, **Part used** (taken from stock), **Part needed** (added to To-Buy), or **Record a quote**.
 3. When it works again, **Mark fixed**, say what was fixed, add photos. The reporter is told; you see their first name only.
 4. A quote you record waits for the area manager or Space Manager to approve. You never handle payment.
+**Work orders assigned to you** are on the same screen, under **My jobs**: **Start work**, **Put on hold**, **Close work order**. You see them whatever your areas are; if they are all you have under **Repairs**, the tab shows only them.
+
 5. **Run scheduled maintenance:** **Repairs**, **Maintenance**, pick an **Overdue** or **Due today** row, fill in **What was done**, **Log maintenance**.
 6. **Take something out of service:** open the issue, **In or out of service**, choose **Out of service** or **Back in service**, give a reason and expected return. For a room choose **Block new bookings** or **Only warn**; for items say how many units.
 

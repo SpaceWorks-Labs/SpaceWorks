@@ -5,11 +5,16 @@ from unittest.mock import Mock
 import pytest
 from django.db import connection
 from django.urls import reverse
+from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.card_designs import assets, resolution
 from apps.card_designs.models import CardDesignAsset
+from apps.evidence import storage as evidence_storage
 from apps.makerspaces.models import Makerspace
+from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
+from apps.makerspaces.storage_reservation_cleanup import cleanup
+from apps.makerspaces.storage_reservations import reserve
 from tests.inventory.test_alternative_creators_cx7_p4a import race
 from tests.inventory.test_creator_limit_concurrency_cx7 import callers
 from tests.l3_local.helpers import card_space
@@ -63,7 +68,8 @@ def test_artwork_max_next_has_no_ready_row_final_write_or_audit(kind, key, statu
     refused = pair[0].post(url, {"asset_id": str(second.asset_id)}, format="json")
     assert (refused.status_code, refused.json()["code"]) == (status, code)
     assert snapshot(space) == before
-    put.assert_not_called()
+    # The per-file cap refuses before storage; the budget is only certain under the lock, after the write.
+    assert [call.args[0] for call in put.call_args_list] == ([] if key == "upload_bytes" else [second.object_key])
     assert before[0] == 10
 
 
@@ -82,7 +88,8 @@ def test_artwork_creators_race_for_one_last_file(key, status, code, surface, set
     assert [body["code"] for actual, body in results if actual == status] == [code]
     assert CardDesignAsset.objects.filter(makerspace=space, ready=True).count() == 1
     assert Makerspace.objects.get(pk=space.pk).storage_bytes_used == 10
-    assert put.call_count == 1
+    # Both are written before either takes the lock; the refused one's upload reservation removes it at expiry.
+    assert sorted(call.args[0] for call in put.call_args_list) == sorted(item.object_key for item in rows)
 
 
 @pytest.mark.parametrize("surface", ["browser", "apple", "android"])
@@ -108,3 +115,24 @@ def test_artwork_cannot_hide_oversized_upload_by_reencoding_to_one_byte(settings
     assert (refused.status_code, refused.json()["code"]) == (400, "upload_limit")
     assert snapshot(space) == before
     provider.assert_not_called()
+
+
+def test_a_picture_refused_after_the_write_is_deleted_when_its_upload_expires(settings, monkeypatch):
+    space, pair, design, sizes, put, _ = world("storage", "browser", settings, monkeypatch)
+    item = row(space, "image")
+    sizes[item.object_key] = 2
+    reserve(space.pk, item.object_key, 2, bucket=settings.AWS_STORAGE_BUCKET_NAME,
+            staging_key=f"staging/{item.object_key}", ttl=60)
+    Makerspace.objects.filter(pk=space.pk).update(storage_bytes_used=9)
+    refused = pair[0].post(reverse("admin-card-design-asset-finalize", args=[design.pk]),
+                           {"asset_id": str(item.asset_id)}, format="json")
+    assert refused.status_code == 400, refused.content
+    put.assert_called_once()
+    deleted = []
+    monkeypatch.setattr(evidence_storage, "_client", Mock())
+    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda client, *, bucket, key: (
+        deleted.append(key) or Mock(absence_confirmed=True)))
+    StorageQuotaReservation.objects.update(expires_at=timezone.now())
+    assert cleanup(StorageQuotaReservation.objects.get(object_key=item.object_key).pk)
+    assert item.object_key in deleted
+

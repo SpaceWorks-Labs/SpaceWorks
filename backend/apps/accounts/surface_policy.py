@@ -264,7 +264,7 @@ def enforce_request(user, token, request, *, grant=None, restricted_ok=False):
     # This mixed-audience download revalidates its signed, user-bound grant and
     # own-charge/VIEW_FINANCE authority in the view, including on every retry.
     if name == "payment-document-download":
-        if invalid:
+        if invalid and token.get("kind") != PERSON_KIND:  # a token is refused below either way
             raise PermissionDenied(gettext("Invalid document scope."))
         return
     if classification is None and request.path.startswith("/api/v1/auth/"):

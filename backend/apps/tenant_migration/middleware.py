@@ -14,6 +14,7 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceM
 from apps.tenant_migration.gate_locks import shared_boundary, unscoped_writer_shared_boundary
 from apps.tenant_migration.gate_policy import HTTP_EXEMPTIONS, PROVIDER_INGRESS_ROUTES
 from apps.tenant_migration.gate_policy_http import SELF_LOCKING_HTTP_ROUTES
+from apps.tenant_migration.hidden_space_answers import conceal_hidden_refusal
 from apps.tenant_migration.gate_runtime import has_tenant_lock_key
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write as boundary_tenant_write
 from apps.tenant_migration.http_tenant_absence import tenant_target_absent
@@ -41,10 +42,10 @@ class SourceMigrationGateMiddleware:
             return self.get_response(request)
         request.resolver_match = match
         if safe:
-            return self._read(request, match)
+            return conceal_hidden_refusal(request, self._read(request, match))
         from apps.integrations.notification_cutover import boundary
         with boundary():
-            return self._write(request, match)
+            return conceal_hidden_refusal(request, self._write(request, match))
 
     def _read(self, request, match):
         if request.method == "OPTIONS" and match.view_name == "public-technician-opt-in":

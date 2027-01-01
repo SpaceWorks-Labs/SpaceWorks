@@ -19,7 +19,8 @@ pytestmark = pytest.mark.django_db
 
 
 def _for_update_tables(queries):
-    return [q["sql"].split('FROM "')[1].split('"')[0] for q in queries if "FOR UPDATE" in q["sql"]]
+    return [q["sql"].split('FROM "')[1].split('"')[0] for q in queries
+            if "FOR UPDATE" in q["sql"] or "FOR NO KEY UPDATE" in q["sql"]]
 
 
 def _locks(func, *args, **kwargs):
@@ -31,18 +32,19 @@ def _locks(func, *args, **kwargs):
     return _for_update_tables(ctx.captured_queries), result
 
 
-def test_every_step_takes_the_evidence_row_lock_first_in_the_retention_order():
+def test_every_step_takes_the_space_then_the_evidence_row_in_the_retention_order():
     photo = _photo("fin-locks", "evidence/fin-locks")
     EvidenceUploadFinalization.objects.create(evidence=photo, status=Status.PROMOTING, claim_token=uuid.uuid4())
     token = EvidenceUploadFinalization.objects.get(evidence=photo).claim_token
     result = storage.EvidenceValidationResult(10, "image/jpeg")
+    space_t = "makerspaces_makerspace"
     photo_t, state_t, retention_t = "evidence_evidencephoto", "evidence_evidenceuploadfinalization", "evidence_evidenceobjectretentionstate"
-    assert _locks(finalization._claim, photo.pk)[0] == [photo_t, state_t, retention_t]
+    assert _locks(finalization._claim, photo.pk)[0] == [space_t, photo_t, state_t, retention_t]
     assert _locks(finalization.lock_evidence_for_attachment, photo.pk)[0] == [photo_t, state_t, retention_t]
     assert _locks(finalization.lock_evidence_for_attachment, photo.pk, photo_already_locked=True)[0] == [retention_t]
-    assert _locks(finalization._release_claim, photo.pk, token)[0] == [photo_t, state_t]
+    assert _locks(finalization._release_claim, photo.pk, token)[0] == [space_t, photo_t, state_t]
     EvidenceUploadFinalization.objects.filter(evidence=photo).update(status=Status.PROMOTING)
-    assert _locks(finalization._complete, photo.pk, result)[0] == [photo_t, state_t]
+    assert _locks(finalization._complete, photo.pk, result)[0] == [space_t, photo_t, state_t]
 
 
 def test_a_promotion_exactly_at_the_stale_boundary_is_stale_and_the_floor_is_sixty_seconds(monkeypatch, settings):

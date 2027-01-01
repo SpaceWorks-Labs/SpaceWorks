@@ -1,16 +1,20 @@
 """Exactly-once promotion of client-writable evidence staging objects."""
 
 from datetime import timedelta
+import logging
 import time
 import uuid
 
 from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
+from rest_framework.exceptions import NotFound
 
 from apps.core.lock_order import lock_makerspace
 from apps.evidence.models import EvidencePhoto, EvidenceUploadFinalization
+from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
+logger = logging.getLogger(__name__)
 
 FINALIZATION_WAIT_SECONDS = 5
 FINALIZATION_POLL_SECONDS = 0.05
@@ -92,9 +96,17 @@ def charge_storage_once(evidence, size):
         state.save(update_fields=["quota_charged", "status", "size_bytes", "content_type", "claim_token", "updated_at"])
 
 
+def _hold_space(evidence_id):
+    """The photo's space, admitted for writing, before the photo itself. A claim, its result and its release are rows of
+    that space. No storage call may follow in the same transaction."""
+    space_id = EvidencePhoto.objects.values_list("makerspace_id", flat=True).get(pk=evidence_id)
+    lock_makerspace(space_id, role="write", no_key=True)
+
+
 def _claim(evidence_id):
     """Claim promotion while briefly locking the evidence row (immutable identity/content)."""
     with transaction.atomic():
+        _hold_space(evidence_id)
         EvidencePhoto.objects.select_for_update().get(pk=evidence_id)
         state, _ = EvidenceUploadFinalization.objects.select_for_update().get_or_create(
             evidence_id=evidence_id
@@ -168,7 +180,10 @@ def _validated_or_none(storage, object_key, max_bytes):
 
 
 def _complete(evidence_id, result):
+    """Refused where the space takes no writes now. Nothing is lost then: the final file stays, the claim runs out, and
+    the next try finds that file, completes it and only then charges it (`charge_storage_once`)."""
     with transaction.atomic():
+        _hold_space(evidence_id)
         EvidencePhoto.objects.select_for_update().get(pk=evidence_id)
         state = EvidenceUploadFinalization.objects.select_for_update().get(
             evidence_id=evidence_id
@@ -192,7 +207,17 @@ def _complete(evidence_id, result):
 
 
 def _release_claim(evidence_id, claim_token):
+    """Let the next try start at once. Where the space takes no writes now the claim runs out by itself (`_claim`), and
+    the caller still gets its own error."""
+    try:
+        _release_held(evidence_id, claim_token)
+    except (NotFound, SourceMigrationGateError):
+        logger.info("evidence_claim_left_to_run_out", extra={"evidence_id": evidence_id})
+
+
+def _release_held(evidence_id, claim_token):
     with transaction.atomic():
+        _hold_space(evidence_id)
         EvidencePhoto.objects.select_for_update().get(pk=evidence_id)
         state = EvidenceUploadFinalization.objects.select_for_update().get(
             evidence_id=evidence_id

@@ -19,7 +19,7 @@ from tests.census.guard_census_D07 import auth_telemetry, capability_audit
 from tests.census.inventory_census_D07 import answer
 from tests.modules.test_switch_matrix_objects_rest_support import _no_write
 from tests.write_admission_census.exempt import (
-    CLOSING_RECEIPTS, EVIDENCE_CLAIM_TABLE, EVIDENCE_CLAIMS, NO_WRITE, REFUSING_WRITERS, retired_code,
+    CLOSING_RECEIPTS, NO_WRITE, REFUSING_WRITERS, retired_code,
 )
 
 
@@ -152,7 +152,7 @@ def assert_admission(request, state, code, monkeypatch):
                 switching = False
         return acquire(rows, writes=writes, **kwargs)
 
-    kept = EVIDENCE_CLAIM_TABLE if name in EVIDENCE_CLAIMS else CLOSING_RECEIPTS.get(name)
+    kept = CLOSING_RECEIPTS.get(name)
 
     def no_domain_writes(execute, sql, params, many, context):
         if switching or auth_telemetry(sql) or capability_audit(sql, params, many, name) or writes_only(sql, kept):

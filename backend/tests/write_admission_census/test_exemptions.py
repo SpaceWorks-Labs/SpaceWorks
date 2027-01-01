@@ -4,7 +4,7 @@ from tests.write_admission_census.catalog import api_mutations
 from tests.write_admission_census.exclusions import EXCLUSIONS
 from tests.write_admission_census.body_overrides import ANY_HOST, BODY_OVERRIDES
 from tests.write_admission_census.exempt import (
-    CLOSING_RECEIPTS, EVIDENCE_CLAIMS, NO_WRITE, REFUSING_WRITERS, RETIRED_ROUTES,
+    CLOSING_RECEIPTS, NO_WRITE, REFUSING_WRITERS, RETIRED_ROUTES,
 )
 from tests.write_admission_census.race import writes_only
 
@@ -26,7 +26,7 @@ def test_overrides_and_refusing_writers_name_live_routes():
 
 def test_kept_writes_name_live_routes_and_one_table_only():
     names = {(facts["name"] or "").rpartition(":")[2] for facts in api_mutations().values()}
-    assert not (EVIDENCE_CLAIMS | CLOSING_RECEIPTS.keys()) - names
+    assert not CLOSING_RECEIPTS.keys() - names
     assert writes_only('INSERT INTO "audit_auditlog" ("id") VALUES (1)', "audit_auditlog")
     assert not writes_only('INSERT INTO "audit_auditlog_archive" ("id") VALUES (1)', "audit_auditlog")
     assert not writes_only('UPDATE "makerspaces_makerspace" SET "name" = 1', "audit_auditlog")

@@ -123,7 +123,12 @@ def test_a_third_space_keeps_the_record_until_it_is_gone(probe, guest):  # noqa:
 @pytest.mark.django_db(transaction=True)
 def test_the_refund_of_the_pass_the_approval_ends_keeps_the_record_until_it_is_settled(probe, guest):  # noqa: F811
     from apps.payments.models import Payment, RefundCase
-    GuestPass.objects.filter(pk=guest.live.pk).update(kind=GuestPass.Kind.DAY)
+    # A pass never changes its kind (the database refuses it), so a day pass takes the sponsored one's place.
+    _drop_pass(guest.live)
+    guest.live = GuestPass.objects.create(
+        makerspace=guest.space, holder=guest.holder, kind=GuestPass.Kind.DAY, issued_by=guest.staff,
+        status=GuestPass.Status.ACTIVE, valid_from=timezone.now(), valid_until=timezone.now() + timedelta(hours=4),
+        pass_date=timezone.localdate(), entitlements={})
     Payment.objects.create(
         makerspace=guest.space, member=guest.holder, subject_type=Payment.SubjectType.GUEST_PASS, subject_id=guest.live.pk,
         amount="12.00", currency="usd", created_by=guest.staff)

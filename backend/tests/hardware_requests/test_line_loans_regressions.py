@@ -203,7 +203,7 @@ def test_kiosk_return_forwards_the_validated_scan_source(monkeypatch, kind):
         payload.update(loan_id=target.pk, notes="Returned", allow_partial=True)
         monkeypatch.setattr(online, "_direct_loan", lambda *args: target)
         monkeypatch.setattr(online.direct_loan_workflow, "return_direct_loan", service)
-        monkeypatch.setattr(online, "DirectLoanSerializer", lambda _: SimpleNamespace(data={}))
+        monkeypatch.setattr(online, "DirectLoanSerializer", lambda _, **kwargs: SimpleNamespace(data={}))
     serializer = KioskOnlineCommandSerializer(data={"kind": kind, "version": 1, "payload": payload})
     assert serializer.is_valid(), serializer.errors
     online.dispatch_validated(
@@ -548,13 +548,15 @@ def test_blank_honeypot_values_do_not_return_fake_receipts():
 
 def test_replay_claim_release_admits_tenant_before_writing(monkeypatch):
     from contextlib import nullcontext
+    from types import SimpleNamespace
     from unittest.mock import MagicMock
     from apps.hardware_requests import replay_claims
 
     rows = MagicMock()
     rows.values_list.return_value = [7]
     monkeypatch.setattr(replay_claims.ReplayCommand.objects, "filter", lambda **kwargs: rows)
-    monkeypatch.setattr(replay_claims.transaction, "atomic", nullcontext)
+    # The name in this module only: patching Django's own `atomic` breaks the fixtures that run at teardown.
+    monkeypatch.setattr(replay_claims, "transaction", SimpleNamespace(atomic=nullcontext))
     calls = []
     monkeypatch.setattr(replay_claims, "lock_makerspaces", lambda ids, *, role: calls.append(("admit", ids, role)))
     rows.filter.return_value.update.side_effect = lambda **kwargs: calls.append(("release", kwargs["state"])) or 1

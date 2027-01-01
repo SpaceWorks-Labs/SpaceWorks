@@ -22,6 +22,24 @@ REGISTER = {
         "none can therefore hold it while waiting for the inviting space.",
         "17fe256639703492",
     ),
+    ("devices/tagout_hold.py", "hold_machine", "AdapterCommand lock needs a preceding makerspace lock"): (
+        "the machine's waiting AdapterCommand rows, under the makerspace row the caller already holds",
+        "The function runs only under the FOR NO KEY UPDATE lock of the machine's own makerspace row: tag_out "
+        "takes it (machines.tagout._lock) and the sweep's retry takes lock_tenant; the guard cannot follow the "
+        "call through _step. Every other path that locks or closes a waiting command or job row (enqueue, lease, "
+        "ack, expiry, a stop's supersede and cancel, revocation) takes that same row lock first, so none can hold "
+        "one of these rows while the tag-out holds the space, and a fetch, a start or the sweep only waits.",
+        "d3a8955d064d1741",
+    ),
+    ("devices/tagout_hold.py", "hold_machine", "DeviceCommand lock needs a preceding makerspace lock"): (
+        "the machine's waiting DeviceCommand rows, under the makerspace row the caller already holds",
+        "The function runs only under the FOR NO KEY UPDATE lock of the machine's own makerspace row: tag_out "
+        "takes it (machines.tagout._lock) and the sweep's retry takes lock_tenant; the guard cannot follow the "
+        "call through _step. Every other path that locks or closes a waiting command or job row (enqueue, lease, "
+        "ack, expiry, a stop's supersede and cancel, revocation) takes that same row lock first, so none can hold "
+        "one of these rows while the tag-out holds the space, and a fetch, a start or the sweep only waits.",
+        "d3a8955d064d1741",
+    ),
 }
 
 

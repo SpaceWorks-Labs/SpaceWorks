@@ -7,6 +7,7 @@ from .gate_policy_replay import REPLAY_FANOUT_PARTICIPANTS
 FANOUT_GATE_PARTICIPANTS = {
     "apps.makerspaces.membership_admission_payments._release_stranded": "Releases a charged application that can never admit, per tenant.",
     "apps.makerspaces.membership_claim_reminders.cancel_left_behind": "Cancels the charge of a closed application or ended membership once no money is coming, per tenant.",
+    "apps.machines.tagout_sessions.retry_open": "Closes the sessions a tag-out could not close, per tenant.",
     "apps.makerspaces.membership_claim_reminders.remind_undecided": "Repeats the weekly staff notice about an undecided admission payment, per tenant.",
     "apps.machines.job_money_gate.reevaluate_held_heads": "Tells the next member a refunded job no longer heads the queue, per tenant.",
     "apps.operations.ledger_audit.record_ledger_download": "A ledger download's audit rows, one per space; a space with writes paused is noted.",

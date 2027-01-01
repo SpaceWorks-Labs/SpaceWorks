@@ -9,6 +9,7 @@ from django.utils import timezone
 from apps.accounts import account_deletion
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
+from apps.encryption.write_fence import fence_operation
 from apps.makerspaces.lifecycle_purge import purge
 from apps.makerspaces.models import Makerspace
 from apps.evidence.models import EvidencePhoto
@@ -85,9 +86,11 @@ def test_money_the_old_server_settles_is_shown_and_kept_in_the_audit(memory_obje
     with _case("owed", memory_objects) as case:
         actor = superadmin("owed")
         space, _person = _import(case, actor)
-        gift = Donation.objects.create(makerspace=space, created_by=actor, amount="12.50", currency="usd")
-        Payment.objects.create(makerspace=space, subject_type="donation", subject_id=gift.pk, amount="12.50",
-                               currency="usd", created_by=actor, provider="unclaimed")
+        # The copy's write fence stays closed; only the import's own operation wrote into it.
+        with transaction.atomic(), fence_operation(case.job.pk):
+            gift = Donation.objects.create(makerspace=space, created_by=actor, amount="12.50", currency="usd")
+            Payment.objects.create(makerspace=space, subject_type="donation", subject_id=gift.pk, amount="12.50",
+                                   currency="usd", created_by=actor, provider="unclaimed")
         assert card(space)["import_purge"] == {"people_recorded": True, "unsettled": {
             "pending_payments": {"usd": "12.50"}, "open_event_payouts_minor": {}}}
         purge(space, actor)

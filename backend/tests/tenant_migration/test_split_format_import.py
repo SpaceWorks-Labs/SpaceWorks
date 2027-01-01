@@ -32,8 +32,15 @@ def _rewrite(path, transform, columns):
         writer.writerows(transform(row) for row in rows)
 
 
-def _as_split_format(root, space, staff):
-    (root / "migration-manifest.json").write_text(json.dumps({"format_version": 1}), encoding="utf-8")
+def _manifest(case, version):
+    # Every exporter, the format 1 one included, says how many rows each file holds.
+    (case.root / "migration-manifest.json").write_text(json.dumps(
+        {"format_version": version, "row_counts": case.manifest["row_counts"]}), encoding="utf-8")
+
+
+def _as_split_format(case, space, staff):
+    root = case.root
+    _manifest(case, 1)
     roster = root / "members" / "roster.csv"
     _rewrite(roster, lambda row: {key: value for key, value in row.items() if key != "track"},
              lambda rows: [name for name in rows[0] if name != "track"])
@@ -59,7 +66,7 @@ def test_a_split_format_staff_account_imports_as_a_person_with_staff_rows():
             state["staff"] = staff
 
         with portable_import_case(source, owner, prepare_source=prepare) as case:
-            _as_split_format(case.root, source, state["staff"])
+            _as_split_format(case, source, state["staff"])
             rows = {row["user_id"]: row for row in PortableArchive(case.root).rows("makerspaces.MakerspaceMembership")}
             assert rows[str(state["staff"].pk)]["track"] == "staff"
             assert rows[str(owner.pk)]["track"] == "community"
@@ -77,7 +84,7 @@ def test_split_columns_in_a_current_archive_are_refused():
         owner = make_user("split-refused-owner")
         source = make_space("split-refused")
         with portable_import_case(source, owner) as case:
-            _as_split_format(case.root, source, owner)
-            (case.root / "migration-manifest.json").write_text(json.dumps({"format_version": 2}), encoding="utf-8")
+            _as_split_format(case, source, owner)
+            _manifest(case, 2)
             with pytest.raises(ArchiveFormatError, match="drifted"):
                 list(PortableArchive(case.root).rows("makerspaces.MakerspaceMembership"))

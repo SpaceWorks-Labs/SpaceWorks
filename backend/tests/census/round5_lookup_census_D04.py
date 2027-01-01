@@ -74,6 +74,10 @@ def report_claim(case, patch):
     other_snapshot = Schedule.objects.filter(pk=other.pk).values().get()
     before = audit_count(world)
     counts = {"delivered": 0, "failed": 0, "skipped": 0}
+    # The unknown key's own skip is not under test: only the instant a due schedule is claimed, and the module's skip.
+    from apps.makerspaces.platform import module_enabled
+    patch.setattr("apps.operations.report_schedule_services._skip_reason",
+                  lambda schedule, definition: None if module_enabled(schedule.makerspace, "reports") else "module_disabled:reports")
 
     def args(at, force=False):
         return {"schedule_id": row.pk, "now": at, "force": force, "counts": counts}

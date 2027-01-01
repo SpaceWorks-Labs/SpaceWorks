@@ -121,7 +121,8 @@ def test_the_admin_api_answers_the_superadmin_and_the_staff_member_as_for_no_spa
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
     assert (response.status_code, response.content) == (missing.status_code, missing.content)
     assert list(Category.objects.order_by("pk").values()) == categories and _writes() == before
-    assert list(Category.objects.filter(makerspace=lab).values_list("slug", flat=True)) == ["before"]
+    created = Category.objects.filter(makerspace=lab, slug__in=["before", "tools"])  # a new space has seeded ones too
+    assert list(created.values_list("slug", flat=True)) == ["before"]
 
 
 def test_an_app_token_with_its_own_scope_is_refused(settings):

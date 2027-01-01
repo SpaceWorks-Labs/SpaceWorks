@@ -20,6 +20,7 @@ from apps.core.lock_order import lock_makerspace_rows
 from . import cutouts, photo_batch_holders as roster
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
 from .photo_batch import ATTACH, discard_file
+from .photo_batch_files import forget_file
 from .photo_batch_prepare import prepare_chunk
 
 logger = logging.getLogger(__name__)
@@ -83,14 +84,14 @@ def _eraser_code(exc):
     return known.get(code, ("eraser_" + code)[:32])
 
 
-def _discard_after_commit(item_pk, key):
+def _discard_after_commit(space_id, item_pk, key):
     """Delete a staged photo only once the chunk's transaction has committed. The item keeps its ``file_key`` until
     the object is really gone, so a rollback (or a failed delete) leaves the photo reachable for the retry instead
     of marking the item ``photo_missing``."""
     def run():
         try:
             if discard_file(key):
-                CardPhotoBatchItem.objects.filter(pk=item_pk, file_key=key).update(file_key="")
+                forget_file(space_id, item_pk, key)
         except Exception:
             logger.exception("photo_batch_discard_failed", extra={"item_id": item_pk})
     transaction.on_commit(run)
@@ -99,7 +100,7 @@ def _discard_after_commit(item_pk, key):
 def _drop_objects(batch, scheduled=frozenset()):
     """Schedule the delete of every staged object still held, except those this chunk already scheduled."""
     for item_pk, key in batch.items.exclude(file_key="").exclude(pk__in=scheduled).values_list("pk", "file_key"):
-        _discard_after_commit(item_pk, key)
+        _discard_after_commit(batch.makerspace_id, item_pk, key)
 
 
 def _finish(batch, scheduled=frozenset()):
@@ -185,7 +186,7 @@ def _apply_locked(batch, prepared):
         item.error_code = problem
         item.save(update_fields=["state", "error_code"])
         if item.file_key and applied:
-            _discard_after_commit(item.pk, item.file_key)
+            _discard_after_commit(batch.makerspace_id, item.pk, item.file_key)
             scheduled.add(item.pk)
     more = batch.items.filter(state="pending").exists()
     if not more:

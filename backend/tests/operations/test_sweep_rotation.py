@@ -202,7 +202,7 @@ def card_jobs():
 
 
 def card_results():
-    """Stalled photo batches and the files of finished card jobs."""
+    """Stalled and expired photo batches, and the files of finished card jobs."""
     from apps.card_designs.tasks import purge_expired_card_job_results
     purge_expired_card_job_results.run()
 
@@ -242,7 +242,7 @@ def report_exports():
     (missing_bills, 1), (releases, 2), (subject_exports, 2), (artifacts, 2), (expired_archives, 1),
     (photo_batches, 1), (key_jobs, 1), (escalations, 1), (media_grants, 1),
     (import_payloads, 1), (trials, 1), (announcements, 2),
-    (card_jobs, 3), (card_results, 2), (contributor_notices, 2), (follow_ups, 1),
+    (card_jobs, 3), (card_results, 3), (contributor_notices, 2), (follow_ups, 1),
     (loan_charges, 3), (session_charges, 1), (report_exports, 2),
 ], ids=lambda value: getattr(value, "__name__", ""))
 def test_each_sweep_continues_after_the_last_run(monkeypatch, sweep, passes):

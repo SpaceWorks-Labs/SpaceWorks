@@ -24,7 +24,7 @@ from .images import normalise
 from .models_cutout import CardPhotoBatch, CardPhotoBatchItem
 from . import photo_batch_intake
 from .photo_batch_intake import display_name, plan_uploads
-from .photo_batch_files import consume_file, discard_file  # noqa: F401  (re-exported; defined there)
+from .photo_batch_files import consume_file, discard_file, forget_file, hold_space  # noqa: F401  (re-exported)
 from .photo_names import HolderIndex, match_holder, match_status
 from .storage import put_bytes, signed_url
 from .switches import cutout_on
@@ -256,26 +256,39 @@ def release_item_file(instance, **_kwargs):
 def _drop_objects(batch):
     for item in batch.items.exclude(file_key=""):
         if discard_file(item.file_key):
-            item.file_key = ""
-            item.save(update_fields=["file_key"])
+            forget_file(batch.makerspace_id, item.pk, item.file_key)
 
 
 def purge_expired_batches(limit=50):
     """Photos of an abandoned batch are temporary: gone 7 days after creation, finished or not."""
     from django.db.models import Q
 
+    from apps.operations.cloud_jobs import rotation
+    from apps.operations.sweep_isolation import keep_going
+
     now = timezone.now()
     due = CardPhotoBatch.objects.filter(expires_at__lte=now).filter(
         Q(cleanup_retry_at__isnull=True) | Q(cleanup_retry_at__lte=now))
-    for batch in due.exclude(state=CardPhotoBatch.State.APPLYING).filter(
-            items__file_key__gt="").distinct().order_by("expires_at", "pk")[:limit]:
-        if batch.state == CardPhotoBatch.State.DRAFT:
-            # Conditional claim first: a batch that went APPLYING after the read keeps its photos.
-            claimed = CardPhotoBatch.objects.filter(
-                pk=batch.pk, state=CardPhotoBatch.State.DRAFT).update(state=CardPhotoBatch.State.CANCELLED)
-            if not claimed:
+    rows = due.exclude(state=CardPhotoBatch.State.APPLYING).filter(
+        pk__in=CardPhotoBatchItem.objects.filter(file_key__gt="").values("batch_id"))
+    # In turn: a batch of a space that takes no writes now stays due and must not hold back the others.
+    for batch in rotation.batch(rows, "card-photo-batch-expired", limit):
+        with keep_going("card_photo_batches", batch_id=batch.pk):
+            if not _claim_expired(batch):
                 continue
-        _drop_objects(batch)
-        if batch.items.exclude(file_key="").exists():
-            CardPhotoBatch.objects.filter(pk=batch.pk).update(cleanup_retry_at=now + timedelta(hours=6))
+            _drop_objects(batch)
+            if batch.items.exclude(file_key="").exists():
+                with transaction.atomic():
+                    hold_space(batch.makerspace_id)
+                    CardPhotoBatch.objects.filter(pk=batch.pk).update(cleanup_retry_at=now + timedelta(hours=6))
     return 0
+
+
+@transaction.atomic
+def _claim_expired(batch):
+    """The space takes writes, and the batch is closed: one that went APPLYING after the read keeps its photos."""
+    hold_space(batch.makerspace_id)
+    if batch.state != CardPhotoBatch.State.DRAFT:
+        return True
+    return bool(CardPhotoBatch.objects.filter(
+        pk=batch.pk, state=CardPhotoBatch.State.DRAFT).update(state=CardPhotoBatch.State.CANCELLED))

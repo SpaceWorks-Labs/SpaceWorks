@@ -125,5 +125,5 @@ def test_reminder_discovery_is_empty_off_and_restores_same_due_debt(key):
     now = timezone.now()
     def read():
         return [(item.subject, item.kind) for item in discover_payments(space, now, 50, ZoneInfo(space.timezone))]
-    expected = [(str(payment.pk), kind) for kind in ("day:-3", "day:-1", "day:0", "day:2", "day:5")]
+    expected = [(str(payment.pk), "day:0")]  # one pass asks only for the step due now; the debt falls due now
     read_policy_cycle(space, {"debt": payment, "policy": policy}, key, read, expected, [])

@@ -38280,6 +38280,7 @@ export type SpaceRestore = {
 
 export type SpaceRestoreConfirm = {
   "confirm_slug": string;
+  "without_missing_files"?: boolean;
 };
 
 export type SpaceRestoreCreate = {

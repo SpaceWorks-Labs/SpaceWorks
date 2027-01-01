@@ -66,14 +66,16 @@ class SpaceRestoreConfirmView(APIView):
 
     @extend_schema(tags=TAGS, summary="Confirm a previewed makerspace restore",
                    description="Requires recent re-authentication and the makerspace's slug. A safety "
-                   "backup of the live space is taken first; the restore refuses if it fails.",
+                   "backup of the live space is taken first; the restore refuses if it fails. Where the "
+                   "preview counts files that would be missing, without_missing_files must be true.",
                    request=SpaceRestoreConfirmSerializer,
                    responses={202: SpaceRestoreSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **REAUTH_ERRORS, **errors(423)})
     def post(self, request, restore_id):
         op = get_object_or_404(MakerspaceRestoreOperation.objects.select_related("makerspace"), pk=restore_id)
         serializer = SpaceRestoreConfirmSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        op = services.confirm_restore(request.user, op, serializer.validated_data["confirm_slug"])
+        op = services.confirm_restore(request.user, op, serializer.validated_data["confirm_slug"],
+                                      serializer.validated_data["without_missing_files"])
         return Response(SpaceRestoreSerializer(op, context={"request": request}).data, status=status.HTTP_202_ACCEPTED)
 
 

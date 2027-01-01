@@ -69392,7 +69392,7 @@
         "/api/v1/admin/events/{id}/prize-outcomes/": {
             "get": {
                 "operationId": "api_v1_admin_events_prize_outcomes_retrieve",
-                "description": "Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager). 403 full_session_required outside an interactive browser session.",
+                "description": "Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager).",
                 "summary": "List prize outcomes",
                 "parameters": [
                     {
@@ -290491,6 +290491,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/account/exports/{job_id}/download": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_account_exports_download_create",
+                "description": "The file holds the person's own payouts. 403 full_session_required for access tokens and API clients.",
                 "summary": "Sign a short-lived personal export download URL",
                 "parameters": [
                     {
@@ -306777,7 +306778,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/events/{id}/prize-awards/{award_id}/claim/": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_events_prize_awards_claim_create",
-                "description": "Give where to be paid (the space's accepted payee templates) and, optionally, a PAN. Encrypted; returned masked. 409 claim_window_closed after the window.",
+                "description": "Give where to be paid (the space's accepted payee templates) and, optionally, a PAN. Encrypted; returned masked. 409 claim_window_closed after the window. 403 full_session_required for access tokens and API clients.",
                 "summary": "Submit my prize claim",
                 "parameters": [
                     {
@@ -306993,7 +306994,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/events/{id}/prize-awards/{award_id}/claim/remove/": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_events_prize_awards_claim_remove_create",
-                "description": "Remove my payee details and PAN while unpaid.",
+                "description": "Remove my payee details and PAN while unpaid. 403 full_session_required for access tokens and API clients.",
                 "summary": "Remove my prize claim details",
                 "parameters": [
                     {
@@ -307209,7 +307210,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/events/{id}/prize-awards/{award_id}/split/": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_events_prize_awards_split_create",
-                "description": "The winning team's leader proposes how the prize is shared; members confirm each share.",
+                "description": "The winning team's leader proposes how the prize is shared; members confirm each share. 403 full_session_required for access tokens and API clients.",
                 "summary": "Propose a prize split",
                 "parameters": [
                     {
@@ -307425,7 +307426,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/events/{id}/prize-shares/{share_id}/confirm/": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_events_prize_shares_confirm_create",
-                "description": "Answer a proposed prize share.",
+                "description": "Answer a proposed prize share. 403 full_session_required for access tokens and API clients.",
                 "summary": "Confirm my prize share",
                 "parameters": [
                     {
@@ -307641,7 +307642,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/events/{id}/prize-shares/{share_id}/decline/": {
             "post": {
                 "operationId": "api_v1_member_makerspaces_events_prize_shares_decline_create",
-                "description": "Answer a proposed prize share.",
+                "description": "Answer a proposed prize share. 403 full_session_required for access tokens and API clients.",
                 "summary": "Decline my prize share",
                 "parameters": [
                     {
@@ -329979,7 +329980,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/prizes/": {
             "get": {
                 "operationId": "api_v1_member_makerspaces_prizes_retrieve",
-                "description": "My prizes in this space: status, my share, my payout (gross, tax, net) and my claim, masked.",
+                "description": "My prizes in this space: status, my share, my payout (gross, tax, net) and my claim, masked. 403 full_session_required for access tokens and API clients.",
                 "summary": "List my event prizes",
                 "parameters": [
                     {

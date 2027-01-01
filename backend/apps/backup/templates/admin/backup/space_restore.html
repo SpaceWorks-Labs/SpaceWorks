@@ -65,7 +65,8 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <ul>{% for key in preview.payment_accounts_changed %}<li>{% if key == "connect" %}{% translate "Stripe Connect" %}{% else %}{{ key|title }}{% endif %}</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.damaged_files.count %}
-<p><strong>{% translate "Files in this backup are damaged or missing. Choose another restore point." %}</strong> {{ preview.damaged_files.count }}: {{ preview.damaged_files.names|join:", " }}</p>
+<p><strong>{% blocktranslate trimmed with files=preview.damaged_files.count %}Files that would be missing after this restore, because they are damaged or missing in the backup and the storage has no intact copy: {{ files }}.{% endblocktranslate %}</strong> {% translate "These records lose them:" %}</p>
+<ul>{% for row in preview.damaged_files.records %}<li>{{ row.name }}: {{ row.count }} ({{ row.first|join:", " }})</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.stations_to_set_up %}
 <p><strong>{% translate "Station devices (kiosk, check-in) of this space must be set up again afterwards." %}</strong> {% blocktranslate trimmed with stations=preview.stations_to_set_up %}Stations: {{ stations }}.{% endblocktranslate %}</p>
@@ -102,6 +103,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
   <input type="hidden" name="action" value="confirm">
   <label for="confirm-slug">{% translate "Type" %} <code>{{ space.slug }}</code> {% translate "to restore this space" %}</label><br>
   <input id="confirm-slug" name="confirm_slug" autocomplete="off" required>
+  {% if preview.damaged_files.count %}<p><label><input type="checkbox" name="without_missing_files" value="1" required> {% blocktranslate trimmed with files=preview.damaged_files.count %}Restore without these {{ files }} files{% endblocktranslate %}</label></p>{% endif %}
   <button type="submit">{% blocktranslate trimmed with name=space.name %}Restore {{ name }}{% endblocktranslate %}</button>
 </form>
 {% endif %}
@@ -116,6 +118,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <p>{% translate "Kept as people left it after the backup:" %}</p>
 <ul>{% for row in report.withdrawals_kept %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
 {% endif %}
+{% if report.files_missing %}<p><strong>{% blocktranslate trimmed with files=report.files_missing %}Restored without {{ files }} files that were damaged or missing.{% endblocktranslate %}</strong></p>{% endif %}
 {% if report.also_deleted %}
 <p>{% translate "Also deleted, because they belong to records that go:" %}</p>
 <ul>{% for row in report.also_deleted %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>

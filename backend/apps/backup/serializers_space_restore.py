@@ -38,6 +38,8 @@ class SpaceRestoreCreateSerializer(serializers.Serializer):
 
 class SpaceRestoreConfirmSerializer(serializers.Serializer):
     confirm_slug = serializers.CharField(max_length=100, help_text="The makerspace's slug, typed exactly.")
+    without_missing_files = serializers.BooleanField(
+        default=False, help_text="Accepts restoring without the files the preview counts as damaged or missing.")
 
 
 class BackupScheduleSpaceSerializer(serializers.Serializer):

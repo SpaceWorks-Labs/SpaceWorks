@@ -155,6 +155,18 @@ The same two commands apply when `.env` has `SPACEWORKS_DATABASE=external`. Diff
 - The host copies the archive's database dump there too and checks it against the archive's signature before using it.
 - The client is chosen by the server's major version (16 or 17); another major is refused.
 
+### A damaged or missing file in a one-space restore point
+
+A damaged file does not block an emergency restore.
+
+- A file the storage still holds intact, or that no restored record needs, is not counted.
+- For any other file the preview says how many would be missing and which records lose them (type, number
+  and the first few names).
+- To go on, tick **Restore without these N files** and type the space's slug. Without the tick the restore is
+  refused. The activity log records the number. Nothing the storage still holds is overwritten or deleted for it.
+- If more files are lost between the preview and the restore, it stops and asks for a new preview.
+- A restore point whose records (not its files) are damaged cannot be restored. Choose another one.
+
 ### Restore one space from a whole-deployment archive
 
 Extract the space on a trusted machine and copy only the decrypted directory to the host

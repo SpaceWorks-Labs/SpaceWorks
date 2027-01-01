@@ -27505,9 +27505,6 @@ msgstr "Files authorized for this assignment"
 msgid "Files expired"
 msgstr "Files expired"
 
-msgid "Files in this backup are damaged or missing. Choose another restore point."
-msgstr "Files in this backup are damaged or missing. Choose another restore point."
-
 msgid "Files only"
 msgstr "Files only"
 
@@ -27517,8 +27514,11 @@ msgstr "Files private"
 msgid "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 msgstr "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 
-msgid "Files: {damagedCount}. For example: {names}"
-msgstr "Files: {damagedCount}. For example: {names}"
+msgid "Files that would be missing after this restore: {damagedCount}"
+msgstr "Files that would be missing after this restore: {damagedCount}"
+
+msgid "Files: {missingCount}."
+msgstr "Files: {missingCount}."
 
 msgid "Files: {title}"
 msgstr "Files: {title}"
@@ -58395,11 +58395,17 @@ msgstr "Restore version {chosen}?"
 msgid "Restore with"
 msgstr "Restore with"
 
+msgid "Restore without these {damagedCount} files"
+msgstr "Restore without these {damagedCount} files"
+
 msgid "Restore your account"
 msgstr "Restore your account"
 
 msgid "Restore…"
 msgstr "Restore…"
+
+msgid "Restored without files that were damaged or missing."
+msgstr "Restored without files that were damaged or missing."
 
 msgid "Restored, held for review"
 msgstr "Restored, held for review"
@@ -72956,6 +72962,9 @@ msgstr "They accept while signed in, or create an account with this address."
 msgid "They approve each renewal of {planName}. You will be told when it opens."
 msgstr "They approve each renewal of {planName}. You will be told when it opens."
 
+msgid "They are damaged or missing in the backup, and the storage has no intact copy. These records lose them:"
+msgstr "They are damaged or missing in the backup, and the storage has no intact copy. These records lose them:"
+
 msgid "They are kept in private storage and shown through short-lived links. A space can let photo files expire after a retention period; the record of the scan, the remark and who did what stays."
 msgstr "They are kept in private storage and shown through short-lived links. A space can let photo files expire after a retention period; the record of the scan, the remark and who did what stays."
 
@@ -75611,6 +75620,9 @@ msgstr "Tick off {guest}, {recordedAt}"
 
 msgid "Tick only after the guest has read and accepted the current waiver."
 msgstr "Tick only after the guest has read and accepted the current waiver."
+
+msgid "Tick the box about the missing files and type the space's slug to confirm."
+msgstr "Tick the box about the missing files and type the space's slug to confirm."
 
 msgid "Tick the box to confirm you understand."
 msgstr "Tick the box to confirm you understand."

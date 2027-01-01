@@ -101,7 +101,7 @@ describe("one-space backup and restore", () => {
     fireEvent.change(screen.getByLabelText(/to confirm/i), { target: { value: "lab" } });
     fireEvent.click(screen.getByRole("button", { name: "Restore this space" }));
     await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/space-restores/r-1/confirm",
-      { method: "POST", body: JSON.stringify({ confirm_slug: "lab" }) }));
+      { method: "POST", body: JSON.stringify({ confirm_slug: "lab", without_missing_files: false }) }));
   });
 
   const flow = (over: object) => {
@@ -183,11 +183,25 @@ describe("one-space backup and restore", () => {
     expect(screen.getByText(/Makerspaces #1 is in the backup, but its slug is used by another record now/)).toBeVisible();
   });
 
-  it("blocks on damaged files and says how many stations must be set up again", async () => {
-    flow({ blocked: true, preview: { ...PREVIEW, blocked: true, damaged_files: { count: 2, names: ["evidence/a.jpg"] }, stations_to_set_up: 3 } });
-    expect(await screen.findByText(/Files in this backup are damaged or missing/)).toBeVisible();
-    expect(screen.getByText(/Files: 2\. For example: evidence\/a\.jpg/)).toBeVisible();
+  it("asks for a tick before restoring without missing files, and says how many stations need setting up", async () => {
+    flow({ preview: { ...PREVIEW, stations_to_set_up: 3, damaged_files: { count: 2, names: ["evidence/a.jpg"],
+      records: [{ label: "evidence.EvidencePhoto", name: "Evidence photos", count: 2, first: ["#4", "#9"] }] } } });
+    expect(await screen.findByText(/Files that would be missing after this restore: 2/)).toBeVisible();
+    expect(screen.getByText(/Evidence photos: 2 \(#4, #9\)/)).toBeVisible();
     expect(screen.getByText(/Stations: 3\./)).toBeVisible();
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "lab" } });
+    const restore = screen.getByRole("button", { name: "Restore this space" });
+    expect(restore).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(screen.getByRole("checkbox", { name: "Restore without these 2 files" }));
+    fireEvent.click(restore);
+    await waitFor(() => expect(staffRequest).toHaveBeenCalledWith("/admin/space-restores/r-1/confirm",
+      { method: "POST", body: JSON.stringify({ confirm_slug: "lab", without_missing_files: true }) }));
+  });
+
+  it("says after the restore how many files are missing", async () => {
+    flow({ stage: "completed", report: { files_missing: 2 } });
+    expect(await screen.findByText(/Restored without files that were damaged or missing/)).toBeVisible();
+    expect(screen.getByText(/Files: 2\./)).toBeVisible();
   });
 
   it("names the payments that lost what they were for on the done screen too", async () => {

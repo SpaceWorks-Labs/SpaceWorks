@@ -28,7 +28,7 @@ export type SpaceRestorePreview = {
   objects: { count: number; bytes: number };
   inbound_relinked: number;
   /** Kept payments whose subject goes, or comes back as it was before the money moved. */
-  damaged_files?: { count: number; names: string[] };
+  damaged_files?: { count: number; names: string[]; records?: Array<{ label: string; name: string; count: number; first: string[] }> };
   stations_to_set_up?: number;
   /** Records outside the replaced types that go with what the restore removes. */
   also_deleted?: Array<{ label: string; name: string; count: number }>;
@@ -66,7 +66,7 @@ export type SpaceRestore = Refine<Omit<ApiSpaceRestore, "preview_ready_at" | "ap
   progress: { step?: string; percent?: number };
   report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[];
     shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean; payments_without_subject?: SpaceRestorePreview["payments_without_subject"];
-    also_deleted?: SpaceRestorePreview["also_deleted"] };
+    also_deleted?: SpaceRestorePreview["also_deleted"]; files_missing?: number };
 }>;
 export type BackupSchedule = {
   automatic_backups_enabled: boolean;
@@ -99,8 +99,9 @@ export const listSpaceRestores = (makerspaceId: number) =>
 export const startSpaceRestore = (makerspaceId: number, archive: string) =>
   staffRequest<SpaceRestore>(`/admin/makerspace/${makerspaceId}/restores`, { method: "POST", body: JSON.stringify({ archive }) });
 export const getSpaceRestore = (restoreId: string) => staffRequest<SpaceRestore>(`/admin/space-restores/${restoreId}`);
-export const confirmSpaceRestore = (restoreId: string, confirmSlug: string) =>
-  staffRequest<SpaceRestore>(`/admin/space-restores/${restoreId}/confirm`, { method: "POST", body: JSON.stringify({ confirm_slug: confirmSlug }) });
+export const confirmSpaceRestore = (restoreId: string, confirmSlug: string, withoutMissingFiles = false) =>
+  staffRequest<SpaceRestore>(`/admin/space-restores/${restoreId}/confirm`,
+    { method: "POST", body: JSON.stringify({ confirm_slug: confirmSlug, without_missing_files: withoutMissingFiles }) });
 export const abortSpaceRestore = (restoreId: string) =>
   staffRequest<SpaceRestore>(`/admin/space-restores/${restoreId}/abort`, { method: "POST" });
 export const getBackupSchedule = () => staffRequest<BackupSchedule>("/admin/platform/backup-schedule");

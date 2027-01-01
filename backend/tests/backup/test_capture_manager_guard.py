@@ -28,6 +28,7 @@ EXEMPT_RECEIVERS = {
     ("backup/models_restore.py", "cls"): "singleton recovery-state row",
     ("backup/recovery.py", "challenge"): "loop over five named challenge models",
     ("backup/space_restore_objects.py", "archive"): "SpaceArchive.objects() is a method",
+    ("backup/space_restore_damage.py", "archive"): "SpaceArchive.objects() is a method",
     ("backup/space_restore_preview.py", "archive"): "SpaceArchive.objects() is a method",
     ("tenant_migration/target_cutover.py", "import_job.__class__"): "the import job row itself",
     ("tenant_migration/tenant_restore_objects.py", "type(makerspace)"): "the Makerspace row itself",

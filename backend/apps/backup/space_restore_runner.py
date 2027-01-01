@@ -15,6 +15,7 @@ from django.utils.translation import gettext
 
 from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
 from .space_restore_checks import loan_links_refused
+from .space_restore_damage import damaged_files, require_accepted, require_still_there
 from .space_restore_plan import SpaceRestoreError
 from .space_restore_sealing import spare_key
 from apps.core.lock_order import lock_makerspace
@@ -83,10 +84,23 @@ def run_apply(op_id):
                          "removed_rows": sum(report["removed"].values()),
                          "restored_rows": sum(report["restored"].values()),
                          "money_after_restore_point": len(report["money_after_restore_point"]),
-                         "objects_restored": report.get("objects_restored", 0)})
+                         "objects_restored": report.get("objects_restored", 0),
+                         "files_missing": report.get("files_missing", 0)})
         from .space_restore_notifications import notify_outcome
         notify_outcome(done)
     return done
+
+
+def _files_to_go_without(op, archive):
+    """(files the copy skips, number of files that will be missing), never more than was accepted."""
+    from .space_restore_apply import restore_order
+    from .space_restore_plan import SpaceArchive
+    from .space_restore_skips import planned_skips
+
+    view = SpaceArchive(archive.root)  # its own reading: apply plans the opened one itself
+    found = damaged_files(op.makerspace, view, planned_skips(op.makerspace, view, restore_order(view)))
+    require_accepted(found, (op.preview.get("damaged_files") or {}).get("missing", []))
+    return found["tolerated"], found["count"]
 
 
 def _safety_backup(op):
@@ -117,6 +131,7 @@ def _apply_and_restore_objects(op):
     owner_id = op.pk  # so the resume sweep can tell this restore's gate if the worker dies
     leases = []
     with opened_space_archive(op.archive, space) as archive:
+        tolerated, missing = _files_to_go_without(op, archive)  # hashed before the space is closed
         spare = spare_key(space.pk)  # the key service is asked before the space is closed
         try:
             with quiesced_snapshot(space, op.confirmed_by, owner_id=owner_id, on_claim=leases.append):
@@ -130,7 +145,9 @@ def _apply_and_restore_objects(op):
                 wanted, resting = named_files(space.pk)
                 files_before = wanted | resting
                 payment_account = account_before(locked)
+                require_still_there(archive, tolerated)
                 report = apply_space_restore(locked, archive, spare=spare)
+                report["files_missing"] = missing
                 from apps.data_export.loan_context_integrity import validate_loan_context_import
                 try:
                     validate_loan_context_import(locked.pk)
@@ -151,7 +168,7 @@ def _apply_and_restore_objects(op):
                 _reopen_own_gate(space, lease, op.confirmed_by)
         tell_after_restore(payment_account, space, op.confirmed_by)  # the gate is open again
         report["account_pictures_followed"] = follow_account_pictures(space.pk)
-        restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(space.pk))
+        restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(space.pk), tolerated=tolerated)
         report.update(delete_files_of_removed_rows(op, restored.pop("archived")), **restored)
     return report
 
@@ -210,7 +227,8 @@ def _retry_object_copy(op):
             raise SpaceRestoreError("deployment_busy", gettext("A whole-platform restore or quiescence is active."))
         with opened_space_archive(op.archive, op.makerspace) as archive:
             follow_account_pictures(op.makerspace_id)
-            restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id))
+            restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id),
+                                       tolerated=(op.preview.get("damaged_files") or {}).get("tolerated", ()))
         deleted = delete_files_of_removed_rows(op, restored.pop("archived"))
     return {**op.report, **restored, **deleted}
 

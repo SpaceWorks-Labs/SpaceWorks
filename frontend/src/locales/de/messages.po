@@ -27505,9 +27505,6 @@ msgstr "Für diese Zuweisung autorisierte Dateien"
 msgid "Files expired"
 msgstr "Dateien abgelaufen"
 
-msgid "Files in this backup are damaged or missing. Choose another restore point."
-msgstr "Dateien in diesem Backup sind beschädigt oder fehlen. Wähle einen anderen Wiederherstellungspunkt."
-
 msgid "Files only"
 msgstr "Nur Dateien"
 
@@ -27517,8 +27514,11 @@ msgstr "Dateien privat"
 msgid "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 msgstr "Dateien bleiben privat. Das Kopieren eines gespeicherten Lebenslaufs erzeugt eine separate Veranstaltungskopie. Der Zugriff von Sponsoren auf Recruiting braucht unten eine eigene Auswahl."
 
-msgid "Files: {damagedCount}. For example: {names}"
-msgstr "Dateien: {damagedCount}. Zum Beispiel: {names}"
+msgid "Files that would be missing after this restore: {damagedCount}"
+msgstr "Dateien, die nach dieser Wiederherstellung fehlen würden: {damagedCount}"
+
+msgid "Files: {missingCount}."
+msgstr "Dateien: {missingCount}."
 
 msgid "Files: {title}"
 msgstr "Dateien: {title}"
@@ -58395,11 +58395,17 @@ msgstr "Version {chosen} wiederherstellen?"
 msgid "Restore with"
 msgstr "Wiederherstellen mit"
 
+msgid "Restore without these {damagedCount} files"
+msgstr "Ohne diese {damagedCount} Dateien wiederherstellen"
+
 msgid "Restore your account"
 msgstr "Dein Konto wiederherstellen"
 
 msgid "Restore…"
 msgstr "Wiederherstellen…"
+
+msgid "Restored without files that were damaged or missing."
+msgstr "Ohne Dateien wiederhergestellt, die beschädigt waren oder fehlten."
 
 msgid "Restored, held for review"
 msgstr "Wiederhergestellt, zur Prüfung zurückgehalten"
@@ -72956,6 +72962,9 @@ msgstr "Sie nehmen an, während sie angemeldet sind, oder erstellen mit dieser A
 msgid "They approve each renewal of {planName}. You will be told when it opens."
 msgstr "Sie genehmigen jede Verlängerung von {planName}. Du wirst informiert, wenn sie geöffnet wird."
 
+msgid "They are damaged or missing in the backup, and the storage has no intact copy. These records lose them:"
+msgstr "Sie sind in der Sicherung beschädigt oder fehlen, und der Speicher hat keine unversehrte Kopie. Diese Einträge verlieren sie:"
+
 msgid "They are kept in private storage and shown through short-lived links. A space can let photo files expire after a retention period; the record of the scan, the remark and who did what stays."
 msgstr "Sie werden in privatem Speicher aufbewahrt und über kurzlebige Links angezeigt. Ein Space kann Fotodateien nach einer Aufbewahrungsfrist ablaufen lassen; der Scan-Eintrag, die Bemerkung und wer was getan hat bleiben erhalten."
 
@@ -75611,6 +75620,9 @@ msgstr "{guest} abhaken, {recordedAt}"
 
 msgid "Tick only after the guest has read and accepted the current waiver."
 msgstr "Setze das Häkchen erst, wenn der Gast den aktuellen Haftungsverzicht gelesen und akzeptiert hat."
+
+msgid "Tick the box about the missing files and type the space's slug to confirm."
+msgstr "Setze das Häkchen zu den fehlenden Dateien und gib zur Bestätigung den Kurznamen des Space ein."
 
 msgid "Tick the box to confirm you understand."
 msgstr "Setze das Häkchen, um zu bestätigen, dass du es verstanden hast."

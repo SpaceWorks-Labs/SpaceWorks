@@ -10182,8 +10182,31 @@ msgstr "Konto #%(account)s &rarr; #%(survivor)s"
 msgid "These people are not told automatically. Contact each one, and refund them where needed."
 msgstr "Diese Personen werden nicht automatisch benachrichtigt. Melde dich bei jeder und erstatte das Geld, wo nötig."
 
-msgid "Files in this backup are damaged or missing. Choose another restore point."
-msgstr "Dateien in diesem Backup sind beschädigt oder fehlen. Wähle einen anderen Wiederherstellungspunkt."
+#, python-format
+msgid "Files that would be missing after this restore, because they are damaged or missing in the backup and the storage has no intact copy: %(files)s."
+msgstr "Dateien, die nach dieser Wiederherstellung fehlen würden, weil sie im Backup beschädigt sind oder fehlen und der Speicher keine unversehrte Kopie hat: %(files)s."
+
+msgid "These records lose them:"
+msgstr "Diese Einträge verlieren sie:"
+
+#, python-format
+msgid "Restore without these %(files)s files"
+msgstr "Ohne diese %(files)s Dateien wiederherstellen"
+
+#, python-format
+msgid "Restored without %(files)s files that were damaged or missing."
+msgstr "Ohne %(files)s Dateien wiederhergestellt, die beschädigt waren oder fehlten."
+
+#, python-format
+msgid "More files are damaged or missing than the preview showed (%(count)s, for example %(names)s). Make a new preview. Nothing was changed."
+msgstr "Es sind mehr Dateien beschädigt oder verschwunden, als die Vorschau gezeigt hat (%(count)s, zum Beispiel %(names)s). Erstelle eine neue Vorschau. Nichts wurde geändert."
+
+msgid "The unpacked backup changed while it was being restored. Nothing was changed."
+msgstr "Das entpackte Backup hat sich während der Wiederherstellung verändert. Nichts wurde geändert."
+
+#, python-format
+msgid "Tick \"Restore without these %(count)s files\" to restore without them, or choose another restore point."
+msgstr "Setze das Häkchen „Ohne diese %(count)s Dateien wiederherstellen“, um ohne sie wiederherzustellen, oder wähle einen anderen Wiederherstellungspunkt."
 
 msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
 msgstr "Die Stationsgeräte (Kiosk, Check-in) dieses Space müssen danach neu eingerichtet werden."
@@ -10194,10 +10217,6 @@ msgstr "Stationen: %(stations)s."
 
 msgid "the loan link would no longer match"
 msgstr "die Verknüpfung der Ausleihe würde nicht mehr passen"
-
-#, python-format
-msgid "Files in the backup are damaged or missing (%(count)s, for example %(names)s). Choose another restore point. Nothing was changed."
-msgstr "Dateien im Backup sind beschädigt oder fehlen (%(count)s, zum Beispiel %(names)s). Wähle einen anderen Wiederherstellungspunkt. Nichts wurde geändert."
 
 msgid "A loan that is linked to an event or a booking would not match the restored records. Change or remove that link, then make a new preview. Nothing was changed."
 msgstr "Eine Ausleihe, die mit einem Event oder einer Buchung verknüpft ist, würde nicht zu den wiederhergestellten Einträgen passen. Ändere oder entferne diese Verknüpfung und erstelle dann eine neue Vorschau. Nichts wurde geändert."

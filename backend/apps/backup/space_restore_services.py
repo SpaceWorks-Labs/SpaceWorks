@@ -68,13 +68,15 @@ def transition(op_id, expected, stage, **fields):
     return op
 
 
-def confirm_restore(actor, op, typed_slug):
+def confirm_restore(actor, op, typed_slug, without_missing_files=False):
     _require_superadmin(actor)
     if typed_slug != op.makerspace.slug:
         raise ValidationError({"detail": gettext("Type the makerspace's slug exactly to confirm."), "code": "confirmation_mismatch"})
-    if (op.preview.get("damaged_files") or {}).get("count"):
-        raise ValidationError({"detail": gettext("Files in this backup are damaged or missing. Choose another restore point."),
-                               "code": "archive_files_damaged"})
+    missing = (op.preview.get("damaged_files") or {}).get("count", 0)
+    if missing and not without_missing_files:
+        raise ValidationError({"detail": gettext(
+            "Tick \"Restore without these %(count)s files\" to restore without them, or choose another restore point."
+        ) % {"count": missing}, "code": "missing_files_not_accepted"})
     if op.preview.get("blocked"):
         raise ValidationError({"detail": gettext("Rows outside this space would be left pointing at removed rows."),
                                "code": "dangling_references"})
@@ -86,7 +88,8 @@ def confirm_restore(actor, op, typed_slug):
             raise ValidationError({"detail": gettext("This restore is not waiting for confirmation."),
                                    "code": "stage_conflict"})
         audit.record(actor, "backup.space_restore_confirmed", makerspace=moved.makerspace, target=moved,
-                     meta={"restore_id": str(moved.pk), "archive_id": str(moved.archive_id)})
+                     meta={"restore_id": str(moved.pk), "archive_id": str(moved.archive_id),
+                           "files_missing": missing})
     from .tasks_space_restore import dispatch_apply
     dispatch_apply(moved)
     return moved

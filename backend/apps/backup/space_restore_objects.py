@@ -101,8 +101,13 @@ def validate_archive_objects(archive):
         raise SpaceRestoreError("archive_unreadable", "Some archived files have no matching archived row.")
 
 
-def restore_objects(archive, operation_id, *, allowed_keys=None):
-    """Bring the archived bytes back; ``allowed_keys`` are those a row names now, so nothing else is uploaded."""
+def restore_objects(archive, operation_id, *, allowed_keys=None, tolerated=()):
+    """Bring the archived bytes back; ``allowed_keys`` are those a row names now, so nothing else is uploaded.
+
+    ``tolerated`` are files the backup does not hold intact and the restore goes on without (decision 2456):
+    the store's own copy, whatever it is, is neither overwritten nor deleted.
+    """
+    skip = {tuple(file) for file in tolerated}
     restored = verified = 0
     archived = set()
     left_out = left_out_files(archive)
@@ -113,10 +118,12 @@ def restore_objects(archive, operation_id, *, allowed_keys=None):
         archived.add((kind, key))
         if item.get("retention_state") == "expired":
             continue
-        if _matches(kind, key, item["sha256"]):
+        if stored_matches(kind, key, item["sha256"]):
             verified += 1
             continue
         path = archive.object_path(item)
+        if (kind, key) in skip and (not path.is_file() or sha256_file(path) != item["sha256"]):
+            continue
         if not path.is_file():
             raise SpaceRestoreError("archive_unreadable", f"Archived object {key!r} is missing.")
         if sha256_file(path) != item["sha256"]:
@@ -127,7 +134,7 @@ def restore_objects(archive, operation_id, *, allowed_keys=None):
             object_storage.copy_from_staging(staging, kind, key, item.get("content_type", ""))
         finally:
             object_storage.delete_object("private", staging)
-        if not _matches(kind, key, item["sha256"]):
+        if not stored_matches(kind, key, item["sha256"]):
             raise SpaceRestoreError("object_verification_failed", f"Restored object {key!r} did not verify.")
         restored += 1
     return {"objects_verified": verified, "objects_restored": restored, "archived": archived}
@@ -154,7 +161,7 @@ def delete_unreferenced(before, after):
     return {"objects_deleted": deleted, "object_deletes_failed": len(failed)}, failed
 
 
-def _matches(kind, key, sha256):
+def stored_matches(kind, key, sha256):
     if not object_storage.object_exists(kind, key):
         return False
     return object_storage.digest_object(kind, key)[1] == sha256

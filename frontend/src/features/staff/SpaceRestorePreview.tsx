@@ -65,6 +65,14 @@ export function AlsoDeleted({ rows }: { rows?: Preview["also_deleted"] }) {
     <ul className="grid list-disc gap-1 ps-5">{rows.map(row => <li key={row.label} className="break-words tabular-nums">{typeName(row)}: {row.count}</li>)}</ul></div> : null;
 }
 
+/** Files the restore would go on without, and the records that lose them. */
+function MissingFiles({ files }: { files?: Preview["damaged_files"] }) {
+  return files?.count ? <div>
+    <Callout size="inline" tone="danger" lead={t`Files that would be missing after this restore: ${ph({ damagedCount: files.count })}`}
+      body={t`They are damaged or missing in the backup, and the storage has no intact copy. These records lose them:`} />
+    <ul className="grid list-disc gap-1 ps-5">{files.records?.map(row => <li key={row.label} className="break-words tabular-nums">{typeName(row)}: {row.count} ({row.first.join(", ")})</li>)}</ul></div> : null;
+}
+
 /** What a restore would keep, lose, clear or refuse, with the names of what is affected. */
 export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
   const { preview } = op;
@@ -76,7 +84,7 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
     {op.blocked && preview.blocking?.length ? <ul className="grid list-disc gap-1 ps-5">
       {preview.blocking.map(row => <li key={`${row.model}-${row.pk}-${row.field}`} className="break-words">{blockReason(row)}</li>)}
       {hidden > 0 ? <li>{t`More that are not shown: ${ph({ hidden })}`}</li> : null}</ul> : null}
-    {preview.damaged_files?.count ? <Callout size="inline" tone="danger" lead={t`Files in this backup are damaged or missing. Choose another restore point.`} body={t`Files: ${ph({ damagedCount: preview.damaged_files.count })}. For example: ${ph({ names: preview.damaged_files.names.join(", ") })}`} /> : null}
+    <MissingFiles files={preview.damaged_files} />
     {preview.stations_to_set_up ? <Callout size="inline" tone="warn" lead={t`Station devices (kiosk, check-in) of this space must be set up again afterwards.`} body={t`Stations: ${ph({ stationCount: preview.stations_to_set_up })}. Give each one a new station link and PIN.`} /> : null}
     {preview.no_manager_left ? <Callout size="inline" tone="warn" lead={t`After this restore nobody can manage the whole space.`} body={t`The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls.`} /> : null}
     {preview.payment_accounts_changed?.length ? <Callout size="inline" tone="warn" lead={t`This restore changes where online payments go.`} body={t`The payment account or keys go back to those in the backup for: ${ph({ providers: preview.payment_accounts_changed.map(key => paymentAccounts()[key] ?? key).join(", ") })}. The people who manage payments are told.`} /> : null}

@@ -122,7 +122,8 @@ class MakerspaceBackupAdminMixin:
             try:
                 require_recent_reauth(request)
                 if request.POST.get("action") == "confirm":
-                    services.confirm_restore(request.user, op, request.POST.get("confirm_slug", ""))
+                    services.confirm_restore(request.user, op, request.POST.get("confirm_slug", ""),
+                                             request.POST.get("without_missing_files") == "1")
                 elif request.POST.get("action") == "abort":
                     services.abort_restore(request.user, op)
             except APIException as exc:

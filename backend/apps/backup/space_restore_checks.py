@@ -1,41 +1,15 @@
-"""Further things apply would refuse or change, asked by the preview too: damaged files in the backup,
-loan links that would no longer match the restored records, and station devices that lose their access.
+"""Further things apply would refuse or change, asked by the preview too: loan links that would no longer
+match the restored records, and station devices that lose their access.
 """
 
 from django.apps import apps
 from django.utils.translation import gettext
 
-from .digests import sha256_file
-from .space_restore_org_cards import left_out_files
 from .space_restore_plan import SpaceRestoreError
 from .space_restore_users import UserRemap
 
 NAMED = 5
-
-
-def damaged_files(archive):
-    """{count, names}: files the backup lists that are not there or do not have their recorded hash.
-
-    Each file is read in pieces. Only the storage names are reported, never anything out of a file.
-    """
-    left_out = left_out_files(archive)
-    names = []
-    for item in archive.objects():
-        if item.get("retention_state") == "expired" or (item["bucket_kind"], item["key"]) in left_out:
-            continue
-        path = archive.object_path(item)
-        if not path.is_file() or sha256_file(path) != item["sha256"]:
-            names.append(item["key"])
-    return {"count": len(names), "names": names[:NAMED]}
-
-
-def require_sound_files(archive):
-    damaged = damaged_files(archive)
-    if damaged["count"]:
-        raise SpaceRestoreError("archive_files_damaged", gettext(
-            "Files in the backup are damaged or missing (%(count)s, for example %(names)s). "
-            "Choose another restore point. Nothing was changed."
-        ) % {"count": damaged["count"], "names": ", ".join(damaged["names"])})
+LINK = "events.EventLoanContext"
 
 
 def loan_links_refused():
@@ -45,36 +19,61 @@ def loan_links_refused():
     ))
 
 
-def mismatched_loan_links(makerspace, archive):
-    """Blocking rows for event links of loans: they stay as they are live, while the request and the
-    registration they name go back to the backup's. The same rule is proved on the rows after the insert."""
+def mismatched_loan_links(makerspace, archive, planned):
+    """Blocking rows for event links of loans that the restored request and registration would not match.
+
+    The links are a restored type: those of the backup come back. An older backup without them keeps the
+    live ones, except where the request goes too. The same rule is proved on the rows after the insert.
+    """
     if not apps.is_installed("apps.events"):
         return []
     from apps.accounts.loan_context_identity import borrower_aliases
     from apps.accounts.models import User
 
-    contexts = apps.get_model("events", "EventLoanContext")._base_manager.filter(
-        makerspace_id=makerspace.pk, participant_registration__isnull=False,
-    ).select_related("request", "participant_registration")
     users = UserRemap(makerspace, archive, read_only=True)
     requests, registrations = (_returning(archive, label, users)
                                for label in ("hardware_requests.HardwareRequest", "events.EventRegistration"))
     blocked = []
-    for row in contexts.iterator(chunk_size=500):
-        request = requests.get(row.request_id)
-        registration = registrations.get(row.participant_registration_id)
-        requester = request["requester"] if request else row.request.requester_id
-        member = registration["member"] if registration else row.participant_registration.member_id
-        event = registration["event"] if registration else row.participant_registration.event_id
-        borrower = User._base_manager.filter(pk=requester).first()
+    for pk, request_id, event_id, registration_id in _loan_links(makerspace, archive, planned, requests):
+        request = requests.get(request_id) or _live("hardware_requests.HardwareRequest", request_id, "requester")
+        registration = registrations.get(registration_id) or _live(
+            "events.EventRegistration", registration_id, "member", "event")
+        if request is None or registration is None:
+            continue  # the reference itself is refused by the walk
+        borrower = User._base_manager.filter(pk=request["requester"]).first()
         try:
-            fits = event == row.event_id and borrower is not None and member in borrower_aliases(borrower)
+            fits = (str(registration["event"]) == str(event_id) and borrower is not None
+                    and int(registration["member"] or 0) in borrower_aliases(borrower))
         except (ValueError, RuntimeError):
             fits = False
         if not fits:
-            blocked.append({"model": "events.EventLoanContext", "pk": str(row.pk), "field": "participant_registration",
+            blocked.append({"model": LINK, "pk": str(pk), "field": "participant_registration",
                             "references": "events.EventRegistration", "reason": "loan_context"})
     return blocked
+
+
+def _loan_links(makerspace, archive, planned, requests):
+    """(pk, request, event, registration) of every link with a registration that is there after the restore."""
+    model = apps.get_model(LINK)
+    key = model._meta.pk.to_python
+    if archive.carries(LINK):
+        skipped = planned.skipped.get(LINK, set())
+        for row in archive.rows(LINK):
+            fields = row["fields"]
+            if key(row["pk"]) not in skipped and fields.get("participant_registration"):
+                yield (row["pk"], int(fields["request"]), fields.get("event"),
+                       int(fields["participant_registration"]))
+        return
+    live = model._base_manager.filter(makerspace_id=makerspace.pk, participant_registration__isnull=False)
+    replaced = "hardware_requests.HardwareRequest" in archive.replaced_labels()
+    for row in live.values_list("pk", "request_id", "event_id", "participant_registration_id").iterator(500):
+        if not replaced or row[1] in requests:
+            yield row
+
+
+def _live(label, pk, *names):
+    model = apps.get_model(label)
+    return model._base_manager.filter(pk=pk).values(*names).first()
 
 
 def _returning(archive, label, users):

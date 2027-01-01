@@ -1,7 +1,8 @@
 """Which session checks a view method can reach, read from its source.
 
-Two questions per route for `docs/mobile/MOBILE-API-0.12.0.md`: does it refuse a phone with `full_session_required`, and
-does it ask for a recent proof (`recent_reauth_required`)? The walk starts at the view's handler, `initial`, `dispatch` and
+For `docs/mobile/MOBILE-API-0.12.0.md` and `test_writes_ask_like_reads.py`: does a route refuse a phone with
+`full_session_required`, does it refuse tokens and app connections only (`OWN`), and does it ask for a recent proof
+(`recent_reauth_required`)? The walk starts at the view's handler, `initial`, `dispatch` and
 its permission classes, follows calls into `apps.*`, and keeps whether a check is reached ``always`` or only ``sometimes``
 (inside an `if`, a loop, an `except`, behind `and`/`or`, or as a function handed on). An `if request.method ...` is decided
 for the method of the operation; a check whose refusal is caught only asks, so it does not count.
@@ -16,13 +17,17 @@ from apps.accounts import reauthentication
 from apps.payments import payout_session
 from apps.payments.event_payouts import authority
 
-FULL, STEP = "full_session", "step_up"
+FULL, STEP, OWN = "full_session", "step_up", "own_session"
 ALWAYS, SOMETIMES = "always", "sometimes"
 CHECKS = {payout_session.require_full_session: {FULL: ALWAYS}, authority.require_payout_session: {FULL: ALWAYS},
           reauthentication.require_recent_reauth: {STEP: ALWAYS},
+          payout_session.require_own_payout_session: {OWN: ALWAYS},
           payout_session.full_session: {FULL: SOMETIMES}}  # asks without refusing: amounts are left out
+#: `require(full_session(request), ...)` refuses, like the function that does both.
+REFUSING = {"full_session": payout_session.require_full_session,
+            "own_payout_session": payout_session.require_own_payout_session}
 #: Asks only to choose which refusal comes first; the view itself decides who gets in.
-NOT_A_CHECK = {("apps.events.judging.api_common", "initial")}
+NOT_A_CHECK = {("apps.events.judging.api_common", "initial"): payout_session.full_session}
 REFUSALS = {"PermissionDenied", "APIException", "RecentAuthenticationRequired", "Exception"}
 DEPTH = 7
 
@@ -61,6 +66,15 @@ def _catches_refusal(node):
                for handler in node.handlers)
 
 
+def _refuses_without(node):
+    """The sessions that `require(<session> and ..., "full_session_required")` insists on."""
+    if getattr(node.func, "id", None) != "require" or not node.args:
+        return []
+    parts = node.args[0].values if isinstance(node.args[0], ast.BoolOp) and isinstance(node.args[0].op, ast.And) else node.args[:1]
+    names = [getattr(part.func, "id", None) for part in parts if isinstance(part, ast.Call)]
+    return [REFUSING[name] for name in names if name in REFUSING]
+
+
 def _calls(node, sometimes, out, method):
     """(expression of the called or handed-on function, sometimes) for everything below ``node``."""
     later = ()
@@ -82,6 +96,7 @@ def _calls(node, sometimes, out, method):
     else:
         if isinstance(node, ast.Call):
             out.append((node.func, sometimes))
+            out.extend((check, sometimes) for check in _refuses_without(node))
             handed_on = [*node.args, *(keyword.value for keyword in node.keywords)]
             out.extend((value, True) for value in handed_on if isinstance(value, (ast.Name, ast.Attribute)))
         for child in ast.iter_child_nodes(node):
@@ -117,6 +132,8 @@ def _inherited(func, owner, name):
 
 
 def _named(node, scope, owner, func=None):
+    if inspect.isfunction(node):
+        return node
     if isinstance(node, ast.Name):
         return scope.get(node.id)
     if not isinstance(node, ast.Attribute):
@@ -157,8 +174,6 @@ def reached(func, owner, method, depth=DEPTH):
         return CHECKS[func]
     if depth == 0 or not (func.__module__ or "").startswith("apps."):
         return {}
-    if (func.__module__, func.__name__) in NOT_A_CHECK:
-        return {}
     plan = _plan(func, method)
     if plan is None:
         return {}
@@ -169,6 +184,8 @@ def reached(func, owner, method, depth=DEPTH):
         found = {}
         for expression, sometimes in calls:
             target = _named(expression, scope, owner, func)
+            if target is not None and NOT_A_CHECK.get((func.__module__, func.__name__)) is target:
+                continue
             if callable(target) and not inspect.isclass(target):
                 _merge(found, reached(target, owner, method, depth - 1), sometimes=sometimes)
         _known[key] = found

@@ -8,7 +8,7 @@ from rest_framework.response import Response
 
 from apps.payments.payout_session import require_full_session
 from . import finalists, options, payouts, progress
-from .api_common import ERRORS, MONEY, PrivateView, admin_event, paginated, schema
+from .api_common import ERRORS, PrivateView, StaffPayoutView, admin_event, paginated, schema
 from .models_finalists import FinalistAdvance
 from .serializers import CommandInput, ResultEnvelope
 from .serializers_l21b import (
@@ -112,9 +112,9 @@ class ResultsSendEmail(PrivateView):
 @extend_schema_view(get=schema(summary="List prize payouts and payable awards", response=PrizePayoutPage),
                     post=schema(summary="Record a prize payout", request=PayoutInput, response=PayoutRead, status=201,
                                 description="Record a prize payout by hand (record_payment or the Event Manager); "
-                                            "writes one L5 ledger expense. Never moves money."))
-class PrizePayouts(PrivateView):
-    command_permission = MONEY
+                                            "writes one L5 ledger expense. Never moves money. "
+                                            "403 full_session_required outside an interactive browser session."))
+class PrizePayouts(StaffPayoutView):
     def get(self, request, pk):
         require_full_session(request)  # 224(c): prize payouts are payee money, session-only
         rows, awards = payouts.listing(pk, actor=request.user)
@@ -124,10 +124,9 @@ class PrizePayouts(PrivateView):
         return Response(payouts.record_payout(pk, actor=request.user, data=request.data), status=201)
 
 
-class PrizePayoutReverse(PrivateView):
-    command_permission = MONEY
-
+class PrizePayoutReverse(StaffPayoutView):
     @schema(summary="Reverse a recorded prize payout", request=PayoutReverseInput, response=PayoutRead,
-            description="Append a reversal row and void the payout's ledger expense.")
+            description="Append a reversal row and void the payout's ledger expense. "
+                        "403 full_session_required outside an interactive browser session.")
     def post(self, request, pk, payout_id):
         return Response(payouts.reverse_payout(pk, payout_id, actor=request.user, data=request.data))

@@ -1,4 +1,4 @@
-"""A2 staff prize commands retain money traces; no native authorization bypass."""
+"""A2 staff prize commands retain money traces; a phone is refused before anything happens (decision 2471)."""
 from decimal import Decimal
 
 import pytest
@@ -6,9 +6,12 @@ from django.utils import timezone
 
 from tests.events.prize_world_cx11a_a2 import paid, prize
 from tests.events.route_helpers_cx11a_a2 import (
-    audits, command, cycle, judging_switches, missing_event, model,
+    audits, command, cycle, judging_switches, missing_event, model, send,
 )
 from tests.events.test_prize_switch_session_order_cx11a import encrypted_pii, prepared_world
+from tests.modules.switch_matrix_object_helpers import response_pair
+from tests.modules.test_switch_matrix_objects_ev_support import no_domain_writes
+from tests.modules.test_switch_matrix_objects_ev_world import domain_snapshot
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
 
@@ -89,6 +92,16 @@ def test_staff_prize_commands_preserve_exact_outcome_expense_and_audit(operation
             else:
                 assert outcome.ledger_entry_id is None
 
+    if native:
+        before = domain_snapshot()
+        device_scope = "permission_denied"  # the device's own space is checked first
+        for caller, target, code in ((client, kwargs, "full_session_required"), (foreign, kwargs, device_scope),
+                                     (client, missing_event(kwargs), device_scope)):
+            with no_domain_writes():
+                refused = send(caller, "admin-" + operation, target, body)
+            assert response_pair(refused) == (403, code), refused.data
+        assert domain_snapshot() == before
+        return
     features = ["events.prize_payouts", "events.hackathons"]
     if operation in ("prize-split", "prize-forfeit"):
         features.append("events.prize_claims")

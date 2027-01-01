@@ -10,6 +10,8 @@ from uuid import uuid4
 
 from django.utils import timezone
 
+from tests.census.adapters.d07_payout_native import PAYOUT_WRITES
+
 
 @dataclass
 class State:
@@ -25,7 +27,7 @@ SESSION_ONLY = frozenset({"admin-event-registration-private-answers", "admin-mem
 
 
 def session_refused(op, transport):
-    return transport == "native" and op.bare_name in SESSION_ONLY
+    return transport == "native" and (op.bare_name in SESSION_ONLY or (op.bare_name, op.method) in PAYOUT_WRITES)
 
 
 def seed(op, world):

@@ -1,4 +1,5 @@
 """Exact transport/protocol oracles, with their decided or executable contracts."""
+from tests.census.adapters.d07_payout_native import PAYOUT_WRITES
 
 
 # These are restricted-account probe dispositions, not whole-operation exemptions.
@@ -51,7 +52,7 @@ SESSION_ONLY_READS = frozenset({
     ("finance-event-payee-verify", "POST"), ("finance-event-payee-request-correction", "POST"), ("finance-event-payee-reveal", "POST"),
     # 1290 sweep: require a full session before the stage-response finance role check; backend/apps/events/staged_forms/views_admin.py:142-147 and backend/apps/payments/event_payouts/authority.py:23
     ("admin-event-stage-response-finance-detail", "GET"),
-})
+}) | PAYOUT_WRITES
 FULL_SESSION_REQUIRED = (403, "full_session_required")
 # Targetless cross-event lists that are web-only (decisions 173/494/524): a fixed staff device cannot resolve a makerspace
 # target, so a native session is refused 403 `permission_denied` whatever its role (round 14 lane D).

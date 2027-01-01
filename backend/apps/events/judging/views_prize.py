@@ -10,7 +10,7 @@ from apps.payments.payout_session import require_full_session, require_own_payou
 from apps.makerspaces.space_relation import hide_from_strangers
 
 from . import prize_claims, prize_outcomes, prize_reads, prize_shares
-from .api_common import MONEY, MemberView, PrivateView, paginated, schema
+from .api_common import MemberView, PrivateView, StaffPayoutView, paginated, schema
 from .prize_access import admit_finance_read, finance_event, payee_action, read_key
 from .serializers import CommandInput
 from .serializers_prize import (
@@ -19,31 +19,28 @@ from .serializers_prize import (
 )
 
 
-class AdminPrizeSplit(PrivateView):
-    command_permission = MONEY
-
+class AdminPrizeSplit(StaffPayoutView):
     @schema(summary="Record an agreed prize split", request=SplitInput, response=AwardSplitRead,
             description="Staff record a split the team agreed (every share confirmed). events.prize_claims. "
-                        "409 payout_exists once a payout stands.")
+                        "409 payout_exists once a payout stands. "
+                        "403 full_session_required outside an interactive browser session.")
     def post(self, request, pk, award_id):
         return Response(prize_shares.record_split(pk, award_id, actor=request.user, data=request.data))
 
 
-class PrizeFulfil(PrivateView):
-    command_permission = MONEY
-
+class PrizeFulfil(StaffPayoutView):
     @schema(summary="Record prize fulfilment", request=FulfilInput, response=OutcomeRead, status=201,
             description="A non-cash prize handed over or shipped, or a sponsor_direct prize the sponsor paid. "
-                        "Never a ledger entry.")
+                        "Never a ledger entry. "
+                        "403 full_session_required outside an interactive browser session.")
     def post(self, request, pk, award_id):
         return Response(prize_outcomes.fulfil(pk, award_id, actor=request.user, data=request.data), status=201)
 
 
-class PrizeForfeit(PrivateView):
-    command_permission = MONEY
-
+class PrizeForfeit(StaffPayoutView):
     @schema(summary="Forfeit a prize or share", request=ForfeitInput, response=OutcomeRead, status=201,
-            description="After the claim window: an unpaid prize or share is forfeited. No ledger effect.")
+            description="After the claim window: an unpaid prize or share is forfeited. No ledger effect. "
+                        "403 full_session_required outside an interactive browser session.")
     def post(self, request, pk, award_id):
         return Response(prize_outcomes.forfeit(pk, award_id, actor=request.user, data=request.data), status=201)
 
@@ -58,11 +55,10 @@ class PrizeOutcomes(PrivateView):
             finance_event(request.user, pk), actor=request.user), OutcomeRead)
 
 
-class PrizeRecoveryResolve(PrivateView):
-    command_permission = MONEY
-
+class PrizeRecoveryResolve(StaffPayoutView):
     @schema(summary="Resolve a prize recovery", request=RecoveryResolveInput, response=OutcomeRead, status=201,
-            description="Close a recovery: 'repaid' writes a ledger receipt (prize_recovery); 'waived' needs a note.")
+            description="Close a recovery: 'repaid' writes a ledger receipt (prize_recovery); 'waived' needs a note. "
+                        "403 full_session_required outside an interactive browser session.")
     def post(self, request, pk, outcome_id):
         return Response(prize_outcomes.resolve_recovery(pk, outcome_id, actor=request.user, data=request.data),
                         status=201)
@@ -80,10 +76,9 @@ class PrizeClaims(PrivateView):
             return paginated(request, prize_reads.staff_claims(event, actor=request.user), StaffClaimRow)
 
 
-class PrizeClaimVerify(PrivateView):
-    command_permission = MONEY
-
-    @schema(summary="Verify the winner's payee details", request=CommandInput, response=ClaimRead, description="Finance confirms a winner's payee details.")
+class PrizeClaimVerify(StaffPayoutView):
+    @schema(summary="Verify the winner's payee details", request=CommandInput, response=ClaimRead, description="Finance confirms a winner's payee details. "
+                        "403 full_session_required outside an interactive browser session.")
     def post(self, request, pk, share_id):
         return Response(prize_claims.verify(pk, share_id, actor=request.user, data=request.data))
 

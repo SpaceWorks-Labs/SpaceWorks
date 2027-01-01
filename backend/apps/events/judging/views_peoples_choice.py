@@ -12,7 +12,7 @@ from . import peoples_choice_ballots as ballots
 from . import peoples_choice_payouts as pc_payouts
 from . import peoples_choice_results as results
 from . import peoples_choice_votes as votes
-from .api_common import MONEY, MemberView, PrivateView, schema
+from .api_common import MemberView, PrivateView, StaffPayoutView, schema
 from .serializers import CommandInput
 from .serializers_l21b import PayoutRead
 from .serializers_peoples_choice import (
@@ -83,10 +83,9 @@ class PeoplesChoiceVoteVoid(PrivateView):
 @extend_schema_view(get=schema(summary="List payable People's Choice winners", response=PeoplesChoicePayableWinnersRead),
                     post=schema(summary="Record a People's Choice payout", request=PeoplesChoicePayoutInput, response=PayoutRead, status=201,
                                 description="Record a People's choice prize payout by hand (record_payment or the "
-                                            "Event Manager); one L5 ledger expense. Reverse it on the L21b route."))
-class PeoplesChoicePayouts(PrivateView):
-    command_permission = MONEY
-
+                                            "Event Manager); one L5 ledger expense. Reverse it on the L21b route. "
+                                            "403 full_session_required outside an interactive browser session."))
+class PeoplesChoicePayouts(StaffPayoutView):
     def get(self, request, pk):
         require_full_session(request)  # 224(c): prize payouts are payee money, session-only
         return Response({"winners": pc_payouts.payable(pk, actor=request.user)})

@@ -29,7 +29,7 @@ def test_missing_claim_subject_precedes_every_finance_preparation_and_restores(
         calls = block_prize_preparation(blocked)
         with no_writes(http=True):
             denied = send(client, "admin-prize-claim-" + operation, kwargs, body)
-        expected = (403, "full_session_required") if native and operation == "reveal" else (404, "not_found")
+        expected = (403, "full_session_required") if native else (404, "not_found")
         assert response_pair(denied) == expected
         assert calls == [] and snapshot(space) == before
         no_custody(space)
@@ -37,8 +37,8 @@ def test_missing_claim_subject_precedes_every_finance_preparation_and_restores(
         {"pk": rows["event"].pk, "makerspace_id": space.pk, "award_id": award.pk}, claim_body())
     assert response_pair(submitted) == (200, None)
     kwargs["share_id"] = share.pk
-    if native and operation == "reveal":
-        client = client_for(actor, space, False)  # Only a full, reauthenticated session can release values.
+    if native:
+        client = client_for(actor, space, False)  # Only a full session verifies or releases values (decision 2471).
     first = send(client, "admin-prize-claim-" + operation, kwargs, body)
     assert response_pair(first) == (200, None)
     action = "event.prize.claim_" + ("verified" if operation == "verify" else "revealed")
@@ -70,7 +70,7 @@ def test_verify_saved_receipt_rechecks_current_claim_metadata_before_cold_keys(
         {"pk": rows["event"].pk, "makerspace_id": space.pk, "award_id": award.pk}, claim_body())
     assert response_pair(submitted) == (200, None)
     actor = make_staff(space, username="r33-replay-recorder", access_status="active")
-    client, body = client_for(actor, space, native), command(1)
+    client, body = client_for(actor, space, False), command(1)
     kwargs = {"pk": rows["event"].pk, "share_id": share.pk}
     first = send(client, "admin-prize-claim-verify", kwargs, body)
     assert response_pair(first) == (200, None)
@@ -121,7 +121,7 @@ def test_locked_finance_admission_rechecks_claim_before_saved_receipt(cold_world
         {"pk": rows["event"].pk, "makerspace_id": space.pk, "award_id": award.pk}, claim_body())
     assert response_pair(submitted) == (200, None)
     actor = make_staff(space, username="r33-locked-recorder", access_status="active")
-    client, body = client_for(actor, space, native), command(1)
+    client, body = client_for(actor, space, False), command(1)
     kwargs = {"pk": rows["event"].pk, "share_id": share.pk}
     first = send(client, "admin-prize-claim-verify", kwargs, body)
     assert response_pair(first) == (200, None)

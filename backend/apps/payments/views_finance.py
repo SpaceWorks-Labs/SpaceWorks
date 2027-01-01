@@ -169,10 +169,12 @@ class EventBudgetView(APIView):
 
     @extend_schema(tags=["Finance"], summary="Set an event's finance budget for one currency",
                    description="Event Manager or finance staff. Appends a revision; the newest is the budget. "
-                               "Audited `ledger.event_budget_set`.",
+                               "Audited `ledger.event_budget_set`. "
+                               "403 full_session_required outside an interactive browser session.",
                    request=EventBudgetSerializer, responses={200: EventBudgetSerializer, **ERRORS,
                        400: OpenApiResponse(ErrorSerializer, description="Invalid budget, including `invalid_amount_precision`.")})
     def put(self, request, makerspace_id, event_id):
+        require_full_session(request)  # the same session as the event's money it belongs to (#224c)
         from apps.payments.models_event_budget import EventFinanceBudget
         from django.db import transaction
         from apps.makerspaces.folded_capabilities import require_capability_locked

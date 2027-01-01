@@ -18,6 +18,7 @@ from apps.events import event_authority
 from apps.events.models import Event
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature, require_module
+from apps.payments.payout_session import full_session, require_full_session
 from .boundary import active_member
 from .feature import PEOPLES_CHOICE, PRIZE_PAYOUTS
 from .ports import runtime
@@ -95,7 +96,6 @@ class PrivateView(APIView):
             self.authorize_command(request, kwargs)
             self.validate_command_header(request)
             if request.method == "POST" and getattr(request.resolver_match, "url_name", None) == CLAIM_REVEAL:
-                from apps.payments.payout_session import full_session
                 if full_session(request):  # 224c/517: a native or token caller is refused by the session check first
                     _gate_prize_command(request, kwargs["pk"], CLAIM_REVEAL)
 
@@ -129,6 +129,15 @@ class PrivateView(APIView):
         response["Cache-Control"] = "no-store, private"
         response["X-Content-Type-Options"] = "nosniff"
         return response
+
+
+class StaffPayoutView(PrivateView):
+    """Staff commands about prize money: the same session as the lists they belong to, asked before anything else (224c)."""
+    command_permission = MONEY
+
+    def authorize_command(self, request, kwargs):
+        require_full_session(request)
+        super().authorize_command(request, kwargs)
 
 
 class MemberView(PrivateView):

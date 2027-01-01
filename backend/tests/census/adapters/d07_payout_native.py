@@ -1,6 +1,14 @@
 """Exact native refusals for the committed payout and payee slot probes (226g)."""
 
 REFUSAL = (403, "full_session_required")
+#: Decision 2471: staff writes about prize money and an event's budget ask for the session of the list beside them.
+PAYOUT_WRITES = frozenset({
+    ("events-programme-admin-prize-payouts", "POST"), ("events-programme-admin-prize-payouts-reverse", "POST"),
+    ("events-programme-admin-peoples-choice-payouts", "POST"), ("events-programme-admin-prize-split", "POST"),
+    ("events-programme-admin-prize-fulfil", "POST"), ("events-programme-admin-prize-forfeit", "POST"),
+    ("events-programme-admin-prize-recovery-resolve", "POST"), ("events-programme-admin-prize-claim-verify", "POST"),
+    ("finance-event-budget", "PUT"),
+})
 STAFF_ROUTES = frozenset({
     "finance-event-payout-record", "finance-event-payout-amend", "finance-event-payout-cancel", "finance-event-payout-hold",
     "finance-event-payout-release-hold", "finance-event-payout-acknowledge-eligibility", "finance-event-payout-export",
@@ -14,7 +22,8 @@ MEMBER_ROUTES = frozenset({
 
 
 def native_session_refused(op, transport):
-    return transport == "native" and op.bare_name in STAFF_ROUTES | MEMBER_ROUTES
+    return transport == "native" and (
+        op.bare_name in STAFF_ROUTES | MEMBER_ROUTES or (op.bare_name, op.method) in PAYOUT_WRITES)
 
 
 def assert_slot_refused(op, send, client, prepared, selector, foreign, missing, answer):

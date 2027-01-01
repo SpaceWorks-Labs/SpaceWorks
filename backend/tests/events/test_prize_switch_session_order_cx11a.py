@@ -259,12 +259,14 @@ def test_money_refusal_order_is_preserved_on_off_and_restored(name, key, native,
 
 @pytest.mark.parametrize("native", [False, True])
 def test_prize_claim_capability_refuses_before_command_receipt_and_restores_verify(native, encrypted_pii):
+    refused = (403, "full_session_required")  # decision 2471: a phone is refused before the switch or a receipt
     space, client, foreign, rows = prize_world(native, encrypted_pii)
     http_cycle(space, client, "events.prize_claims", "events-programme-admin-prize-claim-verify",
         {"pk": rows["event"].pk, "share_id": rows["share"].pk}, method="post",
-        body={"operation_id": str(uuid4()), "expected_version": 1}, off=(404, "not_found"),
+        body={"operation_id": str(uuid4()), "expected_version": 1},
+        on=refused if native else (200, None), off=refused if native else (404, "not_found"),
         foreign=foreign, foreign_pair=(403, "permission_denied"),
-        extra_switches=(("events", (404, "not_found")), ("events.prize_payouts", (404, "not_found"))))
+        extra_switches=tuple((key, refused if native else (404, "not_found")) for key in ("events", "events.prize_payouts")))
 
 
 @pytest.mark.parametrize("native", [False, True])

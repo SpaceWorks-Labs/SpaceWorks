@@ -199,7 +199,7 @@ operations are left out: a superadmin never holds a phone token (decision 356).
 Status:
 - `ok`: a phone's token may call it, with the same checks as the web session (role, scope, module, ownership).
 - `web-only`: a phone's token is refused, or the route only makes sense in a browser; the note says why.
-- `n/a`: no account token at all.
+- `n/a`: no account token at all: a station, a display or a provider calls it, or it is a public read (the note says so).
 
 Notes on `ok` rows:
 - `H`: takes `X-Makerspace-Id`. Staff routes always need it, and a native staff grant. Member routes accept it; only
@@ -210,7 +210,10 @@ Notes on `ok` rows:
   for example when a secret is written.
 - `P`: amounts paid to people are left out, or that part is refused, outside a browser session.
 
-### Member and public (786)
+In `POST /auth/account-merge/{intent_id}/prove` the passkey proof needs the web page's origin as well; an app uses the
+authenticator code or the e-mailed codes.
+
+### Member and public (787)
 
 | Method | Path | operationId | Status | Note |
 |---|---|---|---|---|
@@ -233,7 +236,7 @@ Notes on `ok` rows:
 | POST | `/auth/account-merge/start` | `api_v1_auth_account_merge_start_create` | ok | - |
 | POST | `/auth/account-merge/{intent_id}/cancel` | `api_v1_auth_account_merge_cancel_create` | ok | - |
 | POST | `/auth/account-merge/{intent_id}/confirm` | `api_v1_auth_account_merge_confirm_create` | ok | S |
-| POST | `/auth/account-merge/{intent_id}/passkey-options` | `api_v1_auth_account_merge_passkey_options_create` | ok | - |
+| POST | `/auth/account-merge/{intent_id}/passkey-options` | `api_v1_auth_account_merge_passkey_options_create` | web-only | needs the web page's origin; the other proofs work in the app |
 | GET | `/auth/account-merge/{intent_id}/preview` | `api_v1_auth_account_merge_preview_retrieve` | ok | - |
 | POST | `/auth/account-merge/{intent_id}/prove` | `api_v1_auth_account_merge_prove_create` | ok | - |
 | POST | `/auth/account-merge/{intent_id}/resend` | `api_v1_auth_account_merge_resend_create` | ok | - |
@@ -245,7 +248,7 @@ Notes on `ok` rows:
 | POST | `/auth/account/restore/social/start` | `api_v1_auth_account_restore_social_start_create` | ok | - |
 | GET | `/auth/browser-state` | `api_v1_auth_browser_state_retrieve` | web-only | reads the browser's cookies |
 | POST | `/auth/change-password` | `api_v1_auth_change_password_create` | ok | - |
-| POST | `/auth/claim/redeem` | `api_v1_auth_claim_redeem_create` | ok | - |
+| POST | `/auth/claim/redeem` | `api_v1_auth_claim_redeem_create` | web-only | refresh token in a cookie |
 | GET | `/auth/connected-apps` | `api_v1_auth_connected_apps_list` | ok | - |
 | DELETE | `/auth/connected-apps/{application_id}` | `api_v1_auth_connected_apps_destroy` | ok | - |
 | POST | `/auth/device/attestation-challenge` | `api_v1_auth_device_attestation_challenge_create` | ok | - |
@@ -334,6 +337,7 @@ Notes on `ok` rows:
 | POST | `/auth/walk-in-contact/confirm` | `api_v1_auth_walk_in_contact_confirm_create` | ok | - |
 | GET | `/backups/download/{archive_id}/{token}` | `api_v1_backups_download_retrieve` | ok | - |
 | GET | `/backups/selfhost-moves/{id}/{token}` | `api_v1_backups_selfhost_moves_retrieve` | ok | - |
+| GET | `/bootstrap` | `api_v1_bootstrap_retrieve` | n/a | public read: call it without a token, with `?slug=` |
 | GET | `/config` | `api_v1_config_retrieve` | ok | - |
 | GET | `/data-exports/download/{job_id}/{token}` | `api_v1_data_exports_download_retrieve` | ok | - |
 | GET | `/discover/events/organizers/` | `api_v1_discover_events_organizers_retrieve` | ok | - |
@@ -1451,23 +1455,23 @@ Notes on `ok` rows:
 | GET | `/admin/events/{id}/peoples-choice/` | `api_v1_admin_events_peoples_choice_retrieve` | ok | H |
 | PATCH | `/admin/events/{id}/peoples-choice/` | `api_v1_admin_events_peoples_choice_partial_update` | ok | H |
 | GET | `/admin/events/{id}/peoples-choice/payouts/` | `api_v1_admin_events_peoples_choice_payouts_retrieve` | web-only | 403 `full_session_required`: browser only |
-| POST | `/admin/events/{id}/peoples-choice/payouts/` | `api_v1_admin_events_peoples_choice_payouts_create` | ok | H |
+| POST | `/admin/events/{id}/peoples-choice/payouts/` | `api_v1_admin_events_peoples_choice_payouts_create` | web-only | 403 `full_session_required`: browser only |
 | POST | `/admin/events/{id}/peoples-choice/publish/` | `api_v1_admin_events_peoples_choice_publish_create` | ok | H |
 | GET | `/admin/events/{id}/peoples-choice/standings/` | `api_v1_admin_events_peoples_choice_standings_retrieve` | ok | H |
 | GET | `/admin/events/{id}/peoples-choice/votes/` | `api_v1_admin_events_peoples_choice_votes_retrieve` | ok | H |
 | POST | `/admin/events/{id}/peoples-choice/votes/{handle}/void/` | `api_v1_admin_events_peoples_choice_votes_void_create` | ok | H |
-| POST | `/admin/events/{id}/prize-awards/{award_id}/forfeit/` | `api_v1_admin_events_prize_awards_forfeit_create` | ok | H |
-| POST | `/admin/events/{id}/prize-awards/{award_id}/fulfil/` | `api_v1_admin_events_prize_awards_fulfil_create` | ok | H |
-| POST | `/admin/events/{id}/prize-awards/{award_id}/split/` | `api_v1_admin_events_prize_awards_split_create` | ok | H |
+| POST | `/admin/events/{id}/prize-awards/{award_id}/forfeit/` | `api_v1_admin_events_prize_awards_forfeit_create` | web-only | 403 `full_session_required`: browser only |
+| POST | `/admin/events/{id}/prize-awards/{award_id}/fulfil/` | `api_v1_admin_events_prize_awards_fulfil_create` | web-only | 403 `full_session_required`: browser only |
+| POST | `/admin/events/{id}/prize-awards/{award_id}/split/` | `api_v1_admin_events_prize_awards_split_create` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/events/{id}/prize-claims/` | `api_v1_admin_events_prize_claims_retrieve` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/events/{id}/prize-outcomes/` | `api_v1_admin_events_prize_outcomes_retrieve` | web-only | 403 `full_session_required`: browser only |
-| POST | `/admin/events/{id}/prize-outcomes/{outcome_id}/resolve/` | `api_v1_admin_events_prize_outcomes_resolve_create` | ok | H |
+| POST | `/admin/events/{id}/prize-outcomes/{outcome_id}/resolve/` | `api_v1_admin_events_prize_outcomes_resolve_create` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/events/{id}/prize-payouts/` | `api_v1_admin_events_prize_payouts_retrieve` | web-only | 403 `full_session_required`: browser only |
-| POST | `/admin/events/{id}/prize-payouts/` | `api_v1_admin_events_prize_payouts_create` | ok | H |
-| POST | `/admin/events/{id}/prize-payouts/{payout_id}/reverse/` | `api_v1_admin_events_prize_payouts_reverse_create` | ok | H |
+| POST | `/admin/events/{id}/prize-payouts/` | `api_v1_admin_events_prize_payouts_create` | web-only | 403 `full_session_required`: browser only |
+| POST | `/admin/events/{id}/prize-payouts/{payout_id}/reverse/` | `api_v1_admin_events_prize_payouts_reverse_create` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/events/{id}/prize-pool/` | `api_v1_admin_events_prize_pool_retrieve` | web-only | 403 `full_session_required`: browser only |
 | POST | `/admin/events/{id}/prize-shares/{share_id}/reveal/` | `api_v1_admin_events_prize_shares_reveal_create` | web-only | 403 `full_session_required`: browser only |
-| POST | `/admin/events/{id}/prize-shares/{share_id}/verify/` | `api_v1_admin_events_prize_shares_verify_create` | ok | H |
+| POST | `/admin/events/{id}/prize-shares/{share_id}/verify/` | `api_v1_admin_events_prize_shares_verify_create` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/events/{id}/prizes/` | `api_v1_admin_events_prizes_list` | ok | H |
 | POST | `/admin/events/{id}/prizes/` | `api_v1_admin_events_prizes_create` | ok | H |
 | GET | `/admin/events/{id}/prizes/{prize_id}/` | `api_v1_admin_events_prizes_retrieve` | ok | H |
@@ -1936,7 +1940,7 @@ Notes on `ok` rows:
 | GET | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/receipt-url` | `api_v1_admin_makerspace_finance_entries_receipt_url_retrieve` | ok | H |
 | POST | `/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/void` | `api_v1_admin_makerspace_finance_entries_void_create` | ok | H |
 | GET | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}` | `api_v1_admin_makerspace_finance_events_list` | web-only | 403 `full_session_required`: browser only |
-| PUT | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}/budget` | `api_v1_admin_makerspace_finance_events_budget_update` | ok | H |
+| PUT | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}/budget` | `api_v1_admin_makerspace_finance_events_budget_update` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/makerspace/{makerspace_id}/finance/events/{event_id}/linked` | `finance_event_linked_retrieve` | ok | H P |
 | GET | `/admin/makerspace/{makerspace_id}/finance/opening-balances` | `api_v1_admin_makerspace_finance_opening_balances_list` | ok | H |
 | PUT | `/admin/makerspace/{makerspace_id}/finance/opening-balances` | `api_v1_admin_makerspace_finance_opening_balances_update` | ok | H |
@@ -2892,7 +2896,7 @@ Notes on `ok` rows:
 | POST | `/procurement/to-buy/{id}/receipts/presign` | `api_v1_procurement_to_buy_receipts_presign_create` | ok | H |
 | POST | `/procurement/to-buy/{id}/refill-consumable` | `api_v1_procurement_to_buy_refill_consumable_create` | ok | H |
 
-### Other (112)
+### Other (111)
 
 | Method | Path | operationId | Status | Note |
 |---|---|---|---|---|
@@ -2901,7 +2905,6 @@ Notes on `ok` rows:
 | GET | `/booking-integration/resources/` | `api_v1_booking_integration_resources_list` | n/a | called by a device, a station, a provider or the server itself |
 | GET | `/booking-integration/resources/{id}/` | `api_v1_booking_integration_resources_retrieve` | n/a | called by a device, a station, a provider or the server itself |
 | GET | `/booking-integration/resources/{id}/bookings/` | `api_v1_booking_integration_resources_bookings_retrieve` | n/a | called by a device, a station, a provider or the server itself |
-| GET | `/bootstrap` | `api_v1_bootstrap_retrieve` | n/a | called by a device, a station, a provider or the server itself |
 | POST | `/device/adapter/v1/access/authorize` | `api_v1_device_adapter_v1_access_authorize_create` | n/a | called by a device, a station, a provider or the server itself |
 | GET | `/device/adapter/v1/access/cache` | `api_v1_device_adapter_v1_access_cache_retrieve` | n/a | called by a device, a station, a provider or the server itself |
 | POST | `/device/adapter/v1/access/offline-decisions` | `api_v1_device_adapter_v1_access_offline_decisions_create` | n/a | called by a device, a station, a provider or the server itself |

@@ -43,6 +43,8 @@ BROWSER_FLOW = {
     "auth-login": "refresh token in a cookie; app: `POST /auth/device/login`",
     "auth-refresh": "refresh token in a cookie; app: `POST /auth/device/refresh`",
     "auth-logout": "ends the cookie session; app: `POST /auth/device/logout`",
+    "auth-claim-redeem": "refresh token in a cookie",
+    "auth-account-merge-passkey-options": "needs the web page's origin; the other proofs work in the app",
     "auth-browser-state": "reads the browser's cookies",
     "auth-passkeys-authenticate-options": "app: `POST /auth/device/passkey/options`",
     "auth-passkeys-authenticate-verify": "app: `POST /auth/device/passkey/login`",
@@ -59,8 +61,11 @@ BROWSER_FLOW = {
 #: Called by a station, a display, a wallet, a provider or the server's own tooling, never with a person's token.
 MACHINES = re.compile(
     r"/(health|metrics|internal|webhooks|managed-hosting/webhooks|payments/connect|event-checkin-stations|kiosk-stations"
-    r"|space-displays|booking-integration|device|wallet/apple|bootstrap)(/|$)"
+    r"|space-displays|booking-integration|device|wallet/apple)(/|$)"
     r"|/integrations/.*(/webhook$|/inbound$|/oauth/callback$|/twilio/\{generation\}/status/)")
+
+#: Public reads that refuse any phone token, so an app calls them without one.
+WITHOUT_TOKEN = {"tenant-bootstrap": "public read: call it without a token, with `?slug=`"}
 
 
 class Row(NamedTuple):
@@ -143,6 +148,8 @@ def row_for(method, path, operation):
     if _is_superadmin_only(name, view):
         return None
     made = functools.partial(Row, method=method, path=short(path), operation=operation["operationId"])
+    if name in WITHOUT_TOKEN:
+        return made(section=MEMBER, status=OWN_CREDENTIAL, note=WITHOUT_TOKEN[name])
     if _own_credential(name, path, operation):
         return made(section=OTHER, status=OWN_CREDENTIAL, note="called by a device, a station, a provider or the server itself")
     request = getattr(RequestFactory(), method.lower())(concrete)

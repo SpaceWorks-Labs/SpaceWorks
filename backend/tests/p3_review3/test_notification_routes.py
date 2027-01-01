@@ -83,7 +83,7 @@ def test_every_staff_destination_and_owner_content_has_a_local_route(routes, mon
         ("membership owner", member_body(row, "verified", "requester"), "member"),
         ("application owner", request_body(row, "declined", "requester"), "member"),
         ("invited owner", request_body(row, "invitation", "requester"), "member/account-portal?section=invitations"),
-        ("term owner", term_body(term, "renewal_due"), "member"),
+        ("term owner", term_body(term, "renewal_due"), "member/account?section=membership"),  # decision 2126
         ("vouch owner", vouch_content(row, "requester"), "member"),
         ("broadcast owner", broadcasts.render(None), "member"),
         ("payment owner", payment_body(row, "charge_raised", "requester"), "member"),

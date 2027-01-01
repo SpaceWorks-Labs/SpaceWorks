@@ -78,6 +78,14 @@ def change_state(tenant_id, state):
             })
 
 
+def still_closed(tenant_id, state):
+    with tenant_context(tenant_id, label="tests.write_admission_race"):
+        if state == "read_only":
+            return SpaceControlState.objects.filter(makerspace_id=tenant_id, read_only_at__isnull=False).exists()
+        return SourceMigrationGate.objects.filter(
+            makerspace_id=tenant_id, state=SourceMigrationGate.State.QUIESCED).exists()
+
+
 def writes_only(sql, table):
     """True for a statement whose target is exactly the one table a route is allowed to keep."""
     head = sql.lstrip()
@@ -150,11 +158,15 @@ def assert_admission(request, state, code, monkeypatch):
 
     def race(rows, *, writes, **kwargs):
         nonlocal fired, switching
-        if request.tenant_id in writes and not fired:
+        if request.tenant_id in writes and not switching:
             assert connection.in_atomic_block
-            fired = switching = True
+            switching = True
             try:
-                change_state(request.tenant_id, state)
+                # A committed closing stays. This one is written on the request's connection, so a savepoint
+                # the request rolls back would reopen the space: close it again.
+                if not fired or not still_closed(request.tenant_id, state):
+                    fired = True
+                    change_state(request.tenant_id, state)
             finally:
                 switching = False
         return acquire(rows, writes=writes, **kwargs)

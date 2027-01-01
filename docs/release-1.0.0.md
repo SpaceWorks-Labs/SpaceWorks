@@ -126,6 +126,17 @@ A separate Inventory page and makerspace overview, light mode by default, delega
 - **Reminders as one message.** A reminder is sent on one channel: the member's saved order, then the space's fallback order, then email. The next channel is tried only when the first has failed or been refused. New reminder kinds cover grace ending, payment pending and application waiting beside renewal due, grace started and lapsed, and each space can word its reminders with `{first_name}`, `{space_name}`, `{plan}`, `{due_date}`, `{amount}` and `{link}`, with a text-message length counter.
 - **Free hosting behind Cloudflare.** The installer's HTTPS option 4 runs the bundled stack behind a Cloudflare Tunnel with no open ports, Cloudflare R2 for files and an outside email service. See [free hosting behind Cloudflare](hosting/cloudflare-free.md).
 
+## Woku, assigned work and clearer messages
+
+- **Woku**, the workshop goblin, is the new mascot and replaces Patch. He appears on empty screens, the 404 page, sign-up
+  and slow starts, never more than once on a screen. The delight switches turn him off.
+- **My jobs.** A work order assigned to you is always under **Repairs**, **My jobs**, where you start, hold and close it,
+  also when your areas would not show that tab.
+- **E-mail that is off.** The join follow-up, renewal reminders, event programme mails, judge reminders, shortlist
+  results, feedback surveys and certificates say on their screen when e-mail for members or events is switched off in the
+  space. Nothing is sent that was not sent before.
+- **Moved spaces.** Activity entries that a move brought without a person's name say so.
+
 ## At the desk, for members and for operators
 
 - **Handouts** can carry a due time, and there is a receipt to print. The walk-in form names a person who is already

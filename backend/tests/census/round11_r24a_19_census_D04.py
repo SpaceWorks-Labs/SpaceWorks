@@ -5,6 +5,7 @@ provider's whole epoch seconds clamped to the clock (never receipt time), so a c
 """
 import secrets
 from datetime import timedelta
+from types import SimpleNamespace as NS
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mk_world_census_D04 import fill, mk_world, stamp

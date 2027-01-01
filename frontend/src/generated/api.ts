@@ -3240,6 +3240,7 @@ export type AdapterDetectionPage = {
 
 export type AdapterJobCreate = {
   "service_request_id": number;
+  "after_stop"?: string | null;
 };
 
 export type AdapterUsageRecordPage = {
@@ -3373,7 +3374,6 @@ export type AdminMembershipUser = {
 };
 
 export type AdminPosting = {
-  "form_notice"?: string | null;
   "id": number;
   "event_id": number;
   "version": number;
@@ -3395,6 +3395,7 @@ export type AdminPosting = {
   "requirements": unknown;
   "permission_preset": Array<string>;
   "form_schema": unknown;
+  "form_notice"?: string | null;
 };
 
 export type AdminRequest = {
@@ -5518,6 +5519,11 @@ export type Binding = {
   "auto_apply_terminal": boolean;
   "created_at": string;
   "updated_at": string;
+  "last_stop_id": string | null;
+  "last_stop_at": string | null;
+  "last_stop_age_seconds": number | null;
+  "last_stop_before_yours": boolean;
+  "tagged_out_since": string | null;
 };
 
 export type BindingConfig = {
@@ -5529,7 +5535,7 @@ export type BindingConfig = {
   "laser_max_power_pct"?: number;
   "max_on_seconds"?: number;
   "expected_config"?: {
-  [key: string]: unknown;
+  [key: string]: unknown | null;
 };
 };
 
@@ -5566,6 +5572,8 @@ export type BlankEnum = "";
 
 export type BlockedActionsEnum = "rsvp" | "check_in" | "claim_submit";
 
+export type BlockedByEnum = "sponsor" | "sender";
+
 export type BlockedEnum = "previous_stage_required" | "shortlist_pending" | "not_shortlisted";
 
 export type Board = {
@@ -5598,7 +5606,6 @@ export type BookableSpaceAdmin = {
   "recurring_enabled": boolean;
   "staff_grants_enabled": boolean;
   "broadcasts_enabled": boolean;
-  "custom_form_notice": string | null;
   "staff_permissions": Array<string>;
   "can_manage_grants": boolean;
   "report_features": Array<string>;
@@ -7415,6 +7422,7 @@ export type CardJob = {
   "finished_at": string | null;
   "capped": number;
   "revoked_skips": number;
+  "unconfirmed": number;
 };
 
 export type CardJobCreate = {
@@ -8774,6 +8782,7 @@ export type CommandCreate = {
   "params"?: {
   [key: string]: unknown | null;
 };
+  "after_stop"?: string | null;
 };
 
 export type CommandInput = {
@@ -8923,7 +8932,6 @@ export type ConditionEnum = "available" | "damaged" | "lost" | "unknown";
 export type ConfidenceEnum = "estimated" | "rough" | "unavailable";
 
 export type Config = {
-  "form_notice"?: string | null;
   "enabled"?: boolean;
   "review_mode"?: ReviewModeEnum;
   "application_opens_at"?: string | null;
@@ -8961,6 +8969,7 @@ export type Config = {
   "allowed_actions": Array<string>;
   "coc"?: Coc | null;
   "counts"?: Capacity;
+  "form_notice"?: string | null;
 };
 
 export type ConfigPush = {
@@ -9791,8 +9800,6 @@ export type CreationProfile = {
 };
 };
   "default_currency"?: string;
-  "support_email"?: string;
-  "confirm_reprice"?: boolean;
   "timezone_choices": Array<string>;
   "country_choices": Array<string>;
 };
@@ -11620,7 +11627,6 @@ export type EventAdmin = {
   "makerspace_slug": string;
   "ticketing_features": Array<string>;
   "broadcasts_enabled": boolean;
-  "custom_form_notice": string | null;
   "report_features": Array<string>;
   "badge_sensitive_fields_allowed": boolean;
   "series_summary": {
@@ -11642,6 +11648,7 @@ export type EventAdmin = {
   "venue_address": string;
   "venue_map_url": string;
   "custom_form": unknown | null;
+  "custom_form_notice": string | null;
   "capacity": number;
   "payment_amount": string;
   "currency": string;
@@ -11686,7 +11693,6 @@ export type EventAdminWithOffers = {
   "makerspace_slug": string;
   "ticketing_features": Array<string>;
   "broadcasts_enabled": boolean;
-  "custom_form_notice": string | null;
   "report_features": Array<string>;
   "badge_sensitive_fields_allowed": boolean;
   "series_summary": {
@@ -11708,6 +11714,7 @@ export type EventAdminWithOffers = {
   "venue_address": string;
   "venue_map_url": string;
   "custom_form": unknown | null;
+  "custom_form_notice": string | null;
   "capacity": number;
   "payment_amount": string;
   "currency": string;
@@ -13747,7 +13754,6 @@ export type ForgotPasswordRequest = {
 };
 
 export type Form = {
-  "form_notice"?: string | null;
   "event_id": number;
   "version": number;
   "form_key": string;
@@ -13881,6 +13887,7 @@ export type Form = {
   "page_break"?: boolean;
 }>;
 } | null;
+  "form_notice"?: string | null;
 };
 
 export type FormDescriptor = {
@@ -14800,6 +14807,7 @@ export type GuestPassStaffInvitation = {
   "product_name": string;
   "email": string;
   "created_at": string;
+  "blocked_by": BlockedByEnum | BlankEnum;
 };
 
 export type GuestPassWallet = {
@@ -15265,6 +15273,10 @@ export type HostingExtraPayment = {
   "currency": string;
   "refunded": boolean;
   "pending": boolean;
+  "unconfirmed": boolean;
+  "unreadable": boolean;
+  "partial": boolean;
+  "returned_minor": number | null;
 };
 
 export type HostingExtraRefund = {
@@ -16758,7 +16770,7 @@ export type IssueAssignment = {
   "name": string;
 };
 
-export type IssueBlockedReasonEnum = "deposit_due" | "guest_pass" | "not_checked_in" | "borrower_blocked" | "overdue" | "borrow_limit";
+export type IssueBlockedReasonEnum = "deposit_due" | "guest_pass" | "membership_required" | "membership_paused" | "term_lapsed" | "waiver_missing" | "not_checked_in" | "minor_rules" | "not_eligible" | "item_archived" | "event_only" | "borrower_blocked" | "overdue" | "borrow_limit" | "lending_rules";
 
 export type IssuedCertificate = {
   "pii_masked"?: boolean;
@@ -16859,6 +16871,10 @@ export type Issuer = {
   "name": string;
   "logo_url": string | null;
   "space_noun"?: PublicMakerspaceKindEnum;
+};
+
+export type IssueReadiness = {
+  "issue_blocked_reason": IssueBlockedReasonEnum | BlankEnum;
 };
 
 export type IssueReject = {
@@ -17053,6 +17069,7 @@ export type JobCreate = {
   "binding_id": string;
   "service_request_id": number;
   "external_job_id": string;
+  "after_stop"?: string | null;
 };
 
 export type JobCreated = {
@@ -17749,6 +17766,7 @@ export type LedgerFlags = {
   "disputed": boolean;
   "taxed": boolean;
   "pay_link_available": boolean;
+  "not_collectable"?: boolean;
 };
 
 export type LedgerLine = {
@@ -19413,8 +19431,8 @@ export type Makerspace = {
   "frontend_domain"?: string | null;
   "frontend_domain_status": MakerspaceFrontendDomainStatusEnum;
   "domain_verified_at": string | null;
-  "domain_verification_token": string;
-  "domain_verification_record": {
+  "domain_verification_token"?: string;
+  "domain_verification_record"?: {
   "host"?: string;
   "type"?: string;
   "value"?: string;
@@ -19423,7 +19441,7 @@ export type Makerspace = {
   "platform_hosting": boolean;
   "is_platform_subdomain": boolean;
   "hidden_from_central_directory"?: boolean;
-  "public_api_key": string;
+  "public_api_key"?: string;
   "cors_allowed_origins": unknown;
   "enabled_modules": Array<string>;
   "unavailable_apps": Array<string>;
@@ -19512,6 +19530,8 @@ export type MakerspaceDirectoryPage = {
 export type MakerspaceFrontendDomainStatusEnum = "pending" | "verified" | "failed";
 
 export type MakerspaceKindEnum = "makerspace" | "organization";
+
+export type MakerspaceListRow = Makerspace | MakerspaceSwitcher;
 
 export type MakerspaceMembershipRoleEnum = "space_manager" | "inventory_manager" | "print_manager" | "machine_manager" | "event_manager" | "booking_manager" | "handover" | "technician" | "shop_manager" | "fundraising" | "custom";
 
@@ -19617,6 +19637,19 @@ export type MakerspaceRoleDefinition = {
 };
 
 export type MakerspaceSettingsDomainEnum = "bookings" | "events" | "inventory" | "machines" | "shop";
+
+export type MakerspaceSwitcher = {
+  "id": number;
+  "name": string;
+  "public_code": string;
+  "slug": string;
+  "telegram_group_chat_id": string;
+  "enabled_modules": Array<string>;
+  "enabled_features": unknown;
+  "unavailable_apps": Array<string>;
+  "staff_limited": boolean;
+  "public_site_enabled": boolean;
+};
 
 export type MakerspaceUsage = {
   "makerspace_id": number;
@@ -20503,6 +20536,7 @@ export type MemberPayment = {
   "online_payment_available": boolean;
   "continue_in_app": boolean;
   "not_payable_reason": string;
+  "still_owed": boolean;
   "settlement": MemberSettlement | null;
   "refunded_amount": number;
   "refunds": Array<MemberRefund>;
@@ -21926,6 +21960,7 @@ export type ModuleGroup = {
 
 export type ModuleGroupList = {
   "groups": Array<ModuleGroup>;
+  "open_work": OpenWork | null;
   "deployment": DeploymentStatus | null;
   "profiles": Array<ModuleProfile>;
   "limited_staff": LimitedStaff;
@@ -22511,6 +22546,7 @@ export type NotificationRulesResponse = {
   "channels": Array<NotificationChannel>;
   "features": Array<NotificationFeature>;
   "preferences": Array<NotificationPreferenceCell>;
+  "sent_by_default": Array<string>;
 };
 
 export type NotificationUnreadCount = {
@@ -22692,7 +22728,7 @@ export type OfflineCheckInResult = {
   "attended_at"?: string;
 };
 
-export type OfflineCheckInResultOutcomeEnum = "applied" | "duplicate_operation" | "already_attended" | "registration_changed" | "event_unavailable" | "invalid_token" | "outside_window" | "stage_incomplete" | "stage_policy_invalid" | "guardian_consent_required" | "guardian_consent_expired" | "guardian_terms_missing" | "minor_not_admitted" | "minor_below_minimum_age";
+export type OfflineCheckInResultOutcomeEnum = "applied" | "duplicate_operation" | "already_attended" | "registration_changed" | "event_unavailable" | "invalid_token" | "outside_window" | "stage_incomplete" | "stage_policy_invalid" | "lending_rules" | "guardian_consent_required" | "guardian_consent_expired" | "guardian_terms_missing" | "minor_not_admitted" | "minor_below_minimum_age";
 
 export type OfflineCheckInSyncRequest = {
   "lease_token": string;
@@ -22876,6 +22912,14 @@ export type OpenItemKey = {
 export type OpenMachine = {
   "id": number;
   "name": string;
+};
+
+export type OpenWork = {
+  "loans": number;
+  "bookings": number;
+  "event_places": number;
+  "machine_jobs": number;
+  "shop_orders": number;
 };
 
 export type OperationalNoticeSettings = {
@@ -28352,6 +28396,7 @@ export type PendingClosure = {
   "digest": string;
   "identities": Array<ClosureIdentity>;
   "organization_linked_records"?: number;
+  "encryption_on"?: boolean;
 };
 
 export type PendingMemberVerification = {
@@ -29019,6 +29064,7 @@ export type PlatformMove = {
   "artifact_sha256": string;
   "failure_code": string;
   "has_file": boolean;
+  "encryption_on": boolean;
 };
 
 export type PlatformNoticeAnnouncement = {
@@ -34537,6 +34583,12 @@ export type ReplayEnvelope = {
 
 export type ReplayEnvelopeKindEnum = "assign_box" | "reviewed_issue" | "reviewed_return" | "direct_handout" | "direct_return";
 
+export type ReplayMeanwhileReturn = {
+  "recorded_at": string;
+  "quantity": number | null;
+  "recorded_by": string;
+};
+
 export type ReplayProviderEnum = "none" | "clarity" | "posthog";
 
 export type ReplayRecovery = {
@@ -34574,6 +34626,7 @@ export type ReplayRecovery = {
   "resolved_by_display": string | null;
   "replacement_command_id": string | null;
   "subject_summary": ReplaySubjectSummary | null;
+  "recorded_meanwhile": Array<ReplayMeanwhileReturn>;
 };
 
 export type ReplayRecoveryStateEnum = "prepared" | "claimed" | "succeeded" | "failed";
@@ -36161,6 +36214,7 @@ export type SelfHostMoveRequestStatusEnum = "requested" | "approved" | "exportin
 export type SelfHostMoveStatus = {
   "request": SelfHostMoveRequest | null;
   "upload_pause_minutes": number;
+  "encryption_on": boolean;
 };
 
 export type SelfReported = {
@@ -36583,6 +36637,7 @@ export type SetupArea = {
 
 export type SetupAreas = {
   "areas": Array<SetupArea>;
+  "open_work": OpenWork | null;
 };
 
 export type SetupAreasChoice = {
@@ -38137,16 +38192,26 @@ export type SpacePhotoOrder = {
   "order": Array<number>;
 };
 
+export type SpacePurgeHostingMoney = {
+  "number": string;
+  "reference": string;
+  "currency": string;
+  "amount_minor": number;
+  "refunded": boolean;
+};
+
 export type SpacePurgeRefused = {
   "detail": string;
   "code": string;
   "amounts"?: SpacePurgeUnsettledAmounts;
   "moved_out"?: SpaceMovedOut;
+  "hosting"?: Array<SpacePurgeHostingMoney>;
 };
 
 export type SpacePurgeRequest = {
   "confirm_slug": string;
   "confirm_moved"?: boolean;
+  "confirm_hosting_money"?: boolean;
 };
 
 export type SpacePurgeUnsettledAmounts = {
@@ -40536,6 +40601,11 @@ export type TagOutRow = {
 
 export type TagOutState = {
   "tagged_out": boolean;
+  "stop_queued"?: boolean;
+  "may_still_run"?: boolean;
+  "unreachable"?: boolean;
+  "session_not_closed"?: boolean;
+  "offline_access_until"?: string | null;
   "current": TagOutRow | null;
   "history": Array<TagOutRow>;
   "can_tag_out": boolean;

@@ -42,7 +42,7 @@ class SpaceRestoreListCreateView(APIView):
     @extend_schema(tags=TAGS, summary="Start restoring a makerspace from one of its restore points",
                    description="Creates the restore and computes its preview in the background. Nothing "
                    "changes until the restore is confirmed.", request=SpaceRestoreCreateSerializer,
-                   responses={202: SpaceRestoreSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **AUTH_ERRORS, **errors(423)})
+                   responses={202: SpaceRestoreSerializer, 400: VALIDATION_ERROR, 404: NOT_FOUND, **AUTH_ERRORS})
     def post(self, request, makerspace_id):
         space = get_object_or_404(Makerspace, pk=makerspace_id)
         serializer = SpaceRestoreCreateSerializer(data=request.data)

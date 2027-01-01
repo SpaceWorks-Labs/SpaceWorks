@@ -4514,6 +4514,35 @@
                                                         },
                                                         "additionalProperties": true,
                                                         "nullable": true
+                                                    },
+                                                    "last_stop_id": {
+                                                        "type": "string",
+                                                        "format": "uuid",
+                                                        "maxLength": 36,
+                                                        "minLength": 36,
+                                                        "nullable": true,
+                                                        "description": "The newest stop of this target; send it as `after_stop` with a start."
+                                                    },
+                                                    "last_stop_at": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "nullable": true,
+                                                        "description": "A stop of the last 24 hours, with no start carried out since, else null."
+                                                    },
+                                                    "last_stop_age_seconds": {
+                                                        "type": "integer",
+                                                        "nullable": true,
+                                                        "description": "Its age by the server's clock."
+                                                    },
+                                                    "last_stop_before_yours": {
+                                                        "type": "boolean",
+                                                        "description": "True when your own stop came after the one pointed out."
+                                                    },
+                                                    "tagged_out_since": {
+                                                        "type": "string",
+                                                        "format": "date-time",
+                                                        "nullable": true,
+                                                        "description": "Since when the machine is tagged out, else null. Every start of it is refused."
                                                     }
                                                 },
                                                 "required": [
@@ -115494,6 +115523,35 @@
                                                                     },
                                                                     "additionalProperties": true,
                                                                     "nullable": true
+                                                                },
+                                                                "last_stop_id": {
+                                                                    "type": "string",
+                                                                    "format": "uuid",
+                                                                    "maxLength": 36,
+                                                                    "minLength": 36,
+                                                                    "nullable": true,
+                                                                    "description": "The newest stop of this target; send it as `after_stop` with a start."
+                                                                },
+                                                                "last_stop_at": {
+                                                                    "type": "string",
+                                                                    "format": "date-time",
+                                                                    "nullable": true,
+                                                                    "description": "A stop of the last 24 hours, with no start carried out since, else null."
+                                                                },
+                                                                "last_stop_age_seconds": {
+                                                                    "type": "integer",
+                                                                    "nullable": true,
+                                                                    "description": "Its age by the server's clock."
+                                                                },
+                                                                "last_stop_before_yours": {
+                                                                    "type": "boolean",
+                                                                    "description": "True when your own stop came after the one pointed out."
+                                                                },
+                                                                "tagged_out_since": {
+                                                                    "type": "string",
+                                                                    "format": "date-time",
+                                                                    "nullable": true,
+                                                                    "description": "Since when the machine is tagged out, else null. Every start of it is refused."
                                                                 }
                                                             },
                                                             "required": [
@@ -157381,7 +157439,7 @@
                                 }
                             }
                         },
-                        "description": "move_request_exists: one is already open."
+                        "description": "move_request_exists: one is already open. source_encryption_off or source_preflight_failed: this server cannot move the space yet; nothing was recorded."
                     },
                     "401": {
                         "content": {
@@ -163840,7 +163898,7 @@
                                 }
                             }
                         },
-                        "description": "State conflict."
+                        "description": "State conflict, or this server cannot move the space yet: `source_encryption_off` or `source_preflight_failed`. Nothing was recorded and the space keeps running."
                     },
                     "401": {
                         "content": {
@@ -164319,7 +164377,7 @@
                                 }
                             }
                         },
-                        "description": "State conflict."
+                        "description": "State conflict, or this server cannot move the space yet: `source_encryption_off` or `source_preflight_failed`. Nothing was recorded and the space keeps running."
                     },
                     "503": {
                         "description": "Migration worker unavailable."
@@ -165853,7 +165911,7 @@
                                 "schema": {
                                     "type": "array",
                                     "items": {
-                                        "$ref": "#/components/schemas/Makerspace"
+                                        "$ref": "#/components/schemas/MakerspaceListRow"
                                     }
                                 }
                             }
@@ -167517,7 +167575,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/card-photo-batches/{batch_id}/files": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_card_photo_batches_files_create",
-                "description": "multipart/form-data, field `files` (repeat it). Up to 500 photos per batch, 8 MB each; one zip and at most 600 MB of photos per request; a zip may hold at most 2000 entries and 600 MB unpacked, with no nested archives.",
+                "description": "multipart/form-data, field `files` (repeat it). Up to 500 photos per batch, 8 MB each; one request is at most 10 MiB (send the photos in several); a zip must fit in one request, hold at most 2000 entries and 600 MB unpacked, with no nested archives.",
                 "summary": "Add photos or a zip to an open batch",
                 "parameters": [
                     {
@@ -230549,6 +230607,9 @@
                     "409": {
                         "description": "Conflicts with the current state."
                     },
+                    "423": {
+                        "description": "Makerspace writes are frozen for tenant migration."
+                    },
                     "503": {
                         "description": "A required dependency is unavailable."
                     }
@@ -231215,6 +231276,9 @@
                     },
                     "409": {
                         "description": "Conflicts with the current state."
+                    },
+                    "423": {
+                        "description": "Makerspace writes are frozen for tenant migration."
                     }
                 }
             }
@@ -232952,7 +233016,7 @@
         "/api/v1/admin/platform/spaces/{makerspace_id}/purge": {
             "post": {
                 "operationId": "api_v1_admin_platform_spaces_purge_create",
-                "description": "409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and `open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals are `space_not_archived`, `import_not_aborted` (the old server could still switch over to this space), `space_moved_unconfirmed` with `moved_out` (the space runs on another server: send `confirm_moved`), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
+                "description": "409 `purge_refused_unsettled_money` carries `amounts` (`pending_payments` as decimal strings and `open_event_payouts_minor` as integers, each keyed by lowercase currency); other refusals are `space_not_archived`, `import_not_aborted` (the old server could still switch over to this space), `space_moved_unconfirmed` with `moved_out` (the space runs on another server: send `confirm_moved`), `purge_refused_hosting_money` with `hosting` (an extra hosting payment is open: refund it or send `confirm_hosting_money`), `lifecycle_refused`, or `subject_changed`. A gated affected tenant returns 423.",
                 "summary": "Permanently delete (purge) an archived space, or one whose import was aborted",
                 "parameters": [
                     {
@@ -240151,6 +240215,107 @@
             }
         },
         "/api/v1/admin/requests/{id}/issue": {
+            "get": {
+                "operationId": "api_v1_admin_requests_issue_retrieve",
+                "description": "Asked when staff open the issue panel, never per list row; the issue call checks everything again.",
+                "summary": "Whether this accepted request can be issued now, and if not why",
+                "parameters": [
+                    {
+                        "in": "path",
+                        "name": "id",
+                        "schema": {
+                            "type": "integer"
+                        },
+                        "required": true
+                    }
+                ],
+                "tags": [
+                    "Admin requests"
+                ],
+                "security": [
+                    {
+                        "personalAccessToken": []
+                    },
+                    {
+                        "oauth2": []
+                    },
+                    {
+                        "jwtAuth": []
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/IssueReadiness"
+                                }
+                            }
+                        },
+                        "description": ""
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Invalid request."
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Authentication required."
+                    },
+                    "403": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Permission denied."
+                    },
+                    "404": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Not found."
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Workflow conflict."
+                    },
+                    "503": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/HardwareRequestError"
+                                }
+                            }
+                        },
+                        "description": "Tenant admission is unavailable (`tenant_migration_gate_unavailable`)."
+                    }
+                }
+            },
             "post": {
                 "operationId": "api_v1_admin_requests_issue_create",
                 "summary": "Issue accepted request",
@@ -243679,6 +243844,9 @@
                     },
                     "403": {
                         "description": "Not authorized, or recent re-authentication is required (recent_reauth_required)."
+                    },
+                    "423": {
+                        "description": "Makerspace writes are frozen for tenant migration."
                     }
                 }
             }
@@ -324394,7 +324562,7 @@
         "/api/v1/member/makerspaces/{makerspace_id}/guest-passes/invitations": {
             "get": {
                 "operationId": "api_v1_member_makerspaces_guest_passes_invitations_list",
-                "description": "Open invitations staff sent to the e-mail address your account has confirmed. The space learns who you are only when you accept. Needs membership.guest_passes.",
+                "description": "Open invitations staff sent to the e-mail address your account has confirmed. One that can no longer be accepted is left out. The space learns who you are only when you accept. Needs membership.guest_passes.",
                 "summary": "Guest passes this space offers you",
                 "parameters": [
                     {
@@ -334378,8 +334546,7 @@
                         },
                         "description": ""
                     }
-                },
-                "x-request-body": "none"
+                }
             }
         },
         "/api/v1/member/organizations/": {
@@ -352571,7 +352738,7 @@
                         "schema": {
                             "type": "boolean"
                         },
-                        "description": "`true`: only machines that publish their training rule and require service training; `false`: only machines that publish it and do not. Applied before pagination."
+                        "description": "Among machines that publish their access rule. `true`: a member must be given access before use (not open to all members, or a test is required); `false`: open to all members with no required test. Applied before pagination."
                     }
                 ],
                 "tags": [
@@ -368157,6 +368324,12 @@
                     "service_request_id": {
                         "type": "integer",
                         "minimum": 1
+                    },
+                    "after_stop": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "The `last_stop_id` of this target as the screen read it, or null if there was none. A start is then refused with 409 `machine_stopped` if a newer stop is stored (`stopped_by` when you may read it, `automatic` for a stop by the system). Ignored on anything that is not a start. Without the field nothing is checked."
                     }
                 },
                 "required": [
@@ -368711,10 +368884,6 @@
             "AdminPosting": {
                 "type": "object",
                 "properties": {
-                    "form_notice": {
-                        "type": "string",
-                        "nullable": true
-                    },
                     "id": {
                         "type": "integer"
                     },
@@ -368780,7 +368949,11 @@
                             "type": "string"
                         }
                     },
-                    "form_schema": {}
+                    "form_schema": {},
+                    "form_notice": {
+                        "type": "string",
+                        "nullable": true
+                    }
                 },
                 "required": [
                     "allowed_actions",
@@ -378121,6 +378294,38 @@
                         "type": "string",
                         "format": "date-time",
                         "readOnly": true
+                    },
+                    "last_stop_id": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "The machine's newest stop; send it as `after_stop`."
+                    },
+                    "last_stop_at": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "A recent stop to point out, else null."
+                    },
+                    "last_stop_age_seconds": {
+                        "type": "integer",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Its age by the server's clock."
+                    },
+                    "last_stop_before_yours": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Your own stop came after that one."
+                    },
+                    "tagged_out_since": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Since when the machine is tagged out, else null."
                     }
                 },
                 "required": [
@@ -378129,8 +378334,13 @@
                     "device",
                     "enabled",
                     "id",
+                    "last_stop_age_seconds",
+                    "last_stop_at",
+                    "last_stop_before_yours",
+                    "last_stop_id",
                     "machine",
                     "makerspace",
+                    "tagged_out_since",
                     "updated_at"
                 ]
             },
@@ -378169,8 +378379,11 @@
                     },
                     "expected_config": {
                         "type": "object",
-                        "additionalProperties": {},
-                        "description": "The `config` you read. 409 `stale_version` when it is no longer the stored one."
+                        "additionalProperties": {
+                            "nullable": true
+                        },
+                        "description": "The `config` you read. 409 `stale_version` when it is no longer the stored one.",
+                        "maxProperties": 50
                     }
                 }
             },
@@ -378334,6 +378547,14 @@
                 "type": "string",
                 "description": "* `rsvp` - rsvp\n* `check_in` - check_in\n* `claim_submit` - claim_submit"
             },
+            "BlockedByEnum": {
+                "enum": [
+                    "sponsor",
+                    "sender"
+                ],
+                "type": "string",
+                "description": "* `` - \n* `sponsor` - sponsor\n* `sender` - sender"
+            },
             "BlockedEnum": {
                 "enum": [
                     "previous_stage_required",
@@ -378481,12 +378702,6 @@
                     "staff_grants_enabled": {
                         "type": "boolean",
                         "readOnly": true
-                    },
-                    "custom_form_notice": {
-                        "type": "string",
-                        "nullable": true,
-                        "readOnly": true,
-                        "description": "Why part of the registration form is not asked on this server, else null."
                     },
                     "broadcasts_enabled": {
                         "type": "boolean",
@@ -378668,7 +378883,6 @@
                     "approval_mode",
                     "booking_lead_time_minutes",
                     "broadcasts_enabled",
-                    "custom_form_notice",
                     "buffer_after_minutes",
                     "buffer_before_minutes",
                     "can_copy_booking_rules",
@@ -386563,6 +386777,11 @@
                     "revoked_skips": {
                         "type": "integer",
                         "readOnly": true
+                    },
+                    "unconfirmed": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Of `failed`: invitations whose mail got no answer, so they may have arrived."
                     }
                 },
                 "required": [
@@ -386583,7 +386802,8 @@
                     "scope_id",
                     "started_at",
                     "state",
-                    "total"
+                    "total",
+                    "unconfirmed"
                 ]
             },
             "CardJobCreate": {
@@ -392649,6 +392869,12 @@
                             "nullable": true
                         },
                         "maxProperties": 100
+                    },
+                    "after_stop": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "The `last_stop_id` of this target as the screen read it, or null if there was none. A start is then refused with 409 `machine_stopped` if a newer stop is stored (`stopped_by` when you may read it, `automatic` for a stop by the system). Ignored on anything that is not a start. Without the field nothing is checked."
                     }
                 },
                 "required": [
@@ -393262,10 +393488,6 @@
             "Config": {
                 "type": "object",
                 "properties": {
-                    "form_notice": {
-                        "type": "string",
-                        "nullable": true
-                    },
                     "enabled": {
                         "type": "boolean"
                     },
@@ -393408,6 +393630,10 @@
                     },
                     "counts": {
                         "$ref": "#/components/schemas/Capacity"
+                    },
+                    "form_notice": {
+                        "type": "string",
+                        "nullable": true
                     }
                 },
                 "required": [
@@ -396800,25 +397026,6 @@
                     "default_currency": {
                         "type": "string",
                         "maxLength": 3
-                    },
-                    "support_email": {
-                        "description": "Contact address on the space's public pages; also where data requests go. Blank removes it.",
-                        "oneOf": [
-                            {
-                                "type": "string",
-                                "format": "email",
-                                "maxLength": 254
-                            },
-                            {
-                                "type": "string",
-                                "maxLength": 0
-                            }
-                        ]
-                    },
-                    "confirm_reprice": {
-                        "type": "boolean",
-                        "writeOnly": true,
-                        "description": "Confirms a currency change while prices are stored (409 currency_change_confirmation_required)."
                     },
                     "timezone_choices": {
                         "type": "array",
@@ -404334,12 +404541,6 @@
                         },
                         "readOnly": true
                     },
-                    "custom_form_notice": {
-                        "type": "string",
-                        "nullable": true,
-                        "readOnly": true,
-                        "description": "Why part of the registration form is not asked on this server, else null."
-                    },
                     "broadcasts_enabled": {
                         "type": "boolean",
                         "readOnly": true
@@ -404436,6 +404637,12 @@
                     "custom_form": {
                         "readOnly": true,
                         "nullable": true
+                    },
+                    "custom_form_notice": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Why part of the registration form is not asked on this server, else null."
                     },
                     "capacity": {
                         "type": "integer",
@@ -404610,7 +404817,6 @@
                     "audience_organizations",
                     "badge_sensitive_fields_allowed",
                     "broadcasts_enabled",
-                    "custom_form_notice",
                     "can_duplicate",
                     "can_manage_staff",
                     "cancellation_cutoff_hours",
@@ -404621,6 +404827,7 @@
                     "crew_counts",
                     "currency",
                     "custom_form",
+                    "custom_form_notice",
                     "delivery_mode",
                     "description",
                     "effective_registration_cutoff_at",
@@ -404729,12 +404936,6 @@
                         },
                         "readOnly": true
                     },
-                    "custom_form_notice": {
-                        "type": "string",
-                        "nullable": true,
-                        "readOnly": true,
-                        "description": "Why part of the registration form is not asked on this server, else null."
-                    },
                     "broadcasts_enabled": {
                         "type": "boolean",
                         "readOnly": true
@@ -404831,6 +405032,12 @@
                     "custom_form": {
                         "readOnly": true,
                         "nullable": true
+                    },
+                    "custom_form_notice": {
+                        "type": "string",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Why part of the registration form is not asked on this server, else null."
                     },
                     "capacity": {
                         "type": "integer",
@@ -405013,7 +405220,6 @@
                     "audience_organizations",
                     "badge_sensitive_fields_allowed",
                     "broadcasts_enabled",
-                    "custom_form_notice",
                     "can_duplicate",
                     "can_manage_staff",
                     "cancellation_cutoff_hours",
@@ -405024,6 +405230,7 @@
                     "crew_counts",
                     "currency",
                     "custom_form",
+                    "custom_form_notice",
                     "delivery_mode",
                     "description",
                     "effective_registration_cutoff_at",
@@ -414767,10 +414974,6 @@
             "Form": {
                 "type": "object",
                 "properties": {
-                    "form_notice": {
-                        "type": "string",
-                        "nullable": true
-                    },
                     "event_id": {
                         "type": "integer"
                     },
@@ -415865,6 +416068,10 @@
                                 ]
                             }
                         ],
+                        "nullable": true
+                    },
+                    "form_notice": {
+                        "type": "string",
                         "nullable": true
                     }
                 },
@@ -420560,9 +420767,23 @@
                     "created_at": {
                         "type": "string",
                         "format": "date-time"
+                    },
+                    "blocked_by": {
+                        "readOnly": true,
+                        "default": "",
+                        "description": "Empty while the guest can accept. Otherwise who no longer qualifies: the sponsor named, or the staff member who sent it. The guest does not see such an offer; take it back and invite them again.\n\n* `` - \n* `sponsor` - sponsor\n* `sender` - sender",
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/BlockedByEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
                     }
                 },
                 "required": [
+                    "blocked_by",
                     "created_at",
                     "day",
                     "email",
@@ -422544,15 +422765,40 @@
                         "type": "boolean",
                         "readOnly": true,
                         "description": "Sent, the provider has not finished it."
+                    },
+                    "unconfirmed": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Sent over an hour ago and the provider shows no refund so far; it may still arrive."
+                    },
+                    "unreadable": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Also unconfirmed: the provider could not be asked for a day."
+                    },
+                    "partial": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "Part was refunded at the provider by hand; the rest is refunded there."
+                    },
+                    "returned_minor": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "nullable": true,
+                        "description": "With partial: the amount already sent back."
                     }
                 },
                 "required": [
                     "amount_minor",
                     "currency",
                     "method",
+                    "partial",
                     "pending",
                     "reference",
-                    "refunded"
+                    "refunded",
+                    "returned_minor",
+                    "unconfirmed",
+                    "unreadable"
                 ]
             },
             "HostingExtraRefund": {
@@ -428958,13 +429204,22 @@
                 "enum": [
                     "deposit_due",
                     "guest_pass",
+                    "membership_required",
+                    "membership_paused",
+                    "term_lapsed",
+                    "waiver_missing",
                     "not_checked_in",
+                    "minor_rules",
+                    "not_eligible",
+                    "item_archived",
+                    "event_only",
                     "borrower_blocked",
                     "overdue",
-                    "borrow_limit"
+                    "borrow_limit",
+                    "lending_rules"
                 ],
                 "type": "string",
-                "description": "* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `not_checked_in` - not_checked_in\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit"
+                "description": "* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `membership_required` - membership_required\n* `membership_paused` - membership_paused\n* `term_lapsed` - term_lapsed\n* `waiver_missing` - waiver_missing\n* `not_checked_in` - not_checked_in\n* `minor_rules` - minor_rules\n* `not_eligible` - not_eligible\n* `item_archived` - item_archived\n* `event_only` - event_only\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit\n* `lending_rules` - lending_rules"
             },
             "IssueDispatchRequest": {
                 "type": "object",
@@ -429242,6 +429497,24 @@
                     "previous",
                     "results",
                     "state_counts"
+                ]
+            },
+            "IssueReadiness": {
+                "type": "object",
+                "properties": {
+                    "issue_blocked_reason": {
+                        "oneOf": [
+                            {
+                                "$ref": "#/components/schemas/IssueBlockedReasonEnum"
+                            },
+                            {
+                                "$ref": "#/components/schemas/BlankEnum"
+                            }
+                        ]
+                    }
+                },
+                "required": [
+                    "issue_blocked_reason"
                 ]
             },
             "IssueReject": {
@@ -430267,6 +430540,12 @@
                     "external_job_id": {
                         "type": "string",
                         "maxLength": 120
+                    },
+                    "after_stop": {
+                        "type": "string",
+                        "format": "uuid",
+                        "nullable": true,
+                        "description": "The `last_stop_id` of the printer's binding as the screen read it, or null if there was none. The job is then refused with 409 `machine_stopped` if a newer stop of the machine is stored. Without the field nothing is checked."
                     }
                 },
                 "required": [
@@ -431824,7 +432103,7 @@
                         "nullable": true
                     },
                     "issue_blocked_reason": {
-                        "description": "Why this accepted request cannot be issued now, so that a kiosk does not record it offline; blank if it can.\n\n* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `not_checked_in` - not_checked_in\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit",
+                        "description": "Why this accepted request cannot be issued now, so that a kiosk does not record it offline; blank if it can.\n\n* `deposit_due` - deposit_due\n* `guest_pass` - guest_pass\n* `membership_required` - membership_required\n* `membership_paused` - membership_paused\n* `term_lapsed` - term_lapsed\n* `waiver_missing` - waiver_missing\n* `not_checked_in` - not_checked_in\n* `minor_rules` - minor_rules\n* `not_eligible` - not_eligible\n* `item_archived` - item_archived\n* `event_only` - event_only\n* `borrower_blocked` - borrower_blocked\n* `overdue` - overdue\n* `borrow_limit` - borrow_limit\n* `lending_rules` - lending_rules",
                         "oneOf": [
                             {
                                 "$ref": "#/components/schemas/IssueBlockedReasonEnum"
@@ -433088,6 +433367,10 @@
                     "pay_link_available": {
                         "type": "boolean",
                         "description": "A pending account-less charge in a space with billing.pay_links on."
+                    },
+                    "not_collectable": {
+                        "type": "boolean",
+                        "description": "Still pending, but nobody can pay it any more: it is not counted as owed."
                     }
                 },
                 "required": [
@@ -440914,8 +441197,6 @@
                     "created_at",
                     "creation_invitation",
                     "discord_webhook_url_set",
-                    "domain_verification_record",
-                    "domain_verification_token",
                     "domain_verified_at",
                     "email_provider_configured",
                     "enabled_modules",
@@ -440930,7 +441211,6 @@
                     "opening_hours",
                     "passkey_only_accounts",
                     "platform_hosting",
-                    "public_api_key",
                     "request_access",
                     "slack_webhook_url_set",
                     "slug",
@@ -441117,6 +441397,16 @@
                 ],
                 "type": "string",
                 "description": "* `makerspace` - Makerspace\n* `organization` - Organization"
+            },
+            "MakerspaceListRow": {
+                "oneOf": [
+                    {
+                        "$ref": "#/components/schemas/Makerspace"
+                    },
+                    {
+                        "$ref": "#/components/schemas/MakerspaceSwitcher"
+                    }
+                ]
             },
             "MakerspaceMembershipRoleEnum": {
                 "enum": [
@@ -441692,6 +441982,70 @@
                 ],
                 "type": "string",
                 "description": "* `bookings` - bookings\n* `events` - events\n* `inventory` - inventory\n* `machines` - machines\n* `shop` - shop"
+            },
+            "MakerspaceSwitcher": {
+                "type": "object",
+                "description": "Minimal makerspace row for the staff console switcher.",
+                "properties": {
+                    "id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "name": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "public_code": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "slug": {
+                        "type": "string",
+                        "readOnly": true,
+                        "pattern": "^[-a-zA-Z0-9_]+$"
+                    },
+                    "telegram_group_chat_id": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "enabled_modules": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "enabled_features": {
+                        "readOnly": true
+                    },
+                    "unavailable_apps": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "readOnly": true
+                    },
+                    "staff_limited": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
+                    "public_site_enabled": {
+                        "type": "boolean",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "enabled_features",
+                    "enabled_modules",
+                    "id",
+                    "name",
+                    "public_code",
+                    "public_site_enabled",
+                    "slug",
+                    "staff_limited",
+                    "telegram_group_chat_id",
+                    "unavailable_apps"
+                ]
             },
             "MakerspaceUsage": {
                 "type": "object",
@@ -445368,6 +445722,10 @@
                         "type": "string",
                         "readOnly": true
                     },
+                    "still_owed": {
+                        "type": "boolean",
+                        "readOnly": true
+                    },
                     "settlement": {
                         "allOf": [
                             {
@@ -445437,6 +445795,7 @@
                     "refunded_amount",
                     "refunds",
                     "settlement",
+                    "still_owed",
                     "subject_label",
                     "subject_type"
                 ]
@@ -451601,6 +451960,15 @@
                             "$ref": "#/components/schemas/ModuleGroup"
                         }
                     },
+                    "open_work": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OpenWork"
+                            }
+                        ],
+                        "nullable": true,
+                        "description": "What members still have open, named before a switch-off."
+                    },
                     "deployment": {
                         "allOf": [
                             {
@@ -451652,6 +452020,7 @@
                     "deployment",
                     "groups",
                     "limited_staff",
+                    "open_work",
                     "profiles"
                 ]
             },
@@ -454214,6 +454583,12 @@
                         "items": {
                             "$ref": "#/components/schemas/NotificationPreferenceCell"
                         }
+                    },
+                    "sent_by_default": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        }
                     }
                 },
                 "required": [
@@ -454221,7 +454596,8 @@
                     "channels",
                     "features",
                     "mutes",
-                    "preferences"
+                    "preferences",
+                    "sent_by_default"
                 ]
             },
             "NotificationUnreadCount": {
@@ -454820,6 +455196,7 @@
                     "outside_window",
                     "stage_incomplete",
                     "stage_policy_invalid",
+                    "lending_rules",
                     "guardian_consent_required",
                     "guardian_consent_expired",
                     "guardian_terms_missing",
@@ -454827,7 +455204,7 @@
                     "minor_below_minimum_age"
                 ],
                 "type": "string",
-                "description": "* `applied` - applied\n* `duplicate_operation` - duplicate_operation\n* `already_attended` - already_attended\n* `registration_changed` - registration_changed\n* `event_unavailable` - event_unavailable\n* `invalid_token` - invalid_token\n* `outside_window` - outside_window\n* `stage_incomplete` - stage_incomplete\n* `stage_policy_invalid` - stage_policy_invalid\n* `guardian_consent_required` - guardian_consent_required\n* `guardian_consent_expired` - guardian_consent_expired\n* `guardian_terms_missing` - guardian_terms_missing\n* `minor_not_admitted` - minor_not_admitted\n* `minor_below_minimum_age` - minor_below_minimum_age"
+                "description": "* `applied` - applied\n* `duplicate_operation` - duplicate_operation\n* `already_attended` - already_attended\n* `registration_changed` - registration_changed\n* `event_unavailable` - event_unavailable\n* `invalid_token` - invalid_token\n* `outside_window` - outside_window\n* `stage_incomplete` - stage_incomplete\n* `stage_policy_invalid` - stage_policy_invalid\n* `lending_rules` - lending_rules\n* `guardian_consent_required` - guardian_consent_required\n* `guardian_consent_expired` - guardian_consent_expired\n* `guardian_terms_missing` - guardian_terms_missing\n* `minor_not_admitted` - minor_not_admitted\n* `minor_below_minimum_age` - minor_below_minimum_age"
             },
             "OfflineCheckInSyncRequest": {
                 "type": "object",
@@ -455548,6 +455925,38 @@
                 "required": [
                     "id",
                     "name"
+                ]
+            },
+            "OpenWork": {
+                "type": "object",
+                "properties": {
+                    "loans": {
+                        "type": "integer",
+                        "description": "Loans still out."
+                    },
+                    "bookings": {
+                        "type": "integer",
+                        "description": "Members' bookings that have not ended."
+                    },
+                    "event_places": {
+                        "type": "integer",
+                        "description": "Places (also pending or waitlisted) at events that have not ended."
+                    },
+                    "machine_jobs": {
+                        "type": "integer",
+                        "description": "Machine jobs not yet collected or closed."
+                    },
+                    "shop_orders": {
+                        "type": "integer",
+                        "description": "Shop orders not yet collected."
+                    }
+                },
+                "required": [
+                    "bookings",
+                    "event_places",
+                    "loans",
+                    "machine_jobs",
+                    "shop_orders"
                 ]
             },
             "OpeningBalance": {
@@ -480912,6 +481321,10 @@
                         "type": "integer",
                         "minimum": 0,
                         "description": "Records that point to an organization; a move cannot take that link."
+                    },
+                    "encryption_on": {
+                        "type": "boolean",
+                        "description": "False: this server cannot move a space (`source_encryption_off`)."
                     }
                 },
                 "required": [
@@ -483640,12 +484053,18 @@
                     "has_file": {
                         "type": "boolean",
                         "readOnly": true
+                    },
+                    "encryption_on": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "False: approving or exporting answers 409 source_encryption_off."
                     }
                 },
                 "required": [
                     "artifact_sha256",
                     "decided_at",
                     "decision_note",
+                    "encryption_on",
                     "exported_at",
                     "failure_code",
                     "has_file",
@@ -495566,6 +495985,7 @@
                     "training_required": {
                         "type": "boolean",
                         "nullable": true,
+                        "description": "True when a member must be given access before use (not open to all members, or a test is required). Null when the space does not publish this for the machine.",
                         "readOnly": true
                     },
                     "expected_back_on": {
@@ -506224,7 +506644,8 @@
                             "type": "integer",
                             "minimum": 1
                         },
-                        "description": "The `version` of each registration as the caller saw it, by id. When approving, one that changed since then refuses the batch with the cause `stale_version`."
+                        "description": "The `version` of each registration as the caller saw it, by id. When approving, one that changed since then refuses the batch with the cause `stale_version`.",
+                        "maxProperties": 50
                     }
                 },
                 "required": [
@@ -508046,6 +508467,27 @@
                 "type": "string",
                 "description": "* `assign_box` - assign_box\n* `reviewed_issue` - reviewed_issue\n* `reviewed_return` - reviewed_return\n* `direct_handout` - direct_handout\n* `direct_return` - direct_return"
             },
+            "ReplayMeanwhileReturn": {
+                "type": "object",
+                "properties": {
+                    "recorded_at": {
+                        "type": "string",
+                        "format": "date-time"
+                    },
+                    "quantity": {
+                        "type": "integer",
+                        "nullable": true
+                    },
+                    "recorded_by": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "quantity",
+                    "recorded_at",
+                    "recorded_by"
+                ]
+            },
             "ReplayProviderEnum": {
                 "enum": [
                     "none",
@@ -508218,6 +508660,13 @@
                         ],
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "recorded_meanwhile": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/ReplayMeanwhileReturn"
+                        },
+                        "readOnly": true
                     }
                 },
                 "required": [
@@ -508233,6 +508682,7 @@
                     "operation_version",
                     "operator_display",
                     "predecessor_id",
+                    "recorded_meanwhile",
                     "recovery_loan_id",
                     "recovery_request_id",
                     "replacement_command_id",
@@ -509287,7 +509737,8 @@
                         "type": "array",
                         "items": {
                             "type": "string",
-                            "format": "email"
+                            "format": "email",
+                            "maxLength": 254
                         },
                         "maxItems": 100
                     },
@@ -509310,6 +509761,9 @@
                     },
                     "destination": {
                         "type": "integer",
+                        "maximum": 9223372036854775807,
+                        "minimum": 1,
+                        "format": "int64",
                         "nullable": true,
                         "description": "The room to keep, or null."
                     }
@@ -514791,9 +515245,15 @@
                         "type": "integer",
                         "readOnly": true,
                         "description": "How long changes wait for uploads already under way when the export starts, in minutes."
+                    },
+                    "encryption_on": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "False: this server cannot move a space yet; a request answers 409 source_encryption_off."
                     }
                 },
                 "required": [
+                    "encryption_on",
                     "request",
                     "upload_pause_minutes"
                 ]
@@ -516522,10 +516982,19 @@
                         "items": {
                             "$ref": "#/components/schemas/SetupArea"
                         }
+                    },
+                    "open_work": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/OpenWork"
+                            }
+                        ],
+                        "nullable": true
                     }
                 },
                 "required": [
-                    "areas"
+                    "areas",
+                    "open_work"
                 ]
             },
             "SetupAreasChoice": {
@@ -522948,6 +523417,33 @@
                     "order"
                 ]
             },
+            "SpacePurgeHostingMoney": {
+                "type": "object",
+                "properties": {
+                    "number": {
+                        "type": "string"
+                    },
+                    "reference": {
+                        "type": "string"
+                    },
+                    "currency": {
+                        "type": "string"
+                    },
+                    "amount_minor": {
+                        "type": "integer"
+                    },
+                    "refunded": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "amount_minor",
+                    "currency",
+                    "number",
+                    "reference",
+                    "refunded"
+                ]
+            },
             "SpacePurgeRefused": {
                 "type": "object",
                 "properties": {
@@ -522956,13 +523452,19 @@
                     },
                     "code": {
                         "type": "string",
-                        "description": "purge_refused_unsettled_money, space_moved_unconfirmed, space_not_archived, import_not_aborted or lifecycle_refused."
+                        "description": "purge_refused_unsettled_money, purge_refused_hosting_money, space_moved_unconfirmed, space_not_archived, import_not_aborted or lifecycle_refused."
                     },
                     "amounts": {
                         "$ref": "#/components/schemas/SpacePurgeUnsettledAmounts"
                     },
                     "moved_out": {
                         "$ref": "#/components/schemas/SpaceMovedOut"
+                    },
+                    "hosting": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SpacePurgeHostingMoney"
+                        }
                     }
                 },
                 "required": [
@@ -522981,6 +523483,11 @@
                         "type": "boolean",
                         "default": false,
                         "description": "Needed for a space that moved to another server: it is switched on there, or nobody needs it any more. Without it the answer is 409 `space_moved_unconfirmed`."
+                    },
+                    "confirm_hosting_money": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "The platform still owes this space an extra hosting payment and you settle it outside the app. Without it the answer is 409 `purge_refused_hosting_money`."
                     }
                 },
                 "required": [
@@ -533506,6 +534013,28 @@
                     "tagged_out": {
                         "type": "boolean"
                     },
+                    "stop_queued": {
+                        "type": "boolean",
+                        "description": "Everything that needs a stop has one on its way."
+                    },
+                    "may_still_run": {
+                        "type": "boolean",
+                        "description": "Something had already reached the machine: check it. False never means it is off."
+                    },
+                    "unreachable": {
+                        "type": "boolean",
+                        "description": "An adapter that would need a stop is revoked or switched off."
+                    },
+                    "session_not_closed": {
+                        "type": "boolean",
+                        "description": "The machine is tagged out, but a session on it could not be closed."
+                    },
+                    "offline_access_until": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "description": "A list already on an adapter may let people in without a connection until then."
+                    },
                     "current": {
                         "allOf": [
                             {
@@ -540271,7 +540800,8 @@
                 "properties": {
                     "version": {
                         "type": "string",
-                        "nullable": true
+                        "nullable": true,
+                        "maxLength": 64
                     }
                 }
             },

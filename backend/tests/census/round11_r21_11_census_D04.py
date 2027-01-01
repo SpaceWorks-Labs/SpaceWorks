@@ -22,9 +22,14 @@ def maintain(invoke, case, patch):
         row = EventContributorNotice.objects.create(event=w.event, makerspace=w.space, kind="week", generation=1, available_at=w.end,
                                                     signup=signup(w, add_shift(w, w.end + 3 * DAY), user, role, "approved"))
         rows.append(row)
+        # Approving a signup writes notices of its own: only the rows under proof are left to deliver.
+        EventContributorNotice.objects.exclude(pk__in=[r.pk for r in rows]).filter(delivered_at__isnull=True).update(
+            delivered_at=at)
         before = {r.pk: EventContributorNotice.objects.get(pk=r.pk).attempts for r in rows}
         counts = {"processed": 0, "failed": 0, "skipped": 0}
         freeze(patch, at)
+        from django.core.cache import cache
+        cache.clear()  # notices are taken in turn; each pass starts at the front
         invoke(w.space, counts)
         row.refresh_from_db()
         assert row.attempts == attempts, (case.name, at, row.attempts)  # the newest row is claimed exactly when due

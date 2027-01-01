@@ -64,9 +64,9 @@ def _asked_report(request):
     return request.data.get("report_key") if isinstance(request.data, Mapping) else None
 
 
-def _scoped_schedule(user, pk, *, payouts_for=None):
+def _scoped_schedule(user, pk, *, payouts_for=None, asked=None):
     """Resolve a schedule through the RBAC scope of ITS report's action (404 otherwise). ``payouts_for``: the request
-    that changes or runs it. Deleting one shows no payout money, so a device may."""
+    that changes or runs it. Deleting one shows no payout money, so a device may. ``asked``: the report a change asks for."""
     visible = ReportSchedule.objects.none()
     for action in {definition.required_action for definition in REPORT_DEFINITIONS}:
         visible = visible | rbac.scope_by_action(user, action, ReportSchedule.objects.all())
@@ -85,7 +85,7 @@ def _scoped_schedule(user, pk, *, payouts_for=None):
     if not manager_reaches(user, schedule, definition):
         raise Http404  # decision 2228: a file wider than the reader's own reach is not theirs to manage
     if payouts_for is not None:
-        _refuse_payouts_on_a_device(payouts_for, report_key, _asked_report(payouts_for))
+        _refuse_payouts_on_a_device(payouts_for, report_key, asked)
     require_module(schedule.makerspace, "reports")
     return schedule
 
@@ -172,13 +172,14 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
         responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
     )
     def patch(self, request, pk, *args, **kwargs):
-        makerspace_id = _scoped_schedule(request.user, pk, payouts_for=request).makerspace_id
+        asked = _asked_report(request)
+        makerspace_id = _scoped_schedule(request.user, pk, payouts_for=request, asked=asked).makerspace_id
         with transaction.atomic():
             # Everything is decided on the locked row: a room or a report changed by somebody else since the first read
             # counts as it is now, so an old room id cannot put back a room that was taken out.
             lock_makerspaces((makerspace_id,), role="write")
             get_object_or_404(ReportSchedule.objects.select_for_update(), pk=pk)
-            schedule = _scoped_schedule(request.user, pk, payouts_for=request)
+            schedule = _scoped_schedule(request.user, pk, payouts_for=request, asked=asked)
             context = {"request": request, "makerspace": schedule.makerspace}
             serializer = ReportScheduleSerializer(schedule, data=request.data, partial=True, context=context)
             serializer.is_valid(raise_exception=True)

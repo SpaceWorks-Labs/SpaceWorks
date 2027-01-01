@@ -3,7 +3,7 @@
 `tenant_rls.scope_registry.predicates` names the tables with a space column of their own and the exported ones. A child
 table that is neither, such as the photos of a batch, had no owner there, so the write tracker passed over its writes
 without a word. Its owner is read here from the rows its required foreign keys point to. A new child table is watched
-from its first day; `UNWATCHED_CHILDREN` names the older ones nobody has gone through on PostgreSQL yet. It may only
+from its first day; `UNWATCHED_CHILDREN` names the older ones that need no watching, each with its reason. It may only
 become shorter.
 """
 from django.apps import apps
@@ -12,29 +12,23 @@ from apps.tenant_rls.scope_registry import EXEMPT
 
 PERSON = "accounts.User"  # a person belongs to no space, so neither does what hangs on a person alone
 
-# Read on 1 January 2027: these places write the child without holding the space. They are to be fixed first.
-UNHELD_CHILDREN = {
-    "evidence.EvidenceUploadFinalization": "evidence/finalization.py: _claim, _complete, _release_claim",
-    "integrations.PushDeliveryAttempt": "integrations/push.py: deliver_native_push (claim, complete)",
-    "makerspaces.StationSessionRevocation": "makerspaces/station_lease_cleanup.py: the hourly removal",
-    "notifications.MemberPushDelivery": "notifications/member_push.py: _deliver (get_or_create, skip, claim, hold_expired)",
-    "operations.ReportDelivery": "operations/report_delivery_mail.py: prepare (expires_at)",
+ONCE = "Written once and never changed: "  # a wrong writer can add a row, never rewrite one
+WITH_PARENT = "Written in the transaction that writes its watched parent: "
+
+UNWATCHED_CHILDREN = {
+    "audit.AuditBatchLeaf": WITH_PARENT + "the sealed batch and its leaves are created together (audit/batches.py).",
+    "audit.AuditSigningKeyRotationEvent": ONCE + "one step of a key rotation, appended by audit/rotation_lifecycle.py.",
+    "audit.AuditVerificationRunEvent": ONCE + "one state of a verification run, appended by append_event.",
+    "bookings.BookingSubmission": WITH_PARENT + "the receipt is saved with the booking it answers for.",
+    "devices.DeviceRequestNonce": ONCE + "a spent nonce; claim_signed_request holds the space while it adds one.",
+    "events.EventBroadcastPreview": ONCE + "what the sender saw; a changed draft gets a new preview.",
+    "events.EventPresentationCommand": ONCE + "the answer a repeated photo command gets again.",
+    "events.JudgingNotice": ONCE + "what must be told; its delivery is kept in the watched notification tables.",
+    "hosting_requests.HostingRequestRevision":
+        WITH_PARENT + "workflow.py adds it with the request's new state, retention.py clears its note with the request's.",
+    "managed_hosting.HostingInvoiceReceipt": WITH_PARENT + "record_payment settles the invoice and adds its receipt.",
+    "payments.PayoutExportBatchItem": WITH_PARENT + "the export batch and its items are created together.",
 }
-UNWATCHED_CHILDREN = frozenset(UNHELD_CHILDREN) | frozenset("""
-    accounts.AppleRefreshCredential accounts.DeviceAttestationChallenge audit.AuditBatchLeaf
-    audit.AuditSigningKeyRotationEvent audit.AuditVerificationRunEvent backup.RestoreOperation
-    bookings.BookingSubmission card_designs.WalletDeviceRegistration devices.DeviceRequestNonce
-    event_reimbursements.ReimbursementWorkItem events.AdmissionWaitlistSweep events.BadgePrintJob
-    events.BadgePrintResource events.CertificateIssueBatch events.CertificateIssueBatchItem
-    events.EventAudienceOrganization events.EventBroadcastPreview events.EventCommandReceipt
-    events.EventCredentialCommand events.EventOrganizer events.EventPresentationCommand
-    events.EventRegistrationCredential events.EventSeriesOrganizer events.HackathonTeamInvite events.JudgingNotice
-    events.MemberCalendarFeed events.StageActivationJob events.StageReconcileCursor
-    hosting_requests.HostingRequestRevision integrations.MessagingSenderCredential makerspaces.StationCredential
-    managed_hosting.HostingInvoiceReceipt payments.PayoutExportBatchItem presence.AnthiasAssetLink
-    presence.DisplayScreen_players tenant_migration.ImportIdentityDecision tenant_migration.TenantImportObject
-    tenant_migration.TenantMigrationExportJob
-""".split())
 
 
 def child_owners(owned):

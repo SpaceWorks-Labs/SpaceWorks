@@ -73,7 +73,8 @@ PRODUCTION_ALLOWLIST = {
             "The receipt of finished work reaches a space that was paused or archived meanwhile (core/closing_receipt)."
         for path, function in (("makerspaces/member_register_bulk.py", "_record_summary"),
                                ("makerspaces/membership_admission_bulk.py", "_record_summary"),
-                               ("integrations/mail_providers/probe_space.py", "_record_probe"))
+                               ("integrations/mail_providers/probe_space.py", "_record_probe"),
+                               ("analytics/grafana_live.py", "check_connection"))
     },
     ("accounts/services_tokens.py", "revoke_device_grant", "UPDATE", "integrations_pushdevice"):
         "Signing a device out ends its notifications, also while one of the person's spaces is stopped or moved.",
@@ -86,6 +87,29 @@ PRODUCTION_ALLOWLIST = {
     },
     ("payments/services_refunds.py", "_record_unknown_outcome", "INSERT", AUDIT_TABLE):
         "An already dispatched refund may have moved money; reconciliation needs the receipt during quiescence.",
+    **{
+        (path, function, operation, table): reason
+        for path, function, operation, table, reason in (
+            ("accounts/attestation.py", "create_challenge", "INSERT", "accounts_deviceattestationchallenge",
+             "A challenge for an app that is not signed in yet belongs to the deployment; it is omitted from every dump."),
+            ("accounts/attestation.py", "consume_attestation_challenge", "UPDATE", "accounts_deviceattestationchallenge",
+             "Spending a challenge stops its second use, also where the app's space is stopped or moved."),
+            ("accounts/anonymous_auth_retention.py", "purge_anonymous_auth_rows", "DELETE",
+             "accounts_deviceattestationchallenge", "Long-expired challenges go whatever state the app's space is in."),
+            ("accounts/apple_credentials.py", "store_refresh_credential", "INSERT", "accounts_applerefreshcredential",
+             "The sign-in key belongs to the person, not to a space, and is needed to revoke it at Apple later."),
+            ("accounts/apple_credentials.py", "store_refresh_credential", "UPDATE", "accounts_applerefreshcredential",
+             "A newer sign-in replaces the person's own key under the lock of the account."),
+            ("accounts/apple_revocation.py", "revoke_one", "DELETE", "accounts_applerefreshcredential",
+             "A key that Apple has revoked is removed, also while a space of the person is stopped or moved."),
+            ("integrations/messaging/senders.py", "wipe_retired_credentials", "UPDATE",
+             "integrations_messagingsendercredential",
+             "Secrets retired 14 days ago are wiped in every space, a stopped or moved one included."),
+            ("tenant_migration/services_export_job.py", "run_migration_export_job", "UPDATE",
+             "tenant_migration_tenantmigrationexportjob",
+             "The run that froze the space notes the digest of its own archive; the row is omitted from the export."),
+        )
+    },
     ("accounts/pii_access.py", "_open", "INSERT", "accounts_platformpiiaccessgrant"):
         "Opening a reauthenticated platform PII window changes deployment authority only.",
     ("accounts/pii_access.py", "_close", "UPDATE", "accounts_platformpiiaccessgrant"):
@@ -149,6 +173,9 @@ PRODUCTION_ALLOWLIST = {
                            ("DELETE", "tenant_migration_tenantmigrationexportjob"), ("INSERT", AUDIT_TABLE))},
     ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notification"):
         "The space is told how its move export ended while it is still frozen for the move.",
+    ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notificationinboxrow"):
+        "The managers' own copy of that notice follows the commit under the source gate (legacy_inbox, tenant_write), "
+        "which refuses a frozen space, and a paused one outside the platform's own control routes.",
     ("tenant_migration/selfhost_move_heartbeat.py", "beat", "UPDATE", "tenant_migration_selfhostmoverequest"):
         "progress time of a running move export: platform move coordination, written while the space is frozen",
     ("tenant_migration/selfhost_move.py", "decide", "UPDATE", "tenant_migration_selfhostmoverequest"):
@@ -172,6 +199,12 @@ PRODUCTION_ALLOWLIST = {
         for path, function, operation, table, reason in (
             ("backup/space_restore_services.py", "transition", "UPDATE", "backup_makerspacerestoreoperation",
              "The restore moves its own control row between stages, also while the space is paused for it."),
+            *(("backup/space_restore_services.py", "request_restore", "INSERT", table,
+               "A superadmin asks for a restore of a space that may be paused or archived; the source gate taken "
+               "first refuses a frozen one.")
+              for table in ("backup_makerspacerestoreoperation", AUDIT_TABLE)),
+            ("backup/space_restore_services.py", "confirm_restore", "INSERT", AUDIT_TABLE,
+             "A superadmin confirms a restore of a space that may be paused or archived, under its source gate."),
             ("backup/space_restore_services.py", "abort_restore", "INSERT", AUDIT_TABLE,
              "A superadmin cancels a restore of a space in any state; the receipt commits with the stage."),
             ("backup/space_restore_services.py", "fail", "INSERT", AUDIT_TABLE,

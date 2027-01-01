@@ -2,7 +2,7 @@
 import pytest
 
 from tests import write_admission_tracker as tracker
-from tests.write_admission_children import UNWATCHED_CHILDREN, child_owners
+from tests.write_admission_children import ONCE, UNWATCHED_CHILDREN, WITH_PARENT, child_owners
 
 ITEM, BATCH = "card_designs_cardphotobatchitem", "card_designs_cardphotobatch"
 
@@ -30,5 +30,11 @@ def test_a_child_of_a_child_is_followed_up_to_the_space():
 
 def test_the_list_of_unwatched_children_names_only_real_ones_and_never_grows():
     unwatched = set(child_owners(tracker._ownership()))
-    assert unwatched == UNWATCHED_CHILDREN, "a name without a table: remove it"
-    assert len(unwatched) <= 43, "a new child table is watched, not listed"
+    assert unwatched == UNWATCHED_CHILDREN.keys(), "a name without a table: remove it"
+    assert len(unwatched) <= 11, "a new child table is watched, not listed"
+
+
+def test_every_unwatched_child_says_which_of_the_two_reasons_it_has():
+    for label, reason in UNWATCHED_CHILDREN.items():
+        kind = next(kind for kind in (ONCE, WITH_PARENT) if reason.startswith(kind))
+        assert len(reason) > len(kind) + 20, label

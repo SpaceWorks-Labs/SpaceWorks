@@ -8,7 +8,7 @@ from django.db.models import CharField, Exists, OuterRef, Q, Value
 from django.db.models.functions import Cast, Concat
 from django.utils import timezone
 
-from apps.operations.cloud_jobs import bounded
+from apps.operations.cloud_jobs import bounded, rotation
 from apps.operations.durable_dispatch import dispatch
 from apps.operations.models import PeriodicTaskRun
 from apps.operations.sweep_isolation import keep_going
@@ -43,7 +43,7 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
     if not _claim_named_cleanup_lease(CLEANUP_LEASE_NAME, cleanup_at):
         return 0
 
-    candidates = list(
+    due = (
         TenantImportJob.objects.filter(expires_at__lte=cleanup_at)
         .exclude(status__in=RUNNING_STATES)
         .exclude(Q(target_makerspace__isnull=True) & GIVEN_UP & awaiting_abort_receipt())
@@ -54,9 +54,10 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
                 & ~Q(archive_path="")
             )
         )
-        .order_by("expires_at", "pk")
-        .values("pk", "target_makerspace_id", "archive_path")[:batch_size]
     )
+    # In turn: a job that fails on every run stays due and must not keep the ones behind it out of the batch.
+    turn = rotation.take(due, "expired-import-jobs", batch_size)
+    candidates = list(due.filter(pk__in=turn).order_by("expires_at", "pk").values("pk", "target_makerspace_id"))
     delete_ids = [row["pk"] for row in candidates if row["target_makerspace_id"] is None]
 
     # Object-storage cleanup is external I/O and stays outside the deletion transaction.
@@ -71,47 +72,37 @@ def cleanup_expired_import_jobs(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SI
             with keep_going("import_job_cleanup", job_id=str(job.pk)):
                 rollback_import_objects(job)
                 kept_back.discard(job.pk)
-    candidates = [row for row in candidates if row["pk"] not in kept_back]
-    delete_ids = [job_id for job_id in delete_ids if job_id not in kept_back]
+    finished = 0
+    for job_id in bounded.items([row["pk"] for row in candidates if row["pk"] not in kept_back]):
+        with keep_going("import_job_expiry", job_id=str(job_id)):
+            finished += _finish_expired_job(job_id, cleanup_at)
+    return finished
 
-    with transaction.atomic():
-        from .services_import_staging import staging_lease_name
 
-        leases = PeriodicTaskRun.objects.select_for_update().filter(
-            name__in=[staging_lease_name(job_id) for job_id in delete_ids],
-        ).order_by("name")
-        lease_ids = {lease.name: lease.pk for lease in leases}
-        # A chunk may have refreshed expiry while cleanup waited. Recheck the
-        # locked rows, rather than deleting the earlier candidate IDs blindly.
-        locked = list(TenantImportJob.objects.select_for_update().filter(
-            pk__in=[row["pk"] for row in candidates],
-        ).order_by("pk"))
+@transaction.atomic
+def _finish_expired_job(job_id, cleanup_at):
+    """Clear or delete one expired job. Its lease, its row and the removal of its archive go together or not at all."""
+    from .services_import_staging import staging_lease_name
+
+    lease = PeriodicTaskRun.objects.select_for_update().filter(name=staging_lease_name(job_id)).first()
+    # A chunk may have refreshed the expiry while cleanup waited, so the locked row is checked again.
+    job = TenantImportJob.objects.select_for_update().filter(pk=job_id).first()
+    if job is None or job.expires_at > cleanup_at or job.status in RUNNING_STATES:
+        return 0
+    if job.target_makerspace_id is not None:
+        if job.status not in TenantImportJob.TERMINAL_STATUSES or not job.archive_path:
+            return 0
+        archive_path, job.archive_path = job.archive_path, ""
+        job.save(update_fields=("archive_path", "updated_at"))
+        schedule_import_archive_unlink(archive_path, job.pk)
+    elif TenantImportJob.objects.filter(awaiting_abort_receipt(), pk=job.pk).exists():
         # A paired import keeps its row until this server has signed its abort receipt.
-        kept = set(TenantImportJob.objects.filter(
-            awaiting_abort_receipt(), pk__in=[job.pk for job in locked],
-        ).values_list("pk", flat=True))
-        delete_ids, cleared = [], 0
-        for job in bounded.items(locked):
-            if job.expires_at > cleanup_at or job.status in RUNNING_STATES:
-                continue
-            if job.target_makerspace_id is None and job.pk in kept:
-                give_up(job, cleanup_at)
-                cleared += 1
-            elif job.target_makerspace_id is None:
-                delete_ids.append(job.pk)
-            elif job.status in TenantImportJob.TERMINAL_STATUSES and job.archive_path:
-                archive_path = job.archive_path
-                job.archive_path = ""
-                job.save(update_fields=("archive_path", "updated_at"))
-                schedule_import_archive_unlink(archive_path, job.pk)
-                cleared += 1
-        PeriodicTaskRun.objects.filter(pk__in=[
-            lease_ids[staging_lease_name(job_id)] for job_id in delete_ids
-            if staging_lease_name(job_id) in lease_ids
-        ]).delete()
-        # The post_delete receiver schedules these paths only after this commit.
-        TenantImportJob.objects.filter(pk__in=delete_ids).delete()
-    return len(delete_ids) + cleared
+        give_up(job, cleanup_at)
+    else:
+        if lease is not None:
+            lease.delete()
+        job.delete()  # the post_delete receiver removes its files only after this commit
+    return 1
 
 
 def cleanup_abandoned_import_objects(*, now=None, batch_size=DEFAULT_CLEANUP_BATCH_SIZE):

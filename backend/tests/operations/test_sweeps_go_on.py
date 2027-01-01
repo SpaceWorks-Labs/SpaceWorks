@@ -144,36 +144,28 @@ def test_report_reading_of_hosting_invoices(worked):
 
 def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, monkeypatch):
     from apps.tenant_migration import import_job_cleanup as cleanup
-    seen = []
+    finished = []
     monkeypatch.setattr(cleanup, "_claim_named_cleanup_lease", lambda *args, **_more: True)
-    monkeypatch.setattr(cleanup, "transaction", Row(atomic=nullcontext))
     monkeypatch.setattr(bounded, "page", lambda *args, **kwargs: [Row(pk=1), Row(pk=2)])  # not 3
 
     class Jobs(Rows):
         def values(self, *args):
-            return [{"pk": pk, "target_makerspace_id": None, "archive_path": ""} for pk in (1, 2, 3)]
-
-        def select_for_update(self):
-            return self
+            return [{"pk": pk, "target_makerspace_id": None} for pk in (1, 2, 3)]
 
         def filter(self, *args, **kwargs):
-            if "pk__in" in kwargs:
-                seen.append(sorted(kwargs["pk__in"]))
             return self
 
         def values_list(self, *args, **kwargs):
-            return [1, 2, 3] if len(seen) == 1 else []
-
-        def __getitem__(self, item):
-            return self
+            return [1, 2, 3]
 
     monkeypatch.setattr(cleanup.TenantImportJob, "objects", Jobs())
-    monkeypatch.setattr(cleanup.PeriodicTaskRun, "objects", Rows())
+    monkeypatch.setattr(cleanup.rotation, "take", lambda rows, label, limit: [1, 2, 3])
+    monkeypatch.setattr(cleanup, "_finish_expired_job", lambda pk, now: finished.append(pk) or 1)
     monkeypatch.setattr("apps.tenant_migration.object_import.rollback_import_objects", worked.step)
-    cleanup.cleanup_expired_import_jobs()
+    assert cleanup.cleanup_expired_import_jobs() == 1
     assert worked.seen == [1, 2]
-    # Only the job whose files are gone is locked for deletion: 1 failed, 3 was not reached in this run.
-    assert seen[0] == [1, 2, 3] and seen[1] == [2]
+    # Only the job whose files are gone is finished: 1 failed, 3 was not reached in this run.
+    assert finished == [2]
 
 
 def test_expired_exports_and_backups(worked):

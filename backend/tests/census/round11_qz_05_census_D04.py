@@ -68,6 +68,10 @@ def cleanup_expired(invoke, ctx, at):
     return invoke(now=at)
 
 
+def finish_expired(invoke, ctx, at):
+    return cleanup_expired(lambda now: invoke(ctx.job.pk, now), ctx, at)
+
+
 def cleanup_after(ctx, at, outcome, value):
     assert job_model().objects.filter(pk=ctx.job.pk).exists() is (outcome == NO), at
 
@@ -190,6 +194,8 @@ def table():
               call_with_job_id, live_then_dead, (), refused_value=None),
         Entry("tenant_migration.import_job_cleanup", "cleanup_expired_import_jobs", prepare_job(), reset_job,
               cleanup_expired, dead_then_live, (), refused_value=0, after=cleanup_after),
+        Entry("tenant_migration.import_job_cleanup", "_finish_expired_job", prepare_job(), reset_job,
+              finish_expired, dead_then_live, (), refused_value=0, after=cleanup_after),
         Entry("tenant_migration.services_import_staging", "_staging_fence", pending, reset_job, staging_fence,
               live_then_dead, (), refused_value=NO),
         Entry("tenant_migration.import_job_cleanup", "_claim_named_cleanup_lease", prepare_job(), reset_job,

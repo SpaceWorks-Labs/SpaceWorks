@@ -12,14 +12,14 @@ import type { SavedStage } from "./types";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 /** Per saved stage: its shortlist (when it ends with one) and per-team deadline extensions (S2). */
-export function StageTools({ eventId, stage, timezone }: { eventId: number; stage: SavedStage; timezone: string }) {
+export function StageTools({ eventId, stage, timezone, makerspaceId }: { eventId: number; stage: SavedStage; timezone: string; makerspaceId?: number }) {
   const [open, setOpen] = useState<"" | "shortlist" | "extensions">("");
   if (stage.id === null) return null;
   const saved = { ...stage, id: stage.id };
   const toggle = (name: "shortlist" | "extensions") => setOpen(open === name ? "" : name);
   return <div className="grid gap-3">
     {stage.shortlist_after ? <CollapsibleSection title={stage.shortlist_label || t`Shortlist`} open={open === "shortlist"} onToggle={() => toggle("shortlist")}>
-      {open === "shortlist" ? <StageShortlistPanel eventId={eventId} stage={saved} /> : null}</CollapsibleSection> : null}
+      {open === "shortlist" ? <StageShortlistPanel eventId={eventId} stage={saved} makerspaceId={makerspaceId} /> : null}</CollapsibleSection> : null}
     <CollapsibleSection title={t`Deadline extensions`} count={stage.extensions?.length ?? 0} open={open === "extensions"} onToggle={() => toggle("extensions")}>
       {open === "extensions" ? <Extensions eventId={eventId} stage={saved} timezone={timezone} /> : null}</CollapsibleSection>
   </div>;

@@ -13,6 +13,7 @@ import { currencyExponent } from "../../../lib/money";
 import { amountProblem, normalizeDecimalAmount, typedAmount } from "../../../lib/decimalAmount";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { CommitNumberBox } from "../../../components/ui/CommitNumber";
+import { MemberEmailOffNote } from "../../staff/MemberEmailOffNote";
 
 type Flags = { minors: boolean; volunteer: boolean; joinFunnel: boolean };
 /** Mirrors backend `community_policy.MIN_VOLUNTEER_MINUTES_PER_CREDIT`. */
@@ -93,6 +94,7 @@ export function CommunityPolicySettings({ makerspaceId, flags }: { makerspaceId:
         <div className="grid gap-3">
           {check("join_followup_enabled", t`Send the follow-up`)}
           {num("join_followup_delay_hours", t`Hours after the event`, t`hours after the event ends`)}
+          <MemberEmailOffNote makerspaceId={makerspaceId} family="members" />
         </div>
       </SettingsRow> : null}
       <ChangedElsewhereNote show={changedElsewhere && !save.isPending} />

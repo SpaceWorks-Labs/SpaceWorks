@@ -18,7 +18,7 @@ import { LiveStatus } from "../../../components/ui/LiveStatus";
 const WARNINGS = (): Record<string, string> => ({ ambiguous_deadline_time: t`This deadline is at midnight or noon event time; pick 23:59 or a clearer time.` });
 
 /** #178-#180: the organiser's submission stages. Picking a preset only fills the draft; nothing saves until Save. */
-export function StageEditorPanel({ eventId }: { eventId: number }) {
+export function StageEditorPanel({ eventId, makerspaceId }: { eventId: number; makerspaceId?: number }) {
   const plan = useStagePlan(eventId); const save = useSaveStagePlan(eventId); const blank = useBlankNumberCheck();
   const [rows, setRows] = useState<StageDraft[]>([]); const [fingerprint, setFingerprint] = useState(""); const [preset, setPreset] = useState("");
   const [dirty, setDirty] = useState(false); const [pending, setPending] = useState<Preset | null>(null);
@@ -55,7 +55,7 @@ export function StageEditorPanel({ eventId }: { eventId: number }) {
         {server ? <p className="text-sm text-muted">{t`${ph({ submissions: server.submissions ?? 0 })} submitted · ${ph({ pendingTriage: server.pending_triage ?? 0 })} waiting for triage`}</p> : null}
         {server?.warnings?.map(code => <p key={code} className="rounded-2xl border border-line bg-warn-soft p-3 text-sm text-warn-ink">{WARNINGS()[code] ?? code}</p>)}
         <StageFields stage={stage} index={index} last={index === rows.length - 1} plan={data} onChange={next => change(rows.map((row, i) => i === index ? next : row))} />
-        {server && server.id !== null && !dirty ? <StageTools eventId={eventId} stage={server} timezone={data.timezone} /> : null}
+        {server && server.id !== null && !dirty ? <StageTools eventId={eventId} stage={server} timezone={data.timezone} makerspaceId={makerspaceId} /> : null}
       </li>;
     })}</ol>
     <button type="button" className="desk-button min-h-11 justify-self-start" disabled={rows.length >= data.max_stages}

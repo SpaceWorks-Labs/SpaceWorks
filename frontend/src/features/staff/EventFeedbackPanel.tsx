@@ -3,6 +3,7 @@ import { opsStatusLabel } from "./opsPresentation";
 import { useEffect, useRef, useState } from "react";
 
 import { ActionControl, ErrorText, StatusBadge } from "../../components/ui";
+import { MemberEmailOffNote } from "./MemberEmailOffNote";
 import { CustomFormBuilder } from "../forms/CustomFormBuilder";
 import type { CustomFormQuestion } from "../forms/customFormTypes";
 import {
@@ -94,6 +95,7 @@ export function EventFeedbackPanel({ visible = true, eventId, makerspaceId, canV
       {canManageCertificates ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={certificateEnabled} onChange={(event) => setCertificateEnabled(event.target.checked)} />{t`Require an attended member and issue an attendance certificate`}</label> : null}
       {survey?.anonymous_available ? <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={anonymous && !certificateEnabled} disabled={certificateEnabled || hasResponses} onChange={(event) => setAnonymous(event.target.checked)} />{t`Anonymous: keep answers with no link to the person`}{certificateEnabled ? t` (turn certificates off first)` : ""}</label> : null}
       <CustomFormBuilder value={questions} onChange={(value) => setQuestions(value ?? [])} allowedTypes={FEEDBACK_TYPES} lockedQuestionIds={survey?.answered_question_ids} legend={t`Feedback questions`} emptyMessage={t`Add at least one question before opening the survey.`} />
+      {survey && !survey.is_open ? <MemberEmailOffNote makerspaceId={makerspaceId} family="events" /> : null}
       <div className="flex flex-wrap gap-2">
         <button className="desk-button-primary" type="submit" disabled={pending}>{t`Save survey`}</button>
         {survey && !survey.is_open ? <ActionControl action={{ label: t`Open responses`, disabled: pending || dirty,

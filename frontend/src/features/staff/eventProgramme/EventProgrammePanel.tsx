@@ -43,7 +43,7 @@ export function EventProgrammePanel({ event, makerspaceId, section, access, feat
   const scope = { makerspaceId, eventId: event.id, accountId: account.data.id }
   const credentials = eventCredentialTools(event, access, features)
   if (section === 'programme-setup') return <div className="grid gap-8"><HackathonConfigPanel eventId={event.id} FormEditor={ProgrammeDraftForm} mlhPresets={mlhPresets} />
-    {access.hackathon ? <StageEditorPanel eventId={event.id} /> : null}
+    {access.hackathon ? <StageEditorPanel eventId={event.id} makerspaceId={makerspaceId} /> : null}
     <ProgrammeFormEditor eventId={event.id} formKey="application" /></div>
   if (section === 'applications') return <AdmissionWorkspace event={event} canManage={access.hackathon} />
   if (section === 'volunteers') return <VolunteerManager scope={scope}
@@ -58,7 +58,7 @@ export function EventProgrammePanel({ event, makerspaceId, section, access, feat
     {features.includes('events.saved_views') && access.hackathon ? <EventStaffLists eventId={event.id} makerspaceId={makerspaceId} canSaveViews={access.manager} features={features} /> : null}</div>
   if (section === 'certificates') return <div className="grid gap-6">
     {credentials.certificates ? <>
-      {access.edit ? <EventCertificateDesigner makerspaceId={makerspaceId} eventId={event.id} /> : access.manager ? <BulkCertificates eventId={event.id} /> : null}
+      {access.edit ? <EventCertificateDesigner makerspaceId={makerspaceId} eventId={event.id} /> : access.manager ? <BulkCertificates eventId={event.id} makerspaceId={makerspaceId} /> : null}
       <DeskBadgeSwitch makerspaceId={makerspaceId} eventId={event.id} registrationIds={[]} canEdit={access.edit} canPrint={access.checkIn && ["published", "completed"].includes(event.status)} />
     </> : null}
     {credentials.cards || credentials.tickets ? <EventCardsPanel eventId={event.id} eventStatus={event.status} features={features} makerspaceId={makerspaceId} /> : null}

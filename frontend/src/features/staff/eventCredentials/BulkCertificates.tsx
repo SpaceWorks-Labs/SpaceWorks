@@ -7,6 +7,7 @@ import { IssuedCertificatesList } from "./IssuedCertificatesList";
 import { FAILURES_PAGE_SIZE, useBatch, useIssue, useIssuePlan, useSample, type IssueGroup, type IssuePlan } from "./issueApi";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { MemberEmailOffNote } from "../MemberEmailOffNote";
 import { PagePager } from "../../../components/ui/PagePager";
 import { ScrollRegion } from "../../../components/ui/ScrollRegion";
 
@@ -18,7 +19,7 @@ const groupOptions = (): { value: IssueGroup; label: string; hint: string }[] =>
 ];
 
 /** Plan, preview and issue certificates in bulk; then follow the batch and manage what was issued. */
-export function BulkCertificates({ eventId }: { eventId: number }) {
+export function BulkCertificates({ eventId, makerspaceId }: { eventId: number; makerspaceId?: number }) {
   const [groups, setGroups] = useState<IssueGroup[]>(["attendance"]);
   const [plan, setPlan] = useState<IssuePlan | null>(null);
   // Left out until the person chooses, so the server can issue without publishing where they may not switch it on.
@@ -43,6 +44,7 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
   const reset = () => { setPlan(null); setConfirmed(false); setSampleUrl(null); };
   return <details open={batchId !== null} className="rounded-control border border-line p-3">
     <summary className="min-h-11 cursor-pointer font-semibold text-ink"><span className="inline-flex items-center gap-2"><Award size={18} aria-hidden="true" />{t`Issue certificates`}</span></summary>
+    <MemberEmailOffNote makerspaceId={makerspaceId} family="events" />
     <div className="mt-3 grid gap-4">
       <fieldset className="grid gap-2"><legend className="text-sm font-semibold text-ink">{t`Who should receive one?`}</legend>
         {groupOptions().map((group) => <label key={group.value} className="flex min-h-11 items-start gap-3 text-sm">

@@ -317,3 +317,13 @@ describe("DefinitionEditor busy state", () => {
     expect(await screen.findByText("Definition saved.")).toBeInTheDocument();
   });
 });
+
+// Decision 2448: judge reminders go by e-mail, so a judging round says when that is off.
+it("says on a judging round that e-mail about events is off", async () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  client.setQueryData(["staff", "makerspaces"], [{ id: 1, member_email: { events: "notifications", can_change: false } }]);
+  render(<QueryClientProvider client={client}><DefinitionEditor scope={scope} /></QueryClientProvider>);
+  expect(screen.queryByRole("note")).toBeNull();
+  fireEvent.change(kindSelect(), { target: { value: "judging-rounds" } });
+  expect(await screen.findByRole("note")).toHaveTextContent("E-mail about events is switched off");
+});

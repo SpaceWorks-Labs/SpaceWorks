@@ -6,6 +6,7 @@ import { useProgrammeOptions, type ProgrammeOptions } from './l21bApi';
 import { useStagePlan } from '../submissionStages/api';
 import { PrizeAndDepositFields } from './ProgrammeMoneyFields';
 import type { Scope } from './types';
+import { MemberEmailOffNote } from '../MemberEmailOffNote';
 import { isRetryable } from "../../../lib/api/errors";
 import { readTypedAmount } from "../../../lib/typedNumber";
 import { typedAmount } from "../../../lib/decimalAmount";
@@ -42,6 +43,7 @@ export function ProgrammeOptionsPanel({ scope, entryFees, paidTeams, deposits = 
     <ErrorBlock error={save.error || sendResults.error} />
     <fieldset className="grid gap-2" disabled={save.isPending}><legend className="font-semibold">{t`Emails`}</legend>
       {switches().map(([key, label]) => toggle(key, label))}
+      <MemberEmailOffNote makerspaceId={scope.makerspaceId} family="events" />
     </fieldset>
     {entryFees || paidTeams ? <fieldset className="grid gap-2" disabled={save.isPending}><legend className="font-semibold">{t`Refund cases for entry fees`}</legend>
       <p className="text-sm text-muted">{t`A refund case is only opened; staff still approve every refund.`}</p>

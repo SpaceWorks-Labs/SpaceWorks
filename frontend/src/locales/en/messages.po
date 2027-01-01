@@ -7,9 +7,6 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-msgid "Reconnect, then reload this page."
-msgstr "Reconnect, then reload this page."
-
 msgid "Search table"
 msgstr "Search table"
 
@@ -23647,6 +23644,9 @@ msgstr "During application"
 msgid "Duty permissions, separated by commas"
 msgstr "Duty permissions, separated by commas"
 
+msgid "E-mail about events is switched off in this space, so people will not get these messages by e-mail."
+msgstr "E-mail about events is switched off in this space, so people will not get these messages by e-mail."
+
 msgid "E-mail address"
 msgstr "E-mail address"
 
@@ -23659,6 +23659,9 @@ msgstr "E-mail address changed"
 #. js-lingui-explicit-id
 msgid "members.email.unconfirmed"
 msgstr "E-mail not confirmed"
+
+msgid "E-mail to members is switched off in this space, so people will not get this message by e-mail."
+msgstr "E-mail to members is switched off in this space, so people will not get this message by e-mail."
 
 msgid "E.164, for example +14155550100."
 msgstr "E.164, for example +14155550100."
@@ -47292,6 +47295,9 @@ msgstr "Open the crew sign-up link"
 msgid "Open the drawer"
 msgstr "Open the drawer"
 
+msgid "Open the e-mail setting"
+msgstr "Open the e-mail setting"
+
 msgid "Open the full profile editor"
 msgstr "Open the full profile editor"
 
@@ -54738,6 +54744,9 @@ msgstr "Reconnect to unlock and load this handover."
 
 msgid "Reconnect to unlock this station."
 msgstr "Reconnect to unlock this station."
+
+msgid "Reconnect, then reload this page."
+msgstr "Reconnect, then reload this page."
 
 msgid "Reconnect, unlock a current handover Station and start an operator shift. Load current work and capture a new command and photo. Only its successful replay can resolve this failure."
 msgstr "Reconnect, unlock a current handover Station and start an operator shift. Load current work and capture a new command and photo. Only its successful replay can resolve this failure."
@@ -65663,6 +65672,9 @@ msgstr "Someone sent you this certificate as a PDF? Check it here. The file is r
 
 msgid "Someone this space already knows gets the pass at once. Any other e-mail address is invited: the person signs in with it and accepts. If they stand at the desk without an account, add a walk-in from Direct handout."
 msgstr "Someone this space already knows gets the pass at once. Any other e-mail address is invited: the person signs in with it and accepts. If they stand at the desk without an account, add a walk-in from Direct handout."
+
+msgid "Someone who manages this space can switch it on."
+msgstr "Someone who manages this space can switch it on."
 
 msgid "Someone with this phone number is already recorded here. Is it one of these people?"
 msgstr "Someone with this phone number is already recorded here. Is it one of these people?"

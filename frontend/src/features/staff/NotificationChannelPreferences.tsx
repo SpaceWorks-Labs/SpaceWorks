@@ -67,6 +67,8 @@ export function NotificationChannelPreferences({ makerspaceId, rules }: Props) {
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey });
+      // Decision 2448: the console list says where member e-mail is still off.
+      queryClient.invalidateQueries({ queryKey: ["staff", "makerspaces"] });
     },
   });
 

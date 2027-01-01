@@ -7,9 +7,6 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
-msgid "Reconnect, then reload this page."
-msgstr "Verbinde dich wieder und lade dann diese Seite neu."
-
 msgid "Search table"
 msgstr "Tabelle durchsuchen"
 
@@ -23647,6 +23644,9 @@ msgstr "Während der Bewerbung"
 msgid "Duty permissions, separated by commas"
 msgstr "Dienstberechtigungen, durch Kommas getrennt"
 
+msgid "E-mail about events is switched off in this space, so people will not get these messages by e-mail."
+msgstr "E-Mail zu Veranstaltungen ist in diesem Space ausgeschaltet, daher erhalten die Personen diese Nachrichten nicht per E-Mail."
+
 msgid "E-mail address"
 msgstr "E-Mail-Adresse"
 
@@ -23659,6 +23659,9 @@ msgstr "E-Mail-Adresse geändert"
 #. js-lingui-explicit-id
 msgid "members.email.unconfirmed"
 msgstr "E-Mail nicht bestätigt"
+
+msgid "E-mail to members is switched off in this space, so people will not get this message by e-mail."
+msgstr "E-Mail an Mitglieder ist in diesem Space ausgeschaltet, daher erhalten die Personen diese Nachricht nicht per E-Mail."
 
 msgid "E.164, for example +14155550100."
 msgstr "E.164, zum Beispiel +14155550100."
@@ -47292,6 +47295,9 @@ msgstr "Crew-Anmeldelink öffnen"
 msgid "Open the drawer"
 msgstr "Schublade öffnen"
 
+msgid "Open the e-mail setting"
+msgstr "E-Mail-Einstellung öffnen"
+
 msgid "Open the full profile editor"
 msgstr "Vollständigen Profileditor öffnen"
 
@@ -54738,6 +54744,9 @@ msgstr "Verbinde dich erneut, um diese Übergabe zu entsperren und zu laden."
 
 msgid "Reconnect to unlock this station."
 msgstr "Verbinde dich erneut, um diese Station zu entsperren."
+
+msgid "Reconnect, then reload this page."
+msgstr "Verbinde dich wieder und lade dann diese Seite neu."
 
 msgid "Reconnect, unlock a current handover Station and start an operator shift. Load current work and capture a new command and photo. Only its successful replay can resolve this failure."
 msgstr "Verbinde dich erneut, entsperre eine aktuelle Übergabe-Station und starte eine Operator-Schicht. Lade die aktuelle Arbeit und erfasse einen neuen Befehl und ein neues Foto. Nur seine erfolgreiche Wiedergabe kann diesen Fehler beheben."
@@ -65663,6 +65672,9 @@ msgstr "Hat dir jemand dieses Zertifikat als PDF geschickt? Prüfe es hier. Die 
 
 msgid "Someone this space already knows gets the pass at once. Any other e-mail address is invited: the person signs in with it and accepts. If they stand at the desk without an account, add a walk-in from Direct handout."
 msgstr "Wer diesem Space schon bekannt ist, bekommt den Pass sofort. Jede andere E-Mail-Adresse wird eingeladen: Die Person meldet sich damit an und nimmt an. Steht sie ohne Konto am Empfang, füge über die direkte Ausgabe einen Gast ohne Konto hinzu."
+
+msgid "Someone who manages this space can switch it on."
+msgstr "Wer diesen Space verwaltet, kann sie einschalten."
 
 msgid "Someone with this phone number is already recorded here. Is it one of these people?"
 msgstr "Mit dieser Telefonnummer ist hier bereits jemand erfasst. Ist es eine dieser Personen?"

@@ -1,4 +1,5 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import { MemberEmailOffNote } from "../MemberEmailOffNote";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ConfirmDialog, ErrorText, Field } from "../../../components/ui";
@@ -24,7 +25,7 @@ export function publishWarning(plan: { not_shortlisted: number; email_enabled: b
 }
 
 /** #179: choose who continues after this stage (finalists engine), apply, then publish once. */
-export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage: SavedStage & { id: number } }) {
+export function StageShortlistPanel({ eventId, stage, makerspaceId }: { eventId: number; stage: SavedStage & { id: number }; makerspaceId?: number }) {
   const { query, preview, apply, publish } = useStageShortlist(eventId, stage.id); const blank = useBlankNumberCheck();
   const scope = { eventId, makerspaceId: 0, actorId: 0, context: "person" };
   const options = useProgrammeOptions(scope);
@@ -78,6 +79,7 @@ export function StageShortlistPanel({ eventId, stage }: { eventId: number; stage
       onCancel={() => { setConfirm(false); publish.reset(); }} onConfirm={() => data.current && publish.mutate(data.current.id, { onSuccess: () => setConfirm(false) })} />
     {!data.email_enabled && options.query.data ? <label className="flex min-h-11 items-center gap-3 text-sm"><input type="checkbox" checked={false} disabled={options.save.isPending}
       onChange={() => options.save.mutate({ version: options.query.data!.version, fields: { shortlist_email: true } }, { onSuccess: () => void query.refetch() })} />{t`Email teams their shortlist result when published`}</label> : null}
+    <MemberEmailOffNote makerspaceId={makerspaceId} family="events" />
     {[preview.error, apply.error, options.save.error].map((error, i) => error ? <ErrorText key={i} message={stageErrorMessage(error)} /> : null)}
   </section>;
 }

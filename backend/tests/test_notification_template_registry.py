@@ -151,6 +151,9 @@ def test_personal_only_chat_exclusions_are_explicit_registered_events():
         # Interconnection 18: webhook-only link changes; 0.12.0 owner-only member notices.
         ("events", "event_booking_linked"), ("events", "event_loan_linked"), ("events", "event_loan_unlinked"),
         ("bookings", "booking_loan_linked"), ("bookings", "booking_loan_unlinked"),
+        # d15: a consent that ended, a declined lost-property claim, a changed permission, settled money (one person).
+        ("members", "guardian_consent_ended"), ("members", "lost_found_claim_declined"),
+        ("members", "member_capability_changed"), ("payments", "price_drop_settled"),
         ("members", "guardian_consent_requested"), ("members", "profile_opened"), ("members", "changes_requested"), ("members", "resubmitted"),
         ("members", "accepted_awaiting_form"), ("members", "form_reminder"), ("members", "held"), ("members", "form_completed"),
         ("members", "details_needed"),  # join package (decision 10): the complete-your-details reminder

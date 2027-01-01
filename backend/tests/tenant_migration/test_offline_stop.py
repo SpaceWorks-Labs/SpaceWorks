@@ -34,6 +34,7 @@ def test_an_import_that_cannot_be_finished_is_stopped_and_imported_again(move_ke
         moves.start_export(root, move, move_keys["target"][1])
         done = moves.run_export(move.pk, move_keys["target"][1], root.pk,
                                 SelfHostMoveRequest.objects.get(pk=move.pk).export_attempt)
+        assert done.status == SelfHostMoveRequest.Status.EXPORTED, f"the export failed: {done.failure_code}"
         User.objects.filter(pk=manager.pk).update(email="")  # one database plays both servers
 
         def bring(slug, *extra):

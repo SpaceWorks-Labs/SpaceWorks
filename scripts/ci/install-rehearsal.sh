@@ -281,6 +281,7 @@ inside_main() {
   prepare_host
   publish_images
   start_release_fixture
+  trap 'clear_stacks >/dev/null 2>&1 || :' EXIT  # a red scenario leaves no stack for the next run
   local scenario
   for scenario in ${REHEARSAL_SCENARIOS:-full api upgrade failure}; do
     clear_stacks; rm -rf -- /opt/sw-*  # a leftover container that dockerd restarted recreated its bind directory

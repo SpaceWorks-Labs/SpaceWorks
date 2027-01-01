@@ -104,7 +104,8 @@ def decoded_path(root, path):
 
 def expected_error(root, path, code):
     """DRF 3.17 (requirements.txt:2) preserves indexed list errors as dicts."""
-    codes = list(code) if isinstance(code, tuple) else [code]
+    # A mapping is the refusal as the field files it: one of its own keys (a null entry of a JSON mapping).
+    codes = code if isinstance(code, dict) else list(code) if isinstance(code, tuple) else [code]
     if not path:
         return {api_settings.NON_FIELD_ERRORS_KEY: codes} if isinstance(root, s.ListSerializer) else codes
     part, rest = path[0], path[1:]

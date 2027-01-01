@@ -11,6 +11,7 @@ RUBRIC = {"revision": 1, "criteria": [
 
 def _rubric_cases(field):
     return (_boundary("rubric:one", RUBRIC), _boundary("rubric:not_written_yet", {}),
+            _boundary("rubric:null_entry", {**RUBRIC, "revision": None}, {"revision": ["null"]}, whole=True),
             _boundary("rubric:revision_only", {"revision": 1}, "invalid", whole=True),
             _boundary("rubric:revision_text", {**RUBRIC, "revision": "1"}, "invalid", whole=True),
             _boundary("rubric:too_many", {**RUBRIC, "criteria": [
@@ -34,6 +35,7 @@ def _volunteer_amount_cases(field):
     return (_boundary("amount:largest_in_cents", Decimal("99999999.99")), _boundary("amount:one_cent", Decimal("0.01")),
             _boundary("amount:third_place", Decimal("99999999.999"), "invalid"),
             _boundary("amount:below_a_cent", Decimal("0.001"), "invalid"),
+            _boundary("precision:total+1digit", Decimal("99999999.9999"), "max_digits"),
             _boundary("precision:max+1digit", Decimal("100000000"), "max_whole_digits"),
             _boundary("scale:max+1place", Decimal("0.0001"), "max_decimal_places"))
 

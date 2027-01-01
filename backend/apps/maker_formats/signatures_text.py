@@ -5,6 +5,8 @@ import io
 import json
 import re
 
+from apps.admin_api.bulk_import_parsers import InvalidDelimitedFile, csv_records
+
 from .errors import FormatError
 
 
@@ -127,13 +129,13 @@ def check_text(reader, spec):
         valid = prefix.startswith("Version 4") and bool(re.search(r"(?m)^SHEET\s+\d", prefix))
     elif subtype in {"bom", "pickplace"}:
         try:
-            rows = csv.reader(io.StringIO(prefix), dialect=csv.Sniffer().sniff(prefix[:8192], delimiters=",;\t"))
+            rows = csv_records(csv.reader(io.StringIO(prefix), dialect=csv.Sniffer().sniff(prefix[:8192], delimiters=",;\t")))
             header = {v.strip().lower() for v in next(rows)}
             valid = (bool(header & {"reference", "ref", "designator"}) and
                      bool(header & {"value", "val", "comment"}))
             if subtype == "pickplace":
                 valid &= bool(header & {"posx", "mid x", "x"}) and bool(header & {"posy", "mid y", "y"})
-        except (csv.Error, StopIteration):
+        except (csv.Error, InvalidDelimitedFile, StopIteration):
             valid = False
     elif subtype == "positions":
         valid = prefix.startswith("### Module positions")

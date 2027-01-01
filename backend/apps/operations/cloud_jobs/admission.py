@@ -11,6 +11,8 @@ from django.conf import settings
 from django.core.exceptions import EmptyResultSet
 from django.db import connection
 
+from apps.data_export.archive import configure_portable_csv_reader
+
 MAX_ROWS = 500
 MAX_LOGICAL_BYTES = 2 * 1024 * 1024
 MAX_ARCHIVE_FILES = 512
@@ -152,6 +154,8 @@ def assert_archive(root):
                 raise FreeJobTooLarge("This import exceeds the free archive file limit; use an external full worker.")
     if len(files) > MAX_ARCHIVE_FILES or sum(path.stat().st_size for path in files) > MAX_LOGICAL_BYTES:
         raise FreeJobTooLarge("This import exceeds the free archive size/file limit; use an external full worker.")
+    # A portable archive's fields may be far longer than csv's default limit, whatever was read before.
+    configure_portable_csv_reader()
     rows = 0
     for path in files:
         if path.suffix == ".csv":

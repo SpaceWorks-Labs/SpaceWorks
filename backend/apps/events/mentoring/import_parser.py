@@ -3,7 +3,7 @@ from django.utils.translation import gettext
 import csv
 import io
 import zipfile
-from apps.admin_api.bulk_import_parsers import check_workbook_parts
+from apps.admin_api.bulk_import_parsers import check_workbook_parts, csv_records
 from apps.events.contributions.errors import ProgrammeError
 
 MAX_BYTES = 1_000_000
@@ -16,7 +16,7 @@ def parse(raw: bytes, *, filename: str):
     try:
         if filename.lower().endswith(".csv"):
             text = raw.decode("utf-8-sig")
-            records = list(csv.reader(io.StringIO(text), strict=True))
+            records = list(csv_records(csv.reader(io.StringIO(text), strict=True)))
         elif filename.lower().endswith(".xlsx"):
             # Inspect expansion before a spreadsheet parser allocates XML trees.
             with zipfile.ZipFile(io.BytesIO(raw)) as archive:

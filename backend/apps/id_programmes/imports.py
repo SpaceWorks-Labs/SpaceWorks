@@ -15,6 +15,7 @@ import io
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
+from apps.admin_api.bulk_import_parsers import InvalidDelimitedFile, csv_records
 from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
 
@@ -40,8 +41,8 @@ def parse(raw):
         raise csv_size_error()
     try:
         text = raw.decode("utf-8-sig")
-        rows = list(csv.reader(io.StringIO(text, newline=""), strict=True))
-    except (UnicodeDecodeError, csv.Error):
+        rows = list(csv_records(csv.reader(io.StringIO(text, newline=""), strict=True)))
+    except (UnicodeDecodeError, InvalidDelimitedFile):
         raise ValidationError({"file": gettext("Upload a valid UTF-8 CSV file.")}) from None
     if "\x00" in text:
         raise ValidationError({"file": gettext("Upload a valid UTF-8 CSV file.")})

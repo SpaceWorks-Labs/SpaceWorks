@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.admin_api.bulk_import_parsers import InvalidDelimitedFile, csv_records
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
 
@@ -42,10 +43,10 @@ def parse(text):
     try:
         if len(text.encode("utf-8")) > MAX_BYTES:
             raise ValidationError({"csv": gettext("A CSV merge takes at most 256 KB.")})
-        reader = csv.reader(io.StringIO(text.lstrip("﻿")))
+        reader = csv_records(csv.reader(io.StringIO(text.lstrip("﻿"))))
         header = [_clean(name).lower() for name in next(reader)]
         body = [row for row in reader if any(cell.strip() for cell in row)]
-    except (UnicodeEncodeError, csv.Error, StopIteration):
+    except (UnicodeEncodeError, InvalidDelimitedFile, StopIteration):
         raise ValidationError({"csv": gettext("That file isn't a readable CSV.")}) from None
     if (not header or len(header) > MAX_COLUMNS or len(set(header)) != len(header)
             or any(len(row) > MAX_COLUMNS for row in body)):

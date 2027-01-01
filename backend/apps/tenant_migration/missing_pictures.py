@@ -40,7 +40,6 @@ def leave_out(root, facts):
     """Name the pictures that went and empty them in the exported rows; a database image has no such files."""
     gone = {fact["key"] for fact in facts}
     (root / MEMBER).write_text(json.dumps(facts, sort_keys=True), encoding="utf-8")
-    configure_portable_csv_reader()
     for label, column in PICTURE_COLUMNS.items():
         path = root / PORTABLE_DATASETS[label].path
         if path.is_file():
@@ -48,6 +47,7 @@ def leave_out(root, facts):
 
 
 def _empty(path, column, gone):
+    configure_portable_csv_reader()
     with path.open(encoding="utf-8", newline="") as handle:
         reader = csv.DictReader(handle, strict=True)
         columns, rows = reader.fieldnames, list(reader)

@@ -14,6 +14,8 @@ from apps.admin_api.permissions import IsActiveStaff
 from apps.events import event_authority
 from apps.events.models import Event
 from apps.makerspaces.guards import require_feature, require_module
+from apps.makerspaces.servability import is_servable
+from apps.makerspaces.space_relation import hide_from_strangers
 from .commands import active_member
 from .errors import ProgrammeError
 from apps.constants import PRIVATE_NO_STORE
@@ -63,6 +65,8 @@ class ProgrammeView(APIView):
         if makerspace_id is not None and event.makerspace_id != makerspace_id:
             # Collaborative-origin resolution is G's adapter, never a client hint.
             raise NotFound()
+        if not is_servable(event.makerspace):  # an archived space is gone for whoever has nothing there
+            hide_from_strangers(request.user, event.makerspace_id)
         return event
 
     def gate(self, request, pk, makerspace_id=None):

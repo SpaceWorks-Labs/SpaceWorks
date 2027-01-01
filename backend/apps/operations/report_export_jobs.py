@@ -255,7 +255,7 @@ def sweep_export_jobs(now):
                 report_file_write(job.makerspace_id, "report_delivery_retention"):
             owners = (job.makerspace_id,)  # an archived space owes the deletion too
             list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))
-            locked = expired.select_for_update(skip_locked=True).filter(pk=job.pk).first()
+            locked = expired.select_for_update(skip_locked=True, of=("self",)).filter(pk=job.pk).first()
             if locked is not None:
                 record(None, "report.export_expired", makerspace=locked.makerspace, target=locked)
                 locked.delete()

@@ -5,6 +5,7 @@ from types import SimpleNamespace
 import pytest
 
 from apps.makerspaces import admin_lifecycle_actions, lifecycle
+from apps.managed_hosting import purge_hold
 from apps.space_controls.serializers import HealthCardSerializer
 from apps.tenant_migration import aborted_import_purge, moved_out_notice
 
@@ -27,6 +28,7 @@ def test_a_moved_space_names_the_new_server_on_the_purge_page(monkeypatch, hando
                                     pairing=SimpleNamespace(target_fingerprint="abc123")))
     monkeypatch.setattr(aborted_import_purge, "notice_lines", lambda _space: [])
     monkeypatch.setattr(lifecycle, "archive_impact", lambda _space: {})
+    monkeypatch.setattr(purge_hold, "hold_lines", lambda _space: [])  # no hosting money is owed here
     space = SimpleNamespace(pk=3)
     [row] = admin_lifecycle_actions.visible_archive_impacts([space])
     text = " ".join(row["import_lines"])

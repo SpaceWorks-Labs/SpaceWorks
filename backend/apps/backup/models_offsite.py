@@ -113,6 +113,8 @@ class BackupDestinationUpload(models.Model):
     makerspace_id_snapshot = models.BigIntegerField(null=True, blank=True)
     format_snapshot = models.CharField(max_length=80, blank=True)
     archive_completed_at_snapshot = models.DateTimeField()
+    # The archive row may be gone long before the copy; retention still has to know a complete one.
+    files_missing_snapshot = models.PositiveIntegerField(db_default=0, default=0)
     expected_size_bytes = models.PositiveBigIntegerField()
     expected_sha256 = models.CharField(max_length=64)
     integrity_source = models.CharField(max_length=24, choices=IntegritySource.choices)

@@ -6,6 +6,7 @@ window: the newest verified deployment copy, and the newest verified copy of eac
 tenant's run-produced archive, are never pruned from a destination. If backups stop
 running, retention must not quietly empty the only offsite copy left. A `suspect` copy
 (failed its last re-read) is pruned by the same rule and never counts as the newer copy.
+A copy of a backup with files missing never replaces a copy of a complete one (decision 2459).
 """
 from apps.operations.cloud_jobs import bounded
 
@@ -46,7 +47,8 @@ def prune_offsite_copies(limit=100):
         | Q(archive_completed_at_snapshot=OuterRef("archive_completed_at_snapshot"), pk__gt=OuterRef("pk"))
     )
     rows = (
-        held.filter(Exists(newer), expires_at__lte=now, next_attempt_at__lte=now,
+        held.filter(Exists(newer.filter(files_missing_snapshot=0)) | (Q(files_missing_snapshot__gt=0) & Exists(newer)),
+                    expires_at__lte=now, next_attempt_at__lte=now,
                         destination__retired_at__isnull=True)
         .select_related("destination").order_by("pk")[:bounded.limit(limit)]
     )
@@ -69,6 +71,8 @@ def _prune_if_redundant(candidate, now):
         Q(archive_completed_at_snapshot__gt=candidate.archive_completed_at_snapshot)
         | Q(archive_completed_at_snapshot=candidate.archive_completed_at_snapshot, pk__gt=candidate.pk)
     )
+    if not candidate.files_missing_snapshot:
+        siblings = siblings.filter(files_missing_snapshot=0)
     held = BackupDestinationUpload.objects.filter(state__in=HELD)
     locked = held.select_for_update(of=("self",), skip_locked=True)
     if siblings.select_for_update(skip_locked=True).order_by("pk").first() is None:

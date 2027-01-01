@@ -20,6 +20,7 @@ from apps.backup.models import (
     BackupDestination,
     BackupDestinationUpload,
 )
+from apps.backup.lost_files import files_missing
 from apps.backup.retention import superseded_archives
 
 
@@ -127,6 +128,7 @@ def enqueue_offsite_uploads(limit=200):
                         makerspace_id_snapshot=archive.makerspace_id,
                         format_snapshot=str((archive.manifest or {}).get("format", ""))[:80],
                         archive_completed_at_snapshot=archive.completed_at,
+                        files_missing_snapshot=files_missing(archive.manifest),
                         expected_size_bytes=size,
                         expected_sha256=sha256,
                         integrity_source=source,

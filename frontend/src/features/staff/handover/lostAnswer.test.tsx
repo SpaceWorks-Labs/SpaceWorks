@@ -16,7 +16,7 @@ import { answerLost, useHandoutKey } from "./lostAnswer";
 // Decision 2282: a return or handout sent again after a lost answer carries the same key, and the screen says so.
 const { request, staffGet } = vi.hoisted(() => ({ request: vi.fn(), staffGet: vi.fn((_: unknown, path: string) => ({ data: { results: path.includes("direct-loan-members")
   ? [{ user_id: 3, membership_id: 8, display_name: "Ada", username: "ada" }] : [{ id: 2, name: "Drill", tracking_mode: "quantity", available_quantity: 4, is_archived: false }] }, isLoading: false })) }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: () => null }));
 vi.mock("../panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) => <button type="button" onClick={() => onUploaded(4)}>Upload photo</button> }));
 vi.mock("../panels/shared", () => ({ useStaffGet: staffGet }));

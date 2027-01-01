@@ -12,9 +12,11 @@ import logging
 from datetime import timedelta
 
 from celery import shared_task
+from django.db import transaction
 from django.db.models.functions import Coalesce
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.platform import feature_enabled
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.cloud_jobs import bounded
@@ -41,10 +43,15 @@ def enqueue_checks(space, now):
                                        "submission__event__starts_at"))
             .filter(kickoff_at__lte=now).order_by("pk"))
     created = 0
-    for snapshot_id, event_id in rows.values_list("pk", "submission__event_id")[:200]:
-        _, inserted = SubmissionIntegrityCheck.objects.get_or_create(snapshot_id=snapshot_id, defaults={
-            "event_id": event_id, "makerspace": space, "next_attempt_at": now})
-        created += inserted
+    found = list(rows.values_list("pk", "submission__event_id")[:200])
+    if not found:
+        return created
+    with transaction.atomic():
+        lock_makerspace(space.pk, role="write", no_key=True)  # refuses a space that stopped taking writes
+        for snapshot_id, event_id in found:
+            _, inserted = SubmissionIntegrityCheck.objects.get_or_create(snapshot_id=snapshot_id, defaults={
+                "event_id": event_id, "makerspace": space, "next_attempt_at": now})
+            created += inserted
     return created
 
 

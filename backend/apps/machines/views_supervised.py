@@ -91,10 +91,11 @@ class SupervisedSessionOpenView(_Base):
         machine = servable_queryset(Machine.objects.select_related("makerspace", "machine_type").filter(
             pk=machine_id, is_active=True), relation="makerspace").first()
         from apps.makerspaces.models import MakerspaceMembership
-        # Members and managers of the machine's space only: a stranger gets the missing-machine answer (GAP-MACH2B).
+        # Members, and those who may operate the machine (a staff-only operator holds no member row): a stranger
+        # gets the missing-machine answer (GAP-MACH2B).
         if machine is None or not (MakerspaceMembership.objects.filter(
                 user=request.user, makerspace_id=machine.makerspace_id).exists()
-                or access.can_manage_machine(request.user, machine)):
+                or access.can_operate_machine(request.user, machine)):
             raise NotFound()
         supervised.require_supervised(machine.makerspace)
         serializer = SupervisedSessionOpenSerializer(data=request.data)

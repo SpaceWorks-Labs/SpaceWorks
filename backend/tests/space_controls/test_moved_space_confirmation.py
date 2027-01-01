@@ -52,7 +52,7 @@ def plan(monkeypatch):
     state.save = lambda: setattr(state, "saved", state.saved + 1)
     monkeypatch.setattr(services_schedule, "require_platform_superadmin", lambda actor: None)
     monkeypatch.setattr(services_schedule, "transaction", NS(atomic=nullcontext))
-    monkeypatch.setattr(services_schedule, "locked_space", lambda pk: space())
+    monkeypatch.setattr(services_schedule, "locked_space", lambda pk, **_more: space())
     monkeypatch.setattr(services_schedule, "locked_state", lambda row: state)
     monkeypatch.setattr(services_schedule.audit, "record", lambda *a, **k: None)
     monkeypatch.setattr(schedule_mail, "schedule_set_mail", lambda row, kept: None)
@@ -130,7 +130,7 @@ def test_no_reminder_for_a_schedule_the_move_ended(told, reminded, went, monkeyp
                scheduled_at=MOVED - timedelta(days=9), makerspace=space(), save=lambda **k: None)
     mails, cleared = [], []
     monkeypatch.setattr("django.db.transaction.atomic", nullcontext)
-    monkeypatch.setattr(services_schedule, "_locked_pair", lambda pk: (state.makerspace, state))
+    monkeypatch.setattr(services_schedule, "_locked_pair", lambda pk, **_more: (state.makerspace, state))
     monkeypatch.setattr(services_schedule, "_clear", cleared.append)
     monkeypatch.setattr(services_schedule.audit, "record", lambda *a, **k: None)
     monkeypatch.setattr(schedule_mail, "schedule_manager_mail", lambda *a, **k: mails.append(k["event"]))

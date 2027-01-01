@@ -37,6 +37,8 @@ def test_notices_are_cancelled_while_the_space_is_live(monkeypatch, step):
         lab.archived_at = "now"
         monkeypatch.setattr(lifecycle_archive, "require_platform_superadmin", lambda actor: None)
         monkeypatch.setattr(lifecycle_archive.transaction, "atomic", nullcontext)
+        # reads the database too: the other space the card may move between
+        monkeypatch.setattr("apps.card_designs.org_default_locks.lock_for_use_change", lambda pk, *, in_use: None)
         monkeypatch.setattr(lifecycle_archive, "lock_makerspace", lambda pk, role: lab)
         monkeypatch.setattr("apps.tenant_migration.cutover.has_active_migrated_out_handoff", lambda pk: False)
         lifecycle_archive.unarchive(lab, None)

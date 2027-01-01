@@ -78,8 +78,7 @@ class SelfHostMoveRequestAdmin(RecentReauthenticationAdminMixin, ReadOnlyMigrati
                     moves.start_export(request.user, move, request.POST.get("recipient", ""))
                     self.message_user(request, "Export started. Refresh this page to follow it.")
                 elif action == "discard":
-                    moves.discard_artifact(request.user, move)
-                    self.message_user(request, "Export file deleted from the server.")
+                    self._discard(request, move)
                 elif action == "reopen":
                     self._reopen_space(request, move.makerspace)
             except APIException as exc:
@@ -91,9 +90,16 @@ class SelfHostMoveRequestAdmin(RecentReauthenticationAdminMixin, ReadOnlyMigrati
             "pause": pause_status(move.makerspace),
         })
 
+    def _discard(self, request, move):
+        if not _typed_name(request, move.makerspace):
+            self.message_user(request, gettext("Type the exact name of the space to confirm."), messages.ERROR)
+            return
+        moves.discard_artifact(request.user, move)
+        self.message_user(request, "Export file deleted from the server.")
+
     def _reopen_space(self, request, space):
         token = request.POST.get("fencing_token", "")
-        if request.POST.get("confirm", "").strip() != space.name.strip() or not token.isdecimal():
+        if not _typed_name(request, space) or not token.isdecimal():
             self.message_user(request, gettext("Type the exact name of the space to confirm."), messages.ERROR)
             return
         try:
@@ -118,3 +124,7 @@ class SelfHostMoveRequestAdmin(RecentReauthenticationAdminMixin, ReadOnlyMigrati
             raise
         return FileResponse(handle, as_attachment=True, filename=f"{move.makerspace.slug}-move.tar.age",
                             content_type="application/octet-stream")
+
+
+def _typed_name(request, space):
+    return request.POST.get("confirm", "").strip() == space.name.strip()

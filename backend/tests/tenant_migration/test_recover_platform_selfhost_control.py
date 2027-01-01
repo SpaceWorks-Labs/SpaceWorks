@@ -103,12 +103,24 @@ def test_the_run_page_shows_every_move_and_a_discard_post_removes_only_the_file(
     move = _move(status, artifact_path=str(artifact), artifact_sha256="a" * 64)
     _root, client = super_client()
     assert client.get(_run(move)).status_code == 200
-    assert client.post(_run(move), {"action": "discard"}).status_code == 302
+    discard = {"action": "discard", "confirm": move.makerspace.name}
+    assert client.post(_run(move), discard).status_code == 302
     move.refresh_from_db()
     assert not artifact.exists() and move.artifact_path == "" and move.status == status
     assert _audited(move, "artifact_discarded") == 1
-    assert client.post(_run(move), {"action": "discard"}).status_code == 302
+    assert client.post(_run(move), discard).status_code == 302
     assert _audited(move, "artifact_discarded") == 1
+
+
+@pytest.mark.parametrize("typed", [{}, {"confirm": "another space"}])
+def test_the_export_file_is_deleted_only_with_the_space_name_typed(typed, tmp_path):
+    artifact = tmp_path / "kept.tar.age"
+    artifact.write_bytes(b"x")
+    move = _move(S.EXPORTED, artifact_path=str(artifact), artifact_sha256="a" * 64)
+    _root, client = super_client()
+    response = client.post(_run(move), {"action": "discard", **typed})
+    assert response.status_code == 302 and len(_errors(response)) == 1
+    assert artifact.exists() and _audited(move, "artifact_discarded") == 0
 
 
 @pytest.mark.parametrize("status", ALL)

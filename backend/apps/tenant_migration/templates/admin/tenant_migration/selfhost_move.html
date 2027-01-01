@@ -23,6 +23,10 @@ export runs.{% endblocktranslate %}</p>
 <code>{% translate "manage.py import_portable_tenant_dump" %}</code> {% translate "on the new server. Then archive this space here." %}</p>
 {% if has_file %}<form method="post">{% csrf_token %}
   <button type="submit" name="action" value="download">{% translate "Download the encrypted archive" %}</button>
+</form>
+<form method="post">{% csrf_token %}
+  <label for="discard-confirm">{% blocktranslate trimmed with name=move.makerspace.name %}Type {{ name }} to confirm{% endblocktranslate %}</label>
+  <input id="discard-confirm" name="confirm" size="50" autocomplete="off" required>
   <button type="submit" name="action" value="discard">{% translate "Delete the file from this server" %}</button>
 </form>{% else %}<p>{% translate "The export file was deleted from this server." %}</p>{% endif %}
 {% endif %}

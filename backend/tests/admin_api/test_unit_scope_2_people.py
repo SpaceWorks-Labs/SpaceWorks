@@ -1,5 +1,6 @@
 """unit-scope-2 F2, F4 (decisions 2252, 2253): staff limited to one unit help and add people of that unit only."""
 import pytest
+from django.db import transaction
 from django.urls import reverse
 from django.utils import timezone
 from rest_framework.exceptions import PermissionDenied
@@ -131,9 +132,10 @@ def test_a_limited_manager_reads_the_exact_reason_about_an_applicant_of_the_unit
     assert "guardian" in exact.value.error_code
     for row in (application("us2-theirs", world.outside), application("us2-nobodys", None)):
         row.approved_at, row.assigned_role = timezone.now(), _role(world)
-        with pytest.raises(LendingRulesNotMet):
+        # `advance` locks the applicant, so it runs inside its caller's transaction.
+        with pytest.raises(LendingRulesNotMet), transaction.atomic():
             advance(world.lead, row, settings_for(world.space))
-        with pytest.raises(CommunityError):
+        with pytest.raises(CommunityError), transaction.atomic():
             advance(world.boss, row, settings_for(world.space))
 
 

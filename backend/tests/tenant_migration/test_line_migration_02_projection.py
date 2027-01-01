@@ -116,8 +116,12 @@ def test_dump_reloads_event_revision_slot_after_its_shared_profile_is_removed():
         starts_at=start, ends_at=start + timedelta(hours=1),
     )
     page = EventPage.objects.create(event=event, makerspace=source)
-    revision = EventPageRevision.objects.create(page=page, source_anchor_start=start, document={})
-    slot = EventPageRevisionMember.objects.create(revision=revision, profile=profile, slot=uuid4())
+    slot_uuid = uuid4()
+    # The deferred snapshot check wants the document to name exactly the revision's member slots.
+    team = {"type": "team", "payload": {"entries": [{"kind": "member", "member_slot_id": str(slot_uuid)}]}}
+    revision = EventPageRevision.objects.create(
+        page=page, source_anchor_start=start, document={"editorial_document": {"sections": [team]}})
+    slot = EventPageRevisionMember.objects.create(revision=revision, profile=profile, slot=slot_uuid)
     slot_id, slot_key = slot.pk, slot.slot
 
     projection = project_makerspace_source(source.pk, capture_id=uuid4())

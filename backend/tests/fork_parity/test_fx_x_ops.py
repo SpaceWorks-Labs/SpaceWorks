@@ -357,7 +357,8 @@ def test_sf30_publish_withdraws_pending_approval_and_refuses_archived_edits(monk
     designs.publish(actor, row)
     pending.refresh_from_db()
     assert pending.decision == "withdrawn"
-    assert not notifications._eligible_design(SimpleNamespace(source_id=pending.pk, makerspace_id=space.pk))
+    assert not notifications._eligible_design(SimpleNamespace(
+        source_id=pending.pk, makerspace_id=space.pk, event="card_design_pending"))
     assert _audit(space, "card_design.published").count() == 1
     type(row).objects.filter(pk=row.pk).update(archived_at=timezone.now())
     with pytest.raises(designs.DesignConflict) as exc:
@@ -777,7 +778,7 @@ def test_sf58_global_machine_type_has_separate_defaults_per_space():
     w.binding.refresh_from_db()
     assert config_of(w.binding)["max_session_minutes"] == 17
     other = adapter_case("sf58-other", caps=("status", "control"))["space"]
-    _, other_client = staff_client(other, "sf58-other-manager")
+    _, other_client = staff_client(other, "sf58-second-manager")
     untouched = other_client.get(reverse("devices:admin-adapter-type-profile", args=[other.pk, kind.pk]))
     assert response_pair(untouched) == (200, None)
     assert untouched.data["config"] == {}

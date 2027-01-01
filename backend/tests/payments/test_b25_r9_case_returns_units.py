@@ -12,7 +12,7 @@ from apps.payments.models import RefundCase
 def _world(monkeypatch, *, case, balance=200, active=None, closed=(7,)):
     told, kept = [], []
     asked = {}
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment: D(balance))
+    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment, **_more: D(balance))
     monkeypatch.setattr(services_refund_cases, "_active", lambda _payment: active)
     monkeypatch.setattr(services_refund_cases, "record_case", lambda _actor, action, row, **meta: kept.append((action, meta)))
     monkeypatch.setattr(notifications_refund_cases, "notify_refund_case", lambda row, event: told.append(event))

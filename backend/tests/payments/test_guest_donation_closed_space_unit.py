@@ -40,7 +40,7 @@ def test_a_paid_gift_and_its_receipt_stay_readable(link, monkeypatch, state, arc
     gift = link(state, archived, paid=True)
     assert views._gift("token") is gift
     monkeypatch.setattr(views, "require_feature", lambda *_args: None)
-    monkeypatch.setattr("apps.payments.donations.tax_receipt_pdf.pdf_response", lambda row: views.Response(row.tax_receipt))
+    monkeypatch.setattr("apps.payments.donations.tax_receipt_pdf.pdf_response", lambda row, **_more: views.Response(row.tax_receipt))
     answer = views.GuestTaxReceiptView.as_view(throttle_classes=[])(APIRequestFactory().get("/"), token="token")
     assert answer.status_code == 200 and answer.data == {"number": "80G-1"}
 

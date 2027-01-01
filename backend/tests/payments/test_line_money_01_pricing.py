@@ -56,7 +56,7 @@ def test_booking_price_drop_ignores_quotes_in_a_different_currency(monkeypatch):
     queryset.select_related.return_value.order_by.return_value = [booking]
     monkeypatch.setattr(Booking.objects, "filter", lambda **kwargs: queryset)
     monkeypatch.setattr(find_bookings, "settled_payments", lambda *args: {1: SimpleNamespace(currency="usd", amount=Decimal("10"))})
-    monkeypatch.setattr(service_payments, "booking_quote", lambda row: SimpleNamespace(currency="EUR"))
+    monkeypatch.setattr(service_payments, "booking_quote", lambda row, **_more: SimpleNamespace(currency="EUR"))
 
     assert find_bookings.find_bookings(object()) == []
 

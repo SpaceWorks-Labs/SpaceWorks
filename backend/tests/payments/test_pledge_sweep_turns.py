@@ -43,8 +43,8 @@ def test_the_local_days_take_turns_to_go_first(monkeypatch):
 
     spaces = [SimpleNamespace(pk=1, timezone="Pacific/Pago_Pago"), SimpleNamespace(pk=2, timezone="Pacific/Auckland")]
     rows = SimpleNamespace(only=lambda *a: rows, order_by=lambda *a: rows, iterator=lambda: iter(spaces))
-    monkeypatch.setattr("apps.makerspaces.servability.servable_queryset", lambda *a: rows)
-    monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda source: {1, 2})
+    monkeypatch.setattr("apps.makerspaces.servability.servable_queryset", lambda *a, **_more: rows)
+    monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda source, *_rest: {1, 2})
     monkeypatch.setattr(tasks.timezone, "now", lambda: datetime(2026, 12, 24, 12, tzinfo=utc.utc))
     cache.clear()
 

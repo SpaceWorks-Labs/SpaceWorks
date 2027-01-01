@@ -14,7 +14,7 @@ from apps.payments.price_drop import open_items
 
 def test_settle_takes_the_space_lock_before_it_reads(monkeypatch):
     calls = []
-    monkeypatch.setattr(lock_order, "lock_makerspaces", lambda ids, *, role, serialize=False: calls.append((ids, role, serialize)))
+    monkeypatch.setattr(lock_order, "lock_makerspaces", lambda ids, *, role, serialize=False, **_more: calls.append((ids, role, serialize)))
     monkeypatch.setattr(open_items, "open_items", lambda _space: calls.append("read") or [])
 
     with pytest.raises(NotFound):
@@ -30,7 +30,7 @@ def test_the_second_settle_finds_nothing_left(monkeypatch):
     monkeypatch.setattr(lock_order, "lock_makerspaces", create_autospec(lock_order.lock_makerspaces, return_value=None))
     monkeypatch.setattr(open_items, "open_items", lambda _space: [] if recorded else [item])
     monkeypatch.setattr(open_items.Payment, "objects", NS(get=lambda pk: NS(pk=pk)))
-    monkeypatch.setattr(open_items.audit, "record", lambda *_args, meta, **_kwargs: recorded.append(meta["amount"]))
+    monkeypatch.setattr(open_items.audit, "record", lambda *_args, meta=None, **_kwargs: recorded.append(meta["amount"]))
 
     open_items.settle.__wrapped__(None, NS(pk=3), 1, 2, "20")
     with pytest.raises(NotFound):

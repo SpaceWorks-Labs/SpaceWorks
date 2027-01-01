@@ -19,7 +19,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def test_checkout_reexport_preserves_scheduled_checkout_patch(monkeypatch):
     calls = []
     payment = SimpleNamespace(pk=123, created_by=None)
-    monkeypatch.setattr(transaction, "on_commit", lambda callback: callback())
+    monkeypatch.setattr(transaction, "on_commit", lambda callback, **_more: callback())
     monkeypatch.setattr(
         services_checkout, "create_checkout_url",
         lambda payment_id, **kwargs: calls.append((payment_id, kwargs["actor"])),

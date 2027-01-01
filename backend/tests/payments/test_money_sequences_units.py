@@ -246,6 +246,6 @@ def test_open_items_never_ask_for_more_than_the_charge_still_holds(monkeypatch, 
     monkeypatch.setattr(open_items, "_place", lambda *_: None)
     monkeypatch.setattr(open_items, "outstanding", lambda _payment, found, _seat: open_items.Standing(
         open=D(20 if found[0].meta["registration_id"] == 1 else 15)))
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment: D(left))
+    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment, **_more: D(left))
 
     assert [item["amount"] for item in open_items.open_items(1)] == shown

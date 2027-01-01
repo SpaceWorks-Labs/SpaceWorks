@@ -59,7 +59,7 @@ def test_nothing_is_asked_when_the_person_has_a_place_again(world):
 def test_the_sweep_goes_on_after_an_error(world, monkeypatch):
     monkeypatch.setattr(rotation, "take", lambda *_a, **_k: [7, 8])
     real = unplaced_checkout.close_page
-    monkeypatch.setattr(unplaced_checkout, "close_page", lambda space, pk: 1 / 0 if pk == 7 else real(space, pk))
+    monkeypatch.setattr(unplaced_checkout, "close_page", lambda space, pk, *_rest: 1 / 0 if pk == 7 else real(space, pk, *_rest))
     counts = {"released": 0, "failed": 0}
     unplaced_checkout.sweep(SPACE, counts)
     assert counts == {"released": 1, "failed": 1}

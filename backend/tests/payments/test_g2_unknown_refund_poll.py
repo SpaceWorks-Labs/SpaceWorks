@@ -32,7 +32,7 @@ def test_found_refund_is_bound_and_settled_idempotently(monkeypatch):
     _space, payment, refund = _unbound("g2-poll-found", timedelta(minutes=30))
     monkeypatch.setattr("apps.payments.resolution.source_for_payment", lambda _p: object())
     monkeypatch.setattr("apps.payments_rail.provider_poll.find_refund",
-                        lambda _r, _s: ("rfnd_unknown_1", "succeeded"))
+                        lambda _r, _s, *_rest: ("rfnd_unknown_1", "succeeded"))
     now = timezone.now()
     assert gateway_poll._poll_refund(refund, now) is True
     refund.refresh_from_db()
@@ -44,7 +44,7 @@ def test_found_refund_is_bound_and_settled_idempotently(monkeypatch):
 def test_not_found_keeps_the_refund_pending_and_reserved(monkeypatch):
     _space, payment, refund = _unbound("g2-poll-missing", timedelta(minutes=30))
     monkeypatch.setattr("apps.payments.resolution.source_for_payment", lambda _p: object())
-    monkeypatch.setattr("apps.payments_rail.provider_poll.find_refund", lambda _r, _s: None)
+    monkeypatch.setattr("apps.payments_rail.provider_poll.find_refund", lambda _r, _s, *_rest: None)
     assert gateway_poll._poll_refund(refund, timezone.now()) is False
     refund.refresh_from_db()
     assert refund.status == Refund.Status.PENDING

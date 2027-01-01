@@ -24,7 +24,7 @@ def _world(monkeypatch, *, due, balance=200, subject="booking", status="paid_onl
     asked = []
     monkeypatch.setattr(RefundCase, "objects", NS(filter=lambda **kw: asked.append(kw) or NS(
         order_by=lambda *_: NS(first=lambda: case))))
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment: D(balance))
+    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _payment, **_more: D(balance))
     payment = NS(pk=1, subject_type=subject, subject_id=1, makerspace_id=1, currency="usd", amount=D(200),
                  status=status, refunds=NS(filter=lambda **_: NS(first=lambda: None)))
     rows = NS(select_related=lambda *_: NS(get=lambda **_: payment, filter=lambda **_: NS(first=lambda: payment)))

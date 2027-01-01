@@ -34,7 +34,7 @@ def test_a_repeated_gift_is_booked_once(monkeypatch):
                 return row, None
         return None
 
-    def record(_space, donor, *, key, **_details):
+    def record(_space, donor, *, key=None, **_details):
         booked.append(SimpleNamespace(pk=len(booked) + 1, key=key, created_at=BOOKED))
         return booked[-1]
     monkeypatch.setattr(views_staff, "staff_space", lambda *args, **kwargs: space)
@@ -42,7 +42,7 @@ def test_a_repeated_gift_is_booked_once(monkeypatch):
     monkeypatch.setattr(views_staff, "tax_key", lambda *args: nullcontext())
     monkeypatch.setattr(views_staff, "payments_by_gift", lambda *args: {})
     monkeypatch.setattr(views_staff, "awaiting_by_gift", lambda *args: {})
-    monkeypatch.setattr(views_staff.s, "DonationSerializer", lambda row, context: SimpleNamespace(data={"id": row.pk}))
+    monkeypatch.setattr(views_staff.s, "DonationSerializer", lambda row=None, context=None, **_more: SimpleNamespace(data={"id": row.pk}))
     monkeypatch.setattr("apps.payments.donations.tax_receipts.clean_request", lambda *args: (False, "", ""))
     monkeypatch.setattr("apps.makerspaces.anonymous_requesters.get_or_create_anonymous_requester", lambda _space: None)
     monkeypatch.setattr(services, "clean_amount", lambda _space, amount: amount)

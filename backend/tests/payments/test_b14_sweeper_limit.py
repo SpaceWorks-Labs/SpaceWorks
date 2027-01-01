@@ -38,7 +38,7 @@ def one_space(monkeypatch):
     monkeypatch.setattr(refund_membership_term, "retry_term_ends", lambda *a, **k: None)
     monkeypatch.setattr(donation_tasks, "sweep_paid_donations", lambda *a, **k: None)
     monkeypatch.setattr(tombstones, "app_is_tombstoned", lambda label: label in ("procurement", "machines"))
-    monkeypatch.setattr(membership_admission_payments, "open_admission_refund", lambda payment: None)
+    monkeypatch.setattr(membership_admission_payments, "open_admission_refund", lambda payment, **_more: None)
     return at
 
 
@@ -48,7 +48,7 @@ def test_admissions_that_keep_failing_do_not_hold_back_the_later_ones(monkeypatc
 
     waiting, tried = [SimpleNamespace(pk=pk) for pk in (1, 2, 3)], []
 
-    def refuse(payment):
+    def refuse(payment, **_more):
         tried.append(payment.pk)
         raise RuntimeError("fixture failure")
 

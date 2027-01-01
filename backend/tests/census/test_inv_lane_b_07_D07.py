@@ -84,6 +84,9 @@ def test_lane_b_member_watch_route_conceals_a_foreign_and_missing_id(name, metho
     local, foreign = {"member-adapter-watch-start": (request.pk, foreign_request.pk),
                       "member-adapter-artifact-url": (artifact.pk, foreign_artifact.pk)}.get(name, (watch.pk, foreign_watch.pk))
     missing = 987654321 if name == "member-adapter-watch-start" else uuid.UUID(int=987654321)
+    if name == "member-adapter-watch-start":
+        # The job owner starts a silent watch; one already open with sound is refused as `watch_already_open`.
+        watch.__class__.objects.filter(pk=watch.pk).update(audio=False, talk=False)
     client = clients_for(member, home["space"])[transport]
     extra = {"data": BODIES.get(name, {}), "format": "json"} if method == "POST" else {}
     call = lambda ident: getattr(client, method.lower())(template.format(ident), **extra)  # noqa: E731

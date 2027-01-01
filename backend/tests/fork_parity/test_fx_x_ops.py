@@ -115,7 +115,9 @@ def test_booking_invite_token_arrives_when_the_space_closes_before_the_mail(monk
     force_recent_authenticate(w.client, w.actor)
 
     def close_then_fail(*_args, **_kwargs):
-        Makerspace.objects.filter(pk=w.tenant.pk).update(archived_at=timezone.now())
+        # Another process closes the space: the driver's own cursor, so the write is not counted as this request's.
+        with connection.connection.cursor() as cursor:
+            cursor.execute(f"UPDATE {Makerspace._meta.db_table} SET archived_at = now() WHERE id = %s", [w.tenant.pk])
         raise RuntimeError("injected failure")
 
     monkeypatch.setattr("apps.integrations.dispatch_outbox.dispatch_email", close_then_fail)

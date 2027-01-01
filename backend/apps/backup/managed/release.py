@@ -2,6 +2,7 @@
 
 import os
 import sys
+from contextlib import contextmanager
 
 from apps.backup.database_grants import GrantTarget, provision_runtime_role
 from apps.core.modelless_tables import MODELLESS_TABLES
@@ -78,6 +79,17 @@ def _existing(cursor, *, adopt, expected=None):
     return existing
 
 
+@contextmanager
+def _fenced(connection, query):
+    """Run `query` around every statement. First in the list and removed by itself: the row security wrapper is
+    appended when the connection opens in here, and Django's own `execute_wrapper` would take that one away."""
+    connection.execute_wrappers.insert(0, query)
+    try:
+        yield
+    finally:
+        connection.execute_wrappers.remove(query)
+
+
 def run_release(*, adopt=False):
     """Use only from the exact entrypoint release/adopt argv, never a web action."""
     runtime, maintenance = release_specs()
@@ -116,7 +128,7 @@ def run_release(*, adopt=False):
             guard.assert_valid()
             return execute(sql, params, many, context)
 
-        with connection.execute_wrapper(fenced_query):
+        with _fenced(connection, fenced_query):
             call_command("migrate", interactive=False)
         guard.assert_valid()
         with transaction.atomic():
@@ -140,7 +152,7 @@ def run_release(*, adopt=False):
         # values. Run the existing idempotent setup under the same release fence;
         # ordinary upgrades without confirmed setup choices never create defaults.
         if os.environ.get("SETUP_SUPERADMIN_USERNAME"):
-            with connection.execute_wrapper(fenced_query):
+            with _fenced(connection, fenced_query):
                 call_command("setup_instance")
             guard.assert_valid()
         if os.environ.get("IDENTITY_PROVIDER", "").strip():
@@ -149,7 +161,7 @@ def run_release(*, adopt=False):
             from django.core.management.base import CommandError
 
             try:
-                with connection.execute_wrapper(fenced_query):
+                with _fenced(connection, fenced_query):
                     call_command("add_identity_provider", from_env=True)
             except CommandError as exc:
                 print(f"Hosted identity provider not seeded: {exc}", file=sys.stderr)

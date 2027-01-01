@@ -5,7 +5,7 @@ WRITERS = (
     ('apps/backup/managed/mode_binding.py::assert_mode_binding', '37f1fdeb7d629969af660889c8b75843bba79096929201980e422760def2941a'),
     ('apps/backup/managed/recovery.py::recover_pause', '7e01d9cbcc583d4121ba13f61016e654afbda31d844b197e151f72bb21af9bd0'),
     ('apps/backup/managed/release.py::_existing', '9522dfb4f524ce3fa0d05a1e6d2aa115453ccde2d437502bfe0fd01daf5eb121'),
-    ('apps/backup/managed/release.py::run_release', '33791154ca0f877297c508d3f728a796291326dd68b0f19cf82c9fec61aadaec'),
+    ('apps/backup/managed/release.py::run_release', '61489eff33ef238db506d153884a493093061c07b82ebb23aa5b5256bf610679'),
     ('apps/backup/managed/runtime_grants.py::application_tables', '5d8451efd7a2e89e6ef148ba6b97af3a78d64645be311e3eed1822a267643ba6'),
     ('apps/backup/managed/staging.py::cleanup', 'b34460d70ecc5869adfc3a87a6e10b71997be484de4af189b6d51da04ba78752'),
     ('apps/backup/managed/staging.py::retire_owner', 'a2c8643858258d170459fbfe6da313d54529e43c05f0a14d24f2878966c2d49f'),

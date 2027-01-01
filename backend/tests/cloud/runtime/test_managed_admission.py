@@ -167,3 +167,25 @@ def test_setup_failure_aborts_release_before_grants(release_environment, monkeyp
         release.run_release()
     assert commands == ["migrate"]
     release.provision_runtime_role.assert_not_called()
+
+
+def test_the_release_fence_leaves_the_rls_wrapper_of_a_connection_opened_inside_it():
+    from django.db import connection
+
+    from apps.backup.managed.release import _fenced
+    from apps.tenant_rls.wrapper import install, rls_execute_wrapper
+
+    def fence(execute, *args):
+        return execute(*args)
+
+    wrappers = connection.execute_wrappers
+    before = list(wrappers)
+    try:
+        wrappers.clear()
+        with pytest.raises(RuntimeError), _fenced(connection, fence):
+            install(connection=connection)  # what opening the connection does, here by `migrate`
+            assert wrappers == [fence, rls_execute_wrapper]
+            raise RuntimeError("the migration failed")
+        assert wrappers == [rls_execute_wrapper]
+    finally:
+        wrappers[:] = before

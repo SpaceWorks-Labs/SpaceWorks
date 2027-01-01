@@ -36,6 +36,7 @@ class OrganizationMakerspaceAdmin(RecentReauthenticationAdminMixin, SuperuserOnl
     search_fields = ("organization__name", "organization__slug", "makerspace__name")
     autocomplete_fields = ("organization", "makerspace")
     readonly_fields = ("created_by", "created_at", "updated_at")
+    locks_own_spaces = True  # change_link takes the space lock at full strength (see control_log)
 
     def get_form(self, request, obj=None, **kwargs):
         base = super().get_form(request, obj, **kwargs)

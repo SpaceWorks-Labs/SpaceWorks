@@ -78,7 +78,9 @@ def _admit_spaces(modeladmin, queryset):
 
     resolve = getattr(modeladmin, "resolve_hidden_lookup", None)
     lookup = resolve() if resolve else None
-    if lookup is None or modeladmin.model is Makerspace:  # a space's own purge takes its locks
+    # A space's own purge takes its locks itself, as does an admin whose service locks the space at full strength:
+    # the weaker lock taken here could only be upgraded later.
+    if lookup is None or modeladmin.model is Makerspace or getattr(modeladmin, "locks_own_spaces", False):
         return
     admit_spaces(queryset.order_by().values_list(lookup, flat=True).distinct())
 

@@ -2,6 +2,7 @@
 from datetime import timedelta
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
@@ -137,3 +138,28 @@ def test_an_accepted_request_is_not_issued_to_a_borrower_who_is_now_overdue(monk
     product.refresh_from_db()
     assert request.status == HardwareRequest.Status.ACCEPTED
     assert (product.available_quantity, product.reserved_quantity, product.issued_quantity) == before
+    HardwareRequest.objects.filter(pk=older.pk).update(return_due_at=timezone.now() + timedelta(days=1))
+    workflow.issue_request(staff, request, evidence.pk, "ok")  # nothing but the overdue loan stood in the way
+    request.refresh_from_db()
+    assert request.status == HardwareRequest.Status.ISSUED
+
+
+def test_staff_cannot_hand_a_tool_directly_to_a_borrower_who_is_overdue(monkeypatch):
+    space, client, borrower, product, evidence, _ = handout_world(False, monkeypatch)
+    MakerspaceLoanPolicy.objects.update_or_create(makerspace=space, defaults={"block_new_loans_after_overdue_days": 14})
+    older = make_issued_request(space, borrower, [(make_product(space, name="Old loan"), 1)])
+    HardwareRequest.objects.filter(pk=older.pk).update(
+        requester=borrower, return_due_at=timezone.now() - timedelta(days=15))
+
+    def hand_out():
+        return client.post(reverse("hardware_requests:direct-loans", args=[space.pk]), {
+            "borrower_id": borrower.pk, "evidence_id": evidence.pk,
+            "items": [{"product_id": product.pk, "quantity": 1}]}, format="json")
+
+    refused = hand_out()
+    assert (refused.status_code, refused.data["code"]) == (403, "overdue_block"), refused.data
+    product.refresh_from_db()
+    assert product.issued_quantity == 0 and not PublicToolLoan.objects.filter(makerspace=space).exists()
+    HardwareRequest.objects.filter(pk=older.pk).update(return_due_at=timezone.now() + timedelta(days=1))
+    allowed = hand_out()  # nothing but the overdue loan stood in the way
+    assert allowed.status_code == 201, allowed.data

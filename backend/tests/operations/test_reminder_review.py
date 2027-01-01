@@ -136,7 +136,12 @@ def test_source_disabled_during_build_is_not_dispatched(monkeypatch):
     assert reminder_sweeper.run_reminder_sweep(now=now) == {
         "dispatched": 0, "skipped": 1, "failed": 0,
     }
-    assert ReminderSchedule.objects.get(makerspace=space).state == ReminderSchedule.State.COMPLETED
+    # The claim is undone with the handover: the step stays due, and a switched-off source is not tried again.
+    assert reminder_sweeper.run_reminder_sweep(now=now + timedelta(days=1)) == {
+        "dispatched": 0, "skipped": 1, "failed": 0,
+    }
+    row = ReminderSchedule.objects.get(makerspace=space)
+    assert (row.state, row.claim_token, row.attempts) == (ReminderSchedule.State.PENDING, None, 0)
     assert not Notification.objects.exists()
 
 

@@ -252,8 +252,9 @@ def test_revoked_payer_and_removed_finance_action_cannot_use_existing_grant():
     from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole
     space, _, payment = settled("revoked-document-grants")
     doc = PaymentDocument.objects.get(payment=payment)
-    member = MakerspaceMembership.objects.create(makerspace=space, user=payment.member, role="custom",
-                                                 assigned_role=MakerspaceRole.objects.get(makerspace=space, slug="member"))
+    member = MakerspaceMembership.objects.get(makerspace=space, user=payment.member)
+    member.role, member.assigned_role = "custom", MakerspaceRole.objects.get(makerspace=space, slug="member")
+    member.save(update_fields=["role", "assigned_role"])
     client = authenticated_client(payment.member)
     grant = client.get(reverse("member-payment-document-url", args=[space.pk, doc.pk])).data["url"]
     member.status = "revoked"

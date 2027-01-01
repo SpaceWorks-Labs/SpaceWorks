@@ -73,7 +73,7 @@ AREAS = {
                       "tests/census/test_calendar_derivation_census_D04.py",
                       "tests/census/test_credit_guard_census_D04.py",
                       "tests/census/test_inert_derivation_census_D04.py",
-                      "tests/test_migration_memory_limit.py"),
+                      "tests/test_migration_memory_limit.py", "tests/test_import_time_programs.py"),
                      ("managed_hosting", "hosting_requests", "space_controls", "storage_capabilities")),
     "api_contract": Area(("tests/api_r2/**", "tests/adapter_conformance/**", "tests/completeness/**", "tests/modules/**",
                           "tests/parity_0120/**", "tests/test_*openapi*.py", "tests/test_*contract*.py",

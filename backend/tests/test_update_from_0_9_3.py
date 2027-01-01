@@ -4,6 +4,7 @@ The server files are those of the v0.9.3 tag; the download is this tree. ``Serve
 updater, as the one-line installer does, which is what the printed command starts.
 """
 import re
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -24,6 +25,8 @@ COMPOSE_CHECK = {"scripts/spaceworks-compose.sh", "scripts/validate-compose-wrap
 
 
 def tagged(name):
+    if shutil.which("git") is None:  # the test container has none; asked at import, so no crash either
+        return None
     shown = subprocess.run(["git", "-C", str(ROOT), "show", f"{TAG}:{name}"], capture_output=True)
     return shown.stdout if shown.returncode == 0 else None
 
@@ -32,7 +35,9 @@ def manifest(text):
     return re.search(r"(?:HOST_BUNDLE_FILES|local files)=\((.*?)\n  \)", text, re.S)[1].split()
 
 
-pytestmark = pytest.mark.skipif(tagged("VERSION") is None, reason="needs the v0.9.3 tag")
+pytestmark = pytest.mark.skipif(
+    tagged("VERSION") is None,
+    reason="needs git and the v0.9.3 tag (GitHub runs it in release-rehearsal.yml, job host-tests)")
 
 
 @pytest.fixture

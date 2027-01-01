@@ -136,7 +136,8 @@ connection or a signed client, before anything is looked up. They open in the br
 on your own device in the native app. Inbox notices that state such an amount reach a token with an empty `summary`.
 
 Staff tokens may ask for a space's data export or a walk-in's export and read its status, but the download address of
-either file answers the same 403, because both files state payouts. Download them in a signed-in session.
+either file answers the same 403, because both files state what other people were paid. The native staff app gets that
+answer too: these two files are downloaded in the browser only.
 
 Other reports still follow the staff role's area: a token only
 reads the reports its holder's role manages.

@@ -124786,7 +124786,7 @@
                         "description": "Export is not available."
                     },
                     "403": {
-                        "description": "MANAGE_MAKERSPACE is required for the whole space (`unit_scope_forbids`), and a platform superadmin needs an open PII window on this makerspace (`pii_access_required`). PORTABLE additionally requires source superadmin."
+                        "description": "MANAGE_MAKERSPACE is required for the whole space (`unit_scope_forbids`), and a platform superadmin needs an open PII window on this makerspace (`pii_access_required`). PORTABLE additionally requires source superadmin. `full_session_required` outside an interactive browser session: the file states payouts."
                     },
                     "404": {
                         "description": "Export job not found in this makerspace."
@@ -191520,7 +191520,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/members/{user_id}/data-export/{job_id}/download": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_members_data_export_download_create",
-                "description": "Only for a walk-in, who has no sign-in. A member's file answers 403. Audited.",
+                "description": "Only for a walk-in, who has no sign-in. A member's file answers 403. Audited. 403 full_session_required outside an interactive browser session: the file states payouts.",
                 "summary": "Open a walk-in's data export to hand it over",
                 "parameters": [
                     {

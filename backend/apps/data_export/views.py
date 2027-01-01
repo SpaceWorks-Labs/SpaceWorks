@@ -28,7 +28,7 @@ from apps.data_export.throttles import DataExportCreateThrottle
 from apps.operations import download_slots
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import Makerspace
-from apps.payments.payout_session import require_own_payout_session
+from apps.payments.payout_session import require_full_session
 from apps.constants import PRIVATE_NO_STORE
 
 WINDOW_403 = ("MANAGE_MAKERSPACE is required for the whole space (`unit_scope_forbids`), and a platform superadmin needs an open PII window on this "
@@ -155,12 +155,12 @@ class DataExportDownloadUrlView(APIView):
             200: DataExportDownloadUrlSerializer,
             400: OpenApiResponse(description="Export is not available."),
             403: OpenApiResponse(description=WINDOW_403 + " PORTABLE additionally requires source superadmin. "
-                                 "`full_session_required` for access tokens and API clients: the file states payouts."),
+                                 "`full_session_required` outside an interactive browser session: the file states payouts."),
             404: OpenApiResponse(description="Export job not found in this makerspace."),
         },
     )
     def post(self, request, makerspace_id, job_id):
-        require_own_payout_session(request)  # decision 2458: the file lists prize payouts
+        require_full_session(request)  # decision 2462: the file lists what other people were paid
         makerspace = _authorized_makerspace(request.user, makerspace_id)
         job = get_object_or_404(
             _staff_jobs(request.user), pk=job_id, makerspace_id=makerspace_id

@@ -154,16 +154,17 @@ Status per item (lane MOB-AUTHPAY, 2026-11-12). New tests: `backend/tests/api_r2
 
 ## Progress, open items and how to continue
 
-Done: SPA call inventory (1206 operations of 2791); native admission analysis; the route-resolution fixes
+Done: SPA call inventory (1209 operations of 2791); native admission analysis; the route-resolution fixes
 above; tests in `backend/tests/api_r2/test_native_mobile_0120.py`; the generated tables below; PRD sections.
 
 Open, in priority order:
-1. ~~The "CHECK" rows in the staff table~~ Resolved (MOB-STAFF): none remain. 803 staff operations are `ok`; 34 are
+1. ~~The "CHECK" rows in the staff table~~ Resolved (MOB-STAFF): none remain. 804 staff operations are `ok`; 36 are
    `web-only` on purpose and stay refused for a native staff grant (the table notes say why): organization
    governance consoles (organization-derived authority is cut for native sessions: `_delegated` returns False and
    RBAC drops organization grants, so there is no makerspace to select), superadmin-only routes (backup download,
-   machine-service report, space-pack profiles, restrict / restore access, deployment report catalog) and the
-   booking staff invite redeem (native member sessions refuse it). Parity is
+   machine-service report, space-pack profiles, restrict / restore access, deployment report catalog), the
+   booking staff invite redeem (native member sessions refuse it) and the download of a space export or a walk-in's
+   export (decision 2462: 403 `full_session_required`, the files state other people's payouts). Parity is
    guarded by `backend/tests/api_r2/test_native_staff_registry_0120.py`, which reads the SPA sources and fails the
    build when a staff route the SPA calls has no lookup and is not declared in `NATIVE_STAFF_WEB_ONLY`.
 2. ~~The auth items marked "open" above~~ Resolved (MOB-AUTH2, decision 358): native GitHub sign-in and native
@@ -477,7 +478,7 @@ Status: ok = reachable by a native token with the same checks as the web session
 | POST | `/public/{makerspace_slug}/tools/evidence-url` | `api_v1_public_tools_evidence_url_create` | ok | member surface |
 | POST | `/public/{makerspace_slug}/tools/return` | `api_v1_public_tools_return_create` | ok | member surface |
 
-### Staff and space manager (837)
+### Staff and space manager (840)
 
 | Method | Path | operationId | Status | Note |
 |---|---|---|---|---|
@@ -856,7 +857,7 @@ Status: ok = reachable by a native token with the same checks as the web session
 | GET | `/admin/makerspace/{makerspace_id}/dashboard` | `api_v1_admin_makerspace_dashboard_retrieve` | ok | native staff grant + X-Makerspace-Id |
 | GET | `/admin/makerspace/{makerspace_id}/data-exports` | `api_v1_admin_makerspace_data_exports_list` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
 | POST | `/admin/makerspace/{makerspace_id}/data-exports` | `api_v1_admin_makerspace_data_exports_create` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
-| POST | `/admin/makerspace/{makerspace_id}/data-exports/{job_id}/download-url` | `api_v1_admin_makerspace_data_exports_download_url_create` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
+| POST | `/admin/makerspace/{makerspace_id}/data-exports/{job_id}/download-url` | `api_v1_admin_makerspace_data_exports_download_url_create` | web-only | answers 403 `full_session_required`, because the file states what people were paid (decision 2462): offer to open this page in the browser; asking for the export and its status stay open to the app |
 | GET | `/admin/makerspace/{makerspace_id}/device-printer-bindings` | `api_v1_admin_makerspace_device_printer_bindings_list` | ok | native staff grant + X-Makerspace-Id |
 | POST | `/admin/makerspace/{makerspace_id}/device-printer-bindings` | `api_v1_admin_makerspace_device_printer_bindings_create` | ok | native staff grant + X-Makerspace-Id |
 | GET | `/admin/makerspace/{makerspace_id}/devices` | `api_v1_admin_makerspace_devices_list` | ok | native staff grant + X-Makerspace-Id |
@@ -1104,6 +1105,9 @@ Status: ok = reachable by a native token with the same checks as the web session
 | POST | `/admin/makerspaces/{makerspace_id}/member-claim-codes` | `api_v1_admin_makerspaces_member_claim_codes_create` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
 | POST | `/admin/makerspaces/{makerspace_id}/member-claim-codes/{claim_id}/revoke` | `api_v1_admin_makerspaces_member_claim_codes_revoke_create` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
 | GET | `/admin/makerspaces/{makerspace_id}/members/{user_id}/activity` | `api_v1_admin_makerspaces_members_activity_retrieve` | ok | native staff grant + X-Makerspace-Id |
+| GET | `/admin/makerspaces/{makerspace_id}/members/{user_id}/data-export` | `api_v1_admin_makerspaces_members_data_export_retrieve` | ok | native staff grant + X-Makerspace-Id |
+| POST | `/admin/makerspaces/{makerspace_id}/members/{user_id}/data-export` | `api_v1_admin_makerspaces_members_data_export_create` | ok | native staff grant + X-Makerspace-Id |
+| POST | `/admin/makerspaces/{makerspace_id}/members/{user_id}/data-export/{job_id}/download` | `api_v1_admin_makerspaces_members_data_export_download_create` | web-only | answers 403 `full_session_required`, because the file states what people were paid (decision 2462): offer to open this page in the browser; asking for the export and its status stay open to the app |
 | GET | `/admin/makerspaces/{makerspace_id}/members/{user_id}/events/` | `api_v1_admin_makerspaces_members_events_retrieve` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
 | GET | `/admin/makerspaces/{makerspace_id}/membership-admission` | `api_v1_admin_makerspaces_membership_admission_retrieve` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |
 | PATCH | `/admin/makerspaces/{makerspace_id}/membership-admission` | `api_v1_admin_makerspaces_membership_admission_partial_update` | ok | native staff grant + X-Makerspace-Id; delegable (org/resource authority is web-only) |

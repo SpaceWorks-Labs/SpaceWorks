@@ -242,6 +242,16 @@ PRODUCTION_ALLOWLIST = {
             ("encryption/rekey_finish.py", "finish", "INSERT", AUDIT_TABLE),
         )
     },
+    **{
+        ("encryption/publishable_keys.py", "rotate_publishable_key", operation, table): (
+            "A leaked browser key is replaced also in a suspended, archived, paused or read-only space; "
+            "encryption/rotation_gate holds the source gate and refuses it during a copy or after a move.")
+        for operation, table in (
+            ("INSERT", "encryption_retiredpublishablekey"),
+            ("UPDATE", "makerspaces_makerspace"),
+            ("INSERT", AUDIT_TABLE),
+        )
+    },
     ("encryption/signals.py", "remove_deleted_source_indexes", "DELETE", "encryption_piiblindindex"):
         "Post-delete cleanup removes only the deleted object's derived index entries in the deleting transaction.",
     ("apiclients/telemetry.py", "_bulk_update_observations", "UPDATE", "apiclients_apiclient"):

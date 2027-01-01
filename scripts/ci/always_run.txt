@@ -61,6 +61,7 @@ tests/test_env_surface_drift.py
 tests/test_environment_reference_drift.py
 tests/test_lock_order_guard.py
 tests/test_openapi_operation_ids_stable.py
+tests/test_path_pins_exist.py
 tests/test_phase9_code_quality.py
 tests/test_rbac.py
 tests/test_shipped_python_scripts_import.py

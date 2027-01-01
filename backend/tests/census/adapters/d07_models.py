@@ -44,6 +44,8 @@ def model_reference(node, namespace, assignments, seen=frozenset()):
         value = model_reference(node.func, namespace, assignments, seen)
         if value is not None:
             return value
+        if isinstance(node.func, ast.Attribute) and node.func.attr in {"filter", "exclude"}:
+            return None  # The arguments are conditions: a subquery in one (`Exists(Visit...)`) is not the rows' model.
         # An app helper that RETURNS a queryset names its own model (`_staff_events(space, actor)` is Events, not the Makerspace
         # it is scoped by); only when its returns name no single model does the argument heuristic below apply.
         helper = resolve_reference(node.func, namespace)

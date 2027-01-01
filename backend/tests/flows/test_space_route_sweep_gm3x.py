@@ -140,16 +140,13 @@ def test_a_member_of_an_archived_space_gets_exactly_what_an_unknown_space_gets_o
 
 #: Organization page-builder routes answer a stranger 403 for a real organization and 404 for an unknown one. This is the
 #: decided contract (1066 pins the 403; 1205: an organization's existence is public, so no leak); pinned by the last test.
-KNOWN_ORG_DEFECTS = {(f"organization-public-page-{n}", v) for n, v in (
-    ("assets", "POST"), ("asset", "DELETE"), ("editor", "PUT"), ("handle", "DELETE"), ("handle", "PUT"),
-    ("preview", "POST"), ("publish", "POST"), ("unpublish", "POST"))}
 ORG_KEYS = [tuple(k) for k in json.loads((HERE / "gm3x_org_keys.json").read_text(encoding="utf-8"))]
 _OPINS = HERE / "gm3x_org_pins.json"
 ORG_PINS = json.loads(_OPINS.read_text(encoding="utf-8")) if _OPINS.is_file() else None
 
 
 def test_every_open_organization_page_route_authorizes_before_it_validates_and_hides_a_closed_organization():
-    """Organization page builder: anonymous 401, a plain member refused, a stranger == unknown, an inactive org refused."""
+    """Organization page builder: anonymous 401, a plain member refused, a stranger == unknown (both 403), an inactive org refused."""
     from rest_framework.test import APIClient
 
     from apps.accounts.models import User
@@ -188,7 +185,7 @@ def test_every_open_organization_page_route_authorizes_before_it_validates_and_h
         observed[f"{key[0]}|{key[1]}"] = row
         if AuditLog.objects.count() != audits:
             failures.append([key[0], key[1], "audit row written by a refusal"])
-        if row["foreign"] != row["unknown"] and key not in KNOWN_ORG_DEFECTS:
+        if row["foreign"] != row["unknown"]:
             failures.append([key[0], key[1], "foreign != unknown", row["foreign"], row["unknown"]])
     if ORG_PINS is None:
         print("GM3XORG:" + json.dumps({"observed": observed, "skipped": skipped}))
@@ -198,16 +195,15 @@ def test_every_open_organization_page_route_authorizes_before_it_validates_and_h
     assert not failures, failures
 
 
-def test_a_stranger_gets_403_on_a_real_organization_and_404_on_an_unknown_one_on_the_page_builder():
-    """Reviewed contract (decisions 1066, 1205): organizations have public pages, so revealing that one exists is not a leak.
+def test_a_stranger_is_refused_the_same_for_a_real_and_an_unknown_organization_on_the_page_builder():
+    """Reviewed contract (decisions 1066, 1205; 6ab8b5fdd): a stranger and a plain member are refused 403
+    `permission_denied` on a real organization, and an unknown id is refused the same way, so ids cannot be probed.
 
-    A stranger is refused 403 `permission_denied` on a REAL organization (1066's D07 census pins "403 otherwise, also for a
-    governor of another organization"), an unknown organization is 404 `not_found`, and a plain member is refused the same
-    403. Pinned exactly for all eight routes so a change of this contract is a reviewed decision, not drift.
+    Pinned exactly for all eight routes so a change of this contract is a reviewed decision, not drift.
     """
     pins = ORG_PINS["observed"] if ORG_PINS else {}
     assert len(pins) == 8, "pins are recorded first"
     for name, row in pins.items():
         assert row["foreign"] == [403, "permission_denied"], name
         assert row["member"] == [403, "permission_denied"], name
-        assert row["unknown"] == [404, "not_found"], name
+        assert row["unknown"] == [403, "permission_denied"], name

@@ -18,8 +18,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-asset|DELETE": {
@@ -40,8 +40,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-editor|PUT": {
@@ -62,8 +62,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-handle|DELETE": {
@@ -84,8 +84,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-handle|PUT": {
@@ -106,8 +106,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-preview|POST": {
@@ -128,8 +128,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-publish|POST": {
@@ -150,8 +150,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   },
   "organization-public-page-unpublish|POST": {
@@ -172,8 +172,8 @@
     "permission_denied"
    ],
    "unknown": [
-    404,
-    "not_found"
+    403,
+    "permission_denied"
    ]
   }
  },

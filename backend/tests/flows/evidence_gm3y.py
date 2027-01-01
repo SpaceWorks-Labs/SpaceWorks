@@ -57,7 +57,7 @@ _PA = "tests/public_pages/test_flow_page_assets_gm3y.py::"
 _PA_SPACE = _PA + "test_the_makerspace_asset_is_uploaded_listed_and_deleted_once_and_bad_uploads_change_nothing"
 _PA_ORG = _PA + "test_an_organization_governor_runs_the_whole_page_lifecycle_with_exact_statuses_and_versions"
 _ORG_CONTRACT = ("tests/flows/test_space_route_sweep_gm3x.py::"
-                 "test_a_stranger_gets_403_on_a_real_organization_and_404_on_an_unknown_one_on_the_page_builder")
+                 "test_a_stranger_is_refused_the_same_for_a_real_and_an_unknown_organization_on_the_page_builder")
 SPEC[("makerspace-public-page-assets", "POST")] = {"states": {"live": [_PA_SPACE]}}
 SPEC[("makerspace-public-page-asset", "DELETE")] = {"states": {"live": [_PA_SPACE]}}
 for _n, _v in (("assets", "POST"), ("asset", "DELETE"), ("handle", "PUT"), ("handle", "DELETE"), ("preview", "POST"),

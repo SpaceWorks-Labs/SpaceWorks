@@ -65,7 +65,7 @@ def test_a_pure_organization_governor_runs_the_page_builder_and_everyone_else_is
             assert (got.status_code, got.data["code"]) == (403, "permission_denied"), (who, method, got.data)
     assert governor.get(_url("organization", "editor", org.pk)).data["handle"] == "fb.pages"
     ghost = governor.get(_url("organization", "editor", 10**9))
-    assert (ghost.status_code, ghost.data["code"]) == (404, "not_found")
+    assert (ghost.status_code, ghost.data["code"]) == (403, "permission_denied")  # an unknown id cannot be probed
 
 
 def test_an_archived_space_answers_its_own_manager_exactly_what_an_unknown_space_answers_on_the_page_builder(page_owner):

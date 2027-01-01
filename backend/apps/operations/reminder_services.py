@@ -164,6 +164,7 @@ def release_claim(*, makerspace, reminder, retry_at):
     if reminder.claim_token is None:
         return
     with _reminder_write(makerspace.pk):
+        lock_makerspace(makerspace.pk, role="write", no_key=True)  # the space before its reminder row
         _reminders(makerspace).filter(
             pk=reminder.pk, makerspace=makerspace, claim_token=reminder.claim_token,
             state=ReminderSchedule.State.CLAIMED,

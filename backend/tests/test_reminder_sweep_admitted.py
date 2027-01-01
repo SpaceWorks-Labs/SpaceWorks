@@ -54,3 +54,12 @@ def test_claiming_reminders_admits_the_write(locked):
     space = make_space("claim-admitted")
     assert claim_reminders(makerspace=space, source="test.source") == ()
     assert space.pk in locked
+
+
+def test_giving_a_claim_back_admits_the_write(locked):
+    from apps.operations.reminder_services import release_claim
+
+    space = make_space("release-admitted")
+    release_claim(makerspace=space, reminder=SimpleNamespace(pk=1, claim_token="00000000-0000-0000-0000-000000000001"),
+                  retry_at=timezone.now())
+    assert space.pk in locked

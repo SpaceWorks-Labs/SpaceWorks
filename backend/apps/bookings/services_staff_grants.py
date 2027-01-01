@@ -1,5 +1,6 @@
 """Booking target adapter for the shared audited, locked grant lifecycle."""
 
+from django.db import transaction
 from django.utils.translation import gettext
 import logging
 
@@ -7,7 +8,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts.rbac import Action
 from apps.audit import services as audit
-from apps.core.lock_order import lock_domain_parent
+from apps.core.lock_order import lock_domain_parent, lock_makerspace
 from apps.makerspaces import resource_grants_services as lifecycle
 from apps.makerspaces.guards import require_module_locked
 from apps.makerspaces.platform import feature_enabled
@@ -95,8 +96,8 @@ def _send_invite(row, email, token):
         email_accepted = False
     if not email_accepted:
         logger.error("booking_staff_invitation_email_failed", extra={"invite_id": row.pk})
-        from apps.tenant_migration.gate_runtime import boundary_tenant_write
-        with boundary_tenant_write(row.makerspace_id):  # after the commit: the row is a write of its own
+        with transaction.atomic():  # after the commit: the row is a write of its own
+            lock_makerspace(row.makerspace_id, role="write", no_key=True)
             audit.record(row.created_by, "booking.staff_grant_email_failed", makerspace=row.makerspace,
                          target=row, meta={"invite_id": row.pk})
     if dispatched:

@@ -11,6 +11,7 @@ import { STANDING_LABELS, lifecycleApi, lifecycleKeys, standingTone, type Workli
 import { LogoLoader } from "../../../components/LogoLoader";
 import { BoxArt } from "../../../components/BoxSpinner";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
+import { MemberEmailOffNote } from "../MemberEmailOffNote";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
 const errorText = (error: unknown) => (error instanceof StructuredApiError ? error.message : t`That did not work. Try again.`);
@@ -37,6 +38,7 @@ export function RenewalDesk({ makerspaceId }: { makerspaceId: number }) {
   const rows = worklist.data ?? [];
   return <section aria-label={t`Renewal desk`} className="grid gap-3">
     <p className="text-sm text-muted">{t`Members whose term ends in the next 30 days, who are in grace, or who lapsed recently. A reminder goes out at most once a day per member.`}</p>
+    <MemberEmailOffNote makerspaceId={makerspaceId} family="members" />
     <div className="flex flex-wrap items-center gap-2">
       <button className="desk-button-primary" type="button" disabled={!selected.length || remind.isPending} onClick={() => remind.mutate()}>
         {remind.isPending ? <><BoxArt size={16} mono />{t`Sending…`}</> : selected.length ? plural(ph({ count: selected.length }), { one: "Remind # selected", other: "Remind # selected" }) : t`Remind selected`}

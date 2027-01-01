@@ -10,6 +10,7 @@ import { EventFeedbackPanel } from "./EventFeedbackPanel";
 import { BulkCertificates } from "./eventCredentials/BulkCertificates";
 import { ProgrammeOptionsPanel } from "./hackathonJudging/ProgrammeOptionsPanel";
 import { MemberEmailOffNote } from "./MemberEmailOffNote";
+import { RenewalDesk } from "./membershipLifecycle/RenewalDesk";
 import { StageShortlistPanel } from "./submissionStages/StageShortlistPanel";
 import { BLANK_RULES } from "./submissionStages/stageDraft";
 
@@ -32,6 +33,7 @@ beforeEach(() => {
     if (at.includes("programme-options")) return { version: 1 } as never;
     if (at.includes("/shortlist/")) return { stage_id: 7, label: "Shortlist", pending_triage: 0, candidates: 0, email_enabled: false, stage_entries: [], current: null, allowed_actions: [] } as never;
     if (at.includes("feedback")) return { survey } as never;
+    if (at.includes("renewal")) return [] as never;
     return empty as never;
   });
 });
@@ -44,6 +46,7 @@ function show(ui: ReactNode) {
 const scope = { makerspaceId: 3, eventId: 2, actorId: 1, context: "person" };
 
 it.each([
+  ["renewal reminders", <RenewalDesk makerspaceId={3} />, MEMBERS],
   ["join follow-up", <CommunityPolicySettings makerspaceId={3} flags={{ minors: false, volunteer: false, joinFunnel: true }} />, MEMBERS],
   ["programme mails", <ProgrammeOptionsPanel scope={scope} entryFees={false} paidTeams={false} />, EVENTS],
   ["shortlist result", <StageShortlistPanel eventId={2} makerspaceId={3} stage={{ ...BLANK_RULES, id: 7, position: 1, version: 1, name: "Idea", shortlist_after: true }} />, EVENTS],

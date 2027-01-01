@@ -37,6 +37,13 @@ def _not_in_future_date(field):
             _boundary("date:below", "0000-12-31", "invalid"), _boundary("date:above", "10000-01-01", "invalid"))
 
 
+def _not_begun_anywhere(field):
+    # Decision 2236: the last admitted day is today in UTC+14, the earliest zone; the day after has begun nowhere.
+    latest = (datetime.now(UTC) + timedelta(hours=14)).date()
+    return (*_not_in_future_date(field), _boundary("date:latest_today", latest),
+            _boundary("date:day_after", latest + timedelta(days=1), "invalid"))
+
+
 def _snooze_window(field):
     # now < until <= now + 30 days; both edges are refused, the middle is accepted.
     soon = datetime.now(UTC).replace(microsecond=0) + timedelta(hours=1)
@@ -65,8 +72,8 @@ METHODS = {
         "apps.payments.serializers_refunds_offline:ManualRefundReceiptSerializer.validate_refunded_at", "f930b7dfbee0c6d0",
         _now, _not_in_future_datetime),
     ("apps.makerspaces.account_profile_children_views", "AchievementSerializer", "achieved_on"): _entry(
-        "apps.makerspaces.account_profile_children_views:AchievementSerializer.validate_achieved_on", "148a87fb1868fb29",
-        lambda field: date(2000, 1, 1), _not_in_future_date),
+        "apps.makerspaces.account_profile_children_views:AchievementSerializer.validate_achieved_on", "98995a3456be79b0",
+        lambda field: date(2000, 1, 1), _not_begun_anywhere),
     ("apps.notifications.views_inbox_snooze", "InboxSnoozeSerializer", "until"): _entry(
         "apps.notifications.views_inbox_snooze:InboxSnoozeSerializer.validate_until", "9057928cd9e8a03d",
         lambda field: datetime.now(UTC) + timedelta(hours=1), _snooze_window),

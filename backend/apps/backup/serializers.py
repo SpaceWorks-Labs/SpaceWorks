@@ -57,7 +57,7 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
         return set(last_complete_archives().values_list("pk", flat=True))
 
     def get_last_complete_until(self, instance) -> datetime | None:
-        return last_complete_until(instance.expires_at) if instance.pk in self._last_complete else None
+        return last_complete_until(instance) if instance.pk in self._last_complete else None
 
     def get_made_with_release(self, instance) -> str:
         return release_match.made_with(instance.manifest) if self._whole_server(instance) else ""

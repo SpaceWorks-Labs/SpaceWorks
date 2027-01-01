@@ -15,6 +15,8 @@ space, is never pruned (decision 2202). If backups stop working, retention must 
 quietly delete the last one. Such an archive stays downloadable and restorable. A backup
 with files missing (decision 2459) does not replace a complete one, so the newest complete
 one stays as well, but for ``LAST_COMPLETE_DAYS`` beyond its expiry at most (decision 2467).
+The operator always gets ``NOTICE_DAYS`` of warning: they count from the recorded notice, so
+after a long pause without backups the last complete one ends that many days after the next run.
 """
 
 from datetime import timedelta
@@ -30,6 +32,9 @@ WEEKLY_KEEP_WEEKS = 4
 # A lost file can stay lost, and then no later backup is ever complete: without this end the old one,
 # with everything people had erased since, would stay for good. Fixed on purpose: the privacy page names it.
 LAST_COMPLETE_DAYS = 90
+NOTICE_DAYS = 14
+NOTICE_ACTION = "backup.operator_notice_sent"
+LAST_COMPLETE_NOTICE = "last_complete_ending"  # the ``notice`` in the entry's meta
 
 
 def _week_start(moment):
@@ -64,9 +69,30 @@ COMPLETE = models.Q(manifest__storage__not_captured__isnull=True)
 LACKING = models.Q(manifest__storage__not_captured__isnull=False)
 
 
-def last_complete_until(expires_at):
+def _noticed_at(model, pks):
+    """{id as text: when the operator was first told, or it was first tried, that this one ends}."""
+    from apps.audit.models import AuditLog
+
+    return dict(AuditLog.objects.filter(
+        action=NOTICE_ACTION, meta__notice=LAST_COMPLETE_NOTICE, target_type=model._meta.label_lower,
+        target_id__in=[str(pk) for pk in pks],
+    ).order_by().values("target_id").annotate(at=models.Min("created_at")).values_list("target_id", "at"))
+
+
+def extra_days_over(rows, now=None):
+    """The ids of ``rows`` (backups or outside copies) that had their extra days and the full warning."""
+    now = now or timezone.now()
+    pks = list(rows.filter(expires_at__lte=now - timedelta(days=LAST_COMPLETE_DAYS)).values_list("pk", flat=True))
+    noticed = _noticed_at(rows.model, pks) if pks else {}
+    warned = now - timedelta(days=NOTICE_DAYS)
+    return [pk for pk in pks if str(pk) in noticed and noticed[str(pk)] <= warned]
+
+
+def last_complete_until(row, now=None):
     """When the newest complete backup, or outside copy of one, ends at the latest."""
-    return expires_at + timedelta(days=LAST_COMPLETE_DAYS)
+    end, warning = row.expires_at + timedelta(days=LAST_COMPLETE_DAYS), timedelta(days=NOTICE_DAYS)
+    noticed = _noticed_at(type(row), [row.pk]).get(str(row.pk)) or now or timezone.now()
+    return max(end, noticed + warning)
 
 
 def superseded_archives(archives, now=None):
@@ -77,7 +103,7 @@ def superseded_archives(archives, now=None):
     from apps.backup.models import BackupArchive
 
     replaced_by = _replaced_by()
-    over = models.Q(expires_at__lte=(now or timezone.now()) - timedelta(days=LAST_COMPLETE_DAYS))
+    over = models.Q(pk__in=extra_days_over(last_complete_archives(), now))
     return archives.filter(status=BackupArchive.Status.AVAILABLE).filter(
         models.Q(scope=BackupArchive.Scope.MAKERSPACE, makerspace__isnull=True)
         | replaced_by(COMPLETE) | ((LACKING | over) & replaced_by(models.Q())))
@@ -121,11 +147,19 @@ def replacements(archive, now=None):
     """The archives ``superseded_archives`` counts against ``archive``, newest first."""
     from apps.backup.models import BackupArchive
 
+    good = newer_good(archive)
+    if not files_missing(archive.manifest) and not extra_days_over(BackupArchive.objects.filter(pk=archive.pk), now):
+        good = good.filter(COMPLETE)
+    return good
+
+
+def newer_good(archive):
+    """Those that could take the place of ``archive``, whether or not they lack files, newest first."""
+    from apps.backup.models import BackupArchive
+
     good = BackupArchive.objects.filter(
         status=BackupArchive.Status.AVAILABLE, scope=archive.scope, makerspace_id=archive.makerspace_id,
     ).exclude(pk=archive.pk).order_by("-completed_at", "-pk")
-    if not files_missing(archive.manifest) and last_complete_until(archive.expires_at) > (now or timezone.now()):
-        good = good.filter(COMPLETE)
     newer = models.Q(completed_at__gt=archive.completed_at) | models.Q(completed_at=archive.completed_at, pk__gt=archive.pk)
     if archive.trigger in STAND_INS:
         return good.filter(newer | ~models.Q(trigger__in=STAND_INS))

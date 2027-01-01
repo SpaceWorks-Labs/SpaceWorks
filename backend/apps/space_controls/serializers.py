@@ -50,9 +50,16 @@ class SpaceHealthDrillSerializer(serializers.Serializer):
     finished_at = serializers.DateTimeField(allow_null=True)
 
 
+class SpaceCopiesOutOfReachSerializer(serializers.Serializer):
+    destination_name = serializers.CharField()
+    copies = serializers.IntegerField()
+
+
 class SpaceHealthBackupsSerializer(serializers.Serializer):
     last_backed_up_at = serializers.DateTimeField(allow_null=True)
     last_drill = SpaceHealthDrillSerializer(allow_null=True)
+    copies_out_of_reach = SpaceCopiesOutOfReachSerializer(
+        many=True, help_text="Copies at a retired destination. The app cannot delete them; a purge leaves them there.")
 
 
 class SpaceHealthSecuritySerializer(serializers.Serializer):

@@ -47,7 +47,7 @@ class BackupArchiveAdmin(ReadOnlyBackupAdmin):
 
     @admin.display(description=gettext_lazy("Last complete one, kept until"))
     def last_complete_kept_until(self, archive):
-        return last_complete_until(archive.expires_at) if getattr(archive, "is_last_complete", False) else None
+        return last_complete_until(archive) if getattr(archive, "is_last_complete", False) else None
 
     def get_urls(self):
         from django.urls import path

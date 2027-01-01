@@ -161,6 +161,7 @@ def test_the_control_purge_action_passes_the_ticked_box_on(ticked, control):
 def test_the_control_confirmation_page_has_the_box_only_for_a_moved_space(moved, went, monkeypatch):
     went(TOLD if moved else None)
     monkeypatch.setattr("apps.tenant_migration.aborted_import_purge.notice_lines", lambda row: [])
+    monkeypatch.setattr("apps.backup.offsite_retention.copies_out_of_reach", lambda row: [])
     monkeypatch.setattr(lifecycle, "archive_impact", lambda row: {})
     page = render_to_string("admin/makerspaces/purge_confirmation.html",
                             {"impacts": admin_lifecycle_actions.visible_archive_impacts([space()])})

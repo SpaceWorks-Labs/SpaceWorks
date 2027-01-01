@@ -141,7 +141,7 @@ class BackupDestinationUploadSerializer(serializers.ModelSerializer):
         return set(last_complete_copies().values_list("pk", flat=True))
 
     def get_last_complete_until(self, copy) -> datetime | None:
-        return last_complete_until(copy.expires_at) if copy.pk in self._last_complete else None
+        return last_complete_until(copy) if copy.pk in self._last_complete else None
 
 
 class RehydrateSerializer(serializers.Serializer):

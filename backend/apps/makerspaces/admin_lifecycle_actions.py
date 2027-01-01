@@ -5,7 +5,7 @@ routes through `apps.makerspaces.lifecycle` -- the single lifecycle source -- an
 writes `archived_at` itself.
 """
 
-from django.utils.translation import gettext
+from django.utils.translation import gettext, ngettext
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.contrib.admin.utils import unquote
@@ -18,6 +18,7 @@ from django.utils.translation import gettext_lazy
 
 
 def visible_archive_impacts(makerspaces):
+    from apps.backup.offsite_retention import copies_out_of_reach
     from apps.makerspaces import lifecycle
     from apps.tenant_migration.aborted_import_purge import notice_lines
     from apps.tenant_migration.moved_out_notice import moved_out_lines
@@ -28,7 +29,11 @@ def visible_archive_impacts(makerspaces):
         moved = moved_out_lines(space)
         hosting = hold_lines(space)
         rows.append({"object": space, "import_lines": notice_lines(space) + moved + hosting, "moved": bool(moved),
-                     "hosting": bool(hosting),
+                     "hosting": bool(hosting), "copy_lines": [ngettext(
+                         "{count} copy lies at a destination that is no longer connected: {destination}. Delete it there yourself.",
+                         "{count} copies lie at a destination that is no longer connected: {destination}. Delete them there yourself.",
+                         row["copies"]).format(count=row["copies"], destination=row["destination_name"])
+                         for row in copies_out_of_reach(space)],
                      **lifecycle.archive_impact(space)})
     return rows
 

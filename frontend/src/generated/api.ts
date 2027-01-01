@@ -37932,6 +37932,11 @@ export type SpaceControlReason = {
   "reason": string;
 };
 
+export type SpaceCopiesOutOfReach = {
+  "destination_name": string;
+  "copies": number;
+};
+
 export type SpaceEmailTestResult = {
   "accepted": boolean;
   "code": SpaceEmailTestResultCodeEnum;
@@ -37944,6 +37949,7 @@ export type SpaceEmailTestResultCodeEnum = "provider_accepted" | "smtp_not_confi
 export type SpaceHealthBackups = {
   "last_backed_up_at": string | null;
   "last_drill": SpaceHealthDrill | null;
+  "copies_out_of_reach": Array<SpaceCopiesOutOfReach>;
 };
 
 export type SpaceHealthDrill = {

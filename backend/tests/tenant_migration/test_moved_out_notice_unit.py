@@ -27,6 +27,7 @@ def test_a_moved_space_names_the_new_server_on_the_purge_page(monkeypatch, hando
     asked = handoff(SimpleNamespace(target_deployment_id="server-new", migrated_out_at=AT,
                                     pairing=SimpleNamespace(target_fingerprint="abc123")))
     monkeypatch.setattr(aborted_import_purge, "notice_lines", lambda _space: [])
+    monkeypatch.setattr("apps.backup.offsite_retention.copies_out_of_reach", lambda _space: [])
     monkeypatch.setattr(lifecycle, "archive_impact", lambda _space: {})
     monkeypatch.setattr(purge_hold, "hold_lines", lambda _space: [])  # no hosting money is owed here
     space = SimpleNamespace(pk=3)

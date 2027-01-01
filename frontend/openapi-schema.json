@@ -522354,6 +522354,21 @@
                     "reason"
                 ]
             },
+            "SpaceCopiesOutOfReach": {
+                "type": "object",
+                "properties": {
+                    "destination_name": {
+                        "type": "string"
+                    },
+                    "copies": {
+                        "type": "integer"
+                    }
+                },
+                "required": [
+                    "copies",
+                    "destination_name"
+                ]
+            },
             "SpaceEmailTestResult": {
                 "type": "object",
                 "properties": {
@@ -522405,9 +522420,17 @@
                             }
                         ],
                         "nullable": true
+                    },
+                    "copies_out_of_reach": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/SpaceCopiesOutOfReach"
+                        },
+                        "description": "Copies at a retired destination. The app cannot delete them; a purge leaves them there."
                     }
                 },
                 "required": [
+                    "copies_out_of_reach",
                     "last_backed_up_at",
                     "last_drill"
                 ]

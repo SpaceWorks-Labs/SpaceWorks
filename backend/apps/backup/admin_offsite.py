@@ -122,7 +122,7 @@ class BackupDestinationUploadAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
     @admin.display(description=gettext_lazy("Last complete one, kept until"))
     def last_complete_kept_until(self, copy):
-        return last_complete_until(copy.expires_at) if getattr(copy, "is_last_complete", False) else None
+        return last_complete_until(copy) if getattr(copy, "is_last_complete", False) else None
 
     def has_add_permission(self, request):
         return False

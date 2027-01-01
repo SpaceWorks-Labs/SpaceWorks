@@ -230,8 +230,10 @@ In more detail, the following records remain after account deletion:
 - A late return fee that is raised after the account was deleted is still recorded as a debt and audited as `account.obligation_after_deletion`; refunds stay possible.
 
 Backups age out under their own retention. The newest backup that holds every file is kept longer when
-later ones lack some, but for at most 90 days beyond its normal end; so are its offsite copies. Offsite
-copies of a purged space end at the latest 90 days after the purge. Only when no newer backup exists at all
+later ones lack some, but for at most 90 days beyond its normal end; so are its offsite copies. The operator is always warned
+14 days before; after a long pause without backups the warning comes late, and it ends 14 days after that warning. Offsite
+copies of a purged space end at the latest 90 days after the purge. Space Works cannot delete copies at a
+destination that was retired; the purge screen counts those and names the destination, and the operator deletes them there. Only when no newer backup exists at all
 does the last one stay until there is one. Restoring or importing deletion-requested
 identities keeps them inactive and preserves their deletion timestamps; purged identities
 remain anonymous.

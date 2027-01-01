@@ -5,19 +5,23 @@ from types import SimpleNamespace
 
 import pytest
 from django.contrib import admin
+from django.template.loader import render_to_string
 from django.test import RequestFactory
 from django.utils import timezone
+from django.utils.formats import date_format
 
 from apps.accounts.models import User
 from apps.audit.models import AuditLog
 from apps.backup import last_complete_notice, offsite_retention, storage, tasks
 from apps.backup.models import BackupArchive, BackupDestination, BackupDestinationUpload
 from apps.backup.offsite_enqueue import eligible_archives
-from apps.backup.retention import LAST_COMPLETE_DAYS, is_usable, last_complete_until
+from apps.backup.retention import LAST_COMPLETE_DAYS, is_usable
 from apps.backup.serializers import BackupArchiveSerializer
 from apps.backup.serializers_offsite import BackupDestinationUploadSerializer
 from apps.backup.services import purge_expired_archives
+from apps.makerspaces import admin_lifecycle_actions
 from apps.makerspaces.models import Makerspace
+from apps.space_controls import health
 
 pytestmark = [pytest.mark.django_db, pytest.mark.area_backup]
 SECOND, DAY = timedelta(seconds=1), timedelta(days=1)
@@ -36,7 +40,15 @@ def no_bytes(monkeypatch):
 
 @pytest.fixture
 def at(monkeypatch):
-    return lambda moment: monkeypatch.setattr(timezone, "now", lambda: moment)
+    def move(moment):
+        monkeypatch.setattr(timezone, "now", lambda: moment)
+        monkeypatch.setattr("apps.audit.services.datetime", SimpleNamespace(now=lambda _zone: moment))
+    return move
+
+
+def _noticed(row, when, recipients=1):
+    AuditLog.objects.create(action="backup.operator_notice_sent", target_type=row._meta.label_lower, target_id=str(row.pk),
+                            meta={"notice": "last_complete_ending", "recipients": recipients}, created_at=when)
 
 
 def _archive(made, *, expires, missing=0, space=None):
@@ -56,8 +68,8 @@ def _copy(destination, made, *, expires, missing=0, space_id=None):
         state="bytes_verified", verified_at=made, verified_size_bytes=1, next_attempt_at=made, expires_at=expires)
 
 
-def _destination():
-    return BackupDestination.objects.create(name="cold", endpoint_url="https://s3.test", bucket="b", region="r")
+def _destination(name="cold"):
+    return BackupDestination.objects.create(name=name, endpoint_url="https://s3.test", bucket="b", region="r")
 
 
 @BORDER
@@ -68,6 +80,7 @@ def test_the_last_complete_backup_ends_ninety_days_after_its_expiry(at, moment, 
     complete = _archive(expires - 7 * DAY, expires=expires, space=space)
     later = _archive(expires, expires=expires + 400 * DAY, missing=2, space=space)
     assert LAST_COMPLETE_DAYS == 90
+    _noticed(complete, expires + 75 * DAY)
     at(expires + 90 * DAY + moment)
     assert is_usable(complete) is not gone
     assert purge_expired_archives() == int(gone)
@@ -86,6 +99,7 @@ def test_the_last_complete_outside_copy_ends_alike(at, moment, gone):
     expires, cold = timezone.now(), _destination()
     complete = _copy(cold, expires - 30 * DAY, expires=expires)
     later = _copy(cold, expires, expires=expires + 400 * DAY, missing=1)
+    _noticed(complete, expires + 75 * DAY)
     at(expires + 90 * DAY + moment)
     assert offsite_retention.prune_offsite_copies() == int(gone)
     complete.refresh_from_db()
@@ -159,10 +173,9 @@ def mails(monkeypatch):
     return sent
 
 
-@pytest.mark.parametrize(("moment", "told"), [(-SECOND, 0), (timedelta(), 1), (SECOND, 1), (14 * DAY - SECOND, 1),
-                                              (14 * DAY, 0)])
+@pytest.mark.parametrize(("moment", "told"), [(-SECOND, 0), (timedelta(), 1), (SECOND, 1), (15 * DAY, 1)])
 @pytest.mark.parametrize("outside", [False, True])
-def test_one_mail_fourteen_days_before_the_end(at, mails, moment, told, outside):
+def test_one_mail_at_least_fourteen_days_before_the_end(at, mails, moment, told, outside):
     expires = timezone.now()
     made = ((_destination(),) if outside else ())
     make = _copy if outside else _archive
@@ -170,7 +183,7 @@ def test_one_mail_fourteen_days_before_the_end(at, mails, moment, told, outside)
     make(*made, expires, expires=expires + 400 * DAY, missing=3)
     if outside:
         BackupArchive.objects.all().delete()
-    at(expires + 76 * DAY + moment)
+    at(expires + 75 * DAY + moment)
     assert last_complete_notice.notify_ending() == told
     assert last_complete_notice.notify_ending() == 0  # once
     assert len(mails) == told
@@ -181,17 +194,55 @@ def test_one_mail_fourteen_days_before_the_end(at, mails, moment, told, outside)
         assert kwargs == {"event": "backup_last_complete_ending", "emails": ["root@example.org"]}
 
 
-def test_a_mail_nobody_got_is_tried_again_and_never_stops_the_clean_up(at, mails, monkeypatch):
+@BORDER
+@pytest.mark.parametrize("outside", [False, True])
+def test_after_two_hundred_days_without_a_backup_the_warning_comes_first(at, mails, moment, gone, outside):
+    """The first run after the pause lacks files: the last complete one stays 14 more days, counted from the mail."""
+    expires, where = timezone.now(), (_destination(),) if outside else ()
+    make = _copy if outside else _archive
+    last = make(*where, expires - 7 * DAY, expires=expires)
+    run = expires + 200 * DAY
+    at(run)
+    assert tasks.purge_expired_backup_archives_task.run() == 0 and not mails  # nothing newer: nothing ends
+    make(*where, run, expires=run + 400 * DAY, missing=2)
+    if outside:
+        BackupArchive.objects.all().delete()
+
+    def clean_up():
+        return tasks.purge_expired_backup_archives_task.run() + offsite_retention.prune_offsite_copies()
+
+    assert offsite_retention.prune_offsite_copies() == 0  # the outside clean-up runs before the daily mail, too
+    assert clean_up() == 0 and len(mails) == 1
+    assert date_format(timezone.localtime(run + 14 * DAY), "DATE_FORMAT") in mails[0][1]
+    serializer = BackupDestinationUploadSerializer if outside else BackupArchiveSerializer
+    assert serializer(last).data["last_complete_until"] == run + 14 * DAY
+    at(run + 14 * DAY + moment)
+    assert clean_up() == int(gone) and len(mails) == 1
+
+
+@pytest.mark.parametrize("broken", [lambda *_args, **_kwargs: 0, lambda *_args, **_kwargs: 1 / 0])
+def test_a_mail_nobody_got_is_recorded_tried_again_and_keeps_nothing_for_good(at, mails, monkeypatch, broken):
     expires = timezone.now()
     _archive(expires - 7 * DAY, expires=expires)
     _archive(expires, expires=expires + 400 * DAY, missing=1)
-    at(expires + 80 * DAY)
-    monkeypatch.setattr(last_complete_notice, "notify_superadmins", lambda *_args, **_kwargs: 0)
-    assert last_complete_notice.notify_ending() == 0
+    monkeypatch.setattr(last_complete_notice, "notify_superadmins", broken)
+    run = expires + 200 * DAY
+    for day in (0, 1, 13):
+        at(run + day * DAY)
+        assert tasks.purge_expired_backup_archives_task.run() == 0
+    entry = AuditLog.objects.get(action="backup.operator_notice_sent")  # one entry for all tries
+    assert entry.meta["recipients"] == 0 and entry.created_at == run
     monkeypatch.setattr(last_complete_notice, "notify_superadmins", lambda *_args, **_kwargs: 1)
-    assert last_complete_notice.notify_ending() == 1
+    assert last_complete_notice.notify_ending() == 1 and last_complete_notice.notify_ending() == 0
+    at(run + 14 * DAY)  # counted from the first try, not from the late success
+    assert tasks.purge_expired_backup_archives_task.run() == 1
+
+
+def test_a_broken_notice_never_stops_the_clean_up(monkeypatch):
+    now = timezone.now()
+    _archive(now - 9 * DAY, expires=now - DAY)
+    _archive(now, expires=now + DAY)
     monkeypatch.setattr(last_complete_notice, "notify_ending", lambda: 1 / 0)
-    at(expires + 90 * DAY)
     assert tasks.purge_expired_backup_archives_task.run() == 1
 
 
@@ -200,12 +251,36 @@ def test_the_lists_show_the_end_of_the_last_complete_one_only():
     older, last = _archive(now - 3 * DAY, expires=now), _archive(now - 2 * DAY, expires=now)
     lacking = _archive(now - DAY, expires=now, missing=1)
     rows = BackupArchiveSerializer([older, last, lacking], many=True).data
-    assert [row["last_complete_until"] for row in rows] == [None, last_complete_until(now), None]
+    assert [row["last_complete_until"] for row in rows] == [None, now + 90 * DAY, None]
     copies = [_copy(cold, now - 30 * DAY + n * DAY, expires=now, missing=missing) for n, missing in enumerate((0, 0, 2))]
     rows = BackupDestinationUploadSerializer(copies, many=True).data
-    assert [row["last_complete_until"] for row in rows] == [None, last_complete_until(now), None]
+    assert [row["last_complete_until"] for row in rows] == [None, now + 90 * DAY, None]
     for model, shown in ((BackupArchive, last), (BackupDestinationUpload, copies[1])):
         page = admin.site._registry[model]
         assert {"files_missing", "last_complete_kept_until"} <= set(page.list_display)
         marked = {row.pk: page.last_complete_kept_until(row) for row in page.get_queryset(RequestFactory().get("/"))}
-        assert {pk: until for pk, until in marked.items() if until} == {shown.pk: last_complete_until(now)}
+        assert {pk: until for pk, until in marked.items() if until} == {shown.pk: now + 90 * DAY}
+
+
+def test_the_purge_pages_count_only_the_copies_at_a_retired_destination():
+    """The app has no access there any more, so the promised 90 days cannot hold for them (E3)."""
+    now = timezone.now()
+    space, other = (Makerspace.objects.create(name=name, slug=name.lower()) for name in ("Lab", "Other"))
+    cold, old = _destination(), _destination("old")
+    for shift, destination in ((timedelta(), cold), (SECOND, old)):
+        for days in (3, 2, 1):
+            _copy(destination, now - days * DAY + shift, expires=now, space_id=space.pk)
+        _copy(destination, now + shift, expires=now, space_id=other.pk)
+    gone, waiting, retired = BackupDestinationUpload.objects.filter(
+        destination=old, makerspace_id_snapshot=space.pk).order_by("archive_completed_at_snapshot")
+    BackupDestinationUpload.objects.exclude(pk=waiting.pk).update(uploaded_at=now)
+    BackupDestinationUpload.objects.filter(pk=gone.pk).update(state="deleted")
+    BackupDestinationUpload.objects.filter(pk=retired.pk).update(state="abandoned", last_error_code="destination_retired")
+    assert offsite_retention.copies_out_of_reach(space) == []
+    BackupDestination.objects.filter(pk=old.pk).update(retired_at=now)
+    assert offsite_retention.copies_out_of_reach(space) == [{"copies": 1, "destination_name": old.name}]
+    BackupDestinationUpload.objects.filter(pk=waiting.pk).update(uploaded_at=now)
+    page = render_to_string("admin/makerspaces/purge_confirmation.html", {
+        "impacts": admin_lifecycle_actions.visible_archive_impacts([space])})
+    assert f"2 copies lie at a destination that is no longer connected: {old.name}. Delete them there yourself." in page
+    assert health.card(space)["backups"]["copies_out_of_reach"] == [{"copies": 2, "destination_name": old.name}]

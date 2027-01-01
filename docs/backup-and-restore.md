@@ -89,6 +89,8 @@ single files are gone.
   but for at most 90 days beyond its normal end. Otherwise data that people had erased would stay in it for good.
   The lists show the day. 14 days before, the superadmins get one email: "the last complete backup of ... ends on
   ...; later ones lack N files". If you still need files that only it holds, restore or download it before that day.
+  The 14 days always count from that email, or from the first try to send it. After a long pause without backups,
+  the last complete one therefore ends 14 days after the warning that follows the next run, even if the 90 days are over.
   Only when no newer backup exists at all does the last one stay until there is one.
 - Offsite copies made before 1.0.0 count as complete: until then a backup failed when a file was gone.
 - An upload that was started and never finished is not a lost file. It is listed as never uploaded, is not

@@ -8510,7 +8510,8 @@ returns HTTP 409 `sponsor_in_use`. Deactivate the sponsor to preserve those refe
 - **A backup that lacks files does not replace a complete one, for 90 days at most** (decisions 2459 and 2467,
   `retention.LAST_COMPLETE_DAYS`). The newest complete one, and the newest complete copy per destination, outlive
   their expiry by that much and no more, or erased personal data would stay in them for good. The operator gets one
-  mail 14 days before (`last_complete_notice`). The number is fixed: `privacy-account-deletion.md` promises it.
+  mail 14 to 15 days before (`last_complete_notice`), and the 14 days count from its activity entry, sent or only tried:
+  after a long pause without backups that, and not the 90 days, sets the end. The number is fixed: `privacy-account-deletion.md` promises it.
 - **A failed or unstarted nightly backup alerts the operator** through the platform incident mail
   (`operation_failure_hooks`). One-space backups are their own incident (`space_backups`), closed only when
   no servable space's last backup is a failure, so one good space backup cannot silence the platform's alert.

@@ -77,6 +77,7 @@ def _usage(space):
 
 
 def _backups(space):
+    from apps.backup.offsite_retention import copies_out_of_reach
     from apps.backup.models_drill import RestoreDrillReport
     from apps.backup.views_backup_status import last_backed_up_at
 
@@ -84,6 +85,7 @@ def _backups(space):
     return {
         "last_backed_up_at": last_backed_up_at(space),
         "last_drill": {"outcome": drill.outcome, "finished_at": drill.finished_at} if drill else None,
+        "copies_out_of_reach": copies_out_of_reach(space),
     }
 
 

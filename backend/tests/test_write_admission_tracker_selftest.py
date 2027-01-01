@@ -195,3 +195,25 @@ def test_captured_request_callback_still_runs_under_the_tracker(
     with django_capture_on_commit_callbacks(execute=True):
         _dispatch(command)
     assert tracker.findings == [_finding(space, "INSERT")]
+
+
+@pytest.mark.parametrize("held", [False, True])
+def test_a_table_that_reaches_its_space_through_a_parent_is_watched(observed_space, held):
+    from django.utils import timezone
+
+    from apps.card_designs.models import CardPhotoBatch, CardPhotoBatchItem
+
+    space, tracker = observed_space
+    batch = CardPhotoBatch.objects.create(makerspace=space, kind="member_card", expires_at=timezone.now())
+    item = CardPhotoBatchItem.objects.create(batch=batch, position=0, filename="a.png", file_key="tmp/a")
+
+    def command():
+        if held:
+            lock_makerspaces((space.pk,), role="write")
+        CardPhotoBatchItem.objects.create(batch=batch, position=1, filename="b.png")
+        CardPhotoBatchItem.objects.filter(pk=item.pk).update(file_key="")
+        item.delete()
+
+    _dispatch(command)
+    assert tracker.findings == ([] if held else [
+        _finding(space, operation, CardPhotoBatchItem) for operation in ("INSERT", "UPDATE", "DELETE")])

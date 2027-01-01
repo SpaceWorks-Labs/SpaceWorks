@@ -27,6 +27,7 @@ from tests.lock_order_tracker import (
     BEGIN, FINISH, LEXICAL, NAME, SAVEPOINT, _name, _peek, _production_site,
     _statements, _without_comments, observe_test_connections,
 )
+from tests.write_admission_children import watched_children
 
 
 WRITE_ROLES = {"write"} | ARCHIVED_AUTHORITIES
@@ -191,6 +192,9 @@ PRODUCTION_ALLOWLIST = {
              "A backup refused because its space is closed still records that it failed."),
             ("backup/services_archive_failures.py", "_commit_archive_failed", "INSERT", AUDIT_TABLE,
              "The failure is recorded for a space that is closed, paused or moving."),
+            ("backup/services_archive_failures.py", "discard_upload_leftovers", "UPDATE", "backup_backuparchive",
+             "A failed backup's own unfinished files are removed and only its own backup row notes it, also for a space that "
+             "is closed or has moved out; proved by tests/backup/test_dead_build_sweep.py."),
             ("backup/views_drills.py", "post", "INSERT", AUDIT_TABLE,
              "A drill only reads the space's backup, so its request is recorded for a paused or archived space too; "
              "the view's gate refuses a frozen one."),
@@ -448,7 +452,7 @@ def _ownership():
                                 for previous, hop in zip(hops, hops[1:]))
                 owners.setdefault(hops[0].column, []).append(parents)
         result[meta.db_table] = owners
-    return result
+    return result | watched_children(result)
 
 
 def _project_owners(owners, values):

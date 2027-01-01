@@ -80,8 +80,10 @@ def test_accepted_receipt_survives_failed_sent_write(email_delivery, monkeypatch
 
     log = EmailLog.objects.get(source_kind="notification.envelope")
     assert (log.status, log.source_metadata["canonical_acceptance"], len(mail.outbox)) == (
-        EmailLog.Status.PENDING, "accepted", 1)
+        EmailLog.Status.SENDING, "accepted", 1)
     expire(row)
+    # The dead worker's claim on the mail itself is taken over only once it is stale.
+    EmailLog.objects.filter(pk=log.pk).update(updated_at=timezone.now() - timedelta(hours=1))
     send(row.pk)
     row.refresh_from_db()
     log.refresh_from_db()

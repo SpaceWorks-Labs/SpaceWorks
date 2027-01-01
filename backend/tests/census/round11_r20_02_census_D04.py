@@ -48,6 +48,8 @@ def due_pledges(invoke, case, patch):
         assert [p for p in got if p in ours] == [rows[-1].pk, rows[0].pk], (case.name, got)  # inclusive, ordered next_due_on
         assert rows[1].pk not in got and foreign.pk in got, case.name
         assert foreign.pk not in invoke(100, today, makerspace_ids=[own.space.pk]), case.name
+        from django.core.cache import cache
+        cache.clear()  # sweeps take turns: a lost place starts the round at the first due row
         assert invoke(1, today) == [rows[-1].pk], case.name
         paused = _pledge(own, today - 2 * DAY, status="paused")
         assert paused.pk not in invoke(100, today), case.name

@@ -48,17 +48,24 @@ def _flagged(invoke, tenant, at, row):
 
 
 def card_photo(invoke, case, patch):
-    from apps.card_designs import images, storage as card_storage
+    from apps.card_designs import stored_photo, storage as card_storage
     from apps.makerspaces.models import MemberCard
     world = mk_world(case)
     end = case.bounds[1]
     stored = []
-    patch.setattr(images, "normalise", lambda data, **kw: (data, 1, 1, "#ffffff"))
+    patch.setattr(stored_photo, "normalise", lambda data, **kw: (data, 1, 1, "#ffffff"))
     patch.setattr(card_storage, "put_bytes", lambda object_key, data, mime: stored.append(object_key))
+    def member_card():  # a card is live only while it belongs to a membership
+        from tests.census.round11_r8_world_census_D04 import new_user
+        from tests.fixed_roles.helpers import assign_builtin_roles
+        membership = assign_builtin_roles(new_user("card"), world.space, "member")
+        return MemberCard.objects.create(makerspace=world.space, membership=membership,
+                                         card_number=uuid4().int % 2_000_000_000 + 1)
+
     for at in (end - EDGE, end, end + EDGE):
-        fresh = MemberCard.objects.create(makerspace=world.space, card_number=uuid4().int % 2_000_000_000 + 1)
+        fresh = member_card()
         old = at - 90 * DAY
-        kept = MemberCard.objects.create(makerspace=world.space, card_number=uuid4().int % 2_000_000_000 + 1)
+        kept = member_card()
         MemberCard.objects.filter(pk=kept.pk).update(
             photo_object_key=f"member-cards/{world.space.pk}/old{uuid4().hex}", photo_content_type="image/png", photo_size_bytes=3,
             photo_consent_at=old, photo_consent_version="2025-01")

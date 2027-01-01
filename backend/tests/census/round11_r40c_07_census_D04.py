@@ -133,10 +133,13 @@ def quote_expiry(invoke, case, patch):
     patch.setattr("apps.tenant_migration.gate_runtime.assert_write_allowed", lambda space: None)
     end = case.bounds[1]
     world = mk_world(case)
-    row = stamp(machine_job(world.space, world.ctx, end - DAY), status="quoted", prepay=True,
-                quote_approved_at=end - DAY, quote_expires_at=end)
+    row = machine_job(world.space, world.ctx, end - DAY)
+    # Set-up only: ``status`` is workflow-managed on the scoped manager.
+    type(row)._base_manager.filter(pk=row.pk).update(status="quoted", prepay=True,
+                                                     quote_approved_at=end - DAY, quote_expires_at=end)
+    row.refresh_from_db()
     payment = fill(Payment, world.ctx, makerspace=world.space, subject_type=SUBJECT, subject_id=row.pk,
-                   status=Payment.Status.PENDING, amount=Decimal("5"))
+                   status=Payment.Status.PENDING, amount=Decimal("5"), currency="inr")
     for at, expired in zip(probes(case), (False, True, True), strict=True):
         closed.clear()
         assert invoke(row, at) == ("closed" if expired else None), (case.name, at)

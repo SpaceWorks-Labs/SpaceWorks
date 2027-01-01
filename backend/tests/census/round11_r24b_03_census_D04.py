@@ -58,7 +58,7 @@ def forgotten(row):
 
 
 def tickets(invoke, case, patch):
-    from apps.events import orders_pricing
+    from apps.payments.price_drop import find_tickets as module
     from apps.events.models import Event, EventRegistration
     end, probes = edges(case)
     for at, counted in zip(probes, (True, False, False), strict=True):
@@ -67,7 +67,8 @@ def tickets(invoke, case, patch):
                      is_public=True, status="published")
         registration = fill(EventRegistration, world.ctx, event=event, member=world.member, status=EventRegistration.Status.REGISTERED)
         seen = []
-        patch.setattr(orders_pricing, "paid_ticket_price", lambda row: (seen.append(row.pk), (None, None))[1])
+        # every seat the finder still looks at asks for its charges; a started event's seats are not asked about
+        patch.setattr(module, "seat_charges", lambda row: (seen.append(row.pk), ([], False))[1])
         freeze(patch, at)
         invoke(event)
         assert (registration.pk in seen) is counted, (case.name, at)

@@ -37,8 +37,8 @@ def flush(invoke, case, patch):
     at, hours = case.bounds[1], 6
     retried = []
     patch.setattr(module, "retry_email_log", lambda actor, log: retried.append(log.pk))
-    kept = fill(EmailLog, world.ctx, makerspace=world.space, status=EmailLog.Status.FAILED)
-    left = fill(EmailLog, world.ctx, makerspace=world.space, status=EmailLog.Status.FAILED)
+    kept = fill(EmailLog, world.ctx, makerspace=world.space, status=EmailLog.Status.FAILED, text_body="census")
+    left = fill(EmailLog, world.ctx, makerspace=world.space, status=EmailLog.Status.FAILED, text_body="census")
     stamp(kept, updated_at=at - timedelta(hours=hours))
     stamp(left, updated_at=at - timedelta(hours=hours) - EDGE)
     freeze(patch, at)

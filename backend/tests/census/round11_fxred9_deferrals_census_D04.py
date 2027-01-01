@@ -106,8 +106,10 @@ def deliver_envelope(invoke, case, patch):
 
     row, end = envelope(case), case.bounds[1]
     patch.setattr(notification_cutover, "sending_allowed", lambda: True)
-    called = Mock()
+    called = Mock(return_value=None)
     patch.setattr(notification_tasks, "_deliver_ready_envelope", called)
+    # A swallowed failure would postpone the row and read as "not due"; let it be seen.
+    patch.setattr(notification_tasks, "_defer_failed_envelope", Mock(side_effect=lambda row, exc: (_ for _ in ()).throw(exc)))
     for at, due in ((end - EDGE, False), (end, True), (end + EDGE, True)):
         called.reset_mock()
         freeze(patch, at)

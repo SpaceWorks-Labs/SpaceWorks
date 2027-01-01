@@ -12,7 +12,13 @@ from tests.census.scenarios_census_D04 import key
 
 _JOB = make("apps.makerspaces.models_page_cleanup.PublicPageObjectCleanup", "due_at", owner_kind="makerspace",
             owner_id=lambda tenant, value: tenant.space.pk, page_id=1)
-_RESERVATION = make("apps.makerspaces.models_storage_reservations.StorageQuotaReservation", "expires_at", kind="census")
+def _endpoint(tenant, value):  # the sweep only takes receipts written on the endpoint it can reach
+    from django.conf import settings
+    return settings.AWS_S3_ENDPOINT_URL or ""
+
+
+_RESERVATION = make("apps.makerspaces.models_storage_reservations.StorageQuotaReservation", "expires_at", kind="census",
+                    storage_endpoint=_endpoint)
 
 
 

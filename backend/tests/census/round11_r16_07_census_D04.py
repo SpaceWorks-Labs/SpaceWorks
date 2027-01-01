@@ -35,6 +35,8 @@ def _offer(tenant, value):
     event = make("apps.events.models.Event", "starts_at", status="published", ends_at=lambda t, v: v + HOUR)(tenant, FAR)
     registration = fill(EventRegistration, tenant.ctx, event=event, member=tenant.member, status="registered", name="Census applicant",
                         email=uuid4().hex[:8] + "@example.test")
+    from apps.events.hackathons.admission_models import HackathonConfig
+    fill(HackathonConfig, tenant.ctx, event=event, enabled=True)  # an offer is reminded only while its programme is on
     return fill(HackathonApplication, tenant.ctx, event=event, member=tenant.member, registration=registration, state="offered",
                 rsvp_due_at=value)
 

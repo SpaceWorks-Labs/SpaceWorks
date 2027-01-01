@@ -101,6 +101,8 @@ def liveness(operation, checks, call, *, scoped=True, flag=False, per_probe=Fals
             for at, present in zip((end - EDGE, end, end + EDGE), MODES[mode], strict=True):
                 row = maker(own, value) if per_probe else stored
                 clock(patch, at)
+                from django.core.cache import cache
+                cache.clear()  # sweeps take turns (cloud_jobs.rotation keeps a cursor there); each probe starts at the front
                 got = ids(call(invoke, own, at, row))
                 identity = expect(row) if expect else row.pk
                 if flag:

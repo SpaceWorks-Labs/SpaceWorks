@@ -10,6 +10,7 @@ ELAPSED duration, never a calendar day:
 """
 import json
 from datetime import timedelta
+from unittest import mock
 from uuid import uuid4
 
 from tests.census.round11_r5_world_census_D04 import liveness, make
@@ -91,7 +92,8 @@ def _schedule(tenant, value):
 
 def _claimed(invoke, tenant, at, row):
     from apps.operations.models_report_schedules import ReportSchedule
-    invoke(now=at, limit=50)
+    with mock.patch("apps.operations.report_schedule_services._skip_reason", lambda schedule, definition: None):
+        invoke(now=at, limit=50)  # why a schedule is skipped is not under test: only when a due one is claimed
     return [row.pk] if ReportSchedule.objects.get(pk=row.pk).last_run_at is not None else []
 
 

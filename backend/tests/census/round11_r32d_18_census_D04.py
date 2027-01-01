@@ -19,7 +19,8 @@ def _recorded(space_world, valid_until, now):
     from apps.makerspaces import guest_pass_issue
     from apps.makerspaces.models import GuestPass
     from tests.hardware_requests import test_guest_lending_223 as world
-    makerspace, sponsor = space_world
+    makerspace = space_world
+    sponsor = world._sponsor(makerspace, "r32d-sponsor-" + uuid4().hex[:8])  # one guest limit per sponsor (decision 2292b)
     guest = world.user("r32d-guest-" + uuid4().hex[:8])
     row, _ = guest_pass_issue.issue_sponsored_pass(sponsor, makerspace, guest)
     world._loan(makerspace, guest, status=HardwareRequest.Status.ISSUED, issued_at=valid_until - timedelta(hours=2))
@@ -31,7 +32,7 @@ def pass_end(case, patch):
     from tests.hardware_requests import test_guest_lending_223 as world
     makerspace = world._space("r32d-pass-" + uuid4().hex[:8])
     world._incidents_on(makerspace)
-    shared = (makerspace, world._sponsor(makerspace))
+    shared = makerspace
     end = case.bounds[1]
     probes = ((timedelta(), -EDGE, 0), (timedelta(days=100), timedelta(), 1), (timedelta(days=200), FORTNIGHT, 1), (timedelta(days=300), FORTNIGHT + EDGE, 0))
     for shift, delta, expected in probes:

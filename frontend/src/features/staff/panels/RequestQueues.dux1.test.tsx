@@ -7,7 +7,7 @@ import { Queues } from "./Queues";
 import { requestQueueQuery } from "./requestQueueApi";
 import { effectiveOrdering, requestTabHref } from "./requestTabs";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 vi.mock("./QueuesModals", () => ({ AssignIssueModal: () => null, RejectRequestModal: () => null, ReturnDueModal: () => null, ReturnRequestModal: () => null }));
 vi.mock("./QueuesAcceptModal", () => ({ AcceptRequestModal: () => null }));
 const empty = { count: 0, results: [] };

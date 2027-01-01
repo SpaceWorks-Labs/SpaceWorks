@@ -3,7 +3,8 @@
 It refuses ``FOR UPDATE`` on the nullable side of an outer join and on DISTINCT, GROUP BY or UNION rows.
 Each queryset with ``select_for_update`` in ``apps`` is rebuilt from its source, through local names and small helper
 functions, and compiled with the PostgreSQL compiler. No database is needed. A value the scan cannot know becomes a
-column of the row, so only the joins and clauses count.
+column of the row, so only the joins and clauses count. Filter names it cannot work out are reported in
+``Report.unread``, and such a queryset does not count as checked.
 """
 
 import ast
@@ -23,6 +24,7 @@ FILTERS = {"filter", "exclude", "get"}
 NAMES = {"select_related", "order_by", "distinct", "values", "values_list", "only", "defer"}
 SAME = {"all", "iterator", "using", "prefetch_related"}
 ENDS = {"first", "last", "get", "get_or_create", "update_or_create", "exists", "count", "update", "delete"}
+DEPTH = 6  # helpers followed from one call: a Q helper often sits four calls below the lock
 UNSUPPORTED = (FieldError, TypeError, ValueError, AttributeError, NotImplementedError)
 
 
@@ -56,6 +58,31 @@ def refusal(rows, *, keep_default_order):
     return ""
 
 
+def unread(item):
+    """The places whose filter names are missing from this Q or queryset."""
+    return getattr(item.query if isinstance(item, QuerySet) else item, "_unread", frozenset())
+
+
+def mark(item, sites):
+    if sites:
+        setattr(item.query if isinstance(item, QuerySet) else item, "_unread", unread(item) | sites)
+    return item
+
+
+def subquery(node):
+    """``Exists(...)``, also negated: it joins nothing outside itself, so it hides no lookup."""
+    node = node.operand if isinstance(node, ast.UnaryOp) else node
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "Exists"
+
+
+def defaults(arguments):
+    """The parameters that have a constant default, e.g. ``prefix=""``."""
+    positional = [*arguments.posonlyargs, *arguments.args]
+    pairs = [*zip(positional[len(positional) - len(arguments.defaults):], arguments.defaults),
+             *zip(arguments.kwonlyargs, arguments.kw_defaults)]
+    return {name.arg: value.value for name, value in pairs if isinstance(value, ast.Constant)}
+
+
 class Scan:
     """Evaluates the querysets of one function; anything else is None."""
 
@@ -74,8 +101,16 @@ class Scan:
             chosen, other = self.value(node.body), self.value(node.orelse)
             return chosen if isinstance(chosen, (QuerySet, Manager, tuple)) else other
         if isinstance(node, ast.Dict):  # lookups spread later with ``**``: names known, values read there
-            return {name: item for key, item in zip(node.keys, node.values)
-                    if key is not None and isinstance(name := self.value(key), str)}
+            found = {}
+            for key, item in zip(node.keys, node.values):
+                name, spread = (None, self.value(item)) if key is None else (self.value(key), None)
+                if isinstance(name, str):
+                    found[name] = item
+                elif isinstance(spread, dict):
+                    found |= spread
+                else:
+                    return None  # a name is missing, so the dict cannot be read
+            return found
         if isinstance(node, ast.JoinedStr):
             parts = [self.value(part.value if isinstance(part, ast.FormattedValue) else part) for part in node.values]
             return "".join(parts) if all(isinstance(part, str) for part in parts) else None
@@ -88,13 +123,27 @@ class Scan:
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.BitOr, ast.BitAnd)):
             left, right = self.value(node.left), self.value(node.right)
             if isinstance(left, Q) and isinstance(right, Q) or isinstance(left, QuerySet) and isinstance(right, QuerySet):
-                return left | right if isinstance(node.op, ast.BitOr) else left & right
-            return left if left is not None else right
+                return mark(left | right if isinstance(node.op, ast.BitOr) else left & right, unread(left) | unread(right))
+            kept, lost = (left, node.right) if left is not None else (right, node.left)
+            if isinstance(kept, (Q, QuerySet)) and not subquery(lost):
+                mark(kept, frozenset({self.site(lost)}))
+            return kept
         if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Invert) and isinstance(self.value(node.operand), Q):
             return ~self.value(node.operand)
         if isinstance(node, ast.Subscript) and isinstance(node.slice, ast.Slice):
             return self.value(node.value)
         return self.call(node) if isinstance(node, ast.Call) else None
+
+    def site(self, node, prefix=""):
+        return self.path, node.lineno, prefix + ast.unparse(node)
+
+    def missing(self, call):
+        """The arguments of a lookup call whose filter names cannot be worked out."""
+        spread = {self.site(item.value, "**") for item in call.keywords
+                  if item.arg is None and not isinstance(self.value(item.value), dict)}
+        positional = {self.site(item) for item in call.args if not subquery(item) and self.value(item) is None}
+        conditions = [item for item in map(self.value, call.args) if isinstance(item, Q)]
+        return frozenset(spread | positional).union(*map(unread, conditions))
 
     def lookups(self, call):
         """(name, value node) of each keyword, also of those spread from a dict."""
@@ -130,7 +179,8 @@ class Scan:
                 return self.step(rows.all(), node.func.attr, node)
         target = self.value(node.func)
         if target is Q:
-            return Q(*[item for item in map(self.value, node.args) if isinstance(item, Q)], **dict(self.conditions(node)))
+            found = [item for item in map(self.value, node.args) if isinstance(item, Q)]
+            return mark(Q(*found, **dict(self.conditions(node))), self.missing(node))
         if target is get_user_model:
             return get_user_model()
         if inspect.isclass(target) and target.__module__.startswith("django.db.models"):
@@ -138,7 +188,7 @@ class Scan:
                 return target(*[F("pk") if item is None else item for item in map(self.value, node.args)])
             except UNSUPPORTED:
                 return None
-        if followed(target) and self.depth < 3:
+        if followed(target) and self.depth < DEPTH:
             return self.helper(inspect.unwrap(target), node)
         return None
 
@@ -147,7 +197,7 @@ class Scan:
         if tree is None:
             return None
         names = [argument.arg for argument in (*tree.args.args, *tree.args.kwonlyargs)]
-        given = dict.fromkeys(names) | dict(zip(names, map(self.value, node.args)))
+        given = dict.fromkeys(names) | defaults(tree.args) | dict(zip(names, map(self.value, node.args)))
         given |= {item.arg: self.value(item.value) for item in node.keywords if item.arg in given}
         seen = function, *(id(item) if isinstance(item, (QuerySet, Q)) else repr(item) for item in given.values())
         if seen not in self.report.helpers:
@@ -167,6 +217,7 @@ class Scan:
                         rows = getattr(rows, "exclude" if name == "exclude" else "filter")(item)
                 for path, given in self.conditions(node):
                     rows = getattr(rows, "exclude" if name == "exclude" else "filter")(**{path: given})
+                mark(rows, self.missing(node))
             elif name in ("annotate", "alias"):
                 rows = getattr(rows, name)(**{item.arg: self.value(item.value) or F("pk") for item in node.keywords if item.arg})
             elif name in NAMES:
@@ -179,7 +230,7 @@ class Scan:
             elif name not in SAME and name not in ENDS:
                 method = getattr(type(rows), name, None)
                 return self.helper(method, ast.Call(node.func, [node.func.value, *node.args], node.keywords)) if (
-                    followed(method) and self.depth < 3) else None
+                    followed(method) and self.depth < DEPTH) else None
         except UNSUPPORTED:
             return rows  # a value the scan had to guess does not fit this field; the joins so far still count
         self.report.check(rows, self.path, node.lineno, keep_default_order=name in ("first", "last"))
@@ -192,6 +243,8 @@ class Scan:
     def statement(self, node):
         if isinstance(node, ast.ImportFrom):
             self.imported(node)
+        elif self.changes_lookups(node):
+            self.inside(node)
         elif isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
             self.local[node.targets[0].id] = self.value(node.value)
             if not isinstance(node.value, ast.Call):
@@ -225,6 +278,22 @@ class Scan:
                 else:
                     self.inside(child)
 
+    def changes_lookups(self, node):
+        """Follow ``lookups["name"] = value``; after any other change the dict's names are unknown."""
+        target, key = None, None
+        if isinstance(node, ast.Assign) and isinstance(node.targets[0], ast.Subscript):
+            target, key = node.targets[0].value, node.targets[0].slice
+        elif isinstance(node, ast.AugAssign):
+            target = node.target
+        elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) \
+                and isinstance(node.value.func, ast.Attribute) and node.value.func.attr in ("update", "setdefault"):
+            target = node.value.func.value
+        if not isinstance(target, ast.Name) or not isinstance(self.local.get(target.id), dict):
+            return False
+        name = None if key is None else self.value(key)
+        self.local[target.id] = self.local[target.id] | {name: node.value} if isinstance(name, str) else None
+        return True
+
     def inside(self, node):
         """Evaluate every call chain in an expression, from its outermost call."""
         if isinstance(node, ast.Call):
@@ -244,12 +313,20 @@ class Scan:
 
 class Report:
     def __init__(self):
-        self.reached, self.faults, self.helpers = set(), {}, {}
+        self.compiled, self.partial, self.unread, self.faults, self.helpers = set(), set(), set(), {}, {}
+
+    @property
+    def reached(self):
+        """The locked querysets whose every filter name was read."""
+        return self.compiled - self.partial
 
     def check(self, rows, path, line, *, keep_default_order):
         reason = refusal(rows, keep_default_order=keep_default_order) if rows.query.select_for_update else None
+        if rows.query.select_for_update and unread(rows):
+            self.unread |= unread(rows)
+            self.partial.add((path, line))
         if reason is not None:
-            self.reached.add((path, line))
+            self.compiled.add((path, line))
         if reason:
             self.faults[path, line] = reason
 
@@ -278,4 +355,6 @@ def function_node(function):
 def scan(tree, names, path, report):
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef):
-            Scan(names, path, report).body(node.body)
+            inner = Scan(names, path, report)
+            inner.local = defaults(node.args)
+            inner.body(node.body)

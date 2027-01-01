@@ -283,7 +283,8 @@ inside_main() {
   start_release_fixture
   local scenario
   for scenario in ${REHEARSAL_SCENARIOS:-full api upgrade failure}; do
-    clear_stacks; case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade|rollback) upgrade_scenario ;; failure) failure_scenario ;; esac
+    clear_stacks; rm -rf -- /opt/sw-*  # a leftover container that dockerd restarted recreated its bind directory
+    case "$scenario" in full|api) fresh_scenario "$scenario" ;; upgrade|rollback) upgrade_scenario ;; failure) failure_scenario ;; esac
   done
   ((FAILURES == 0)) && echo 'Rehearsal passed.' || echo "Rehearsal FAILED: $FAILURES check(s); logs in $LOGS."
   ((FAILURES == 0))

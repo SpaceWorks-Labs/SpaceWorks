@@ -172,6 +172,10 @@ PRODUCTION_ALLOWLIST = {
     **{("data_export/tasks.py", "_retire_export", verb, table): "An expired archive of a frozen or moved space is deleted."
        for verb, table in (("UPDATE", "makerspaces_makerspace"), ("DELETE", "data_export_dataexportjob"),
                            ("DELETE", "tenant_migration_tenantmigrationexportjob"), ("INSERT", AUDIT_TABLE))},
+    **{("operations/report_file_closed.py", "retire_closed_file", verb, table):
+       "An expired scheduled-report file of a frozen or moved space is deleted."
+       for verb, table in (("UPDATE", "operations_reportdelivery"), ("DELETE", "operations_reportfilecleanup"),
+                           ("INSERT", AUDIT_TABLE))},
     **{("operations/report_export_closed.py", "retire_closed_export", verb, table):
        "An expired report export of a frozen or moved space is deleted."
        for verb, table in (("DELETE", "operations_reportexportjob"), ("DELETE", "operations_reportfilecleanup"),

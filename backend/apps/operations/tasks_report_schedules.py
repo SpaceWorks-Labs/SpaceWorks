@@ -12,6 +12,7 @@ logger = logging.getLogger(__name__)
 def run_report_schedules_task():
     from .report_delivery_mail import settle_waiting_deliveries
     from .report_export_jobs import sweep_export_jobs
+    from .report_file_closed import sweep_closed_report_files
     try:
         settle_waiting_deliveries()  # before the file sweep below gives up rows that wait too long
     except Exception:
@@ -20,6 +21,10 @@ def run_report_schedules_task():
         sweep_export_jobs(timezone.now())
     except Exception:  # a broken export job must not stop this tick's schedules
         logger.exception("report_export_sweep_failed")
+    try:
+        sweep_closed_report_files(timezone.now())
+    except Exception:
+        logger.exception("report_closed_file_sweep_failed")
     return run_report_schedules()
 
 

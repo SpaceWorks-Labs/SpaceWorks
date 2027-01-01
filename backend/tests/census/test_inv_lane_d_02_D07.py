@@ -133,7 +133,7 @@ def test_lane_d_slot_case(op, converter, selector, model, kind, transport, objec
     if op.bare_name in SPONSOR_ROUTES:
         _probe_sponsor_route(op, transport, object_world, selector=selector)
         return
-    slots.test_generated_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, object_world)
+    slots.test_generated_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, object_world, settings)
 
 
 @pytest.mark.parametrize("op", tenantless_cases())

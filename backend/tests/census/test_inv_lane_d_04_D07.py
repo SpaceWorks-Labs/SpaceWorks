@@ -43,8 +43,8 @@ def unknown_cases():
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("op,converter,selector,model,kind", known_cases())
 @pytest.mark.parametrize("transport", ["browser", "native"])
-def test_lane_d_committed_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, committed_world):
-    slots.test_generated_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, committed_world)
+def test_lane_d_committed_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, committed_world, settings):
+    slots.test_generated_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, committed_world, settings)
 
 
 @pytest.mark.django_db(transaction=True)

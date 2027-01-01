@@ -96,9 +96,8 @@ def test_typed_procurement_cannot_create_another_machine_type():
     assert item.resulting_machine_id is None
     assert not Machine.objects.filter(makerspace=makerspace, name="Wrong type").exists()
 
-    printer_type = MachineType.objects.create(
-        makerspace=makerspace, slug="3d_printer", name="Local printer"
-    )
+    # Only the built-in type is a printer; a space's own type with the same slug is not.
+    printer_type = MachineType.objects.get(makerspace__isnull=True, slug="3d_printer")
     printer = Machine.objects.create(
         makerspace=makerspace, machine_type=printer_type, name="Other type printer"
     )

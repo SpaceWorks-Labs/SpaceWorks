@@ -48,7 +48,8 @@ def test_the_member_hears_of_a_change_once_and_of_nothing_when_saved_unchanged()
     place = space("d15-capability")
     staff, person = manager(place, "d15-cap-manager"), user("d15-cap-member")
     membership = MakerspaceMembership.objects.create(
-        makerspace=place, user=person, assigned_role=member_role(place), status="active")
+        makerspace=place, user=person, assigned_role=member_role(place), status="active",
+        can_refer=False)  # the column defaults to True, and saving the same value is not a change
 
     for value in (True, True, False):
         membership_verification.set_can_refer(staff, membership, value)

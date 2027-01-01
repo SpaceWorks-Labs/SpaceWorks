@@ -12,6 +12,7 @@ from apps.makerspaces.public_profile_handles import has_handle
 
 
 @pytest.mark.django_db
+@pytest.mark.allow_lock_inversion(reason="seed_e2e builds one demo space in a single transaction on a DEBUG database nobody else uses")
 def test_seeded_accounts_have_a_handle(settings, tmp_path, monkeypatch):
     settings.DEBUG = True
     monkeypatch.setenv("SPACEWORKS_ALLOW_DEMO_SEED", "true")

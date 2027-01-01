@@ -2011,7 +2011,7 @@
     },
     "apps/maintenance/work_orders.py::move": {
       "previous": "9b831e261114cd9118ad44348bcc8b819f7aa8d87fdecf0a6a01dc2ce72891a4",
-      "fingerprint": "fbf279d351c259e3000e9fe02a39dfaf4b398345887fc392c6b80941ec6bec13",
+      "fingerprint": "44a0940bb0daac2cde1f9e5ca4793cfc8c91e821410437417068691383c76897",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/makerspaces/admin_limits.py::_counted": {

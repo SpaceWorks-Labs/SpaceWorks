@@ -31,7 +31,7 @@ WRITERS = (
     ('apps/maintenance/services_workflows.py::deactivate_schedule', '022658f5fcc408ff35978c329a6ab6aa8b2af6ebb6d50356300d9522f5a93d87'),
     ('apps/maintenance/services_workflows.py::update_schedule', 'ff65397db69dd7b554028c7f2c959a8d5ce34958ea38d8fa2a3805f76821ffb7'),
     ('apps/maintenance/work_orders.py::_audit_move', 'b4d4e126181e1ff67d0f308abc6c186fe9cca9d86db99fab206ee6b0fb5179db'),
-    ('apps/maintenance/work_orders.py::assign', '5d626ba8213e312233fa5f5cccbec94521e4d084a9325b91be54214f0ad9a20a'),
+    ('apps/maintenance/work_orders.py::assign', '2dcce621ee67097ad3d262f9cfdee863c4df79a545965645a3b73c7d92e893bc'),
     ('apps/maintenance/work_orders.py::create_work_order', 'c8207fc26c2645ad9409088b8171590a3f20561b799e35e194159e77018b7ceb'),
     ('apps/maintenance/work_orders.py::move', '34cc3873b47a6069bf8b2b6145faa3897de93f881f8e7f9f42f92a0ae0ba7105'),
     ('apps/maker_formats/errors.py::FormatError.__init__', 'f603ff53be3fd0c732d9c37fd18fa5b9100da04bc13cdf36eac234bd6e8209e6'),

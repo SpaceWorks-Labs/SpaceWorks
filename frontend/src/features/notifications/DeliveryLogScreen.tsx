@@ -13,13 +13,14 @@ import { SuppressionAdmin } from "./SuppressionAdmin";
 import { LogoLoader } from "../../components/LogoLoader";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
-import { deliveryReason, mayHaveArrived, notConfirmedLabel, notConfirmedText, waitsTooLong } from "./notConfirmed";
+import { mayHaveArrived, notConfirmedLabel, notConfirmedText } from "./notConfirmed";
+import { deliveryReason } from "./deliveryReasons";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 type Delivery = {
   id: number; kind: "email" | "channel"; channel: string; feature: string; event: string;
   destination_id: number | null; destination_label: string; status: string; error: string;
-  attempts: number; retry_generation: number; created_at: string; sent_at: string | null;
+  attempts: number; retry_generation: number; created_at: string; sent_at: string | null; can_retry: boolean;
 };
 type Destination = { id: number; label: string; channel: string; is_active: boolean };
 type TestResult = { kind: string; id: number; status: string };
@@ -120,9 +121,9 @@ function DeliveryLogContent({ makerspaceId, search, dialogs }: { makerspaceId: n
       {logs.data?.results.map(row => <ListRow key={`${row.kind}:${row.id}`} title={`${FAMILIES()[row.feature] ?? words(row.feature)} · ${words(row.event)}`}
         identity={{ kind: "icon", icon: row.channel === "email" ? "ArrowUpRight" : "Info", tone: "accent" }}
         meta={<span className="grid gap-1"><span>{channelLabel(row.channel)} · {row.destination_label || t`Personal devices`} {t` · ${ph({ attempts: row.attempts })} attempts · `}<RelativeTime date={row.created_at} /></span>
-          {mayHaveArrived(row) ? <span className="break-words text-warn-ink">{notConfirmedText()}</span> : row.error ? <span className="break-words text-danger">{deliveryReason(row.error)}</span> : null}</span>}
+          {mayHaveArrived(row) ? <span className="text-warn-ink [overflow-wrap:anywhere]">{notConfirmedText(row.error)}</span> : row.error ? <span className="text-danger [overflow-wrap:anywhere]">{deliveryReason(row.error, row.can_retry)}</span> : null}</span>}
         right={<div className="flex items-center gap-3"><StatusPill label={mayHaveArrived(row) ? notConfirmedLabel() : statusLabel(row.status)} tone={mayHaveArrived(row) ? "warn" : row.status === "failed" ? "danger" : row.status === "sent" ? "success" : "neutral"} />
-          {(row.status === "failed" || waitsTooLong(row)) && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
+          {row.can_retry && !(retry.error && !isRetryable(retry.error) && retry.variables?.id === row.id
             && retry.variables.kind === row.kind && retry.variables.retry_generation === row.retry_generation)
             ? <button className="desk-button" aria-label={t`Retry failed delivery`} disabled={retry.isPending} onClick={() => mayHaveArrived(row) ? setAsking(row) : retry.mutate(row)}>{t`Retry`}</button> : null}</div>} />)}
     </> }} pagination={suppressed ? undefined : { page, pageSize: 24, count: logs.data?.count ?? 0, onChange: setPage, query: logs }}

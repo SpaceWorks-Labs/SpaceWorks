@@ -14,6 +14,7 @@ from apps.accounts import rbac
 from apps.accounts.tenant_refusal import has_staff_standing
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.integrations.models import EmailLog
+from apps.integrations.retry_offer import can_retry
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.makerspaces.guest_pass_invites import without_unknown_mail
 from apps.makerspaces.servability import servable_queryset
@@ -25,6 +26,11 @@ class EmailLogPagination(PageNumberPagination):
 
 
 class EmailLogSerializer(serializers.ModelSerializer):
+    can_retry = serializers.SerializerMethodField()
+
+    def get_can_retry(self, log) -> bool:
+        return can_retry(log)
+
     class Meta:
         model = EmailLog
         fields = (
@@ -39,6 +45,7 @@ class EmailLogSerializer(serializers.ModelSerializer):
             "attempts",
             "created_at",
             "sent_at",
+            "can_retry",
         )
         read_only_fields = fields
 

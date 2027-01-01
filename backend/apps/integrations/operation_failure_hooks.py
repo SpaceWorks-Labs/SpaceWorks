@@ -1,4 +1,5 @@
 """Adapters translate durable outcomes to redacted incidents, never provider errors."""
+from .mail_retry_policy import HANDED_OVER
 from .operation_failure_policy import safely
 
 
@@ -30,7 +31,8 @@ def email(log):
         return
     # The broken provider is identified without its credentials, mailbox or error.
     safely(space=log.makerspace, integration=f"email:{log.connection_kind}", kind="delivery",
-        source=log, recovered=log.status == "sent")
+        source=log, recovered=log.status == "sent",
+        cause="mail_unconfirmed" if log.error == HANDED_OVER else "")
 
 
 def room(log):

@@ -42,3 +42,18 @@ it("restores the dashboard's failed-in-seven-days filter and page from the URL",
   fireEvent.click(screen.getByRole("button", { name: /^Filters/ }));
   expect(screen.getByRole("combobox", { name: "Delivery log status" })).toHaveValue("failed");
 });
+
+it("puts stored codes in plain words and shows Retry only when the server allows it", () => {
+  const row = { status: "failed", created_at: "2026-12-27T00:00:00Z", to_email: "member@example.org", event: "accepted" };
+  query.mockReturnValue({ data: { count: 2, next: null, previous: null, results: [
+    { ...row, id: 1, can_retry: false, error: "email_delivery_unexpected_after_handover" },
+    { ...row, id: 2, can_retry: true, error: "email_delivery_unexpected:AssertionError" },
+  ] }, isLoading: false });
+  render(<QueryClientProvider client={new QueryClient()}>
+    <MemoryRouter><EmailLogPanel makerspace={{ id: 7, slug: "lab" } as Makerspace} /></MemoryRouter>
+  </QueryClientProvider>);
+  expect(screen.getByText("The mail service already had this mail when something failed. It may have arrived. Ask the person; if not, start the action again.")).toBeInTheDocument();
+  expect(screen.getByText("Not confirmed")).toBeInTheDocument();
+  expect(screen.getByText("Our side failed before sending. You can send it again.")).toBeInTheDocument();
+  expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
+});

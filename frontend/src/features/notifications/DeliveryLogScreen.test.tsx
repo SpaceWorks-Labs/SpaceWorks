@@ -12,7 +12,7 @@ beforeEach(() => {
     if (options?.method) return Promise.resolve({});
     if (url.includes("notification-destinations")) return Promise.resolve([]);
     if (url.includes("email-suppressions")) return Promise.resolve({ count: 1, results: [{ id: 3, reason: "bounce", address_hash: "private-hash", created_at: "2026-10-10T00:00:00Z" }] });
-    return Promise.resolve({ count: 1, results: [{ id: 9, kind: "email", channel: "email", feature: "members", event: "joined", destination_label: "Member", status: "failed", attempts: 2, retry_generation: 7, error: "SMTP unavailable", created_at: "2026-10-10T00:00:00Z" }] });
+    return Promise.resolve({ count: 1, results: [{ id: 9, kind: "email", channel: "email", feature: "members", event: "joined", destination_label: "Member", status: "failed", attempts: 2, retry_generation: 7, error: "SMTP unavailable", can_retry: true, created_at: "2026-10-10T00:00:00Z" }] });
   });
 });
 function open(url = "/admin/email-logs") {
@@ -100,7 +100,7 @@ it("shows a removable chip for each active filter and clears them", async () => 
 it("shows an unanswered message as not confirmed and asks before sending it again", async () => {
   const answer = request.getMockImplementation()!;
   request.mockImplementation((url: string, options?: { method?: string }) => !options?.method && url.includes("/delivery-logs?")
-    ? Promise.resolve({ count: 1, results: [{ id: 9, kind: "email", channel: "email", feature: "", event: "programme_invite", destination_label: "Email", status: "failed", attempts: 1, retry_generation: 0, error: "email_not_confirmed", created_at: "2026-12-27T00:00:00Z" }] })
+    ? Promise.resolve({ count: 1, results: [{ id: 9, kind: "email", channel: "email", feature: "", event: "programme_invite", destination_label: "Email", status: "failed", attempts: 1, retry_generation: 0, error: "email_not_confirmed", can_retry: true, created_at: "2026-12-27T00:00:00Z" }] })
     : answer(url, options));
   open();
   expect(await screen.findByText("Not confirmed")).toBeVisible();
@@ -111,14 +111,30 @@ it("shows an unanswered message as not confirmed and asks before sending it agai
   await waitFor(() => expect(posts()).toHaveLength(1));
 });
 
-it("offers Retry for a message that waits too long, but not for a fresh or a delayed one", async () => {
+it("offers Retry only for the rows the server says can be retried", async () => {
   const answer = request.getMockImplementation()!;
-  const row = { kind: "email", channel: "email", feature: "", event: "e", destination_label: "Email", status: "pending", attempts: 0, retry_generation: 0, error: "" };
+  const row = { kind: "email", channel: "email", feature: "", event: "e", destination_label: "Email", status: "pending", attempts: 0, retry_generation: 0, error: "", can_retry: false };
   request.mockImplementation((url: string, options?: { method?: string }) => !options?.method && url.includes("/delivery-logs?")
-    ? Promise.resolve({ count: 3, results: [{ ...row, id: 1, created_at: "2026-01-01T00:00:00Z" },
+    ? Promise.resolve({ count: 3, results: [{ ...row, id: 1, can_retry: true, created_at: "2026-01-01T00:00:00Z" },
       { ...row, id: 2, created_at: new Date().toISOString() },
       { ...row, id: 3, created_at: "2026-01-01T00:00:00Z", error: "deferred:quiet_hours" }] })
     : answer(url, options));
   open();
   expect(await screen.findAllByRole("button", { name: "Retry failed delivery" })).toHaveLength(1);
+});
+
+it("puts stored codes in plain words and offers no retry the server would refuse", async () => {
+  const answer = request.getMockImplementation()!;
+  const row = { kind: "email", channel: "email", feature: "", event: "e", destination_label: "Email", status: "failed", attempts: 1, retry_generation: 0, created_at: "2026-12-27T00:00:00Z" };
+  request.mockImplementation((url: string, options?: { method?: string }) => !options?.method && url.includes("/delivery-logs?")
+    ? Promise.resolve({ count: 3, results: [{ ...row, id: 1, can_retry: false, error: "email_delivery_unexpected_after_handover" },
+      { ...row, id: 2, can_retry: true, error: "email_delivery_unexpected:AssertionError" },
+      { ...row, id: 3, can_retry: false, error: "a_new_code" }] })
+    : answer(url, options));
+  open();
+  expect(await screen.findByText("The mail service already had this mail when something failed. It may have arrived. Ask the person; if not, start the action again.")).toBeVisible();
+  expect(screen.getByText("Not confirmed")).toBeVisible();
+  expect(screen.getByText("Our side failed before sending. You can send it again.")).toBeVisible();
+  expect(screen.getByText("It was not sent (code: a_new_code).")).toBeVisible();
+  expect(screen.getAllByRole("button", { name: "Retry failed delivery" })).toHaveLength(1);
 });

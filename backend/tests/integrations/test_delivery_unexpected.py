@@ -7,11 +7,13 @@ from celery.exceptions import Retry
 from django.core.exceptions import ImproperlyConfigured
 from django.utils import timezone
 
-from apps.integrations import delivery_sources, dispatch_delivery
+from apps.integrations import delivery_sources, dispatch_delivery, operation_failure_hooks
 from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 from apps.integrations.dispatch_outbox import _create_email_log, _enqueue
 from apps.integrations.mail_retry_policy import HANDED_OVER
 from apps.integrations.models import EmailLog
+from apps.integrations.operational_notice_settings import CAUSES
+from apps.integrations.retry_offer import can_retry
 from apps.integrations.services import EmailRetryError, retry_email_log
 from apps.integrations.tasks import deliver_email_task
 from apps.makerspaces.models import Makerspace
@@ -196,3 +198,34 @@ def test_queueing_failure_is_logged_with_its_traceback(monkeypatch, caplog):
     log.refresh_from_db()
     assert (log.status, log.error) == (EmailLog.Status.FAILED, "email_delivery_failed:ConnectionError")
     assert _logged(caplog, "email_enqueue_failed")
+
+
+def test_the_server_says_which_rows_offer_retry():
+    def offered(**values):
+        log = _row("platform")
+        EmailLog.objects.filter(pk=log.pk).update(**values)
+        log.refresh_from_db()
+        return can_retry(log)
+
+    old = timezone.now() - timedelta(days=1)
+    assert offered(status="failed", error="email_delivery_unexpected:AssertionError")
+    assert not offered(status="failed", error=HANDED_OVER, email_retryable=False)
+    assert not offered(status="failed", error="e", source_kind="notification.envelope")
+    assert not offered(status="failed", error="e", source_metadata={"quota_refusal": "email_daily_limit_reached"})
+    assert not offered(status="failed", error="e", text_body="", html_body="")
+    assert offered(status="pending", updated_at=old)
+    assert not offered(status="pending")
+    assert not offered(status="pending", error="deferred:quiet_hours", updated_at=old)
+    assert not offered(status="sent")
+
+
+def test_the_operator_message_for_a_handed_row_says_what_to_do(monkeypatch):
+    sent = []
+    monkeypatch.setattr("apps.integrations.operation_failure_hooks.safely", lambda **kwargs: sent.append(kwargs["cause"]))
+    log = _row("platform")
+    log.status, log.error = EmailLog.Status.FAILED, HANDED_OVER
+    operation_failure_hooks.email(log)
+    log.error = "email_delivery_failed:SMTPException"
+    operation_failure_hooks.email(log)
+    assert sent == ["mail_unconfirmed", ""]
+    assert "Ask the person" in CAUSES["mail_unconfirmed"]

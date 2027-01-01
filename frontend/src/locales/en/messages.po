@@ -11791,6 +11791,9 @@ msgstr "Backups are already encrypted to the platform key; each destination keep
 msgid "Backups of this space and restoring from one."
 msgstr "Backups of this space and restoring from one."
 
+msgid "Backups of this space on this server expire on their own. Outside copies end at most 90 days from now. Backups of the whole server made before hold the data until they expire."
+msgstr "Backups of this space on this server expire on their own. Outside copies end at most 90 days from now. Backups of the whole server made before hold the data until they expire."
+
 msgid "Backups per space"
 msgstr "Backups per space"
 
@@ -70869,6 +70872,9 @@ msgstr "The kit could not be saved."
 msgid "The last automatic extension failed."
 msgstr "The last automatic extension failed."
 
+msgid "The last complete one. Deleted on {date} at the latest."
+msgstr "The last complete one. Deleted on {date} at the latest."
+
 msgid "The last part of your organization's page link. Letters, numbers, hyphens and underscores."
 msgstr "The last part of your organization's page link. Letters, numbers, hyphens and underscores."
 
@@ -84006,3 +84012,147 @@ msgstr "Zoom out"
 
 msgid "Zoom the card in and out toward the pointer (pinch works on touch screens)"
 msgstr "Zoom the card in and out toward the pointer (pinch works on touch screens)"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.our_side"
+msgstr "Our side failed before sending."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.handed_over"
+msgstr "The mail service already had this mail when something failed. It may have arrived. Ask the person; if not, start the action again."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_failed"
+msgstr "The mail service could not send it."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_uncertain"
+msgstr "The mail service may or may not have taken it. It is not sent again by itself."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.waiting"
+msgstr "It is waiting and will be sent later."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.daily_budget"
+msgstr "The sending allowance for today is used up."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.monthly_budget"
+msgstr "The sending allowance for this month is used up."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.account_changed"
+msgstr "The mail account settings changed after this mail was written."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_daily_limit"
+msgstr "Daily email limit reached for this space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.email_off"
+msgstr "Email is disabled for this makerspace."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.platform_email_off"
+msgstr "Sending through the platform mail service is off."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.suppressed"
+msgstr "This address is on the list of addresses that get no mail."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.opted_out"
+msgstr "The person has turned these messages off."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.source_off"
+msgstr "These messages are turned off."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_suspended"
+msgstr "The space was suspended."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_content"
+msgstr "The text is no longer stored, so it cannot be sent again."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.reconciled"
+msgstr "The operator checked this mail and closed it."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.in_digest"
+msgstr "It went out in the daily summary."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.superseded"
+msgstr "Another delivery of the same message replaced this one."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.expired"
+msgstr "It was out of date before it could be sent."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_timing"
+msgstr "The right time to send it could not be worked out."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_due"
+msgstr "What this message was about no longer applies."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_refused"
+msgstr "The person may no longer get this document."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_failed"
+msgstr "The document could not be made."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_large"
+msgstr "The document is too large to send."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_failed"
+msgstr "The chat service could not take it."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_queued"
+msgstr "It could not be put in the sending line."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_not_set_up"
+msgstr "This channel is not set up."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_off"
+msgstr "This channel is turned off."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_unsupported"
+msgstr "This channel cannot send this message."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_quota"
+msgstr "The limit for this channel is used up."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_off"
+msgstr "The destination is turned off."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_wrong"
+msgstr "The destination does not belong to this space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.personal_only"
+msgstr "This message goes only to a person, not to a room."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.send_again"
+msgstr "You can send it again."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.unknown"
+msgstr "It was not sent (code: {code})."

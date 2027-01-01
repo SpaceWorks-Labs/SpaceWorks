@@ -11791,6 +11791,9 @@ msgstr "Sicherungen sind bereits mit dem Plattformschlüssel verschlüsselt; jed
 msgid "Backups of this space and restoring from one."
 msgstr "Sicherungen dieses Spaces und Wiederherstellung aus einer Sicherung."
 
+msgid "Backups of this space on this server expire on their own. Outside copies end at most 90 days from now. Backups of the whole server made before hold the data until they expire."
+msgstr "Sicherungen dieses Space auf diesem Server laufen von selbst ab. Externe Kopien enden spätestens 90 Tage von heute an. Frühere Sicherungen des ganzen Servers enthalten die Daten, bis sie ablaufen."
+
 msgid "Backups per space"
 msgstr "Sicherungen pro Space"
 
@@ -70869,6 +70872,9 @@ msgstr "Das Set konnte nicht gespeichert werden."
 msgid "The last automatic extension failed."
 msgstr "Die letzte automatische Verlängerung ist fehlgeschlagen."
 
+msgid "The last complete one. Deleted on {date} at the latest."
+msgstr "Die letzte vollständige. Wird spätestens am {date} gelöscht."
+
 msgid "The last part of your organization's page link. Letters, numbers, hyphens and underscores."
 msgstr "Der letzte Teil des Seitenlinks deiner Organisation. Buchstaben, Zahlen, Bindestriche und Unterstriche."
 
@@ -84006,3 +84012,147 @@ msgstr "Verkleinern"
 
 msgid "Zoom the card in and out toward the pointer (pinch works on touch screens)"
 msgstr "Den Ausweis zum Mauszeiger hin vergrößern und verkleinern (Pinch-Geste funktioniert auf Touchscreens)"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.our_side"
+msgstr "Auf unserer Seite ist vor dem Senden ein Fehler passiert."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.send_again"
+msgstr "Du kannst sie erneut senden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.handed_over"
+msgstr "Der Maildienst hatte diese E-Mail schon, als etwas schiefging. Vielleicht ist sie angekommen. Frag die Person; wenn nicht, starte die Aktion erneut."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_failed"
+msgstr "Der Maildienst konnte sie nicht senden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_uncertain"
+msgstr "Der Maildienst hat sie vielleicht angenommen, vielleicht auch nicht. Sie wird nicht von selbst erneut gesendet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.waiting"
+msgstr "Sie wartet und wird später gesendet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.daily_budget"
+msgstr "Das Sendekontingent für heute ist aufgebraucht."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.monthly_budget"
+msgstr "Das Sendekontingent für diesen Monat ist aufgebraucht."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.account_changed"
+msgstr "Die Einstellungen des Mailkontos wurden geändert, nachdem diese E-Mail geschrieben wurde."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_daily_limit"
+msgstr "Das tägliche E-Mail-Limit dieses Space ist erreicht."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.email_off"
+msgstr "E-Mail ist für diesen Makerspace ausgeschaltet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.platform_email_off"
+msgstr "Das Senden über den Maildienst der Plattform ist ausgeschaltet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.suppressed"
+msgstr "Diese Adresse steht auf der Liste der Adressen, die keine E-Mails bekommen."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.opted_out"
+msgstr "Die Person hat diese Nachrichten ausgeschaltet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.source_off"
+msgstr "Diese Nachrichten sind ausgeschaltet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_suspended"
+msgstr "Der Space war gesperrt."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_content"
+msgstr "Der Text ist nicht mehr gespeichert, deshalb kann sie nicht erneut gesendet werden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.reconciled"
+msgstr "Der Betreiber hat diese E-Mail geprüft und abgeschlossen."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.in_digest"
+msgstr "Sie wurde mit der täglichen Zusammenfassung gesendet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.superseded"
+msgstr "Eine andere Zustellung derselben Nachricht hat diese ersetzt."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.expired"
+msgstr "Sie war veraltet, bevor sie gesendet werden konnte."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_timing"
+msgstr "Der richtige Zeitpunkt zum Senden konnte nicht bestimmt werden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_due"
+msgstr "Der Anlass dieser Nachricht gilt nicht mehr."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_refused"
+msgstr "Die Person darf dieses Dokument nicht mehr bekommen."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_failed"
+msgstr "Das Dokument konnte nicht erstellt werden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_large"
+msgstr "Das Dokument ist zu groß zum Senden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_failed"
+msgstr "Der Chatdienst konnte sie nicht annehmen."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_queued"
+msgstr "Sie konnte nicht in die Sendeschlange gestellt werden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_not_set_up"
+msgstr "Dieser Kanal ist nicht eingerichtet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_off"
+msgstr "Dieser Kanal ist ausgeschaltet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_unsupported"
+msgstr "Dieser Kanal kann diese Nachricht nicht senden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_quota"
+msgstr "Das Limit für diesen Kanal ist aufgebraucht."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_off"
+msgstr "Das Ziel ist ausgeschaltet."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_wrong"
+msgstr "Das Ziel gehört nicht zu diesem Space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.personal_only"
+msgstr "Diese Nachricht geht nur an eine Person, nicht an einen Raum."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.unknown"
+msgstr "Sie wurde nicht gesendet (Code: {code})."

@@ -399137,10 +399137,14 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "can_retry": {
+                        "type": "boolean"
                     }
                 },
                 "required": [
                     "attempts",
+                    "can_retry",
                     "channel",
                     "created_at",
                     "destination_id",
@@ -403871,11 +403875,16 @@
                         "format": "date-time",
                         "readOnly": true,
                         "nullable": true
+                    },
+                    "can_retry": {
+                        "type": "boolean",
+                        "readOnly": true
                     }
                 },
                 "required": [
                     "attempts",
                     "audience",
+                    "can_retry",
                     "created_at",
                     "error",
                     "event",

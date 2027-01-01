@@ -10318,6 +10318,7 @@ export type Delivery = {
   "retry_generation": number;
   "created_at": string;
   "sent_at": string | null;
+  "can_retry": boolean;
 };
 
 export type DeliveryEnum = "web" | "device";
@@ -11467,6 +11468,7 @@ export type EmailLog = {
   "attempts": number;
   "created_at": string;
   "sent_at": string | null;
+  "can_retry": boolean;
 };
 
 export type EmailLogStatusEnum = "pending" | "sending" | "sent" | "failed" | "skipped";

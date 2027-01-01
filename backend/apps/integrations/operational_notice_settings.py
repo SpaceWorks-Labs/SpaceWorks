@@ -78,6 +78,8 @@ CAUSES = {
     "backup_busy": gettext_noop("The nightly backup did not start: another backup or restore was still running."),
     "run_not_opened": gettext_noop("The nightly backup did not start: its record could not be created. "
                                    "The server log says why."),
+    "mail_unconfirmed": gettext_noop("An email may or may not have arrived: something failed after the mail service "
+                                     "had it. Ask the person; if it did not arrive, start the action again."),
 }
 
 

@@ -21,6 +21,7 @@ from apps.integrations.delivery_serializers import (
     DeliveryTestSerializer, RetrySerializer,
 )
 from apps.integrations.delivery_services import retry_delivery
+from apps.integrations.retry_offer import can_retry, mark
 from apps.integrations.dispatch import dispatch_email, email_module_blocks
 from apps.integrations.dispatch_channels import channel_module_blocks
 from apps.integrations.models import EmailLog, NotificationDeliveryLog
@@ -55,7 +56,7 @@ def email_rows(user, space):
 
 
 def row_data(log):
-    return {field: ("email" if isinstance(log, EmailLog) else "channel") if field == "kind"
+    return {"can_retry": can_retry(log)} | {field: ("email" if isinstance(log, EmailLog) else "channel") if field == "kind"
             else getattr(log, field, "email" if field == "channel" else None if field == "destination_id" else "Email")
             for field in FIELDS}
 
@@ -94,7 +95,8 @@ class DeliveryLogListView(APIView):
         rows = mail.order_by().values(*FIELDS).union(channel.order_by().values(*FIELDS), all=True).order_by("-created_at", "-id")
         paginator = PageNumberPagination()
         paginator.page_size = 24
-        page = paginator.paginate_queryset(rows, request, view=self)
+        page = mark(paginator.paginate_queryset(rows, request, view=self),
+                    email_rows(request.user, space), channel_rows(request.user, space))
         return paginator.get_paginated_response(DeliverySerializer(page, many=True).data)
 
 

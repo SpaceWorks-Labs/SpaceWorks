@@ -27,6 +27,7 @@ class DeliverySerializer(serializers.Serializer):
     retry_generation = serializers.IntegerField()
     created_at = serializers.DateTimeField()
     sent_at = serializers.DateTimeField(allow_null=True)
+    can_retry = serializers.BooleanField()
 
 
 class DeliveryPageSerializer(serializers.Serializer):

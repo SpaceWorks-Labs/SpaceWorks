@@ -44,19 +44,15 @@ def note_acceptance(log, refused):
         log.error = NOT_CONFIRMED
 
 
-def rearm_rejected_configuration(log):
-    """Operator retry needs definite nonacceptance and a newer accepted test.
+def may_rearm(log):
+    """Whether a person's retry may take a row the claim refuses. Reads only: the lists ask it too.
 
-    Existing receipts are never released/relabelled here. Source retry authority is
-    still checked by retry_email_log in the same transaction.
+    Our own error ended it, or: definite nonacceptance and a newer accepted transport test. Existing receipts
+    are never released/relabelled here. Source retry authority is still checked by retry_email_log.
     """
     from .mail_providers.budget_config import free_profile
-    if ended_unexpectedly(log) and not unresolved_acceptance(log):
-        log.email_retryable, log.email_retry_at = True, None
-        if log.source_kind == "notification.envelope":  # its claim counts attempts: leave room for one
-            log.attempts = min(log.attempts, ENVELOPE_DELIVERY_MAX_ATTEMPTS - 1)
-        log.save(update_fields=["email_retryable", "email_retry_at", "attempts"])
-        return True
+    if ended_unexpectedly(log):
+        return not unresolved_acceptance(log)
     if not free_profile() or log.email_retryable or unresolved_acceptance(log):
         return False
     if log.email_retry_at and log.email_retry_at > timezone.now():
@@ -66,9 +62,16 @@ def rearm_rejected_configuration(log):
     if not receipts.exists() or receipts.exclude(state="released").exists():
         return False
     from apps.audit.models import AuditLog
-    if not AuditLog.objects.filter(action="email.transport_tested", makerspace_id=log.makerspace_id,
-                                  meta__accepted=True, created_at__gt=log.updated_at).exists():
+    return AuditLog.objects.filter(action="email.transport_tested", makerspace_id=log.makerspace_id,
+                                   meta__accepted=True, created_at__gt=log.updated_at).exists()
+
+
+def rearm_rejected_configuration(log):
+    """Operator retry of such a row, inside the caller's locked transaction."""
+    if not may_rearm(log):
         return False
+    if ended_unexpectedly(log) and log.source_kind == "notification.envelope":
+        log.attempts = min(log.attempts, ENVELOPE_DELIVERY_MAX_ATTEMPTS - 1)  # its claim counts attempts
     log.email_retryable, log.email_retry_at = True, None
-    log.save(update_fields=["email_retryable", "email_retry_at"])
+    log.save(update_fields=["email_retryable", "email_retry_at", "attempts"])
     return True

@@ -51,7 +51,7 @@ def send_envelope_push(delivery, rendered):
                 return ProviderResult(False, error_code="skipped")  # decision 281
             try:
                 return _deliver(delivery, envelope, rendered)
-            except REFUSED:  # the space closed meanwhile: the devices not reached yet are tried again when it is open
+            except REFUSED:  # the space closed meanwhile; integrations.push_interrupted reaches the other devices later
                 return ProviderResult(False, retryable=True, error_code="unavailable")
 
 

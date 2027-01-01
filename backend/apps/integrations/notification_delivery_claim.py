@@ -15,6 +15,7 @@ from .messaging.legacy_probe import (
 from .models_contract import NotificationDelivery as Delivery
 from .models_contract import NotificationEnvelope
 from .notification_cutover import guarded
+from .push_interrupted import resume
 from .reminder_routing import lock_delivery_envelopes, supersede_unclaimed_fallback, whatsapp_settled
 from apps.integrations.constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 
@@ -77,7 +78,7 @@ def claim(delivery_id):
             return None
         if row.claim_until and row.claim_until > now:
             return None
-        if row.claim_until and row.claim_until <= now and row.channel in {"sms", "whatsapp", "native_push", "telegram", "slack", "mattermost", "discord"}:
+        if row.claim_until and row.claim_until <= now and row.channel in {"sms", "whatsapp", "native_push", "telegram", "slack", "mattermost", "discord"} and not resume(row, now):
             if row.channel == "whatsapp":
                 # A worker still in preparation can prove it never dispatched.
                 # Save its lease without advertising an outgoing callback attempt.

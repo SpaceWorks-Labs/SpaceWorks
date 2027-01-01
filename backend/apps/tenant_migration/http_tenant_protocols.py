@@ -79,7 +79,7 @@ MEMBERSHIP_REQUIRED_ROUTES = frozenset({
 
 # The same, for member pages whose own refusal carries the general wording.
 PERMISSION_DENIED_ROUTES = frozenset({"member-machines", "member-machine-access", "member-machine-type-guide"})
-#: Staff pages addressed by an object alone: a missing object answers "permission denied", so a paused one must.
+#: Staff pages of one object: the space's own staff are told it is paused, only with the right the page needs.
 STAFF_OBJECT_ROUTES = frozenset({"request-timeline", "admin-inventory-chain-of-custody"})
 
 
@@ -101,6 +101,34 @@ def paused_member_route(name, method):
     return name in (PAUSED_MEMBER_READS if method in {"GET", "HEAD"} else PAUSED_MEMBER_WRITES)
 
 
+def may_read_paused(name, actor, targets):
+    """A staff page's paused notice needs the page's own right; without it the object looks missing."""
+    if name not in STAFF_OBJECT_ROUTES:
+        return True
+    from apps.accounts import rbac
+    from apps.accounts.platform_authority import is_platform_superadmin
+    from apps.accounts.rbac_memberships import _membership_for
+
+    return is_platform_superadmin(actor) or all(
+        rbac.Action.VIEW_AUDIT in rbac.actions_for_membership(_membership_for(actor, target)) for target in targets)
+
+
+def missing_answer(view, match, missing, *, paused):
+    """What a refused address answers: for a paused object's read, whatever the view itself says for no object.
+
+    Only where the address selects the object and that id was replaced: then the answer is, by construction, the
+    one a missing object gets, for every caller.
+    """
+    from apps.tenant_migration.http_tenant_resolution import declaration_for
+    from apps.tenant_migration.locked_targets import refuse_missing_target
+
+    declaration = declaration_for(match, view.request.method)
+    if (paused and view.request.method in {"GET", "HEAD"} and declaration is not None
+            and declaration.resolver in {"object", "origin"} and missing.captured_kwargs != match.captured_kwargs):
+        return getattr(view, view.request.method.lower())(view.request, *view.args, **view.kwargs)
+    return refuse_missing_target(view, match.url_name)
+
+
 def missing_protocol_response(view, name):
     request = view.request
     if name == "to-buy-counts":  # zeros, as for any space outside the caller's scope
@@ -113,7 +141,7 @@ def missing_protocol_response(view, name):
         return view.handle_exception(MemberPresenceRequired())
     if name == "events-programme-admin-prize-claim-reveal" and request.method == "POST":
         view.require_reveal_session(request)
-    if name in PERMISSION_DENIED_ROUTES | STAFF_OBJECT_ROUTES:
+    if name in PERMISSION_DENIED_ROUTES:
         raise PermissionDenied()
     if name in {"member-event-calendar", "member-event-calendar-feed"} and request.method in {"GET", "HEAD"}:
         raise PermissionDenied(gettext("Active membership is required."))  # the feed's writes answer "not found"

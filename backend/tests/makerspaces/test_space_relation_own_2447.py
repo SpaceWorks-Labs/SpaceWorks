@@ -7,6 +7,7 @@ from django.utils import timezone
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.tenant_migration.http_tenant_protocols import PAUSED_MEMBER_READS, PAUSED_MEMBER_WRITES, STAFF_OBJECT_ROUTES
+from tests.api_r2.test_person_credentials import _manager
 from tests.events.checkin_helpers import make_event
 from tests.makerspaces.test_membership_j1 import user
 from tests.makerspaces.test_space_relation_routes_r2 import _space
@@ -89,17 +90,19 @@ def test_a_member_of_an_archived_space_keeps_their_prizes_and_volunteer_lists():
 
 def test_a_paused_object_looks_missing_to_a_stranger_and_paused_to_the_spaces_own_staff():
     space = _space("own-object")
-    staff = make_user("own-object-manager", role="space_manager", access_status="active")
-    MakerspaceMembership.objects.create(makerspace=space, user=staff, status="active",
-                                        role=MakerspaceMembership.Role.SPACE_MANAGER)
+    staff = _manager(space)
     loan = HardwareRequest.objects.create(makerspace=space, requester=staff, requester_username=staff.username,
                                           status="issued")
     product = make_product(space)
     stranger, own = authenticated_client(user("own-object-stranger")), authenticated_client(staff)
+    member = _member(space, "own-object-member")
+    elsewhere = _manager(_space("own-object-elsewhere"))
+    outsiders = [stranger, authenticated_client(member), authenticated_client(elsewhere)]
     _paused(space)
     for url, pk in (("/api/v1/admin/requests/{}/timeline", loan.pk),
                     ("/api/v1/admin/inventory/{}/chain-of-custody", product.pk)):
-        missing, real = stranger.get(url.format(2147483647)), stranger.get(url.format(pk))
-        assert (real.status_code, real.content) == (missing.status_code, missing.content), url
+        for other in outsiders:  # nobody without the right learns that the number is real
+            missing, real = other.get(url.format(2147483647)), other.get(url.format(pk))
+            assert (real.status_code, real.content) == (missing.status_code, missing.content), url
         answer = own.get(url.format(pk))
         assert (answer.status_code, answer.json()["code"]) == (423, "space_suspended"), (url, answer.content)

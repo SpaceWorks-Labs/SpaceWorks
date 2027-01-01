@@ -15,7 +15,9 @@ from apps.makerspaces.origin_scope_routes import REPLAY_TOKEN_ROUTES
 from apps.makerspaces.servability import public_availability_queryset, servable_queryset
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.http_tenant_authority import check_action_authority
-from apps.tenant_migration.http_tenant_protocols import STATION_PIN_ROUTES, admits_station_pin, paused_member_route
+from apps.tenant_migration.http_tenant_protocols import (
+    STATION_PIN_ROUTES, admits_station_pin, may_read_paused, missing_answer, paused_member_route,
+)
 from apps.tenant_migration.http_tenant_registry import DEVICE_NOTICE_ROUTES, is_tenant_write, supports_notice
 from apps.tenant_migration.http_tenant_resolution import declaration_for
 from apps.tenant_migration.http_tenant_write_authority import write_authority
@@ -25,7 +27,7 @@ from apps.tenant_migration.locked_authentication import (
 )
 from apps.tenant_migration.locked_targets import (
     ENROLLMENT_ROUTES, QR_CREATION_ROUTES, ROUTE_REFUSALS,
-    check_route_refusal, missing_target, refuse_missing_target, validate_qr_input,
+    check_route_refusal, missing_target, validate_qr_input,
 )
 from apps.tenant_rls.boundary import request_binding
 from apps.tenant_rls.context import bind
@@ -238,7 +240,8 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
                         raise NotFound()
                     if getattr(actual.request, "claim_session", None) is not None:
                         raise NotFound()
-                    if not actor.is_authenticated or not all(has_row_standing(actor, target) for target in targets):
+                    if not actor.is_authenticated or not all(has_row_standing(actor, target) for target in targets) or (
+                            own_paused and not may_read_paused(match.url_name, actor, targets)):
                         raise NotFound()
                     if paused_targets:
                         check_native_notice_scope(actual.request, actor, targets)
@@ -289,7 +292,8 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
         with bind(_probe_binding(raw_request, data)):
             try:
                 _admit(view)
-                return _finish(view, refuse_missing_target(view, match.url_name))
+                paused = lifecycle and refusal.code == SpaceSuspended.code
+                return _finish(view, missing_answer(view, match, missing, paused=paused))
             except SourceMigrationGateClosed:
                 return _finish(view, view.handle_exception(NotFound()))
             except (APIException, Http404, DjangoPermissionDenied) as exc:

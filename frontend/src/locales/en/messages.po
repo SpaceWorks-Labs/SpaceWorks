@@ -626,6 +626,9 @@ msgstr "{actionLabel} for {bookingName}?"
 msgid "{actionLabel} sent to {name}."
 msgstr "{actionLabel} sent to {name}."
 
+msgid "{actionLabel} was not carried out: a tag-out cancelled it."
+msgstr "{actionLabel} was not carried out: a tag-out cancelled it."
+
 msgid "{activeMinutes} min active"
 msgstr "{activeMinutes} min active"
 
@@ -1121,6 +1124,9 @@ msgstr "{count, plural, one {# area shown} other {# areas shown}}"
 msgid "{count, plural, one {# article matches} other {# articles match}}"
 msgstr "{count, plural, one {# article matches} other {# articles match}}"
 
+msgid "{count, plural, one {# booking is still open. Members can no longer see it while bookings are off.} other {# bookings are still open. Members can no longer see them while bookings are off.}}"
+msgstr "{count, plural, one {# booking is still open. Members can no longer see it while bookings are off.} other {# bookings are still open. Members can no longer see them while bookings are off.}}"
+
 msgid "{count, plural, one {# certification} other {# certifications}}"
 msgstr "{count, plural, one {# certification} other {# certifications}}"
 
@@ -1135,6 +1141,9 @@ msgstr "{count, plural, one {# email could not be delivered.} other {# emails co
 
 msgid "{count, plural, one {# endpoint} other {# endpoints}}"
 msgstr "{count, plural, one {# endpoint} other {# endpoints}}"
+
+msgid "{count, plural, one {# event place is still open. Members can no longer see it while events are off.} other {# event places are still open. Members can no longer see them while events are off.}}"
+msgstr "{count, plural, one {# event place is still open. Members can no longer see it while events are off.} other {# event places are still open. Members can no longer see them while events are off.}}"
 
 msgid "{count, plural, one {# event} other {# events}}"
 msgstr "{count, plural, one {# event} other {# events}}"
@@ -1181,11 +1190,17 @@ msgstr "{count, plural, one {# job in line} other {# jobs in line}}"
 msgid "{count, plural, one {# loan is overdue.} other {# loans are overdue.}}"
 msgstr "{count, plural, one {# loan is overdue.} other {# loans are overdue.}}"
 
+msgid "{count, plural, one {# loan is still out. Members keep seeing it, but reminder mails stop while lending is off.} other {# loans are still out. Members keep seeing them, but reminder mails stop while lending is off.}}"
+msgstr "{count, plural, one {# loan is still out. Members keep seeing it, but reminder mails stop while lending is off.} other {# loans are still out. Members keep seeing them, but reminder mails stop while lending is off.}}"
+
 msgid "{count, plural, one {# lost-and-found claim} other {# lost-and-found claims}}"
 msgstr "{count, plural, one {# lost-and-found claim} other {# lost-and-found claims}}"
 
 msgid "{count, plural, one {# machine access grant} other {# machine access grants}}"
 msgstr "{count, plural, one {# machine access grant} other {# machine access grants}}"
+
+msgid "{count, plural, one {# machine job is still waiting. Members can no longer see it while machines are off.} other {# machine jobs are still waiting. Members can no longer see them while machines are off.}}"
+msgstr "{count, plural, one {# machine job is still waiting. Members can no longer see it while machines are off.} other {# machine jobs are still waiting. Members can no longer see them while machines are off.}}"
 
 msgid "{count, plural, one {# maintenance task is overdue.} other {# maintenance tasks are overdue.}}"
 msgstr "{count, plural, one {# maintenance task is overdue.} other {# maintenance tasks are overdue.}}"
@@ -1255,6 +1270,9 @@ msgstr "{count, plural, one {# running} other {# running}}"
 
 msgid "{count, plural, one {# selected on this page} other {# selected on this page}}"
 msgstr "{count, plural, one {# selected on this page} other {# selected on this page}}"
+
+msgid "{count, plural, one {# shop order is not collected. Members can no longer see it while the shop is off.} other {# shop orders are not collected. Members can no longer see them while the shop is off.}}"
+msgstr "{count, plural, one {# shop order is not collected. Members can no longer see it while the shop is off.} other {# shop orders are not collected. Members can no longer see them while the shop is off.}}"
 
 msgid "{count, plural, one {# sign-up in all.} other {# sign-ups in all.}}"
 msgstr "{count, plural, one {# sign-up in all.} other {# sign-ups in all.}}"
@@ -1866,6 +1884,10 @@ msgstr "{giftAmount} · {donorName}"
 
 msgid "{giftCount, plural, one {# gift} other {# gifts}}"
 msgstr "{giftCount, plural, one {# gift} other {# gifts}}"
+
+#. js-lingui-explicit-id
+msgid "offline423.tools_gone"
+msgstr "{gone, plural, one {# tool is no longer out, so it was taken off this form.} other {# tools are no longer out, so they were taken off this form.}}"
 
 msgid "{graceDays, plural, one {after # grace day} other {after # grace days}}"
 msgstr "{graceDays, plural, one {after # grace day} other {after # grace days}}"
@@ -3073,6 +3095,9 @@ msgstr "{notificationUncertain, plural, one {# delivery claim needs operator rev
 msgid "{notInArchive, plural, one {# reference named a record that was not in the archive, so it leads nowhere here.} other {# references named records that were not in the archive, so they lead nowhere here.}}"
 msgstr "{notInArchive, plural, one {# reference named a record that was not in the archive, so it leads nowhere here.} other {# references named records that were not in the archive, so they lead nowhere here.}}"
 
+msgid "{notSent, plural, one {# invitation not sent} other {# invitations not sent}}"
+msgstr "{notSent, plural, one {# invitation not sent} other {# invitations not sent}}"
+
 msgid "{notShortlisted, plural, one {# team will NOT be told by email that it was not shortlisted.} other {# teams will NOT be told by email that they were not shortlisted.}}"
 msgstr "{notShortlisted, plural, one {# team will NOT be told by email that it was not shortlisted.} other {# teams will NOT be told by email that they were not shortlisted.}}"
 
@@ -3704,6 +3729,9 @@ msgstr "{returned} / {quantity} returned"
 msgid "{returned} already returned"
 msgstr "{returned} already returned"
 
+msgid "{returned} of this payment was refunded at the provider. Refund the rest there."
+msgstr "{returned} of this payment was refunded at the provider. Refund the rest there."
+
 msgid "{returned} returned, {damaged} damaged, {missing} missing"
 msgstr "{returned} returned, {damaged} damaged, {missing} missing"
 
@@ -4233,6 +4261,9 @@ msgstr "{toBuyTargetName} added to To buy."
 msgid "{total, plural, one {{done} of # card made} other {{done} of # cards made}}"
 msgstr "{total, plural, one {{done} of # card made} other {{done} of # cards made}}"
 
+msgid "{total, plural, one {{done} of # invitation sent} other {{done} of # invitations sent}}"
+msgstr "{total, plural, one {{done} of # invitation sent} other {{done} of # invitations sent}}"
+
 msgid "{total, plural, one {{processed} / # row} other {{processed} / # rows}}"
 msgstr "{total, plural, one {{processed} / # row} other {{processed} / # rows}}"
 
@@ -4346,6 +4377,9 @@ msgstr "{unbatchedCount} not yet in a signed batch"
 
 msgid "{unclaimedCount} not claimed yet"
 msgstr "{unclaimedCount} not claimed yet"
+
+msgid "{unconfirmed, plural, one {# invitation not confirmed: it may have arrived} other {# invitations not confirmed: they may have arrived}}"
+msgstr "{unconfirmed, plural, one {# invitation not confirmed: it may have arrived} other {# invitations not confirmed: they may have arrived}}"
 
 msgid "{uncountedCount} to count · {position} of {total}"
 msgstr "{uncountedCount} to count · {position} of {total}"
@@ -4546,6 +4580,17 @@ msgstr "{when} · borrower told"
 
 msgid "{when} · reporter told"
 msgstr "{when} · reporter told"
+
+#. js-lingui-explicit-id
+msgid "offline423.entry_count"
+msgstr "{when}: {count, plural, one {# item} other {# items}}, recorded by {who}"
+
+#. js-lingui-explicit-id
+msgid "offline423.entry"
+msgstr "{when}: a return, recorded by {who}"
+
+msgid "{who} stopped this machine in the meantime. Look at the machine. If it is safe, press “{button}” again."
+msgstr "{who} stopped this machine in the meantime. Look at the machine. If it is safe, press “{button}” again."
 
 msgid "{who}'s request closes as Cancelled and the items it held go back on the shelf. This can't be undone."
 msgstr "{who}'s request closes as Cancelled and the items it held go back on the shelf. This can't be undone."
@@ -5121,6 +5166,10 @@ msgstr "A guest pass"
 msgid "A hand-over can't be dated in the future."
 msgstr "A hand-over can't be dated in the future."
 
+#. js-lingui-explicit-id
+msgid "offline423.handout_guidance"
+msgstr "A handout to this borrower was recorded while this one waited. Check what they have. If this handout is already recorded, close it as already entered. If it is not, hand it out online first, then close it."
+
 msgid "A held application does not expire. You can resume it at any time, or it resumes by itself on the date you choose."
 msgstr "A held application does not expire. You can resume it at any time, or it resumes by itself on the date you choose."
 
@@ -5363,6 +5412,9 @@ msgstr "A plan does not use stock. Staff record actual use separately."
 
 msgid "A platform administrator can see personal data in this space right now."
 msgstr "A platform administrator can see personal data in this space right now."
+
+msgid "A plug bound for control can be switched off by a tag-out, by idle switch-off and at the end of a session. Connect only one machine to it, and none that must not lose power suddenly, such as a laser cooler or a printer that is cooling down."
+msgstr "A plug bound for control can be switched off by a tag-out, by idle switch-off and at the end of a session. Connect only one machine to it, and none that must not lose power suddenly, such as a laser cooler or a printer that is cooling down."
 
 msgid "a presentation stage cannot require files or links"
 msgstr "a presentation stage cannot require files or links"
@@ -5624,11 +5676,26 @@ msgstr "A stage that has submissions, a shortlist, an extension or a judging rou
 msgid "A Station PIN only unlocks the kiosk. Every handover still needs a signed-in staff operator, and is recorded against that person."
 msgstr "A Station PIN only unlocks the kiosk. Every handover still needs a signed-in staff operator, and is recorded against that person."
 
+msgid "A stop before yours: {ago}. Look at the machine before you start it."
+msgstr "A stop before yours: {ago}. Look at the machine before you start it."
+
+msgid "A stop could not be sent for everything on it."
+msgstr "A stop could not be sent for everything on it."
+
+msgid "A stop was made at {time}. Look at the machine before you start it."
+msgstr "A stop was made at {time}. Look at the machine before you start it."
+
+msgid "A stop was sent to its adapter, but it is not confirmed."
+msgstr "A stop was sent to its adapter, but it is not confirmed."
+
 msgid "A summary, not legal advice: the LICENSE file is the governing text."
 msgstr "A summary, not legal advice: the LICENSE file is the governing text."
 
 msgid "a superadmin"
 msgstr "a superadmin"
+
+msgid "A tag-out stops new starts from here. It does not tell whether the machine is running: check it."
+msgstr "A tag-out stops new starts from here. It does not tell whether the machine is running: check it."
 
 msgid "A team is already larger than this maximum."
 msgstr "A team is already larger than this maximum."
@@ -5665,6 +5732,12 @@ msgstr "A track that is no longer listed"
 
 msgid "A transfer can't lend, return or reserve a unit. Use the request or handout desk for that, and transfer only units on the shelf."
 msgstr "A transfer can't lend, return or reserve a unit. Use the request or handout desk for that, and transfer only units on the shelf."
+
+msgid "A travel support step could not be completed"
+msgstr "A travel support step could not be completed"
+
+msgid "A travel support step that could not be completed."
+msgstr "A travel support step that could not be completed."
 
 msgid "A type covers all its machines, including machines added to it later. No selected types means no machines."
 msgstr "A type covers all its machines, including machines added to it later. No selected types means no machines."
@@ -8201,6 +8274,9 @@ msgstr "All machine types"
 msgid "All machines"
 msgstr "All machines"
 
+msgid "all machines and machine types"
+msgstr "all machines and machine types"
+
 msgid "all makerspaces"
 msgstr "all makerspaces"
 
@@ -8482,6 +8558,10 @@ msgstr "Already created as request #{requestId}"
 
 msgid "Already decided"
 msgstr "Already decided"
+
+#. js-lingui-explicit-id
+msgid "offline423.already"
+msgstr "Already entered"
 
 msgid "already has a card"
 msgstr "already has a card"
@@ -8945,6 +9025,10 @@ msgstr "Another due time (optional)"
 msgid "Another guest on the list has the same email address. Cancel or correct that entry."
 msgstr "Another guest on the list has the same email address. Cancel or correct that entry."
 
+#. js-lingui-explicit-id
+msgid "offline423.handout_label"
+msgstr "Another handout was recorded meanwhile"
+
 msgid "Another mentor has this visit."
 msgstr "Another mentor has this visit."
 
@@ -8959,6 +9043,14 @@ msgstr "Another photo already goes to this person."
 
 msgid "Another policy also applies to this event, scoped outside your machines. Its recipients and scope are hidden; your changes will not replace it."
 msgstr "Another policy also applies to this event, scoped outside your machines. Its recipients and scope are hidden; your changes will not replace it."
+
+#. js-lingui-explicit-id
+msgid "offline423.return_guidance"
+msgstr "Another return is recorded that this one did not include. If it is the same return, mark it as already entered. If it is another part, record it again."
+
+#. js-lingui-explicit-id
+msgid "offline423.return_label"
+msgstr "Another return was recorded meanwhile"
 
 msgid "Another space"
 msgstr "Another space"
@@ -10569,6 +10661,9 @@ msgstr "Ask the organiser if you think this is a mistake."
 
 msgid "Ask the platform team to provision a dedicated subdomain for this makerspace."
 msgstr "Ask the platform team to provision a dedicated subdomain for this makerspace."
+
+msgid "Ask the server operator to turn it on first; the steps are in the guide."
+msgstr "Ask the server operator to turn it on first; the steps are in the guide."
 
 msgid "Ask the space for a fresh link to opt in to Telegram."
 msgstr "Ask the space for a fresh link to opt in to Telegram."
@@ -13843,6 +13938,9 @@ msgstr "Cancelled {duration} before the start."
 msgid "Cancelled after the start."
 msgstr "Cancelled after the start."
 
+msgid "Cancelled because the machine was tagged out."
+msgstr "Cancelled because the machine was tagged out."
+
 msgid "Cancelled before it was handed over."
 msgstr "Cancelled before it was handed over."
 
@@ -14008,6 +14106,9 @@ msgstr "Card design"
 
 msgid "Card design awaiting approval"
 msgstr "Card design awaiting approval"
+
+msgid "Card design request withdrawn"
+msgstr "Card design request withdrawn"
 
 msgid "Card design to approve"
 msgstr "Card design to approve"
@@ -15193,6 +15294,10 @@ msgstr "Check those guests in again, then remove the records here."
 msgid "Check tool QR"
 msgstr "Check tool QR"
 
+#. js-lingui-explicit-id
+msgid "offline423.already_handout_confirm"
+msgstr "Check what this borrower has. Confirm once this handout is recorded online, whether it was entered before or you handed it out just now. The queued entry is cleared and nothing else is recorded."
+
 msgid "Check what was recorded"
 msgstr "Check what was recorded"
 
@@ -16028,6 +16133,9 @@ msgstr "Choose a winner"
 
 msgid "Choose account type"
 msgstr "Choose account type"
+
+msgid "Choose an account from your unit to save this signatory."
+msgstr "Choose an account from your unit to save this signatory."
 
 msgid "Choose an action"
 msgstr "Choose an action"
@@ -17809,11 +17917,19 @@ msgstr "Confirm schedule change"
 msgid "Confirm switch-over action"
 msgstr "Confirm switch-over action"
 
+#. js-lingui-explicit-id
+msgid "offline423.already_confirm"
+msgstr "Confirm that the entry above is this same return. The queued entry is cleared and nothing else is recorded. Its photo stays with this record."
+
 msgid "Confirm that the money arrived?"
 msgstr "Confirm that the money arrived?"
 
 msgid "Confirm that the records show no credit is due for this renewal."
 msgstr "Confirm that the records show no credit is due for this renewal."
+
+#. js-lingui-explicit-id
+msgid "offline423.already_sure"
+msgstr "Confirm that this is already recorded."
 
 msgid "Confirm that this is your e-mail address. You then get receipts and reminders for what you borrow. This does not make an account."
 msgstr "Confirm that this is your e-mail address. You then get receipts and reminders for what you borrow. This does not make an account."
@@ -24547,6 +24663,9 @@ msgstr "encryption failed"
 msgid "Encryption key history"
 msgstr "Encryption key history"
 
+msgid "Encryption of personal data is off on this server. Turn it on, then export again."
+msgstr "Encryption of personal data is off on this server. Turn it on, then export again."
+
 msgid "End"
 msgstr "End"
 
@@ -29492,6 +29611,9 @@ msgstr "Guardian and minor searches by staff."
 msgid "Guardian consent"
 msgstr "Guardian consent"
 
+msgid "Guardian consent ended"
+msgstr "Guardian consent ended"
+
 msgid "Guardian consent requested"
 msgstr "Guardian consent requested"
 
@@ -30458,6 +30580,9 @@ msgstr "Hosting notice wording saved."
 msgid "Hosting other makerspaces"
 msgstr "Hosting other makerspaces"
 
+msgid "Hosting payment did not go through"
+msgstr "Hosting payment did not go through"
+
 msgid "Hosting payment receipt"
 msgstr "Hosting payment receipt"
 
@@ -30469,6 +30594,12 @@ msgstr "hosting plans"
 
 msgid "Hosting plans"
 msgstr "Hosting plans"
+
+msgid "Hosting refund failed"
+msgstr "Hosting refund failed"
+
+msgid "Hosting refund made"
+msgstr "Hosting refund made"
 
 msgid "Hosting request"
 msgstr "Hosting request"
@@ -30944,6 +31075,9 @@ msgstr "I saved the receipt"
 msgid "I saw them accept"
 msgstr "I saw them accept"
 
+msgid "I settle the extra hosting payment outside the app."
+msgstr "I settle the extra hosting payment outside the app."
+
 msgid "I understand jobs can fail. Staff will tell me what happened and whether a re-run or charge applies."
 msgstr "I understand jobs can fail. Staff will tell me what happened and whether a re-run or charge applies."
 
@@ -31135,6 +31269,12 @@ msgstr "If cancelled today the membership policy suggests {suggestedAmount}."
 
 msgid "If it involved one of your loans or bookings, or a machine or event, add its number. You can only link your own loans and bookings."
 msgstr "If it involved one of your loans or bookings, or a machine or event, add its number. You can only link your own loans and bookings."
+
+msgid "If its adapter has no connection, it may still let people in until {until}. Secure the machine by hand."
+msgstr "If its adapter has no connection, it may still let people in until {until}. Secure the machine by hand."
+
+msgid "If someone cancels their own place, nothing is owed unless you approve a request. If staff take a paid place away, you decide on the full remaining amount. Refunds already decided are not changed."
+msgstr "If someone cancels their own place, nothing is owed unless you approve a request. If staff take a paid place away, you decide on the full remaining amount. Refunds already decided are not changed."
 
 msgid "If staff price this job, you'll get a quote to approve before it joins the queue."
 msgstr "If staff price this job, you'll get a quote to approve before it joins the queue."
@@ -32800,6 +32940,10 @@ msgstr "It has not been changed since it was issued."
 msgid "It holds names and its owner is not staff of this space. A personal-data window does not cover later runs, so the space's own manager has to take it over."
 msgstr "It holds names and its owner is not staff of this space. A personal-data window does not cover later runs, so the space's own manager has to take it over."
 
+#. js-lingui-explicit-id
+msgid "offline423.another"
+msgstr "It is another part"
+
 msgid "It is hidden from every listing and from search engines; only people with the link can open it."
 msgstr "It is hidden from every listing and from search engines; only people with the link can open it."
 
@@ -32946,6 +33090,9 @@ msgstr "Item added to To buy."
 msgid "Item available again"
 msgstr "Item available again"
 
+msgid "Item can no longer be lent"
+msgstr "Item can no longer be lent"
+
 msgid "Item created. Add a photo so members can recognise it."
 msgstr "Item created. Add a photo so members can recognise it."
 
@@ -33052,6 +33199,9 @@ msgstr "Items tracked as individual units are skipped; print their unit labels f
 
 msgid "Items waiting to be claimed"
 msgstr "Items waiting to be claimed"
+
+msgid "Its adapter is revoked or switched off and cannot be reached. Go to the machine and switch it off by hand."
+msgstr "Its adapter is revoked or switched off and cannot be reached. Go to the machine and switch it off by hand."
 
 msgid "Its code stops working at once and cannot be turned back on. People who already registered with it keep their place."
 msgstr "Its code stops working at once and cannot be turned back on. People who already registered with it keep their place."
@@ -34183,6 +34333,9 @@ msgstr "Last sheet: {recorded} recorded, {awaitingConfirmation} waiting for a se
 
 msgid "Last signed in <0/>"
 msgstr "Last signed in <0/>"
+
+msgid "Last stop: {ago}. Look at the machine before you start it."
+msgstr "Last stop: {ago}. Look at the machine before you start it."
 
 msgid "Last success"
 msgstr "Last success"
@@ -35884,9 +36037,6 @@ msgstr "Loading managers…"
 msgid "Loading members awaiting verification…"
 msgstr "Loading members awaiting verification…"
 
-msgid "Loading members..."
-msgstr "Loading members..."
-
 msgid "Loading members…"
 msgstr "Loading members…"
 
@@ -37151,6 +37301,12 @@ msgstr "Lost items"
 
 msgid "Lost or shared QR"
 msgstr "Lost or shared QR"
+
+msgid "Lost property claim not accepted"
+msgstr "Lost property claim not accepted"
+
+msgid "Lost property claims, ended guardian consent and ID card decisions."
+msgstr "Lost property claims, ended guardian consent and ID card decisions."
 
 msgid "Lost quantity"
 msgstr "Lost quantity"
@@ -38723,6 +38879,9 @@ msgstr "Member numbers"
 msgid "Member or house"
 msgstr "Member or house"
 
+msgid "Member permission changed"
+msgstr "Member permission changed"
+
 msgid "Member portal"
 msgstr "Member portal"
 
@@ -39873,6 +40032,9 @@ msgstr "Money owed is tracked without any provider; online checkout through Stri
 
 msgid "Money owed to {owner}, and how it was paid."
 msgstr "Money owed to {owner}, and how it was paid."
+
+msgid "Money owed to you recorded as settled"
+msgstr "Money owed to you recorded as settled"
 
 msgid "Money owed tracked; online checkout optional."
 msgstr "Money owed tracked; online checkout optional."
@@ -41592,14 +41754,14 @@ msgstr "No audit entries yet. Complete a workflow to start the trail."
 msgid "No authenticator code? Enter the password above, then use a passkey saved for the other account."
 msgstr "No authenticator code? Enter the password above, then use a passkey saved for the other account."
 
+msgid "No automatic refund. If staff take a paid place away or the event is cancelled, you approve or decline the full remaining amount. If a person cancels their own place, nothing is owed unless you approve their request."
+msgstr "No automatic refund. If staff take a paid place away or the event is cancelled, you approve or decline the full remaining amount. If a person cancels their own place, nothing is owed unless you approve their request."
+
 msgid "No automatic refund. When a paid booking is cancelled, nothing is owed unless you approve a member's request."
 msgstr "No automatic refund. When a paid booking is cancelled, nothing is owed unless you approve a member's request."
 
 msgid "No automatic refund. When a paid membership term is cancelled, nothing is owed unless you approve a member's request."
 msgstr "No automatic refund. When a paid membership term is cancelled, nothing is owed unless you approve a member's request."
-
-msgid "No automatic refund. When a paid registration is cancelled, nothing is owed unless you approve a member's request."
-msgstr "No automatic refund. When a paid registration is cancelled, nothing is owed unless you approve a member's request."
 
 msgid "No awards have been offered yet."
 msgstr "No awards have been offered yet."
@@ -42090,6 +42252,9 @@ msgstr "No due date set"
 
 msgid "No due time"
 msgstr "No due time"
+
+msgid "No e-mail address is stored for this guardian, so they are not told."
+msgstr "No e-mail address is stored for this guardian, so they are not told."
 
 msgid "No earlier requests found."
 msgstr "No earlier requests found."
@@ -42841,6 +43006,9 @@ msgstr "no name"
 
 msgid "No name given"
 msgstr "No name given"
+
+msgid "No name on this device"
+msgstr "No name on this device"
 
 #. js-lingui-explicit-id
 msgid "machines.reprint.paid"
@@ -44447,6 +44615,10 @@ msgid "Not configured"
 msgstr "Not configured"
 
 #. js-lingui-explicit-id
+msgid "delivery.not_confirmed"
+msgstr "Not confirmed"
+
+#. js-lingui-explicit-id
 msgid "staff.repairs.send.unconfirmed"
 msgstr "Not confirmed"
 
@@ -44467,6 +44639,9 @@ msgstr "Not created: an item is lent only through events."
 
 msgid "Not created: the system was busy. Run the plan again to retry."
 msgstr "Not created: the system was busy. Run the plan again to retry."
+
+msgid "Not created: this person doesn't meet the lending rules. Someone who manages members can check."
+msgstr "Not created: this person doesn't meet the lending rules. Someone who manages members can check."
 
 msgid "Not created: this registration is no longer eligible."
 msgstr "Not created: this registration is no longer eligible."
@@ -44508,8 +44683,8 @@ msgstr "Not enough variation"
 msgid "Not estimated"
 msgstr "Not estimated"
 
-msgid "Not every photo was uploaded, so nothing can be applied. Cancel, then choose the photos again. No card has changed."
-msgstr "Not every photo was uploaded, so nothing can be applied. Cancel, then choose the photos again. No card has changed."
+msgid "Not every photo was uploaded, so nothing can be applied yet. Try again to send the rest, or cancel. No card has changed."
+msgstr "Not every photo was uploaded, so nothing can be applied yet. Try again to send the rest, or cancel. No card has changed."
 
 msgid "not finished"
 msgstr "not finished"
@@ -45131,6 +45306,9 @@ msgstr "Nothing to check. Auto-stopped and unattributed sessions show up here."
 msgid "Nothing to choose from"
 msgstr "Nothing to choose from"
 
+msgid "Nothing to collect"
+msgstr "Nothing to collect"
+
 msgid "Nothing to collect. Every charge here is paid or waived."
 msgstr "Nothing to collect. Every charge here is paid or waived."
 
@@ -45631,6 +45809,9 @@ msgstr "Offline check-in, certificates and a project gallery"
 #. js-lingui-explicit-id
 msgid "offline.298c67a7fe65"
 msgstr "Offline evidence is missing."
+
+msgid "Offline handover to check"
+msgstr "Offline handover to check"
 
 msgid "Offline incidents"
 msgstr "Offline incidents"
@@ -47107,6 +47288,9 @@ msgstr "Open the drawer"
 
 msgid "Open the full profile editor"
 msgstr "Open the full profile editor"
+
+msgid "Open the guide"
+msgstr "Open the guide"
 
 msgid "Open the image: {alt}"
 msgstr "Open the image: {alt}"
@@ -52242,6 +52426,9 @@ msgstr "Prize rank"
 msgid "Prize recovery opened"
 msgstr "Prize recovery opened"
 
+msgid "Prize share changed"
+msgstr "Prize share changed"
+
 msgid "Prize split"
 msgstr "Prize split"
 
@@ -54897,6 +55084,10 @@ msgstr "Recorded rating: Not answered"
 msgid "Recorded service hours"
 msgstr "Recorded service hours"
 
+#. js-lingui-explicit-id
+msgid "offline423.recorded_list"
+msgstr "Recorded while this was waiting"
+
 msgid "Recorded: {name}, {count}"
 msgstr "Recorded: {name}, {count}"
 
@@ -55347,6 +55538,9 @@ msgstr "Refunds waiting for a decision"
 
 msgid "Refunds you can't decide, or that need their own amount, receipt or membership choice, are skipped and listed."
 msgstr "Refunds you can't decide, or that need their own amount, receipt or membership choice, are skipped and listed."
+
+msgid "Refunds, settled price drops, and a refund that was paid out twice (to staff)."
+msgstr "Refunds, settled price drops, and a refund that was paid out twice (to staff)."
 
 msgid "Refuse late submissions"
 msgstr "Refuse late submissions"
@@ -62109,6 +62303,9 @@ msgstr "Select a member"
 msgid "Select a member first."
 msgstr "Select a member first."
 
+msgid "Select a person"
+msgstr "Select a person"
+
 msgid "Select a product"
 msgstr "Select a product"
 
@@ -62413,6 +62610,10 @@ msgstr "Send a test to…"
 msgid "Send account link"
 msgstr "Send account link"
 
+#. js-lingui-explicit-id
+msgid "delivery.repeat.confirm"
+msgstr "Send again"
+
 msgid "Send an announcement to your members by email or in-app notice."
 msgstr "Send an announcement to your members by email or in-app notice."
 
@@ -62622,6 +62823,10 @@ msgstr "Send this announcement?"
 msgid "Send this broadcast?"
 msgstr "Send this broadcast?"
 
+#. js-lingui-explicit-id
+msgid "delivery.repeat.title"
+msgstr "Send this message again?"
+
 msgid "Send timelapses and files"
 msgstr "Send timelapses and files"
 
@@ -62753,6 +62958,9 @@ msgstr "Sent back for changes. Waiting for the applicant to edit and resubmit. Y
 
 msgid "Sent back for review"
 msgstr "Sent back for review"
+
+msgid "Sent by e-mail by default"
+msgstr "Sent by e-mail by default"
 
 msgid "Sent count"
 msgstr "Sent count"
@@ -65367,6 +65575,9 @@ msgstr "Somebody else changed this round. Your text is still here, but it cannot
 msgid "Somebody else gave or changed this role again on {changed}. It may well be meant."
 msgstr "Somebody else gave or changed this role again on {changed}. It may well be meant."
 
+msgid "Somebody who manages the machine can release it with a sign-off note, on the machine's page."
+msgstr "Somebody who manages the machine can release it with a sign-off note, on the machine's page."
+
 msgid "Someone"
 msgstr "Someone"
 
@@ -65468,8 +65679,15 @@ msgstr "Something is still owed on this ticket. Pay it first, then you can pass 
 msgid "Something left at the space? If one of these is yours, say so and staff will check with you."
 msgstr "Something left at the space? If one of these is yours, say so and staff will check with you."
 
+msgid "Something may still be open."
+msgstr "Something may still be open."
+
 msgid "Something was damaged"
 msgstr "Something was damaged"
+
+#. js-lingui-explicit-id
+msgid "offline423.check_first"
+msgstr "Something was recorded for this already. Check what is recorded before you record this one."
 
 msgid "Something was wrong"
 msgstr "Something was wrong"
@@ -66538,6 +66756,9 @@ msgstr "Staff still need to approve this job."
 msgid "Staff stop preparing it and any items held for you go back on the shelf."
 msgstr "Staff stop preparing it and any items held for you go back on the shelf."
 
+msgid "Staff took this place away and no refund policy is set, so the full remaining amount is offered. You decide."
+msgstr "Staff took this place away and no refund policy is set, so the full remaining amount is offered. You decide."
+
 msgid "Staff try to plan around it; it isn't a promise."
 msgstr "Staff try to plan around it; it isn't a promise."
 
@@ -67352,6 +67573,12 @@ msgstr "Stop the import of {tenantName} for good"
 msgid "Stop the session first."
 msgstr "Stop the session first."
 
+msgid "Stop these e-mails"
+msgstr "Stop these e-mails"
+
+msgid "Stop these e-mails for {featureLabel}"
+msgstr "Stop these e-mails for {featureLabel}"
+
 msgid "Stop these emails?"
 msgstr "Stop these emails?"
 
@@ -68148,6 +68375,9 @@ msgstr "Switch over"
 
 msgid "Switch space"
 msgstr "Switch space"
+
+msgid "Switch this off?"
+msgstr "Switch this off?"
 
 msgid "Switch to dark mode"
 msgstr "Switch to dark mode"
@@ -69210,6 +69440,10 @@ msgstr "That is not a check-in code or a card for this event."
 msgid "That is not a JSON object."
 msgstr "That is not a JSON object."
 
+#. js-lingui-explicit-id
+msgid "api.error.too_large"
+msgstr "That is too large to send. Choose a smaller file, or send fewer files at once."
+
 msgid "That look couldn't be loaded."
 msgstr "That look couldn't be loaded."
 
@@ -69359,6 +69593,9 @@ msgstr "The adapter is offline right now, so the command was not sent."
 
 msgid "The adapter was told to cancel {jobName}."
 msgstr "The adapter was told to cancel {jobName}."
+
+msgid "the add-ons for your place"
+msgstr "the add-ons for your place"
 
 msgid "The address and server this space sends email from."
 msgstr "The address and server this space sends email from."
@@ -69777,6 +70014,9 @@ msgstr "The cash-in-hand totals need finance access. You can still record cash y
 msgid "The catalogue, loans, QR and photo evidence, and everything that moves stock. The six core modules are always on; the rest are optional."
 msgstr "The catalogue, loans, QR and photo evidence, and everything that moves stock. The six core modules are always on; the rest are optional."
 
+msgid "the catering numbers"
+msgstr "the catering numbers"
+
 msgid "The certificate expires soon. Upload a renewed one."
 msgstr "The certificate expires soon. Upload a renewed one."
 
@@ -69889,6 +70129,9 @@ msgstr "The credential file couldn't be read."
 msgid "The credit will stay in history and can no longer be applied to a charge."
 msgstr "The credit will stay in history and can no longer be applied to a charge."
 
+msgid "the crew sign-up settings"
+msgstr "the crew sign-up settings"
+
 msgid "The CSV file couldn't be read."
 msgstr "The CSV file couldn't be read."
 
@@ -69968,6 +70211,9 @@ msgstr "The default plan is not taking new members. Choose another plan."
 
 msgid "The default wording of chat and SMS messages."
 msgstr "The default wording of chat and SMS messages."
+
+msgid "the deliveries"
+msgstr "the deliveries"
 
 msgid "The deny rule for {cidr} stops applying right away."
 msgstr "The deny rule for {cidr} stops applying right away."
@@ -70374,6 +70620,9 @@ msgstr "The group that receives this space's staff alerts. Add the bot to the gr
 msgid "The group that runs the space, if it has one."
 msgstr "The group that runs the space, if it has one."
 
+msgid "the grouping values"
+msgstr "the grouping values"
+
 msgid "The GSTR-1 file could not be downloaded."
 msgstr "The GSTR-1 file could not be downloaded."
 
@@ -70398,8 +70647,17 @@ msgstr "The guardian's name and contact details are erased and any consent on fi
 msgid "The guest can no longer use this pass. Any items they borrowed must still be returned."
 msgstr "The guest can no longer use this pass. Any items they borrowed must still be returned."
 
+msgid "The guest can't accept this: the person who sent it can't give out passes any more. Take it back and invite them again."
+msgstr "The guest can't accept this: the person who sent it can't give out passes any more. Take it back and invite them again."
+
+msgid "The guest can't accept this: the sponsor can't sponsor guests here any more. Take it back and invite them again with another sponsor."
+msgstr "The guest can't accept this: the sponsor can't sponsor guests here any more. Take it back and invite them again with another sponsor."
+
 msgid "The guest is marked as not attended. Scan them again if they are at the door."
 msgstr "The guest is marked as not attended. Scan them again if they are at the door."
+
+msgid "The guest you scanned last was NOT checked in: the attendee list on this device can no longer be used. Download a new list and scan the ticket again. If that is not possible, ask the event organizer."
+msgstr "The guest you scanned last was NOT checked in: the attendee list on this device can no longer be used. Download a new list and scan the ticket again. If that is not possible, ask the event organizer."
 
 msgid "The guest, as the accountable borrower"
 msgstr "The guest, as the accountable borrower"
@@ -70487,6 +70745,9 @@ msgstr "The inbox, quiet hours and digests."
 
 msgid "The incident register is switched off for this space."
 msgstr "The incident register is switched off for this space."
+
+msgid "the included hours"
+msgstr "the included hours"
 
 msgid "The initial selection is published once. Only team-approved metadata and individually approved files or links can appear."
 msgstr "The initial selection is published once. Only team-approved metadata and individually approved files or links can appear."
@@ -70716,6 +70977,9 @@ msgstr "The machine booking keeps its own machine-time charge. Linking adds no v
 msgid "The machine is in service."
 msgstr "The machine is in service."
 
+msgid "The machine is tagged out, but a session on it could not be closed. Check the machine's sessions."
+msgstr "The machine is tagged out, but a session on it could not be closed. Check the machine's sessions."
+
 msgid "The machine is under repair at that time."
 msgstr "The machine is under repair at that time."
 
@@ -70727,6 +70991,9 @@ msgstr "The machine time price changed. Review the new price before replacing."
 
 msgid "the machines and categories you can limit to"
 msgstr "the machines and categories you can limit to"
+
+msgid "the machines of this space"
+msgstr "the machines of this space"
 
 msgid "The mail could not be handed over. Try again."
 msgstr "The mail could not be handed over. Try again."
@@ -70828,8 +71095,15 @@ msgstr "The membership ends now. Their record, titles, profile and application a
 msgid "The membership history timeline in words for staff and the member."
 msgstr "The membership history timeline in words for staff and the member."
 
+msgid "the membership plans"
+msgstr "the membership plans"
+
 msgid "The membership term ends now and no renewal is raised from it. Charges already recorded stay. Start a new term to undo this."
 msgstr "The membership term ends now and no renewal is raised from it. Charges already recorded stay. Start a new term to undo this."
+
+#. js-lingui-explicit-id
+msgid "delivery.not_confirmed.text"
+msgstr "The message may have arrived. Ask the person before you send it again."
 
 #. js-lingui-explicit-id
 msgid "staff.repairs.send.unconfirmed_advice"
@@ -71440,8 +71714,14 @@ msgstr "The project URL must start with https://."
 msgid "The proposed shares exceed the prize amount."
 msgstr "The proposed shares exceed the prize amount."
 
+msgid "The provider could not be asked about this refund. Check the payment at the provider."
+msgstr "The provider could not be asked about this refund. Check the payment at the provider."
+
 msgid "The provider did not accept the test."
 msgstr "The provider did not accept the test."
+
+msgid "The provider shows no refund so far. It may still arrive: check the payment at the provider, or send the same request again."
+msgstr "The provider shows no refund so far. It may still arrive: check the payment at the provider, or send the same request again."
 
 msgid "The public access token is the last part of the link Grafana gives when you share a dashboard publicly."
 msgstr "The public access token is the last part of the link Grafana gives when you share a dashboard publicly."
@@ -71597,6 +71877,9 @@ msgstr "The required form is complete"
 msgid "The REST API, its reference, signed clients, webhooks and devices."
 msgstr "The REST API, its reference, signed clients, webhooks and devices."
 
+msgid "the restores of this space"
+msgstr "the restores of this space"
+
 msgid "The result changed since you started this correction."
 msgstr "The result changed since you started this correction."
 
@@ -71738,6 +72021,9 @@ msgstr "The schedule is inactive or was skipped, so nothing was generated."
 msgid "The scheduled archive and purge of {cardName} will not run."
 msgstr "The scheduled archive and purge of {cardName} will not run."
 
+msgid "The scheduled purge is waiting."
+msgstr "The scheduled purge is waiting."
+
 msgid "The screen stops showing this space at once and shows a new pairing code."
 msgstr "The screen stops showing this space at once and shows a new pairing code."
 
@@ -71801,8 +72087,14 @@ msgstr "The server enforces the deployment's ceiling and counts stored files plu
 msgid "The server fills this picture or code at issue time; the PDF preview shows samples."
 msgstr "The server fills this picture or code at issue time; the PDF preview shows samples."
 
+msgid "The server is not ready to move this space: check its encryption key, key service and file storage, then export again."
+msgstr "The server is not ready to move this space: check its encryption key, key service and file storage, then export again."
+
 msgid "The server never received them, so those guests do not count as checked in. This can't be undone."
 msgstr "The server never received them, so those guests do not count as checked in. This can't be undone."
+
+msgid "The server no longer takes this handover from this Station. The space may have been archived or moved to another server. Keep this evidence and ask a Space Manager where to record it."
+msgstr "The server no longer takes this handover from this Station. The space may have been archived or moved to another server. Keep this evidence and ask a Space Manager where to record it."
 
 msgid "The server refused the last attempt: {refusal}"
 msgstr "The server refused the last attempt: {refusal}"
@@ -71815,6 +72107,9 @@ msgstr "The server tries again every few minutes. Until then these people are no
 
 msgid "The server version changed. Your local edits are retained. Reload the saved version or reapply your edits to the latest version, then review and save."
 msgstr "The server version changed. Your local edits are retained. Reload the saved version or reapply your edits to the latest version, then review and save."
+
+msgid "The server you move to needs encryption of personal data on too, or it refuses the file."
+msgstr "The server you move to needs encryption of personal data on too, or it refuses the file."
 
 msgid "The service answered correctly."
 msgstr "The service answered correctly."
@@ -71931,6 +72226,9 @@ msgstr "The space is active here. The receipt from the old server was used."
 msgid "The space is checking your payment. Do not pay again."
 msgstr "The space is checking your payment. Do not pay again."
 
+msgid "The space is not accepting changes right now. This handover is kept on this device and sent by itself once the space accepts changes again. If this shift ends first, record it online."
+msgstr "The space is not accepting changes right now. This handover is kept on this device and sent by itself once the space accepts changes again. If this shift ends first, record it online."
+
 msgid "The space is not known yet."
 msgstr "The space is not known yet."
 
@@ -71978,6 +72276,9 @@ msgstr "The space stops answering at {domain}. Links and QR codes that use it st
 
 msgid "The space takes account-less requests with a name, phone and verified email. Staff sign-in remains available. Account-less self-checkout needs its own switch."
 msgstr "The space takes account-less requests with a name, phone and verified email. Staff sign-in remains available. Account-less self-checkout needs its own switch."
+
+msgid "The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open."
+msgstr "The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open."
 
 msgid "The space will tell you how to pay. Keep this page to check on your gift."
 msgstr "The space will tell you how to pay. Keep this page to check on your gift."
@@ -72216,6 +72517,12 @@ msgstr "The time to send these check-ins is over. Tell an organiser, then remove
 msgid "The token BotFather gave you. It is stored encrypted and never shown again."
 msgstr "The token BotFather gave you. It is stored encrypted and never shown again."
 
+msgid "the tools you still have to return"
+msgstr "the tools you still have to return"
+
+msgid "the tracks you can limit this invitation to"
+msgstr "the tracks you can limit this invitation to"
+
 msgid "The transfer, UPI or cheque reference. Required."
 msgstr "The transfer, UPI or cheque reference. Required."
 
@@ -72308,6 +72615,9 @@ msgstr "The watch has closed."
 
 msgid "The watermark changed."
 msgstr "The watermark changed."
+
+msgid "the ways to pay"
+msgstr "the ways to pay"
 
 msgid "The web server refused an 8 MiB upload chunk (HTTP 413). Raise its /api/ request-body limit (nginx client_max_body_size) to at least 10m, then resume this upload."
 msgstr "The web server refused an 8 MiB upload chunk (HTTP 413). Raise its /api/ request-body limit (nginx client_max_body_size) to at least 10m, then resume this upload."
@@ -72543,6 +72853,9 @@ msgstr "These limits are enforced by the server on everything sent to this point
 
 msgid "These machines are shared with other queues."
 msgstr "These machines are shared with other queues."
+
+msgid "These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off."
+msgstr "These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off."
 
 msgid "These open the staff console, where your account may do them."
 msgstr "These open the staff console, where your account may do them."
@@ -73827,6 +74140,12 @@ msgstr "This machine is locked out until its overdue maintenance is done."
 msgid "This machine is locked out."
 msgstr "This machine is locked out."
 
+msgid "This machine is locked out. It may still be running: check it."
+msgstr "This machine is locked out. It may still be running: check it."
+
+msgid "This machine is NOT tagged out. Switch it off by hand, then try again."
+msgstr "This machine is NOT tagged out. Switch it off by hand, then try again."
+
 msgid "This machine is out of service for repair at that time."
 msgstr "This machine is out of service for repair at that time."
 
@@ -73845,11 +74164,23 @@ msgstr "This machine is retired, so it can't be changed. Reactivate it first."
 msgid "This machine is retired, so its details and status are read-only. Reactivate it to change them."
 msgstr "This machine is retired, so its details and status are read-only. Reactivate it to change them."
 
+msgid "This machine is tagged out for safety and cannot be started."
+msgstr "This machine is tagged out for safety and cannot be started."
+
 msgid "This machine is tagged out for safety and cannot be used until staff release it."
 msgstr "This machine is tagged out for safety and cannot be used until staff release it."
 
+msgid "This machine is tagged out for safety. Nothing was started. Somebody who manages the machine can release it on the machine's page."
+msgstr "This machine is tagged out for safety. Nothing was started. Somebody who manages the machine can release it on the machine's page."
+
+msgid "This machine is tagged out. Switch it off by hand and check it."
+msgstr "This machine is tagged out. Switch it off by hand and check it."
+
 msgid "This machine isn't available for sessions here. Ask staff if you think it should be."
 msgstr "This machine isn't available for sessions here. Ask staff if you think it should be."
+
+msgid "This machine may still be running. Go to it and check."
+msgstr "This machine may still be running. Go to it and check."
 
 msgid "This machine needs a test that cannot be taken right now. Ask the machine's manager."
 msgstr "This machine needs a test that cannot be taken right now. Ask the machine's manager."
@@ -73862,6 +74193,12 @@ msgstr "This machine type has stopped taking requests. Choose another type."
 
 msgid "This machine type needs a quote the member approves first. Send a quote instead."
 msgstr "This machine type needs a quote the member approves first. Send a quote instead."
+
+msgid "This machine was stopped in the meantime. Look at the machine. If it is safe, press “{button}” again."
+msgstr "This machine was stopped in the meantime. Look at the machine. If it is safe, press “{button}” again."
+
+msgid "This machine was switched off automatically in the meantime. Look at the machine. If it is safe, press “{button}” again."
+msgstr "This machine was switched off automatically in the meantime. Look at the machine. If it is safe, press “{button}” again."
 
 msgid "this makerspace"
 msgstr "this makerspace"
@@ -73952,6 +74289,10 @@ msgstr "This member's account has no number on file."
 
 msgid "This membership has been revoked, so bookings can't be changed. Contact the space."
 msgstr "This membership has been revoked, so bookings can't be changed. Contact the space."
+
+#. js-lingui-explicit-id
+msgid "delivery.not_sent_in_time"
+msgstr "This message was not sent in time. Send it again if it is still needed."
 
 msgid "This module has a usage limit on this platform. Ask the platform administrator to turn it on."
 msgstr "This module has a usage limit on this platform. Ask the platform administrator to turn it on."
@@ -74156,6 +74497,9 @@ msgstr "This person already has a place at the event. Name someone else for this
 msgid "This person already has a place. The buyer can name someone else."
 msgstr "This person already has a place. The buyer can name someone else."
 
+msgid "This person already has a session running on this machine."
+msgstr "This person already has a session running on this machine."
+
 msgid "This person already has a staff row here. Change or restore it."
 msgstr "This person already has a staff row here. Change or restore it."
 
@@ -74174,6 +74518,9 @@ msgstr "This person can no longer register through the series list. Add them aga
 msgid "This person can't get a guest pass here. Ask space staff."
 msgstr "This person can't get a guest pass here. Ask space staff."
 
+msgid "This person doesn't meet the rules for this. Someone who manages members can check."
+msgstr "This person doesn't meet the rules for this. Someone who manages members can check."
+
 msgid "This person has no charges in this view. Try the All tab."
 msgstr "This person has no charges in this view. Try the All tab."
 
@@ -74182,6 +74529,21 @@ msgstr "This person has no email address on their account, so no reminder can be
 
 msgid "This person has no sign-in, so you can download the file here and hand it over."
 msgstr "This person has no sign-in, so you can download the file here and hand it over."
+
+msgid "This person has not been given access to this machine yet."
+msgstr "This person has not been given access to this machine yet."
+
+msgid "This person has to accept the space's current waiver in their member area first."
+msgstr "This person has to accept the space's current waiver in their member area first."
+
+msgid "This person has to book this machine before using it."
+msgstr "This person has to book this machine before using it."
+
+msgid "This person has to check in at the space first."
+msgstr "This person has to check in at the space first."
+
+msgid "This person has to pass the required test before using this machine."
+msgstr "This person has to pass the required test before using this machine."
 
 msgid "This person has turned these emails off."
 msgstr "This person has turned these emails off."
@@ -74194,6 +74556,9 @@ msgstr "This person is marked as not having attended this shift and no hours are
 
 msgid "This person is no longer recorded as a minor."
 msgstr "This person is no longer recorded as a minor."
+
+msgid "This person is not an active member of this space."
+msgstr "This person is not an active member of this space."
 
 msgid "This person is told when the file is ready and downloads it from their own account."
 msgstr "This person is told when the file is ready and downloads it from their own account."
@@ -74224,6 +74589,21 @@ msgstr "This person will no longer be subject to the minor rules. Their consent 
 
 msgid "This person will not be able to make new requests in any space."
 msgstr "This person will not be able to make new requests in any space."
+
+msgid "This person's access to this machine has ended. Renew it first."
+msgstr "This person's access to this machine has ended. Renew it first."
+
+msgid "This person's account is restricted, so they can't use machines right now."
+msgstr "This person's account is restricted, so they can't use machines right now."
+
+msgid "this person's data requests"
+msgstr "this person's data requests"
+
+msgid "this person's machine access"
+msgstr "this person's machine access"
+
+msgid "This person's membership is paused in this space. Someone who manages members can resume it."
+msgstr "This person's membership is paused in this space. Someone who manages members can resume it."
 
 msgid "This photo appears on the public event page."
 msgstr "This photo appears on the public event page."
@@ -74598,6 +74978,9 @@ msgstr "this series"
 msgid "This series is not public, so members cannot buy a pass. Turn on Public occurrences in Settings to sell it."
 msgstr "This series is not public, so members cannot buy a pass. Turn on Public occurrences in Settings to sell it."
 
+msgid "This server cannot move a space yet, because encryption of personal data is off."
+msgstr "This server cannot move a space yet, because encryption of personal data is off."
+
 msgid "This server has no platform key. Set BACKUP_AGE_RECIPIENT on the server, then export again."
 msgstr "This server has no platform key. Set BACKUP_AGE_RECIPIENT on the server, then export again."
 
@@ -74659,6 +75042,9 @@ msgstr "This sign-in finishes in the Space Works app on this phone. If the app d
 
 msgid "This sign-in link has expired or was opened in another tab. Start again from the sign-in page."
 msgstr "This sign-in link has expired or was opened in another tab. Start again from the sign-in page."
+
+msgid "This signatory is outside your unit. Only staff who manage the whole space can change or remove them."
+msgstr "This signatory is outside your unit. Only staff who manage the whole space can change or remove them."
 
 msgid "This signature belongs to a different consent record. Review the consent before trying again."
 msgstr "This signature belongs to a different consent record. Review the consent before trying again."
@@ -77047,6 +77433,9 @@ msgstr "Unnamed registration"
 
 msgid "Unnamed screen"
 msgstr "Unnamed screen"
+
+msgid "Unpack the zip and choose the photos themselves; they are sent one after the other."
+msgstr "Unpack the zip and choose the photos themselves; they are sent one after the other."
 
 msgid "Unpaid"
 msgstr "Unpaid"
@@ -79808,6 +80197,9 @@ msgstr "We couldn't sign you in with that account. Try again."
 msgid "We do not know when this was paid. It may have been before the deadline. Check before you refund."
 msgstr "We do not know when this was paid. It may have been before the deadline. Check before you refund."
 
+msgid "We do not know whether this machine was tagged out. Switch it off by hand and check here."
+msgstr "We do not know whether this machine was tagged out. Switch it off by hand and check here."
+
 msgid "We don't recognise this device or network, so we need one more check."
 msgstr "We don't recognise this device or network, so we need one more check."
 
@@ -80303,6 +80695,9 @@ msgstr "What the job will use"
 
 msgid "What the licence asks of you"
 msgstr "What the licence asks of you"
+
+msgid "what the refund policy suggests"
+msgstr "what the refund policy suggests"
 
 msgid "What the shop sells, online and at the desk."
 msgstr "What the shop sells, online and at the desk."
@@ -82963,6 +83358,9 @@ msgstr "Your one-person team appears after you confirm your place."
 
 msgid "Your operator shift doesn't allow QR lookup."
 msgstr "Your operator shift doesn't allow QR lookup."
+
+msgid "your options for this job"
+msgstr "your options for this job"
 
 msgid "Your order"
 msgstr "Your order"

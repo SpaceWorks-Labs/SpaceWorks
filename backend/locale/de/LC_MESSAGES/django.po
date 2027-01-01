@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-26 21:31+0530\n"
+"POT-Creation-Date: 2027-01-01 08:57+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -177,6 +177,18 @@ msgstr "Diese Konten können nicht automatisch verknüpft werden."
 
 msgid "This account cannot link another account."
 msgstr "Dieses Konto kann kein anderes Konto verknüpfen."
+
+msgid "Your Space Works accounts were linked"
+msgstr "Deine Space-Works-Konten wurden verknüpft"
+
+msgid ""
+"Two Space Works accounts were linked into one. Sign in with the account you "
+"were signed in to when you linked them; the other account no longer signs "
+"in, and its history and roles now belong to the remaining account.\n"
+"\n"
+"If you did not do this, contact your makerspace or the platform operator at "
+"once."
+msgstr "Zwei Space-Works-Konten wurden zu einem verknüpft. Melde dich mit dem Konto an, mit dem du beim Verknüpfen angemeldet warst; mit dem anderen ist keine Anmeldung mehr möglich, und sein Verlauf und seine Rollen gehören jetzt zum verbleibenden Konto.\n\nWenn du das nicht warst, wende dich sofort an deinen Makerspace oder an den Plattformbetreiber."
 
 msgid "Add an email address to this account first."
 msgstr "Füge diesem Konto zuerst eine E-Mail-Adresse hinzu."
@@ -779,8 +791,8 @@ msgstr ""
 "leer."
 
 msgid ""
-"List one to eight supported upstream sign-in providers, for example [\"google"
-"\"]."
+"List one to eight supported upstream sign-in providers, for example "
+"[\"google\"]."
 msgstr ""
 "Gib ein bis acht unterstützte vorgelagerte Anmeldeanbieter an, zum Beispiel "
 "[\"google\"]."
@@ -1469,6 +1481,10 @@ msgstr "Wähle, ob diese Angabe gespeichert werden soll."
 
 msgid "Review your saved date of birth."
 msgstr "Prüfe dein gespeichertes Geburtsdatum."
+
+#, python-format
+msgid "When: %(sent_at)s"
+msgstr "Wann: %(sent_at)s"
 
 msgid "New sign-in to your Space Works account"
 msgstr "Neue Anmeldung bei deinem Space Works-Konto"
@@ -2248,7 +2264,7 @@ msgid "Ids must be unique."
 msgstr "IDs müssen eindeutig sein."
 
 msgid "Nothing was changed: one item could not be decided."
-msgstr "Es wurde nichts geändert: Ein Artikel konnte nicht entschieden werden."
+msgstr "Nichts wurde geändert: Ein Artikel konnte nicht entschieden werden."
 
 msgid "Use accept or reject."
 msgstr "Nutze accept oder reject."
@@ -2260,6 +2276,12 @@ msgid "Multiple items have this name. Rename one before importing this row."
 msgstr ""
 "Mehrere Artikel haben diesen Namen. Benenne einen um, bevor du diese Zeile "
 "importierst."
+
+msgid "This image is already in use."
+msgstr "Dieses Bild ist bereits in Gebrauch."
+
+msgid "The image changed. Retry the import."
+msgstr "Das Bild hat sich geändert. Wiederhole den Import."
 
 msgid "Verify mode needs the unit that will review the rows."
 msgstr "Der Prüfmodus braucht den Bereich, der die Zeilen prüft."
@@ -2284,9 +2306,6 @@ msgstr "Speichere die Datei als CSV UTF-8 und versuche es erneut."
 
 msgid "This archive is too large."
 msgstr "Dieses Archiv ist zu groß."
-
-msgid "This image is already in use."
-msgstr "Dieses Bild ist bereits in Gebrauch."
 
 msgid "This item name appears more than once in the file."
 msgstr "Dieser Artikelname kommt in der Datei mehr als einmal vor."
@@ -4329,6 +4348,9 @@ msgstr "Kaution konnte nicht abgeschlossen werden"
 msgid "Unfinished deposit closures retried"
 msgstr "Nicht abgeschlossene Kautionsabschlüsse erneut versucht"
 
+msgid "Team fee became due"
+msgstr "Teamgebühr ist fällig geworden"
+
 msgid "Team charge could not be closed"
 msgstr "Teamforderung konnte nicht abgeschlossen werden"
 
@@ -4769,6 +4791,9 @@ msgstr "Maschinensitzung bestätigt"
 
 msgid "Machine session charge raised"
 msgstr "Forderung für Maschinensitzung erstellt"
+
+msgid "Machine session could not be closed"
+msgstr "Maschinensitzung konnte nicht beendet werden"
 
 msgid "Device session not opened"
 msgstr "Gerätesitzung nicht geöffnet"
@@ -5793,6 +5818,9 @@ msgstr "Kiosk-Wiederholung geklärt"
 msgid "Kiosk replay succeeded"
 msgstr "Kiosk-Wiederholung erfolgreich"
 
+msgid "Offline handover recorded with unmet rules"
+msgstr "Offline-Übergabe mit nicht erfüllten Regeln erfasst"
+
 msgid "Kiosk station created"
 msgstr "Kiosk-Station erstellt"
 
@@ -6427,11 +6455,11 @@ msgstr "Connect für Zahlungen eingerichtet"
 msgid "Payments connect onboarding started"
 msgstr "Einrichtung von Connect für Zahlungen gestartet"
 
-msgid "Payments connect previous account could not be revoked"
-msgstr "Vorheriges Connect-Konto für Zahlungen konnte nicht widerrufen werden"
-
 msgid "Payments connect previous authorization revoked"
 msgstr "Vorherige Connect-Autorisierung für Zahlungen widerrufen"
+
+msgid "Payments connect previous account could not be revoked"
+msgstr "Vorheriges Connect-Konto für Zahlungen konnte nicht widerrufen werden"
 
 msgid "Payments connect status update ignored"
 msgstr "Statusaktualisierung von Connect für Zahlungen ignoriert"
@@ -8746,6 +8774,21 @@ msgstr "Erstattung der Hosting-Zahlung gesendet"
 msgid "Hosting payment refund refused"
 msgstr "Erstattung der Hosting-Zahlung abgelehnt"
 
+msgid "Hosting payment refund not shown by the provider yet"
+msgstr "Erstattung der Hosting-Zahlung beim Anbieter noch nicht sichtbar"
+
+msgid "Hosting payment refund found at the provider"
+msgstr "Erstattung der Hosting-Zahlung beim Anbieter gefunden"
+
+msgid "Hosting payment refunded in part by hand"
+msgstr "Hosting-Zahlung teilweise von Hand erstattet"
+
+msgid "Hosting payment refund failed after it was made"
+msgstr "Erstattung der Hosting-Zahlung nachträglich fehlgeschlagen"
+
+msgid "Hosting payment to be settled outside the app"
+msgstr "Hosting-Zahlung wird außerhalb der App ausgeglichen"
+
 msgid "Hosting invoice checkout closure failed"
 msgstr "Schließen der Kasse für die Hosting-Rechnung fehlgeschlagen"
 
@@ -8787,6 +8830,9 @@ msgstr "Löschen des Beschaffungsbelegs fehlgeschlagen"
 
 msgid "Procurement restock skipped"
 msgstr "Nachbestellung der Beschaffung übersprungen"
+
+msgid "Shop pickup reminder sent"
+msgstr "Abholerinnerung für den Shop gesendet"
 
 msgid "Shop reorder failed"
 msgstr "Nachbestellung im Shop fehlgeschlagen"
@@ -8883,6 +8929,9 @@ msgstr "Hinweis zum Ablauf der Ausleihe bestätigt"
 
 msgid "Machine authority notice queued"
 msgstr "Hinweis zur Maschinenberechtigung eingereiht"
+
+msgid "Payment account warning queued"
+msgstr "Warnung zum Zahlungskonto eingereiht"
 
 msgid "Hosting billing contacts updated"
 msgstr "Abrechnungskontakte des Hostings aktualisiert"
@@ -9232,6 +9281,11 @@ msgstr "Sicherungen"
 
 msgid "That restore point does not exist."
 msgstr "Diesen Wiederherstellungspunkt gibt es nicht."
+
+msgid ""
+"Changes to this space are paused while it is moved or restored. Nothing was "
+"changed. Try again when that has finished."
+msgstr "Änderungen an diesem Space sind pausiert, solange er umgezogen oder wiederhergestellt wird. Nichts wurde geändert. Versuche es erneut, wenn das abgeschlossen ist."
 
 msgid "The recipient must be text."
 msgstr "Der Empfänger muss Text sein."
@@ -9650,12 +9704,7 @@ msgid ""
 "space, and this server does not have the key they were written with. That "
 "can happen after an older backup of the whole server was restored. No master "
 "key setting can change this. Nothing was changed."
-msgstr ""
-"Diese Sicherung enthält Werte unter Version %(versions)s des "
-"Verschlüsselungsschlüssels dieses Space, und dieser Server hat den Schlüssel "
-"nicht, mit dem sie geschrieben wurden. Das kann passieren, nachdem eine "
-"ältere Sicherung des ganzen Servers wiederhergestellt wurde. Keine "
-"Einstellung des Hauptschlüssels kann das ändern. Es wurde nichts geändert."
+msgstr "Diese Sicherung enthält Werte unter Version %(versions)s des Verschlüsselungsschlüssels dieses Space, und dieser Server hat den Schlüssel nicht, mit dem sie geschrieben wurden. Das kann passieren, nachdem eine ältere Sicherung des ganzen Servers wiederhergestellt wurde. Keine Einstellung des Hauptschlüssels kann das ändern. Nichts wurde geändert."
 
 #, python-format
 msgid ""
@@ -9668,6 +9717,12 @@ msgstr ""
 "Verschlüsselungsschlüssels dieses Space, und dieser Server kann diesen "
 "Schlüssel nicht öffnen. Wenn der Hauptschlüssel seit der Sicherung geändert "
 "wurde, setze den früheren als PII_MASTER_KEY_PREVIOUS und versuche es erneut."
+
+msgid ""
+"This backup holds encrypted personal data, and encryption is switched off on "
+"this server now. Switch it on again (PII_ENCRYPTION_ENABLED=True), restart "
+"the server and restore again. Nothing was changed."
+msgstr "Diese Sicherung enthält verschlüsselte personenbezogene Daten, und die Verschlüsselung ist auf diesem Server jetzt ausgeschaltet. Schalte sie wieder ein (PII_ENCRYPTION_ENABLED=True), starte den Server neu und stelle die Sicherung noch einmal wieder her. Nichts wurde geändert."
 
 #, python-format
 msgid ""
@@ -9736,6 +9791,18 @@ msgstr "Eine andere Wiederherstellung läuft bereits."
 msgid "A whole-platform restore or quiescence is active."
 msgstr ""
 "Eine Wiederherstellung oder ein Ruhezustand der gesamten Plattform ist aktiv."
+
+msgid ""
+"This server could not use its encryption keys for this backup. Check "
+"PII_MASTER_KEY and PII_SEARCH_HASH_KEY and restore again. Nothing was "
+"changed."
+msgstr "Dieser Server konnte seine Schlüssel für diese Sicherung nicht verwenden. Prüfe PII_MASTER_KEY und PII_SEARCH_HASH_KEY und stelle die Sicherung noch einmal wieder her. Nichts wurde geändert."
+
+#, python-format
+msgid ""
+"The restore stopped because of an unexpected error (%(error)s). The server "
+"log has the details. Nothing was changed."
+msgstr "Die Wiederherstellung wurde wegen eines unerwarteten Fehlers (%(error)s) abgebrochen. Einzelheiten stehen im Serverprotokoll. Nichts wurde geändert."
 
 msgid "Only the platform superadmin restores a makerspace."
 msgstr "Nur der Plattform-Superadmin stellt einen Makerspace wieder her."
@@ -11845,6 +11912,16 @@ msgstr "Apple Wallet"
 msgid "Google Wallet"
 msgstr "Google Wallet"
 
+msgid "There is news about your ID card request."
+msgstr "Es gibt Neuigkeiten zu deinem Ausweisantrag."
+
+#, python-format
+msgid "Ask the staff at %(space)s for details."
+msgstr "Frage das Team von %(space)s nach Einzelheiten."
+
+msgid "Open My cards for details."
+msgstr "Öffne Meine Ausweise für Einzelheiten."
+
 msgid "Your card is ready. Open My cards to see, save or download it."
 msgstr ""
 "Dein Ausweis ist bereit. Öffne „Meine Ausweise“, um ihn anzusehen, zu "
@@ -11857,11 +11934,6 @@ msgstr "Dein Ausweis für %(event)s ist unter „Meine Ausweise“ bereit."
 msgid "the event"
 msgstr "die Veranstaltung"
 
-msgid "There is news about your ID card request. Open My cards for details."
-msgstr ""
-"Es gibt Neuigkeiten zu deiner Ausweisanfrage. Öffne „Meine Ausweise“ für "
-"Details."
-
 #, python-format
 msgid "%(space)s: your card"
 msgstr "%(space)s: dein Ausweis"
@@ -11873,8 +11945,17 @@ msgid ""
 "A card design was submitted for approval. Open Member cards › Card design to "
 "review it."
 msgstr ""
-"Ein Ausweisdesign wurde zur Genehmigung eingereicht. Öffne Mitgliedsausweise "
-"› Ausweisdesign, um es zu prüfen."
+"Ein Ausweisdesign wurde zur Genehmigung eingereicht. Öffne "
+"Mitgliedsausweise › Ausweisdesign, um es zu prüfen."
+
+msgid "Your card design request was withdrawn"
+msgstr "Dein Antrag zum Ausweisdesign wurde zurückgezogen"
+
+#, python-format
+msgid ""
+"The design %(name)s was changed or published, so your approval request was "
+"withdrawn. Open Member cards › Card design to check it."
+msgstr "Das Design %(name)s wurde geändert oder veröffentlicht, deshalb wurde dein Antrag auf Freigabe zurückgezogen. Öffne Mitgliedsausweise › Ausweisdesign, um es zu prüfen."
 
 msgid "Reminder: please add a new photo for your card."
 msgstr "Erinnerung: Bitte füge ein neues Foto für deinen Ausweis hinzu."
@@ -12001,9 +12082,10 @@ msgstr ""
 msgid "Zips inside zips are not accepted."
 msgstr "ZIP-Dateien in ZIP-Dateien werden nicht akzeptiert."
 
-msgid "A zip can be at most 200 MB. Split it into several."
-msgstr ""
-"Eine ZIP-Datei darf höchstens 200 MB groß sein. Teile sie auf mehrere auf."
+msgid ""
+"Unpack the zip and choose the photos themselves; they are sent one after the "
+"other."
+msgstr "Entpacke die ZIP-Datei und wähle die Fotos selbst aus; sie werden nacheinander gesendet."
 
 msgid "That zip has too many files."
 msgstr "Diese ZIP-Datei enthält zu viele Dateien."
@@ -12353,6 +12435,9 @@ msgstr "Sende ein gültiges Update-Tag für den Pass."
 msgid "The pass is temporarily unavailable."
 msgstr "Der Pass ist vorübergehend nicht verfügbar."
 
+msgid "That is too large to send in one request."
+msgstr "Das ist zu groß für eine einzelne Anfrage."
+
 msgid "Deadline exceeded"
 msgstr "Zeitlimit überschritten"
 
@@ -12676,6 +12761,12 @@ msgstr ""
 "%(name)s hat einen abgeschlossenen Auftrag gemeldet. Prüfe den Bericht unter "
 "„Geräte“, bevor das Mitglied informiert wird."
 
+#, python-format
+msgid ""
+"%(name)s could not be switched off automatically and may still be running. "
+"Please check it."
+msgstr "%(name)s konnte nicht automatisch ausgeschaltet werden und läuft vielleicht noch. Bitte prüfe das."
+
 msgid "Unsupported device signature version."
 msgstr "Nicht unterstützte Version der Gerätesignatur."
 
@@ -12827,6 +12918,15 @@ msgstr "Das Druckerziel ist nicht mehr verfügbar."
 
 msgid "A printer or adapter device is required."
 msgstr "Ein Drucker oder Adaptergerät ist erforderlich."
+
+#, python-format
+msgid "%(machine)s: a print result needs review"
+msgstr "%(machine)s: Ein Druckergebnis muss geprüft werden"
+
+msgid ""
+"The reported result could not be applied, so the job is still open. Review "
+"it in the printer settings of this machine type."
+msgstr "Das gemeldete Ergebnis konnte nicht übernommen werden, der Auftrag ist daher noch offen. Prüfe ihn in den Druckereinstellungen dieses Maschinentyps."
 
 msgid "Required for a machine target."
 msgstr "Für ein Maschinenziel erforderlich."
@@ -13091,6 +13191,11 @@ msgid ""
 msgstr ""
 "Du kannst nur eine Maschine verknüpfen, die dein Bereich hinzugefügt hat und "
 "die von keinem funktionierenden Adapter bedient wird."
+
+msgid ""
+"The machine was stopped after this screen was loaded. Look at the machine, "
+"then start it again."
+msgstr "Die Maschine wurde gestoppt, nachdem diese Ansicht geladen wurde. Sieh dir die Maschine an und starte sie dann erneut."
 
 msgid "Not a valid id."
 msgstr "Keine gültige ID."
@@ -13393,6 +13498,11 @@ msgstr "Prüfwarteschlange für Reiseunterstützung"
 msgid "Sign in to review the current queue."
 msgstr "Melde dich an, um die aktuelle Warteschlange zu prüfen."
 
+msgid ""
+"A deadline could not be applied after several tries and will not be tried "
+"again. Check the queue and settle it by hand."
+msgstr "Eine Frist konnte nach mehreren Versuchen nicht angewendet werden und wird nicht erneut versucht. Prüfe die Warteschlange und erledige den Fall von Hand."
+
 #, python-brace-format
 msgid "{count} items are awaiting review."
 msgstr "{count} Einträge warten auf Prüfung."
@@ -13443,6 +13553,12 @@ msgstr "Alter zum überarbeiteten Beginn der Veranstaltung prüfen."
 
 msgid "Event pii unavailable."
 msgstr "PII der Veranstaltung nicht verfügbar."
+
+msgid ""
+"This server cannot collect ages because protected-data encryption is off, so "
+"people register without the age question. Remove the question, or ask the "
+"server operator to turn encryption on."
+msgstr "Ohne Datenverschlüsselung erfasst dieser Server kein Alter; Anmeldungen laufen ohne Altersfrage. Entferne sie oder bitte den Serverbetreiber, die Verschlüsselung einzuschalten."
 
 msgid "Account key changed."
 msgstr "Kontoschlüssel geändert."
@@ -13725,6 +13841,19 @@ msgstr "Die Vorgangs-ID wurde bereits verwendet."
 
 msgid "Install the default design before saving its artwork."
 msgstr "Installiere den Standardentwurf, bevor du sein Artwork speicherst."
+
+#, python-format
+msgid "Not all certificates for %(title)s were issued"
+msgstr "Nicht alle Zertifikate für %(title)s wurden ausgestellt"
+
+#, python-format
+msgid "%(count)s certificate for %(title)s could not be issued."
+msgid_plural "%(count)s certificates for %(title)s could not be issued."
+msgstr[0] "%(count)s Zertifikat für %(title)s konnte nicht ausgestellt werden."
+msgstr[1] "%(count)s Zertifikate für %(title)s konnten nicht ausgestellt werden."
+
+msgid "Open the event's certificates to see for whom and to issue again."
+msgstr "Öffne die Zertifikate der Veranstaltung, um zu sehen, für wen, und stelle sie erneut aus."
 
 msgid "Choose 1–10000 certificate subjects."
 msgstr "Wähle 1–10000 Zertifikatsempfangende."
@@ -14053,6 +14182,11 @@ msgstr ""
 msgid "Choose an active account of this space."
 msgstr "Wähle ein aktives Konto dieses Space."
 
+msgid ""
+"Your role is limited to one unit, so you can only manage signatories from "
+"your unit."
+msgstr "Deine Rolle ist auf eine Einheit beschränkt. Du kannst nur Unterzeichnende aus deiner Einheit verwalten."
+
 msgid "Upload and finalise the signature image first."
 msgstr "Lade zuerst das Unterschriftsbild hoch und finalisiere es."
 
@@ -14155,6 +14289,11 @@ msgstr "Dieses Zertifikat ist gültig. Es wurde von {issuer} ausgestellt."
 #, python-brace-format
 msgid "This certificate is no longer valid. {reason}"
 msgstr "Dieses Zertifikat ist nicht mehr gültig. {reason}"
+
+msgid ""
+"The certificates are issued without public verification. Only staff who are "
+"not limited to a unit can switch it on for this event."
+msgstr "Die Zertifikate werden ohne öffentliche Überprüfung ausgestellt. Nur Teammitglieder ohne Einheitenbeschränkung können sie für diese Veranstaltung einschalten."
 
 msgid "Choose a named stock and light/dark theme."
 msgstr "Wähle ein benanntes Format und ein helles oder dunkles Design."
@@ -15805,6 +15944,32 @@ msgstr ""
 "erneut bezahlt werden. Öffne deine Preise, prüfe deine Angaben zum "
 "Zahlungsempfänger und gib sie erneut an."
 
+#, python-format
+msgid "Your share of the prize for %(title)s changed"
+msgstr "Dein Anteil am Preis für %(title)s hat sich geändert"
+
+#, python-format
+msgid ""
+"How the prize for %(title)s is shared changed. Open your prizes to see your "
+"share."
+msgstr "Die Aufteilung des Preises für %(title)s hat sich geändert. Öffne deine Preise, um deinen Anteil zu sehen."
+
+#, python-format
+msgid ""
+"How the prize for %(title)s is shared changed, and you no longer have a "
+"share in it. Your share was %(old)s."
+msgstr "Die Aufteilung des Preises für %(title)s hat sich geändert und du hast keinen Anteil mehr daran. Dein Anteil war %(old)s."
+
+#, python-format
+msgid "Your share of the prize for %(title)s was recorded as %(new)s."
+msgstr "Dein Anteil am Preis für %(title)s wurde mit %(new)s erfasst."
+
+#, python-format
+msgid ""
+"Your share of the prize for %(title)s was recorded as %(new)s. It was "
+"%(old)s."
+msgstr "Dein Anteil am Preis für %(title)s wurde mit %(new)s erfasst. Vorher waren es %(old)s."
+
 msgid "Record a cash prize the space pays as a payout."
 msgstr "Erfasse einen Geldpreis, den der Space als Auszahlung leistet."
 
@@ -15936,8 +16101,12 @@ msgstr ""
 msgid "Finalize every selected judging round first."
 msgstr "Schließe zuerst jede ausgewählte Jury-Runde ab."
 
-msgid "Record an explicit coverage exception before finalization."
-msgstr "Erfasse vor dem Abschluss eine ausdrückliche Ausnahme zur Abdeckung."
+#, python-format
+msgid ""
+"Judging round %(round)s no longer has every review, for example after a "
+"project was disqualified and reinstated. A finalized round is not changed: "
+"judge in a new round, finalize it and select it instead."
+msgstr "Die Jury-Runde %(round)s hat nicht mehr alle Bewertungen, etwa weil ein Projekt disqualifiziert und wieder zugelassen wurde. Eine abgeschlossene Runde wird nicht geändert: Lass in einer neuen Runde bewerten, schließe sie ab und wähle sie stattdessen aus."
 
 #, python-format
 msgid ""
@@ -17110,6 +17279,10 @@ msgid ""
 msgstr ""
 "Dein Platz bei %(title)s (%(space)s) ist noch nicht bezahlt. Offener Betrag: "
 "%(amount)s."
+
+#, python-format
+msgid "Sign in and pay here: %(url)s"
+msgstr "Melde dich an und bezahle hier: %(url)s"
 
 #, python-brace-format
 msgid "Payment for {title}"
@@ -18687,6 +18860,49 @@ msgstr ""
 msgid "Use a valid https map link."
 msgstr "Verwende einen gültigen https-Kartenlink."
 
+msgid "A venue fee could not be charged"
+msgstr "Eine Raumgebühr konnte nicht berechnet werden"
+
+#, python-format
+msgid ""
+"The venue fee for %(event)s was not raised and is no longer tried "
+"automatically. Open the event's ticketing page to repair it."
+msgstr "Die Raumgebühr für %(event)s wurde nicht erhoben und wird nicht mehr automatisch versucht. Öffne die Ticketseite der Veranstaltung, um das zu beheben."
+
+#, python-format
+msgid ""
+"The venue fee for %(event)s was never raised. The event is marked completed, "
+"so the app no longer tries and its ticketing page cannot charge it. Collect "
+"the amount from the organiser yourself."
+msgstr "Die Raumgebühr für %(event)s wurde nie erhoben. Die Veranstaltung ist als abgeschlossen markiert, daher versucht die App es nicht mehr und die Ticketseite kann die Gebühr nicht berechnen. Ziehe den Betrag selbst bei den Veranstaltenden ein."
+
+#, python-format
+msgid ""
+"The venue fee for %(event)s was never raised. The event has ended, so the "
+"app no longer tries. You can still use Charge now on the event's ticketing "
+"page."
+msgstr "Die Raumgebühr für %(event)s wurde nie erhoben. Die Veranstaltung ist beendet, daher versucht die App es nicht mehr. Du kannst auf der Ticketseite der Veranstaltung noch „Jetzt belasten“ verwenden."
+
+msgid "A venue fee was not raised"
+msgstr "Eine Raumgebühr wurde nicht erhoben"
+
+#, python-format
+msgid "%(total)s, and %(count)s without a readable price"
+msgstr "%(total)s, dazu %(count)s ohne lesbaren Preis"
+
+#, python-format
+msgid "%(count)s venue fees were not raised"
+msgstr "%(count)s Raumgebühren wurden nicht erhoben"
+
+#, python-format
+msgid ""
+"Their events are over, so the app no longer tries. Total: %(total)s. The "
+"newest are: %(events)s. Find the others among the finished events in the "
+"Events list: each one's ticketing page shows under Venue fee that it could "
+"not be charged. Charge now works there unless the event is marked completed; "
+"then collect the amount yourself."
+msgstr "Die Veranstaltungen sind vorbei, daher versucht die App es nicht mehr. Summe: %(total)s. Die neuesten sind: %(events)s. Die übrigen findest du bei den beendeten Veranstaltungen in der Veranstaltungsliste: Auf der jeweiligen Ticketseite steht unter der Raumgebühr, dass sie nicht berechnet werden konnte. „Jetzt belasten“ funktioniert dort, außer die Veranstaltung ist als abgeschlossen markiert; dann ziehe den Betrag selbst ein."
+
 msgid ""
 "A booking already holds this room during the event. Link that booking to the "
 "event, or remove the room from the venue fee, so the room is not charged "
@@ -19056,6 +19272,11 @@ msgstr "Gib ein gültiges Kalenderdatum ein."
 
 msgid "Answer yes or no."
 msgstr "Antworte mit Ja oder Nein."
+
+msgid ""
+"Age questions need protected-data encryption, which is off on this server. "
+"Remove the age question, or ask the server operator to turn encryption on."
+msgstr "Altersfragen brauchen Datenverschlüsselung, die auf diesem Server aus ist. Entferne die Frage oder bitte den Serverbetreiber, sie einzuschalten."
 
 msgid "Conditions allow at most three levels."
 msgstr "Bedingungen erlauben höchstens drei Ebenen."
@@ -19464,11 +19685,50 @@ msgid "Set return due date for selected requests"
 msgstr "Rückgabetermin für ausgewählte Anfragen festlegen"
 
 msgid ""
+"Your change is saved, but a follow-up step is delayed. Check before you try "
+"again."
+msgstr "Deine Änderung ist gespeichert, aber ein Folgeschritt verzögert sich. Prüfe den Stand, bevor du es erneut versuchst."
+
+#, python-brace-format
+msgid ""
+"{products} was archived. Someone who manages the inventory can restore it, "
+"or cancel this request."
+msgstr "{products} wurde archiviert. Wer den Bestand verwaltet, kann es wiederherstellen, oder brich diese Anfrage ab."
+
+msgid ""
+"The borrower has no active membership here. Someone who manages members can "
+"add or reactivate it."
+msgstr "Die ausleihende Person hat hier keine aktive Mitgliedschaft. Wer die Mitglieder verwaltet, kann sie anlegen oder reaktivieren."
+
+msgid ""
+"The borrower's membership is paused. Someone who manages members can resume "
+"it."
+msgstr "Die Mitgliedschaft der ausleihenden Person ist pausiert. Wer die Mitglieder verwaltet, kann sie fortsetzen."
+
+msgid ""
+"The borrower's membership term has ended. Someone who manages members can "
+"renew it."
+msgstr "Die Mitgliedschaftslaufzeit der ausleihenden Person ist abgelaufen. Wer die Mitglieder verwaltet, kann sie verlängern."
+
+msgid ""
+"The borrower has to accept the current waiver first: in the app, or on paper "
+"at the desk."
+msgstr "Die ausleihende Person muss zuerst den aktuellen Haftungsverzicht annehmen: in der App oder auf Papier am Tresen."
+
+msgid "The borrower is not checked in. Check them in first."
+msgstr "Die ausleihende Person ist nicht eingecheckt. Checke sie zuerst ein."
+
+msgid ""
 "This box contains items that cannot be checked out together. Check its "
 "contents first."
 msgstr ""
 "Diese Box enthält Artikel, die nicht zusammen ausgeliehen werden können. "
 "Prüfe zuerst ihren Inhalt."
+
+msgid "The server is busy with another change. Try again in a moment."
+msgstr ""
+"Der Server verarbeitet gerade eine andere Änderung. Versuchen Sie es gleich "
+"noch einmal."
 
 msgid "Provide exactly one of items or kit."
 msgstr "Gib genau eines von „items“ oder „kit“ an."
@@ -19770,6 +20030,21 @@ msgstr ""
 
 msgid "Item references must be unique."
 msgstr "Artikelverweise müssen eindeutig sein."
+
+msgid ""
+"The borrower doesn't meet the lending rules. Someone who manages members can "
+"check."
+msgstr "Die ausleihende Person erfüllt die Ausleihregeln nicht. Wer die Mitglieder verwaltet, kann das prüfen."
+
+msgid ""
+"This person doesn't meet the rules for this. Someone who manages members can "
+"check."
+msgstr "Diese Person erfüllt die Regeln dafür nicht. Wer Mitglieder verwaltet, kann das prüfen."
+
+msgid ""
+"A member of this team can't take part right now. Someone who manages members "
+"can check."
+msgstr "Ein Mitglied dieses Teams kann gerade nicht teilnehmen. Wer Mitglieder verwaltet, kann das prüfen."
 
 msgid "Enter an amount."
 msgstr "Gib einen Betrag ein."
@@ -20191,6 +20466,21 @@ msgid "Return quantity exceeds linked issued assets."
 msgstr ""
 "Die Rückgabemenge übersteigt die Zahl der verknüpften ausgegebenen "
 "Inventarstücke."
+
+msgid ""
+"The numbers changed since you opened this. Check them and enter the return "
+"again."
+msgstr "Die Zahlen haben sich geändert, seit du dies geöffnet hast. Prüfe sie und erfasse die Rückgabe erneut."
+
+#, python-brace-format
+msgid ""
+"Since you opened this, {count} item was recorded, last by {who} at {when}. "
+"Check the numbers and enter the return again."
+msgid_plural ""
+"Since you opened this, {count} items were recorded, last by {who} at {when}. "
+"Check the numbers and enter the return again."
+msgstr[0] "Seit du dies geöffnet hast, wurde {count} Artikel erfasst, zuletzt von {who} um {when}. Prüfe die Zahlen und erfasse die Rückgabe erneut."
+msgstr[1] "Seit du dies geöffnet hast, wurden {count} Artikel erfasst, zuletzt von {who} um {when}. Prüfe die Zahlen und erfasse die Rückgabe erneut."
 
 msgid "Return remark is required."
 msgstr "Eine Rückgabebemerkung ist erforderlich."
@@ -20679,6 +20969,9 @@ msgstr "Gib einen Grund an (er bleibt dem Team vorbehalten)."
 msgid "“All” works for approve and renew only."
 msgstr "„Alle“ funktioniert nur für Genehmigen und Verlängern."
 
+msgid "There is news about your ID card."
+msgstr "Es gibt Neuigkeiten zu deinem Ausweis."
+
 msgid "Upload a CSV file up to 2 MB."
 msgstr "Lade eine CSV-Datei mit höchstens 2 MB hoch."
 
@@ -20703,6 +20996,10 @@ msgstr "Eine Zelle ist länger als {MAX_CELL} Zeichen."
 msgid "Map a name column and an email column."
 msgstr "Ordne eine Namensspalte und eine E-Mail-Spalte zu."
 
+#, python-brace-format
+msgid "Your {name} card from {name2}"
+msgstr "Dein {name}-Ausweis von {name2}"
+
 #, python-format
 msgid ""
 "Hello %(name)s,\n"
@@ -20721,10 +21018,6 @@ msgstr ""
 "%(link)s\n"
 "\n"
 "Sobald du annimmst, erscheint dein Ausweis unter „Meine Ausweise“."
-
-#, python-brace-format
-msgid "Your {name} card from {name2}"
-msgstr "Dein {name}-Ausweis von {name2}"
 
 msgid "A newer invite was sent. Only the newest one can be retried."
 msgstr ""
@@ -20912,6 +21205,36 @@ msgid "User must hold an active membership of this makerspace."
 msgstr ""
 "Die Nutzerin oder der Nutzer muss eine aktive Mitgliedschaft in diesem "
 "Makerspace haben."
+
+#, python-format
+msgid "If you have a question, ask the staff of %(space)s."
+msgstr "Wenn du eine Frage hast, frag das Team von %(space)s."
+
+#, python-format
+msgid "A step in your travel support at %(space)s could not be completed."
+msgstr "Ein Schritt bei deinem Reisekostenzuschuss bei %(space)s konnte nicht abgeschlossen werden."
+
+#, python-format
+msgid ""
+"A refund of %(amount)s %(currency)s for your payment #%(id)s at %(space)s "
+"has been recorded."
+msgstr "Für deine Zahlung #%(id)s bei %(space)s wurde eine Erstattung über %(amount)s %(currency)s erfasst."
+
+#, python-format
+msgid ""
+"Your payment for %(name)s at %(space)s will be reviewed for a refund. The "
+"staff will confirm the amount."
+msgstr "Deine Zahlung für %(name)s bei %(space)s wird auf eine Erstattung geprüft. Das Team bestätigt den Betrag."
+
+#, python-format
+msgid ""
+"Your refund request for payment #%(id)s at %(space)s was approved, for "
+"%(amount)s %(currency)s."
+msgstr "Dein Erstattungsantrag zur Zahlung #%(id)s bei %(space)s wurde über %(amount)s %(currency)s genehmigt."
+
+#, python-format
+msgid "Your refund request for payment #%(id)s at %(space)s was declined."
+msgstr "Dein Erstattungsantrag zur Zahlung #%(id)s bei %(space)s wurde abgelehnt."
 
 msgid "This broadcast delivery no longer exists."
 msgstr "Diese Rundsende-Zustellung existiert nicht mehr."
@@ -21133,29 +21456,29 @@ msgid "{{ makerspace.name }} request approved"
 msgstr "{{ makerspace.name }}: Anfrage genehmigt"
 
 msgid ""
-"Your makerspace request #{{ request.id }} has been approved.{% if request."
-"return_due_at %}\n"
+"Your makerspace request #{{ request.id }} has been approved.{% if "
+"request.return_due_at %}\n"
 "\n"
-"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
-"return_due_at|date:'T' }}{% endif %}"
+"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
+"{{ request.return_due_at|date:'T' }}{% endif %}"
 msgstr ""
-"Deine Makerspace-Anfrage #{{ request.id }} wurde genehmigt.{% if request."
-"return_due_at %}\n"
+"Deine Makerspace-Anfrage #{{ request.id }} wurde genehmigt.{% if "
+"request.return_due_at %}\n"
 "\n"
-"Rückgabe bis: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
-"return_due_at|date:'T' }}{% endif %}"
+"Rückgabe bis: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
+"{{ request.return_due_at|date:'T' }}{% endif %}"
 
 msgid "{{ makerspace.name }} request rejected"
 msgstr "{{ makerspace.name }}: Anfrage abgelehnt"
 
 msgid ""
-"Your makerspace request #{{ request.id }} was rejected.{% if request."
-"rejection_reason %}\n"
+"Your makerspace request #{{ request.id }} was rejected.{% if "
+"request.rejection_reason %}\n"
 "\n"
 "Reason: {{ request.rejection_reason }}{% endif %}"
 msgstr ""
-"Deine Makerspace-Anfrage #{{ request.id }} wurde abgelehnt.{% if request."
-"rejection_reason %}\n"
+"Deine Makerspace-Anfrage #{{ request.id }} wurde abgelehnt.{% if "
+"request.rejection_reason %}\n"
 "\n"
 "Grund: {{ request.rejection_reason }}{% endif %}"
 
@@ -21166,14 +21489,14 @@ msgid ""
 "Your approved makerspace request #{{ request.id }} has been handed out.{% if "
 "request.return_due_at %}\n"
 "\n"
-"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
-"return_due_at|date:'T' }}{% endif %}"
+"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
+"{{ request.return_due_at|date:'T' }}{% endif %}"
 msgstr ""
 "Deine genehmigte Makerspace-Anfrage #{{ request.id }} wurde ausgegeben.{% if "
 "request.return_due_at %}\n"
 "\n"
-"Rückgabe bis: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
-"return_due_at|date:'T' }}{% endif %}"
+"Rückgabe bis: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
+"{{ request.return_due_at|date:'T' }}{% endif %}"
 
 msgid "{{ makerspace.name }} request returned"
 msgstr "{{ makerspace.name }}: Anfrage zurückgegeben"
@@ -21200,11 +21523,11 @@ msgid "{{ makerspace.name }} return reminder"
 msgstr "{{ makerspace.name }}: Rückgabeerinnerung"
 
 msgid ""
-"Your makerspace request #{{ request.id }} is due for return.{% if request."
-"return_due_at %}\n"
+"Your makerspace request #{{ request.id }} is due for return.{% if "
+"request.return_due_at %}\n"
 "\n"
-"Return due: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
-"return_due_at|date:'T' }}{% endif %}"
+"Return due: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
+"{{ request.return_due_at|date:'T' }}{% endif %}"
 msgstr ""
 "Für deine Makerspace-Anfrage #{{ request.id }} ist die Rückgabe fällig.{% if "
 "request.return_due_at %}\n"
@@ -21659,40 +21982,40 @@ msgid ""
 "\n"
 "Status: {{ print_request.status }}\n"
 "Title: {{ print_request.title }}\n"
-"Requester: {% firstof print_request.requester_name print_request.requester."
-"username %}{% if print_request.contact_email %}\n"
-"Email: {{ print_request.contact_email }}{% elif print_request.requester."
-"email %}\n"
-"Email: {{ print_request.requester.email }}{% endif %}{% if print_request."
-"contact_phone %}\n"
-"Phone: {{ print_request.contact_phone }}{% endif %}{% if print_request."
-"material %}\n"
+"Requester: {% firstof print_request.requester_name "
+"print_request.requester.username %}{% if print_request.contact_email %}\n"
+"Email: {{ print_request.contact_email }}{% elif "
+"print_request.requester.email %}\n"
+"Email: {{ print_request.requester.email }}{% endif %}{% if "
+"print_request.contact_phone %}\n"
+"Phone: {{ print_request.contact_phone }}{% endif %}{% if "
+"print_request.material %}\n"
 "Material: {{ print_request.material }}{% endif %}{% if print_request.color "
 "%}\n"
 "Color: {{ print_request.color }}{% endif %}\n"
 "Quantity: {{ print_request.quantity }}{% if print_request.reason %}\n"
-"Reason: {{ print_request.reason }}{% endif %}{% if print_request."
-"reprint_of_id %}\n"
+"Reason: {{ print_request.reason }}{% endif %}{% if "
+"print_request.reprint_of_id %}\n"
 "Reprint of: #{{ print_request.reprint_of_id }}{% endif %}"
 msgstr ""
 "Druckanfrage #{{ print_request.id }} {{ event }}.\n"
 "\n"
 "Status: {{ print_request.status }}\n"
 "Titel: {{ print_request.title }}\n"
-"Anfragende Person: {% firstof print_request.requester_name print_request."
-"requester.username %}{% if print_request.contact_email %}\n"
-"E-Mail: {{ print_request.contact_email }}{% elif print_request.requester."
-"email %}\n"
-"E-Mail: {{ print_request.requester.email }}{% endif %}{% if print_request."
-"contact_phone %}\n"
-"Telefon: {{ print_request.contact_phone }}{% endif %}{% if print_request."
-"material %}\n"
+"Anfragende Person: {% firstof print_request.requester_name "
+"print_request.requester.username %}{% if print_request.contact_email %}\n"
+"E-Mail: {{ print_request.contact_email }}{% elif "
+"print_request.requester.email %}\n"
+"E-Mail: {{ print_request.requester.email }}{% endif %}{% if "
+"print_request.contact_phone %}\n"
+"Telefon: {{ print_request.contact_phone }}{% endif %}{% if "
+"print_request.material %}\n"
 "Material: {{ print_request.material }}{% endif %}{% if print_request.color "
 "%}\n"
 "Farbe: {{ print_request.color }}{% endif %}\n"
 "Menge: {{ print_request.quantity }}{% if print_request.reason %}\n"
-"Grund: {{ print_request.reason }}{% endif %}{% if print_request."
-"reprint_of_id %}\n"
+"Grund: {{ print_request.reason }}{% endif %}{% if "
+"print_request.reprint_of_id %}\n"
 "Nachdruck von: #{{ print_request.reprint_of_id }}{% endif %}"
 
 msgid "Device offline: {{ device.name }}"
@@ -21700,17 +22023,17 @@ msgstr "Gerät offline: {{ device.name }}"
 
 msgid ""
 "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) is offline.\n"
-"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device."
-"last_seen_at|date:'T' }}\n"
-"Offline since: {{ device.offline_since|date:'DATETIME_FORMAT' }} {{ device."
-"offline_since|date:'T' }}"
+"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} "
+"{{ device.last_seen_at|date:'T' }}\n"
+"Offline since: {{ device.offline_since|date:'DATETIME_FORMAT' }} "
+"{{ device.offline_since|date:'T' }}"
 msgstr ""
 "Das Gerät {{ device.name }} ({{ device.kind }}, {{ device.id }}) ist "
 "offline.\n"
-"Zuletzt gesehen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device."
-"last_seen_at|date:'T' }}\n"
-"Offline seit: {{ device.offline_since|date:'DATETIME_FORMAT' }} {{ device."
-"offline_since|date:'T' }}"
+"Zuletzt gesehen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} "
+"{{ device.last_seen_at|date:'T' }}\n"
+"Offline seit: {{ device.offline_since|date:'DATETIME_FORMAT' }} "
+"{{ device.offline_since|date:'T' }}"
 
 msgid "Device recovered: {{ device.name }}"
 msgstr "Gerät wieder erreichbar: {{ device.name }}"
@@ -21718,13 +22041,13 @@ msgstr "Gerät wieder erreichbar: {{ device.name }}"
 msgid ""
 "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) has "
 "recovered.\n"
-"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device."
-"last_seen_at|date:'T' }}"
+"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} "
+"{{ device.last_seen_at|date:'T' }}"
 msgstr ""
 "Das Gerät {{ device.name }} ({{ device.kind }}, {{ device.id }}) ist wieder "
 "erreichbar.\n"
-"Zuletzt gesehen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device."
-"last_seen_at|date:'T' }}"
+"Zuletzt gesehen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} "
+"{{ device.last_seen_at|date:'T' }}"
 
 msgid "Machine needs attention: {{ device.name }}"
 msgstr "Maschine braucht Aufmerksamkeit: {{ device.name }}"
@@ -21752,8 +22075,8 @@ msgid "Access denied at {{ device.name }}"
 msgstr "Zugang verweigert bei {{ device.name }}"
 
 msgid ""
-"A member was denied access at the device {{ device.name }} ({{ device."
-"id }}).\n"
+"A member was denied access at the device {{ device.name }} "
+"({{ device.id }}).\n"
 "See the access log in the staff console for the reason."
 msgstr ""
 "Einem Mitglied wurde am Gerät {{ device.name }} ({{ device.id }}) der Zugang "
@@ -21806,12 +22129,12 @@ msgstr ""
 
 msgid ""
 "<p>Your {{ document.label|lower }} {{ document.number }} is available.</"
-"p><p>{{ document.currency }} {{ document.amount }}</p><p><a href="
-"\"{{ download_url }}\">Download your document</a></p>"
+"p><p>{{ document.currency }} {{ document.amount }}</p><p><a "
+"href=\"{{ download_url }}\">Download your document</a></p>"
 msgstr ""
 "<p>Dein Dokument ({{ document.label|lower }}) {{ document.number }} ist "
-"verfügbar.</p><p>{{ document.currency }} {{ document.amount }}</p><p><a href="
-"\"{{ download_url }}\">Dokument herunterladen</a></p>"
+"verfügbar.</p><p>{{ document.currency }} {{ document.amount }}</p><p><a "
+"href=\"{{ download_url }}\">Dokument herunterladen</a></p>"
 
 msgid "{{ makerspace.name }} event #{{ event.id }} {{ event_label }}"
 msgstr "{{ makerspace.name }} Veranstaltung #{{ event.id }} {{ event_label }}"
@@ -22020,8 +22343,8 @@ msgstr ""
 "{% endif %}"
 
 msgid ""
-"Booking {% if event_name == 'restored' %}restored{% else %}{{ booking."
-"status }}{% endif %}: {{ booking.space.name }}"
+"Booking {% if event_name == 'restored' %}restored{% else %}"
+"{{ booking.status }}{% endif %}: {{ booking.space.name }}"
 msgstr ""
 "Buchung {% if event_name == 'restored' %}wiederhergestellt{% else %}"
 "{{ booking.status }}{% endif %}: {{ booking.space.name }}"
@@ -22101,8 +22424,8 @@ msgid ""
 "Active: {{ schedule.is_active }}\n"
 "{% endif %}{% if log %}Log: #{{ log.id }}\n"
 "Summary: {{ log.summary }}\n"
-"Performed at: {{ log.performed_at|date:'DATETIME_FORMAT' }} {{ log."
-"performed_at|date:'T' }}\n"
+"Performed at: {{ log.performed_at|date:'DATETIME_FORMAT' }} "
+"{{ log.performed_at|date:'T' }}\n"
 "{% if log.parts_note %}Parts note: {{ log.parts_note }}\n"
 "{% endif %}{% endif %}"
 msgstr ""
@@ -22114,8 +22437,8 @@ msgstr ""
 "Aktiv: {{ schedule.is_active }}\n"
 "{% endif %}{% if log %}Protokoll: #{{ log.id }}\n"
 "Zusammenfassung: {{ log.summary }}\n"
-"Durchgeführt am: {{ log.performed_at|date:'DATETIME_FORMAT' }} {{ log."
-"performed_at|date:'T' }}\n"
+"Durchgeführt am: {{ log.performed_at|date:'DATETIME_FORMAT' }} "
+"{{ log.performed_at|date:'T' }}\n"
 "{% if log.parts_note %}Hinweis zu Teilen: {{ log.parts_note }}\n"
 "{% endif %}{% endif %}"
 
@@ -22223,6 +22546,12 @@ msgstr "Ein Ausweisdesign wartet auf Genehmigung."
 msgid "Card design #{{ subject.id }} is waiting for approval."
 msgstr "Ausweisdesign #{{ subject.id }} wartet auf Genehmigung."
 
+msgid "Your card design approval request was withdrawn."
+msgstr "Dein Antrag auf Freigabe des Ausweisdesigns wurde zurückgezogen."
+
+msgid "The approval request for card design #{{ subject.id }} was withdrawn."
+msgstr "Der Antrag auf Freigabe für das Ausweisdesign #{{ subject.id }} wurde zurückgezogen."
+
 msgid "Your card job finished."
 msgstr "Dein Ausweisauftrag ist abgeschlossen."
 
@@ -22238,8 +22567,8 @@ msgstr ""
 "es das Gesetz verlangt."
 
 msgid ""
-"{{ makerspace.name }} could not erase your membership data. {% if decision."
-"note %}Their note: {{ decision.note }}{% endif %}"
+"{{ makerspace.name }} could not erase your membership data. {% if "
+"decision.note %}Their note: {{ decision.note }}{% endif %}"
 msgstr ""
 "{{ makerspace.name }} konnte deine Mitgliedsdaten nicht löschen. {% if "
 "decision.note %}Anmerkung des Teams: {{ decision.note }}{% endif %}"
@@ -22273,11 +22602,11 @@ msgstr ""
 "Zahlung #{{ subject.id }}: {{ event_label }}. Status: {{ subject.status }}."
 
 msgid ""
-"Membership #{{ subject.id }}: {{ event_label }}. Status: {{ subject."
-"status }}."
+"Membership #{{ subject.id }}: {{ event_label }}. Status: "
+"{{ subject.status }}."
 msgstr ""
-"Mitgliedschaft #{{ subject.id }}: {{ event_label }}. Status: {{ subject."
-"status }}."
+"Mitgliedschaft #{{ subject.id }}: {{ event_label }}. Status: "
+"{{ subject.status }}."
 
 msgid "Stock item #{{ subject.id }} ({{ subject.name }}): {{ event_label }}."
 msgstr ""
@@ -22298,13 +22627,14 @@ msgstr ""
 "Ablauf: {{ subject.expires_at }}."
 
 msgid ""
-"Your payment #{{ subject.id }}: {{ event_label }}. Amount: {{ subject."
-"amount }} {{ subject.currency }}. {% if subject.due_date %}Due: {{ subject."
-"due_date }}. {% endif %}Review your payment history at {{ makerspace.name }}."
+"Your payment #{{ subject.id }}: {{ event_label }}. Amount: "
+"{{ subject.amount }} {{ subject.currency }}. {% if subject.due_date %}Due: "
+"{{ subject.due_date }}. {% endif %}Review your payment history at "
+"{{ makerspace.name }}."
 msgstr ""
-"Deine Zahlung #{{ subject.id }}: {{ event_label }}. Betrag: {{ subject."
-"amount }} {{ subject.currency }}. {% if subject.due_date %}Fällig: "
-"{{ subject.due_date }}. {% endif %}Prüfe deinen Zahlungsverlauf bei "
+"Deine Zahlung #{{ subject.id }}: {{ event_label }}. Betrag: "
+"{{ subject.amount }} {{ subject.currency }}. {% if subject.due_date %}"
+"Fällig: {{ subject.due_date }}. {% endif %}Prüfe deinen Zahlungsverlauf bei "
 "{{ makerspace.name }}."
 
 msgid "Your membership at {{ makerspace.name }}: {{ event_label }}."
@@ -22319,8 +22649,8 @@ msgstr ""
 
 msgid ""
 "Your payment for {{ subject.name }} will be reviewed for a refund; staff "
-"will confirm the amount. Review your payment history at {{ makerspace."
-"name }}."
+"will confirm the amount. Review your payment history at "
+"{{ makerspace.name }}."
 msgstr ""
 "Deine Zahlung für {{ subject.name }} wird auf eine Rückerstattung geprüft. "
 "Das Team bestätigt den Betrag. Sieh dir deinen Zahlungsverlauf bei "
@@ -22890,7 +23220,6 @@ msgstr "Doppelte Vorlagenbindung."
 msgid "Explicit messaging consent is required."
 msgstr "Eine ausdrückliche Einwilligung in Nachrichten ist erforderlich."
 
-#, python-brace-format
 msgid ""
 "Optional {start: HH:MM, end: HH:MM, timezone: IANA name}. Empty clears. "
 "Inbox records immediately; optional push/SMS/WhatsApp wait until quiet hours "
@@ -22981,6 +23310,9 @@ msgstr "Weitere Angaben zum Antrag nötig"
 
 msgid "Claim decision"
 msgstr "Entscheidung zum Antrag"
+
+msgid "A travel support step could not be completed"
+msgstr "Ein Schritt beim Reisekostenzuschuss konnte nicht abgeschlossen werden"
 
 msgid "Reimbursement review queue"
 msgstr "Prüfwarteschlange für Kostenerstattungen"
@@ -23101,6 +23433,9 @@ msgstr "Rückgabefrist der Ausleihe geändert"
 msgid "Loan problem reviewed"
 msgstr "Problem bei der Ausleihe geprüft"
 
+msgid "Offline handover to check"
+msgstr "Offline-Übergabe prüfen"
+
 msgid "Booking arrival reversed"
 msgstr "Eintreffen zur Buchung rückgängig gemacht"
 
@@ -23122,6 +23457,11 @@ msgid ""
 msgstr ""
 "Deine Rückgabefrist hat sich von {{ old_due }} auf {{ new_due }} geändert. "
 "Melde dich an, um deine Ausleihe zu prüfen."
+
+msgid ""
+"A handover recorded offline did not meet an issue rule. Open the loan to "
+"check it."
+msgstr "Eine offline erfasste Übergabe hat eine Ausgaberegel nicht erfüllt. Öffne die Ausleihe und prüfe sie."
 
 msgid ""
 "A record has been reviewed. Outcome: {{ outcome }}. Sign in to review it."
@@ -25489,8 +25829,9 @@ msgstr "Die Stunden müssen größer als null sein."
 msgid "Invalid operator access level."
 msgstr "Ungültige Zugriffsstufe für Bedienende."
 
-msgid "User is not an active makerspace member."
-msgstr "Die Person ist kein aktives Mitglied des Makerspace."
+msgid ""
+"This person is not active in this space, neither as a member nor as staff."
+msgstr "Diese Person ist in diesem Space weder als Mitglied noch im Team aktiv."
 
 msgid "Invalid error severity."
 msgstr "Ungültiger Schweregrad des Fehlers."
@@ -26037,6 +26378,15 @@ msgstr ""
 "Eine Nachricht an {names} ist vielleicht angekommen oder wartet noch. Frag "
 "zuerst nach oder sende sie bewusst erneut."
 
+msgid "A repair message was not sent"
+msgstr "Eine Reparaturnachricht wurde nicht gesendet"
+
+#, python-format
+msgid ""
+"The message to a technician about issue #%(id)s never left. Send it again or "
+"call them."
+msgstr "Die Nachricht an die Technik zum Problem #%(id)s wurde nie verschickt. Sende sie erneut oder rufe an."
+
 #, python-brace-format
 msgid "It is expected back {time}."
 msgstr "Voraussichtlich wieder verfügbar: {time}."
@@ -26509,6 +26859,9 @@ msgstr "Ausgewählte Archivierungsanfragen genehmigen"
 msgid "Decline selected archive requests"
 msgstr "Ausgewählte Archivierungsanfragen ablehnen"
 
+msgid "Apart from loans, members no longer see these once their area is off."
+msgstr "Außer Ausleihen sehen Mitglieder diese nicht mehr, sobald ihr Bereich aus ist."
+
 #, python-format
 msgid ""
 "The ticked modules and features require %(keys)s, which this deployment does "
@@ -26748,6 +27101,19 @@ msgstr "Unbekannte Funktionsschlüssel: {value}."
 msgid "Feature keys must not contain duplicates."
 msgstr "Funktionsschlüssel dürfen keine Duplikate enthalten."
 
+msgid "Image is not owned by the source resource."
+msgstr "Das Bild gehört nicht zur Quellressource."
+
+msgid "The source image is missing or too large."
+msgstr "Das Quellbild fehlt oder ist zu groß."
+
+msgid "The source image metadata does not match its private bytes."
+msgstr "Die Metadaten des Quellbilds passen nicht zu seinen privaten Bytes."
+
+msgid "The source image changed. Retry resource preparation."
+msgstr ""
+"Das Quellbild hat sich geändert. Wiederhole die Vorbereitung der Ressource."
+
 #, python-format
 msgid ""
 "Use 0 to turn conversion off, or at least %(minimum)s minutes per credit."
@@ -26765,12 +27131,6 @@ msgstr "Die Quelle hat sich geändert. Lade neu, bevor du es erneut versuchst."
 msgid "The source images changed. Reload before retrying."
 msgstr ""
 "Die Quellbilder haben sich geändert. Lade neu, bevor du es erneut versuchst."
-
-msgid "Image is not owned by the source resource."
-msgstr "Das Bild gehört nicht zur Quellressource."
-
-msgid "The source image is missing or too large."
-msgstr "Das Quellbild fehlt oder ist zu groß."
 
 msgid "The source image metadata does not match its bytes."
 msgstr "Die Metadaten des Quellbilds passen nicht zu seinen Bytes."
@@ -26967,6 +27327,11 @@ msgid "This offer changed since you opened it. Look at it again, then accept."
 msgstr ""
 "Dieses Angebot wurde geändert, seit du es geöffnet hast. Sieh es dir erneut "
 "an und nimm es dann an."
+
+msgid ""
+"This invitation can't be used any more. Ask the people at the space for a "
+"new one."
+msgstr "Diese Einladung kann nicht mehr verwendet werden. Frag das Team vor Ort nach einer neuen."
 
 msgid "Choose your username before continuing."
 msgstr "Wähle deinen Nutzernamen, bevor du fortfährst."
@@ -27364,12 +27729,12 @@ msgstr "Stelle zuerst den übergeordneten Bereich wieder her."
 msgid "Community membership requires the Member role."
 msgstr "Für die Community-Mitgliedschaft ist die Rolle Mitglied erforderlich."
 
-msgid "Your account cannot join this makerspace. Ask the space."
-msgstr "Dein Konto kann diesem Makerspace nicht beitreten. Frag den Space."
-
 msgid "The applicant needs an unrestricted active account."
 msgstr ""
 "Die antragstellende Person braucht ein uneingeschränktes, aktives Konto."
+
+msgid "Your account cannot join this makerspace. Ask the space."
+msgstr "Dein Konto kann diesem Makerspace nicht beitreten. Frag den Space."
 
 msgid "Membership request is for another makerspace."
 msgstr "Die Mitgliedschaftsanfrage gehört zu einem anderen Makerspace."
@@ -27752,7 +28117,6 @@ msgstr "Die eingeladene Person muss die Einladung zuerst annehmen."
 msgid "The invited member needs an active account."
 msgstr "Das eingeladene Mitglied braucht ein aktives Konto."
 
-#, python-brace-format
 msgid "Use {number} or {number:N} exactly once."
 msgstr "Verwende {number} oder {number:N} genau einmal."
 
@@ -28464,6 +28828,26 @@ msgstr ""
 "Datenbank-Zugang des Space."
 
 #, python-format
+msgid "You can now refer new members to %(space)s."
+msgstr "Du kannst jetzt neue Mitglieder für %(space)s werben."
+
+#, python-format
+msgid "You can no longer refer new members to %(space)s."
+msgstr "Du kannst keine neuen Mitglieder mehr für %(space)s werben."
+
+#, python-format
+msgid "You can now verify members at %(space)s."
+msgstr "Du kannst jetzt Mitglieder bei %(space)s verifizieren."
+
+#, python-format
+msgid "You can no longer verify members at %(space)s."
+msgstr "Du kannst keine Mitglieder mehr bei %(space)s verifizieren."
+
+#, python-format
+msgid "Your membership at %(space)s changed"
+msgstr "Deine Mitgliedschaft bei %(space)s wurde geändert"
+
+#, python-format
 msgid ""
 "%(space)s has named you as a guardian. Sign in and review the guardian "
 "consent on your Home page so they can confirm it."
@@ -28471,6 +28855,33 @@ msgstr ""
 "%(space)s hat dich als erziehungsberechtigte Person genannt. Melde dich an "
 "und prüfe auf deiner Startseite die Einwilligung, damit du sie bestätigen "
 "kannst."
+
+#, python-format
+msgid "A guardian consent at %(space)s has ended"
+msgstr "Eine Einwilligung der Erziehungsberechtigten bei %(space)s ist beendet"
+
+#, python-format
+msgid ""
+"The guardian consent for a young person at %(space)s has ended. If you have "
+"questions, ask the staff there."
+msgstr "Die Einwilligung der Erziehungsberechtigten für eine minderjährige Person bei %(space)s ist beendet. Wende dich bei Fragen an das Team dort."
+
+#, python-format
+msgid "You are no longer a guardian contact at %(space)s"
+msgstr "Du bist bei %(space)s nicht mehr als erziehungsberechtigte Person eingetragen"
+
+#, python-format
+msgid ""
+"Your account is no longer connected as a guardian at %(space)s. Ask the "
+"staff there if you have questions."
+msgstr "Dein Konto ist bei %(space)s nicht mehr als erziehungsberechtigte Person verbunden. Wende dich bei Fragen an das Team dort."
+
+#, python-format
+msgid ""
+"A guardian consent for your account at %(space)s has ended, so some "
+"activities may not be open to you for now. Ask the staff there if you have "
+"questions."
+msgstr "Eine Einwilligung der Erziehungsberechtigten für dein Konto bei %(space)s ist beendet, deshalb stehen dir manche Angebote vorerst möglicherweise nicht offen. Wende dich bei Fragen an das Team dort."
 
 msgid "A person says they are not the guardian"
 msgstr "Eine Person gibt an, nicht erziehungsberechtigt zu sein"
@@ -28492,7 +28903,6 @@ msgstr ""
 "Eine am Empfang eingeholte Unterschrift zählt weiterhin. Prüfe, wer sie "
 "geleistet hat."
 
-#, python-brace-format
 msgid ""
 "Your guest pass at {space} is ready. It is valid until {until:%Y-%m-%d %H:"
 "%M} ({tz})."
@@ -28515,6 +28925,22 @@ msgstr "Gastpass läuft ab"
 
 msgid "Update on your guest"
 msgstr "Neuigkeit zu deinem Gast"
+
+#, python-format
+msgid "Your lost property claim at %(space)s"
+msgstr "Dein Anspruch auf eine Fundsache bei %(space)s"
+
+#, python-format
+msgid ""
+"The staff at %(space)s could not accept your claim on a lost property item. "
+"If you think this is a mistake, please talk to them."
+msgstr "Das Team von %(space)s konnte deinen Anspruch auf eine Fundsache nicht annehmen. Wenn du das für einen Irrtum hältst, sprich das Team an."
+
+#, python-format
+msgid ""
+"The lost property item you asked for at %(space)s is no longer on the board, "
+"so your claim is closed. If you have questions, talk to the staff."
+msgstr "Die Fundsache, nach der du bei %(space)s gefragt hast, wird nicht mehr aufgeführt, daher ist dein Anspruch geschlossen. Sprich bei Fragen das Team an."
 
 msgid ""
 "You have been invited to join this makerspace. Sign in with this email to "
@@ -28735,6 +29161,9 @@ msgstr ""
 
 msgid "Your public profile is available"
 msgstr "Dein öffentliches Profil ist verfügbar"
+
+msgid "Something may still be open."
+msgstr "Vielleicht ist noch etwas offen."
 
 msgid "Native makerspace selection requires an active device grant."
 msgstr ""
@@ -29138,10 +29567,6 @@ msgstr ""
 msgid "Too many children to duplicate in one operation."
 msgstr ""
 "Zu viele untergeordnete Elemente, um sie in einem Vorgang zu duplizieren."
-
-msgid "The source image changed. Retry resource preparation."
-msgstr ""
-"Das Quellbild hat sich geändert. Wiederhole die Vorbereitung der Ressource."
 
 msgid "Choose a nonempty list of distinct resource permissions."
 msgstr "Wähle eine nicht leere Liste verschiedener Ressourcenberechtigungen."
@@ -29799,6 +30224,9 @@ msgstr ""
 msgid "The space is switched on there, or nobody needs it any more."
 msgstr "Der Space ist dort eingeschaltet, oder niemand braucht ihn mehr."
 
+msgid "I settle the extra hosting payment outside the app."
+msgstr "Ich gleiche die zusätzliche Hosting-Zahlung außerhalb der App aus."
+
 msgid "Confirm slug"
 msgstr "Slug bestätigen"
 
@@ -30037,9 +30465,6 @@ msgstr ""
 msgid "Image is not owned by the source page."
 msgstr "Das Bild gehört nicht zur Quellseite."
 
-msgid "The source image metadata does not match its private bytes."
-msgstr "Die Metadaten des Quellbilds passen nicht zu seinen privaten Bytes."
-
 msgid "Use at most twenty exact HTTPS origins."
 msgstr "Verwende höchstens zwanzig exakte HTTPS-Ursprünge."
 
@@ -30160,6 +30585,12 @@ msgid "Use only the supported invoice placeholders."
 msgstr "Verwende nur die unterstützten Rechnungsplatzhalter."
 
 #, python-brace-format
+msgid ""
+"A payment of hosting invoice {number} did not go through, so the invoice is "
+"still unpaid. Sign in and pay it again."
+msgstr "Eine Zahlung zur Hosting-Rechnung {number} ist nicht durchgegangen, die Rechnung ist also noch offen. Melde dich an und bezahle sie erneut."
+
+#, python-brace-format
 msgid "Hosting invoice {number}: {kind}"
 msgstr "Hosting-Rechnung {number}: {kind}"
 
@@ -30186,11 +30617,24 @@ msgstr "bald fällig"
 msgid "overdue"
 msgstr "überfällig"
 
-msgid "Hosting billing update"
-msgstr "Neuigkeit zur Hosting-Abrechnung"
+msgid "refund failed"
+msgstr "Erstattung fehlgeschlagen"
+
+msgid "payment did not go through"
+msgstr "Zahlung nicht durchgegangen"
+
+msgid "refund made"
+msgstr "Erstattung erfolgt"
+
+#, python-format
+msgid "%(count)s minor units"
+msgstr "%(count)s in der kleinsten Einheit"
 
 msgid "Sign in to review your hosting invoice."
 msgstr "Melde dich an, um deine Hosting-Rechnung zu prüfen."
+
+msgid "Hosting billing update"
+msgstr "Neuigkeit zur Hosting-Abrechnung"
 
 #, python-brace-format
 msgid ""
@@ -30199,6 +30643,126 @@ msgid ""
 msgstr ""
 "Plattform-Abrechnung: Hosting-Rechnung {number}: {amount} {currency}. "
 "Fällig: {due_on}. Öffne die Plattform-Abrechnung, um sie zu prüfen."
+
+#, python-brace-format
+msgid ""
+"A refund of an extra payment on hosting invoice {number} did not go through, "
+"so that money has not been returned yet. Contact the platform operator."
+msgstr "Eine Erstattung einer zusätzlichen Zahlung zur Hosting-Rechnung {number} ist nicht durchgegangen, das Geld wurde also noch nicht zurückgezahlt. Wende dich an den Plattformbetreiber."
+
+#, python-brace-format
+msgid ""
+"Platform billing: the refund of an extra payment on hosting invoice {number} "
+"failed. Open platform billing and send it again."
+msgstr "Plattform-Abrechnung: Die Erstattung einer zusätzlichen Zahlung zur Hosting-Rechnung {number} ist fehlgeschlagen. Öffne die Plattform-Abrechnung und sende sie erneut."
+
+#, python-brace-format
+msgid ""
+"The payment provider shows no refund of the extra payment on hosting invoice "
+"{number} so far. It may still arrive. If it does not, contact the platform "
+"operator."
+msgstr "Der Zahlungsanbieter zeigt bisher keine Erstattung der zusätzlichen Zahlung zur Hosting-Rechnung {number}. Sie kann noch eintreffen. Falls nicht, wende dich an den Plattformbetreiber."
+
+#, python-brace-format
+msgid ""
+"Platform billing: the payment provider shows no refund of the extra payment "
+"on hosting invoice {number} so far. It may still arrive. Check the payment "
+"at the provider, or send the same request again from platform billing."
+msgstr "Plattform-Abrechnung: Der Zahlungsanbieter zeigt bisher keine Erstattung der zusätzlichen Zahlung zur Hosting-Rechnung {number}. Sie kann noch eintreffen. Prüfe die Zahlung beim Anbieter oder sende dieselbe Anfrage erneut aus der Plattform-Abrechnung."
+
+msgid "refund not confirmed yet"
+msgstr "Erstattung noch nicht bestätigt"
+
+#, python-brace-format
+msgid ""
+"The refund of an extra payment on hosting invoice {number} could not be "
+"checked with the payment provider. If the money does not arrive, contact the "
+"platform operator."
+msgstr "Die Erstattung einer zusätzlichen Zahlung zur Hosting-Rechnung {number} konnte beim Zahlungsanbieter nicht geprüft werden. Wenn das Geld nicht ankommt, wende dich an den Plattformbetreiber."
+
+#, python-brace-format
+msgid ""
+"Platform billing: the payment provider could not be asked about the refund "
+"of an extra payment on hosting invoice {number} for a day. Check the payment "
+"at the provider and the billing keys."
+msgstr "Plattform-Abrechnung: Der Zahlungsanbieter konnte einen Tag lang nicht zur Erstattung einer zusätzlichen Zahlung zur Hosting-Rechnung {number} abgefragt werden. Prüfe die Zahlung beim Anbieter und die Abrechnungsschlüssel."
+
+#, python-brace-format
+msgid ""
+"Only part of the extra payment on hosting invoice {number} has been refunded "
+"so far. Contact the platform operator about the rest."
+msgstr "Bisher wurde nur ein Teil der zusätzlichen Zahlung zur Hosting-Rechnung {number} erstattet. Wende dich wegen des Rests an den Plattformbetreiber."
+
+#, python-brace-format
+msgid ""
+"Platform billing: part of the extra payment on hosting invoice {number} was "
+"refunded by hand at the payment provider. Refund the rest there."
+msgstr "Plattform-Abrechnung: Ein Teil der zusätzlichen Zahlung zur Hosting-Rechnung {number} wurde beim Zahlungsanbieter von Hand erstattet. Erstatte den Rest dort."
+
+msgid "refunded in part"
+msgstr "teilweise erstattet"
+
+#, python-brace-format
+msgid ""
+"Platform billing: the refund of an extra payment on hosting invoice {number} "
+"is not complete. Hosting billing is switched off, so check or refund this "
+"payment in the payment provider's dashboard."
+msgstr "Plattform-Abrechnung: Die Erstattung einer zusätzlichen Zahlung zur Hosting-Rechnung {number} ist nicht abgeschlossen. Die Hosting-Abrechnung ist ausgeschaltet. Prüfe oder erstatte diese Zahlung daher im Dashboard des Zahlungsanbieters."
+
+#, python-brace-format
+msgid ""
+"Platform billing: a space was not deleted as scheduled because an extra "
+"payment on hosting invoice {number} is not settled. Refund it, or delete the "
+"space yourself and confirm that you settle it outside the app."
+msgstr "Plattform-Abrechnung: Ein Space wurde nicht wie geplant gelöscht, weil eine zusätzliche Zahlung zur Hosting-Rechnung {number} nicht ausgeglichen ist. Erstatte sie, oder lösche den Space selbst und bestätige, dass du sie außerhalb der App ausgleichst."
+
+msgid "deletion waiting"
+msgstr "Löschung wartet"
+
+#, python-brace-format
+msgid ""
+"Platform billing: a space was not deleted as scheduled because invoice "
+"{number} is still open and holds a payment with a wrong amount. Record the "
+"payment or void the invoice first."
+msgstr "Plattform-Abrechnung: Ein Space wurde nicht wie geplant gelöscht, weil die Rechnung {number} noch offen ist und eine Zahlung mit falschem Betrag enthält. Erfasse zuerst die Zahlung oder storniere die Rechnung."
+
+#, python-brace-format
+msgid ""
+"Platform billing: a space was not deleted as scheduled because an extra "
+"payment on hosting invoice {number} was refunded only recently and the "
+"refund can still fail. Nothing is to be done; wait until {date}."
+msgstr "Plattform-Abrechnung: Ein Space wurde nicht wie geplant gelöscht, weil eine zusätzliche Zahlung zur Hosting-Rechnung {number} erst kürzlich erstattet wurde und die Erstattung noch fehlschlagen kann. Es ist nichts zu tun; warte bis zum {date}."
+
+#, python-brace-format
+msgid ""
+"Platform billing: a space was not deleted as scheduled because an extra "
+"payment on hosting invoice {number} is not settled. Hosting billing is "
+"switched off, so check or refund it in the payment provider's dashboard, "
+"then delete the space yourself and confirm that you settle it outside the "
+"app."
+msgstr "Plattform-Abrechnung: Ein Space wurde nicht wie geplant gelöscht, weil eine zusätzliche Zahlung zur Hosting-Rechnung {number} nicht ausgeglichen ist. Die Hosting-Abrechnung ist ausgeschaltet. Prüfe oder erstatte sie daher im Dashboard des Zahlungsanbieters, lösche den Space dann selbst und bestätige, dass du sie außerhalb der App ausgleichst."
+
+#, python-brace-format
+msgid ""
+"Platform billing: a payment for hosting invoice {number} arrived after its "
+"space was deleted. Check it in platform billing and refund what is not owed."
+msgstr "Plattform-Abrechnung: Eine Zahlung zur Hosting-Rechnung {number} ist eingegangen, nachdem der Space gelöscht wurde. Prüfe sie in der Plattform-Abrechnung und erstatte, was nicht geschuldet ist."
+
+#, python-brace-format
+msgid ""
+"Platform billing: a payment for hosting invoice {number} arrived after its "
+"space was deleted. Hosting billing is switched off, so check or refund it in "
+"the payment provider's dashboard."
+msgstr "Plattform-Abrechnung: Eine Zahlung zur Hosting-Rechnung {number} ist eingegangen, nachdem der Space gelöscht wurde. Die Hosting-Abrechnung ist ausgeschaltet. Prüfe oder erstatte sie daher im Dashboard des Zahlungsanbieters."
+
+msgid "payment after deletion"
+msgstr "Zahlung nach der Löschung"
+
+#, python-brace-format
+msgid ""
+"The refund of an extra payment on hosting invoice {number} has now gone "
+"through. Nothing more is needed."
+msgstr "Die Erstattung einer zusätzlichen Zahlung zur Hosting-Rechnung {number} ist jetzt durchgegangen. Es ist nichts weiter zu tun."
 
 msgid "emails this month"
 msgstr "E-Mails in diesem Monat"
@@ -30227,6 +30791,16 @@ msgstr ""
 "Dieser Space hat das in seinem Tarif enthaltene Kontingent verbraucht: "
 "{what} ({limit})."
 
+msgid ""
+"Part of this payment was already refunded at the provider. Refund the rest "
+"there."
+msgstr "Ein Teil dieser Zahlung wurde beim Anbieter bereits erstattet. Erstatte den Rest dort."
+
+msgid ""
+"The payment provider could not be asked about the first request, so nothing "
+"was sent. Try again later."
+msgstr "Der Zahlungsanbieter konnte zur ersten Anfrage nicht abgefragt werden, daher wurde nichts gesendet. Versuche es später erneut."
+
 msgid "This payment has already been refunded."
 msgstr "Diese Zahlung wurde schon erstattet."
 
@@ -30241,6 +30815,11 @@ msgid ""
 msgstr ""
 "Der Zahlungsanbieter hat die Erstattung nicht ausgeführt. Prüfe die Zahlung "
 "beim Anbieter."
+
+msgid ""
+"The payment provider did not take the repeated request, and the first one is "
+"still not confirmed. Check the payment at the provider."
+msgstr "Der Zahlungsanbieter hat die wiederholte Anfrage nicht angenommen und die erste ist noch nicht bestätigt. Prüfe die Zahlung beim Anbieter."
 
 #, python-format
 msgid ""
@@ -30452,6 +31031,47 @@ msgstr ""
 "Dieser Space hat die von der Plattform erlaubte Menge an {what} ({limit}) "
 "ausgeschöpft."
 
+#, python-format
+msgid ""
+"Invoice %(number)s: %(amount)s (%(reference)s), refunded less than 45 days "
+"ago, so the refund can still fail."
+msgstr "Rechnung %(number)s: %(amount)s (%(reference)s), vor weniger als 45 Tagen erstattet, die Erstattung kann also noch fehlschlagen."
+
+#, python-format
+msgid ""
+"Invoice %(number)s: %(amount)s (%(reference)s), paid with a wrong amount "
+"while the invoice is still open."
+msgstr "Rechnung %(number)s: %(amount)s (%(reference)s), mit falschem Betrag bezahlt, während die Rechnung noch offen ist."
+
+#, python-format
+msgid "Invoice %(number)s: %(amount)s (%(reference)s), not refunded."
+msgstr "Rechnung %(number)s: %(amount)s (%(reference)s), nicht erstattet."
+
+#, python-format
+msgid ""
+"The refunds were made. Wait until %(date)s, when they are certain, or "
+"confirm that you settle it outside the app."
+msgstr "Die Erstattungen wurden vorgenommen. Warte bis zum %(date)s, dann sind sie sicher, oder bestätige, dass du den Betrag außerhalb der App ausgleichst."
+
+msgid ""
+"Hosting billing is switched off, so check or refund this payment in the "
+"payment provider's dashboard, then confirm that you settle it outside the "
+"app."
+msgstr "Die Hosting-Abrechnung ist ausgeschaltet. Prüfe oder erstatte diese Zahlung daher im Dashboard des Zahlungsanbieters und bestätige dann, dass du sie außerhalb der App ausgleichst."
+
+msgid ""
+"Record the payment or void the invoice first in platform billing; then it "
+"can be refunded. Or confirm that you settle it outside the app."
+msgstr "Erfasse zuerst in der Plattform-Abrechnung die Zahlung oder storniere die Rechnung; danach kann erstattet werden. Oder bestätige, dass du den Betrag außerhalb der App ausgleichst."
+
+msgid ""
+"Refund it in platform billing and wait until it is certain, or confirm that "
+"you settle it outside the app."
+msgstr "Erstatte sie in der Plattform-Abrechnung und warte, bis die Erstattung sicher ist, oder bestätige, dass du sie außerhalb der App ausgleichst."
+
+msgid "The platform still owes this space an extra hosting payment."
+msgstr "Die Plattform schuldet diesem Space noch eine zusätzliche Hosting-Zahlung."
+
 msgid "Choose stripe, razorpay or none."
 msgstr "Wähle stripe, razorpay oder none."
 
@@ -30645,6 +31265,9 @@ msgstr "Verwende YYYY-MM-DDTHH:MM."
 
 msgid "Send the space's local time without a UTC offset."
 msgstr "Sende die Ortszeit des Spaces ohne UTC-Versatz."
+
+msgid "Unsubscribe"
+msgstr "Abbestellen"
 
 msgid "Stop these emails?"
 msgstr "Diese E-Mails beenden?"
@@ -31142,6 +31765,19 @@ msgstr "Inventur Nr. %(id)s ist %(event)s. Prüfe sie in der Team-Konsole."
 msgid "Email log #%(id)s delivery failed."
 msgstr "Die Zustellung von E-Mail-Protokoll Nr. %(id)s ist fehlgeschlagen."
 
+msgid "Emails were not sent in time"
+msgstr "E-Mails wurden nicht rechtzeitig gesendet"
+
+#, python-format
+msgid ""
+"%(count)s email waited too long and was closed. Open the delivery log and "
+"send it again if it is still needed."
+msgid_plural ""
+"%(count)s emails waited too long and were closed. Open the delivery log and "
+"send again what is still needed."
+msgstr[0] "%(count)s E-Mail hat zu lange gewartet und wurde geschlossen. Öffne das Zustellprotokoll und sende sie erneut, wenn sie noch gebraucht wird."
+msgstr[1] "%(count)s E-Mails haben zu lange gewartet und wurden geschlossen. Öffne das Zustellprotokoll und sende erneut, was noch gebraucht wird."
+
 msgid "Scheduled report ready"
 msgstr "Geplanter Bericht bereit"
 
@@ -31184,8 +31820,8 @@ msgstr ""
 "ist."
 
 msgid ""
-"Automatic backups are set in the platform console, under \"Backup & restore"
-"\"."
+"Automatic backups are set in the platform console, under \"Backup & "
+"restore\"."
 msgstr ""
 "Automatische Sicherungen werden in der Plattform-Konsole unter „Sicherung & "
 "Wiederherstellung“ eingestellt."
@@ -31263,8 +31899,13 @@ msgid "{name}: latest execution failed."
 msgstr "{name}: Die letzte Ausführung ist fehlgeschlagen."
 
 #, python-brace-format
-msgid "{name}: the last run finished, but not everything worked. Failed entries: {count} ({job}, {error}). The next run tries them again."
-msgstr "{name}: Der letzte Lauf ist fertig, aber nicht alles hat geklappt. Fehlgeschlagene Einträge: {count} ({job}, {error}). Der nächste Lauf versucht sie erneut."
+msgid ""
+"{name}: the last run finished, but not everything worked. Failed entries: "
+"{count} ({job}, {error}). The next run tries them again."
+msgstr ""
+"{name}: Der letzte Lauf ist fertig, aber nicht alles hat geklappt. "
+"Fehlgeschlagene Einträge: {count} ({job}, {error}). Der nächste Lauf "
+"versucht sie erneut."
 
 #, python-format, python-brace-format
 msgid "The disk of the server has {percent} % free space."
@@ -31810,6 +32451,18 @@ msgstr "Die Person, der er gehört, darf diesen Bericht nicht mehr ausführen."
 msgid "A scheduled report is paused"
 msgstr "Ein geplanter Bericht ist pausiert"
 
+msgid "A space manager can take it over on the Reports page."
+msgstr "Die Space-Leitung kann es auf der Seite „Berichte“ übernehmen."
+
+msgid "A scheduled report has a new owner"
+msgstr "Ein geplanter Bericht hat eine neue verantwortliche Person"
+
+#, python-format
+msgid ""
+"Recipients removed when it was taken over: %(count)s. Check it on the "
+"Reports page."
+msgstr "Bei der Übernahme entfernte Empfänger:innen: %(count)s. Prüfe den Bericht auf der Seite „Berichte“."
+
 msgid "Unknown condition key."
 msgstr "Unbekannter Bedingungsschlüssel."
 
@@ -31886,6 +32539,9 @@ msgstr ""
 msgid "Resource utilization requires a tenant-local bookable_space subject."
 msgstr ""
 "Die Ressourcenauslastung erfordert ein mandantenlokales bookable_space-Thema."
+
+msgid "Name not shown"
+msgstr "Name nicht angezeigt"
 
 msgid ""
 "Consumables recorded as used against this activity's linked plans and kit "
@@ -32036,6 +32692,42 @@ msgstr "Ausleihe #{id}"
 #, python-brace-format
 msgid "Due back: {label}"
 msgstr "Rückgabe fällig: {label}"
+
+msgid "A scheduled stocktake was skipped"
+msgstr "Eine geplante Inventur wurde übersprungen"
+
+#, python-format
+msgid ""
+"%(name)s was not opened because this space has used its monthly allowance of "
+"stocktake sessions. Ask the platform operator to raise it. The schedule "
+"continues with its next date."
+msgstr "%(name)s wurde nicht geöffnet, weil dieser Space sein monatliches Kontingent an Inventuren verbraucht hat. Bitte den Plattformbetreiber, es zu erhöhen. Der Plan läuft mit dem nächsten Termin weiter."
+
+msgid ""
+"This space has reached its limit of published events that have not ended "
+"yet. Finish or cancel events, or ask the platform operator to raise the "
+"limit. The dates are then created automatically."
+msgstr "Dieser Space hat sein Limit für veröffentlichte, noch nicht beendete Veranstaltungen erreicht. Schließe Veranstaltungen ab oder sage sie ab, oder bitte den Plattformbetreiber, das Limit zu erhöhen. Die Termine werden dann automatisch angelegt."
+
+#, python-format
+msgid ""
+"This space has used its monthly allowance of events. It starts again on "
+"%(date)s. Wait until then, or ask the platform operator to raise it. The "
+"dates are then created automatically."
+msgstr "Dieser Space hat sein monatliches Kontingent an Veranstaltungen verbraucht. Es beginnt am %(date)s neu. Warte bis dahin oder bitte den Plattformbetreiber, es zu erhöhen. Die Termine werden dann automatisch angelegt."
+
+msgid ""
+"This space has reached the number of events included in its plan. Ask the "
+"platform operator to change the plan. The dates are then created "
+"automatically."
+msgstr "Dieser Space hat die in seinem Tarif enthaltene Anzahl an Veranstaltungen erreicht. Bitte den Plattformbetreiber, den Tarif zu ändern. Die Termine werden dann automatisch angelegt."
+
+#, python-format
+msgid ""
+"This space has used the monthly allowance of events included in its plan. It "
+"starts again on %(date)s. Wait until then, or ask the platform operator to "
+"change the plan. The dates are then created automatically."
+msgstr "Dieser Space hat das im Tarif enthaltene monatliche Kontingent an Veranstaltungen verbraucht. Es beginnt am %(date)s neu. Warte bis dahin oder bitte den Plattformbetreiber, den Tarif zu ändern. Die Termine werden dann automatisch angelegt."
 
 msgid "Provide exactly one of product_id or asset_id."
 msgstr "Gib genau eines von product_id oder asset_id an."
@@ -32637,17 +33329,57 @@ msgstr "Wähle upcoming oder past."
 msgid "Unknown review status."
 msgstr "Unbekannter Prüfstatus."
 
+msgid "the UPI ID or payee name"
+msgstr "die UPI-ID oder den Namen des Zahlungsempfängers"
+
+msgid "the payment instructions"
+msgstr "die Zahlungshinweise"
+
+msgid "the payment instructions of a member unit"
+msgstr "die Zahlungshinweise einer Mitgliedereinheit"
+
+msgid "the payment instructions of a membership plan"
+msgstr "die Zahlungshinweise eines Mitgliedschaftstarifs"
+
+msgid "the text at the foot of bills"
+msgstr "den Text am Fuß der Rechnungen"
+
+msgid "The platform team"
+msgstr "Das Plattform-Team"
+
+msgid ""
+"If you do not know about this change: sign in, open the space settings and "
+"check the payment details, change your password, turn on two-step sign-in, "
+"and contact the platform operator."
+msgstr "Falls du diese Änderung nicht kennst: Melde dich an, öffne die Einstellungen des Space und prüfe die Zahlungsangaben, ändere dein Passwort, schalte die Anmeldung in zwei Schritten ein und wende dich an den Plattformbetreiber."
+
+#, python-brace-format
+msgid "{who} changed {what} that members of {space} use to pay, on {when}."
+msgstr "{who} hat am {when} {what} geändert, womit die Mitglieder von {space} bezahlen."
+
+#, python-brace-format
+msgid ""
+"{who} changed the {provider} account or keys that payments of {space} go "
+"through, on {when}."
+msgstr "{who} hat am {when} das {provider}-Konto oder die Schlüssel geändert, über die die Zahlungen von {space} laufen."
+
+msgid ""
+"If you did not expect this change, ask the platform operator. There is "
+"nothing to change in your own account."
+msgstr "Falls du diese Änderung nicht erwartet hast, frag den Plattformbetreiber. An deinem eigenen Konto ist nichts zu ändern."
+
+msgid "Where payments go has changed"
+msgstr "Das Ziel der Zahlungen hat sich geändert"
+
+#, python-brace-format
+msgid "{who} changed {what} that members use to pay."
+msgstr "{who} hat {what} geändert, womit die Mitglieder bezahlen."
+
 #, python-brace-format
 msgid "{who} changed the {provider} account or keys that payments go through."
 msgstr ""
 "{who} hat das {provider}-Konto oder die Schlüssel geändert, über die "
 "Zahlungen laufen."
-
-msgid "Where payments go has changed"
-msgstr "Das Ziel der Zahlungen hat sich geändert"
-
-msgid "The platform team"
-msgstr "Das Plattform-Team"
 
 msgid "Confirm the currency change"
 msgstr "Währungswechsel bestätigen"
@@ -33568,6 +34300,9 @@ msgstr "Eine entschiedene Begleichungsbestätigung ist endgültig."
 msgid "Settlement confirmations are append-only."
 msgstr "Begleichungsbestätigungen werden nur angehängt."
 
+msgid "a refund was paid twice, please check with the payment provider"
+msgstr "eine Erstattung wurde doppelt ausgezahlt, bitte beim Zahlungsanbieter prüfen"
+
 msgid "a refund is still not confirmed, please check with the payment provider"
 msgstr ""
 "eine Erstattung ist noch immer nicht bestätigt, bitte prüfe sie beim "
@@ -33642,6 +34377,16 @@ msgstr ""
 "Wer schon bezahlt hat, würde Geld zurückbekommen. Deine Rolle ist auf eine "
 "Einheit beschränkt, bitte daher das Team des ganzen Spaces, diesen Preis zu "
 "senken."
+
+#, python-format
+msgid "Money owed to you at %(space)s"
+msgstr "Geld, das dir %(space)s schuldet"
+
+#, python-format
+msgid ""
+"The staff at %(space)s recorded that %(amount)s %(currency)s owed to you has "
+"been dealt with. If you have not received it, please talk to them."
+msgstr "Das Team von %(space)s hat erfasst, dass die Angelegenheit um die dir geschuldeten %(amount)s %(currency)s erledigt ist. Wenn du das Geld nicht erhalten hast, sprich das Team an."
 
 msgid "Open item not found."
 msgstr "Offener Posten nicht gefunden."
@@ -34206,8 +34951,8 @@ msgstr "Die Übernahme-Sitzung gehört nicht zu diesem Mitglied und Makerspace."
 
 msgid "Use http:// or https:// and a host, for example http://192.168.1.20."
 msgstr ""
-"Verwende http:// oder https:// und einen Host, zum Beispiel "
-"http://192.168.1.20."
+"Verwende http:// oder https:// und einen Host, zum Beispiel http://"
+"192.168.1.20."
 
 msgid "A name and a host are required."
 msgstr "Ein Name und ein Host sind erforderlich."
@@ -35462,8 +36207,23 @@ msgstr "Content-Length muss zwischen 1 und {CHUNK_MAX_BYTES} liegen."
 msgid "The chunk body is shorter than Content-Length."
 msgstr "Der Chunk-Body ist kürzer als Content-Length."
 
+#, python-format
+msgid ""
+"The server does not have enough free disk space for this archive. Free up "
+"space until %(gib)d GiB are available, then try again."
+msgstr "Auf dem Server ist nicht genug Speicherplatz für dieses Archiv. Mach Platz, bis %(gib)d GiB frei sind, und versuch es erneut."
+
 msgid "The import expired before it was run."
 msgstr "Der Import ist abgelaufen, bevor er ausgeführt wurde."
+
+msgid ""
+"The server ran out of disk space. The upload is kept; free up space and it "
+"is tried again."
+msgstr "Dem Server ist der Speicherplatz ausgegangen. Der Upload bleibt erhalten; schaff Platz, dann wird es erneut versucht."
+
+msgid ""
+"File storage could not be reached. The upload is kept and it is tried again."
+msgstr "Der Dateispeicher ist nicht erreichbar. Der Upload bleibt erhalten und wird erneut versucht."
 
 msgid "No import with this number exists on this server."
 msgstr "Auf diesem Server gibt es keinen Import mit dieser Nummer."
@@ -35481,11 +36241,11 @@ msgstr ""
 msgid "The imported space is not waiting to be finished."
 msgstr "Der importierte Space wartet nicht darauf, fertiggestellt zu werden."
 
-msgid "Upload exactly one archive file part."
-msgstr "Lade genau einen Archivdatei-Teil hoch."
-
 msgid "The encrypted migration archive is too large."
 msgstr "Das verschlüsselte Migrationsarchiv ist zu groß."
+
+msgid "Upload exactly one archive file part."
+msgstr "Lade genau einen Archivdatei-Teil hoch."
 
 #, python-format
 msgid ""
@@ -35656,9 +36416,7 @@ msgstr ""
 msgid ""
 "This space was switched on, so it is not an unfinished import. Nothing was "
 "changed."
-msgstr ""
-"Dieser Space wurde eingeschaltet, ist also kein unfertiger Import. Es wurde "
-"nichts geändert."
+msgstr "Dieser Space wurde eingeschaltet, ist also kein unfertiger Import. Nichts wurde geändert."
 
 msgid ""
 "The old server waits for an answer about this import. Stop it on the screen: "
@@ -35667,6 +36425,12 @@ msgstr ""
 "Der alte Server wartet auf eine Antwort zu diesem Import. Brich ihn auf "
 "diesem Bildschirm ab: Plattform, Daten & Wiederherstellung, Einen Space "
 "verschieben."
+
+msgid ""
+"This server cannot move a space yet, because encryption of personal data is "
+"off. Ask the server operator to turn it on first; the steps are in docs/"
+"scoped-pii-encryption.md."
+msgstr "Dieser Server kann noch keinen Space umziehen, weil die Verschlüsselung personenbezogener Daten ausgeschaltet ist. Bitte den Serverbetreiber, sie zuerst einzuschalten; die Schritte stehen in docs/scoped-pii-encryption.md."
 
 msgid ""
 "This space was opened again here, so its switch-over receipt is withdrawn. "
@@ -35988,6 +36752,12 @@ msgstr "Nur Name und Slug dürfen überschrieben werden."
 msgid "Enter a nonempty name or slug within the allowed length."
 msgstr ""
 "Gib einen nicht leeren Namen oder Slug innerhalb der erlaubten Länge ein."
+
+msgid ""
+"This file holds encrypted personal data, and encryption is switched off on "
+"this server. Switch it on (docs/scoped-pii-encryption.md describes the "
+"steps), then upload the file again. Nothing was imported."
+msgstr "Diese Datei enthält verschlüsselte personenbezogene Daten, und die Verschlüsselung ist auf diesem Server ausgeschaltet. Schalte sie ein (docs/scoped-pii-encryption.md beschreibt die Schritte) und lade die Datei dann noch einmal hoch. Nichts wurde importiert."
 
 msgid "Status:"
 msgstr "Status:"
@@ -36314,6 +37084,9 @@ msgid ""
 msgstr ""
 "Namen, Adressen und Telefonnummern wurden nur dort durchsucht, wo du ein "
 "offenes Zeitfenster für personenbezogene Daten hast."
+
+msgid "This space is closed for changes, so nothing was saved."
+msgstr "Dieser Space ist für Änderungen gesperrt, deshalb wurde nichts gespeichert."
 
 msgid "Hosting requests waiting for review"
 msgstr "Hosting-Anfragen warten auf Prüfung"
@@ -38377,10 +39150,6 @@ msgstr ""
 "Zurücksetzungen und E-Mails zum Konto gehen jetzt an die neue Adresse. Alle "
 "Sitzungen wurden abgemeldet."
 
-#, python-format
-msgid "When: %(sent_at)s"
-msgstr "Wann: %(sent_at)s"
-
 msgid "If you changed it, there is nothing to do."
 msgstr "Wenn du es geändert hast, musst du nichts tun."
 
@@ -38469,13 +39238,13 @@ msgstr "Er läuft in %(minutes)s Minuten ab und funktioniert einmal."
 
 #, python-format
 msgid ""
-"If this wasn't you, your password is known to someone else: <a href="
-"\"%(reset_link)s\" style=\"color:#16161c;\">reset it now</a>. Never share "
-"this code."
+"If this wasn't you, your password is known to someone else: <a "
+"href=\"%(reset_link)s\" style=\"color:#16161c;\">reset it now</a>. Never "
+"share this code."
 msgstr ""
-"Wenn du das nicht warst, kennt jemand anderes dein Passwort: <a href="
-"\"%(reset_link)s\" style=\"color:#16161c;\">Setze es jetzt zurück</a>. Gib "
-"diesen Code nie weiter."
+"Wenn du das nicht warst, kennt jemand anderes dein Passwort: <a "
+"href=\"%(reset_link)s\" style=\"color:#16161c;\">Setze es jetzt zurück</a>. "
+"Gib diesen Code nie weiter."
 
 #, python-format
 msgid ""
@@ -38568,6 +39337,3 @@ msgstr "Anmelden"
 msgid "It works once and expires in %(hours)s hours. Never share it."
 msgstr ""
 "Er funktioniert einmal und läuft in %(hours)s Stunden ab. Gib ihn nie weiter."
-
-msgid "The server is busy with another change. Try again in a moment."
-msgstr "Der Server verarbeitet gerade eine andere Änderung. Versuchen Sie es gleich noch einmal."

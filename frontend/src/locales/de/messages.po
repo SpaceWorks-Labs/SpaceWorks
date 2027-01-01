@@ -626,6 +626,9 @@ msgstr "{actionLabel} für {bookingName}?"
 msgid "{actionLabel} sent to {name}."
 msgstr "{actionLabel} an {name} gesendet."
 
+msgid "{actionLabel} was not carried out: a tag-out cancelled it."
+msgstr "„{actionLabel}“ wurde nicht ausgeführt: Eine Sperre (Tag-out) hat den Befehl abgebrochen."
+
 msgid "{activeMinutes} min active"
 msgstr "{activeMinutes} Min. aktiv"
 
@@ -1121,6 +1124,9 @@ msgstr "{count, plural, one {# Bereich angezeigt} other {# Bereiche angezeigt}}"
 msgid "{count, plural, one {# article matches} other {# articles match}}"
 msgstr "{count, plural, one {# Artikel passt} other {# Artikel passen}}"
 
+msgid "{count, plural, one {# booking is still open. Members can no longer see it while bookings are off.} other {# bookings are still open. Members can no longer see them while bookings are off.}}"
+msgstr "{count, plural, one {# Buchung ist noch offen. Mitglieder sehen sie nicht mehr, solange Buchungen aus sind.} other {# Buchungen sind noch offen. Mitglieder sehen sie nicht mehr, solange Buchungen aus sind.}}"
+
 msgid "{count, plural, one {# certification} other {# certifications}}"
 msgstr "{count, plural, one {# Zertifizierung} other {# Zertifizierungen}}"
 
@@ -1135,6 +1141,9 @@ msgstr "{count, plural, one {# E-Mail konnte nicht zugestellt werden.} other {# 
 
 msgid "{count, plural, one {# endpoint} other {# endpoints}}"
 msgstr "{count, plural, one {# Endpunkt} other {# Endpunkte}}"
+
+msgid "{count, plural, one {# event place is still open. Members can no longer see it while events are off.} other {# event places are still open. Members can no longer see them while events are off.}}"
+msgstr "{count, plural, one {# Veranstaltungsplatz ist noch offen. Mitglieder sehen ihn nicht mehr, solange Veranstaltungen aus sind.} other {# Veranstaltungsplätze sind noch offen. Mitglieder sehen sie nicht mehr, solange Veranstaltungen aus sind.}}"
 
 msgid "{count, plural, one {# event} other {# events}}"
 msgstr "{count, plural, one {# Veranstaltung} other {# Veranstaltungen}}"
@@ -1181,11 +1190,17 @@ msgstr "{count, plural, one {# Auftrag in der Warteschlange} other {# Aufträge 
 msgid "{count, plural, one {# loan is overdue.} other {# loans are overdue.}}"
 msgstr "{count, plural, one {# Ausleihe ist überfällig.} other {# Ausleihen sind überfällig.}}"
 
+msgid "{count, plural, one {# loan is still out. Members keep seeing it, but reminder mails stop while lending is off.} other {# loans are still out. Members keep seeing them, but reminder mails stop while lending is off.}}"
+msgstr "{count, plural, one {# Ausleihe ist noch offen. Mitglieder sehen sie weiter, aber es gehen keine Erinnerungsmails raus, solange der Verleih aus ist.} other {# Ausleihen sind noch offen. Mitglieder sehen sie weiter, aber es gehen keine Erinnerungsmails raus, solange der Verleih aus ist.}}"
+
 msgid "{count, plural, one {# lost-and-found claim} other {# lost-and-found claims}}"
 msgstr "{count, plural, one {# Fundsachen-Anspruch} other {# Fundsachen-Ansprüche}}"
 
 msgid "{count, plural, one {# machine access grant} other {# machine access grants}}"
 msgstr "{count, plural, one {# Zugriffsberechtigung für Maschinen} other {# Zugriffsberechtigungen für Maschinen}}"
+
+msgid "{count, plural, one {# machine job is still waiting. Members can no longer see it while machines are off.} other {# machine jobs are still waiting. Members can no longer see them while machines are off.}}"
+msgstr "{count, plural, one {# Maschinenauftrag wartet noch. Mitglieder sehen ihn nicht mehr, solange Maschinen aus sind.} other {# Maschinenaufträge warten noch. Mitglieder sehen sie nicht mehr, solange Maschinen aus sind.}}"
 
 msgid "{count, plural, one {# maintenance task is overdue.} other {# maintenance tasks are overdue.}}"
 msgstr "{count, plural, one {# Wartungsaufgabe ist überfällig.} other {# Wartungsaufgaben sind überfällig.}}"
@@ -1255,6 +1270,9 @@ msgstr "{count, plural, one {# läuft} other {# laufen}}"
 
 msgid "{count, plural, one {# selected on this page} other {# selected on this page}}"
 msgstr "{count, plural, one {# auf dieser Seite ausgewählt} other {# auf dieser Seite ausgewählt}}"
+
+msgid "{count, plural, one {# shop order is not collected. Members can no longer see it while the shop is off.} other {# shop orders are not collected. Members can no longer see them while the shop is off.}}"
+msgstr "{count, plural, one {# Shop-Bestellung ist noch nicht abgeholt. Mitglieder sehen sie nicht mehr, solange der Shop aus ist.} other {# Shop-Bestellungen sind noch nicht abgeholt. Mitglieder sehen sie nicht mehr, solange der Shop aus ist.}}"
 
 msgid "{count, plural, one {# sign-up in all.} other {# sign-ups in all.}}"
 msgstr "{count, plural, one {Insgesamt # Anmeldung.} other {Insgesamt # Anmeldungen.}}"
@@ -1866,6 +1884,10 @@ msgstr "{giftAmount} · {donorName}"
 
 msgid "{giftCount, plural, one {# gift} other {# gifts}}"
 msgstr "{giftCount, plural, one {# Geschenk} other {# Geschenke}}"
+
+#. js-lingui-explicit-id
+msgid "offline423.tools_gone"
+msgstr "{gone, plural, one {# Werkzeug ist nicht mehr ausgeliehen und wurde aus diesem Formular entfernt.} other {# Werkzeuge sind nicht mehr ausgeliehen und wurden aus diesem Formular entfernt.}}"
 
 msgid "{graceDays, plural, one {after # grace day} other {after # grace days}}"
 msgstr "{graceDays, plural, one {nach # Kulanztag} other {nach # Kulanztagen}}"
@@ -3073,6 +3095,9 @@ msgstr "{notificationUncertain, plural, one {# Zustellbeanspruchung muss von Bet
 msgid "{notInArchive, plural, one {# reference named a record that was not in the archive, so it leads nowhere here.} other {# references named records that were not in the archive, so they lead nowhere here.}}"
 msgstr "{notInArchive, plural, one {# Verweis nannte einen Datensatz, der nicht im Archiv war, und führt daher hier ins Leere.} other {# Verweise nannten Datensätze, die nicht im Archiv waren, und führen daher hier ins Leere.}}"
 
+msgid "{notSent, plural, one {# invitation not sent} other {# invitations not sent}}"
+msgstr "{notSent, plural, one {# Einladung nicht gesendet} other {# Einladungen nicht gesendet}}"
+
 msgid "{notShortlisted, plural, one {# team will NOT be told by email that it was not shortlisted.} other {# teams will NOT be told by email that they were not shortlisted.}}"
 msgstr "{notShortlisted, plural, one {# Team wird NICHT per E-Mail informiert, dass es nicht in die engere Wahl kam.} other {# Teams werden NICHT per E-Mail informiert, dass sie nicht in die engere Wahl kamen.}}"
 
@@ -3704,6 +3729,9 @@ msgstr "{returned} / {quantity} zurückgegeben"
 msgid "{returned} already returned"
 msgstr "{returned} bereits zurückgegeben"
 
+msgid "{returned} of this payment was refunded at the provider. Refund the rest there."
+msgstr "Von dieser Zahlung wurden beim Anbieter {returned} erstattet. Erstatte den Rest dort."
+
 msgid "{returned} returned, {damaged} damaged, {missing} missing"
 msgstr "{returned} zurückgegeben, {damaged} beschädigt, {missing} fehlend"
 
@@ -4233,6 +4261,9 @@ msgstr "{toBuyTargetName} zu „Zu kaufen“ hinzugefügt."
 msgid "{total, plural, one {{done} of # card made} other {{done} of # cards made}}"
 msgstr "{total, plural, one {{done} von # Ausweis erstellt} other {{done} von # Ausweisen erstellt}}"
 
+msgid "{total, plural, one {{done} of # invitation sent} other {{done} of # invitations sent}}"
+msgstr "{total, plural, one {{done} von # Einladung gesendet} other {{done} von # Einladungen gesendet}}"
+
 msgid "{total, plural, one {{processed} / # row} other {{processed} / # rows}}"
 msgstr "{total, plural, one {{processed} / # Zeile} other {{processed} / # Zeilen}}"
 
@@ -4346,6 +4377,9 @@ msgstr "{unbatchedCount} noch nicht in einem signierten Stapel"
 
 msgid "{unclaimedCount} not claimed yet"
 msgstr "{unclaimedCount} noch nicht beansprucht"
+
+msgid "{unconfirmed, plural, one {# invitation not confirmed: it may have arrived} other {# invitations not confirmed: they may have arrived}}"
+msgstr "{unconfirmed, plural, one {# Einladung nicht bestätigt: Sie ist vielleicht angekommen} other {# Einladungen nicht bestätigt: Sie sind vielleicht angekommen}}"
 
 msgid "{uncountedCount} to count · {position} of {total}"
 msgstr "{uncountedCount} zu zählen · {position} von {total}"
@@ -4546,6 +4580,17 @@ msgstr "{when} · ausleihende Person informiert"
 
 msgid "{when} · reporter told"
 msgstr "{when} · meldende Person informiert"
+
+#. js-lingui-explicit-id
+msgid "offline423.entry_count"
+msgstr "{when}: {count, plural, one {# Artikel} other {# Artikel}}, erfasst von {who}"
+
+#. js-lingui-explicit-id
+msgid "offline423.entry"
+msgstr "{when}: eine Rückgabe, erfasst von {who}"
+
+msgid "{who} stopped this machine in the meantime. Look at the machine. If it is safe, press “{button}” again."
+msgstr "{who} hat diese Maschine inzwischen gestoppt. Sieh dir die Maschine an. Wenn es sicher ist, drücke erneut auf „{button}“."
 
 msgid "{who}'s request closes as Cancelled and the items it held go back on the shelf. This can't be undone."
 msgstr "Die Anfrage von {who} wird als Storniert geschlossen, und die reservierten Artikel kommen zurück ins Regal. Das lässt sich nicht rückgängig machen."
@@ -5121,6 +5166,10 @@ msgstr "Ein Gastpass"
 msgid "A hand-over can't be dated in the future."
 msgstr "Eine Übergabe kann nicht auf die Zukunft datiert werden."
 
+#. js-lingui-explicit-id
+msgid "offline423.handout_guidance"
+msgstr "Während diese Ausgabe wartete, wurde eine Ausgabe an diese Person erfasst. Prüfe, was sie hat. Ist diese Ausgabe schon erfasst, schließe sie als bereits erfasst. Wenn nicht, gib zuerst online aus und schließe sie dann."
+
 msgid "A held application does not expire. You can resume it at any time, or it resumes by itself on the date you choose."
 msgstr "Ein zurückgestellter Antrag läuft nicht ab. Du kannst ihn jederzeit fortsetzen, oder er wird am gewählten Datum automatisch fortgesetzt."
 
@@ -5363,6 +5412,9 @@ msgstr "Ein Plan verbraucht keinen Bestand. Das Team erfasst den tatsächlichen 
 
 msgid "A platform administrator can see personal data in this space right now."
 msgstr "Eine Plattformadministration kann derzeit personenbezogene Daten in diesem Space einsehen."
+
+msgid "A plug bound for control can be switched off by a tag-out, by idle switch-off and at the end of a session. Connect only one machine to it, and none that must not lose power suddenly, such as a laser cooler or a printer that is cooling down."
+msgstr "Eine für die Steuerung verbundene Steckdose kann durch eine Sperre (Tag-out), durch die Abschaltung bei Leerlauf und am Ende einer Sitzung ausgeschaltet werden. Schließe nur eine Maschine daran an, und keine, die nicht plötzlich den Strom verlieren darf, zum Beispiel einen Laserkühler oder einen Drucker, der gerade abkühlt."
 
 msgid "a presentation stage cannot require files or links"
 msgstr "eine Präsentationsphase kann keine Dateien oder Links verlangen"
@@ -5624,11 +5676,26 @@ msgstr "Eine Phase mit Einreichungen, einer Auswahlliste, einer Verlängerung od
 msgid "A Station PIN only unlocks the kiosk. Every handover still needs a signed-in staff operator, and is recorded against that person."
 msgstr "Eine Station-PIN entsperrt nur den Kiosk. Jede Übergabe erfordert weiterhin eine angemeldete Bedienperson aus dem Team und wird dieser Person zugeordnet."
 
+msgid "A stop before yours: {ago}. Look at the machine before you start it."
+msgstr "Ein Stopp vor deinem: {ago}. Sieh dir die Maschine an, bevor du sie startest."
+
+msgid "A stop could not be sent for everything on it."
+msgstr "Nicht für alles darauf konnte ein Stopp gesendet werden."
+
+msgid "A stop was made at {time}. Look at the machine before you start it."
+msgstr "Um {time} wurde ein Stopp ausgelöst. Sieh dir die Maschine an, bevor du sie startest."
+
+msgid "A stop was sent to its adapter, but it is not confirmed."
+msgstr "An den Adapter wurde ein Stopp gesendet, er ist aber nicht bestätigt."
+
 msgid "A summary, not legal advice: the LICENSE file is the governing text."
 msgstr "Eine Zusammenfassung, keine Rechtsberatung: Maßgeblich ist der Text der LICENSE-Datei."
 
 msgid "a superadmin"
 msgstr "ein Superadmin"
+
+msgid "A tag-out stops new starts from here. It does not tell whether the machine is running: check it."
+msgstr "Eine Sperre verhindert neue Starts von hier aus. Sie sagt nicht, ob die Maschine läuft: Prüfe das vor Ort."
 
 msgid "A team is already larger than this maximum."
 msgstr "Ein Team ist bereits größer als dieses Maximum."
@@ -5665,6 +5732,12 @@ msgstr "Ein Track, der nicht mehr aufgeführt ist"
 
 msgid "A transfer can't lend, return or reserve a unit. Use the request or handout desk for that, and transfer only units on the shelf."
 msgstr "Eine Umlagerung kann keine Einheit verleihen, zurücknehmen oder reservieren. Nutze dafür die Anfrage oder den Ausgabeschalter und lagere nur Einheiten um, die im Regal liegen."
+
+msgid "A travel support step could not be completed"
+msgstr "Ein Schritt beim Reisekostenzuschuss konnte nicht abgeschlossen werden"
+
+msgid "A travel support step that could not be completed."
+msgstr "Ein Schritt beim Reisekostenzuschuss, der nicht abgeschlossen werden konnte."
 
 msgid "A type covers all its machines, including machines added to it later. No selected types means no machines."
 msgstr "Ein Typ umfasst alle seine Maschinen, auch später hinzugefügte. Keine gewählten Typen bedeutet keine Maschinen."
@@ -8201,6 +8274,9 @@ msgstr "Alle Maschinentypen"
 msgid "All machines"
 msgstr "Alle Maschinen"
 
+msgid "all machines and machine types"
+msgstr "alle Maschinen und Maschinentypen"
+
 msgid "all makerspaces"
 msgstr "alle Makerspaces"
 
@@ -8482,6 +8558,10 @@ msgstr "Bereits als Anfrage #{requestId} angelegt"
 
 msgid "Already decided"
 msgstr "Bereits entschieden"
+
+#. js-lingui-explicit-id
+msgid "offline423.already"
+msgstr "Bereits erfasst"
 
 msgid "already has a card"
 msgstr "hat bereits einen Ausweis"
@@ -8945,6 +9025,10 @@ msgstr "Andere Fälligkeitszeit (optional)"
 msgid "Another guest on the list has the same email address. Cancel or correct that entry."
 msgstr "Ein anderer Gast auf der Liste hat dieselbe E-Mail-Adresse. Storniere oder korrigiere diesen Eintrag."
 
+#. js-lingui-explicit-id
+msgid "offline423.handout_label"
+msgstr "Inzwischen wurde eine andere Ausgabe erfasst"
+
 msgid "Another mentor has this visit."
 msgstr "Ein anderes Mentoring-Teammitglied betreut diesen Besuch."
 
@@ -8959,6 +9043,14 @@ msgstr "Ein anderes Foto geht bereits an diese Person."
 
 msgid "Another policy also applies to this event, scoped outside your machines. Its recipients and scope are hidden; your changes will not replace it."
 msgstr "Für diese Veranstaltung gilt auch eine andere Richtlinie, die außerhalb deiner Maschinen gilt. Ihre Empfänger und ihr Geltungsbereich sind verborgen; deine Änderungen ersetzen sie nicht."
+
+#. js-lingui-explicit-id
+msgid "offline423.return_guidance"
+msgstr "Es ist eine weitere Rückgabe erfasst, die in dieser nicht enthalten war. Ist es dieselbe Rückgabe, markiere sie als bereits erfasst. Ist es ein weiterer Teil, erfasse ihn erneut."
+
+#. js-lingui-explicit-id
+msgid "offline423.return_label"
+msgstr "Inzwischen wurde eine andere Rückgabe erfasst"
 
 msgid "Another space"
 msgstr "Ein anderer Space"
@@ -10569,6 +10661,9 @@ msgstr "Wende dich an die veranstaltende Person, wenn du glaubst, dass das ein I
 
 msgid "Ask the platform team to provision a dedicated subdomain for this makerspace."
 msgstr "Bitte das Plattformteam, eine eigene Subdomain für diesen Makerspace einzurichten."
+
+msgid "Ask the server operator to turn it on first; the steps are in the guide."
+msgstr "Bitte den Serverbetreiber, sie zuerst einzuschalten; die Schritte stehen in der Anleitung."
 
 msgid "Ask the space for a fresh link to opt in to Telegram."
 msgstr "Bitte den Space um einen neuen Link, um dich für Telegram anzumelden."
@@ -13524,7 +13619,7 @@ msgid "Can't hand out yet: the borrower has no active membership. Someone who ma
 msgstr "Ausgabe noch nicht möglich: Die ausleihende Person hat keine aktive Mitgliedschaft. Wer Mitglieder verwaltet, kann sie anlegen oder wieder aktivieren."
 
 msgid "Can't hand out yet: the borrower has to accept the current waiver, in the app or on paper at the desk."
-msgstr "Ausgabe noch nicht möglich: Die ausleihende Person muss zuerst die aktuelle Haftungserklärung annehmen, in der App oder auf Papier an der Theke."
+msgstr "Ausgabe noch nicht möglich: Die ausleihende Person muss zuerst den aktuellen Haftungsverzicht annehmen, in der App oder auf Papier an der Theke."
 
 msgid "Can't hand out yet: the borrower's guest pass does not allow this."
 msgstr "Ausgabe noch nicht möglich: Der Gastpass der ausleihenden Person erlaubt das nicht."
@@ -13843,6 +13938,9 @@ msgstr "{duration} vor dem Beginn storniert."
 msgid "Cancelled after the start."
 msgstr "Nach dem Beginn storniert."
 
+msgid "Cancelled because the machine was tagged out."
+msgstr "Abgebrochen, weil die Maschine gesperrt wurde."
+
 msgid "Cancelled before it was handed over."
 msgstr "Vor der Übergabe storniert."
 
@@ -14008,6 +14106,9 @@ msgstr "Ausweisdesign"
 
 msgid "Card design awaiting approval"
 msgstr "Ausweisdesign wartet auf Freigabe"
+
+msgid "Card design request withdrawn"
+msgstr "Antrag zum Ausweisdesign zurückgezogen"
 
 msgid "Card design to approve"
 msgstr "Ausweisdesign zur Freigabe"
@@ -15193,6 +15294,10 @@ msgstr "Checke diese Gäste erneut ein und entferne dann hier die Einträge."
 msgid "Check tool QR"
 msgstr "Werkzeug-QR prüfen"
 
+#. js-lingui-explicit-id
+msgid "offline423.already_handout_confirm"
+msgstr "Prüfe, was diese Person hat. Bestätige, sobald diese Ausgabe online erfasst ist, egal ob sie schon vorher eingetragen war oder du sie gerade ausgegeben hast. Der wartende Eintrag wird entfernt und nichts weiter erfasst."
+
 msgid "Check what was recorded"
 msgstr "Prüfen, was erfasst wurde"
 
@@ -16028,6 +16133,9 @@ msgstr "Wähle eine Gewinnerin oder einen Gewinner"
 
 msgid "Choose account type"
 msgstr "Kontotyp wählen"
+
+msgid "Choose an account from your unit to save this signatory."
+msgstr "Wähle ein Konto aus deiner Einheit, um diese Person zu speichern."
 
 msgid "Choose an action"
 msgstr "Wähle eine Aktion"
@@ -17809,11 +17917,19 @@ msgstr "Terminänderung bestätigen"
 msgid "Confirm switch-over action"
 msgstr "Umstellungsaktion bestätigen"
 
+#. js-lingui-explicit-id
+msgid "offline423.already_confirm"
+msgstr "Bestätige, dass der Eintrag oben genau diese Rückgabe ist. Der wartende Eintrag wird entfernt und nichts weiter erfasst. Das Foto bleibt bei diesem Datensatz."
+
 msgid "Confirm that the money arrived?"
 msgstr "Bestätigen, dass das Geld angekommen ist?"
 
 msgid "Confirm that the records show no credit is due for this renewal."
 msgstr "Bestätige, dass die Unterlagen für diese Verlängerung keine fällige Gutschrift ausweisen."
+
+#. js-lingui-explicit-id
+msgid "offline423.already_sure"
+msgstr "Bestätige, dass dies bereits erfasst ist."
 
 msgid "Confirm that this is your e-mail address. You then get receipts and reminders for what you borrow. This does not make an account."
 msgstr "Bestätige, dass dies deine E-Mail-Adresse ist. Du erhältst dann Belege und Erinnerungen für das, was du ausleihst. Dadurch wird kein Konto erstellt."
@@ -24547,6 +24663,9 @@ msgstr "Verschlüsselung fehlgeschlagen"
 msgid "Encryption key history"
 msgstr "Verlauf der Verschlüsselungsschlüssel"
 
+msgid "Encryption of personal data is off on this server. Turn it on, then export again."
+msgstr "Die Verschlüsselung personenbezogener Daten ist auf diesem Server ausgeschaltet. Schalte sie ein und exportiere dann erneut."
+
 msgid "End"
 msgstr "Ende"
 
@@ -29492,6 +29611,9 @@ msgstr "Suchen des Teams nach Erziehungsberechtigten und Minderjährigen."
 msgid "Guardian consent"
 msgstr "Einwilligung der Erziehungsberechtigten"
 
+msgid "Guardian consent ended"
+msgstr "Einwilligung der Erziehungsberechtigten beendet"
+
 msgid "Guardian consent requested"
 msgstr "Einwilligung der Erziehungsberechtigten angefordert"
 
@@ -30458,6 +30580,9 @@ msgstr "Wortlaut des Hosting-Hinweises gespeichert."
 msgid "Hosting other makerspaces"
 msgstr "Andere Makerspaces hosten"
 
+msgid "Hosting payment did not go through"
+msgstr "Hosting-Zahlung nicht durchgegangen"
+
 msgid "Hosting payment receipt"
 msgstr "Beleg für Hosting-Zahlung"
 
@@ -30469,6 +30594,12 @@ msgstr "Hosting-Tarife"
 
 msgid "Hosting plans"
 msgstr "Hosting-Tarife"
+
+msgid "Hosting refund failed"
+msgstr "Hosting-Erstattung fehlgeschlagen"
+
+msgid "Hosting refund made"
+msgstr "Hosting-Erstattung erfolgt"
 
 msgid "Hosting request"
 msgstr "Hosting-Anfrage"
@@ -30944,6 +31075,9 @@ msgstr "Ich habe den Beleg gespeichert"
 msgid "I saw them accept"
 msgstr "Ich habe die Annahme gesehen"
 
+msgid "I settle the extra hosting payment outside the app."
+msgstr "Ich gleiche die zusätzliche Hosting-Zahlung außerhalb der App aus."
+
 msgid "I understand jobs can fail. Staff will tell me what happened and whether a re-run or charge applies."
 msgstr "Ich verstehe, dass Aufträge fehlschlagen können. Das Team teilt mir mit, was passiert ist und ob eine Wiederholung oder eine Gebühr anfällt."
 
@@ -31135,6 +31269,12 @@ msgstr "Bei Kündigung heute schlägt die Mitgliedschaftsrichtlinie {suggestedAm
 
 msgid "If it involved one of your loans or bookings, or a machine or event, add its number. You can only link your own loans and bookings."
 msgstr "Wenn es um eine deiner Ausleihen oder Buchungen, eine Maschine oder eine Veranstaltung ging, gib deren Nummer an. Du kannst nur deine eigenen Ausleihen und Buchungen verknüpfen."
+
+msgid "If its adapter has no connection, it may still let people in until {until}. Secure the machine by hand."
+msgstr "Wenn ihr Adapter keine Verbindung hat, kann er noch bis {until} Personen freischalten. Sichere die Maschine von Hand."
+
+msgid "If someone cancels their own place, nothing is owed unless you approve a request. If staff take a paid place away, you decide on the full remaining amount. Refunds already decided are not changed."
+msgstr "Wenn jemand den eigenen Platz storniert, ist nichts fällig, außer du genehmigst eine Anfrage. Wenn das Team einen bezahlten Platz entzieht, entscheidest du über den gesamten Restbetrag. Bereits entschiedene Erstattungen ändern sich nicht."
 
 msgid "If staff price this job, you'll get a quote to approve before it joins the queue."
 msgstr "Wenn das Team diesen Auftrag bepreist, erhältst du ein Angebot zur Freigabe, bevor er in die Warteschlange kommt."
@@ -32800,6 +32940,10 @@ msgstr "Es wurde seit der Ausstellung nicht geändert."
 msgid "It holds names and its owner is not staff of this space. A personal-data window does not cover later runs, so the space's own manager has to take it over."
 msgstr "Er enthält Namen, und wer ihn besitzt, gehört nicht zum Team dieses Space. Ein Zeitfenster für personenbezogene Daten gilt nicht für spätere Läufe, daher muss die Space-Leitung ihn übernehmen."
 
+#. js-lingui-explicit-id
+msgid "offline423.another"
+msgstr "Es ist ein weiterer Teil"
+
 msgid "It is hidden from every listing and from search engines; only people with the link can open it."
 msgstr "Sie ist in allen Verzeichnissen und für Suchmaschinen verborgen; nur Personen mit dem Link können sie öffnen."
 
@@ -32946,6 +33090,9 @@ msgstr "Artikel zu Einkaufen hinzugefügt."
 msgid "Item available again"
 msgstr "Artikel wieder verfügbar"
 
+msgid "Item can no longer be lent"
+msgstr "Artikel kann nicht mehr verliehen werden"
+
 msgid "Item created. Add a photo so members can recognise it."
 msgstr "Artikel angelegt. Füge ein Foto hinzu, damit Mitglieder ihn erkennen."
 
@@ -33052,6 +33199,9 @@ msgstr "Als einzelne Stücke geführte Artikel werden übersprungen; drucke ihre
 
 msgid "Items waiting to be claimed"
 msgstr "Artikel, die auf Abholung warten"
+
+msgid "Its adapter is revoked or switched off and cannot be reached. Go to the machine and switch it off by hand."
+msgstr "Ihr Adapter wurde widerrufen oder ist ausgeschaltet und nicht erreichbar. Geh zur Maschine und schalte sie von Hand aus."
 
 msgid "Its code stops working at once and cannot be turned back on. People who already registered with it keep their place."
 msgstr "Der Code funktioniert sofort nicht mehr und kann nicht wieder eingeschaltet werden. Wer sich damit schon angemeldet hat, behält den Platz."
@@ -34183,6 +34333,9 @@ msgstr "Letzter Bogen: {recorded} erfasst, {awaitingConfirmation} warten auf ein
 
 msgid "Last signed in <0/>"
 msgstr "Zuletzt angemeldet <0/>"
+
+msgid "Last stop: {ago}. Look at the machine before you start it."
+msgstr "Letzter Stopp: {ago}. Sieh dir die Maschine an, bevor du sie startest."
 
 msgid "Last success"
 msgstr "Letzter Erfolg"
@@ -35884,9 +36037,6 @@ msgstr "Verwaltende werden geladen…"
 msgid "Loading members awaiting verification…"
 msgstr "Mitglieder, die auf Bestätigung warten, werden geladen…"
 
-msgid "Loading members..."
-msgstr "Mitglieder werden geladen..."
-
 msgid "Loading members…"
 msgstr "Mitglieder werden geladen…"
 
@@ -37151,6 +37301,12 @@ msgstr "Verlorene Artikel"
 
 msgid "Lost or shared QR"
 msgstr "Verlorener oder geteilter QR-Code"
+
+msgid "Lost property claim not accepted"
+msgstr "Anspruch auf Fundsache nicht angenommen"
+
+msgid "Lost property claims, ended guardian consent and ID card decisions."
+msgstr "Ansprüche auf Fundsachen, beendete Einwilligungen der Erziehungsberechtigten und Entscheidungen zu Ausweisen."
 
 msgid "Lost quantity"
 msgstr "Verlorene Menge"
@@ -38723,6 +38879,9 @@ msgstr "Mitgliedsnummern"
 msgid "Member or house"
 msgstr "Mitglied oder Haus"
 
+msgid "Member permission changed"
+msgstr "Berechtigung als Mitglied geändert"
+
 msgid "Member portal"
 msgstr "Mitgliederportal"
 
@@ -39873,6 +40032,9 @@ msgstr "Offene Beträge werden ohne Anbieter erfasst; der Online-Checkout über 
 
 msgid "Money owed to {owner}, and how it was paid."
 msgstr "An {owner} geschuldetes Geld und wie es bezahlt wurde."
+
+msgid "Money owed to you recorded as settled"
+msgstr "Dir geschuldetes Geld als beglichen erfasst"
 
 msgid "Money owed tracked; online checkout optional."
 msgstr "Offene Beträge werden erfasst; Online-Checkout optional."
@@ -41592,14 +41754,14 @@ msgstr "Noch keine Audit-Einträge. Schließe einen Ablauf ab, um das Protokoll 
 msgid "No authenticator code? Enter the password above, then use a passkey saved for the other account."
 msgstr "Kein Authenticator-Code? Gib oben das Passwort ein und nutze dann einen Passkey, der für das andere Konto gespeichert ist."
 
+msgid "No automatic refund. If staff take a paid place away or the event is cancelled, you approve or decline the full remaining amount. If a person cancels their own place, nothing is owed unless you approve their request."
+msgstr "Keine automatische Erstattung. Wenn das Team einen bezahlten Platz entzieht oder die Veranstaltung abgesagt wird, genehmigst du den gesamten Restbetrag oder lehnst ihn ab. Wenn eine Person ihren Platz selbst storniert, ist nichts fällig, außer du genehmigst ihre Anfrage."
+
 msgid "No automatic refund. When a paid booking is cancelled, nothing is owed unless you approve a member's request."
 msgstr "Keine automatische Erstattung. Wird eine bezahlte Buchung storniert, wird nichts geschuldet, außer du genehmigst die Anfrage eines Mitglieds."
 
 msgid "No automatic refund. When a paid membership term is cancelled, nothing is owed unless you approve a member's request."
 msgstr "Keine automatische Erstattung. Wird eine bezahlte Mitgliedschaftsdauer gekündigt, wird nichts geschuldet, außer du genehmigst die Anfrage eines Mitglieds."
-
-msgid "No automatic refund. When a paid registration is cancelled, nothing is owed unless you approve a member's request."
-msgstr "Keine automatische Erstattung. Wird eine bezahlte Anmeldung storniert, wird nichts geschuldet, außer du genehmigst die Anfrage eines Mitglieds."
 
 msgid "No awards have been offered yet."
 msgstr "Es wurden noch keine Auszeichnungen angeboten."
@@ -42090,6 +42252,9 @@ msgstr "Kein Fälligkeitsdatum festgelegt"
 
 msgid "No due time"
 msgstr "Keine Fälligkeitszeit"
+
+msgid "No e-mail address is stored for this guardian, so they are not told."
+msgstr "Für diese erziehungsberechtigte Person ist keine E-Mail-Adresse gespeichert, sie wird also nicht informiert."
 
 msgid "No earlier requests found."
 msgstr "Keine früheren Anfragen gefunden."
@@ -42841,6 +43006,9 @@ msgstr "kein Name"
 
 msgid "No name given"
 msgstr "Kein Name angegeben"
+
+msgid "No name on this device"
+msgstr "Kein Name auf diesem Gerät"
 
 #. js-lingui-explicit-id
 msgid "machines.reprint.paid"
@@ -44447,6 +44615,10 @@ msgid "Not configured"
 msgstr "Nicht konfiguriert"
 
 #. js-lingui-explicit-id
+msgid "delivery.not_confirmed"
+msgstr "Nicht bestätigt"
+
+#. js-lingui-explicit-id
 msgid "staff.repairs.send.unconfirmed"
 msgstr "Nicht bestätigt"
 
@@ -44467,6 +44639,9 @@ msgstr "Nicht erstellt: Ein Artikel wird nur über Veranstaltungen verliehen."
 
 msgid "Not created: the system was busy. Run the plan again to retry."
 msgstr "Nicht erstellt: Das System war ausgelastet. Führe den Plan erneut aus, um es noch einmal zu versuchen."
+
+msgid "Not created: this person doesn't meet the lending rules. Someone who manages members can check."
+msgstr "Nicht angelegt: Diese Person erfüllt die Ausleihregeln nicht. Wer Mitglieder verwaltet, kann das prüfen."
 
 msgid "Not created: this registration is no longer eligible."
 msgstr "Nicht erstellt: Diese Anmeldung ist nicht mehr berechtigt."
@@ -44508,8 +44683,8 @@ msgstr "Nicht genug Variation"
 msgid "Not estimated"
 msgstr "Nicht geschätzt"
 
-msgid "Not every photo was uploaded, so nothing can be applied. Cancel, then choose the photos again. No card has changed."
-msgstr "Nicht jedes Foto wurde hochgeladen, daher kann nichts angewendet werden. Brich ab und wähle die Fotos erneut aus. Kein Ausweis hat sich geändert."
+msgid "Not every photo was uploaded, so nothing can be applied yet. Try again to send the rest, or cancel. No card has changed."
+msgstr "Nicht alle Fotos wurden hochgeladen, deshalb kann noch nichts übernommen werden. Versuch es erneut, um den Rest zu senden, oder brich ab. Keine Karte wurde geändert."
 
 msgid "not finished"
 msgstr "nicht abgeschlossen"
@@ -45131,6 +45306,9 @@ msgstr "Nichts zu prüfen. Automatisch beendete und nicht zugeordnete Sitzungen 
 msgid "Nothing to choose from"
 msgstr "Nichts zur Auswahl"
 
+msgid "Nothing to collect"
+msgstr "Nichts einzuziehen"
+
 msgid "Nothing to collect. Every charge here is paid or waived."
 msgstr "Nichts einzuziehen. Jede Forderung hier ist bezahlt oder erlassen."
 
@@ -45234,7 +45412,7 @@ msgid "Nothing was changed."
 msgstr "Nichts wurde geändert."
 
 msgid "Nothing was changed. {label} could not be decided: {why} Untick it and try again."
-msgstr "Es wurde nichts geändert. {label} konnte nicht entschieden werden: {why} Nimm den Haken heraus und versuche es erneut."
+msgstr "Nichts wurde geändert. {label} konnte nicht entschieden werden: {why} Nimm den Haken heraus und versuche es erneut."
 
 msgid "Nothing was charged. Use the link in your email to pay online again, or pay the space another way."
 msgstr "Es wurde nichts berechnet. Nutze den Link in deiner E-Mail, um erneut online zu zahlen, oder zahle dem Space auf anderem Weg."
@@ -45631,6 +45809,9 @@ msgstr "Offline-Check-in, Zertifikate und eine Projektgalerie"
 #. js-lingui-explicit-id
 msgid "offline.298c67a7fe65"
 msgstr "Offline-Nachweis fehlt."
+
+msgid "Offline handover to check"
+msgstr "Offline-Übergabe prüfen"
 
 msgid "Offline incidents"
 msgstr "Offline-Vorfälle"
@@ -47107,6 +47288,9 @@ msgstr "Schublade öffnen"
 
 msgid "Open the full profile editor"
 msgstr "Vollständigen Profileditor öffnen"
+
+msgid "Open the guide"
+msgstr "Anleitung öffnen"
 
 msgid "Open the image: {alt}"
 msgstr "Bild öffnen: {alt}"
@@ -52242,6 +52426,9 @@ msgstr "Preisrang"
 msgid "Prize recovery opened"
 msgstr "Preisrückforderung eröffnet"
 
+msgid "Prize share changed"
+msgstr "Preisanteil geändert"
+
 msgid "Prize split"
 msgstr "Preisaufteilung"
 
@@ -54897,6 +55084,10 @@ msgstr "Erfasste Bewertung: Nicht beantwortet"
 msgid "Recorded service hours"
 msgstr "Erfasste Servicestunden"
 
+#. js-lingui-explicit-id
+msgid "offline423.recorded_list"
+msgstr "Während der Wartezeit erfasst"
+
 msgid "Recorded: {name}, {count}"
 msgstr "Erfasst: {name}, {count}"
 
@@ -55347,6 +55538,9 @@ msgstr "Erstattungen, die auf eine Entscheidung warten"
 
 msgid "Refunds you can't decide, or that need their own amount, receipt or membership choice, are skipped and listed."
 msgstr "Erstattungen, die du nicht entscheiden kannst oder die einen eigenen Betrag, Beleg oder eine Mitgliedschaftsentscheidung brauchen, werden übersprungen und aufgelistet."
+
+msgid "Refunds, settled price drops, and a refund that was paid out twice (to staff)."
+msgstr "Erstattungen, beglichene Preissenkungen und eine doppelt ausgezahlte Erstattung (an das Team)."
 
 msgid "Refuse late submissions"
 msgstr "Verspätete Einreichungen ablehnen"
@@ -62109,6 +62303,9 @@ msgstr "Ein Mitglied auswählen"
 msgid "Select a member first."
 msgstr "Wähle zuerst ein Mitglied aus."
 
+msgid "Select a person"
+msgstr "Wähle eine Person"
+
 msgid "Select a product"
 msgstr "Einen Artikel auswählen"
 
@@ -62413,6 +62610,10 @@ msgstr "Test senden an…"
 msgid "Send account link"
 msgstr "Konto-Link senden"
 
+#. js-lingui-explicit-id
+msgid "delivery.repeat.confirm"
+msgstr "Erneut senden"
+
 msgid "Send an announcement to your members by email or in-app notice."
 msgstr "Sende deinen Mitgliedern eine Ankündigung per E-Mail oder In-App-Mitteilung."
 
@@ -62622,6 +62823,10 @@ msgstr "Diese Ankündigung senden?"
 msgid "Send this broadcast?"
 msgstr "Diese Rundmeldung senden?"
 
+#. js-lingui-explicit-id
+msgid "delivery.repeat.title"
+msgstr "Diese Nachricht erneut senden?"
+
 msgid "Send timelapses and files"
 msgstr "Zeitraffer und Dateien senden"
 
@@ -62753,6 +62958,9 @@ msgstr "Zur Überarbeitung zurückgesendet. Warten darauf, dass die bewerbende P
 
 msgid "Sent back for review"
 msgstr "Zur Prüfung zurückgesendet"
+
+msgid "Sent by e-mail by default"
+msgstr "Standardmäßig per E-Mail gesendet"
 
 msgid "Sent count"
 msgstr "Anzahl gesendet"
@@ -65367,6 +65575,9 @@ msgstr "Jemand anderes hat diese Runde geändert. Dein Text ist noch da, kann ab
 msgid "Somebody else gave or changed this role again on {changed}. It may well be meant."
 msgstr "Jemand anderes hat diese Rolle am {changed} erneut vergeben oder geändert. Sie kann also gewollt sein."
 
+msgid "Somebody who manages the machine can release it with a sign-off note, on the machine's page."
+msgstr "Wer die Maschine verwaltet, kann die Sperre auf der Seite der Maschine mit einer Freigabenotiz aufheben."
+
 msgid "Someone"
 msgstr "Jemand"
 
@@ -65468,8 +65679,15 @@ msgstr "Für dieses Ticket ist noch etwas offen. Bezahle es zuerst, dann kannst 
 msgid "Something left at the space? If one of these is yours, say so and staff will check with you."
 msgstr "Etwas im Space liegen gelassen? Wenn eines davon dir gehört, sag es, dann klärt das Team es mit dir."
 
+msgid "Something may still be open."
+msgstr "Vielleicht ist noch etwas offen."
+
 msgid "Something was damaged"
 msgstr "Etwas wurde beschädigt"
+
+#. js-lingui-explicit-id
+msgid "offline423.check_first"
+msgstr "Dafür wurde bereits etwas erfasst. Prüfe, was erfasst ist, bevor du diesen Eintrag erfasst."
 
 msgid "Something was wrong"
 msgstr "Etwas war falsch"
@@ -66538,6 +66756,9 @@ msgstr "Das Team muss diesen Auftrag noch genehmigen."
 msgid "Staff stop preparing it and any items held for you go back on the shelf."
 msgstr "Das Team bereitet ihn nicht weiter vor, und für dich zurückgehaltene Artikel kommen zurück ins Regal."
 
+msgid "Staff took this place away and no refund policy is set, so the full remaining amount is offered. You decide."
+msgstr "Das Team hat diesen Platz entzogen und es ist keine Erstattungsrichtlinie festgelegt. Deshalb wird der gesamte Restbetrag vorgeschlagen. Du entscheidest."
+
 msgid "Staff try to plan around it; it isn't a promise."
 msgstr "Das Team versucht, darum herum zu planen; es ist kein Versprechen."
 
@@ -67352,6 +67573,12 @@ msgstr "Import von {tenantName} endgültig stoppen"
 msgid "Stop the session first."
 msgstr "Beende zuerst die Sitzung."
 
+msgid "Stop these e-mails"
+msgstr "Diese E-Mails abstellen"
+
+msgid "Stop these e-mails for {featureLabel}"
+msgstr "Diese E-Mails für {featureLabel} abstellen"
+
 msgid "Stop these emails?"
 msgstr "Diese E-Mails beenden?"
 
@@ -68148,6 +68375,9 @@ msgstr "Umziehen"
 
 msgid "Switch space"
 msgstr "Space wechseln"
+
+msgid "Switch this off?"
+msgstr "Das ausschalten?"
 
 msgid "Switch to dark mode"
 msgstr "Zum dunklen Modus wechseln"
@@ -69157,7 +69387,7 @@ msgid "That didn't work."
 msgstr "Das hat nicht geklappt."
 
 msgid "That didn't work. Nothing was changed."
-msgstr "Das hat nicht geklappt. Es wurde nichts geändert."
+msgstr "Das hat nicht geklappt. Nichts wurde geändert."
 
 msgid "That didn't work. Try again."
 msgstr "Das hat nicht geklappt. Versuche es erneut."
@@ -69209,6 +69439,10 @@ msgstr "Das ist weder ein Check-in-Code noch ein Ausweis für diese Veranstaltun
 
 msgid "That is not a JSON object."
 msgstr "Das ist kein JSON-Objekt."
+
+#. js-lingui-explicit-id
+msgid "api.error.too_large"
+msgstr "Das ist zu groß zum Senden. Wähle eine kleinere Datei oder sende weniger Dateien auf einmal."
 
 msgid "That look couldn't be loaded."
 msgstr "Dieser Look konnte nicht geladen werden."
@@ -69359,6 +69593,9 @@ msgstr "Der Adapter ist gerade offline, daher wurde der Befehl nicht gesendet."
 
 msgid "The adapter was told to cancel {jobName}."
 msgstr "Der Adapter wurde angewiesen, {jobName} abzubrechen."
+
+msgid "the add-ons for your place"
+msgstr "die Extras für deinen Platz"
 
 msgid "The address and server this space sends email from."
 msgstr "Die Adresse und der Server, von denen dieser Space E-Mails sendet."
@@ -69613,7 +69850,7 @@ msgid "The borrower has no email address or other channel."
 msgstr "Die ausleihende Person hat keine E-Mail-Adresse und keinen anderen Kanal."
 
 msgid "The borrower has to accept the current waiver first: in the app, or on paper at the desk. Then reconnect to check it again."
-msgstr "Die ausleihende Person muss zuerst die aktuelle Haftungserklärung annehmen: in der App oder auf Papier an der Theke. Verbinde dich danach neu, um erneut zu prüfen."
+msgstr "Die ausleihende Person muss zuerst den aktuellen Haftungsverzicht annehmen: in der App oder auf Papier an der Theke. Verbinde dich danach neu, um erneut zu prüfen."
 
 msgid "The borrower is inactive or restricted, so the loan can't be renewed."
 msgstr "Die ausleihende Person ist inaktiv oder eingeschränkt, daher kann die Ausleihe nicht verlängert werden."
@@ -69777,6 +70014,9 @@ msgstr "Die Bargeld-Summen brauchen Finanzzugriff. Bargeld, das du selbst überg
 msgid "The catalogue, loans, QR and photo evidence, and everything that moves stock. The six core modules are always on; the rest are optional."
 msgstr "Der Katalog, Ausleihen, QR- und Fotonachweise und alles, was den Bestand bewegt. Die sechs Kernmodule sind immer aktiv, die übrigen sind optional."
 
+msgid "the catering numbers"
+msgstr "die Verpflegungszahlen"
+
 msgid "The certificate expires soon. Upload a renewed one."
 msgstr "Das Zertifikat läuft bald ab. Lade ein erneuertes hoch."
 
@@ -69889,6 +70129,9 @@ msgstr "Die Zugangsdaten-Datei konnte nicht gelesen werden."
 msgid "The credit will stay in history and can no longer be applied to a charge."
 msgstr "Das Guthaben bleibt im Verlauf und kann nicht mehr auf eine Gebühr angerechnet werden."
 
+msgid "the crew sign-up settings"
+msgstr "die Einstellungen der Crew-Anmeldung"
+
 msgid "The CSV file couldn't be read."
 msgstr "Die CSV-Datei konnte nicht gelesen werden."
 
@@ -69968,6 +70211,9 @@ msgstr "Der Standardtarif nimmt keine neuen Mitglieder auf. Wähle einen anderen
 
 msgid "The default wording of chat and SMS messages."
 msgstr "Der Standardtext von Chat- und SMS-Nachrichten."
+
+msgid "the deliveries"
+msgstr "die Zustellungen"
 
 msgid "The deny rule for {cidr} stops applying right away."
 msgstr "Die Sperrregel für {cidr} gilt ab sofort nicht mehr."
@@ -70374,6 +70620,9 @@ msgstr "Die Gruppe, die die Team-Benachrichtigungen dieses Spaces erhält. Füge
 msgid "The group that runs the space, if it has one."
 msgstr "Die Gruppe, die den Space betreibt, falls es eine gibt."
 
+msgid "the grouping values"
+msgstr "die Gruppierungswerte"
+
 msgid "The GSTR-1 file could not be downloaded."
 msgstr "Die GSTR-1-Datei konnte nicht heruntergeladen werden."
 
@@ -70398,8 +70647,17 @@ msgstr "Name und Kontaktdaten der erziehungsberechtigten Person werden gelöscht
 msgid "The guest can no longer use this pass. Any items they borrowed must still be returned."
 msgstr "Der Gast kann diesen Pass nicht mehr nutzen. Alles, was er ausgeliehen hat, muss trotzdem zurückgegeben werden."
 
+msgid "The guest can't accept this: the person who sent it can't give out passes any more. Take it back and invite them again."
+msgstr "Der Gast kann das nicht annehmen: Wer die Einladung verschickt hat, kann keine Gastpässe mehr vergeben. Nimm sie zurück und lade den Gast neu ein."
+
+msgid "The guest can't accept this: the sponsor can't sponsor guests here any more. Take it back and invite them again with another sponsor."
+msgstr "Der Gast kann das nicht annehmen: Das einladende Mitglied kann hier keine Gäste mehr einladen. Nimm die Einladung zurück und lade den Gast mit einem anderen einladenden Mitglied neu ein."
+
 msgid "The guest is marked as not attended. Scan them again if they are at the door."
 msgstr "Der Gast ist als nicht teilgenommen markiert. Scanne ihn erneut, falls er an der Tür ist."
+
+msgid "The guest you scanned last was NOT checked in: the attendee list on this device can no longer be used. Download a new list and scan the ticket again. If that is not possible, ask the event organizer."
+msgstr "Der zuletzt gescannte Gast wurde NICHT eingecheckt: Die Teilnehmerliste auf diesem Gerät kann nicht mehr verwendet werden. Lade eine neue Liste herunter und scanne das Ticket noch einmal. Wenn das nicht geht, frag bei den Veranstaltenden nach."
 
 msgid "The guest, as the accountable borrower"
 msgstr "Der Gast, als verantwortlich Ausleihende"
@@ -70487,6 +70745,9 @@ msgstr "Der Posteingang, Ruhezeiten und Zusammenfassungen."
 
 msgid "The incident register is switched off for this space."
 msgstr "Das Vorfallregister ist für diesen Space ausgeschaltet."
+
+msgid "the included hours"
+msgstr "die enthaltenen Stunden"
 
 msgid "The initial selection is published once. Only team-approved metadata and individually approved files or links can appear."
 msgstr "Die erste Auswahl wird einmalig veröffentlicht. Nur vom Team freigegebene Metadaten und einzeln freigegebene Dateien oder Links können erscheinen."
@@ -70716,6 +70977,9 @@ msgstr "Die Maschinenbuchung behält ihre eigene Gebühr für die Maschinenzeit.
 msgid "The machine is in service."
 msgstr "Die Maschine ist in Betrieb."
 
+msgid "The machine is tagged out, but a session on it could not be closed. Check the machine's sessions."
+msgstr "Die Maschine ist gesperrt, aber eine Sitzung darauf konnte nicht beendet werden. Prüfe die Sitzungen der Maschine."
+
 msgid "The machine is under repair at that time."
 msgstr "Die Maschine ist zu dieser Zeit in Reparatur."
 
@@ -70727,6 +70991,9 @@ msgstr "Der Preis der Maschinenzeit hat sich geändert. Prüfe den neuen Preis v
 
 msgid "the machines and categories you can limit to"
 msgstr "die Maschinen und Kategorien, auf die du beschränken kannst"
+
+msgid "the machines of this space"
+msgstr "die Maschinen dieses Space"
 
 msgid "The mail could not be handed over. Try again."
 msgstr "Die E-Mail konnte nicht übergeben werden. Versuche es erneut."
@@ -70828,8 +71095,15 @@ msgstr "Die Mitgliedschaft endet jetzt. Der Eintrag, die Titel, das Profil und d
 msgid "The membership history timeline in words for staff and the member."
 msgstr "Die Zeitleiste des Mitgliedschaftsverlaufs in Worten für das Team und das Mitglied."
 
+msgid "the membership plans"
+msgstr "die Mitgliedschaftstarife"
+
 msgid "The membership term ends now and no renewal is raised from it. Charges already recorded stay. Start a new term to undo this."
 msgstr "Die Mitgliedschaftslaufzeit endet jetzt, und es wird keine Verlängerung daraus erzeugt. Bereits erfasste Gebühren bleiben bestehen. Starte eine neue Laufzeit, um das rückgängig zu machen."
+
+#. js-lingui-explicit-id
+msgid "delivery.not_confirmed.text"
+msgstr "Die Nachricht ist vielleicht angekommen. Frag die Person, bevor du sie erneut sendest."
 
 #. js-lingui-explicit-id
 msgid "staff.repairs.send.unconfirmed_advice"
@@ -71440,8 +71714,14 @@ msgstr "Die Projekt-URL muss mit https:// beginnen."
 msgid "The proposed shares exceed the prize amount."
 msgstr "Die vorgeschlagenen Anteile übersteigen den Preisbetrag."
 
+msgid "The provider could not be asked about this refund. Check the payment at the provider."
+msgstr "Der Anbieter konnte zu dieser Erstattung nicht abgefragt werden. Prüfe die Zahlung beim Anbieter."
+
 msgid "The provider did not accept the test."
 msgstr "Der Anbieter hat den Test nicht akzeptiert."
+
+msgid "The provider shows no refund so far. It may still arrive: check the payment at the provider, or send the same request again."
+msgstr "Der Zahlungsanbieter zeigt bisher keine Erstattung. Sie kann noch eintreffen: Prüfe die Zahlung beim Anbieter oder sende dieselbe Anfrage erneut."
 
 msgid "The public access token is the last part of the link Grafana gives when you share a dashboard publicly."
 msgstr "Das öffentliche Zugriffstoken ist der letzte Teil des Links, den Grafana beim öffentlichen Teilen eines Dashboards ausgibt."
@@ -71597,6 +71877,9 @@ msgstr "Das erforderliche Formular ist vollständig"
 msgid "The REST API, its reference, signed clients, webhooks and devices."
 msgstr "Die REST-API, ihre Referenz, signierte Clients, Webhooks und Geräte."
 
+msgid "the restores of this space"
+msgstr "die Wiederherstellungen dieses Space"
+
 msgid "The result changed since you started this correction."
 msgstr "Das Ergebnis hat sich geändert, seit du diese Korrektur begonnen hast."
 
@@ -71738,6 +72021,9 @@ msgstr "Der Zeitplan ist inaktiv oder wurde übersprungen, daher wurde nichts er
 msgid "The scheduled archive and purge of {cardName} will not run."
 msgstr "Die geplante Archivierung und endgültige Löschung von {cardName} wird nicht ausgeführt."
 
+msgid "The scheduled purge is waiting."
+msgstr "Die geplante endgültige Löschung wartet."
+
 msgid "The screen stops showing this space at once and shows a new pairing code."
 msgstr "Der Bildschirm zeigt diesen Space sofort nicht mehr an und zeigt einen neuen Kopplungscode."
 
@@ -71801,8 +72087,14 @@ msgstr "Der Server setzt die Obergrenze der Installation durch und zählt gespei
 msgid "The server fills this picture or code at issue time; the PDF preview shows samples."
 msgstr "Der Server füllt dieses Bild oder diesen Code bei der Ausgabe aus; die PDF-Vorschau zeigt Beispiele."
 
+msgid "The server is not ready to move this space: check its encryption key, key service and file storage, then export again."
+msgstr "Der Server kann diesen Space noch nicht umziehen: Prüfe den Verschlüsselungsschlüssel, den Schlüsseldienst und den Dateispeicher und exportiere dann erneut."
+
 msgid "The server never received them, so those guests do not count as checked in. This can't be undone."
 msgstr "Der Server hat sie nie erhalten, daher gelten diese Gäste nicht als eingecheckt. Das kann nicht rückgängig gemacht werden."
+
+msgid "The server no longer takes this handover from this Station. The space may have been archived or moved to another server. Keep this evidence and ask a Space Manager where to record it."
+msgstr "Der Server nimmt diese Übergabe von dieser Station nicht mehr an. Der Space wurde möglicherweise archiviert oder auf einen anderen Server umgezogen. Bewahre diesen Nachweis auf und frage die Space-Leitung, wo du die Übergabe erfassen sollst."
 
 msgid "The server refused the last attempt: {refusal}"
 msgstr "Der Server hat den letzten Versuch abgelehnt: {refusal}"
@@ -71815,6 +72107,9 @@ msgstr "Der Server versucht es alle paar Minuten erneut. Bis dahin stehen diese 
 
 msgid "The server version changed. Your local edits are retained. Reload the saved version or reapply your edits to the latest version, then review and save."
 msgstr "Die Serverversion hat sich geändert. Deine lokalen Änderungen bleiben erhalten. Lade die gespeicherte Version neu oder übertrage deine Änderungen erneut auf die neueste Version, prüfe sie und speichere."
+
+msgid "The server you move to needs encryption of personal data on too, or it refuses the file."
+msgstr "Auch der Zielserver braucht die Verschlüsselung personenbezogener Daten, sonst lehnt er die Datei ab."
 
 msgid "The service answered correctly."
 msgstr "Der Dienst hat korrekt geantwortet."
@@ -71931,6 +72226,9 @@ msgstr "Der Space ist hier aktiv. Der Beleg vom alten Server wurde verwendet."
 msgid "The space is checking your payment. Do not pay again."
 msgstr "Der Space prüft deine Zahlung. Bezahle nicht noch einmal."
 
+msgid "The space is not accepting changes right now. This handover is kept on this device and sent by itself once the space accepts changes again. If this shift ends first, record it online."
+msgstr "Der Space nimmt gerade keine Änderungen an. Diese Übergabe bleibt auf diesem Gerät gespeichert und wird von selbst gesendet, sobald der Space wieder Änderungen annimmt. Endet diese Schicht vorher, erfasse sie online."
+
 msgid "The space is not known yet."
 msgstr "Der Space ist noch nicht bekannt."
 
@@ -71978,6 +72276,9 @@ msgstr "Der Space ist unter {domain} nicht mehr erreichbar. Links und QR-Codes, 
 
 msgid "The space takes account-less requests with a name, phone and verified email. Staff sign-in remains available. Account-less self-checkout needs its own switch."
 msgstr "Der Space nimmt Anfragen ohne Konto mit Name, Telefonnummer und bestätigter E-Mail an. Die Anmeldung fürs Team bleibt möglich. Selbstausleihe ohne Konto braucht einen eigenen Schalter."
+
+msgid "The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open."
+msgstr "Der Space war für Änderungen geschlossen und die Offline-Zeit dieser Schicht ist vorher abgelaufen. Bewahre diesen Nachweis auf und erfasse die Übergabe online, sobald der Space wieder offen ist."
 
 msgid "The space will tell you how to pay. Keep this page to check on your gift."
 msgstr "Der Space sagt dir, wie du bezahlen kannst. Behalte diese Seite, um deine Spende zu verfolgen."
@@ -72216,6 +72517,12 @@ msgstr "Die Zeit zum Senden dieser Check-ins ist abgelaufen. Sag einer veranstal
 msgid "The token BotFather gave you. It is stored encrypted and never shown again."
 msgstr "Das Token, das dir BotFather gegeben hat. Es wird verschlüsselt gespeichert und nie wieder angezeigt."
 
+msgid "the tools you still have to return"
+msgstr "die Werkzeuge, die du noch zurückgeben musst"
+
+msgid "the tracks you can limit this invitation to"
+msgstr "die Tracks, auf die du diese Einladung beschränken kannst"
+
 msgid "The transfer, UPI or cheque reference. Required."
 msgstr "Die Überweisungs-, UPI- oder Scheckreferenz. Pflichtfeld."
 
@@ -72308,6 +72615,9 @@ msgstr "Die Beobachtung wurde beendet."
 
 msgid "The watermark changed."
 msgstr "Das Wasserzeichen hat sich geändert."
+
+msgid "the ways to pay"
+msgstr "die Zahlungsmöglichkeiten"
 
 msgid "The web server refused an 8 MiB upload chunk (HTTP 413). Raise its /api/ request-body limit (nginx client_max_body_size) to at least 10m, then resume this upload."
 msgstr "Der Webserver hat einen 8-MiB-Upload-Block abgelehnt (HTTP 413). Erhöhe sein Limit für /api/-Anfragen (nginx client_max_body_size) auf mindestens 10m und setze diesen Upload dann fort."
@@ -72543,6 +72853,9 @@ msgstr "Diese Limits werden vom Server für alles durchgesetzt, was an diesen Po
 
 msgid "These machines are shared with other queues."
 msgstr "Diese Maschinen werden mit anderen Warteschlangen geteilt."
+
+msgid "These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off."
+msgstr "Diese Nachrichten werden per E-Mail gesendet, obwohl das E-Mail-Kästchen nicht angehakt ist. Speicherst du ein Kästchen für die Funktion, gilt stattdessen dieses, ebenso wenn du den E-Mail-Kanal ausschaltest."
 
 msgid "These open the staff console, where your account may do them."
 msgstr "Diese öffnen die Teamkonsole, wo dein Konto sie ausführen darf."
@@ -73827,6 +74140,12 @@ msgstr "Diese Maschine ist gesperrt, bis ihre überfällige Wartung erledigt ist
 msgid "This machine is locked out."
 msgstr "Diese Maschine ist gesperrt."
 
+msgid "This machine is locked out. It may still be running: check it."
+msgstr "Diese Maschine ist gesperrt. Sie läuft möglicherweise noch: Prüfe das."
+
+msgid "This machine is NOT tagged out. Switch it off by hand, then try again."
+msgstr "Diese Maschine ist NICHT gesperrt. Schalte sie von Hand aus und versuche es dann erneut."
+
 msgid "This machine is out of service for repair at that time."
 msgstr "Diese Maschine ist zu diesem Zeitpunkt wegen Reparatur außer Betrieb."
 
@@ -73845,11 +74164,23 @@ msgstr "Diese Maschine ist stillgelegt und kann deshalb nicht geändert werden. 
 msgid "This machine is retired, so its details and status are read-only. Reactivate it to change them."
 msgstr "Diese Maschine ist stillgelegt, deshalb sind ihre Details und ihr Status schreibgeschützt. Reaktiviere sie, um sie zu ändern."
 
+msgid "This machine is tagged out for safety and cannot be started."
+msgstr "Diese Maschine ist aus Sicherheitsgründen gesperrt und kann nicht gestartet werden."
+
 msgid "This machine is tagged out for safety and cannot be used until staff release it."
 msgstr "Diese Maschine ist aus Sicherheitsgründen gesperrt und kann nicht benutzt werden, bis das Team sie freigibt."
 
+msgid "This machine is tagged out for safety. Nothing was started. Somebody who manages the machine can release it on the machine's page."
+msgstr "Diese Maschine ist aus Sicherheitsgründen gesperrt. Es wurde nichts gestartet. Wer die Maschine verwaltet, kann die Sperre auf der Seite der Maschine aufheben."
+
+msgid "This machine is tagged out. Switch it off by hand and check it."
+msgstr "Diese Maschine ist gesperrt. Schalte sie von Hand aus und prüfe sie."
+
 msgid "This machine isn't available for sessions here. Ask staff if you think it should be."
 msgstr "Diese Maschine steht hier nicht für Sitzungen zur Verfügung. Frag das Team, falls sie es deiner Meinung nach sollte."
+
+msgid "This machine may still be running. Go to it and check."
+msgstr "Diese Maschine läuft möglicherweise noch. Geh hin und prüfe es."
 
 msgid "This machine needs a test that cannot be taken right now. Ask the machine's manager."
 msgstr "Für diese Maschine ist ein Test nötig, der gerade nicht abgelegt werden kann. Frag die für die Maschine zuständige Person."
@@ -73862,6 +74193,12 @@ msgstr "Dieser Maschinentyp nimmt keine Anfragen mehr an. Wähle einen anderen T
 
 msgid "This machine type needs a quote the member approves first. Send a quote instead."
 msgstr "Für diesen Maschinentyp ist zuerst ein Angebot nötig, das das Mitglied genehmigt. Sende stattdessen ein Angebot."
+
+msgid "This machine was stopped in the meantime. Look at the machine. If it is safe, press “{button}” again."
+msgstr "Diese Maschine wurde inzwischen gestoppt. Sieh dir die Maschine an. Wenn es sicher ist, drücke erneut auf „{button}“."
+
+msgid "This machine was switched off automatically in the meantime. Look at the machine. If it is safe, press “{button}” again."
+msgstr "Diese Maschine wurde inzwischen automatisch ausgeschaltet. Sieh dir die Maschine an. Wenn es sicher ist, drücke erneut auf „{button}“."
 
 msgid "this makerspace"
 msgstr "dieser Makerspace"
@@ -73952,6 +74289,10 @@ msgstr "Im Konto dieses Mitglieds ist keine Nummer hinterlegt."
 
 msgid "This membership has been revoked, so bookings can't be changed. Contact the space."
 msgstr "Diese Mitgliedschaft wurde widerrufen, deshalb können Buchungen nicht geändert werden. Wende dich an den Space."
+
+#. js-lingui-explicit-id
+msgid "delivery.not_sent_in_time"
+msgstr "Diese Nachricht wurde nicht rechtzeitig gesendet. Sende sie erneut, wenn sie noch gebraucht wird."
 
 msgid "This module has a usage limit on this platform. Ask the platform administrator to turn it on."
 msgstr "Dieses Modul hat auf dieser Plattform ein Nutzungslimit. Bitte die Plattformverwaltung, es einzuschalten."
@@ -74156,6 +74497,9 @@ msgstr "Diese Person hat bereits einen Platz bei der Veranstaltung. Benenne für
 msgid "This person already has a place. The buyer can name someone else."
 msgstr "Diese Person hat bereits einen Platz. Die kaufende Person kann jemand anderen benennen."
 
+msgid "This person already has a session running on this machine."
+msgstr "Auf dieser Maschine läuft bereits eine Sitzung dieser Person."
+
 msgid "This person already has a staff row here. Change or restore it."
 msgstr "Diese Person hat hier bereits einen Teameintrag. Ändere oder stelle ihn wieder her."
 
@@ -74174,6 +74518,9 @@ msgstr "Diese Person kann sich nicht mehr über die Serienliste anmelden. Füge 
 msgid "This person can't get a guest pass here. Ask space staff."
 msgstr "Diese Person kann hier keinen Gästepass bekommen. Frag das Space-Team."
 
+msgid "This person doesn't meet the rules for this. Someone who manages members can check."
+msgstr "Diese Person erfüllt die Regeln dafür nicht. Wer Mitglieder verwaltet, kann das prüfen."
+
 msgid "This person has no charges in this view. Try the All tab."
 msgstr "Diese Person hat in dieser Ansicht keine Forderungen. Probiere den Tab „Alle“."
 
@@ -74182,6 +74529,21 @@ msgstr "Diese Person hat in ihrem Konto keine E-Mail-Adresse, deshalb kann keine
 
 msgid "This person has no sign-in, so you can download the file here and hand it over."
 msgstr "Diese Person hat keine Anmeldung, daher kannst du die Datei hier herunterladen und ihr übergeben."
+
+msgid "This person has not been given access to this machine yet."
+msgstr "Diese Person hat noch keinen Zugang zu dieser Maschine."
+
+msgid "This person has to accept the space's current waiver in their member area first."
+msgstr "Diese Person muss zuerst in ihrem Mitgliederbereich den aktuellen Haftungsverzicht des Space annehmen."
+
+msgid "This person has to book this machine before using it."
+msgstr "Diese Person muss diese Maschine buchen, bevor sie sie nutzt."
+
+msgid "This person has to check in at the space first."
+msgstr "Diese Person muss zuerst im Space einchecken."
+
+msgid "This person has to pass the required test before using this machine."
+msgstr "Diese Person muss den erforderlichen Test bestehen, bevor sie diese Maschine nutzt."
 
 msgid "This person has turned these emails off."
 msgstr "Diese Person hat diese E-Mails ausgeschaltet."
@@ -74194,6 +74556,9 @@ msgstr "Diese Person ist als nicht zu dieser Schicht erschienen markiert, und es
 
 msgid "This person is no longer recorded as a minor."
 msgstr "Diese Person ist nicht mehr als minderjährig erfasst."
+
+msgid "This person is not an active member of this space."
+msgstr "Diese Person ist kein aktives Mitglied dieses Space."
 
 msgid "This person is told when the file is ready and downloads it from their own account."
 msgstr "Diese Person wird benachrichtigt, wenn die Datei bereit ist, und lädt sie über ihr eigenes Konto herunter."
@@ -74224,6 +74589,21 @@ msgstr "Für diese Person gelten die Regeln für Minderjährige nicht mehr. Ihr 
 
 msgid "This person will not be able to make new requests in any space."
 msgstr "Diese Person kann dann in keinem Space neue Anfragen stellen."
+
+msgid "This person's access to this machine has ended. Renew it first."
+msgstr "Der Zugang dieser Person zu dieser Maschine ist beendet. Erneuere ihn zuerst."
+
+msgid "This person's account is restricted, so they can't use machines right now."
+msgstr "Das Konto dieser Person ist eingeschränkt, daher kann sie derzeit keine Maschinen nutzen."
+
+msgid "this person's data requests"
+msgstr "die Datenanfragen dieser Person"
+
+msgid "this person's machine access"
+msgstr "der Maschinenzugang dieser Person"
+
+msgid "This person's membership is paused in this space. Someone who manages members can resume it."
+msgstr "Die Mitgliedschaft dieser Person ist in diesem Space pausiert. Wer Mitglieder verwaltet, kann sie fortsetzen."
 
 msgid "This photo appears on the public event page."
 msgstr "Dieses Foto erscheint auf der öffentlichen Veranstaltungsseite."
@@ -74598,6 +74978,9 @@ msgstr "diese Serie"
 msgid "This series is not public, so members cannot buy a pass. Turn on Public occurrences in Settings to sell it."
 msgstr "Diese Reihe ist nicht öffentlich, daher können Mitglieder keinen Pass kaufen. Aktiviere unter Einstellungen „Öffentliche Termine“, um ihn zu verkaufen."
 
+msgid "This server cannot move a space yet, because encryption of personal data is off."
+msgstr "Dieser Server kann noch keinen Space umziehen, weil die Verschlüsselung personenbezogener Daten ausgeschaltet ist."
+
 msgid "This server has no platform key. Set BACKUP_AGE_RECIPIENT on the server, then export again."
 msgstr "Dieser Server hat keinen Plattformschlüssel. Setze BACKUP_AGE_RECIPIENT auf dem Server und exportiere dann erneut."
 
@@ -74659,6 +75042,9 @@ msgstr "Diese Anmeldung wird in der Space-Works-App auf diesem Handy abgeschloss
 
 msgid "This sign-in link has expired or was opened in another tab. Start again from the sign-in page."
 msgstr "Dieser Anmeldelink ist abgelaufen oder wurde in einem anderen Tab geöffnet. Beginne noch einmal auf der Anmeldeseite."
+
+msgid "This signatory is outside your unit. Only staff who manage the whole space can change or remove them."
+msgstr "Diese Person gehört nicht zu deiner Einheit. Nur Teammitglieder für den gesamten Space können sie ändern oder entfernen."
 
 msgid "This signature belongs to a different consent record. Review the consent before trying again."
 msgstr "Diese Unterschrift gehört zu einem anderen Einwilligungsdatensatz. Prüfe die Einwilligung, bevor du es erneut versuchst."
@@ -77047,6 +77433,9 @@ msgstr "Unbenannte Anmeldung"
 
 msgid "Unnamed screen"
 msgstr "Unbenannter Bildschirm"
+
+msgid "Unpack the zip and choose the photos themselves; they are sent one after the other."
+msgstr "Entpacke die ZIP-Datei und wähle die Fotos selbst aus; sie werden nacheinander gesendet."
 
 msgid "Unpaid"
 msgstr "Unbezahlt"
@@ -79808,6 +80197,9 @@ msgstr "Wir konnten dich mit diesem Konto nicht anmelden. Versuche es noch einma
 msgid "We do not know when this was paid. It may have been before the deadline. Check before you refund."
 msgstr "Wir wissen nicht, wann dies bezahlt wurde. Vielleicht war es vor der Frist. Prüfe das, bevor du erstattest."
 
+msgid "We do not know whether this machine was tagged out. Switch it off by hand and check here."
+msgstr "Wir wissen nicht, ob diese Maschine gesperrt wurde. Schalte sie von Hand aus und prüfe es hier."
+
 msgid "We don't recognise this device or network, so we need one more check."
 msgstr "Wir erkennen dieses Gerät oder Netzwerk nicht und brauchen deshalb eine weitere Prüfung."
 
@@ -80303,6 +80695,9 @@ msgstr "Was der Auftrag verbrauchen wird"
 
 msgid "What the licence asks of you"
 msgstr "Was die Lizenz von dir verlangt"
+
+msgid "what the refund policy suggests"
+msgstr "der Vorschlag der Erstattungsregeln"
 
 msgid "What the shop sells, online and at the desk."
 msgstr "Was der Shop verkauft, online und am Empfang."
@@ -82963,6 +83358,9 @@ msgstr "Dein Ein-Personen-Team erscheint, sobald du deinen Platz bestätigst."
 
 msgid "Your operator shift doesn't allow QR lookup."
 msgstr "Deine Bediener-Schicht erlaubt keine QR-Suche."
+
+msgid "your options for this job"
+msgstr "deine Optionen für diesen Auftrag"
 
 msgid "Your order"
 msgstr "Deine Bestellung"

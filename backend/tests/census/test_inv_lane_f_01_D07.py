@@ -55,21 +55,21 @@ def ordered(order):
             for item, transport in pairs]
 
 
-def run(item, transport, object_world):
+def run(item, transport, object_world, settings):
     op, converter, selector, model, kind = item
-    probe(op, converter, selector, model, kind, transport, object_world)
+    probe(op, converter, selector, model, kind, transport, object_world, settings)
 
 
 @pytest.mark.parametrize("item,transport", ordered("forward"))
-def test_family_order_forward(item, transport, object_world):
-    run(item, transport, object_world)
+def test_family_order_forward(item, transport, object_world, settings):
+    run(item, transport, object_world, settings)
 
 
 @pytest.mark.parametrize("item,transport", ordered("reverse"))
-def test_family_order_reverse(item, transport, object_world):
-    run(item, transport, object_world)
+def test_family_order_reverse(item, transport, object_world, settings):
+    run(item, transport, object_world, settings)
 
 
 @pytest.mark.parametrize("item,transport", ordered("shuffled"))
-def test_family_order_shuffled(item, transport, object_world):
-    run(item, transport, object_world)
+def test_family_order_shuffled(item, transport, object_world, settings):
+    run(item, transport, object_world, settings)

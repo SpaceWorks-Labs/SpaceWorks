@@ -38,9 +38,9 @@ def cases():
 
 @pytest.mark.parametrize("op,converter,selector,model,kind", cases())
 @pytest.mark.parametrize("transport", ["browser", "native"])
-def test_near_event_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, object_world):
+def test_near_event_slot_has_real_foreign_and_missing_probes(op, converter, selector, model, kind, transport, object_world, settings):
     from apps.events.models import Event
     now = timezone.now()
     Event.objects.filter(makerspace__in=[object_world.home, object_world.away]).update(
         starts_at=now + timedelta(minutes=30), ends_at=now + timedelta(hours=4))
-    probe(op, converter, selector, model, kind, transport, object_world)
+    probe(op, converter, selector, model, kind, transport, object_world, settings)

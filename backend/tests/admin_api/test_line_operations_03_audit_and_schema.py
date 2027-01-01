@@ -236,7 +236,7 @@ def test_inventory_read_cannot_see_makerspace_settings_fields():
     ("views_domain_verification.py", {"post"}),
     ("views_notification_recipients.py", {"patch"}),
     ("views_platform_social.py", {"perform_update"}),
-    ("views_platform_payments.py", {"perform_update"}),
+    ("views_platform_payments.py", {"_save"}),  # Stripe is asked before the transaction
     ("views_subdomain_requests.py", {"create"}),
 ])
 def test_audited_writes_use_an_outer_atomic_boundary(filename, methods):

@@ -231,6 +231,13 @@ def waiver(operation, world):
         with _write(world):
             if not GuardianConsentTerms.objects.filter(makerspace=world.space, is_active=True).exists():
                 minors.publish_terms(world.actor, world.space, "D07 lane A guardian terms", "d07a-1")
+    if operation.bare_name in {"admin-guest-pass-waiver", "admin-guest-pass-revoke"}:
+        from apps.makerspaces.models import GuestPass
+        from tests.census.adapters.d07_models import local_row
+        row = local_row(GuestPass, world)  # staff know a sponsored guest only once the guest took part (2335)
+        with _write(world):
+            GuestPass.objects.filter(pk=row.pk).update(status=GuestPass.Status.ACTIVE)
+        return {"pass_id": row.pk}
     return {}
 
 

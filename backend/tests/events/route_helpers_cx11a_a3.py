@@ -143,8 +143,9 @@ def personal(rows, native):
 
 def member_foreign(native):
     from apps.accounts.models import User
-    actor = User.objects.create_user(username="a3-outsider-" + uuid4().hex[:12],
-        email="a3-out@example.test", phone="1234567890", access_status="active")
+    name = "a3-outsider-" + uuid4().hex[:12]
+    actor = User.objects.create_user(username=name,
+        email=f"{name}@example.test", phone="1234567890", access_status="active")
     return member_client(actor, native)
 
 

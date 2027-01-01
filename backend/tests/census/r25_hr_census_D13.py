@@ -132,7 +132,7 @@ def _checkout_tool(space, key):
     """`checkout_tool` with the storage-bound evidence steps stubbed at the module's own names: the switch lines still run."""
     from unittest import mock
     from apps.hardware_requests import self_checkout_issue as issue
-    with mock.patch.object(issue, '_public_evidence', return_value=object()), \
+    with mock.patch.object(issue, '_public_evidence', return_value=ns(pk=0)), \
             mock.patch.object(issue, 'validate_evidence_upload', return_value=object()):
         return gated(lambda: issue.checkout_tool(fresh(space), _member(space), 'x', evidence_id=1), key)
 

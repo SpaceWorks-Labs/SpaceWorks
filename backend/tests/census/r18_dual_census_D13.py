@@ -69,7 +69,7 @@ def _planning_event(space, key):
 
 def _picker(space, key):
     from apps.events.views_equipment_picker import EventEquipmentProductsView
-    return both(space, key, lambda user: EventEquipmentProductsView().get(ns(user=user), space.pk, space._d13_event.pk))
+    return both(space, key, lambda user: EventEquipmentProductsView().get(ns(user=user, query_params={}), space.pk, space._d13_event.pk))
 
 
 def _return_policy(space, key):

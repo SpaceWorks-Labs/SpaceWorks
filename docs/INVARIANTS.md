@@ -203,7 +203,9 @@ matters. A community revocation refuses a staff row (the staff-roles service rev
 **RBAC.** `resolve_scope`/`scope_by_makerspace` union both tracks (a person sees the spaces they
 belong to and the ones they staff); `_membership_for`, `membership_role`,
 `makerspaces_for_action`, `is_space_manager_identity` and machine scopes read staff rows only;
-community rows never confer actions. Organization authority belongs to the person. **Session
+community rows never confer actions. A `MachineOperator` assignment counts for a person with a live
+member **or** staff row (`machines.access.can_hold_operator`, never `is_active_member` alone, which sees
+member rows only); the level still comes from the assignment. Organization authority belongs to the person. **Session
 authority (#162(2)):** a native MEMBER grant and a claim session see NO staff-track row in RBAC, and a
 native STAFF grant sees only its fixed tenant's (`accounts/session_authority.py`, set by authentication,
 applied by `rbac_memberships._staff_rows`, cleared per request), so a member route calling `rbac.can`

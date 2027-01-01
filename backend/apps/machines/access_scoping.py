@@ -8,7 +8,7 @@ from apps.accounts.models import User
 from apps.accounts.rbac import Action
 
 from . import role_scope
-from .access_core import FULL, MANAGE, _active_membership_makerspace_ids, is_active_member
+from .access_core import FULL, MANAGE, _operator_makerspace_ids, can_hold_operator
 from .models import MachineOperator, MachineType
 
 
@@ -47,7 +47,7 @@ def scope_machines_for_actor(actor, queryset):
         getattr(actor, "is_active", False)
         and getattr(actor, "access_status", None) == User.AccessStatus.ACTIVE
     ):
-        member_ms = _active_membership_makerspace_ids(actor)
+        member_ms = _operator_makerspace_ids(actor)
         op_ids = MachineOperator.objects.filter(
             user=actor, machine__makerspace_id__in=member_ms
         ).values_list("machine_id", flat=True)
@@ -90,7 +90,7 @@ def scope_manageable_machines_for_actor(actor, queryset):
         getattr(actor, "is_active", False)
         and getattr(actor, "access_status", None) == User.AccessStatus.ACTIVE
     ):
-        member_ms = _active_membership_makerspace_ids(actor)
+        member_ms = _operator_makerspace_ids(actor)
         operator_ids = MachineOperator.objects.filter(
             user=actor,
             access_level__in=(MANAGE, FULL),
@@ -117,7 +117,7 @@ def can_see_machines(actor, makerspace_id):
             actor, makerspace_id, action
         ):
             return True
-    if is_active_member(actor, makerspace_id):
+    if can_hold_operator(actor, makerspace_id):
         return MachineOperator.objects.filter(
             user=actor, machine__makerspace_id=makerspace_id
         ).exists()

@@ -4,7 +4,8 @@ The tier model is documented on the `access` barrel. Every function here is
 re-exported from `apps.machines.access`; import from there, not from this file.
 This path is pinned by ``tenant_migration.authority_guards.AUTHORIZATION_SOURCES``.
 """
-from apps.accounts import rbac
+from apps.accounts import rbac, rbac_memberships
+from apps.accounts.membership_context import valid_staff_membership_q
 from apps.accounts.models import User
 from apps.accounts.rbac import Action
 
@@ -16,22 +17,40 @@ MANAGE = MachineOperator.AccessLevel.MANAGE
 OPERATE = MachineOperator.AccessLevel.OPERATE
 
 
+def _live_account(user):
+    return (user is not None and getattr(user, "is_authenticated", False)
+            and not getattr(user, "is_tenant_dump_stub", False)
+            and getattr(user, "access_status", None) == User.AccessStatus.ACTIVE
+            and bool(getattr(user, "is_active", False)))
+
+
 def is_active_member(user, makerspace_id):
     """True if `user` is a live, active member of the makerspace (not merely a stored row)."""
-    if user is None or not getattr(user, "is_authenticated", False):
-        return False
-    if getattr(user, "is_tenant_dump_stub", False):
-        return False
-    if getattr(user, "access_status", None) != User.AccessStatus.ACTIVE:
-        return False
-    if not getattr(user, "is_active", False):
+    if not _live_account(user):
         return False
     return user.makerspace_memberships.filter(
         makerspace_id=makerspace_id, status="active"
     ).exists()
 
 
-def _active_membership_makerspace_ids(user):
+def _active_staff_rows(user):
+    """The staff-track rows this session may use; the default membership manager hides them."""
+    return rbac_memberships._staff_rows(user).filter(valid_staff_membership_q(), status="active")
+
+
+def can_hold_operator(user, makerspace_id):
+    """Whether an operator assignment counts here: the person is a member or staff of the space.
+
+    One account can hold only a staff-track row; it is no less part of the space than a member.
+    The level itself still comes from the `MachineOperator` row alone.
+    """
+    return is_active_member(user, makerspace_id) or (
+        _live_account(user) and _active_staff_rows(user).filter(makerspace_id=makerspace_id).exists()
+    )
+
+
+def _operator_makerspace_ids(user):
+    """The spaces whose operator assignments count for `user` (`can_hold_operator`, as a set)."""
     if getattr(user, "is_tenant_dump_stub", False):
         return set()
     scope = set(
@@ -39,12 +58,13 @@ def _active_membership_makerspace_ids(user):
             "makerspace_id", flat=True
         )
     )
+    scope.update(_active_staff_rows(user).values_list("makerspace_id", flat=True))
     return rbac._exclude_archived_ids(scope)
 
 
 def operator_level(actor, machine):
-    """The actor's access level on this machine, or None. Inert without live membership."""
-    if not is_active_member(actor, machine.makerspace_id):
+    """The actor's access level on this machine, or None. Inert without a live member or staff row."""
+    if not can_hold_operator(actor, machine.makerspace_id):
         return None
     row = MachineOperator.objects.filter(machine=machine, user=actor).first()
     return row.access_level if row else None

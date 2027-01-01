@@ -106,7 +106,7 @@ def assign_operator(machine, actor, user, access_level):
     space = lock_makerspace(machine.makerspace_id, role="write", no_key=True)
     machine = Machine.objects.select_for_update().get(pk=machine.pk, makerspace=space)
     _retired(machine)
-    if not access.is_active_member(user, machine.makerspace_id):
+    if not access.can_hold_operator(user, machine.makerspace_id):
         raise ValidationError({"user": gettext("User is not an active makerspace member.")})
     existing = MachineOperator.objects.filter(machine=machine, user=user).first()
     existing_level = existing.access_level if existing else None

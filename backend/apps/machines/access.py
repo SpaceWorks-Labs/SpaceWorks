@@ -18,7 +18,7 @@ requires the action to be granted **directly**: `MANAGE_MACHINES` implies
 an implied grant here would have let a laser-scoped role manage every printer in the lab
 straight through tier 1's links. See `role_scope.grants_directly`.
 
-Every operator check re-verifies LIVE active membership, so a stale assignment row for a
+Every operator check re-verifies a LIVE member or staff row, so a stale assignment row for a
 removed/suspended member is inert and can never become a cross-tenant or stale escalation.
 
 The implementation is split across three siblings, all re-exported here so
@@ -33,7 +33,7 @@ from .access_core import (
     FULL,
     MANAGE,
     OPERATE,
-    _active_membership_makerspace_ids,
+    _operator_makerspace_ids,
     _type_manager,
     can_assign_operator,
     can_create_machine,
@@ -42,6 +42,7 @@ from .access_core import (
     can_operate_machine,
     can_retire_machine,
     can_unretire_machine,
+    can_hold_operator,
     is_active_member,
     is_full_operator,
     is_machine_admin,
@@ -60,6 +61,6 @@ __all__ = [
     "can_assign_operator", "can_create_machine", "can_delegate_operators",
     "can_manage_machine", "can_operate_machine", "can_retire_machine",
     "can_see_machines", "can_unretire_machine", "capabilities_for_machines",
-    "is_active_member", "is_full_operator", "is_machine_admin", "machine_capabilities",
+    "can_hold_operator", "is_active_member", "is_full_operator", "is_machine_admin", "machine_capabilities",
     "operator_level", "scope_machines_for_actor", "scope_manageable_machines_for_actor",
 ]

@@ -3,7 +3,7 @@ from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource
-from .access import is_active_member
+from .access import can_hold_operator
 from .models import MachineOperator
 
 SOURCE = "machines.operator_authority"
@@ -39,7 +39,7 @@ def eligible(envelope):
     operator = MachineOperator.objects.select_related("user").filter(
         machine_id=receipt.meta["machine_id"], machine__makerspace_id=envelope.makerspace_id, machine__is_active=True,
         user_id=envelope.recipient_id, access_level=receipt.meta["level"]).first()
-    return operator is not None and is_active_member(operator.user, envelope.makerspace_id)
+    return operator is not None and can_hold_operator(operator.user, envelope.makerspace_id)
 
 
 def register():

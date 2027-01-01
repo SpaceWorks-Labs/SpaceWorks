@@ -37,7 +37,7 @@ def _operator_target(actor, machine, user_id, target_level):
         raise PermissionDenied()
     require_user_in_scope(actor, machine.makerspace_id, user_id, "manage_machines")
     target = User.objects.filter(pk=user_id, makerspace_memberships__makerspace_id=machine.makerspace_id).first()
-    if not access.is_active_member(target, machine.makerspace_id):
+    if not access.can_hold_operator(target, machine.makerspace_id):
         raise Http404()
     return target
 

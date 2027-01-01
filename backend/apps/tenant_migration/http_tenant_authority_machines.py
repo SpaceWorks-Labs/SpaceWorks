@@ -52,7 +52,7 @@ def _operator_write(view, _makerspace_id):
     existing = MachineOperator.objects.filter(machine=machine, user=target).values_list("access_level", flat=True).first()
     if request.method == "DELETE" and existing is None:
         raise NotFound()
-    if level is not None and not access.is_active_member(target, machine.makerspace_id):
+    if level is not None and not access.can_hold_operator(target, machine.makerspace_id):
         raise PermissionDenied()
     if not access.can_assign_operator(actor, machine, target_level=level or existing, existing_level=existing):
         raise PermissionDenied()

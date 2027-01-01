@@ -8,7 +8,7 @@ from apps.accounts import rbac
 from apps.accounts.rbac import Action
 
 from . import role_scope
-from .access_core import _CAPABILITY_KEYS, FULL, MANAGE, is_active_member
+from .access_core import _CAPABILITY_KEYS, FULL, MANAGE, can_hold_operator
 from .models import MachineOperator
 
 
@@ -58,7 +58,7 @@ def capabilities_for_machines(actor, machines):
 
     def _member(ms_id):
         if ms_id not in member_cache:
-            member_cache[ms_id] = is_active_member(actor, ms_id)
+            member_cache[ms_id] = can_hold_operator(actor, ms_id)
         return member_cache[ms_id]
 
     result = {}

@@ -116,7 +116,10 @@ def flip_module(space, key, on):
     previous_features = sorted(space.enabled_features)
     before = switch_count(space)
     all_before = set(AuditLog.objects.values_list("pk", flat=True))
-    changed = install_module(space, key, actor=actor) if on else uninstall_module(space, key, actor=actor)
+    # Decision 2200: lifting a limit on staff is confirmed; the refusal itself is proven in the staff-limit tests.
+    from apps.makerspaces.staff_limit_release import staff_limits_confirmed
+    with staff_limits_confirmed():
+        changed = install_module(space, key, actor=actor) if on else uninstall_module(space, key, actor=actor)
     assert changed, (key, on, "the switch changed nothing")
     assert switch_count(space) == before + 1, (key, on)
     assert list(AuditLog.objects.exclude(pk__in=all_before).values_list("action", flat=True)) == [SWITCH_AUDIT]

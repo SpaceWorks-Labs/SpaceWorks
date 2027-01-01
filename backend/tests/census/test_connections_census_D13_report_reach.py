@@ -33,6 +33,8 @@ GROUPING = "membership.grouping_scoped_staff"
 def test_report_reach_reads_scope_switches_and_keeps_only_reachable_members(feature, upstream):
     space = world("d13-report-member-reach", {"reports", "membership"}, features={feature})
     actor = make_staff(space, username="d13-report-reach-staff")
+    # Somebody keeps the whole space: a limit never applies to the last such manager (decision of unit-scope-3 L1).
+    make_staff(space, username="d13-report-reach-whole")
     staff = MakerspaceMembership.staff_tracks.get(makerspace=space, user=actor)
     inside = community_member(space, "d13-report-inside")
     outside = community_member(space, "d13-report-outside")

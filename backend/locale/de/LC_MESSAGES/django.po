@@ -10208,6 +10208,13 @@ msgstr "Das entpackte Backup hat sich während der Wiederherstellung verändert.
 msgid "Tick \"Restore without these %(count)s files\" to restore without them, or choose another restore point."
 msgstr "Setze das Häkchen „Ohne diese %(count)s Dateien wiederherstellen“, um ohne sie wiederherzustellen, oder wähle einen anderen Wiederherstellungspunkt."
 
+msgid "The backup found that all or most files are not in the storage. This usually means a wrong bucket or wrong storage credentials. Check the storage settings and try again. Nothing was changed."
+msgstr "Das Backup hat festgestellt, dass alle oder die meisten Dateien nicht im Speicher sind. Meist ist dann der falsche Bucket eingestellt oder die Zugangsdaten des Speichers sind falsch. Prüfe die Speicher-Einstellungen und versuche es erneut. Nichts wurde geändert."
+
+#, python-format
+msgid "The safety backup taken before this restore lacks %(files)s files that were already gone from the storage."
+msgstr "Im Sicherheits-Backup vor dieser Wiederherstellung fehlen %(files)s Dateien, die schon vorher nicht mehr im Speicher waren."
+
 msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
 msgstr "Die Stationsgeräte (Kiosk, Check-in) dieses Space müssen danach neu eingerichtet werden."
 

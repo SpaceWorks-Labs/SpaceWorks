@@ -85,6 +85,19 @@ def test_a_file_the_store_holds_intact_or_no_record_needs_is_not_missing(tmp_pat
         assert unneeded["count"] == 0 and unneeded["tolerated"] == lost["tolerated"]
 
 
+def test_a_file_a_backup_could_not_capture_needs_the_tick_too(tmp_path, monkeypatch):
+    with enabled_encryption():
+        space, _request = seed_space("never-captured", make_user("never-captured-member"))
+        archive = build_space_archive(space, tmp_path / "archive")
+        (item,) = archive.objects()
+        archive.manifest["storage"] = {"objects": [], "not_captured": [
+            {"bucket_kind": item["bucket_kind"], "key": item["key"], "reason": "not in the store"}]}
+        monkeypatch.setattr(damage.object_storage, "object_exists", lambda *_file: False)
+        assert damage.damaged_files(space, archive, NOTHING_SKIPPED)["count"] == 1
+        monkeypatch.setattr(damage.object_storage, "object_exists", lambda *_file: True)  # it is back
+        assert damage.damaged_files(space, archive, NOTHING_SKIPPED)["count"] == 0
+
+
 def test_more_lost_than_accepted_is_refused_before_the_space_is_closed(tmp_path, monkeypatch, store):
     with enabled_encryption():
         space, archive, _item = _one_damaged_file(tmp_path, "more-lost")

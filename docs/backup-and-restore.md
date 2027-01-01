@@ -74,6 +74,23 @@ flowchart LR
 - A copy is only trusted once its read-back matches. A failed verification stays visible on the destination and is
   retried; it is never silently counted.
 
+## Files that are gone from the storage
+
+A backup, of one space or of the whole server, nightly, by hand or before a restore, does not fail because
+single files are gone.
+
+- Only a file the storage says it does not have is left out. The backup lists it and counts as complete with
+  files missing.
+- The backup still fails when the storage cannot be reached, refuses the login, or returns a file that is wrong
+  or unreadable. It also fails when all files are gone, or more than half of them and at least 10: that
+  usually means a wrong bucket or wrong credentials.
+- Restoring from such a backup asks for the same tick as a damaged file (below).
+- A restore drill reports the number of missing files.
+- A whole-platform restore and a one-space extraction bring back everything the backup holds; the listed files
+  stay missing.
+- Moving a space to another server stays strict: a missing file fails the move. Only people's own pictures that
+  were changed or removed during the copy are left out. Restore the file or remove the record first.
+
 ## Restore
 
 Pick the row that matches what went wrong.
@@ -165,6 +182,8 @@ A damaged file does not block an emergency restore.
 - To go on, tick **Restore without these N files** and type the space's slug. Without the tick the restore is
   refused. The activity log records the number. Nothing the storage still holds is overwritten or deleted for it.
 - If more files are lost between the preview and the restore, it stops and asks for a new preview.
+- The safety backup taken first goes on without files that are already gone; the result and the activity log say
+  how many it lacks.
 - A restore point whose records (not its files) are damaged cannot be restored. Choose another one.
 
 ### Restore one space from a whole-deployment archive

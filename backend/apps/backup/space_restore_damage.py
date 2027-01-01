@@ -9,6 +9,8 @@ from django.db import models
 from django.utils.text import capfirst
 from django.utils.translation import gettext
 
+from apps.tenant_migration import object_storage
+
 from .digests import sha256_file
 from .object_ownership_registry import FIELD_OBJECT_RULES, ReferencePolicy
 from .slice_rows import SLICE_ROW_SPECS
@@ -27,7 +29,7 @@ def damaged_files(makerspace, archive, planned):
     """
     bad = _bad_in_archive(archive)
     named = [row for row in _named_by(makerspace, archive, planned) if row[3] in bad] if bad else []
-    missing = {file for file in {row[3] for row in named} if not stored_matches(*file, bad[file])}
+    missing = {file for file in {row[3] for row in named} if not _in_store(*file, bad[file])}
     records = {}
     for label, pk, name, file in named:
         if file in missing:
@@ -39,6 +41,11 @@ def damaged_files(makerspace, archive, planned):
             "missing": sorted(list(file) for file in missing),
             # Skipped by the file copy: what is missing, and bad copies the store or no record makes up for.
             "tolerated": sorted(list(file) for file in bad)}
+
+
+def _in_store(kind, key, sha256):
+    """A file never captured has no recorded hash: whatever the store holds under its name now is it."""
+    return object_storage.object_exists(kind, key) if sha256 is None else stored_matches(kind, key, sha256)
 
 
 def require_accepted(found, accepted):
@@ -76,6 +83,8 @@ def _bad_in_archive(archive):
         path = archive.object_path(item)
         if not path.is_file() or sha256_file(path) != item["sha256"]:
             bad[file] = item["sha256"]
+    for item in archive.not_captured():
+        bad[(item["bucket_kind"], item["key"])] = None
     return bad
 
 

@@ -22,6 +22,7 @@ from pathlib import Path
 from django.apps import apps
 from django.db import DatabaseError, connections
 
+from .lost_files import files_missing
 from .projection_databases import _client, _run as _raw_run, temporary_database
 from .slice_rows import SLICE_ROW_SPECS
 from .space_restore_plan import SpaceRestoreError, prepared_record
@@ -44,7 +45,8 @@ def reconstruct(archive, workdir):
         connections[alias].close()
     objects = _verify_objects(archive)
     return {"rows": counts, "row_total": sum(counts.values()), "labels": len(counts),
-            "objects_verified": objects, "database_isolated": True, "database_guards_checked": False}
+            "objects_verified": objects, "database_isolated": True, "database_guards_checked": False,
+            "files_missing": files_missing(archive.manifest)}
 
 
 def _run(command):

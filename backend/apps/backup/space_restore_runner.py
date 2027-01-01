@@ -13,6 +13,7 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 from django.utils.translation import gettext
 
+from .lost_files import MOSTLY_GONE, files_missing
 from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
 from .space_restore_checks import loan_links_refused
 from .space_restore_damage import damaged_files, require_accepted, require_still_there
@@ -67,6 +68,7 @@ def run_apply(op_id):
         else:
             safety = _safety_backup(op)
             _progress(op_id, "restoring", 50, safety_archive=safety)
+            op.safety_archive = safety
             report = _apply_and_restore_objects(op)
     except Exception as exc:
         logger.exception("space_restore_apply_failed", extra={"restore_id": str(op_id)})
@@ -85,7 +87,8 @@ def run_apply(op_id):
                          "restored_rows": sum(report["restored"].values()),
                          "money_after_restore_point": len(report["money_after_restore_point"]),
                          "objects_restored": report.get("objects_restored", 0),
-                         "files_missing": report.get("files_missing", 0)})
+                         "files_missing": report.get("files_missing", 0),
+                         "safety_backup_lacks": report.get("safety_backup_lacks", 0)})
         from .space_restore_notifications import notify_outcome
         notify_outcome(done)
     return done
@@ -110,9 +113,16 @@ def _safety_backup(op):
                              makerspace=op.makerspace, trigger=BackupArchive.Trigger.SAFETY)
     _progress(op.pk, "safety_backup", 30, safety_archive=archive)
     result = run_archive(archive.pk)
+    if result is not None and result.failure_detail == MOSTLY_GONE:
+        raise SpaceRestoreError("safety_backup_failed", gettext(MOSTLY_GONE))
     if result is None or result.status != BackupArchive.Status.AVAILABLE:
         raise SpaceRestoreError("safety_backup_failed", "The safety backup of the live space did not complete.")
     return result
+
+
+def _lacking(safety):
+    """How many files the safety backup does not hold because the store no longer had them."""
+    return files_missing(safety.manifest) + len(safety.manifest.get("storage", {}).get("missing_pictures", ()))
 
 
 def _apply_and_restore_objects(op):
@@ -148,6 +158,8 @@ def _apply_and_restore_objects(op):
                 require_still_there(archive, tolerated)
                 report = apply_space_restore(locked, archive, spare=spare)
                 report["files_missing"] = missing
+                report["files_left_alone"] = tolerated  # the retry of the file copy skips the same ones (F43)
+                report["safety_backup_lacks"] = _lacking(op.safety_archive)
                 from apps.data_export.loan_context_integrity import validate_loan_context_import
                 try:
                     validate_loan_context_import(locked.pk)
@@ -228,7 +240,7 @@ def _retry_object_copy(op):
         with opened_space_archive(op.archive, op.makerspace) as archive:
             follow_account_pictures(op.makerspace_id)
             restored = restore_objects(archive, op.pk, allowed_keys=referenced_keys(op.makerspace_id),
-                                       tolerated=(op.preview.get("damaged_files") or {}).get("tolerated", ()))
+                                       tolerated=op.report.get("files_left_alone", ()))
         deleted = delete_files_of_removed_rows(op, restored.pop("archived"))
     return {**op.report, **restored, **deleted}
 

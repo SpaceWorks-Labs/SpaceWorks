@@ -58,6 +58,10 @@ def extract_space_restore_point(actor, source_dir, makerspace, *, unification_ac
         objects = _copy_objects(root, manifest, object_keys, bundle / "objects")
         archive_id = uuid.uuid4()
         space_manifest = _manifest(archive_id, makerspace, manifest, objects, recipients)
+        gone = [item for item in _not_captured(manifest)
+                if item["key"] in object_keys.get(item["bucket_kind"], {})]  # this space's only
+        if gone:
+            space_manifest["storage"]["not_captured"] = gone
         space_manifest["contents"] = build_content_ledger(bundle)
         (bundle / "manifest.json").write_text(json.dumps(space_manifest, sort_keys=True, default=str),
                                               encoding="utf-8")
@@ -144,6 +148,11 @@ def _require_known_migrations(alias):
                                 "The archive was made by a newer release; upgrade before extracting.")
 
 
+def _not_captured(manifest):
+    """Files the whole-platform backup lists as already gone from the store (decision 2459)."""
+    return manifest.get("storage", {}).get("not_captured", [])
+
+
 def _copy_objects(root, manifest, object_keys, destination):
     wanted = {(kind, key) for kind, keys in object_keys.items() for key in keys}
     copied = []
@@ -160,7 +169,7 @@ def _copy_objects(root, manifest, object_keys, destination):
         target = safe_object_path(destination, item)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    missing = wanted - {(item.get("bucket_kind"), item.get("key")) for item in copied}
+    missing = wanted - {(item.get("bucket_kind"), item.get("key")) for item in (*copied, *_not_captured(manifest))}
     if missing:
         raise SpaceRestoreError("archive_unreadable", f"{len(missing)} object(s) the space references are not in the archive.")
     return copied

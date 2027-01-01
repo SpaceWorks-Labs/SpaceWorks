@@ -27514,6 +27514,9 @@ msgstr "Dateien privat"
 msgid "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 msgstr "Dateien bleiben privat. Das Kopieren eines gespeicherten Lebenslaufs erzeugt eine separate Veranstaltungskopie. Der Zugriff von Sponsoren auf Recruiting braucht unten eine eigene Auswahl."
 
+msgid "Files that were already gone from the storage, so the safety backup taken before this restore lacks them: {lackingCount}."
+msgstr "Dateien, die schon im Speicher fehlten und deshalb nicht im Sicherheits-Backup vor dieser Wiederherstellung sind: {lackingCount}."
+
 msgid "Files that would be missing after this restore: {damagedCount}"
 msgstr "Dateien, die nach dieser Wiederherstellung fehlen würden: {damagedCount}"
 
@@ -72039,6 +72042,9 @@ msgstr "Die Zeile für {rejectingName} ist storniert und es wird keine Einladung
 msgid "The rules for people under age are not met. Someone who manages members can check before recording this handover online."
 msgstr "Die Regeln für Minderjährige sind nicht erfüllt. Wer Mitglieder verwaltet, kann das prüfen, bevor die Übergabe online erfasst wird."
 
+msgid "The safety backup is not complete."
+msgstr "Das Sicherheits-Backup ist nicht vollständig."
+
 msgid "The same alerts for communities that live on Discord."
 msgstr "Dieselben Benachrichtigungen für Communitys auf Discord."
 
@@ -73688,6 +73694,9 @@ msgstr "Die Zielgruppe dieser Veranstaltung hat sich geändert. Lade die Seite n
 
 msgid "This event's sign-up form has no questions to print."
 msgstr "Das Anmeldeformular dieser Veranstaltung enthält keine Fragen zum Drucken."
+
+msgid "This export has expired. Prepare a new one."
+msgstr "Dieser Export ist abgelaufen. Erstelle einen neuen."
 
 msgid "This export took too long. Request a new export to try again."
 msgstr "Dieser Export hat zu lange gedauert. Fordere einen neuen Export an, um es erneut zu versuchen."

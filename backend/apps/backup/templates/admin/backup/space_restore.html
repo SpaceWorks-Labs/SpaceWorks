@@ -119,6 +119,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <ul>{% for row in report.withdrawals_kept %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
 {% endif %}
 {% if report.files_missing %}<p><strong>{% blocktranslate trimmed with files=report.files_missing %}Restored without {{ files }} files that were damaged or missing.{% endblocktranslate %}</strong></p>{% endif %}
+{% if report.safety_backup_lacks %}<p><strong>{% blocktranslate trimmed with files=report.safety_backup_lacks %}The safety backup taken before this restore lacks {{ files }} files that were already gone from the storage.{% endblocktranslate %}</strong></p>{% endif %}
 {% if report.also_deleted %}
 <p>{% translate "Also deleted, because they belong to records that go:" %}</p>
 <ul>{% for row in report.also_deleted %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>

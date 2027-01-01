@@ -84,6 +84,9 @@ def build_outer_manifest(*, archive, capture, detailed_manifest, root):
     })
     if detailed_manifest.get("backup_run_id") is not None:
         manifest["backup_run_id"] = detailed_manifest["backup_run_id"]
+    not_captured = detailed_manifest.get("storage", {}).get("not_captured")
+    if not_captured:  # the row, the list and the alerts read it here too (lost_files.files_missing)
+        manifest["storage"] = {"not_captured": not_captured}
     validate_unsigned_manifest(manifest, protocol_version=PROTOCOL_VERSION)
     manifest["archive_signature"] = _signature(manifest, [main])
     return manifest

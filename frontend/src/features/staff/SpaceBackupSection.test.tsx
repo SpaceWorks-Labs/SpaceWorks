@@ -199,9 +199,10 @@ describe("one-space backup and restore", () => {
   });
 
   it("says after the restore how many files are missing", async () => {
-    flow({ stage: "completed", report: { files_missing: 2 } });
+    flow({ stage: "completed", report: { files_missing: 2, safety_backup_lacks: 3 } });
     expect(await screen.findByText(/Restored without files that were damaged or missing/)).toBeVisible();
     expect(screen.getByText(/Files: 2\./)).toBeVisible();
+    expect(screen.getByText(/the safety backup taken before this restore lacks them: 3\./)).toBeVisible();
   });
 
   it("names the payments that lost what they were for on the done screen too", async () => {

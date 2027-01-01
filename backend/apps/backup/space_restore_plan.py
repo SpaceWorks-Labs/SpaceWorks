@@ -132,6 +132,10 @@ class SpaceArchive:
             raise SpaceRestoreError("archive_unreadable", "The archive object manifest has the wrong shape.")
         return objects
 
+    def not_captured(self):
+        """Files a safety backup lists as not in the store when it was made."""
+        return self.manifest.get("storage", {}).get("not_captured", [])
+
     def object_path(self, item):
         return safe_object_path(self.root / "objects", item)
 

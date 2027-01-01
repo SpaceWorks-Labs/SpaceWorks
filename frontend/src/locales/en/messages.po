@@ -27514,6 +27514,9 @@ msgstr "Files private"
 msgid "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 msgstr "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 
+msgid "Files that were already gone from the storage, so the safety backup taken before this restore lacks them: {lackingCount}."
+msgstr "Files that were already gone from the storage, so the safety backup taken before this restore lacks them: {lackingCount}."
+
 msgid "Files that would be missing after this restore: {damagedCount}"
 msgstr "Files that would be missing after this restore: {damagedCount}"
 
@@ -72039,6 +72042,9 @@ msgstr "The row for {rejectingName} is cancelled and no invitation is sent. To a
 msgid "The rules for people under age are not met. Someone who manages members can check before recording this handover online."
 msgstr "The rules for people under age are not met. Someone who manages members can check before recording this handover online."
 
+msgid "The safety backup is not complete."
+msgstr "The safety backup is not complete."
+
 msgid "The same alerts for communities that live on Discord."
 msgstr "The same alerts for communities that live on Discord."
 
@@ -73688,6 +73694,9 @@ msgstr "This event's audience changed. Reload the page to check whether you can 
 
 msgid "This event's sign-up form has no questions to print."
 msgstr "This event's sign-up form has no questions to print."
+
+msgid "This export has expired. Prepare a new one."
+msgstr "This export has expired. Prepare a new one."
 
 msgid "This export took too long. Request a new export to try again."
 msgstr "This export took too long. Request a new export to try again."

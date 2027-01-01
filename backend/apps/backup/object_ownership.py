@@ -118,12 +118,12 @@ class ObjectOwnershipPlan:
             for item in references
         )
 
-    def bind_component(self, component, root, manifest):
+    def bind_component(self, component, root, manifest, lost=frozenset()):
         """Bind captured ledgers once, proving reference/manifest/byte equality."""
         expected = {
             identity for identity, references in self.multimap.items()
             if self._is_packaged_by(references, component)
-        }
+        } - set(lost)  # proven gone from the store and listed in the manifest (lost_files)
         actual = {}
         for item in manifest:
             try:

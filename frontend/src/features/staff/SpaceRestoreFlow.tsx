@@ -90,6 +90,7 @@ function RestoreWork({ op, slug, onSlug, withoutFiles, onWithoutFiles }: { op: S
     <Callout size="panel" tone="success" lead={t`Restored.`} body={t`${ph({ makerspaceName: op.makerspace_name })} is back at its restore point. Payment records made after it and kept for review: ${ph({ moneyAfterRestorePointCount: op.report.money_after_restore_point?.length ?? 0 })}. Files restored: ${ph({ objectsRestored: op.report.objects_restored ?? 0 })}.`} />
     <PaymentsWithoutSubject payments={op.report.payments_without_subject} />
     {op.report.files_missing ? <Callout size="panel" tone="warn" lead={t`Restored without files that were damaged or missing.`} body={t`Files: ${ph({ missingCount: op.report.files_missing })}.`} /> : null}
+    {op.report.safety_backup_lacks ? <Callout size="panel" tone="warn" lead={t`The safety backup is not complete.`} body={t`Files that were already gone from the storage, so the safety backup taken before this restore lacks them: ${ph({ lackingCount: op.report.safety_backup_lacks })}.`} /> : null}
     <AlsoDeleted rows={op.report.also_deleted} />
     <SharedDesignsKept designs={op.report.shared_card_designs_kept} />
     <WithdrawalsKept rows={op.report.withdrawals_kept} />

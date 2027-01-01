@@ -25,7 +25,9 @@ UNWATCHED_CHILDREN = {
     "events.EventPresentationCommand": ONCE + "the answer a repeated photo command gets again.",
     "events.JudgingNotice": ONCE + "what must be told; its delivery is kept in the watched notification tables.",
     "hosting_requests.HostingRequestRevision":
-        WITH_PARENT + "workflow.py adds it with the request's new state, retention.py clears its note with the request's.",
+        WITH_PARENT + "workflow.py adds it with the request's new state, retention.py clears its note with the request's. "
+        "One exception: merging two accounts moves `actor` to the kept account. It holds the spaces of both people, "
+        "which need not include the one this request names.",
     "managed_hosting.HostingInvoiceReceipt": WITH_PARENT + "record_payment settles the invoice and adds its receipt.",
     "payments.PayoutExportBatchItem": WITH_PARENT + "the export batch and its items are created together.",
 }

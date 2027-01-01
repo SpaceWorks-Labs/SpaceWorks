@@ -176,7 +176,11 @@ def success_contract(op):
 
 #: 1273 lane 5: assigning reviewers with full coverage answers `{"missing_coverage": []}` (apps/events/hackathons/review_workflow.py);
 #: the empty list IS the result, and tests/census/adapters/d07_sweep_batch15_admission.py asserts the exact body.
-EMPTY_IS_THE_RESULT = frozenset({"events-programme-admin-application-review-assign"})
+EMPTY_IS_THE_RESULT = frozenset({
+    ("events-programme-admin-application-review-assign", "POST"),
+    # An empty reason means the request can be issued now; tests/hardware_requests/test_issue_waiver_2400.py pins the reasons.
+    ("request-issue", "GET"),
+})
 
 
 def require_success(op, response, contract=None):
@@ -198,7 +202,7 @@ def require_success(op, response, contract=None):
                  and isinstance(data["count"], int) and data["count"] >= len(data["results"]))
     else:
         valid = isinstance(data, dict) and bool(fields) and set(fields) <= data.keys()
-        if getattr(op, "bare_name", None) in EMPTY_IS_THE_RESULT:  # the declared field is present and typed; the exact body is pinned by the adapter
+        if (getattr(op, "bare_name", None), op.method) in EMPTY_IS_THE_RESULT:  # the declared field is present and typed; the exact body is pinned by the adapter
             valid = valid and all(data[key] is not None for key in fields)
         else:
             valid = valid and any(data[key] is not None and data[key] != "" and data[key] != [] and data[key] != {}

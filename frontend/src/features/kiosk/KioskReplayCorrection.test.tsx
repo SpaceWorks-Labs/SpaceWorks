@@ -114,3 +114,11 @@ it("asks for each tool label and every kit part, and sends the counts (screens-0
   await waitFor(() => expect(captureCorrection).toHaveBeenCalledWith(expect.anything(), failedReplay,
     expect.objectContaining({ assetQrs: ["DRILL-1"], kitCounts: [{ key: "bits", present: 11 }] })));
 });
+
+// offline-423 M3: the Station's own screen closes a refused-meanwhile handover as "already entered".
+it("offers Already entered for a return refused as already recorded", async () => {
+  vi.mocked(staffRequest).mockResolvedValue({ ...failedReplay, failure_code: "return_recorded_meanwhile" });
+  show();
+  expect(await screen.findByRole("button", { name: "Already entered" })).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Acknowledge — no change occurred" })).toBeNull();
+});

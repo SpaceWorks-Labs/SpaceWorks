@@ -9,7 +9,7 @@ import { listQueues, loadQueue } from "./offlineQueueStore";
 import { replayQueue } from "./kioskReplayClient";
 import { captureCorrection, loadCorrectiveWork } from "./replayCorrectionCapture";
 import { KioskReplayDetail } from "./KioskReplayDetail";
-import { kioskCommandStatusLabel, replayGuidance } from "./replayRecoveryGuidance";
+import { alreadyEnteredConfirm, alreadyEnteredLabel, kioskCommandStatusLabel, recordedMeanwhile, replayGuidance } from "./replayRecoveryGuidance";
 import { ActionControl, ErrorText } from "../../components/ui";
 import { isRetryable } from "../../lib/api/errors";
 import { LogoLoader } from "../../components/LogoLoader";
@@ -98,8 +98,9 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
       onRetry={isRetryable(loadError) ? () => retryLoad(value => value + 1) : undefined} /> : !row ? <LogoLoader label={t`Loading retained failure…`} size={48} className="min-h-16 py-3" /> : <>
       <KioskReplayDetail key={row.id} row={row} />
       {!row.resolution_code ? <>
-        <p className="text-sm">{t`Acknowledge only after verifying no physical change. Review records no inventory change.`}</p>
-        <Acknowledge onConfirm={() => { void run(async () => { setRow(await staffRequest<RecoveryReplay>(`${recoveryPath(id)}resolve/`, {
+        <p className="text-sm">{recordedMeanwhile(row.failure_code) ? alreadyEnteredConfirm(row.failure_code)
+          : t`Acknowledge only after verifying no physical change. Review records no inventory change.`}</p>
+        <Acknowledge meanwhile={recordedMeanwhile(row.failure_code)} onConfirm={() => { void run(async () => { setRow(await staffRequest<RecoveryReplay>(`${recoveryPath(id)}resolve/`, {
           method: "POST", body: JSON.stringify({ resolution_code: "acknowledged_no_change" }),
         })); }); }} disabled={busy} />
         {!queue || (!work && !command) ? <button type="button" className="desk-button-primary" disabled={busy || !row.recovery_request_id && !row.recovery_loan_id}
@@ -128,11 +129,12 @@ export function KioskReplayCorrection({ id, token, session, online, onQueueChang
   </section>;
 }
 
-function Acknowledge({ onConfirm, disabled }: { onConfirm: () => void; disabled: boolean }) {
+function Acknowledge({ meanwhile, onConfirm, disabled }: { meanwhile: boolean; onConfirm: () => void; disabled: boolean }) {
   const [confirm, setConfirm] = useState(false);
   return confirm ? <div className="grid gap-2">
-    <p>{t`Confirm you inspected the failed handover and verified no physical change occurred.`}</p>
-    <button type="button" className="desk-button-primary" disabled={disabled} onClick={onConfirm}>{t`Record no-change review`}</button>
+    <p>{meanwhile ? t({ id: "offline423.already_sure", message: "Confirm that this is already recorded." })
+      : t`Confirm you inspected the failed handover and verified no physical change occurred.`}</p>
+    <button type="button" className="desk-button-primary" disabled={disabled} onClick={onConfirm}>{meanwhile ? alreadyEnteredLabel() : t`Record no-change review`}</button>
     <button type="button" className="desk-button-brand" disabled={disabled} onClick={() => setConfirm(false)}>{t`Cancel review`}</button>
-  </div> : <button type="button" className="desk-button-brand" onClick={() => setConfirm(true)}>{t`Acknowledge — no change occurred`}</button>;
+  </div> : <button type="button" className="desk-button-brand" onClick={() => setConfirm(true)}>{meanwhile ? alreadyEnteredLabel() : t`Acknowledge — no change occurred`}</button>;
 }

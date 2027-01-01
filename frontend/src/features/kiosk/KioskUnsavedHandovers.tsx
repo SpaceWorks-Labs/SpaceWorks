@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { Callout, ConfirmDialog, ListRow, RelativeTime } from "../../components/ui";
 import { readEvidence } from "./offlineQueueStore";
 import { unsyncedCommands, type LocalCommand, type OfflineQueue } from "./offlineQueueTypes";
-import { kioskOperationLabel, replayFailureLabel } from "./replayRecoveryGuidance";
+import { kioskOperationLabel, recordedMeanwhile, replayFailureLabel } from "./replayRecoveryGuidance";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 
 /** PIN-screen notice for a kept expired queue (decision 2128): nothing is lost, it waits for staff. */
@@ -93,6 +93,9 @@ function UnsavedRow({ queue, command, onUsePhoto }: { queue: OfflineQueue; comma
         {t`Borrower: ${ph({ personDisplay: work?.person_display || t`not recorded` })}`}{items ? t` · Items: ${items}` : ""}{" · "}
         <RelativeTime date={command.envelope.client_created_at} exact inline /></span>}
       right={command.evidenceRecordId && !photo ? <button type="button" className="desk-button" onClick={() => { void show(); }}>{t`Show photo`}</button> : undefined} />
+    {command.status === "failed" && recordedMeanwhile(command.lastFailure) ? <p className="text-sm font-semibold">
+      {t({ id: "offline423.check_first", message: "Something was recorded for this already. Check what is recorded before you record this one." })}
+    </p> : null}
     {remark ? <p className="text-sm">{t`Remark: ${remark}`}</p> : null}
     {photoError ? <p className="text-sm text-danger" role="alert">{t`The photo could not be opened on this device.`}</p> : null}
     {photo ? <img src={photo} alt={t`Photo taken for this handover`} className="max-h-64 w-auto rounded-lg" /> : null}

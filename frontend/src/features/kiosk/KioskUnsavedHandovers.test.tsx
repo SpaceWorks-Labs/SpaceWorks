@@ -57,3 +57,10 @@ it("keeps the photo view-only while no online handover is open", () => {
   render(<KioskUnsavedHandovers queue={queue} onDiscard={vi.fn()} />);
   expect(screen.queryByRole("button", { name: "Use this photo" })).toBeNull();
 });
+
+// offline-423 M2: a handover refused because something was already recorded must not be recorded again unchecked.
+it("says to check what is recorded before recording a handover refused as already recorded", () => {
+  const refused = { ...queue, commands: [{ ...queue.commands[0], status: "failed" as const, lastFailure: "return_recorded_meanwhile" }] };
+  render(<KioskUnsavedHandovers queue={refused} onDiscard={vi.fn()} />);
+  expect(screen.getByText(/Check what is recorded before you record this one/)).toBeTruthy();
+});

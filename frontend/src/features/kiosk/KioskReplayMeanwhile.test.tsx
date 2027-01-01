@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen } from "@testing-library/react";
 import { expect, it } from "vitest";
+import { fireEvent } from "@testing-library/react";
 import { KioskReplayDetail } from "./KioskReplayDetail";
 import { KioskReplayResolution } from "./KioskReplayResolution";
 import type { RecoveryReplay } from "./useKioskReplays";
@@ -17,4 +18,12 @@ it("shows what was recorded meanwhile and offers both decisions", () => {
   expect(screen.getByRole("list", { name: "Recorded while this was waiting" })).toHaveTextContent("2 items, recorded by A colleague");
   expect(screen.getByRole("button", { name: "Already entered" })).toBeEnabled();
   expect(screen.getByRole("button", { name: "It is another part" })).toBeEnabled();
+});
+
+it("lets a refused handout be closed as already entered, saying what to check first", () => {
+  render(<QueryClientProvider client={new QueryClient()}>
+    <KioskReplayResolution row={{ ...row, failure_code: "handout_recorded_meanwhile" }} /></QueryClientProvider>);
+  expect(screen.queryByRole("button", { name: "Correct online" })).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Already entered" }));
+  expect(screen.getByText(/Check what this borrower has/)).toBeTruthy();
 });

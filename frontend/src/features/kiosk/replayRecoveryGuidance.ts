@@ -25,8 +25,8 @@ const SERVER_GUIDANCE = (): Record<string, string> => ({
   qr_mismatch: t`Verify the tool or box belongs to this handover and scan its current QR.`,
   request_state_changed: t`Review the current request. If another operator completed it, verify no change occurred here.`,
   loan_state_changed: t`Review the current loan. If already returned, verify no change occurred here.`,
-  return_recorded_meanwhile: t({ id: "offline423.return_guidance", message: "A return was recorded while this one waited. If it is the same return, mark it as already entered. If it is another part, record it again." }),
-  handout_recorded_meanwhile: t({ id: "offline423.handout_guidance", message: "A handout to this borrower was recorded while this one waited. Check what they have before recording anything else." }),
+  return_recorded_meanwhile: t({ id: "offline423.return_guidance", message: "Another return is recorded that this one did not include. If it is the same return, mark it as already entered. If it is another part, record it again." }),
+  handout_recorded_meanwhile: t({ id: "offline423.handout_guidance", message: "A handout to this borrower was recorded while this one waited. Check what they have. If this handout is already recorded, close it as already entered. If it is not, hand it out online first, then close it." }),
   deposit_unsettled: t`Have authorized staff settle the blocking deposit before a new issue.`,
   presence_expired: t`Have the borrower establish current presence before correcting online.`,
   membership_required: t`Have authorized staff review the borrower's membership before correcting online.`,
@@ -48,6 +48,17 @@ const SERVER_GUIDANCE = (): Record<string, string> => ({
 
 export const REPLAY_GUIDANCE: Record<string, string> = Object.defineProperties({}, Object.fromEntries(
   Object.keys(SERVER_GUIDANCE()).map(code => [code, { enumerable: true, get: () => SERVER_GUIDANCE()[code] }])));
+
+/** Refused because something was recorded already: it is closed as "already entered", never just run again. */
+export const recordedMeanwhile = (code: string | null | undefined) =>
+  code === "return_recorded_meanwhile" || code === "handout_recorded_meanwhile";
+
+export const alreadyEnteredLabel = () => t({ id: "offline423.already", message: "Already entered" });
+
+/** What confirming "already entered" says, per kind (offline-423 M4). */
+export const alreadyEnteredConfirm = (code: string | null) => code === "handout_recorded_meanwhile"
+  ? t({ id: "offline423.already_handout_confirm", message: "Check what this borrower has. Confirm once this handout is recorded online, whether it was entered before or you handed it out just now. The queued entry is cleared and nothing else is recorded." })
+  : t({ id: "offline423.already_confirm", message: "Confirm that the entry above is this same return. The queued entry is cleared and nothing else is recorded. Its photo stays with this record." });
 
 /** A short reason a handover failed, for list titles; never the raw code (persona-fx-lending F10). */
 export function replayFailureLabel(code: string | null): string {

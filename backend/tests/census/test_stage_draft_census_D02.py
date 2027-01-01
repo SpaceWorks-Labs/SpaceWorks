@@ -147,7 +147,9 @@ def test_transferred_stage_draft_reopens_for_the_current_registration(
     from tests.events.orders_helpers import order_payment, place, settings_for, settle_offline, verified
 
     actor, space = replay_world.actor, replay_world.space
-    space.enabled_features = sorted(set(space.enabled_features) | {"events.account_registration", "events.transfers"})
+    # One person records the offline money here: with the two-person check on, the charge would stay pending.
+    space.enabled_features = sorted(
+        (set(space.enabled_features) | {"events.account_registration", "events.transfers"}) - {"billing.maker_checker"})
     space.save(update_fields=["enabled_features"])
     event = make_event(space, title="Transfer with a retained stage draft", cancellation_cutoff_hours=0,
                        registration_audience="accounts", payment_amount=Decimal("10"))
@@ -839,7 +841,6 @@ def _hold_deadline_worker_locks(monkeypatch, assignment):
 def test_optional_virtual_draft_follows_its_application_signup(canonical_world, first_draft_request, monkeypatch):
     from types import SimpleNamespace
 
-    from django.db import OperationalError
     from django.utils import timezone
 
     from apps.accounts.channel_usage import flush_local_buffer
@@ -904,10 +905,13 @@ def test_optional_virtual_draft_follows_its_application_signup(canonical_world, 
     worker_locks = (_hold_deadline_worker_locks(monkeypatch, assignment)
                     if first_draft_request == "deadline-worker" else nullcontext())
     if first_draft_request == "deadline-worker":
-        # A retry waits for the worker's space lock instead of answering from data that is about to change;
-        # the two replays after the worker has finished are checked below.
-        with worker_locks, pytest.raises(OperationalError, match="lock timeout"):
-            original.send()
+        # A retry waits for the worker's space lock instead of answering from data that is about to change, and
+        # is told to try again when the wait runs out; the two replays after the worker are checked below.
+        with worker_locks:
+            before = original.effects()
+            busy = original.send()
+            assert (busy.status_code, busy.data.get("code")) == (503, "busy")
+            unchanged(before)
         attempts = ()
     for attempt in attempts:
         before = attempt.effects()
@@ -1442,9 +1446,17 @@ def test_fresh_stage_draft_checks_replacement_registration_before_reconciliation
     receipt = EventCommandReceipt.objects.filter(event=event, operation_uuid=command.body["operation_id"])
     if staff_cancelled_assignment:
         assert (assignment.state, assignment.cancelled_by_id, response.state) == ("cancelled", actor.pk, "withdrawn")
+        # The first signed-in request of the day also records the browser session; no other row may change.
         before = command.effects()
         refused = command.send()
         assert (refused.status_code, refused.data.get("code")) == (404, "not_found")
+        after = command.effects()
+        day = "accounts.WebSessionActivityDay"
+        assert {key: row for key, row in after.items() if key != day} == {
+            key: row for key, row in before.items() if key != day}
+        before = command.effects()
+        again = command.send()
+        assert (again.status_code, again.data.get("code")) == (404, "not_found")
         assert not receipt.exists() and not audits.exists()
         unchanged(before)
         return

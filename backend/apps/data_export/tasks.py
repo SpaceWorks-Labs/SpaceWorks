@@ -5,7 +5,7 @@ from apps.operations.cloud_jobs import bounded
 from celery import shared_task
 from django.conf import settings
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import F, Q
 from django.utils import timezone
 from django.utils.translation import gettext
 
@@ -80,7 +80,8 @@ def purge_expired_exports_task(self):
 def frozen_expired_jobs(now):
     """Expired archives under a closed source gate, of every space: a moved one is archived.
 
-    A freeze that is still renewed waits for its switch-over, which needs the job row.
+    A freeze that is still renewed waits for its switch-over, which needs the job row. A failed run that owns
+    the freeze is kept: the freeze sweep ends the freeze through that row.
     """
     gate = "makerspace__source_migration_gate__"
     waiting = Q(**{gate + "state": "quiesced", gate + "lease_expires_at__gt": now})
@@ -88,7 +89,7 @@ def frozen_expired_jobs(now):
         expires_at__lte=now, makerspace__source_migration_gate__isnull=False,
     ).exclude(status=DataExportJob.Status.RUNNING).exclude(**{gate + "state": "open"}).exclude(
         waiting,
-    ).order_by("expires_at", "pk")
+    ).exclude(status=DataExportJob.Status.FAILED, **{gate + "owner_id": F("pk")}).order_by("expires_at", "pk")
 
 
 def archived_expired_jobs(now):
@@ -114,14 +115,19 @@ def overdue_running(jobs, now, stale_started):
 def closed_stale_running_jobs(now, stale_started):
     """A crashed worker's row in an archived or moved space, which recovery leaves out.
 
-    A space still being frozen is not taken: the freeze sweep finds the dead run through this row,
-    ends it and opens the space (``source_gate_sweep``).
+    In a space still being frozen, the run that owns the freeze is not taken: the freeze sweep finds the dead
+    run through this row, ends it and opens the space (``source_gate_sweep``). Another run's row is taken once
+    its file has expired and no live freeze waits for its switch-over.
     """
-    state = "makerspace__source_migration_gate__state"
+    gate = "makerspace__source_migration_gate__"
+    state = gate + "state"
+    closing = ("draining", "quiesced")
     archived = Q(makerspace__archived_at__isnull=False) & (
         Q(makerspace__source_migration_gate__isnull=True) | Q(**{state: "open"}))
     return overdue_running(DataExportJob.objects.all(), now, stale_started).filter(
-        archived | Q(**{state: "migrated_out"}),
+        archived | Q(**{state: "migrated_out"}) | Q(**{state + "__in": closing}, expires_at__lte=now),
+    ).exclude(**{state + "__in": closing, gate + "owner_id": F("pk")}).exclude(
+        **{state: "quiesced", gate + "lease_expires_at__gt": now},
     ).order_by("expires_at", "pk")
 
 

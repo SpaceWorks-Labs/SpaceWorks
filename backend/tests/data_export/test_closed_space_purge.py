@@ -106,6 +106,44 @@ def test_the_dead_run_of_a_frozen_space_is_left_for_the_freeze_sweep(gate, monke
     assert DataExportJob.objects.get(pk=job.pk).status == "failed"
 
 
+@pytest.mark.parametrize("gate", [State.DRAINING, State.QUIESCED])
+def test_the_file_of_the_dead_run_expires_after_the_freeze_sweep_ended_the_freeze(gate, monkeypatch):
+    from apps.tenant_migration.source_gate_sweep import release_interrupted_freezes
+
+    removed = []
+    monkeypatch.setattr(storage, "delete_object", lambda key: removed.append(key) or True)
+    space, job = _running_job(f"swept-{gate}", gate=gate, archived=False,
+                              deadline=-timedelta(seconds=5), expires=timedelta(days=1))
+    SourceMigrationGate.objects.filter(pk=space.pk).update(owner_id=job.pk)
+    assert release_interrupted_freezes() == 1
+    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert DataExportJob.objects.get(pk=job.pk).status == "failed"
+
+    DataExportJob.objects.filter(pk=job.pk).update(expires_at=timezone.now() - timedelta(seconds=5))
+    assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 0}
+    assert job.object_key in removed and not DataExportJob.objects.filter(pk=job.pk).exists()
+
+
+@pytest.mark.parametrize("gate", [State.DRAINING, State.QUIESCED])
+def test_another_crashed_run_of_a_frozen_space_still_loses_its_expired_file(gate, monkeypatch):
+    removed = []
+    monkeypatch.setattr(storage, "delete_object", lambda key: removed.append(key) or True)
+    space, job = _running_job(f"other-{gate}", gate=gate, archived=False,  # the freeze is another run's
+                              deadline=-timedelta(seconds=5), expires=-timedelta(seconds=5))
+    assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 0}
+    assert removed == [job.object_key] and not DataExportJob.objects.filter(pk=job.pk).exists()
+    assert _expiries(space) == 1
+
+
+def test_the_failed_run_that_owns_a_freeze_is_kept_for_the_freeze_sweep(monkeypatch):
+    monkeypatch.setattr(storage, "delete_object", lambda key: True)
+    space, job = _expired_job("owner-failed", gate=State.DRAINING, archived=False)
+    DataExportJob.objects.filter(pk=job.pk).update(status="failed")
+    SourceMigrationGate.objects.filter(pk=space.pk).update(owner_id=job.pk)
+    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert DataExportJob.objects.filter(pk=job.pk).exists()
+
+
 def test_a_run_inside_its_time_limit_is_left_alone(monkeypatch):
     monkeypatch.setattr(storage, "delete_object", lambda key: pytest.fail("a running export lost its file"))
     _space, job = _running_job("running-archived", gate=None, archived=True,

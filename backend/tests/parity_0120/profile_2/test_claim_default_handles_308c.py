@@ -52,3 +52,20 @@ def test_walk_in_accounts_are_skipped_and_a_second_run_changes_nothing():
     count = PublicHandle.objects.count()
     assert "Handles claimed: 0" in _run()
     assert PublicHandle.objects.count() == count
+
+
+@pytest.mark.parametrize("opener", ["the update command", "the hourly sweep"])
+def test_a_missing_profile_is_opened_for_a_member_but_never_for_a_walk_in(opener):
+    from apps.makerspaces.models import AccountProfile
+    from apps.makerspaces.notifications_profile_open import send_open_notices
+
+    people = {"member": {}, "walk-in": {"is_walk_in": True}, "left": {"is_active": False}}
+    for name, fields in people.items():
+        person = people[name] = _handleless(f"{name}-profile")
+        type(person).objects.filter(pk=person.pk).update(**fields or {"is_active": True})
+    AccountProfile.objects.filter(user__in=people.values()).delete()
+
+    _run() if opener == "the update command" else send_open_notices()
+
+    opened = AccountProfile.objects.filter(user__in=people.values()).values_list("user_id", flat=True)
+    assert list(opened) == [people["member"].pk]

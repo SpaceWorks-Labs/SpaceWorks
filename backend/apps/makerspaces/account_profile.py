@@ -131,6 +131,16 @@ def mirror_avatar(user, object_key):
     return replaced
 
 
+def accounts_without_profile():
+    """Whose missing profile an update and the hourly sweep open: active member accounts, never a walk-in (F63).
+
+    A walk-in has no sign-in of its own; the profile opens once the person takes the account over.
+    """
+    return get_user_model().objects.filter(
+        account_kind="member", is_active=True, is_walk_in=False, retired_at__isnull=True, merged_into__isnull=True,
+        account_profile__isnull=True).order_by("pk")
+
+
 def account_profile_for(user):
     """The account's profile row, created on demand; a new row claims the default handle."""
     require_member_account(user)

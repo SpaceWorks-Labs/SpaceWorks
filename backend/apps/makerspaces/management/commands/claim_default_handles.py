@@ -1,7 +1,7 @@
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
-from apps.makerspaces.account_profile import account_profile_for
+from apps.makerspaces.account_profile import account_profile_for, accounts_without_profile
 from apps.makerspaces.public_profile_handles import ensure_default_handle
 from apps.operations.sweep_isolation import keep_going
 
@@ -25,10 +25,6 @@ class Command(BaseCommand):
         # The other one-off of an update: open the missing profiles now, before the rollback checkpoint. Their
         # "your profile is open" notices are not queued here: the hourly sweep does that once no way back to
         # the old release is on offer (decision 2463), because the worker delivers after the checkpoint.
-        missing = (get_user_model().objects
-                   .filter(account_kind="member", is_active=True, account_profile__isnull=True,
-                           retired_at__isnull=True, merged_into__isnull=True, is_walk_in=False)
-                   .order_by("pk"))
-        for user in missing.iterator():
+        for user in accounts_without_profile().iterator():
             with keep_going("profile_open_backfill", user_id=user.pk):
                 account_profile_for(user)

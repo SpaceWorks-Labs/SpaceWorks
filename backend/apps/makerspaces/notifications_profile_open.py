@@ -75,18 +75,16 @@ def rollback_on_offer():
 
 def send_open_notices():
     """Backfill missing profiles, then deliver pending notices. Returns the number sent."""
-    from apps.accounts.models import User
     from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
-    from .account_profile import account_profile_for
+    from .account_profile import account_profile_for, accounts_without_profile
     from .models_account_profile import AccountProfile
     from .profile_images import home_space
 
     if rollback_on_offer():
         return 0
-    for user in User.objects.filter(account_kind="member", is_active=True, account_profile__isnull=True,
-                                    merged_into__isnull=True, retired_at__isnull=True)[:BATCH]:
+    for user in accounts_without_profile()[:BATCH]:
         account_profile_for(user)
     counts, sent, last_pk = {"skipped": 0}, 0, 0
     pending = AccountProfile.objects.filter(open_notice_pending=True, is_visible=True).select_related("user")

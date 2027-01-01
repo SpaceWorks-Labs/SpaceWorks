@@ -3,6 +3,7 @@ import pytest
 from django.db import connection, transaction
 
 from apps.audit.models import AuditLog
+from apps.core.lock_order import lock_makerspace
 from apps.evidence import storage
 from apps.evidence.finalization import charge_storage_once
 from apps.evidence.models import EvidencePhoto, EvidenceUploadFinalization
@@ -28,8 +29,10 @@ def world(request, settings, monkeypatch):
     actor = make_handout_member("r2-evidence-handover", space)
     def validated(photo, maximum):
         if request.param == "put":
-            EvidenceUploadFinalization.objects.get_or_create(evidence=photo, defaults={
-                "status": "finalized", "size_bytes": 123, "content_type": "image/jpeg"})
+            with transaction.atomic():  # admitted like the real finalize_upload
+                lock_makerspace(photo.makerspace_id, role="write", no_key=True)
+                EvidenceUploadFinalization.objects.get_or_create(evidence=photo, defaults={
+                    "status": "finalized", "size_bytes": 123, "content_type": "image/jpeg"})
         return storage.EvidenceValidationResult(size=123, content_type="image/jpeg")
     monkeypatch.setattr(storage, "finalize_upload", validated)
     return space, actor, authenticated_client(actor)

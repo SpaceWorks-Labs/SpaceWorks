@@ -3,6 +3,7 @@
 Split out of test_finalization_mutation_0120.py (300-line ceiling); the in-memory store and row helpers are shared.
 """
 from datetime import timedelta
+from itertools import groupby
 import uuid
 
 import pytest
@@ -19,8 +20,11 @@ pytestmark = pytest.mark.django_db
 
 
 def _for_update_tables(queries):
-    return [q["sql"].split('FROM "')[1].split('"')[0] for q in queries
-            if "FOR UPDATE" in q["sql"] or "FOR NO KEY UPDATE" in q["sql"]]
+    """The locked tables in order. `lock_makerspace` reads its row twice with the same lock (the admission, then the
+    row it returns), so the same lock taken again directly after itself counts once."""
+    locks = [(q["sql"].split('FROM "')[1].split('"')[0], "FOR NO KEY UPDATE" in q["sql"]) for q in queries
+             if "FOR UPDATE" in q["sql"] or "FOR NO KEY UPDATE" in q["sql"]]
+    return [table for (table, _no_key), _repeats in groupby(locks)]
 
 
 def _locks(func, *args, **kwargs):

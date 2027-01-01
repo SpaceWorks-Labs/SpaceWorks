@@ -1,4 +1,5 @@
 """O-B2: join-form extras (photo / phone / state per plan) and section headings in the form schema."""
+from contextlib import nullcontext
 from unittest.mock import patch
 
 import pytest
@@ -154,7 +155,10 @@ def test_the_photo_is_attached_when_the_card_has_none():
     photo = {**_PHOTO, "object_key": _PHOTO["object_key"].format(space=space.pk)}
     membership = _activate_with(space, actor, applicant, {"photo": photo})
     card = issue_card(actor, membership)
-    with patch("apps.makerspaces.member_card_storage.finalize_photo") as finalize:
+    # The staged file is read and re-encoded before any row lock: stand in for that storage step too.
+    with patch("apps.makerspaces.member_card_storage.photo_upload", return_value=nullcontext(b"png")), \
+            patch("apps.makerspaces.member_card_storage.finalize_photo") as finalize:
         assert join_fields.apply_join_photo(card) is True
     finalize.assert_called_once()
+    assert finalize.call_args.kwargs["prepared"] == b"png"
     assert finalize.call_args.kwargs["consent"] is True

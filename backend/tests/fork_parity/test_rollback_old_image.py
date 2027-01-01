@@ -127,6 +127,23 @@ echo "after=${MAKERSPACE_IMAGE_TAG:-unset}"
         "# Complete migrations")[0]
 
 
+def test_a_leftover_database_copy_is_removed_and_nothing_else(tmp_path):
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("Requires bash.")
+    backups = tmp_path / "backups"
+    backups.mkdir()
+    kept = ("pre-update-1.sql.gz", "pre-update-1.sql.gz.state.json", ".rollback-dump.Abc123")
+    for name in (*kept, ".rollback-backup.Abc123", ".rollback-state.Abc123"):
+        (backups / name).write_text("x", encoding="utf-8")
+    script = (SCRIPTS / "installer/update-backup.sh").as_posix()
+    subprocess.run([bash, "-c", f'set -euo pipefail; source "{script}"; ROOT=. remove_stale_snapshot_files'],
+                   cwd=tmp_path, check=True)
+    assert sorted(path.name for path in backups.iterdir()) == sorted(kept)
+    update = (SCRIPTS / "update.sh").read_text(encoding="utf-8")
+    assert update.index("\nacquire_update_lock\n") < update.index("remove_stale_snapshot_files")
+
+
 @pytest.mark.parametrize("label, accepted", [("a" * 40, True), ("b" * 40, False), ("", False)])
 def test_the_pulled_image_must_carry_the_release_commit(label, accepted):
     bash = shutil.which("bash")

@@ -131,6 +131,13 @@ pull_target_backend() {
     || die "The downloaded image of release $version was not built from the commit of that release. Nothing was changed: ${current:-the installed release} still runs."
 }
 
+# An interrupted run can leave a readable copy of the database. The update lock is held: no run owns it.
+remove_stale_snapshot_files() {
+  [[ -d "$ROOT/backups" && ! -L "$ROOT/backups" ]] || return 0
+  find "$ROOT/backups" -maxdepth 1 -type f \
+    \( -name '.rollback-backup.??????' -o -name '.rollback-state.??????' \) -delete
+}
+
 # The installed Compose files and their record are still checked by the installed image.
 snapshot_with_target_image() {
   MAKERSPACE_IMAGE_TAG="$version" HOST_CONFIG_IMAGE="${current:+$MAKERSPACE_BACKEND_IMAGE:$current}" \

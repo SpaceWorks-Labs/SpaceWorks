@@ -129,6 +129,7 @@ if [[ ! -f "$OPS_DIR/database-pointer.env" || ! -f "$ROOT/scripts/spaceworks-com
   SPACEWORKS_LEGACY_LOCK_ONLY=1
 fi
 acquire_update_lock
+remove_stale_snapshot_files
 check_given_keys
 if [[ "$RELEASE_ROLLBACK" == 1 ]]; then restore_previous_release; exit 0; fi
 [[ ! -e "$ROOT/.spaceworks-rollback-active" && ! -L "$ROOT/.spaceworks-rollback-active" ]] \

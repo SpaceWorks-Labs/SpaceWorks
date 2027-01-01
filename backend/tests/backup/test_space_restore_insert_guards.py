@@ -77,8 +77,7 @@ def test_walk_no_insert_guard_reads_a_table_restored_after_its_own():
 def test_a_closed_judging_round_comes_back(settings, monkeypatch, tmp_path):
     world = pairwise_world(settings, monkeypatch, projects=3, judges=1)
     pairwise = pairwise_round(world, min_reviews=3)
-    judge_command(world, 0, "next", pairwise)
-    judge_command(world, 0, "next", pairwise)
+    judge_command(world, 0, "next", pairwise)  # opening gave a first project; viewing it selects the second
     judge_command(world, 0, "compare", pairwise, outcome="current")
     ranked = _model("JudgingRound").objects.create(event=world.event, key="ranked", mode="top3")
     _model("JudgingCriterion").objects.create(round=ranked, key="craft", label="Craft", weight=1, anchors={})

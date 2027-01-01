@@ -52,7 +52,7 @@ def export_worker():
         raise AssertionError('a download token must be single use')
     actions = list(AuditLog.objects.filter(makerspace=space, action__startswith='data_export.').order_by('pk')
                    .values_list('action', flat=True))
-    assert actions == ['data_export.requested', 'data_export.completed',
+    assert actions == ['data_export.requested', 'data_export.started', 'data_export.completed',
                        'data_export.download_url_issued', 'data_export.downloaded'], actions
     assert Event.objects.filter(pk=event.pk).values().get() == stored
     return {'events': 1, 'status': 'available', 'downloads': 1}

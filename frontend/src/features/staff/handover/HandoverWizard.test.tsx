@@ -8,7 +8,7 @@ import type { HardwareRequest } from "../panels/Queues";
 import { expectNoA11yViolations } from "../../../test/axe";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: ({ feedback, onScan }: { feedback?: ReactNode; onScan: (value: string) => void }) => <div data-testid="camera-feedback">{feedback}<button onClick={() => onScan("ASSET")}>Read asset</button></div> }));
 vi.mock("../panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) => <button onClick={() => onUploaded(4)}>Upload photo</button> }));
 vi.mock("../panels/memberCards/ScanCardBox", () => ({ ScanCardBox: () => <p>Card scan</p> }));

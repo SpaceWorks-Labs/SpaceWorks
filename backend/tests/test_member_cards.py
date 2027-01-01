@@ -88,7 +88,7 @@ def test_resolution_is_action_gated_uniformly_refused_and_never_through_the_scan
     assert response.status_code == 404
 
 
-def test_revoke_redacts_name_and_photo_and_keeps_row_qr_scans_and_audit(monkeypatch):
+def test_revoke_redacts_name_and_photo_and_keeps_row_qr_scans_and_audit(monkeypatch, django_capture_on_commit_callbacks):
     space = make_space("cards-revoke")
     manager = make_member("cards-revoker", space)
     card = services.issue_card(manager, _member(space), printed_name="Grace H.")
@@ -101,7 +101,8 @@ def test_revoke_redacts_name_and_photo_and_keeps_row_qr_scans_and_audit(monkeypa
     deleted = []
     monkeypatch.setattr(member_card_storage.storage, "delete_object", lambda key: deleted.append(key))
     services.resolve(manager, space, services.active_qr(card).payload)
-    services.revoke_card(manager, card, reason="left")
+    with django_capture_on_commit_callbacks(execute=True):  # the file goes once the revoke is committed
+        services.revoke_card(manager, card, reason="left")
     card.refresh_from_db()
     assert card.revoked_at is not None and card.revoked_reason == "left"
     assert card.printed_name == "" and card.photo_object_key == "" and card.photo_size_bytes is None

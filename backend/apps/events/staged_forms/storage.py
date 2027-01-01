@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 import hashlib
 from django.conf import settings
 from apps.makerspaces.private_upload_transport import UploadDescriptor, PrivateTransportError
+from apps.object_storage import is_missing
 from apps.storage_capabilities.direct_uploads import direct_upload
 
 
@@ -57,6 +58,8 @@ class StageStorage:
         except PrivateTransportError:
             raise
         except Exception as exc:
+            if is_missing(exc, self.client, self.bucket):  # ends as failed: upload it again
+                raise PrivateTransportError("stage_file_invalid", 410) from exc
             raise PrivateTransportError("storage_unavailable", 503) from exc
 
     def promote_bytes(self, asset, data, sha256):

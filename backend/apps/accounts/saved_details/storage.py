@@ -87,7 +87,7 @@ def verify_resume(asset):
     except SavedDetailsError:
         raise
     except Exception as exc:
-        if is_missing(exc):  # e.g. after a restore: end as failed, so the person uploads again
+        if is_missing(exc, store, bucket()):  # e.g. after a restore: end as failed, so the person uploads again
             raise SavedDetailsError("upload_missing", gettext("Restart this upload.")) from exc
         raise unavailable("storage_unavailable") from exc
 

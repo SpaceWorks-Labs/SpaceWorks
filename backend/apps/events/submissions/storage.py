@@ -109,7 +109,7 @@ class EventAssetStorage:
         except SubmissionError:
             raise
         except Exception as exc:
-            if is_missing(exc):
+            if is_missing(exc, self.client, self.bucket):
                 raise SubmissionError("upload_missing", 410) from exc
             raise SubmissionError("storage_unavailable", 503) from exc
         expected = math.ceil(asset.declared_bytes / asset.part_size)
@@ -129,7 +129,12 @@ class EventAssetStorage:
                     UploadId=asset.multipart_upload_id, MultipartUpload={"Parts": parts})
             except Exception as exc:
                 raise SubmissionError("storage_unavailable", 503) from exc
-        source = self.head(asset.staging_key)
+        try:
+            source = self.head(asset.staging_key)
+        except SubmissionError as exc:
+            if not asset.multipart_upload_id and is_missing(exc.__cause__, self.client, self.bucket):
+                raise SubmissionError("upload_missing", 410) from exc  # e.g. after a restore: upload again
+            raise
         if source.size != asset.declared_bytes or source.size > asset.effective_cap:
             raise SubmissionError("upload_size_mismatch", 413)
         return source

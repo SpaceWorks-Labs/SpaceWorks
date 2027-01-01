@@ -10,7 +10,7 @@ from botocore.exceptions import BotoCoreError, ClientError
 from botocore.parsers import ResponseParserError
 from django.conf import settings
 
-from apps.object_storage import delete_all_versions, deletion_contract
+from apps.object_storage import bucket_answers, delete_all_versions, deletion_contract
 from apps.storage_capabilities import CapabilityError, capabilities_for
 from apps.storage_capabilities.budget import checkpoint, client_options
 from apps.storage_capabilities.deletion import assert_exact_absent, delete_owned_prefix, version_pages
@@ -186,10 +186,8 @@ def download_object(bucket, key, destination, *, versioned):
 def require_bucket(kind):
     """The store answers for this bucket with our login, so "no such object" from it can be believed."""
     bucket = settings.AWS_STORAGE_BUCKET_NAME if kind == "private" else settings.PUBLIC_IMAGE_BUCKET
-    try:
-        client().list_objects_v2(Bucket=bucket, MaxKeys=1)
-    except (ClientError, BotoCoreError, OSError) as exc:
-        raise BackupStorageError("The storage bucket could not be listed.") from exc
+    if not bucket_answers(client(), bucket):
+        raise BackupStorageError("The storage bucket could not be listed.")
 
 
 def assert_object_absent(bucket, key):

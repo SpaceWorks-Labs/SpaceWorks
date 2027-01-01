@@ -60,7 +60,7 @@ class FinanceStorage:
                 args["VersionId"] = version
             return self.sdk.head_object(**args)
         except Exception as exc:
-            if is_missing(exc):
+            if is_missing(exc, self.sdk, self.bucket):
                 raise PrivateTransportError("upload_missing", 410) from None
             raise PrivateTransportError("storage_unavailable", 503) from None
 

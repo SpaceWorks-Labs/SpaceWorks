@@ -12,9 +12,22 @@ UNSUPPORTED_LIST_OBJECT_VERSIONS_ERROR_CODES = frozenset({
 })
 
 
-def is_missing(exc):
-    """The store's definite answer that an object or multipart upload is not there."""
-    return getattr(exc, "response", {}).get("Error", {}).get("Code") in {"404", "NoSuchKey", "NoSuchUpload", "NotFound"}
+def bucket_answers(client, bucket):
+    """The store answers for this bucket with our login, so "no such object" from it can be believed."""
+    try:
+        client.list_objects_v2(Bucket=bucket, MaxKeys=1)
+    except Exception:
+        return False
+    return True
+
+
+def is_missing(exc, client, bucket):
+    """Definitely missing: the store says this object (or upload) is not there AND its bucket answers (2460).
+
+    A wrong bucket name gives the same 404 to a HEAD request, so the code alone is never enough.
+    """
+    code = getattr(exc, "response", {}).get("Error", {}).get("Code")
+    return code in {"404", "NoSuchKey", "NoSuchUpload", "NotFound"} and bucket_answers(client, bucket)
 
 
 def deletion_contract(client, bucket):

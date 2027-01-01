@@ -72,11 +72,13 @@ def run_report_schedules(*, now=None, limit=50):
     return counts
 
 
-def run_schedule(schedule_id, *, now=None, counts=None, force=False, actor=None):
-    """Claim and run one schedule. `force` runs it now regardless of `next_run_at`."""
+def run_schedule(schedule_id, *, now=None, counts=None, force=False, actor=None, checked_report=None):
+    """Claim and run one schedule. `force` runs it now regardless of `next_run_at`.
+
+    `checked_report`: the report the caller's permission checks were made for; another one by now is not run."""
     now = now or timezone.now()
     counts = counts if counts is not None else {"delivered": 0, "failed": 0, "skipped": 0}
-    schedule = _claim(schedule_id, now, force, counts, actor=actor)
+    schedule = _claim(schedule_id, now, force, counts, actor=actor, checked_report=checked_report)
     if schedule is None:
         return None
     definition = REPORT_REGISTRY.get(schedule.report_key)
@@ -97,7 +99,7 @@ def run_schedule(schedule_id, *, now=None, counts=None, force=False, actor=None)
     return delivery
 
 
-def _claim(schedule_id, now, force, counts, *, actor=None):
+def _claim(schedule_id, now, force, counts, *, actor=None, checked_report=None):
     with transaction.atomic():
         # Lock the schedule so a skipped occurrence advances exactly once.
         queryset = (
@@ -108,6 +110,9 @@ def _claim(schedule_id, now, force, counts, *, actor=None):
             queryset = queryset.filter(next_run_at__lte=now)
         schedule = lock_audited_rows(queryset, role="write", skip_locked=True, of=("self",)).first()
         if schedule is None:
+            return None
+        if checked_report is not None and schedule.report_key != checked_report:
+            counts["skipped"] += 1
             return None
         definition = REPORT_REGISTRY.get(schedule.report_key)
         reason = _skip_reason(schedule, definition)

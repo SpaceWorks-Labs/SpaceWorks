@@ -234,7 +234,7 @@ class ReportScheduleRunNowView(APIView):
             require_feature(schedule.makerspace, definition.required_feature)
         for source in definition.required_modules:
             require_source(schedule.makerspace, source)
-        delivery = run_schedule(schedule.pk, force=True, actor=request.user)
+        delivery = run_schedule(schedule.pk, force=True, actor=request.user, checked_report=schedule.report_key)
         if delivery is None:
             return Response(
                 {"detail": gettext("Schedule is inactive or was skipped."), "code": "report_schedule_skipped"},

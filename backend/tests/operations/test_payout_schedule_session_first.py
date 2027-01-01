@@ -6,8 +6,8 @@ from django.utils import timezone
 from apps.accounts.models_devices import DeviceRefreshFamily
 from apps.accounts.models_reauthentication import ReauthenticationSession
 from apps.accounts.reauthentication import versions
-from apps.operations import report_schedule_services
-from apps.operations.models import ReportSchedule
+from apps.operations import report_schedule_services, views_report_schedules
+from apps.operations.models import ReportDelivery, ReportSchedule
 from tests.l5_local.helpers import setup, staff
 from tests.modules.switch_matrix_object_helpers import client_for
 
@@ -94,3 +94,22 @@ def test_a_report_name_in_the_body_of_a_bodyless_change_counts_for_nothing(world
     assert _answer(device.post(url, {"report_key": PAYOUT}, format="json")) == plain
     row.refresh_from_db()
     assert (row.report_key, row.cadence) == (PLAIN, "weekly")
+
+
+def test_run_now_skips_a_schedule_that_names_another_report_by_the_time_it_is_locked(world, no_outside_calls, monkeypatch):
+    space, manager, device, _area = world
+    _reports(space, True)
+    row = _plain_schedule(space, manager)
+    real = views_report_schedules.run_schedule
+
+    def changed_in_between(schedule_id, **kwargs):
+        ReportSchedule.objects.filter(pk=schedule_id).update(report_key=PAYOUT)
+        return real(schedule_id, **kwargs)
+
+    monkeypatch.setattr(views_report_schedules, "run_schedule", changed_in_between)
+    response = device.post(f"/api/v1/admin/report-schedules/{row.pk}/run-now", {}, format="json")
+    assert _answer(response) == (409, "report_schedule_skipped")
+    assert not ReportDelivery.objects.filter(schedule=row).exists()
+    due = row.next_run_at
+    row.refresh_from_db()
+    assert (row.last_run_at, row.next_run_at) == (None, due)

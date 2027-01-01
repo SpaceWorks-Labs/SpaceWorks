@@ -4,7 +4,7 @@ import { toast } from "../../components/ui/toastStore";
 import { moduleList, workflowLabel } from "../../lib/moduleLabels";
 import type { LimitedStaff } from "./units/limitRelease";
 import { appLabel } from "./modules/appLabel";
-import type { OpenWork } from "./modules/openWork";
+import type { ModuleGroupList } from "../../generated/api";
 
 export type ModuleRow = {
   key: string; label: string; description: string; installed: boolean; core: boolean;
@@ -19,7 +19,7 @@ export type ModuleGroup = {
   key: string; label: string; description: string; always_on: boolean;
   installed_count: number; module_count: number; modules: ModuleRow[];
 };
-export type ModulesResponse = {
+export type ModulesResponse = Partial<Pick<ModuleGroupList, "open_work">> & {
   groups: ModuleGroup[];
   /** Superadmin only: what this deployment ships. */
   /** Superadmin only: the real /control/ capability-purge URL for this space (reverse() on the server). */
@@ -30,7 +30,6 @@ export type ModulesResponse = {
   feature_requirements?: Record<string, { modules: string[]; features: string[] }>;
   /** Who would see every member if a limit on staff were switched off (decision 2200). */
   limited_staff?: LimitedStaff;
-  open_work?: OpenWork | null;
   deployment: { apps: { app_label: string; label?: string; shipped: boolean; note: string }[]; env_line: string; requires_restart: boolean } | null;
 };
 

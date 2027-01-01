@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
+import type { TagOutState as TagOutAnswer } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 
 /** Lockout/tag-out (`safety.tagout`). Keys carry the space id so a space switch never serves another space's state. */
@@ -7,12 +8,11 @@ export type TagOutRow = {
   id: number; reason: string; started_at: string; ended_at: string | null;
   started_by_name: string | null; ended_by_name: string | null;
 };
-export type TagOutState = {
+/** The optional fields are answered by tagging out only (`may_still_run` false never means the machine is off), but
+ *  `offline_access_until` is told to every reader: until when a list already on an adapter admits people offline. */
+export type TagOutState = Partial<Pick<TagOutAnswer,
+  "stop_queued" | "may_still_run" | "unreachable" | "session_not_closed" | "offline_access_until">> & {
   tagged_out: boolean; current: TagOutRow | null; history: TagOutRow[]; can_tag_out: boolean; can_release: boolean;
-  /** Answered by tagging out only. `may_still_run` false never means the machine is off. */
-  stop_queued?: boolean; may_still_run?: boolean; unreachable?: boolean; session_not_closed?: boolean;
-  /** Told to every reader: until when a list already on an adapter admits people without a connection. */
-  offline_access_until?: string | null;
 };
 
 export const safetyKeys = {

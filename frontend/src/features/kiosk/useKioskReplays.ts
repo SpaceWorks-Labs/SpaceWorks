@@ -1,17 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef } from "react";
+import type { ReplayRecovery } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { invalidateRequestQueues } from "../staff/panels/QueuesInvalidation";
 import type { ReplayEnvelope } from "./kioskReplayApi";
 
 export type ReplayResolutionCode = "acknowledged_no_change" | "replaced_online";
-export type RecoveryReplay = {
+export type RecoveryReplay = Partial<Pick<ReplayRecovery, "recorded_meanwhile">> & {
   id: string; makerspace_id: number; station_id: number; station_name: string; station_kind: string;
   operator_display: string; operation_kind: ReplayEnvelope["kind"]; operation_version: number;
   aggregate_id: string; sequence: number; state: "failed";
   created_at: string; client_created_at: string; completed_at: string; expires_at: string; retained_until: string;
   failure_code: string; failure_detail: string;
-  recorded_meanwhile?: { recorded_at: string; quantity: number | null; recorded_by: string }[];
   subject_request_id: number | null; subject_loan_id: number | null;
   recovery_request_id: number | null; recovery_loan_id: number | null;
   result_request_id: number | null; result_loan_id: number | null; result_return_event_id: number | null;

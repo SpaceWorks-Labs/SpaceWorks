@@ -7,6 +7,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { LogoLoader } from "../../components/LogoLoader";
 
+import type { CardJob as CardJobAnswer } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { isRetryable } from "../../lib/api/errors";
 import { ConfirmDialog, ErrorBlock } from "../../components/ui";
@@ -15,13 +16,12 @@ import { startDownload } from "../../lib/unsavedWork";
 
 export type CardJobKind = "bulk_sheet" | "bulk_per_person" | "zip" | "email" | "programme_invites";
 
-export type CardJob = {
+/** `unconfirmed`, of `failed`: invitations whose mail got no answer, so they may have arrived. */
+export type CardJob = Partial<Pick<CardJobAnswer, "unconfirmed">> & {
   id: number; kind: CardJobKind | "photo_cleanup" | "wallet_issue" | "wallet_update"; scope: string; scope_id: number;
   state: "queued" | "running" | "succeeded" | "failed" | "cancelled"; total: number; done: number; failed: number;
   progress: number; error_code: string; download_ready: boolean; result_expires_at: string | null;
   created_at: string; started_at: string | null; finished_at: string | null;
-  /** Of `failed`: invitations whose mail got no answer, so they may have arrived. */
-  unconfirmed?: number;
 };
 
 export const JOB_LABELS: Record<CardJobKind, string> = {

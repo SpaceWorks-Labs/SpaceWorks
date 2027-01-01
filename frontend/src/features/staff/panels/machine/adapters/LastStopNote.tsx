@@ -1,18 +1,14 @@
 import { ph, t } from "@lingui/core/macro";
 
+import type { Binding } from "../../../../../generated/api";
 import { Callout } from "../../../../../components/ui";
 import { useStatusAnnouncement } from "../../../../../components/ui/EmptyState";
 import { formatRelativeTime } from "../../../../../components/ui/RelativeTime";
 import { formatTime } from "../../../../../lib/format";
 
 /** What the server says about the last stop of a target (decision 2411). `last_stop_at` is null after a day, or once a start was carried out. */
-export type LastStop = {
-  last_stop_id?: string | null; last_stop_at?: string | null; last_stop_age_seconds?: number | null;
-  /** The reader's own stop came after the one pointed out. */
-  last_stop_before_yours?: boolean;
-  /** Set while the machine is tagged out: the server refuses every start. */
-  tagged_out_since?: string | null;
-};
+export type LastStop = Partial<Pick<Binding,
+  "last_stop_id" | "last_stop_at" | "last_stop_age_seconds" | "last_stop_before_yours" | "tagged_out_since">>;
 
 /** Stands where a machine is started while it is tagged out; the disabled buttons point at it (`id`). */
 export function TaggedOutNote({ id, announce = true }: { id?: string; announce?: boolean }) {

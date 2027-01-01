@@ -566,7 +566,7 @@
     "features/staff/panels/machine/SharedConsumablesSection.tsx": 1,
     "features/staff/panels/machine/adapters/AdapterCredentials.tsx": 1,
     "features/staff/panels/machine/adapters/AdapterWebhook.tsx": 1,
-    "features/staff/panels/machine/adapters/adaptersApi.ts": 35,
+    "features/staff/panels/machine/adapters/adaptersApi.ts": 34,
     "features/staff/panels/machine/adapters/adaptersMediaApi.ts": 11,
     "features/staff/panels/machine/adapters/bindingTargets.ts": 3,
     "features/staff/panels/machine/adapters/useSaveBindingConfig.ts": 1,

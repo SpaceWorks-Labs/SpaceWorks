@@ -1,3 +1,4 @@
+import type { HostingExtraPayment as ExtraPaymentAnswer } from "../../../generated/api";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { publicV1Request, staffRequest } from "../../../lib/api";
 import { saveBody, type SaveBody } from "../../../lib/groupedChanges";
@@ -40,7 +41,8 @@ export type PlanSaveResult = HostingPlan & {
 export type PlanBody = Omit<HostingPlan, "id" | "space_count" | "created_at" | "updated_at">;
 export type PlanAssignment = { makerspace_id: number; plan: HostingPlan; assigned_at: string; trial_ends_at: string | null; trial_expired: boolean };
 export type InvoiceReceipt = { method: string; reference: string; received_on: string; amount_minor: number; recorded_at: string; recorded_by?: string | null; note: string };
-export type HostingExtraPayment = { reference: string; method: string; amount_minor: number | null; currency: string; refunded: boolean; pending?: boolean; unconfirmed?: boolean; unreadable?: boolean; partial?: boolean; returned_minor?: number | null };
+export type HostingExtraPayment = { reference: string; method: string; amount_minor: number | null; currency: string; refunded: boolean; pending?: boolean }
+  & Partial<Pick<ExtraPaymentAnswer, "unconfirmed" | "unreadable" | "partial" | "returned_minor">>;
 export type HostingInvoice = {
   id: number; number: string; makerspace: { id: number; name: string } | null; makerspace_name: string; description: string;
   amount_minor: number; currency: string; due_on: string; period_start: string | null; period_end: string | null;

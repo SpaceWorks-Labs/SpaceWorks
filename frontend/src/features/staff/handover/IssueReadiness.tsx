@@ -3,13 +3,14 @@ import { useQuery } from "@tanstack/react-query";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { staffRequest } from "../../../lib/api";
 import { issueBlockText } from "./issueBlockText";
+import type { IssueReadiness as IssueReadinessAnswer } from "../../../generated/api";
 
 /** Asked once for the request staff opened: why it cannot be handed out now, before they fetch from the shelf.
  *  It blocks nothing here; the issue call checks everything again. */
 export function IssueReadiness({ requestId }: { requestId: number }) {
   const readiness = useQuery({
     queryKey: ["issue-readiness", requestId],
-    queryFn: () => staffRequest<{ issue_blocked_reason: string }>(`/admin/requests/${requestId}/issue`),
+    queryFn: () => staffRequest<IssueReadinessAnswer>(`/admin/requests/${requestId}/issue`),
     staleTime: 0,
   });
   // A cached answer from an earlier opening must not read as "nothing blocks this" while it is asked again, nor while

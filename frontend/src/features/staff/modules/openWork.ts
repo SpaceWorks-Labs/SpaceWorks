@@ -1,8 +1,8 @@
 import { ph, plural, t } from "@lingui/core/macro";
+import type { OpenWork } from "../../../generated/api";
 
 /** What members still have open (decision 2405). Counted by the server; see `makerspaces/open_work.py`. */
-export type OpenWork = { loans: number; bookings: number; event_places: number; machine_jobs: number; shop_orders: number };
-export type WithOpenWork = { open_work?: OpenWork | null };
+export type { OpenWork };
 
 /** Every module or feature key a sentence below speaks of. */
 const NAMED = ["request_workflow", "loans.enabled", "bookings", "events", "machines", "machine_service", "shop"];

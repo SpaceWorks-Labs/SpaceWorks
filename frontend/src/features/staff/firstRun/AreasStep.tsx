@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { ConfirmDialog, ErrorText } from "../../../components/ui";
 import type { SetupArea, SetupAreas } from "../../../generated/api";
-import { openWorkLines, type WithOpenWork } from "../modules/openWork";
+import { openWorkLines } from "../modules/openWork";
 import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
 import type { Makerspace } from "../panels/shared";
@@ -35,7 +35,7 @@ const AREA_SWITCHES: Partial<Record<AreaKey, string[]>> = {
 export function AreasStep({ makerspace, onSaved, onStatus }: { makerspace: Makerspace; onSaved: () => void; onStatus?: (status: StepStatus) => void }) {
   const client = useQueryClient();
   const path = `/admin/makerspace/${makerspace.id}/setup-areas`;
-  const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<SetupAreas & WithOpenWork>(path) });
+  const areas = useQuery({ queryKey: ["setup-areas", makerspace.id], queryFn: () => staffRequest<SetupAreas>(path) });
   // Only what this person ticked or unticked: a list that is read again brings the others' changes and keeps these.
   const [changes, setChanges] = useState<Partial<Record<AreaKey, boolean>>>({});
   const [asking, setAsking] = useState(false);

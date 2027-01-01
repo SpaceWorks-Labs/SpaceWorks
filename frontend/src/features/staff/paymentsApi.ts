@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import type { QueryClient } from "@tanstack/react-query";
 
-import type { PaymentReconciliation } from "../../generated/api";
+import type { LedgerFlags, PaymentReconciliation } from "../../generated/api";
 import { StructuredApiError, staffRequest } from "../../lib/api";
 import { paymentMethodLabel } from "../../lib/money";
 
@@ -83,8 +83,7 @@ export type PaymentRow = Partial<Pick<PaymentReconciliation, "refundable_balance
   // Lane L5 row facts (method label, open claim/confirmation, flags, disputes, pay-link offer).
   ledger_flags?: { method_label: string; awaiting_confirmation_id: number | null; open_claim_id: number | null;
     open_flags: number; disputed: boolean; taxed: boolean; pay_link_available: boolean;
-    // Still pending, but nobody can pay it any more. Optional until the API client is regenerated.
-    not_collectable?: boolean };
+  } & Partial<Pick<LedgerFlags, "not_collectable">>;  // still pending, but nobody can pay it any more
   created_at: string;
   updated_at: string;
 };

@@ -2,7 +2,7 @@
 // neighbouring feature api modules, so a regenerated client cannot shift these shapes under us.
 import { t } from "@lingui/core/macro";
 import { useQuery } from "@tanstack/react-query";
-import type { MemberWaiverResponse } from "../../generated/api";
+import type { GuestPassStaffInvitation, MemberWaiverResponse } from "../../generated/api";
 import { memberRequest, staffRequest, StructuredApiError, tenantPublicRequest } from "../../lib/api";
 import { eligibilityMessage } from "../../lib/eligibilityCopy";
 
@@ -35,7 +35,7 @@ export type SponsorInvite = { email: string; invited_at: string; ends_at: string
 type OpenInvitation = { id: number; day: string; valid_until: string; sponsor_name: string; product_name: string };
 /** An address staff invited; nothing says whether it has an account (decision 2292b). `blocked_by`: the guest cannot
  * accept any more, because the sponsor or the staff member who sent it no longer qualifies. */
-export type StaffInvitation = OpenInvitation & { email: string; created_at: string; blocked_by?: "" | "sponsor" | "sender" };
+export type StaffInvitation = OpenInvitation & { email: string; created_at: string } & Partial<Pick<GuestPassStaffInvitation, "blocked_by">>;
 export type StaffInvited = { detail: string; invitation: StaffInvitation };
 /** The same invitation as the invited person sees it. */
 export type GuestInvitation = OpenInvitation & { amount: string; currency: string };

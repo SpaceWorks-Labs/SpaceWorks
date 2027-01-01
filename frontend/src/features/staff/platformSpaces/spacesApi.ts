@@ -1,6 +1,7 @@
 import type { CurrencyUsage } from "./limitsApi";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import type { SpaceScheduleState } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 
 // Hand-written until the coordinator regenerates the OpenAPI snapshot (lane r2-superadmin-controls).
@@ -16,7 +17,7 @@ export type HealthCard = {
   read_only: { at: string; reason: string; source: "manual" | "trial_expired" | "payment_overdue"; by: string | null } | null;
   schedule: { archive_on: string | null; purge_due_at: string | null; purge_grace_days: number; note: string;
     scheduled_by: string | null; scheduled_at: string | null; reminders_sent: string[];
-    last_schedule_error_at?: string | null; waiting_for?: string[] } | null;
+    last_schedule_error_at?: string | null } & Partial<Pick<SpaceScheduleState, "waiting_for">> | null;
   usage: { managed: boolean; resources: UsageResource[] };
   usage_peak_percent: number | null;
   last_activity_at: string | null;

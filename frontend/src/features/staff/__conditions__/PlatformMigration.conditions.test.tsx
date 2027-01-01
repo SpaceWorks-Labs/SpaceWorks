@@ -9,6 +9,10 @@ import { TenantMigrationPanel } from "../TenantMigrationPanel";
 const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: api.staffRequest }));
 
+// The personal-data window is open: the people are listed only once that is known.
+vi.mock("../../../lib/api/piiAccess", async original => ({ ...(await original<object>()),
+  getPiiAccess: () => Promise.resolve({ viewer_is_superadmin: true, pii_visible: true }) }));
+
 const digest = "a".repeat(64);
 const identity = { id: 11, username: "ada", email: "ada@example.test", first_name: "Ada", last_name: "Maker", display_name: "Ada Maker",
   phone: "+15550001111", date_joined: "2026-01-01T00:00:00Z" };

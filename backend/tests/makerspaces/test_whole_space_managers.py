@@ -41,7 +41,7 @@ def space(monkeypatch):
     """Boss: the whole space. Lead: limited to a unit. `people` are the managers there are."""
     state = Row(people=[BOSS, LEAD], limited={LEAD.pk}, org=False)
     monkeypatch.setattr(rule, "managers", lambda space_id: list(state.people))
-    monkeypatch.setattr(staff_limits, "is_limited", lambda user, space_id: user.pk in state.limited)
+    monkeypatch.setattr(staff_limits, "is_limited", lambda user, space_id, *_rest: user.pk in state.limited)
     monkeypatch.setattr(member_unit_scope, "_org_confers", lambda *args: state.org)
     return state
 

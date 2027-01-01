@@ -145,7 +145,7 @@ def upgrade(monkeypatch, settings):
     monkeypatch.setattr("apps.encryption.services.get_or_create_active_dek", refuse)
     monkeypatch.setattr("apps.encryption.services.lock_makerspace", refuse)
     monkeypatch.setattr("apps.audit.services.record",
-                        lambda actor, action, makerspace, meta, using: written.append((action, makerspace.pk, meta)))
+                        lambda actor, action, makerspace=None, meta=None, using=None, **_more: written.append((action, makerspace.pk, meta)))
     editor = SimpleNamespace(connection=SimpleNamespace(alias="default"))
     keys = migration.Keys(None, editor)
     erased, locked = set(), []

@@ -142,7 +142,7 @@ def test_before_anybody_signed_an_added_detail_asks_nothing(world):  # noqa: F81
 def test_who_signed_the_consents_on_file(monkeypatch, current, names, signer):
     from types import SimpleNamespace
     from apps.makerspaces import minors
-    monkeypatch.setattr(minors, "current_consent", lambda profile: current)
+    monkeypatch.setattr(minors, "current_consent", lambda profile, *_rest: current)
     monkeypatch.setattr(guardian_change, "GuardianConsent", SimpleNamespace(objects=SimpleNamespace(
         filter=lambda **kw: [SimpleNamespace(signed_name=name) for name in names])))
     assert guardian_change.signed_by(_profile()) == signer

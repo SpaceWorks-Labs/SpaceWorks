@@ -23,7 +23,7 @@ def test_a_broker_that_is_down_never_breaks_a_publish(monkeypatch):
 def test_the_notice_links_to_the_waiver(monkeypatch):
     from apps.makerspaces import notifications_p2_members_bodies as bodies
 
-    monkeypatch.setattr(bodies, "local_link", lambda space, name: "/member")
+    monkeypatch.setattr(bodies, "local_link", lambda space, name, *_rest: "/member")
     monkeypatch.setattr(bodies, "body", lambda subject, text, link: {"subject": subject, "link": link})
     row = SimpleNamespace(makerspace=SimpleNamespace(name="Lab"))
     assert bodies.member_body(row, "waiver_published", "requester")["link"] == "/member#current-waiver"

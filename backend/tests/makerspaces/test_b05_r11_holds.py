@@ -100,7 +100,7 @@ def test_a_closed_application_charge_is_cancelled_once_nothing_is_coming(monkeyp
     row = SimpleNamespace(pk=3, makerspace="space", makerspace_id=1, subject_type=subject, subject_id=5)
     monkeypatch.setattr(reminders, "rbac", MagicMock())
     monkeypatch.setattr(reminders.rotation, "turn", lambda *_args: [row])
-    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module: [1])
+    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module, *_rest: [1])
     monkeypatch.setattr(gate_runtime, "fanout_tenant_write", lambda *_args, **_kwargs: nullcontext(True))
     monkeypatch.setattr(reconciliation, "cancel_pending", cancel)
     reminders.cancel_left_behind(limit=10, counts={})
@@ -144,7 +144,7 @@ def test_an_undecided_claim_is_repeated_once_per_week(monkeypatch, age, week):
     turns = iter([[claim], []])  # claims, then proposals
     monkeypatch.setattr(reminders.rotation, "turn", lambda *_args: next(turns))
     monkeypatch.setattr(reminders, "rbac", scope)
-    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module: [1])
+    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module, *_rest: [1])
     monkeypatch.setattr(gate_runtime, "fanout_tenant_write", lambda *_args, **_kwargs: nullcontext(True))
     monkeypatch.setattr(notifications_l5, "remind_claim", remind)
     reminders.remind_undecided(now=now, limit=10, counts={})

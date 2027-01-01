@@ -160,7 +160,7 @@ def test_both_limit_counters_add_the_two_up(monkeypatch):
     assert limits_usage._guest_passes(Makerspace(pk=5)) == 7
     monkeypatch.setattr(usage_snapshot_grouped, "_today_q", lambda spaces: None)
     monkeypatch.setattr(invites, "counted_for_limit", lambda within: ({5: 3}, {5: 4, 6: 1}))
-    monkeypatch.setattr(usage_snapshot_grouped, "_grouped", lambda rows: rows)
+    monkeypatch.setattr(usage_snapshot_grouped, "_grouped", lambda rows, **_more: rows)
     assert usage_snapshot_grouped._guest_passes([Makerspace(pk=5)]) == {5: 7, 6: 1}
 
 

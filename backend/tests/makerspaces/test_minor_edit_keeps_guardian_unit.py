@@ -56,7 +56,7 @@ def world(monkeypatch):
     state.signer = "Ida Signer"  # who signed the consent on file, until a save ends it
     monkeypatch.setattr(minors, "signed_by", lambda profile: None if state.revoked else state.signer)
     state.consent_pk = 27
-    monkeypatch.setattr(minors, "current_consent", lambda profile: None if state.revoked or state.signer is None
+    monkeypatch.setattr(minors, "current_consent", lambda profile, *_rest: None if state.revoked or state.signer is None
                         else SimpleNamespace(pk=state.consent_pk))
     state.mailed = []
     monkeypatch.setattr(minors, "due_after_save", lambda actor, profile: not state.mailed.append(profile.guardian_email))
@@ -285,7 +285,7 @@ def test_only_a_new_or_changed_address_is_mailed(world):
 @pytest.mark.parametrize("desk", [True, False])
 def test_the_notice_says_when_a_desk_signature_still_counts(monkeypatch, desk):
     told = []
-    monkeypatch.setattr(minors, "current_consent", lambda profile: object() if desk else None)
+    monkeypatch.setattr(minors, "current_consent", lambda profile, *_rest: object() if desk else None)
     monkeypatch.setattr(notifications_guardian, "_cannot_see", lambda profile: [])
     monkeypatch.setattr(notifications_guardian, "staff_link", lambda space, path: path)
     monkeypatch.setattr(notifications_guardian, "staff_fanout", lambda **values: told.append(str(values["staff_body"]())))

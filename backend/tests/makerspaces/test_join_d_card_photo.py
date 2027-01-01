@@ -51,7 +51,7 @@ def world(monkeypatch):
     monkeypatch.setattr(member_card_storage, "_read_upload", lambda key: rows.get(key))
     monkeypatch.setattr(member_card_storage, "_write_photo", lambda key, data: rows.update({key: data}))
     monkeypatch.setattr(member_card_storage, "_read_photo", lambda key: rows.get(key))
-    monkeypatch.setattr(member_card_storage, "photo_url", lambda c: f"https://signed.test/{c.photo_object_key}" if c.photo_object_key else None)
+    monkeypatch.setattr(member_card_storage, "photo_url", lambda c, **_more: f"https://signed.test/{c.photo_object_key}" if c.photo_object_key else None)
     monkeypatch.setattr(member_card_storage, "_purge_stale_cutout", lambda c: rows.setdefault("_purged", []).append(c.pk))
     monkeypatch.setattr(profile_photos, "_read", lambda key: rows.get(key))
     monkeypatch.setattr(profile_photos, "_write", lambda key, data: rows.update({key: data}))

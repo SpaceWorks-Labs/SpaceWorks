@@ -18,7 +18,7 @@ def _space():
 @pytest.mark.parametrize("event", ["renewal_due", "grace_started"])
 def test_the_reminder_links_the_membership_page_and_says_how_to_cancel(monkeypatch, settings, event):
     settings.PUBLIC_APP_BASE_URL = "https://spaces.example"
-    monkeypatch.setattr(email_templates, "render", lambda *_args: {"subject": "S", "text_body": "T", "html_body": ""})
+    monkeypatch.setattr(email_templates, "render", lambda *_args, **_more: {"subject": "S", "text_body": "T", "html_body": ""})
     term = SimpleNamespace(membership_id=5, status="active", membership=SimpleNamespace(makerspace=_space()))
     content = terms.term_body(term, event)
     assert content["link"] == PAGE

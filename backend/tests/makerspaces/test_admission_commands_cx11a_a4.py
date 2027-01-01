@@ -67,7 +67,7 @@ def test_join_photo_presign_is_staging_only_and_photo_policy_off_refuses_without
     calls = []
     from tests.events.ticketing_helpers import account
     outsider = member_client(account("a4-photo-applicant"), native)
-    def presign(final_key, content_type, *, max_bytes):
+    def presign(final_key, content_type, *, max_bytes, **_more):
         assert max_bytes == member_card_storage.photo_max_bytes()
         calls.append((final_key, content_type))
         return {"url": "https://storage.example/" + storage.staging_key(final_key), "method": "PUT"}

@@ -27,7 +27,7 @@ def test_confirmed_re_delete_rechecks_after_360_minutes(monkeypatch, settings):
     monkeypatch.setattr(timezone, "now", lambda: now)
     monkeypatch.setattr("apps.evidence.storage._client", lambda: object())
     monkeypatch.setattr("apps.object_storage.delete_all_versions",
-                        lambda client, *, bucket, key: SimpleNamespace(absence_confirmed=True))
+                        lambda client, *, bucket, key, **_more: SimpleNamespace(absence_confirmed=True))
     space = kiosk_space("receipt-recheck")
     receipt = _receipt(space, "released", now - timedelta(minutes=1), released=True,
                        next_attempt_at=now - timedelta(minutes=1))
@@ -51,7 +51,7 @@ def test_failed_re_delete_backs_off_720_minutes_and_frees_the_queue(monkeypatch,
     healthy = _receipt(space, "healthy", now - timedelta(hours=1))
     processed = []
 
-    def cleanup(pk, *, held=None):
+    def cleanup(pk, *, held=None, **_more):
         processed.append(pk)
         if pk == stuck.pk:
             if outcome == "raised":
@@ -80,7 +80,7 @@ def test_one_sweep_releases_every_expired_upload_and_only_some_rechecks(monkeypa
     for n in range(4):
         _receipt(space, f"released-{n}", due - timedelta(hours=1), released=True)
     processed = []
-    monkeypatch.setattr(storage_reservation_cleanup, "cleanup", lambda pk, held=None: processed.append(pk) or True)
+    monkeypatch.setattr(storage_reservation_cleanup, "cleanup", lambda pk, held=None, **_more: processed.append(pk) or True)
 
     assert storage_reservation_cleanup.sweep() == 7
     assert processed[:5] == abandoned

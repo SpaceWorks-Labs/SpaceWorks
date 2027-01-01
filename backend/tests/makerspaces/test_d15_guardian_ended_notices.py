@@ -58,7 +58,7 @@ def test_delivery_is_to_the_person_concerned_while_it_is_true(monkeypatch, role,
     rows = Mock()
     rows.select_related.return_value.filter.return_value.first.return_value = profile
     monkeypatch.setattr(notices.rbac, "scope_notification_policy", lambda *_, **__: rows)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
     monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda *_: True)
     envelope = SimpleNamespace(event=notices.ENDED, source_id="6", makerspace_id=1, recipient_id=recipient,
                                audience="requester", context={"role": role})
@@ -92,7 +92,7 @@ def test_the_mail_says_no_more_than_the_consent_mail_and_skips_a_not_me_address(
 
     sent = Mock()
     monkeypatch.setattr("apps.integrations.dispatch_outbox.dispatch_email", sent)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
     monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda *_: True)
     monkeypatch.setattr("apps.makerspaces.guardian_link.refuses", lambda *_: refused)
     monkeypatch.setattr("config.locale_resolution.override_for", lambda *_, **__: nullcontext())

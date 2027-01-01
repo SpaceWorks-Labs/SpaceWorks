@@ -49,7 +49,7 @@ def objects(monkeypatch):
     size = lambda key: (len(rows[key]) if isinstance(rows[key], bytes) else rows[key]) if key in rows else None  # noqa: E731
     monkeypatch.setattr(storage, "object_size", size)
     monkeypatch.setattr(storage, "validate_evidence_object", lambda key: None)
-    monkeypatch.setattr(storage, "copy_object", lambda source, dest: rows.update({dest: rows[source]}))
+    monkeypatch.setattr(storage, "copy_object", lambda source, dest, **_more: rows.update({dest: rows[source]}))
     monkeypatch.setattr(storage, "delete_object", lambda key: rows.pop(key, None))
     monkeypatch.setattr(member_card_storage, "_read_upload", lambda key: rows.get(key))
     monkeypatch.setattr(member_card_storage, "_write_photo", lambda key, data: rows.update({key: data}))

@@ -33,7 +33,7 @@ def test_delivery_is_to_the_claimant_while_it_is_true(monkeypatch, recipient, as
     rows = MagicMock()
     rows.select_related.return_value.filter.return_value.first.return_value = item
     monkeypatch.setattr(notices.rbac, "scope_notification_policy", lambda *_, **__: rows)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
     monkeypatch.setattr("apps.makerspaces.lost_found_services.board_on", lambda _space: True)
     envelope = SimpleNamespace(source_id="3", makerspace_id=1, recipient_id=recipient, audience="requester",
                                context={"claimant_id": 8})
@@ -81,7 +81,7 @@ def test_the_closed_claim_notice_is_sent_while_it_is_true(monkeypatch, got_it, s
     rows = MagicMock()
     rows.select_related.return_value.filter.return_value.first.return_value = item
     monkeypatch.setattr(notices.rbac, "scope_notification_policy", lambda *_, **__: rows)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
     monkeypatch.setattr("apps.makerspaces.lost_found_services.board_on", lambda _space: True)
     envelope = SimpleNamespace(source_id="3", makerspace_id=1, recipient_id=8, audience="requester",
                                context={"claimant_id": 8, "closed": True})

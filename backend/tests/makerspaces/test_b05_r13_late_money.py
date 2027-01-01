@@ -148,7 +148,7 @@ def test_a_failing_charge_stops_neither_the_next_one_nor_the_reminders(monkeypat
     batches = {"membership-charges:left": charges, "membership-payments:claim": claims}
     monkeypatch.setattr(rotation, "turn", lambda _rows, label, _limit: batches.get(label, []))
     monkeypatch.setattr(clean_up, "rbac", MagicMock())
-    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module: [1])
+    monkeypatch.setattr(scheduled_scope, "live_space_ids", lambda _module, *_rest: [1])
     monkeypatch.setattr(gate_runtime, "fanout_tenant_write", lambda *_args, **_kwargs: nullcontext(True))
     monkeypatch.setattr(reconciliation, "cancel_pending", cancel)
     monkeypatch.setattr(notifications_l5, "remind_claim", remind)

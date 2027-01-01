@@ -53,7 +53,7 @@ def test_missing_events_app_does_not_import_models_or_block_core_purge_scope(mon
     from apps.events.profile_photos import purge_scope
     lookups = []
     original = purge_scope.apps.get_model
-    def absent(app_label, model_name, *args, **kwargs):
+    def absent(app_label, model_name=None, *args, **kwargs):
         lookups.append((app_label, model_name))
         if app_label == "events":
             raise LookupError("Events is tombstoned")

@@ -130,7 +130,7 @@ def test_write_authority_for_an_aborted_import_is_for_the_purge_only(monkeypatch
 
 def test_the_console_route_offers_the_same(monkeypatch):
     purged = []
-    monkeypatch.setattr("apps.makerspaces.lifecycle.purge", lambda row, actor, confirm_moved: purged.append(row.lifecycle_state))
+    monkeypatch.setattr("apps.makerspaces.lifecycle.purge", lambda row, actor, confirm_moved=False: purged.append(row.lifecycle_state))
     monkeypatch.setattr(views_lifecycle, "control_context", nullcontext)
     monkeypatch.setattr(views_lifecycle, "is_archived", lambda row: False)
     for state in (State.ABORTED, State.IMPORTING):

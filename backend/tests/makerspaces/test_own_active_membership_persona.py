@@ -11,7 +11,7 @@ def test_the_narrow_gate_asks_for_the_module_and_no_feature(monkeypatch):
     asked = []
     membership = SimpleNamespace(makerspace="space")
     monkeypatch.setattr(access, "require_member_account", lambda user: None)
-    monkeypatch.setattr(access.rbac, "scope_by_makerspace", lambda user, rows: SimpleNamespace(select_related=lambda *a: rows))
+    monkeypatch.setattr(access.rbac, "scope_by_makerspace", lambda user=None, rows=None, *_rest, **_more: SimpleNamespace(select_related=lambda *a: rows))
     monkeypatch.setattr(access, "get_object_or_404", lambda rows, **filters: asked.append(filters["status"]) or membership)
     monkeypatch.setattr(access, "require_module", lambda space, key: asked.append(key))
     monkeypatch.setattr(access, "require_feature", lambda space, key: asked.append(key))
@@ -44,7 +44,7 @@ def renewal(monkeypatch, *, cancelled=None, renews=True, application=True):
     term = SimpleNamespace(pk=5, plan=plan, renewal_reasked_at=None, ends_at=now + timedelta(days=3), renewal_payment=None)
     monkeypatch.setattr(conditions, "current_term", lambda membership: term)
     monkeypatch.setattr(conditions, "hold_reason", lambda row: conditions.HELD_REASK)
-    monkeypatch.setattr(conditions, "target_plan", lambda row: plan)
+    monkeypatch.setattr(conditions, "target_plan", lambda row, *_rest: plan)
     monkeypatch.setattr(conditions, "has_application", lambda membership: application)
     monkeypatch.setattr("apps.makerspaces.membership_admission_settings.settings_for", lambda space: None)
     monkeypatch.setattr("apps.makerspaces.membership_admission_settings.application_schema_for", lambda space, policy: [])

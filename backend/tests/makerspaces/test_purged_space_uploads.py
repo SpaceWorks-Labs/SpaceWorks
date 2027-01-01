@@ -35,7 +35,7 @@ def test_the_upload_clean_up_keeps_the_picture_of_a_member_elsewhere(settings, m
             expires_at=timezone.now() - timedelta(days=1))
     store = {(settings.PUBLIC_IMAGE_BUCKET, key) for key in (kept, free)}
 
-    def delete(_client, *, bucket, key):
+    def delete(_client, *, bucket, key, **_more):
         store.discard((bucket, key))
         return SimpleNamespace(absence_confirmed=True)
 

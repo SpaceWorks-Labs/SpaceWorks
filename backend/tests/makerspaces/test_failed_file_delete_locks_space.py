@@ -13,7 +13,7 @@ RECEIPT = SimpleNamespace(pk=5, makerspace_id=7)
 @pytest.fixture
 def steps(monkeypatch):
     found = []
-    monkeypatch.setattr(storage_reservation_uploads, "_lock_space", lambda space_id: found.append(("space", space_id)))
+    monkeypatch.setattr(storage_reservation_uploads, "_lock_space", lambda space_id, **_more: found.append(("space", space_id)))
     return found
 
 

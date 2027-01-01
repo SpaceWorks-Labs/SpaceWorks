@@ -193,7 +193,7 @@ def test_a_question_that_fails_leaves_out_that_guest_only(monkeypatch):
     monkeypatch.setattr(guest_record, "_next_kept", lambda _rows: [])
     monkeypatch.setattr(guest_record, "lock_access_user", lambda pk, **_kw: pk)
     monkeypatch.setattr(guest_record, "keep_if_known", question)
-    monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda: None)
+    monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda *_rest: None)
     monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda _counts, *, without: ended.append(without))
     monkeypatch.setattr(account_purge, "clear_late_returns", lambda _counts: None)
     monkeypatch.setattr(account_purge, "User", SimpleNamespace(objects=SimpleNamespace(
@@ -211,7 +211,7 @@ def test_nothing_of_the_guest_that_was_left_out_ends(monkeypatch):
     monkeypatch.setattr("apps.operations.models.ReportSchedule.objects", manager)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", lambda *_a, **_kw: nullcontext(True))
     monkeypatch.setattr("apps.core.lock_order.lock_makerspace_rows", create_autospec(resolve_name("apps.core.lock_order.lock_makerspace_rows"), side_effect=lambda *_a, **_kw: SimpleNamespace(get=lambda: None)))
-    monkeypatch.setattr(repeating_ends, "end_repeating", lambda people, spaces, actor: ended.append((people, spaces)))
+    monkeypatch.setattr(repeating_ends, "end_repeating", lambda people, spaces, actor, **_more: ended.append((people, spaces)))
     repeating_ends.end_for_deleted_accounts({}, without={8})
     assert ended == [({9}, (4,))]
 

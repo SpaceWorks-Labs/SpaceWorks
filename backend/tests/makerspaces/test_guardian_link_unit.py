@@ -92,7 +92,7 @@ def world(monkeypatch):
     monkeypatch.setattr(minors, "_write_gate", lambda space: None)
     monkeypatch.setattr(minors, "profile_for", lambda space, user: user.pk)
     monkeypatch.setattr(minors, "is_minor", lambda pk, policy: pk in state.minors)
-    monkeypatch.setattr(minors, "current_consent", lambda profile: state.consent)
+    monkeypatch.setattr(minors, "current_consent", lambda profile, *_rest: state.consent)
     monkeypatch.setattr(platform, "member_area_url", lambda space: "https://lab.example.org/member")
     monkeypatch.setattr("config.locale_resolution.override_for", lambda user=None, makerspace=None: nullcontext())
     monkeypatch.setattr("apps.integrations.dispatch_outbox.dispatch_email", dispatch)
@@ -502,7 +502,7 @@ def delivery(ended, monkeypatch):
     monkeypatch.setattr(recipients_owners, "owner_accounts", lambda: SimpleNamespace(
         filter=lambda pk: SimpleNamespace(exists=lambda: ended.usable)))
     monkeypatch.setattr(recipients_owners, "owner_membership", lambda space, user_id: ended.membership)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space, **_more: True)
     monkeypatch.setattr("apps.integrations.recipients.has_selection", lambda *args: ended.chosen is not None)
     monkeypatch.setattr("apps.integrations.recipients.requester_selected", lambda *args: ended.chosen)
     monkeypatch.setattr("apps.integrations.recipients.feature_available", lambda *args, **kw: True)

@@ -118,7 +118,7 @@ def test_a_recheck_asks_again_for_a_file_that_came_back(monkeypatch, settings, b
         StorageQuotaReservation(pk=1, released=True), "1", set(EVERY_FILE)))
     monkeypatch.setattr(storage_reservation_uploads, "_finish_upload", lambda *_args: None)
     monkeypatch.setattr("apps.evidence.storage._client", lambda: StoreClient({("pictures", KEY)} if back else ()))
-    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda _client, *, bucket, key: (
+    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda _client, *, bucket, key, **_more: (
         gone.add((bucket, key)), SimpleNamespace(absence_confirmed=True))[1])
     assert storage_reservation_uploads.cleanup_upload(1, held=set())
     assert gone == deleted and bool(asked) is back

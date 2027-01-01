@@ -101,3 +101,16 @@ function renderTimeline() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={client}><RequestTimelineBlock requestId={9} /></QueryClientProvider>);
 }
+
+it("names an entry a move brought without its name apart from the system's own (2445)", async () => {
+  const audit = (id: number, action_label: string, actor: { username: string; role: string } | null, actor_not_carried = false) =>
+    ({ ...timeline.events[2], actor, actor_not_carried, detail: { id, action_label, meta: {} } });
+  staffRequest.mockReset();
+  staffRequest.mockResolvedValue({ ...timeline, events: [
+    audit(1, "Imported entry", null, true), audit(2, "System entry", null), audit(3, "Own entry", { username: "jo", role: "requester" })] });
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <RequestTimelineBlock requestId={9} /></QueryClientProvider>);
+  for (const [label, actor] of [["Imported entry", "Name not carried over by the move"], ["System entry", "Space Works"], ["Own entry", "jo"]]) {
+    expect((await screen.findByText(label)).closest("li")).toHaveTextContent(actor);
+  }
+});

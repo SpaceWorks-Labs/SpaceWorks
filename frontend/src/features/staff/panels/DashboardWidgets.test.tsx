@@ -70,3 +70,14 @@ it("still shows a loan due soon when many are overdue (screens-02a F6)", async (
   expect(await screen.findByRole("link", { name: /Meera/ })).toBeVisible();
   expect(screen.queryByText("Nothing needs you right now.")).toBeNull();
 });
+
+it("names a recent entry a move brought without its name apart from the system's own (2445)", async () => {
+  const entry = (id: number, action_label: string, actor_display: string | null, actor_not_carried = false) =>
+    ({ id, action_label, actor_display, actor_not_carried, created_at: new Date().toISOString(), target_link: null });
+  request.mockImplementation(async (path: string) => path.endsWith("dashboard") ? { scope_mode: "full" } : { ...page, results: [
+    entry(1, "Imported entry", null, true), entry(2, "System entry", null), entry(3, "Own entry", "Priya")] });
+  show(["view_audit"], ["audit"]);
+  for (const [label, actor] of [["Imported entry", "Name not carried over by the move"], ["System entry", "Space Works"], ["Own entry", "Priya"]]) {
+    expect((await screen.findByText(label)).closest("li")).toHaveTextContent(actor);
+  }
+});

@@ -178,3 +178,18 @@ it("says that the audit checks could not be loaded, and still shows the entries"
   expect(await screen.findByText(/Couldn't load the audit checks/)).toBeVisible();
   expect(await screen.findByText("Request issued")).toBeVisible();
 });
+
+it("names an entry a move brought without its name apart from the system's own (2445)", async () => {
+  const row = page.results[0];
+  staffRequest.mockReset();
+  staffRequest.mockResolvedValue({ ...page, count: 3, results: [
+    { ...row, id: 6, action_label: "Imported entry", actor_display: null, actor_not_carried: true },
+    { ...row, id: 7, action_label: "System entry", actor_display: null, actor_not_carried: false },
+    { ...row, id: 8, action_label: "Own entry" },
+  ] });
+  renderPanel();
+  for (const [label, actor] of [["Imported entry", "Name not carried over by the move"], ["System entry", "System"], ["Own entry", "Jo"]]) {
+    const cell = (await screen.findAllByText(label))[0].parentElement!;
+    expect(within(cell).getByText(actor, { exact: true })).toBeInTheDocument();
+  }
+});

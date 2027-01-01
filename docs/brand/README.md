@@ -8,7 +8,7 @@ The design system lives in its own repository,
 [SpaceWorks-Design](https://github.com/SpaceWorks-Labs/SpaceWorks-Design) (published at
 [spaceworks-labs.github.io/SpaceWorks-Design](https://spaceworks-labs.github.io/SpaceWorks-Design/)):
 the PDF and its 17 pages as SVG/PNG, the logo masters, icons, fonts, `tokens/tokens.css` and
-`tokens.json`, the Patch mascot and the UI/UX specs (`docs/ui-brand-spec.md`, `docs/ux-spec.md`,
+`tokens.json`, the Woku mascot and the UI/UX specs (`docs/ui-brand-spec.md`, `docs/ux-spec.md`,
 `docs/ux-screens-longtail.md`). The files in this folder, `frontend/public/brand/`,
 `frontend/public/fonts/` and `frontend/src/index.css` are byte-for-byte copies or exact
 transcriptions of that kit. When the kit changes, copy the new files across; never redraw them here.
@@ -28,7 +28,7 @@ a clear structure gives every part a place, teal grounds it and orange brings en
 | Fonts and `@font-face` | `frontend/public/fonts/`, `frontend/src/index.css` | `fonts/` |
 | Logo | `frontend/src/components/SpaceWorksLogo.tsx` + `spaceWorksLogoPaths.ts` | `logo/*.svg` |
 | Favicon, app icons, social card | `frontend/public/brand/` | `icons/` |
-| Patch | `frontend/public/brand/patch/`, `components/delight/NotFoundPatch.tsx` | `mascot/walk*`, `mascot/dark/walk*` |
+| Woku | `frontend/public/brand/woku/`, `components/delight/wokuArt.ts` | `mascot/walk/`, `mascot/poses/`, `mascot/dark/` |
 | Tenant colour derivation | `frontend/src/lib/brandColours.ts` and `backend/apps/makerspaces/theme_contrast.py` | `ui-brand-spec.md` §H.5 |
 
 ### Token summary
@@ -207,50 +207,52 @@ labels; name icon-only buttons and hide decorative SVGs from assistive technolog
 marks rather than emoji. Show real parts, hands and shared benches in soft daylight, with honest
 materials and the work in focus. Avoid staged tech cliches and busy backdrops.
 
-## Patch, the mascot
+## Woku, the mascot
 
-Patch is an African painted wolf carrying a wrench: the friendly face, never the logo. The kit's
+Woku is the workshop goblin: small, cream, unimpressed, in a lime hard hat and a dark green cape. He
+is the friendly face, never the logo; the box printed on his cape is part of the drawing. He replaced
+Patch, the painted wolf, on 2027-01-01 (design system v2.8.0, decision DS-17). The kit's
 `mascot/README.md` holds the full rules. In the product:
 
-- Use Patch for empty states, onboarding, loading, success moments and 404/error pages; use the logo
-  for headers, favicons, app icons and legal pages. Never put Patch inside or beside the box symbol.
-- Patch counts as the layout's one bold moment: no Unbounded phrase or orange flap on the same screen.
-- Use the files as supplied: no recolouring, filters, shadows, outlines, stretching or CSS mirroring
-  (heading left uses the approved `walk-left` art). Do not scale bitmaps past their size.
-- On dark surfaces use the `dark/` variants with the Warm Cream sticker border.
-- Honour reduced motion with a still frame. Patch is decorative (`aria-hidden`) beside real copy.
-- Every Patch file is named once, in `frontend/src/components/delight/patchArt.ts`, and copied
-  unchanged from the kit into `frontend/public/brand/patch/`: the walk sheets (light and dark) and the
-  hero still (frame 1, idle, of the hero loop: `mascot/original/frames/patch-01-idle.png` for light,
-  because the kit has no light WebP of it yet, and `mascot/dark/compressed/frames/patch-01-idle.webp`
-  for dark). Only the current theme's file is set, so only it downloads.
-- Where Patch appears:
-  - **404 page:** the walking pet (`NotFoundPatch`).
-  - **Public pages** (`PatchMoment`, the walk sheet standing beside the copy): the native-apps band on
-    the landing page, the closing call to action on `/features`, the hero of a `/features/<module>`
-    page without screenshots, and the "Here now" empty state on a space's public page. It trots on
-    the spot **twice** when it first scrolls into view, then stands still; its sheet loads only when
-    it comes within 200 px of the viewport.
-  - **Full-page loading** (`PatchWalkLoader`): app start ("Loading site…") and lazy routes or a
-    space's page still loading ("Opening Space Works…"). The box loader shows first; after about a
-    second the walk loop replaces it, so fast loads never flash Patch. Panels and buttons keep the
-    box loader.
-  - **Error and paused pages** (`PatchHero`, 136 px, after the card's buttons, never beside the box
-    logo): the app-level "This page couldn't load" page, "This space is paused" and "Site unavailable".
-  - **Welcome after a first sign-in** (`PatchHero`, 96 px): the top of the choose-your-username dialog.
-- Patch follows the delight switches (`UI_DELIGHT_ENABLED` and the space's `ui.delight`) and never
+- Use Woku for empty states, onboarding, long waits and 404/error pages; use the logo for headers,
+  favicons, app icons and legal pages. Never put Woku inside or beside the box symbol.
+- At most one Woku per screen. He counts as the layout's one bold moment: no Unbounded phrase or
+  orange flap on the same screen. While a dialog shows him, the one behind it is hidden (`woku.css`).
+- Use the files as supplied: no recolouring, filters, shadows, outlines, stretching or mirroring
+  (heading left uses the approved `walk-left` art). Do not scale bitmaps past their size. Give him a
+  quarter of his height as clear space.
+- On dark surfaces use the `dark/` files with the Warm Cream sticker border.
+- With reduced motion show a still. Woku is decorative (`aria-hidden`, empty alt) beside real words,
+  which must make sense without him.
+- Every Woku file is named once, in `frontend/src/components/delight/wokuArt.ts`, and copied
+  unchanged from the kit into `frontend/public/brand/woku/`: the walk sheets (light and dark) and one
+  512 px still per pose used (light and dark). Only the current theme's file is set, so only it
+  downloads; stills load lazily with a fixed width and height.
+- Which pose where (`WokuPose`, unless said otherwise):
+
+| Pose | Screens |
+|---|---|
+| `lost-page` | 404 (`NotFoundWoku`: he shrugs, then walks the bottom of the screen; with reduced motion he stays shrugging); "Site unavailable" for an unknown address; a public search or filter that matches nothing |
+| `something-broke` | "Site unavailable" for other errors; a whole-page crash on a public or member route |
+| `nothing-here` | "This space is paused"; real empty states: public inventory, events, machines, bookings and discovery, "Here now", member "Coming up", "nothing out", history, event history and wallet |
+| `welcome` | The choose-your-username dialog and member sign-up (`?mode=signup`) |
+| `your-tool` | Loan history with an accepted request, ready to collect |
+| `overdue` | "Coming up" and Loans when the borrower's own loan is overdue; never anywhere public |
+| `no-access` | "Use this machine" when access, a test or membership is missing |
+| `thinking` | The full-page loader under reduced motion |
+
+- **Walking:** `WokuMoment` (a still walk frame that moves once when first seen) stands on the
+  landing page's native-apps band, the closing call to action on `/features` and a
+  `/features/<module>` page without screenshots. `WokuWalkLoader` is app start and slow pages: the box
+  loader first, Woku's walk after about a second. Panels and buttons keep the box loader.
+- Woku follows the delight switches (`UI_DELIGHT_ENABLED` and the space's `ui.delight`) and never
   appears on kiosk, display or TV, check-in, scanner, checkout, payment or staff-console routes
   (decision 2086's shared blocklist), nor on the presence wall (`/now`, `/m/<slug>/now`) or the
-  platform console (`/superadmin`). So the staff first-run wizard, the staff "account limited" page
-  and staff panel errors show no Patch, and the kiosk worker neither precaches nor caches
-  `/brand/patch/`. The app-start loader, "Site unavailable" and the single-space paused page appear
-  before the space's settings are known, so only `UI_DELIGHT_ENABLED` governs Patch there
-  (`spaceDelight.ts`: with no known space only the deployment flags apply).
-- Not yet: the sneeze (frames 5 to 7) has no member or public success screen to play on (a loan
-  return is recorded on staff or self-checkout screens, and no screen marks an event filling up or a
-  membership starting), and the offline member page has no Patch. Patch is a still frame under
-  reduced motion, never sits over the tiled-symbol backgrounds, and nothing orange shares its section.
-  Empty states use the original programme illustrations in `frontend/src/assets/illustrations/`.
+  platform console (`/superadmin`). The kiosk worker neither precaches nor caches `/brand/woku/`.
+  Screens shown before a space's settings are known follow `UI_DELIGHT_ENABLED` only
+  (`spaceDelight.ts`).
+- Not yet: `returned` (no borrower-side screen completes a return; self-checkout is a checkout
+  screen), `new-stock`, `scan` and `this-way`. The offline member page has no Woku.
 
 ## Voice
 

@@ -17,7 +17,7 @@ The front page is a single scrolling story, written in the app's own look in lig
 - **A sample loan told step by step**, next to a record that stays pinned and fills in as each step passes.
 - **The areas** (inventory, machines, events, bookings, memberships, payments, the shop and more), **how it works**, **self-hosting**, **the open-source licence**, **the apps**, **the docs** and **common questions**. Each section fades in once as it arrives.
 - **Every module**, generated from the shared module catalogue, with what it adds, its default and what happens without it. The same sections as Features explain integrations, how modules connect, free and paid operation, limits and public TV setup. The spaces directory stays one click away in the navigation.
-- A faint tiled pattern of the SpaceWorks symbol behind the opening and overview sections, kept low-contrast so text stays easy to read, and the mascot Patch as one decorative moment on some pages.
+- A faint tiled pattern of the SpaceWorks symbol behind the opening and overview sections, kept low-contrast so text stays easy to read, and the mascot Woku as one decorative moment on some pages.
 
 The scrolling effect is turned off, and the page reads as an ordinary static page, when the visitor prefers reduced motion or the screen is narrower than a tablet. Every section is still there and in the same order.
 

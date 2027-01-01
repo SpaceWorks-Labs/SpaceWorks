@@ -77,7 +77,7 @@ complete lists are in `frontend/package.json` and `backend/requirements.txt`. Th
 
 - The light and dark theme transition and the 404 page's pet behaviour are adapted from the open-source
   project **yuyu** by twilighty-abhi, which is AGPL-3.0.
-- The mascot, Patch the painted wolf, is Space Works' own artwork, taken from the SpaceWorks-Design repository.
+- The mascot, Woku the workshop goblin, is Space Works' own artwork, taken from the SpaceWorks-Design-System repository.
 
 ## Services you may connect
 

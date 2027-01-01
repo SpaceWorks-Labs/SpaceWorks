@@ -185,6 +185,13 @@ Part of the [decisions index](../decisions.md). Newest first. Each entry keeps i
 - **Why:** Reason not recorded.
 - **Status:** current
 
+### DS-17 — Woku replaces Patch
+- **Area:** ux-design
+- **Date:** 1 January 2027
+- **Decision:** Woku, the workshop goblin (design system v2.8.0), replaces Patch everywhere. Each moment has its own pose, at most one Woku per screen, and never in staff chrome, kiosk, scanner, checkout or payment screens. The list of screens is in `docs/brand/README.md`, "Woku, the mascot".
+- **Why:** Owner decision in the design system (DS-17); it ships with SpaceWorks 1.0.0.
+- **Status:** current. Supersedes the "404 page only" scope of D-56; its dark sticker border rule stays.
+
 ### D-56 — Mascot rules
 - **Area:** ux-design
 - **Date:** 20 October

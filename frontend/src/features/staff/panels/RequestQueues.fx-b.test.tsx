@@ -8,7 +8,7 @@ import { Queues } from "./Queues";
 import type { AssignIssueValues } from "./QueuesModalTypes";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async original => ({ ...(await original<object>()), staffRequest: request }));
 vi.mock("./QueuesModals", () => ({
   AssignIssueModal: ({ open, error, onSubmit }: { open: boolean; error: string; onSubmit: (values: AssignIssueValues) => void }) => open && <>
     <button type="button" onClick={() => onSubmit({

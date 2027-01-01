@@ -41,7 +41,8 @@ export function MemberAuthPanel({
   eyebrow,
   loginTitle,
   verifyExistingEmail = false,
-  context,
+  context: signInContext,
+  signupContext,
   footer,
   initialMode = "login",
 }: MemberAuthPanelProps) {
@@ -225,6 +226,7 @@ export function MemberAuthPanel({
       {error ? <p className="text-sm text-danger" role="alert">{error}</p> : null}
     <button type="submit" disabled={pending} hidden aria-hidden="true" tabIndex={-1} />
     </form>} />;
+  const context = mode === "signup" ? signupContext ?? signInContext : signInContext;
   const title = mode === "login" ? loginTitle ?? t`Member sign in` : t`Create a member account`;
   const modeSwitch = selfServeAccounts ? { label: t`Account access`, value: mode, disabled: pending,
     options: [{ value: "login", label: t`Sign in` }, { value: "signup", label: t`Create account` }],

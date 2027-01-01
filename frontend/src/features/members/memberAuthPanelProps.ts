@@ -15,6 +15,8 @@ export type MemberAuthPanelProps = {
   verifyExistingEmail?: boolean;
   /** Shown above the form, e.g. the reason for signing in or an error from the host page. */
   context?: ReactNode;
+  /** Shown above the form instead of `context` while Create account is the open form. */
+  signupContext?: ReactNode;
   /** Shown after the form, e.g. a way to back out of the host flow. */
   footer?: ReactNode;
   /** persona-fx-public F12: "Join" links open Create account (`?mode=signup`); spaces without self sign-up still get sign-in. */

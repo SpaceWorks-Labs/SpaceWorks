@@ -34,7 +34,7 @@ OPERATIONS = {
     'apps/events/answer_derivations/dates.py::event_date': '627b5d88ec6f3fd9adcb7e9d7c2555f7dda83f3d9ff9ff03511f22315ad3e1f2',
     'apps/makerspaces/minors.py::_local_today': 'eb6895d14d8d8d9888e4dfadda2266603b62845b83b31430cdac09ca13c09404',
     'apps/makerspaces/minors.py::years_since': 'cd15c63376562eab509b70a2015fbfafb91b70b870f7eedfd6f3a8f5961e12a6',
-    'apps/backup/retention.py::_week_start': 'b2ee93525d987e533dbb7738bb66fb0c78a3c0731435e40e686643d52ed8564b',
+    'apps/backup/retention.py::_week_start': '422222cc5b0be16e4732be98c43f06d72dbd029ee26b05d8bb0feb59ee394b16',
     'apps/bookings/organization_hours.py::period_key': '060e47205e168f3d1a6da958ffecdb089cf619de93ffe375b2b669abf969750b',
     'apps/bookings/organization_hours.py::period_ends_at': 'ad654f6f3b7d7a120de8fc42790f3b55ac55457bb9fc307f30788a8f026c4f0f',
     'apps/managed_hosting/billing.py::is_overdue': '2186ad55d87e30474c6c5e90d8a0c88613b3aee362fbb817d6de1a8fde533062',

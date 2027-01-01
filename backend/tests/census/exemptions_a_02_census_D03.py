@@ -166,19 +166,19 @@ EXEMPTIONS = {
         'edab4aed1d138399f6acc4817135fc40e88afec5cab28839a67411cdb2456b0e',
         'the function takes select_for_update (BackupDestinationUpload.objects.select_for_update(skip_locked=True)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/promotion.py::_promote_atomic::update#1': (
-        'ec2e3c2942b0ef98b085edd77a2b85bb06f900e39a040875bea23a061cada0c1',
+        '4b13b93062b090cccc95b69c538e29e013ce163760a2d7364abaf021b02a9ff7',
         'runs after _lock_artifacts(artifact_ids) and _lock_components(artifact) (promotion.py:50,54) locked the artifact ledger and component rows, and the archive row is locked at line 55; the UPDATE targets exactly the locked artifact components'),
     'apps/backup/services_archive_failures.py::_commit_archive_failed::update_or_create#1': (
         '6bdeb09031664088fa0fa83f380789db3c51b5b6929b570b3c04756f3f956630',
         'the function takes select_for_update (archive = BackupArchive.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/services_archives.py::_commit_archive_available::update_or_create#1': (
-        '99805f12b69487381636eb94cf77bf3d6d60842e2d00c0704365f7f5c8dc4ebe',
+        'c3c75c9cca74d0ec4e58ba18cb9194552fad23399b73682a07b6eaf9b64d0403',
         'the function takes select_for_update (archive = BackupArchive.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/services_lease.py::_claim_lease::get_or_create#1': (
         '9f233464c6b84a0364b47186a5867eca2fc7615ccfa77e51325ca9a816fe44a7',
         'the function takes select_for_update (row, _ = BackupLease.objects.select_for_update().get_or_create() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/services_runs.py::_claim_scheduled_window::create#1': (
-        'e77e0dcd060e84373a8efb71218f8f26d6aad491601afd3f04bb58da534dd86e',
+        'f2755a0b53cd675bb8b6aa072801e03413ea3e1d80d827aff949feba9c2f161f',
         'the function takes select_for_update (row = PlatformBackupSettings.objects.select_for_update().filter(pk=1).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/station_revocation.py::revoke_station_credentials::update#1': (
         'b02a1bdb9ed952ff5d8c0d6c7b7386732eda3c8c090c909070d7f9321fbe8009',

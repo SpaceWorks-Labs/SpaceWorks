@@ -102,7 +102,7 @@ EXEMPTIONS = {
         'Not a database write: replaces owner fields in the serialized list.',
     ),
     'apps/backup/offsite_retention.py::prune_offsite_copies::update#1': (
-        '5e7fd8190fb19d331d5f1d1ac2f6099c82d63ac22e3c6254159377bbf1bbc63b',
+        '4df2fb00fbe7d2cb8e1b35c1aa58a39a0761b50a3c9e218e801d7ed40a0e9def',
         'Each UPDATE is filtered on the held upload states, so a row already abandoned or pruned is not touched again.',
     ),
     'apps/backup/offsite_reverify.py::reverify_offsite_copies::update#1': (
@@ -130,7 +130,7 @@ EXEMPTIONS = {
         'One UPDATE filtered on RUNNING and this holder; a build taken over changes nothing.',
     ),
     'apps/backup/services_archives.py::_commit_archive_available::save#1': (
-        '99805f12b69487381636eb94cf77bf3d6d60842e2d00c0704365f7f5c8dc4ebe',
+        'c3c75c9cca74d0ec4e58ba18cb9194552fad23399b73682a07b6eaf9b64d0403',
         'The archive is locked with PROMOTING and this holder required, otherwise completion is refused.',
     ),
     'apps/backup/services_runs.py::_schedule_locked::update_or_create#1': (

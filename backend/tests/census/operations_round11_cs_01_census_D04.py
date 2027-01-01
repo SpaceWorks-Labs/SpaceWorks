@@ -45,6 +45,6 @@ OPERATIONS = {
     "apps/notifications/broadcasts.py::send_broadcast": "eb4ee25d17be72068a3e27ae8a5a018f44613e87f5b40c62726a640127a5fbc5",
     "apps/operations/deployment_projection.py::_managed_scheduler_stale": "811b06f9b6f0bea6a451d8b1d1a22dec6ade953bf42a9b953bcd01d28eaf7f6e",
     "apps/operations/deployment_projection.py::deployment_projection": "398fb21f130d4a73094b3e041917b0f667ab410866879fe8821b0fbcf00db5bb",
-    "apps/operations/platform_signals.py::scheduler_progress_stale": "a3ef05f7d11cc43f03630751225e34db25415d2cdc977a4cb8b0602779fd746b",
-    "apps/operations/platform_signals.py::scheduler_snapshot": "d62d01c3f7a32e6916645d94310a45ab390f16fca30c8d0f7f5388e710592477",
+    "apps/operations/platform_signals.py::scheduler_progress_stale": "ed3e59402081338ddae4be50a21288506fd145995f46be2ddfa3f8b0a10125fa",
+    "apps/operations/platform_signals.py::scheduler_snapshot": "d25f87a18937991d86e6d796bcb4503c5afa4f84ff1dcc507ae59cd5132d35b1",
 }

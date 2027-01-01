@@ -78,8 +78,8 @@ def offsite_prune(case, patch):
     patch.setattr(module.offsite_client, "delete_remote", lambda *a: None)
     patch.setattr(module, "_mark_deleted", lambda pk: gone.append(pk) or True)
 
-    def upload(pk, expires, attempt, completed, space=123):
-        return NS(pk=pk, destination_id=1, scope_snapshot="s", makerspace_id_snapshot=space,
+    def upload(pk, expires, attempt, completed, space=123, missing=0):
+        return NS(pk=pk, files_missing_snapshot=missing, destination_id=1, scope_snapshot="s", makerspace_id_snapshot=space,
                   archive_completed_at_snapshot=completed, expires_at=expires, next_attempt_at=attempt,
                   state=model.State.BYTES_VERIFIED, destination=NS(pk=1, bucket="b", retired_at=None),
                   remote_locator="x")
@@ -90,6 +90,11 @@ def offsite_prune(case, patch):
         candidate = upload(1, expires, attempt, now - DAY)
         newer = upload(2, now + DAY, now, now - SECOND, newer_space)
         patch.setattr(model, "objects", Rows([candidate, newer]))
+        yield (candidate, now), {}, wanted, None
+    # A copy with files missing never replaces a complete one; it does replace another such copy (2459).
+    for old, new, wanted in ((0, 1, False), (1, 1, True), (1, 0, True)):
+        candidate = upload(1, now, now, now - DAY, missing=old)
+        patch.setattr(model, "objects", Rows([candidate, upload(2, now + DAY, now, now - SECOND, missing=new)]))
         yield (candidate, now), {}, wanted, None
 
 
@@ -215,7 +220,7 @@ def drain_wait(case, patch):
     waited = []
     patch.setattr(settings, "BACKUP_PRESIGN_DRAIN_SECONDS", 0, raising=False)
     patch.setattr(space_pause, "_wait", waited.append)
-    patch.setattr(source_gate_quiesce, "mark_quiesced", lambda lease: None)
+    patch.setattr(source_gate_quiesce, "mark_quiesced", lambda lease, **_more: None)
     for until, wanted in ((end - EDGE, 0), (end, 0), (end + EDGE, EDGE.total_seconds()), (end + SECOND, 1.0)):
         patch.setattr(SourceMigrationGate, "objects", Rows([
             NS(makerspace_id=1, presign_drain_until=until), NS(makerspace_id=2, presign_drain_until=None),
@@ -268,7 +273,7 @@ def leftover_retry(case, patch):
         mode=module.DeploymentRecoveryState.Mode.NORMAL, active_restore_id=None)))
     patch.setattr(module, "transaction", ATOMIC)
 
-    def boom(op):
+    def boom(op, *_rest):
         raise RuntimeError("storage")
 
     patch.setattr(module, "delete_files_of_removed_rows", boom)

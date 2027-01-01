@@ -27,6 +27,12 @@ PLAIN_REFERENCES = {
 }
 
 
+# Documents that name a person inside sealed text, which is opened only when the row is rewritten, after the
+# people are resolved. Somebody no foreign key collected is left unnamed there (an unused number): never
+# another person, and not a reason to stop the move.
+SEALED_PEOPLE = frozenset({("payments.EventPayoutObligationRevision", "accounts.User")})
+
+
 def remap_plain(label, row, map_id):
     field, target = PLAIN_REFERENCES.get(label, (None, None))
     if field and row[field] is not None:
@@ -47,7 +53,7 @@ def map_reference(source_label, target_label, value, pk_map, references):
     try:
         return pk_map.lookup(model, value)
     except PrimaryKeyMapUnavailable:
-        if not is_absent(target_label, value, references):
+        if (source_label, target_label) not in SEALED_PEOPLE and not is_absent(target_label, value, references):
             raise
     references.absent_references.add((source_label, target_label, str(value)))
     return inert_id(target_label, value, pk_map, references)

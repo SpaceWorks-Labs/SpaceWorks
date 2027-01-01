@@ -108,3 +108,18 @@ def test_no_new_lookup_of_a_person_goes_unreviewed():
     found.pop("apps/tenant_migration/soft_references.py", None)  # the rule itself, not a lookup
 
     assert found == REVIEWED_LOOKUPS
+
+
+class Reserving(Mapping):
+    def reserve_inert(self, _model):
+        return 900001
+
+
+def test_a_person_named_only_in_sealed_payout_text_is_left_unnamed_and_nothing_else_is():
+    references = Archived()
+    references.absent_references, references.inert_ids = set(), {}
+    sealed = mapper("payments.EventPayoutObligationRevision", Reserving(set()), references)
+
+    assert sealed("accounts.User", 987654) == 900001
+    with pytest.raises(PrimaryKeyMapUnavailable):
+        mapper("events.SubmissionSnapshot", Reserving(set()), references)("accounts.User", 987654)

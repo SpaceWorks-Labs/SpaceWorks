@@ -7,6 +7,7 @@ from rest_framework.exceptions import ValidationError
 
 from apps.card_designs import assets, org_default_home, templates_files
 from apps.card_designs.models import CardDesignAsset
+from apps.core.lock_order import lock_makerspaces
 from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
 from apps.makerspaces.purge_object_receipts import DONE
 from tests.l3_local.helpers import card_space, manager
@@ -69,6 +70,7 @@ def test_a_moved_picture_is_kept_or_left_to_the_sweep(monkeypatch, undone):
     monkeypatch.setattr(org_default_home, "put_bytes", lambda key, data, kind: stored.append(key))
     monkeypatch.setattr(org_default_home, "delete_quietly", lambda key: None)
     with transaction.atomic():
+        lock_makerspaces((source.pk, target.pk), role="write", pii_tenants=())  # `rehome` holds both first
         org_default_home._carry(asset, source, target, shared=False)
         transaction.set_rollback(undone)
     asset.refresh_from_db()

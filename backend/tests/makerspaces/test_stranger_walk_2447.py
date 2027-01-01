@@ -12,6 +12,7 @@ import pytest
 from django.core.cache import cache
 from django.urls import get_resolver
 from django.utils import timezone
+from rest_framework.test import APIClient
 
 from apps.makerspaces.models import Makerspace
 from tests.events.checkin_helpers import make_event
@@ -69,14 +70,15 @@ def _answer(client, method, url):
     return response.status_code, b"" if response.streaming else response.content
 
 
+@pytest.mark.parametrize("who", ["stranger", "visitor"])
 @pytest.mark.parametrize("state", STATES)
 @pytest.mark.django_db
-def test_a_stranger_cannot_tell_the_space_from_a_missing_one(state):
+def test_a_stranger_cannot_tell_the_space_from_a_missing_one(state, who):
     space = _space("walk-" + state)
     event = make_event(space)
     Makerspace.objects.filter(pk=space.pk).update(**STATES[state])
     space.refresh_from_db()
-    client = authenticated_client(user("walk-stranger-" + state))
+    client = authenticated_client(user("walk-stranger-" + state)) if who == "stranger" else APIClient()
     walked, differ = 0, []
     for route, entry in _routes():
         view = getattr(entry.callback, "cls", None)

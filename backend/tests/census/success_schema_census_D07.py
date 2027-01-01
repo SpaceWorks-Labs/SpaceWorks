@@ -129,6 +129,8 @@ PROJECTED_FIELDS = {
     ("events-programme-member-certificates", "GET"): ("__nonempty_list__",),
     # the same union: the plain list of the caller's own charges in the space; apps/payments/views_member.py
     ("member-payment-history", "GET"): ("__nonempty_list__",),
+    # the same union: the plain list of the guests this member invited; apps/makerspaces/views_guest_passes.py
+    ("member-sponsored-guests", "GET"): ("__nonempty_list__",),
     ("admin-event-certificate-template", "GET"): ("parameters", "event_version", "own_designs"),
     ("admin-event-series-detail", "PATCH"): ("series", "created_occurrence_ids", "removed_occurrence_ids",
                                              "affected_count"),

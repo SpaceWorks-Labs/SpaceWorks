@@ -68,7 +68,9 @@ def export_world(monkeypatch):
         space, actor = make_space("d07a-exp-" + tag + "-" + uuid4().hex[:6]), make_user("d07a-exp-" + tag + uuid4().hex[:6])
         with boundary_tenant_write(space.pk):
             # The link is checked again when it is used: its issuer must still run the whole space.
-            MakerspaceMembership.objects.create(makerspace=space, user=actor, role=MakerspaceMembership.Role.SPACE_MANAGER)
+            MakerspaceMembership.objects.create(makerspace=space, user=actor, role=MakerspaceMembership.Role.SPACE_MANAGER,
+                                                assigned_role=space.roles.get(slug="space_manager"),
+                                                track=MakerspaceMembership.Track.STAFF)
             job = services.create_export_job(actor, space)
             DataExportJob.objects.filter(pk=job.pk).update(status=DataExportJob.Status.AVAILABLE)  # the finished export (as the sweep census)
             job = DataExportJob.objects.get(pk=job.pk)

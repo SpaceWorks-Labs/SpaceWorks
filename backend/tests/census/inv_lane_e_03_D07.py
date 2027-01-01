@@ -84,6 +84,8 @@ def vouch_request(operation, world):
 
 
 def facts(operation, world):
+    if _short(operation) in VOUCH_ROUTES:
+        return {"confirm": True}  # without it the route only names the applicant and records nothing
     if _short(operation) in PAUSE_ROUTES and operation.method == "POST":
         from datetime import timedelta
         from django.utils import timezone

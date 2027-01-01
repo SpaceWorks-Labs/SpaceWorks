@@ -1,5 +1,5 @@
 """Prepare private report files off the request path, rechecking report authority."""
-from contextlib import closing, suppress
+from contextlib import closing
 from datetime import timedelta
 from itertools import islice
 import logging
@@ -250,7 +250,7 @@ def sweep_export_jobs(now):
     expired = ReportExportJob.objects.filter(expires_at__lte=now).order_by("pk")
     page = rotation.turn(expired.only("pk", "makerspace"), "expired-report-exports", 100)
     for job in bounded.page(page, "expired-report-exports"):
-        with keep_going("report_export_expiry", job_id=str(job.pk)), suppress(SourceMigrationGateClosed), \
+        with keep_going("report_export_expiry", job_id=str(job.pk)), \
                 report_file_write(job.makerspace_id, "report_delivery_retention"):
             owners = (job.makerspace_id,)  # an archived space owes the deletion too
             list(lock_makerspace_rows(owners, role="write", no_key=True, archived_cleanup=owners))

@@ -24,10 +24,9 @@ LABELS = sorted(UNITS)
 KNOWN_IMMUTABLE_DEFECTS = {}
 # Reviewed, not defects: `access_status` is the accountability flag on the account (PRD 6.5), not a
 # request-workflow state, and no service owns it - the admin_api user-access views write it the same way.
-# Both actions audit (`user.access_restricted` / `user.access_restored`) and fire the card hook.
+# The action audits (`user.access_restricted`) and fires the card hook; restoring goes through `restore_standing`.
 KNOWN_STATUS_ACTION_DEFECTS = {
     "accounts.User.restrict_access": "account access flag, audited; no request-workflow state",
-    "accounts.User.restore_access": "account access flag, audited, re-checks the staff quota; no workflow state",
 }
 
 

@@ -16,8 +16,12 @@ from apps.makerspaces.waiver_state import current_acceptance
 from apps.operations.management.commands._seed_e2e_discovery import seed_machine_journey
 from apps.payments.pricing import quote
 from apps.presence.models import PresenceSession
+from apps.presence.services import current_session
 
-pytestmark = pytest.mark.django_db
+pytestmark = [
+    pytest.mark.django_db,
+    pytest.mark.allow_lock_inversion(reason="seed_e2e builds one demo space in a single transaction on a DEBUG database nobody else uses"),
+]
 
 
 def test_seed_e2e_creates_a_fresh_makerspace_with_both_requests(settings, tmp_path, monkeypatch):
@@ -116,11 +120,14 @@ def assert_machine_journey_fixture(seeded, space):
     member = User.objects.get(username=seeded["member"]["username"])
     membership = MakerspaceMembership.objects.get(makerspace=space, user=member, status="active")
     active = require_public_machine_requester(member, space)
-    assert active.membership.pk == membership.pk and active.session.member_id == member.pk
-    assert active.session.status == "visiting" and active.session.ended_at is None
+    assert active.membership.pk == membership.pk
+    # Decision 2132: asking for a job needs no check-in, so the admission carries none; the seed still checks the member in.
+    session = current_session(member, space)
+    assert session is not None and session.member_id == member.pk
+    assert session.status == "visiting" and session.ended_at is None
     assert current_acceptance(membership, active_waiver=active.accepted_waiver)
-    assert membership.terms.filter(status="active", starts_at__lte=active.session.started_at,
-                                    ends_at__gt=active.session.expires_at).count() == 1
+    assert membership.terms.filter(status="active", starts_at__lte=session.started_at,
+                                    ends_at__gt=session.expires_at).count() == 1
     require_member_job_gate(space, member, kind)
     for minutes, expected in ((30, Decimal("65.00")), (20, Decimal("45.00"))):
         priced = quote(space, "machines", member=member, params={"machine": machine, "minutes": minutes})

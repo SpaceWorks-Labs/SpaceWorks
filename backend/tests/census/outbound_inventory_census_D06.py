@@ -61,7 +61,8 @@ def dotted(node):
         # ast.dump changed empty-list rendering between Python 3.12 and 3.14.
         operator = "or" if isinstance(node.op, ast.Or) else "and"
         return f"bool_{operator}({','.join(dotted(value) for value in node.values)})"
-    return ast.dump(node, include_attributes=False)
+    # Python before 3.14 also writes a call's empty lists; the register holds the short form.
+    return ast.dump(node, include_attributes=False).replace(", args=[]", "").replace(", keywords=[]", "")
 
 
 class Inventory(ast.NodeVisitor):

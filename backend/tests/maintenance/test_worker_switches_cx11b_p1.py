@@ -5,6 +5,7 @@ import pytest
 from django.db import connection
 from django.utils import timezone
 
+from apps.integrations.notify import NotificationResult
 from apps.maintenance.models import MaintenanceSchedule
 from apps.maintenance.repairs.maintenance_subjects import create_schedule
 from apps.operations.models_reminders import ReminderSchedule
@@ -34,8 +35,11 @@ def test_reminder_worker_off_preserves_schedule_and_restore_dispatches_once(feat
     if source == "maintenance.due":
         row = MaintenanceSchedule.objects.create(machine=w.machine, description="Retained machine inspection",
             interval_days=30, next_due=due, created_by=w.manager)
-        monkeypatch.setattr("apps.maintenance.reminders.notify_maintenance_lifecycle",
-                            lambda schedule, event: sent.append((schedule.pk, event)))
+        def hand_over(schedule, event):  # the real adapter answers None only when it failed
+            sent.append((schedule.pk, event))
+            return NotificationResult(True)
+
+        monkeypatch.setattr("apps.maintenance.reminders.notify_maintenance_lifecycle", hand_over)
     else:
         room = source == "maintenance.rooms"
         row = create_schedule(w.manager, w.space, subject_type="bookable_space" if room else "inventory_product",

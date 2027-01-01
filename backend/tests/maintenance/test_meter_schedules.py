@@ -7,6 +7,7 @@ import pytest
 from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
+from apps.integrations.notify import NotificationResult
 from apps.maintenance import services
 from apps.maintenance.models import MaintenanceSchedule
 from apps.maintenance.meters import meter_due, readings
@@ -77,8 +78,11 @@ def test_meter_reminder_is_tenant_scoped_and_occurrence_changes_on_completion(mo
     message = reminders_meters.build(space, reminder, now, ZoneInfo("UTC"))
     assert message is not None
     sent = []
-    monkeypatch.setattr(reminders_meters.reminders, "notify_maintenance_lifecycle",
-                        lambda row, event, **kwargs: sent.append(kwargs["due_reason"]))
+    def hand_over(row, event, **kwargs):  # the real adapter answers None only when it failed
+        sent.append(kwargs["due_reason"])
+        return NotificationResult(True)
+
+    monkeypatch.setattr(reminders_meters.reminders, "notify_maintenance_lifecycle", hand_over)
     reminders_meters.dispatch(space, reminder, message, now, ZoneInfo("UTC"))
     assert sent == ["Usage-based maintenance is due."]
     services.complete_due(schedule, actor=actor, summary="Done")

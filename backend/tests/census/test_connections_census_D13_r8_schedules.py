@@ -6,9 +6,11 @@ from django.utils import timezone
 
 from apps.operations.models_report_schedules import ReportSchedule
 from apps.operations.report_registry import REPORT_REGISTRY
+from tests.account_split.sweep_helpers import make_role_account
 from tests.census.read_sites_census_D13 import reader_cycle
 from tests.census.round8_readers_census_D13 import SCHEDULE_CLAIM, SCHEDULE_RUN_NOW, schedule_features, schedule_unowned
 from tests.census.switches_census_D13 import world
+from tests.modules.switch_matrix_object_helpers import client_for
 
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_reports]
 FEATURES = schedule_features()
@@ -25,8 +27,11 @@ def _world(feature):
     modules = {'reports'} | {part for part in parts if '.' not in part}
     features = {feature} | {part for part in parts if '.' in part}
     space = world('d13-schedule', modules, features=features)
+    # A schedule runs only for its owner, and a report with names only for space staff (decision 2337).
+    owner = make_role_account(space, role_slug="space_manager", username="d13-schedule-owner")
+    space._schedule_owner = owner
     schedule = ReportSchedule.objects.create(
-        makerspace=space, report_key=definition.key, next_run_at=timezone.now(),
+        makerspace=space, report_key=definition.key, next_run_at=timezone.now(), created_by=owner,
         format=definition.allowed_formats[0], cadence='weekly', is_active=True)
     return space, schedule
 
@@ -49,7 +54,7 @@ def test_schedule_claim_reads_the_reports_capability_both_ways(feature):
 def test_run_now_refuses_while_the_reports_capability_is_off(feature):
     assert connection.get_autocommit()
     space, schedule = _world(feature)
-    client = space._d13_settings_client
+    client = client_for(space._schedule_owner, space, False)  # the platform root is not this space's staff
 
     def call():
         response = client.post(reverse('report-schedule-run-now', args=[schedule.pk]),

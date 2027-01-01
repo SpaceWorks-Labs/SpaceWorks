@@ -36,13 +36,19 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     subject_id = serializers.SerializerMethodField()
     subject_label = serializers.SerializerMethodField()
     assignee_id = serializers.IntegerField(read_only=True, allow_null=True)
+    my_moves = serializers.SerializerMethodField(
+        help_text="With `assignee=me`: the statuses the caller may move this order to. Otherwise null.")
 
     class Meta:
         model = WorkOrder
         fields = ["id", "subject_type", "subject_id", "subject_label", "title", "description", "priority", "status",
                   "takes_machine_down", "due_on", "assignee_id", "resolution", "schedule_id", "log_id",
-                  "created_at", "updated_at", "started_at", "closed_at"]
+                  "created_at", "updated_at", "started_at", "closed_at", "my_moves"]
         read_only_fields = fields
+
+    def get_my_moves(self, row) -> list[str] | None:
+        moves = self.context.get("moves")
+        return moves(row) if moves else None
 
     def get_subject_id(self, row) -> int:
         return row.machine_id or row.product_id or row.asset_id or row.space_id
@@ -157,8 +163,8 @@ class WorkOrderListView(APIView):
                                OpenApiParameter("page", int, required=False), *QUEUE_PARAMETERS],
                    responses={200: WorkOrderPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        rows = narrow_orders(visible(request.user, _space(request.user, makerspace_id)), request.query_params,
-                             request.user)
+        space = _space(request.user, makerspace_id)
+        rows = narrow_orders(visible(request.user, space), request.query_params, request.user)
         if machine_id := ascii_int(request.query_params.get("machine")):
             rows = rows.filter(machine_id=machine_id)
         counts = status_counts(rows)
@@ -168,7 +174,9 @@ class WorkOrderListView(APIView):
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows.select_related("machine", "product", "asset", "space"),
                                            request, view=self)
-        response = paginator.get_paginated_response(WorkOrderSerializer(page, many=True).data)
+        mine = request.query_params.get("assignee") == "me"
+        context = {"moves": service.moves_for(request.user, space)} if mine else {}
+        response = paginator.get_paginated_response(WorkOrderSerializer(page, many=True, context=context).data)
         response.data["status_counts"] = counts
         return response
 

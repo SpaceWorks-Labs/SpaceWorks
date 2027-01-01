@@ -44,6 +44,23 @@ def may_manage(actor, order):
     return allowed or technician_may_work_order(actor, order)
 
 
+def moves_for(actor, space):
+    """What `move` accepts from `actor` for an order of `space` the list showed, so a screen
+    offers only those steps. The list has already applied the area switches `_check` reads."""
+    from .repairs.authority import works_own_order
+    own = works_own_order(actor, space.pk)
+
+    def moves(order):
+        if not ((own and order.assignee_id == actor.pk) or may_manage(actor, order)):
+            return []
+        allowed = EDGES.get(order.status, set())
+        if order.subject_type == WorkOrder.Subject.MACHINE and not order.machine.is_active:
+            allowed = allowed - {S.DONE}  # a retired machine takes no maintenance log
+        return sorted(allowed)
+
+    return moves
+
+
 def _check(actor, order, *, authorized=False):
     require_capability(order.makerspace_id, FEATURES[order.subject_type])
     issue = getattr(order, "issue", None) if order.pk else None

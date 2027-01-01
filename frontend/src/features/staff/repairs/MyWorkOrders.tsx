@@ -1,19 +1,22 @@
 import { ph, t } from "@lingui/core/macro";
+import { useState } from "react";
 
 import { ErrorBlock, ListRow, StatusPill } from "../../../components/ui";
 import { formatDate } from "../../../lib/format";
 import {
-  STATUS_LABELS, statusTone, useMoveWorkOrder, useWorkOrders,
+  STATUS_LABELS, statusTone, useMoveWorkOrder, useWorkOrders, type WorkOrder,
 } from "../panels/machine/workOrders/workOrdersApi";
+import { WorkOrderCloseDialog } from "../panels/machine/workOrders/WorkOrderCloseDialog";
 
 /**
  * persona-fx-machines F11: the work orders assigned to me that no repair issue carries (an issue's
- * order already shows as that issue above). The server scopes the rows (`assignee=me`); start and
- * resume go through the same work-order status route as the Machines console.
+ * order already shows as that issue above). The server scopes the rows (`assignee=me`) and says which
+ * steps it accepts (`my_moves`); start, hold and close are the Machines console's route and dialog.
  */
 export function MyWorkOrders({ makerspaceId }: { makerspaceId: number }) {
   const query = useWorkOrders(makerspaceId, "assignee=me&status=open,in_progress,on_hold");
   const move = useMoveWorkOrder();
+  const [closing, setClosing] = useState<WorkOrder | null>(null);
   const rows = query.data ?? [];
   // A failed load is not "no work": say so, or a technician walks away from an assigned job.
   const status = (query.error as { status?: number } | null)?.status;
@@ -28,9 +31,14 @@ export function MyWorkOrders({ makerspaceId }: { makerspaceId: number }) {
       meta={[order.subject_label, order.due_on ? t`Due ${ph({ dueOn: formatDate(new Date(`${order.due_on}T00:00:00`)) })}` : ""].filter(Boolean).join(" · ")}
       right={<span className="flex flex-wrap items-center gap-2">
         <StatusPill tone={statusTone(order.status)} label={STATUS_LABELS[order.status]} />
-        {order.status !== "in_progress" ? <button type="button" className="desk-button-ghost min-h-11" disabled={move.isPending}
+        {order.my_moves?.includes("in_progress") ? <button type="button" className="desk-button-ghost min-h-11" disabled={move.isPending}
           onClick={() => move.mutate({ id: order.id, status: "in_progress" })}>
           {order.status === "on_hold" ? t`Resume work` : t`Start work`}</button> : null}
+        {order.my_moves?.includes("on_hold") ? <button type="button" className="desk-button-ghost min-h-11" disabled={move.isPending}
+          onClick={() => move.mutate({ id: order.id, status: "on_hold" })}>{t`Put on hold`}</button> : null}
+        {order.my_moves?.includes("done") ? <button type="button" className="desk-button-ghost min-h-11" disabled={move.isPending}
+          onClick={() => setClosing(order)}>{t`Close work order`}</button> : null}
       </span>} /></li>)}</ul>
+    {closing ? <WorkOrderCloseDialog makerspaceId={makerspaceId} order={closing} onClose={() => setClosing(null)} /> : null}
   </section>;
 }

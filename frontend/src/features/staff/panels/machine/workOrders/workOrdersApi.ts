@@ -14,6 +14,8 @@ export type WorkOrder = {
   takes_machine_down: boolean; due_on: string | null; assignee_id: number | null; resolution: string;
   schedule_id: number | null; log_id: number | null; created_at: string; updated_at: string;
   started_at: string | null; closed_at: string | null;
+  /** Only on an `assignee=me` list: the statuses the server accepts from the caller. */
+  my_moves?: WorkOrderStatus[] | null;
 };
 export type WorkOrderInput = {
   subject_type: "machine"; subject_id: number; title: string; description?: string; priority: WorkOrderPriority;

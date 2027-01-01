@@ -49,7 +49,7 @@ describe("RepairsPanel", () => {
     const order = { id: 31, subject_type: "machine", subject_id: 2, subject_label: "Laser A", title: "Replace belt",
       description: "", priority: "normal", status: "open", takes_machine_down: false, due_on: null, assignee_id: 7,
       resolution: "", schedule_id: null, log_id: null, created_at: "2026-11-01T10:00:00Z", updated_at: "2026-11-01T10:00:00Z",
-      started_at: null, closed_at: null };
+      started_at: null, closed_at: null, my_moves: ["cancelled", "in_progress", "on_hold"] };
     api.staffRequest.mockImplementation((path: string) => Promise.resolve(String(path).includes("/work-orders")
       ? { count: 1, next: null, previous: null, results: [order] } : { count: 0, next: null, previous: null, results: [] }));
     show(["work_repairs"]);

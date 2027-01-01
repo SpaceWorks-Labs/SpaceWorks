@@ -135,3 +135,20 @@ def test_a_restricted_technician_keeps_the_assigned_order_as_before():
     person.save(update_fields=["access_status"])
 
     assert visible(User.objects.get(pk=person.pk), w.space).filter(pk=mine.pk).exists()
+
+
+def test_the_my_jobs_list_names_the_steps_the_server_accepts():
+    w, person, mine, _other = _setup("wo-assignee-moves")
+
+    def moves(query="?assignee=me"):
+        return {row["id"]: row["my_moves"] for row in _list(w, person, query).json()["results"]}
+
+    assert moves() == {mine.pk: ["cancelled", "in_progress", "on_hold"]}
+    assert moves("") == {mine.pk: None}
+    assert _move(person, mine).status_code == 200
+    assert moves() == {mine.pk: ["cancelled", "done", "on_hold"]}
+    w.machines[0].is_active = False
+    w.machines[0].save(update_fields=["is_active"])
+    assert moves() == {mine.pk: ["cancelled", "on_hold"]}
+    assert _move(person, mine, "done").status_code >= 400
+    assert _move(person, mine, "on_hold").status_code == 200

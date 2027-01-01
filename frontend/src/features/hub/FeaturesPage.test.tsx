@@ -81,14 +81,14 @@ describe("FeaturesPage", () => {
     for (const key of moduleKeys()) expect(findDoc(moduleDocs(key).slice("/docs/".length))).toBeDefined();
   });
 
-  it("marks Features current in the hub header, closes with Patch beside teal actions, and has no axe violations", async () => {
+  it("marks Features current in the hub header, closes with Woku beside teal actions, and has no axe violations", async () => {
     const { container } = renderPage();
     const nav = screen.getAllByRole("navigation", { name: "Main" })[0];
     expect(within(nav).getByRole("link", { name: "Features" })).toHaveAttribute("aria-current", "page");
     expect(screen.getByRole("heading", { level: 1, name: "Everything Space Works does, module by module." })).toBeInTheDocument();
     const cta = screen.getByRole("heading", { level: 2, name: "Start with what you run today." }).closest("section")!;
-    expect(cta.querySelector("[data-patch-moment]")).toHaveAttribute("aria-hidden", "true");
-    expect(cta.querySelector(".sw-hub-cta-primary")).toBeNull(); // Patch is the bold moment: no orange beside it
+    expect(cta.querySelector("[data-woku='moment']")).toHaveAttribute("aria-hidden", "true");
+    expect(cta.querySelector(".sw-hub-cta-primary")).toBeNull(); // Woku is the bold moment: no orange beside it
     await expectNoA11yViolations(container);
   });
 });

@@ -31,24 +31,25 @@ describe("route-level error boundary (member, public and kiosk trees)", () => {
     expect(screen.queryByRole("link", { name: "Go to the home page" })).not.toBeInTheDocument();
   });
 
-  it("shows Patch after the actions on the whole-page card only, never on kiosk, TV or staff screens", () => {
+  it("shows Woku after the actions on the whole-page card only, never on kiosk, TV or staff screens", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     const crash = (path: string, escapeHref?: string) => {
       window.history.pushState({}, "", path);
       return render(<DelightProvider enabled><StaffPanelErrorBoundary resetKey={path} escapeHref={escapeHref}><Boom explode /></StaffPanelErrorBoundary></DelightProvider>);
     };
     const page = crash("/m/forge/x", "/");
-    const patch = page.container.querySelector("[data-patch]")!;
-    expect(patch).toHaveAttribute("aria-hidden", "true");
+    const woku = page.container.querySelector("[data-woku]")!;
+    expect(woku).toHaveAttribute("aria-hidden", "true");
+    expect(woku).toHaveAttribute("data-woku", "something-broke");
     // After the way home, never next to the box logo at the top.
-    expect(screen.getByRole("link", { name: "Go to the home page" }).compareDocumentPosition(patch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Go to the home page" }).compareDocumentPosition(woku) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     page.unmount();
     for (const path of ["/m/forge/kiosk/0b7c4d1e-1111-4222-8333-944455556666", "/display", "/m/forge/stats/tv", "/scanner", "/m/forge/admin"]) {
       const { container, unmount } = crash(path, "/");
-      expect(container.querySelector("[data-patch]"), path).toBeNull();
+      expect(container.querySelector("[data-woku]"), path).toBeNull();
       unmount();
     }
-    expect(crash("/m/forge/x").container.querySelector("[data-patch]")).toBeNull(); // a staff tab: no escapeHref
+    expect(crash("/m/forge/x").container.querySelector("[data-woku]")).toBeNull(); // a staff tab: no escapeHref
     window.history.pushState({}, "", "/");
   });
 
@@ -64,8 +65,8 @@ describe("route-level error boundary (member, public and kiosk trees)", () => {
     const { container } = render(<DelightProvider enabled><StaffPanelErrorBoundary resetKey="/m/forge/x" escapeHref="/"><Boom explode /></StaffPanelErrorBoundary></DelightProvider>);
     expect(screen.getAllByRole("link", logo)).toHaveLength(1);
     expect(screen.getAllByRole("main")).toHaveLength(1);
-    const patch = container.querySelector("[data-patch]")!;
-    expect(screen.getByRole("link", { name: "Go to the home page" }).compareDocumentPosition(patch) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const woku = container.querySelector("[data-woku]")!;
+    expect(screen.getByRole("link", { name: "Go to the home page" }).compareDocumentPosition(woku) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     window.history.pushState({}, "", "/");
   });
 });

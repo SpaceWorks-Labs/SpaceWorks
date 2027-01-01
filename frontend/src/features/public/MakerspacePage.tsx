@@ -1,5 +1,5 @@
 import { t } from "@lingui/core/macro";
-import { PatchWalkLoader } from "../../components/delight/PatchWalkLoader";
+import { WokuWalkLoader } from "../../components/delight/WokuWalkLoader";
 import { publicErrorState } from "../inventory/publicErrorState";
 import { ClosedNoticeBanner } from "./ClosedNoticeBanner";
 import { PublicSpaceNotices } from "../community/notices/PublicSpaceNotices";
@@ -53,7 +53,7 @@ export function MakerspacePage({ profileSlug, profileOnly = false }: { profileSl
     if (bootstrapQuery.error) return <PublicLayout state={publicErrorState(bootstrapQuery.error, { surface: "makerspace" }, () => { void bootstrapQuery.refetch(); })}
       makerspace={{ name: "Space Works", slug: makerspaceSlug, homeHref: path() }} nav={[]}
       header={{ title: t`Public page` }} footer={{ links: [] }}><span /></PublicLayout>;
-    return <PatchWalkLoader label={t`Opening Space Works…`} />;
+    return <WokuWalkLoader label={t`Opening Space Works…`} />;
   }
   const families = new Set(publicFamilies(bootstrap));
   const name = bootstrap.branding.display_name || bootstrap.makerspace.name || formatSlug(makerspaceSlug) || nounTitleOf(bootstrap.makerspace);

@@ -1,35 +1,36 @@
 import { useEffect, useRef, useState } from "react";
-import { PawPrint } from "lucide-react";
+import { Footprints } from "lucide-react";
 import { useReducedMotion } from "./DelightProvider";
-import { PATCH, PATCH_WALK } from "./patchArt";
-import { usePatchTheme } from "./usePatch";
-import "./patch.css";
+import { WOKU, WOKU_POSES, WOKU_WALK } from "./wokuArt";
+import { useWokuTheme } from "./useWoku";
+import "./woku.css";
 
-// The walk sheets and their timing live in the shared art map (patchArt.ts); re-exported for the tests.
-export { PATCH };
+// The walk sheets and their timing live in the shared art map (wokuArt.ts); re-exported for the tests.
+export { WOKU };
 
 type Facing = "left" | "right";
 type Print = { id: number; x: number; facing: Facing };
 const WIDTH = 128; // half the 256 px frame: crisp on 2x screens, never upscaled
-const SPEED = 0.18; // px per ms, a trot
-const WANDER_AFTER = 4000; // idle ms before Patch strolls off on its own
-const NAP_AFTER = 15000; // idle ms before Patch naps on walk frame 6 (eyes closed, as drawn)
-const PRINT_EVERY = 40; // px walked between paw prints
+const SPEED = 0.18; // px per ms, a brisk walk
+const WANDER_AFTER = 4000; // idle ms before Woku strolls off on its own
+const NAP_AFTER = 15000; // idle ms before Woku naps on walk frame 6 (eyes closed, as drawn)
+const PRINT_EVERY = 40; // px walked between boot prints
 const MAX_PRINTS = 6;
 
 /**
- * The 404 page's pet. Patch trots along the bottom of the screen towards the pointer or a tap,
+ * The 404 page's pet. Woku stands shrugging in his "lost-page" pose, then walks along the bottom of the screen towards the pointer or a tap,
  * using the approved left-facing sheet when heading left (never a CSS flip), wanders when left
- * alone and then naps. Decorative only: hidden from assistive tech, no pointer events, and still
- * under reduced motion. The behaviour is adapted from AGPL-3.0 code; the attribution is in NOTICE.
+ * alone and then naps. Decorative only: hidden from assistive tech, no pointer events; under reduced
+ * motion he never leaves the lost-page still. The behaviour is adapted from AGPL-3.0 code; the attribution is in NOTICE.
  */
-export function NotFoundPatch() {
+export function NotFoundWoku() {
   const reduced = useReducedMotion();
   // Only the current theme's sheet is set, so only it downloads.
-  const theme = usePatchTheme();
+  const theme = useWokuTheme();
   const body = useRef<HTMLDivElement>(null);
   const [facing, setFacing] = useState<Facing>("right");
   const [napping, setNapping] = useState(false);
+  const [moved, setMoved] = useState(false);
   const [prints, setPrints] = useState<Print[]>([]);
 
   useEffect(() => {
@@ -39,10 +40,11 @@ export function NotFoundPatch() {
     let last: number | null = null, lastInput = 0, stride = 0, travelled = 0, nextPrint = 0, raf = 0;
     let face: Facing = "right", asleep = false;
     // Positions and frames are written straight to the DOM each frame; React state changes
-    // only when the facing, the nap or the paw prints change.
+    // only when the facing, the nap or the boot prints change.
     const aim = (centre: number) => {
       target = Math.max(0, Math.min(limit(), centre - WIDTH / 2));
       if (Math.abs(target - x) < 2) return;
+      setMoved(true);
       const next: Facing = target < x ? "left" : "right";
       if (next !== face) { face = next; setFacing(next); }
     };
@@ -60,10 +62,10 @@ export function NotFoundPatch() {
       else if (arrived && !asleep && idle > WANDER_AFTER && Math.random() < dt / 2000) aim(Math.random() * window.innerWidth);
       const step = Math.sign(target - x) * Math.min(Math.abs(target - x), SPEED * dt);
       x += step;
-      let frame = asleep ? PATCH_WALK.napFrame : 0;
+      let frame = asleep ? WOKU_WALK.napFrame : 0;
       if (step !== 0) {
         stride += dt; travelled += Math.abs(step);
-        frame = Math.floor(stride / PATCH_WALK.frameMs) % PATCH_WALK.frames;
+        frame = Math.floor(stride / WOKU_WALK.frameMs) % WOKU_WALK.frames;
         if (travelled >= PRINT_EVERY) {
           travelled = 0;
           const print = { id: nextPrint++, x: x + WIDTH / 2, facing: face };
@@ -72,7 +74,7 @@ export function NotFoundPatch() {
       }
       if (body.current) {
         body.current.style.transform = `translateX(${x}px)`;
-        body.current.style.setProperty("--sw-patch-frame", `${-frame * WIDTH}px`);
+        body.current.style.setProperty("--sw-woku-frame", `${-frame * WIDTH}px`);
       }
       raf = requestAnimationFrame(tick);
     };
@@ -86,14 +88,15 @@ export function NotFoundPatch() {
     };
   }, [reduced]);
 
-  const walkSheet = (facing === "left" ? PATCH.walkLeft : PATCH.walkRight)[theme];
-  return <div aria-hidden="true" className="sw-patch-pet" data-patch-pet="">
-    {prints.map(print => <PawPrint key={print.id} size={14} className="sw-patch-print"
+  const walkSheet = (facing === "left" ? WOKU.walkLeft : WOKU.walkRight)[theme];
+  return <div aria-hidden="true" className="sw-woku-pet" data-woku="pet">
+    {prints.map(print => <Footprints key={print.id} size={14} className="sw-woku-print"
       style={{ left: print.x - 7, rotate: print.facing === "left" ? "-90deg" : "90deg" }} />)}
-    <div ref={body} className="sw-patch-pet-body" data-facing={facing} data-napping={napping ? "" : undefined}
+    <div ref={body} className="sw-woku-pet-body" data-facing={facing} data-napping={napping ? "" : undefined}
       style={reduced ? { left: "50%", transform: "translateX(-50%)" } : undefined}>
-      <span className="sw-patch-pet-sprite" style={{ backgroundImage: `url(${walkSheet})` }} />
-      {napping ? <span className="sw-patch-z">z</span> : null}
+      {moved && !reduced ? <span className="sw-woku-pet-sprite" style={{ backgroundImage: `url(${walkSheet})` }} />
+        : <img alt="" className="sw-woku-pet-still" src={WOKU_POSES["lost-page"][theme]} width={96} height={96} draggable={false} />}
+      {napping ? <span className="sw-woku-z">z</span> : null}
     </div>
   </div>;
 }

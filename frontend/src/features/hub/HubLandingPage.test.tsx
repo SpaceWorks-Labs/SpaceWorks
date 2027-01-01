@@ -211,13 +211,13 @@ describe("HubLandingPage", () => {
     expect(within(footer).getByRole("link", { name: "Features" })).toHaveAttribute("href", "/features");
   });
 
-  it("puts Patch beside the apps copy only, away from the symbol pattern and with no ID-card showcase", () => {
+  it("puts Woku beside the apps copy only, away from the symbol pattern and with no ID-card showcase", () => {
     const { container } = renderLanding();
-    const patches = container.querySelectorAll("[data-patch-moment]");
-    expect(patches).toHaveLength(1);
-    expect(patches[0]).toHaveAttribute("aria-hidden", "true");
-    expect(patches[0].closest("#apps")).not.toBeNull();
-    expect(patches[0].closest(".sw-hub-seq")).toBeNull();
+    const wokus = container.querySelectorAll("[data-woku='moment']");
+    expect(wokus).toHaveLength(1);
+    expect(wokus[0]).toHaveAttribute("aria-hidden", "true");
+    expect(wokus[0].closest("#apps")).not.toBeNull();
+    expect(wokus[0].closest(".sw-hub-seq")).toBeNull();
     expect(container.querySelector("[data-sample-id-card]")).toBeNull();
   });
 

@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { ArrowRight, BookOpen, Boxes, Braces, GraduationCap, Network, Search, Server, Smartphone, Tablet, TabletSmartphone } from "lucide-react";
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { PatchMoment } from "../../../components/delight/PatchMoment";
+import { WokuMoment } from "../../../components/delight/WokuMoment";
 import { DOCS_LINKS } from "../hubLinks";
 import { SearchField } from "../../../components/ui/SearchField";
 
@@ -19,8 +19,8 @@ export function AppsSection() {
       <div className="grid content-start gap-5">
         <h2 id="apps-title" className="sw-hub-h2">{t`On every phone, in the browser.`}</h2>
         <p className="sw-hub-lede">{t`Everything works in your phone's browser today. Apps for Android and iPhone are in development.`}</p>
-        {/* Patch is this section's one bold moment (brand rules): no symbol pattern here, nothing orange beside it. */}
-        <PatchMoment className="mt-2" />
+        {/* Woku is this section's one bold moment (brand rules): no symbol pattern here, nothing orange beside it. */}
+        <WokuMoment className="mt-2" />
       </div>
       <ul className="grid">
         {rows.map(({ icon: Icon, title, body, inDevelopment }) => <li key={title} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-start gap-4 border-t border-line py-5 last:border-b">

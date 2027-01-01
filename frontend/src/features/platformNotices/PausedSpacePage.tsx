@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { CenteredCardLayout } from "../../components/layouts";
 import type { Action } from "../../components/ui";
-import { PatchHero } from "../../components/delight/PatchHero";
+import { WokuPose } from "../../components/delight/WokuPose";
 import { PausedCopyHint } from "./OperatorContact";
 
 /** English source text, kept for tests and the server's generic reason; render through `t`, never these constants. */
@@ -19,5 +19,5 @@ export function PausedSpacePage({ name, reason, primary, escape }: { name?: stri
       <p>{reason && reason !== GENERIC_PAUSE_REASON ? reason : t`This space is paused by the platform operator.`}</p>
       <p className="mt-2">{t`Nothing here is deleted. Check back later, or contact the space if you need something urgently.`}</p>
       <PausedCopyHint />
-    </>} primary={primary} escape={escape} mascot={<PatchHero />} />;
+    </>} primary={primary} escape={escape} mascot={<WokuPose pose="nothing-here" />} />;
 }

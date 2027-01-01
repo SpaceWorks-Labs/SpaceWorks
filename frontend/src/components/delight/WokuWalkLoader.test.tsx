@@ -2,7 +2,7 @@ import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { RouteFallback } from "../../features/public/FamilyHome";
 import { DelightProvider } from "./DelightProvider";
-import { PatchWalkLoader } from "./PatchWalkLoader";
+import { WokuWalkLoader } from "./WokuWalkLoader";
 
 function motion(reduced: boolean) {
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: reduced && query.includes("reduce"), media: query,
@@ -19,19 +19,19 @@ const settle = (how: "resolve" | "reject") => act(async () => {
   decodes.splice(0).forEach(decode => (how === "resolve" ? decode.resolve() : decode.reject(new Error("bad sheet"))));
 });
 const at = (path: string) => window.history.pushState({}, "", path);
-const walk = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-patch='walk']");
+const walk = (container: HTMLElement) => container.querySelector<HTMLElement>("[data-woku='walk']");
 const box = (container: HTMLElement) => container.querySelector(".sw-box-loader");
 const later = (ms: number) => act(() => { vi.advanceTimersByTime(ms); });
 beforeEach(() => { vi.useFakeTimers(); motion(false); decodes = []; vi.stubGlobal("Image", FakeImage); });
 afterEach(() => {
-  // Unmount under fake timers and let the module-wide hand-off expire, so no test starts on Patch.
+  // Unmount under fake timers and let the module-wide hand-off expire, so no test starts on Woku.
   cleanup();
   vi.advanceTimersByTime(1000);
   vi.useRealTimers(); vi.unstubAllGlobals(); at("/"); document.documentElement.classList.remove("dark");
 });
 
-describe("PatchWalkLoader", () => {
-  it("keeps the box for fast loads, then walks Patch in its place once the sheet has decoded", async () => {
+describe("WokuWalkLoader", () => {
+  it("keeps the box for fast loads, then walks Woku in its place once the sheet has decoded", async () => {
     at("/features");
     const { container } = render(<DelightProvider enabled><RouteFallback /></DelightProvider>);
     later(500);
@@ -40,15 +40,15 @@ describe("PatchWalkLoader", () => {
     expect(decodes).toHaveLength(0); // a fast load downloads nothing
     later(700);
     // The sheet is loading: the box stays until it can be drawn, never a blank gap.
-    expect(decodes.map(decode => decode.src)).toEqual(["/brand/patch/patch-walk-right.webp"]);
+    expect(decodes.map(decode => decode.src)).toEqual(["/brand/woku/woku-walk-right.webp"]);
     expect(box(container)).not.toBeNull();
     expect(walk(container)).toBeNull();
     await settle("resolve");
     expect(box(container)).toBeNull();
-    const patch = walk(container)!;
-    expect(patch).toHaveAttribute("aria-hidden", "true");
-    expect(patch).toHaveAttribute("data-walking");
-    expect(patch.style.backgroundImage).toContain("/brand/patch/patch-walk-right.webp");
+    const woku = walk(container)!;
+    expect(woku).toHaveAttribute("aria-hidden", "true");
+    expect(woku).toHaveClass("sw-woku-walk");
+    expect(woku.style.backgroundImage).toContain("/brand/woku/woku-walk-right.webp");
     expect(screen.getAllByRole("status")).toHaveLength(1);
     expect(screen.getByRole("status", { name: "Opening Space Works…" })).toBeInTheDocument();
   });
@@ -64,14 +64,14 @@ describe("PatchWalkLoader", () => {
     expect(screen.getByRole("status", { name: "Opening Space Works…" })).toBeInTheDocument();
   });
 
-  it("hands Patch to the next loader of a chain at once, and starts on the box again after a pause", async () => {
+  it("hands Woku to the next loader of a chain at once, and starts on the box again after a pause", async () => {
     at("/features");
     const first = render(<DelightProvider enabled><RouteFallback /></DelightProvider>);
     later(1000);
     await settle("resolve");
     expect(walk(first.container)).not.toBeNull();
     first.unmount();
-    const second = render(<DelightProvider enabled><PatchWalkLoader label="Loading site…" /></DelightProvider>);
+    const second = render(<DelightProvider enabled><WokuWalkLoader label="Loading site…" /></DelightProvider>);
     expect(walk(second.container)).not.toBeNull();
     expect(box(second.container)).toBeNull();
     second.unmount();
@@ -81,22 +81,27 @@ describe("PatchWalkLoader", () => {
     expect(walk(third.container)).toBeNull();
   });
 
-  it("uses the dark sheet in the dark theme and stands still under reduced motion", async () => {
+  it("shows the thinking still, not the walk, under reduced motion, dark file in the dark theme", async () => {
     at("/m/forge");
     motion(true);
     document.documentElement.classList.add("dark");
-    const { container } = render(<DelightProvider enabled><PatchWalkLoader label="Loading site…" /></DelightProvider>);
+    const { container } = render(<DelightProvider enabled><WokuWalkLoader label="Loading site…" /></DelightProvider>);
     later(1200);
-    expect(decodes.map(decode => decode.src)).toEqual(["/brand/patch/patch-walk-right-dark.webp"]);
+    expect(decodes.map(decode => decode.src)).toEqual(["/brand/woku/thinking-dark.webp"]);
     await settle("resolve");
-    const patch = walk(container)!;
-    expect(patch.style.backgroundImage).toContain("/brand/patch/patch-walk-right-dark.webp");
-    expect(patch).not.toHaveAttribute("data-walking");
+    expect(walk(container)).toBeNull();
+    const still = container.querySelector("[data-woku='thinking']")!;
+    expect(still.tagName).toBe("IMG");
+    expect(still).toHaveAttribute("src", "/brand/woku/thinking-dark.webp");
+    expect(still).toHaveAttribute("alt", "");
+    expect(still).toHaveAttribute("aria-hidden", "true");
+    expect(still).toHaveAttribute("width", "112");
+    expect(container.querySelectorAll("[data-woku]")).toHaveLength(1);
   });
 
   it("stays the box with delight off and on kiosk, TV, station, staff and presence-wall routes", () => {
     at("/features");
-    const off = render(<DelightProvider enabled={false}><PatchWalkLoader label="Loading" /></DelightProvider>);
+    const off = render(<DelightProvider enabled={false}><WokuWalkLoader label="Loading" /></DelightProvider>);
     later(5000);
     expect(walk(off.container)).toBeNull();
     expect(box(off.container)).not.toBeNull();
@@ -110,6 +115,6 @@ describe("PatchWalkLoader", () => {
       expect(box(container), path).not.toBeNull();
       unmount();
     }
-    expect(decodes).toHaveLength(0); // where Patch may not show, its sheet is never fetched
+    expect(decodes).toHaveLength(0); // where Woku may not show, its sheet is never fetched
   });
 });

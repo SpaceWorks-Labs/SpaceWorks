@@ -1,7 +1,7 @@
 import { t } from "@lingui/core/macro";
 import { LogoLoader } from "./components/LogoLoader";
-import { PatchHero } from "./components/delight/PatchHero";
-import { PatchWalkLoader } from "./components/delight/PatchWalkLoader";
+import { WokuPose } from "./components/delight/WokuPose";
+import { WokuWalkLoader } from "./components/delight/WokuWalkLoader";
 import { ProgrammeDelight } from "./features/events/programme/ProgrammeDelight";
 import { ReauthenticationDialog } from "./features/auth/ReauthenticationDialog";
 import { ChooseUsernameGate } from "./features/profile/username/ChooseUsernameGate";
@@ -65,7 +65,7 @@ function AppContent() {
   const retry = { label: t`Retry`, pending: Boolean(bootstrapQuery?.isFetching), pendingLabel: t`Retrying…`,
     onClick: () => { if (bootstrapQuery) void bootstrapQuery.refetch(); else window.location.reload(); } };
   if (!accountUtility && tenant.mode === "single" && tenant.loading) {
-    return <PatchWalkLoader label={t`Loading site…`} />;
+    return <WokuWalkLoader label={t`Loading site…`} />;
   }
   if (!accountUtility && tenant.mode === "single" && (tenant.error as { code?: string } | null)?.code === "space_paused") {
     return <PausedSpacePage primary={retry} />;
@@ -76,7 +76,7 @@ function AppContent() {
     return <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "TriangleAlert", tone: "danger" }}
       title={t`Site unavailable`} body={notFound ? t`This makerspace address could not be found. Check the link, or ask the person who runs the site.`
         : t`The site could not be loaded. Check your connection, then try again.`}
-      primary={retry} mascot={<PatchHero />} />;
+      primary={retry} mascot={<WokuPose pose={notFound ? "lost-page" : "something-broke"} />} />;
   }
   return <ProgrammeDelight><AppRoutes mode={tenant.mode} landing={<LandingGate landing={<HubLandingPage />} />} /><ReauthenticationDialog /><ChooseUsernameGate /></ProgrammeDelight>;
 }

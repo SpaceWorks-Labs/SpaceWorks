@@ -77,5 +77,5 @@
 @media (min-width: 768px) { .sw-features-cta { grid-template-columns: minmax(0, 1fr) auto; padding: 48px 48px 0; border-radius: 28px; } }
 .sw-features-cta > div { padding-bottom: 32px; }
 @media (min-width: 768px) { .sw-features-cta > div { padding-bottom: 48px; } }
-.sw-features-patch { justify-self: end; }
-@media print { .sw-features-patch { display: none; } }
+.sw-features-woku { justify-self: end; }
+@media print { .sw-features-woku { display: none; } }

@@ -2,7 +2,7 @@ import { t } from "@lingui/core/macro";
 import { useLocation } from "react-router-dom";
 import { CenteredCardLayout } from "../components/layouts";
 import { useRef, useState } from "react";
-import { NotFoundPatch } from "../components/delight/NotFoundPatch";
+import { NotFoundWoku } from "../components/delight/NotFoundWoku";
 import { eggsAllowed, useDelight, useReducedMotion } from "../components/delight/DelightProvider";
 import { PageMetadata } from "../components/PageMetadata";
 import { LiveStatus } from "../components/ui/LiveStatus";
@@ -16,7 +16,7 @@ export function NotFoundPage() {
   const dragStart = useRef<number | null>(null);
   const match = pathname.match(/^\/m\/([^/]+)/);
   const home = match ? `/m/${match[1]}` : "/";
-  // Patch is the 404's one bold moment; kiosk, scanner and payment paths stay plain.
+  // Woku is the 404's one bold moment; kiosk, scanner and payment paths stay plain.
   const patch = enabled && eggsAllowed(pathname);
   return <><PageMetadata title={t`Page not found`} description={t`The link may be old, or the page moved.`} path={pathname} noindex />
   <CenteredCardLayout state={{ status: "ready" }} media={{ icon: "Compass", tone: "accent" }}
@@ -34,6 +34,6 @@ export function NotFoundPage() {
     </div> : undefined}
     primary={{ label: t`Back to home`, href: home }}
     escape={pathname.startsWith("/admin") ? { label: t`Staff sign-in`, href: "/admin" } : undefined} />
-    {/* The spacer lets the card scroll clear of Patch's fixed strip on short screens. */}
-    {patch ? <><div aria-hidden="true" className="h-28" /><NotFoundPatch /></> : null}</>;
+    {/* The spacer lets the card scroll clear of Woku's fixed strip on short screens. */}
+    {patch ? <><div aria-hidden="true" className="h-28" /><NotFoundWoku /></> : null}</>;
 }

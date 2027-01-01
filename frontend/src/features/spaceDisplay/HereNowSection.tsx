@@ -1,7 +1,7 @@
 import { QueryErrors } from "../../components/ui/QueryErrors";
 import { isRetryable } from "../../lib/api/errors";
 import { t } from "@lingui/core/macro";
-import { PatchMoment } from "../../components/delight/PatchMoment";
+import { WokuMoment } from "../../components/delight/WokuMoment";
 import { MakerspaceSection } from "../public/MakerspaceSection";
 import { useHereNow, type DisplayPrivacy } from "./api";
 import { othersLabel, PersonCard } from "./PersonCard";
@@ -23,7 +23,7 @@ export function HereNowSection({ slug, enabled, privacy, refreshMs }: {
     subtitle={total ? (people.length ? t`Makers checked in at the space.` : t`People are checked in right now.`) : undefined}>
     {total === 0
       ? <div className="flex items-center gap-4 rounded-2xl border border-dashed border-line p-5">
-        <PatchMoment className="sw-features-patch" />
+        <WokuMoment className="sw-features-woku" />
         <LiveStatus className="text-[15px] text-muted">{t`No one is checked in right now.`}</LiveStatus>
       </div>
       : <div className="grid gap-3">

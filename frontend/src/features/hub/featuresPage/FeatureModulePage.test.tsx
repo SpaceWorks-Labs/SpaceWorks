@@ -44,7 +44,7 @@ describe("FeatureModulePage", () => {
 
   it("shows the mascot, never invented UI, while a module has no screenshot", () => {
     renderAt("/features/shop");
-    expect(document.querySelector("[data-shots='0'] [data-patch-moment]")).not.toBeNull();
+    expect(document.querySelector("[data-shots='0'] [data-woku='moment']")).not.toBeNull();
     expect(document.querySelector("img")).toBeNull();
   });
 

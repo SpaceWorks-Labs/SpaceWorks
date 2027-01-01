@@ -3,7 +3,7 @@ import { ArrowRight, Download } from "lucide-react";
 import { useId, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageMetadata } from "../../components/PageMetadata";
-import { PatchMoment } from "../../components/delight/PatchMoment";
+import { WokuMoment } from "../../components/delight/WokuMoment";
 import { moduleLabel } from "../../lib/moduleLabels";
 import { TransitionLink } from "../../lib/motion";
 import { featureCatalogue, NEW_IN_RELEASE, newInRelease } from "./featuresPage/catalogue";
@@ -89,7 +89,7 @@ export function FeaturesPage() {
         <FeatureCoverage />
         <ProductGuide />
       </section>}
-      {/* Patch is this closing section's one bold moment, so its buttons stay teal (no orange beside it). */}
+      {/* Woku is this closing section's one bold moment, so its buttons stay teal (no orange beside it). */}
       <section aria-labelledby="features-cta-title" className="sw-hub-wrap">
         <div className="sw-features-cta">
           <div className="grid content-start gap-4">
@@ -100,7 +100,7 @@ export function FeaturesPage() {
               <Link to="/spaces" className="desk-button min-h-12 gap-2 px-5">{t`Find a live space`}<ArrowRight size={18} aria-hidden="true" /></Link>
             </div>
           </div>
-          <PatchMoment className="sw-features-patch" />
+          <WokuMoment className="sw-features-woku" />
         </div>
       </section>
     </main>

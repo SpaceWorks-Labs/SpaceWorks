@@ -10,7 +10,7 @@ import { fieldError } from "../edit/profileEditApi";
 import { UsernameField, usernameUsable } from "./UsernameField";
 import { clearUsernameReview, takeUsernameReview, useUsernameAccount, usernameKeys, type UsernameAccount, type UsernameStatus } from "./usernameApi";
 import { BoxArt } from "../../../components/BoxSpinner";
-import { PatchHero } from "../../../components/delight/PatchHero";
+import { WokuPose } from "../../../components/delight/WokuPose";
 
 /** Re-checks whether a person session exists; sign-in happens without a navigation, so a short poll beats wiring every sign-in path. */
 function usePersonSession() {
@@ -62,8 +62,8 @@ function Step({ me, blocking, onDone }: { me: UsernameAccount; blocking: boolean
       className="w-full max-w-md rounded-xl border border-line bg-panel p-6 shadow-overlay"
       onKeyDown={event => { if (event.key === "Tab" && panel.current) trapDialogFocus(event.nativeEvent, panel.current);
         if (event.key === "Escape") { event.stopPropagation(); if (!blocking) onDone?.(); } }}>
-      {/* The welcome after a first sign-in: Patch at the top, well away from the box spinner in the button. */}
-      <PatchHero size={96} />
+      {/* The welcome after a first sign-in: Woku at the top, well away from the box spinner in the button. */}
+      <WokuPose pose="welcome" size={96} />
       <h2 id="choose-username-title" className="title-panel">{title}</h2>
       <p id="choose-username-body" className="mt-2 text-sm text-muted">{blocking
         ? t`Every account has a username. It becomes your profile address and is how other members find you. We picked one for you; accept it or change it.`

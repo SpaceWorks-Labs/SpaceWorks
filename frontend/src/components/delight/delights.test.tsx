@@ -30,7 +30,7 @@ beforeEach(() => { at("/m/forge"); window.sessionStorage.clear(); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks(); delete window.__TENANT__; document.documentElement.removeAttribute("data-sw-delight"); });
 const delight = (children: React.ReactNode, eggs = true) => <DelightProvider enabled eggsEnabled={eggs}>{children}</DelightProvider>;
 
-describe("Patch stays on the 404 page", () => {
+describe("Woku stays on the 404 page", () => {
   it("leaves every delight slot on the design-system SVG illustrations", () => {
     motion(false);
     window.__TENANT__ = { uiDelightEnabled: true };
@@ -39,21 +39,21 @@ describe("Patch stays on the 404 page", () => {
     </ProgrammeDelight></MemoryRouter>);
     const sources = [...container.querySelectorAll("img")].map(img => img.getAttribute("src") ?? "");
     expect(sources.length).toBeGreaterThan(0);
-    expect(sources.some(src => src.includes("/brand/patch/"))).toBe(false);
-    expect(container.querySelector("[data-patch]")).toBeNull();
+    expect(sources.some(src => src.includes("/brand/woku/"))).toBe(false);
+    expect(container.querySelector("[data-woku]")).toBeNull();
   });
 
   it("keeps the companion on its SVG art too", () => {
     motion(false);
     const { container } = render(delight(<Companion />));
     fireEvent.click(screen.getByRole("button", { name: /workshop companion/i }));
-    expect(container.innerHTML).not.toContain("/brand/patch/");
+    expect(container.innerHTML).not.toContain("/brand/woku/");
   });
 
-  it("never serves Patch from the kiosk cache", () => {
+  it("never serves Woku from the kiosk cache", () => {
     const request = (path: string) => ({ url: `https://x.test${path}`, method: "GET", mode: "no-cors" as RequestMode, headers: new Headers() });
-    const precache = new Set(["/brand/patch/patch-walk-right.webp", "/brand/icon-192.png"]);
-    expect(cachePolicy(request("/brand/patch/patch-walk-right.webp"), "https://x.test", precache)).toBe("network");
+    const precache = new Set(["/brand/woku/woku-walk-right.webp", "/brand/icon-192.png"]);
+    expect(cachePolicy(request("/brand/woku/woku-walk-right.webp"), "https://x.test", precache)).toBe("network");
     expect(cachePolicy(request("/brand/icon-192.png"), "https://x.test", precache)).toBe("static");
   });
 });

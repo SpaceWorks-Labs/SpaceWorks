@@ -151,17 +151,17 @@ describe("the copy of one's own data (decision 2365)", () => {
   });
 });
 
-describe("Patch on the paused page", () => {
+describe("Woku on the paused page", () => {
   it("shows the hero for members and visitors, never in the staff console or with delight off", () => {
     const paused = (path: string, enabled = true) => {
       window.history.pushState({}, "", path);
       return render(<QueryClientProvider client={new QueryClient()}><DelightProvider enabled={enabled}><PausedSpacePage primary={{ label: "Find another space", href: "/" }} /></DelightProvider></QueryClientProvider>);
     };
     const page = paused("/m/north-lab/member");
-    expect(page.container.querySelector("[data-patch='hero']")).toHaveAttribute("aria-hidden", "true");
+    expect(page.container.querySelector("[data-woku='nothing-here']")).toHaveAttribute("aria-hidden", "true");
     page.unmount();
-    expect(paused("/m/north-lab/admin").container.querySelector("[data-patch]")).toBeNull();
-    expect(paused("/m/north-lab", false).container.querySelector("[data-patch]")).toBeNull();
+    expect(paused("/m/north-lab/admin").container.querySelector("[data-woku]")).toBeNull();
+    expect(paused("/m/north-lab", false).container.querySelector("[data-woku]")).toBeNull();
     window.history.pushState({}, "", "/");
   });
 });

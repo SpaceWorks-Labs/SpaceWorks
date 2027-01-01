@@ -1,5 +1,5 @@
 import { ph, t } from "@lingui/core/macro";
-import { PatchWalkLoader } from "../../components/delight/PatchWalkLoader";
+import { WokuWalkLoader } from "../../components/delight/WokuWalkLoader";
 import { lazy } from "react";
 import { Navigate, useParams, useSearchParams } from "react-router-dom";
 import { PublicLayout } from "../../components/layouts";
@@ -40,5 +40,5 @@ export function FamilyHome() {
 }
 
 export function RouteFallback() {
-  return <PatchWalkLoader label={t`Opening Space Works…`} />;
+  return <WokuWalkLoader label={t`Opening Space Works…`} />;
 }

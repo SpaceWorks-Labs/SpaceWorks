@@ -43,7 +43,7 @@ const REVIEWED: Record<string, { sites: number; why: string }> = {
   "components/card-designer/NumberPatternFields.tsx": { sites: 1, why: PAGE },
   "components/card-designer/PreflightPanel.tsx": { sites: 1, why: PAGE },
   "components/delight/EasterEggs.tsx": { sites: 1, why: "Mounted with the maker-mode panel; its text changes only when the mode is toggled." },
-  "components/delight/PatchWalkLoader.tsx": { sites: 1, why: LOADER },
+  "components/delight/WokuWalkLoader.tsx": { sites: 1, why: LOADER },
   "components/ui/CameraCapture.tsx": { sites: 1, why: EMPTY },
   "features/auth/HostedIdpCallbackPage.tsx": { sites: 1, why: PAGE },
   "features/auth/KnownDevicesList.tsx": { sites: 1, why: EMPTY },

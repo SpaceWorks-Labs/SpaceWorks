@@ -16,7 +16,7 @@ export type CenteredCardLayoutProps = Omit<LayoutProps, "width"> & {
   primary: Action;
   escape?: Action;
   footer?: ReactNode;
-  /** Patch for a full error or welcome page: drawn after the actions, never beside the box logo above. */
+  /** Woku for a full error or welcome page: drawn after the actions, never beside the box logo above. */
   mascot?: ReactNode;
   width?: 440 | 480 | "wide";
 };

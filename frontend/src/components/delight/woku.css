@@ -1,0 +1,34 @@
+/* Woku: the 404 pet (NotFoundWoku), the public pages' still moments (WokuMoment) and the full-page walk (WokuWalkLoader). Woku is never
+   recoloured, mirrored, stretched or given effects (SpaceWorks-Design-System mascot/README.md); dark mode uses the dark/ sheets. */
+.sw-woku-pet { position: fixed; inset-inline: 0; bottom: 0; height: 112px; pointer-events: none; overflow: hidden; z-index: 30; }
+.sw-woku-pet-body { position: absolute; left: 0; bottom: 8px; will-change: transform; }
+.sw-woku-pet-sprite { display: block; width: 128px; height: 88px; background-repeat: no-repeat; background-size: 1024px 88px; background-position: var(--sw-woku-frame, 0px) 0; }
+.sw-woku-pet-still { display: block; width: 96px; height: 96px; margin-inline: 16px; }
+.sw-woku-print { position: absolute; bottom: 6px; color: rgb(var(--color-muted)); animation: sw-woku-print 1600ms ease-out forwards; }
+@keyframes sw-woku-print { from { opacity: 0.7; } to { opacity: 0; } }
+.sw-woku-z { position: absolute; top: -10px; right: 22px; color: rgb(var(--color-muted)); font-weight: 600; animation: sw-woku-z 2400ms ease-in-out infinite; }
+@keyframes sw-woku-z { from { opacity: 0; transform: translateY(6px); } 50% { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
+@media (prefers-reduced-motion: reduce) {
+  .sw-woku-print, .sw-woku-z { animation: none; }
+}
+
+/* WokuMoment: a 160x110 frame of the 256x176 sheet (never upscaled). Frame 0 stands; [data-trot] plays the
+   eight walk frames twice on the spot, once, and comes back to rest on frame 0. */
+.sw-woku-moment { display: block; width: 160px; height: 110px; flex-shrink: 0; pointer-events: none; background-repeat: no-repeat;
+  background-size: 1280px 110px; background-position: 0 0; }
+@keyframes sw-woku-trot { from { background-position: 0 0; } to { background-position: -1280px 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sw-woku-moment[data-trot] { animation: sw-woku-trot 960ms steps(8) 2; }
+}
+
+/* WokuWalkLoader: the walk loop for slow full-page loads, 128x88 (half the 256x176 frame, never upscaled).
+   It loops the eight frames; with reduced motion the loader shows the thinking still instead. */
+.sw-woku-walk { display: block; width: 128px; height: 88px; pointer-events: none; background-repeat: no-repeat;
+  background-size: 1024px 88px; background-position: 0 0; }
+@keyframes sw-woku-walk { from { background-position: 0 0; } to { background-position: -1024px 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .sw-woku-walk { animation: sw-woku-walk 960ms steps(8) infinite; }
+}
+
+/* One Woku per screen: while a dialog shows him, the one on the page behind is hidden. */
+body:has([aria-modal="true"] [data-woku]) [data-woku]:not([aria-modal="true"] *) { visibility: hidden; }

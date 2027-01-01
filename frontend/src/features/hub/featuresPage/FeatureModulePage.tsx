@@ -2,7 +2,7 @@ import { ph, t } from "@lingui/core/macro";
 import { ArrowLeft, ArrowRight, Download } from "lucide-react";
 import { Link, Navigate, useParams } from "react-router-dom";
 import { PageMetadata } from "../../../components/PageMetadata";
-import { PatchMoment } from "../../../components/delight/PatchMoment";
+import { WokuMoment } from "../../../components/delight/WokuMoment";
 import { moduleLabel } from "../../../lib/moduleLabels";
 import { TransitionLink } from "../../../lib/motion";
 import { NotFoundPage } from "../../NotFoundPage";
@@ -61,7 +61,7 @@ export function FeatureModulePage() {
         <div className="sw-features-shots" data-shots={entry.screenshots?.length ?? 0}>
           {entry.screenshots?.length
             ? entry.screenshots.map(shot => <figure key={shot.src}><img src={shot.src} alt={shot.alt} loading="lazy" /><figcaption>{shot.caption}</figcaption></figure>)
-            : <PatchMoment className="sw-features-patch" />}
+            : <WokuMoment className="sw-features-woku" />}
         </div>
       </section>
       <div className="sw-hub-wrap sw-features-panels">

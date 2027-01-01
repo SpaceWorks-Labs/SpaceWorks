@@ -24,6 +24,12 @@ FILLED_BY_TRIGGER = {
     ("events", "eventattendancecertificate", "event"): "0115_rollback_defaults",
     ("presence", "presencesession", "account"): "0009_rollback_defaults",
 }
+# The same for the database itself: filled by a trigger, or a table 0.9.3 cannot insert into at all
+# (it writes two columns that tenant_migration 0013 renamed and removed).
+NO_DEFAULT_COLUMNS = {
+    ("events_eventattendancecertificate", "event_id"),
+    ("tenant_migration_tenantdumpcapture", "tenant_recipients"),
+}
 
 
 def test_audited_nonnullable_added_fields_have_persistent_database_defaults():
@@ -80,5 +86,23 @@ def test_previous_release_tables_accept_inserts_that_omit_new_columns():
             """
         )
         required = set(cursor.fetchall())
-    missing = sorted((table, column) for table, column in required - old_columns if table in old_tables)
+    missing = sorted((table, column) for table, column in required - old_columns - NO_DEFAULT_COLUMNS
+                     if table in old_tables)
     assert not missing, f"Previous release inserts cannot supply these required columns: {missing}"
+
+
+def test_the_rehearsal_names_the_same_columns():
+    script = Path(__file__).resolve().parents[3] / "scripts/ci/install-rehearsal-rollback.sh"
+    if not script.is_file():
+        pytest.skip("Requires the host installer source.")
+    text = script.read_text(encoding="utf-8")
+    assert all(f"('public', '{table}', '{column}')" in text for table, column in NO_DEFAULT_COLUMNS)
+
+
+@pytest.mark.django_db
+def test_the_certificate_event_is_filled_by_a_trigger():
+    if connection.vendor != "postgresql":
+        pytest.skip("Triggers are PostgreSQL.")
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT count(*) FROM pg_trigger WHERE tgname = 'events_certificate_fill_event'")
+        assert cursor.fetchone()[0] == 1

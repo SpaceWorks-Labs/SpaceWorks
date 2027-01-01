@@ -38,10 +38,19 @@ def inventory(path):
     return {tuple(line.rsplit('|', 1)[0].split('|')): line.endswith('|t')
             for line in Path(path).read_text().splitlines()}
 
+# Columns a default cannot express, each with the reason an old release's insert is safe or impossible.
+NAMED = {
+    # events 0115: the trigger events_certificate_fill_event fills it from the registration.
+    ('public', 'events_eventattendancecertificate', 'event_id'),
+    # 0.9.3 inserts frozen_tenant_recipients and superadmin_access_at_decision, which tenant_migration
+    # 0013 renamed and removed: its insert cannot succeed with or without a default here.
+    ('public', 'tenant_migration_tenantdumpcapture', 'tenant_recipients'),
+}
 before, after = map(inventory, sys.argv[1:])
 assert ('public', 'accounts_user', 'id') in before and ('public', 'accounts_user', 'id') in after
 old_tables = {key[:2] for key in before}
-missing = sorted('.'.join(key) for key in after.keys() - before.keys() if key[:2] in old_tables and after[key])
+missing = sorted('.'.join(key) for key in after.keys() - before.keys() - NAMED
+                 if key[:2] in old_tables and after[key])
 if missing:
     sys.exit('New required columns without a database default on previous-release tables:\n' + '\n'.join(missing))
 PY
@@ -114,6 +123,12 @@ assert "max_id" in marks["public", "audit_auditlog"]
 PY
 }
 
+# A check that depends on a step that already failed proves nothing: it is listed, not run.
+skip_check() { echo "SKIP  $1 ($2)"; }
+
+# What the guard saw, for the operator of the rehearsal: the refusal line names the tables.
+rollback_refusal_line() { grep -h -E '^rollback_(post_update_activity|unclassified_tables):' "$LOGS"/*.log | sort -u; }
+
 rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by upgrade_scenario.
   local dir="$1" old_rows="$2" dump
   check 'OPS-S8: capture the upgraded column inventory' capture_new_columns "$dir"
@@ -134,7 +149,21 @@ rollback_scenario() {  # Runs after the same 0.9.3 install and upgrade used by u
     check 'rollback: the pre-update backup exists' test -n "$dump"
   fi
 
-  check 'rollback: option 8 restores the clean 0.9.3 database' rollback_menu_clean "$dir"
+  if ! rollback_menu_clean "$dir"; then
+    check 'rollback: option 8 restores the clean 0.9.3 database' false
+    rollback_refusal_line || echo '      no refusal sentence in the logs'
+    local later
+    for later in "version marker is $OLD_VERSION" 'old backend and website images are pinned' \
+      'restores the old users and their staff grants' 'public API serves through the old website' \
+      'all schema definitions match the previous release' 'the old image can insert a record' \
+      'the deployment log names both versions and the backup' 'upgrade the restored installation again' \
+      'revoke the previously granted staff role' 'post-update revocation refuses rollback' \
+      'refusal keeps the upgraded release pinned' 'refusal leaves the current release healthy'; do
+      skip_check "rollback: $later" 'option 8 did not roll back'
+    done
+    return 0
+  fi
+  check 'rollback: option 8 restores the clean 0.9.3 database' true
   check "rollback: version marker is $OLD_VERSION" version_is "$dir" "$OLD_VERSION"
   check 'rollback: old backend and website images are pinned' old_image_is_pinned "$dir"
   check 'rollback: restores the old users and their staff grants' \

@@ -120,3 +120,107 @@ def test_money_reported_to_a_copy_that_is_not_live_is_refused(lifecycle):
     space, payment, deliver = _debt("donation", "copy-" + lifecycle)
     Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=lifecycle)
     _refused(payment, deliver)
+
+
+def _stripe_event(event_id, kind, obj, **extra):
+    return {"id": event_id, "object": "event", "type": kind, "data": {"object": obj}, **extra}
+
+
+def _post_stripe(url, event, secret="whsec_test_secret"):
+    raw = json.dumps(event).encode()
+    stamp = int(time.time())
+    signature = hmac.new(secret.encode(), str(stamp).encode() + b"." + raw, hashlib.sha256).hexdigest()
+    return APIClient().post(url, raw, content_type="application/json",
+                            HTTP_STRIPE_SIGNATURE=f"t={stamp},v1={signature}")
+
+
+def _session(session, metadata):
+    return {"id": session, "object": "checkout.session", "payment_status": "paid", "payment_intent": "pi_" + session,
+            "amount_total": 1250, "currency": "usd", "metadata": metadata}
+
+
+def _closed_gate(space, state="quiesced"):
+    now = timezone.now()
+    return SourceMigrationGate.objects.update_or_create(makerspace=space, defaults={
+        "state": state, "owner_id": uuid4(), "heartbeat_at": now, "lease_expires_at": now + timedelta(hours=1)})[0]
+
+
+def _open(gate):
+    SourceMigrationGate.objects.filter(pk=gate.pk).update(state="open", owner_id=None, heartbeat_at=None,
+                                                          lease_expires_at=None)
+
+
+def _razorpay_debt(slug):
+    from tests.census.settlement_world_census_D02 import settlement_world
+    from tests.payments.test_razorpay_provider import sign
+
+    space, _payer, payment = settlement_world(slug, vendor="razorpay")
+
+    def deliver(event_id="evt_rzp_" + slug, order=None, notes=None):
+        order = order or payment.external_order_id
+        raw = json.dumps({"event": "order.paid", "payload": {
+            "order": {"entity": {"id": order, "notes": notes or {}}},
+            "payment": {"entity": {"id": "pay_" + order, "order_id": order, "amount": 1250, "currency": "INR"}}}}).encode()
+        return APIClient().post(reverse("razorpay-webhook", args=[space.public_code]), raw,
+                                content_type="application/json", HTTP_X_RAZORPAY_SIGNATURE=sign(raw),
+                                HTTP_X_RAZORPAY_EVENT_ID=event_id)
+
+    return space, payment, deliver
+
+
+def test_razorpay_money_is_refused_during_a_move_and_recorded_once_after_it():
+    space, payment, deliver = _razorpay_debt("moving-rzp")
+    gate = _closed_gate(space)
+    assert not 200 <= deliver().status_code < 300
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.PENDING
+    _open(gate)
+    for _again in range(2):
+        assert deliver().status_code == 200
+        payment.refresh_from_db()
+        assert payment.status == Payment.Status.PAID_ONLINE
+        assert AuditLog.objects.filter(action="payment.paid_online", target_id=str(payment.pk)).count() == 1
+
+
+def _connect_debt(slug):
+    from apps.payments.models import PlatformStripeConnectSettings
+    from tests.payments.account_helpers import make_payer
+    from apps.payments.services import create_payment
+    from tests.payments.membership_rows import community_membership
+    from tests.return_helpers import enable_online_rail, make_space
+
+    platform = PlatformStripeConnectSettings.load()
+    platform.set_stripe_secret_key("sk_platform")
+    platform.set_stripe_webhook_secret("whsec_connect")
+    platform.stripe_connect_client_id = "ca_platform"
+    platform.save()
+    space = make_space(slug)
+    enable_online_rail(space, "membership")
+    payer = make_payer(slug + "-payer", space)
+    payment = create_payment(makerspace=space, subject_type=Payment.SubjectType.MAKERSPACE_MEMBERSHIP,
+                             subject_id=community_membership(space, payer).pk, member=payer,
+                             amount=Decimal("12.50"), currency="usd", created_by=payer)
+    session = "cs_connect_" + slug
+    Payment.objects.filter(pk=payment.pk).update(
+        provider=Payment.Provider.STRIPE, stripe_provider=Payment.StripeProvider.CONNECT,
+        stripe_connected_account_id="acct_" + slug, stripe_checkout_session_id=session)
+    event = _stripe_event("evt_" + slug, "checkout.session.completed", _session(session, {}), account="acct_" + slug)
+
+    def deliver():
+        return _post_stripe(reverse("stripe-connect-webhook"), event, "whsec_connect")
+
+    return space, payment, deliver
+
+
+def test_connect_money_is_refused_during_a_move_and_recorded_once_after_it():
+    space, payment, deliver = _connect_debt("moving-connect")
+    gate = _closed_gate(space)
+    assert not 200 <= deliver().status_code < 300
+    payment.refresh_from_db()
+    assert payment.status == Payment.Status.PENDING
+    _open(gate)
+    for _again in range(2):
+        assert deliver().status_code == 200
+        payment.refresh_from_db()
+        assert payment.status == Payment.Status.PAID_ONLINE
+        assert AuditLog.objects.filter(action="payment.paid_online", target_id=str(payment.pk)).count() == 1

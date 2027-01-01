@@ -9,6 +9,7 @@ from apps.core.lock_order import lock_audited_rows
 from apps.payments import account_change_notice
 from apps.payments.models import MakerspacePaymentSettings, Payment
 from apps.payments.services_refund_webhooks import STRIPE_REFUND_EVENT_TYPES, _capture_match, _record_once, _value
+from apps.payments.unbooked_money import report_unbooked, stripe_money
 from apps.makerspaces.servability import is_servable
 from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
 
@@ -53,6 +54,10 @@ def apply_connect_webhook_event(event):
         .first()
     )
     if payment is None:
+        # The account names the space; without one the platform operator hears it.
+        owner = MakerspacePaymentSettings.objects.filter(
+            connect_account_id=account_id).select_related("makerspace").first()
+        report_unbooked(owner.makerspace if owner else None, stripe_money(event))
         return None
     from apps.payments.services_webhooks import apply_webhook_event
     return apply_webhook_event(

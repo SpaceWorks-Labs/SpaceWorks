@@ -223,6 +223,26 @@ space. Commands run on the new server, in `/opt/spaceworks`.
 
 A linked person signs in with the password of the account that is here.
 
+## If the space takes online payments
+
+Stripe or Razorpay keys, and the record of which provider payment belongs to which charge, do not travel. Do this around the steps above.
+
+**Before the export (old server).**
+
+- Let open payment pages and links finish: a charge is paid, or its page expires or is cancelled. Nothing closes them by itself, and the export is refused while one is still open.
+- Let refunds that were asked for finish. The export is refused while one is pending.
+- At Stripe and Razorpay, note the webhook address of the space and which events it sends.
+
+**After the import (new server).**
+
+1. Enter the payment keys again in the space's payment settings.
+2. At Stripe or Razorpay, point the webhook at the new server: keep the path (`/api/v1/webhooks/stripe/<space code>` or `/api/v1/webhooks/razorpay/<space code>`) and change the server name. The space code stays the same unless the new server already had a space with that code.
+3. Enter the webhook signing secret of that endpoint in the same payment settings. Stripe shows a secret for each endpoint. Razorpay uses the secret that you type there.
+
+**Old payments after the move.** A refund or a dispute of a payment taken before the move arrives at the address you entered. The new server cannot put it on the old charge. If the event names this app's payment or space, the finance staff get a notice with the amount and the provider's reference; record it by hand. A dashboard refund or dispute of an older Stripe payment may name neither, so also watch the provider's dashboard. While the old address is still in use, the old server refuses the event and tells its operator to book it on the new server.
+
+Stripe Connect is a setting of the hosting platform, not of a space: its account link does not move, and its webhook stays with the platform.
+
 ## What travels and what does not
 
 - Every person is created. Staff keep their roles; staff and members keep their password, authenticator and recovery codes. Passkeys only travel when the destination answers on the same domain.

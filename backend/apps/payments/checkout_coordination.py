@@ -260,12 +260,12 @@ def _create_checkout_url_atomic(payment_id, *, actor=None, pay_link_token=None):
             "success_url": checkout_return_url(member_url, "success"),
             "cancel_url": checkout_return_url(member_url, "cancelled"),
             "metadata": {"payment_id": str(payment.pk), "makerspace_id": str(payment.makerspace_id)},
+            # On the charge too, so a later refund of it is recognised as ours (decision 2464).
+            "payment_intent_data": {"metadata": {"payment_id": str(payment.pk), "makerspace_id": str(payment.makerspace_id)}},
             "line_items": [{"price_data": {"currency": payment.currency, "unit_amount": _stripe_minor(payment), "product_data": {"name": label}}, "quantity": 1}],
         }
         if payment.stripe_application_fee_amount:
-            checkout_params["payment_intent_data"] = {
-                "application_fee_amount": payment.stripe_application_fee_amount
-            }
+            checkout_params["payment_intent_data"]["application_fee_amount"] = payment.stripe_application_fee_amount
         session = compatibility.stripe_client.create_checkout_session(
             source,
             idempotency_key=_checkout_idempotency_key(payment),

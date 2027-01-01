@@ -48,6 +48,7 @@ LASTING = {
     "organization.authority_operational": "security notice; the authority is checked again",
     "id_programmes.invite": "the card and invitation are checked again",
     "events.ticket_claim": "the place is checked to be still held",
+    "payment_money_unbooked": "the reported money stays unbooked until somebody records it by hand",
     "event_invitation": "the invitation and its sender are checked again",
 }
 # A confirmed booking: late only while it is ahead, and its source checks that it still stands.

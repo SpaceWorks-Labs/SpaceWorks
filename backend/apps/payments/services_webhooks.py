@@ -4,6 +4,7 @@ from django.db.models import Q
 from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace
+from apps.payments.unbooked_money import razorpay_money, report_unbooked, stripe_money, watching_moved
 from apps.payments.provider_values import provider_value
 from apps.payments.checkout_expiry import forget_closed_checkout, release_failed_checkout
 from apps.payments.checkout_superseded import close_superseded_checkout
@@ -55,6 +56,7 @@ def _delayed_debit(intent):
     return kind is None or kind in _DELAYED_METHODS
 
 
+@watching_moved(stripe_money)
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_webhook_event(
     makerspace,
@@ -125,6 +127,7 @@ def apply_webhook_event(
             )
         payment = payments.filter(identifiers).first()
         if payment is None:
+            report_unbooked(makerspace, stripe_money(event))
             return None
         if not _record_once(makerspace, event_id):
             return None
@@ -167,6 +170,7 @@ def apply_webhook_event(
                               paid_at=_value(event, "created") or 0)
 
 
+@watching_moved(razorpay_money)
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def apply_razorpay_webhook_event(makerspace, event):
     """Settle a VERIFIED Razorpay event. `event` is a providers.base.WebhookEvent.
@@ -207,6 +211,7 @@ def apply_razorpay_webhook_event(makerspace, event):
             .first()
         )
         if payment is None:
+            report_unbooked(makerspace, razorpay_money(event))
             return None
         if not claim_razorpay_event(makerspace, event):
             return None

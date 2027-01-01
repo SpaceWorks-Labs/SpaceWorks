@@ -6,7 +6,9 @@ _CONVERTERS = frozenset({"str", "int", "list", "tuple", "set", "sorted", "join"}
 
 # Values that are named like an id and are none: a membership form's own question key, chosen by staff.
 NOT_ROW_IDS = frozenset(
-    (f"membership.application_file_{verb}", "question") for verb in ("attached", "removed", "viewed"))
+    [(f"membership.application_file_{verb}", "question") for verb in ("attached", "removed", "viewed")]
+    # The payment provider's own event id: it names nothing in this database and travels unchanged.
+    + [("payment.money_unbooked", "provider_event"), ("payment.money_for_moved_space", "provider_event")])
 
 
 def _id_name(name):

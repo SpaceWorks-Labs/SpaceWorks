@@ -48,7 +48,7 @@ WRITERS = (
     ('apps/payments/services_refunds.py::settle_refund', '5d32a150d577532a638946232ddf5c0f23b1d3b2b78723a9a93b1b34d035f189'),
     ('apps/payments/services_refunds_offline.py::amend_offline_refund', '93dfa16043ab0fb629b0a655dd70e3c36bc81b84143336c8a930702cbdbb609f'),
     ('apps/payments/services_refunds_offline.py::record_offline_refund', '8e2888292b5e77774dc3940d211073a3ada04fb849b5ef880013a5ed8f7a79f0'),
-    ('apps/payments/services_webhooks.py::apply_webhook_event', 'd0dbbf80d36464f01dd4c4e56e2b3c397c33d8313b79e8cc7a8da1620c6061df'),
+    ('apps/payments/services_webhooks.py::apply_webhook_event', '81944b0632595f0ffadbcdc2b6af3c0306b6256820f4ff0b194eb38b816bf511'),
     ('apps/payments/settlement_supersede.py::supersede_open_settlements', '8568da9d01b0eec3786a0f7c3c4cf3c3a0d20f25f9761247f438e6a8fc096966'),
     ('apps/payments/terminal_settlement.py::handle_razorpay_paid_after_terminal', '10dd7aa05d917dcf697c4286a7ad61410eac0516ae1d594d3155d76e5008b85f'),
     ('apps/payments/terminal_settlement.py::handle_stripe_paid_after_terminal', 'a080421a7be0ab0848b9aeeca7f9b23d6336d10b480c6a78f862d243eeba8631'),

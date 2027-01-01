@@ -18,6 +18,7 @@ from apps.payments.models import Payment
 from apps.payments.online_settlement import fill_method_label
 from apps.payments.services_disputes import record_dispute_event
 from apps.payments.services_refund_webhooks import _record_once, _value, claim_razorpay_event
+from apps.payments.unbooked_money import razorpay_money, report_unbooked, stripe_money
 
 
 def _locked(makerspace, **lookup):
@@ -48,7 +49,10 @@ def apply_stripe_side_event(makerspace, event, *, provider, connected_account_id
         lookup["stripe_connected_account_id"] = connected_account_id
     with transaction.atomic():
         payment = _locked(makerspace, **lookup)
-        if payment is None or not _record_once(makerspace, event_id):
+        if payment is None:
+            report_unbooked(makerspace, stripe_money(event))
+            return None
+        if not _record_once(makerspace, event_id):
             return None
         if event_type == "charge.succeeded":
             fill_method_label(payment, stripe_label(obj))
@@ -67,7 +71,10 @@ def apply_razorpay_dispute_event(makerspace, event):
         return None
     with transaction.atomic():
         payment = _locked(makerspace, provider=Payment.Provider.RAZORPAY, external_payment_id=event.payment_id)
-        if payment is None or not claim_razorpay_event(makerspace, event):
+        if payment is None:
+            report_unbooked(makerspace, razorpay_money(event))
+            return None
+        if not claim_razorpay_event(makerspace, event):
             return None
         return record_dispute_event(
             payment, provider="razorpay", dispute_id=event.dispute_id, raw_status=event.dispute_status,

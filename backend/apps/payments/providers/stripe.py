@@ -52,10 +52,9 @@ class StripeProvider:
                 }
             ],
         }
+        params["payment_intent_data"] = {"metadata": dict(params["metadata"])}  # refunds of it stay recognisable
         if request.application_fee_minor:
-            params["payment_intent_data"] = {
-                "application_fee_amount": request.application_fee_minor
-            }
+            params["payment_intent_data"]["application_fee_amount"] = request.application_fee_minor
         try:
             session = stripe_client.create_checkout_session(
                 source, idempotency_key=request.idempotency_key, **params

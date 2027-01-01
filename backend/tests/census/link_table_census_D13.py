@@ -93,7 +93,7 @@ operations>payments operations>public_inventory operations>qr_management operati
 operations>scanner operations>shop operations>staff_admin organizations>bookings organizations>events
 organizations>public_inventory payments>bookings payments>event_reimbursements payments>events
 payments>feature:billing.reminders payments>feature:events.refund_cancels_tickets payments>feature:events.venue_fees
-payments>feature:loans.fee_waivers payments>feature:payments.enabled payments>membership
+payments>feature:loans.fee_waivers payments>feature:payments.enabled payments>membership payments>notifications
 payments>payments presence>bookings presence>events presence>feature:machines.time_booking
 presence>machines procurement>machine_service
 procurement>machines procurement>staff_admin separability>bookings separability>events shop>events
@@ -188,6 +188,8 @@ GATE_PROOFS = {
         "test_online_policy_changes_new_debt_vendor_without_erasing_the_ledger"),
     "payments>membership": ("tests/payments/test_rejoin_admission_access.py::"
                             "test_rejoin_money_exception_preserves_account_tenant_and_module_gates",),
+    "payments>notifications": ("tests/census/test_connections_census_D13_unbooked_money.py::"
+                               "test_unbooked_money_goes_to_the_operator_while_the_notifications_module_is_off",),
     "payments>payments": (
         "tests/payments/test_unclaimed_when_rail_off.py::"
         "test_re_enabling_the_rail_and_checking_out_claims_the_debt_exactly_once",

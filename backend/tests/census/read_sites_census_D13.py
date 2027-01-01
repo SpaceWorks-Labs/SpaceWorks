@@ -187,6 +187,9 @@ READ_PROOFS.update({
 READ_PROOFS[("apps/admin_api/serializers_member_email.py", "_blocked_by", "email")] = (
     "tests/census/test_connections_census_D13_member_email.py::"
     "test_member_email_answer_names_the_features_page_while_the_email_module_is_off")
+READ_PROOFS[("apps/payments/unbooked_money.py", "_tell_staff", "notifications")] = (
+    "tests/census/test_connections_census_D13_unbooked_money.py::"
+    "test_unbooked_money_goes_to_the_operator_while_the_notifications_module_is_off")
 
 # Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
 from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402

@@ -21,6 +21,7 @@ from apps.payments.money import to_minor_units
 from apps.payments.provider_values import provider_value as _value
 from apps.payments.refund_policy import capture_payment_key, original_capture_id
 from apps.payments.services_refunds import settle_refund
+from apps.payments.unbooked_money import razorpay_money, report_unbooked, stripe_money
 
 logger = logging.getLogger(__name__)
 
@@ -69,7 +70,8 @@ def apply_stripe_refund_event(makerspace, event, *, provider, connected_account_
     obj = _value(_value(event, "data") or {}, "object") or {}
     intent_id = _value(obj, "payment_intent")
     entries = _stripe_refund_entries(event_type, obj)
-    if not event_id or not intent_id or not entries:
+    money = stripe_money(event)
+    if not event_id or not intent_id or not (entries or money):
         return None
     with transaction.atomic():
         makerspace = lock_makerspace(makerspace.pk, role="write")
@@ -81,9 +83,12 @@ def apply_stripe_refund_event(makerspace, event, *, provider, connected_account_
         if connected_account_id is not None:
             payments = payments.filter(stripe_connected_account_id=connected_account_id)
         payment = payments.first()
-        if payment is None or not _record_once(makerspace, event_id):
+        if payment is None:
+            report_unbooked(makerspace, money)
             return None
-        return _settle_entries(payment, entries, capture_id=intent_id)
+        if not entries or not _record_once(makerspace, event_id):
+            return None
+        return _settle_entries(payment, entries, capture_id=intent_id, money=money)
 
 
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
@@ -102,7 +107,10 @@ def apply_razorpay_refund_event(makerspace, event):
             .filter(Q(external_payment_id=event.payment_id) | _capture_match(Payment.Provider.RAZORPAY, event.payment_id))
             .first()
         )
-        if payment is None or not claim_razorpay_event(makerspace, event):
+        if payment is None:
+            report_unbooked(makerspace, razorpay_money(event))
+            return None
+        if not claim_razorpay_event(makerspace, event):
             return None
         status = {
             "succeeded": Refund.Status.SUCCEEDED,
@@ -110,7 +118,7 @@ def apply_razorpay_refund_event(makerspace, event):
         }.get(event.refund_status, Refund.Status.PENDING)
         return _settle_entries(
             payment, [(event.refund_id, status, event.refund_amount_minor, event.refund_metadata)],
-            capture_id=event.payment_id,
+            capture_id=event.payment_id, money=razorpay_money(event),
         )
 
 
@@ -138,7 +146,7 @@ def _capture_match(provider, capture_id):
     ).values("payment_id"))
 
 
-def _settle_entries(payment, entries, *, capture_id):
+def _settle_entries(payment, entries, *, capture_id, money=None):
     settled = []
     for external_id, status, amount_minor, metadata in entries:
         row = _match_refund(payment, external_id, amount_minor, capture_id=capture_id, metadata=metadata,
@@ -148,6 +156,8 @@ def _settle_entries(payment, entries, *, capture_id):
                 "payment_refund_unmatched",
                 extra={"payment_id": payment.pk, "provider": payment.provider},
             )
+            if status != Refund.Status.FAILED:  # money returned at the provider that no refund here records
+                report_unbooked(payment.makerspace, money, matched=True)
             continue
         settled.append(
             settle_refund(row, external_refund_id=external_id, status=status, actor=None)

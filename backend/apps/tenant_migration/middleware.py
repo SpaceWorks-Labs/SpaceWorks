@@ -192,7 +192,7 @@ def _api_refusal(request, match, targets, exc, *, original=None):
         from rest_framework.exceptions import NotFound
 
         return JsonResponse({"detail": str(NotFound.default_detail), "code": "not_found"}, status=404)
-    from apps.tenant_migration.locked_request import locked_api_response
+    from apps.payments.unbooked_refused import reporting_locked_response as locked_api_response
 
     try:
         return locked_api_response(request, match, targets, exc, _lock_payload(exc, match.view_name) if exc else None,

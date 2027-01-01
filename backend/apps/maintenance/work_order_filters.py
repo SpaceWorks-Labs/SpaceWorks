@@ -11,8 +11,8 @@ from rest_framework.exceptions import ValidationError
 
 from apps.core.ascii_int import ascii_int
 
-from .models import IssueReport, WorkOrder
-from .repairs.authority import assigned_q
+from .models import WorkOrder
+from .repairs.authority import assigned_q, visible_issues
 
 QUEUE_PARAMETERS = [
     OpenApiParameter("id", int, required=False, description="Only this work order (a stable link)."),
@@ -24,7 +24,7 @@ QUEUE_PARAMETERS = [
 ]
 
 
-def narrow_orders(rows, params, actor=None):
+def narrow_orders(rows, params, actor=None, space=None):
     if raw := params.get("id"):
         order_id = ascii_int(raw)
         if order_id is None:
@@ -40,7 +40,8 @@ def narrow_orders(rows, params, actor=None):
         if actor is not None:
             # Subquery, not exclude(assigned_q(..., prefix="issue__")): excluding across the multi-valued
             # assignments relation inverts badly (r2 F1, amends decision 2167).
-            rows = rows.exclude(issue__pk__in=IssueReport.objects.filter(assigned_q(actor)).values("pk"))
+            # Only issues the caller can see are in their My jobs; any other issue's order must list.
+            rows = rows.exclude(issue__pk__in=visible_issues(actor, space).filter(assigned_q(actor)).values("pk"))
     return rows
 
 

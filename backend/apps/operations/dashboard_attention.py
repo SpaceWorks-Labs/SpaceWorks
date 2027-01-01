@@ -127,7 +127,7 @@ def _own_work_orders(actor, space, *, always=False):
     from apps.maintenance.views_work_orders import visible
     from apps.maintenance.work_order_filters import narrow_orders
 
-    orders = narrow_orders(visible(actor, space), {"assignee": "me"}, actor).filter(
+    orders = narrow_orders(visible(actor, space), {"assignee": "me"}, actor, space).filter(
         status__in=WorkOrder.OPEN_STATUSES).count()
     return [item("my_work_orders", orders, "repairs", rp_view="mine")] if always or orders else []
 

@@ -38,17 +38,26 @@ class WorkOrderSerializer(serializers.ModelSerializer):
     assignee_id = serializers.IntegerField(read_only=True, allow_null=True)
     my_moves = serializers.SerializerMethodField(
         help_text="With `assignee=me`: the statuses the caller may move this order to. Otherwise null.")
+    space_currency = serializers.SerializerMethodField(help_text="The currency a cost entered on closing is in.")
 
     class Meta:
         model = WorkOrder
         fields = ["id", "subject_type", "subject_id", "subject_label", "title", "description", "priority", "status",
                   "takes_machine_down", "due_on", "assignee_id", "resolution", "schedule_id", "log_id",
-                  "created_at", "updated_at", "started_at", "closed_at", "my_moves"]
+                  "created_at", "updated_at", "started_at", "closed_at", "my_moves",
+                  "space_currency"]
         read_only_fields = fields
 
     def get_my_moves(self, row) -> list[str] | None:
         moves = self.context.get("moves")
         return moves(row) if moves else None
+
+    def get_space_currency(self, row) -> str:
+        known = self.context.setdefault("currencies", {})  # one read per space, not one per row
+        if row.makerspace_id not in known:
+            from .ledger import clean_currency
+            known[row.makerspace_id] = clean_currency(row.makerspace, None)
+        return known[row.makerspace_id]
 
     def get_subject_id(self, row) -> int:
         return row.machine_id or row.product_id or row.asset_id or row.space_id
@@ -164,7 +173,7 @@ class WorkOrderListView(APIView):
                    responses={200: WorkOrderPageSerializer, **ERRORS})
     def get(self, request, makerspace_id):
         space = _space(request.user, makerspace_id)
-        rows = narrow_orders(visible(request.user, space), request.query_params, request.user)
+        rows = narrow_orders(visible(request.user, space), request.query_params, request.user, space)
         if machine_id := ascii_int(request.query_params.get("machine")):
             rows = rows.filter(machine_id=machine_id)
         counts = status_counts(rows)
@@ -172,7 +181,7 @@ class WorkOrderListView(APIView):
             rows = rows.filter(status__in=status_value.split(","))
         paginator = PageNumberPagination()
         paginator.page_size = 24
-        page = paginator.paginate_queryset(rows.select_related("machine", "product", "asset", "space"),
+        page = paginator.paginate_queryset(rows.select_related("makerspace", "machine", "product", "asset", "space"),
                                            request, view=self)
         mine = request.query_params.get("assignee") == "me"
         context = {"moves": service.moves_for(request.user, space)} if mine else {}

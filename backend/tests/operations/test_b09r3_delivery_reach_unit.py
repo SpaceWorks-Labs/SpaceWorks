@@ -14,7 +14,8 @@ class DeliveryReachTests(SimpleTestCase):
     def _url(self, *, units, recorded):
         delivery = SimpleNamespace(object_key="reports/4/x.csv", reach=recorded, created_at=timezone.now(),
                                    expires_at=timezone.now() + timedelta(days=1),
-                                   schedule=SimpleNamespace(makerspace_id=4, report_key="loans"))
+                                   schedule=SimpleNamespace(makerspace_id=4, report_key="loans",
+                                                            makerspace=SimpleNamespace(timezone="UTC")))
         request = SimpleNamespace(user=SimpleNamespace(pk=7))
         with patch("apps.makerspaces.member_unit_scope.unit_paths_for", return_value=units), \
                 patch("apps.groupings.scope.rules_for", return_value=None), \

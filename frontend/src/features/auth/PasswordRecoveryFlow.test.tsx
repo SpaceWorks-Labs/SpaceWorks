@@ -81,7 +81,9 @@ describe("password recovery", () => {
     expect(document.body).toHaveFocus();
     fireEvent.change(screen.getByLabelText("Email"), { target: { value: EMAIL } });
     fireEvent.click(screen.getByRole("button", { name: "Request recovery code" }));
-    expect(await screen.findByLabelText("Six-digit code")).toHaveFocus();
+    // The focus moves in an effect, a moment after the field is there.
+    const code = await screen.findByLabelText("Six-digit code");
+    await waitFor(() => expect(code).toHaveFocus());
     fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
     expect(screen.getByLabelText("Email")).toHaveFocus();
   });

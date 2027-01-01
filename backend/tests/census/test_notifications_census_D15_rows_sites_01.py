@@ -96,7 +96,7 @@ SITES = (
     ('apps/integrations/notify.py::_run_guarded', ('74d9f7d0c7c63cacf422e82d1c02e84f8f66146ff03b6095e81ddcbac9c2bf60', ('apps.integrations.dispatch_channels.dispatch_channel',))),
     ('apps/integrations/notify_legs.py::_send_email_leg', ('2f755c9c17adb618765c099710838cb67b3adbe8df8c202e8ae413940045164d', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/operation_failure_notifications.py::queue', ('c7df2f5cded8ec8a215a4b48c1c93afd479c8912e9ad0a9a3f8694b0d7208921', ('apps.integrations.platform_mail_intents.queue', 'apps.integrations.notification_outbox.emit'))),
-    ('apps/integrations/reminders_deferred.py::_digest', ('0964720cb3c02fea6bc7fbffddc4232c81b6afa53a7588eb2a4c347f0bc1949f', ('apps.integrations.dispatch_outbox.dispatch_email',))),
+    ('apps/integrations/reminders_deferred.py::_digest', ('55d8c83101e9179737f2d2badaa9afa3a66c09212149306d7f19bccc1d2e95de', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/integrations/security_purpose.py::queue', ('9274cbaa87ecbfdafc577f41b89b162d9acfdc12f653168218255a54110c8752', ('apps.integrations.notification_outbox.emit',))),
     ('apps/machines/authority_notices.py::changed', ('69f2f6a8913225c4ee52bcbb4f5ca2cf5c1a941067e6e34b02c56ba340b453c4', ('apps.integrations.notification_outbox.emit',))),
     ('apps/machines/service_emails.py::notify_service_status', ('dcc46e32af7445c6a15b8e1ef072852b08104a3b7f233661cc0f4099ab829238', ('apps.notifications.emit.emit_notification',))),

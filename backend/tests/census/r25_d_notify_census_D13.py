@@ -89,7 +89,7 @@ def _digest(space, key):
                             error=f'deferred:digest:{due}')
     seen = []
     with mock.patch('apps.integrations.delivery_sources.prepare', side_effect=lambda log: seen.append(log.pk) or False):
-        run(fresh(space), SimpleNamespace(subject=f'digest:{user.pk}:{due}'), now)
+        run(fresh(space), SimpleNamespace(subject=f'digest:{user.pk}:{due}', due_at=now), now)
     return 'reached' if seen else 'refused'
 
 

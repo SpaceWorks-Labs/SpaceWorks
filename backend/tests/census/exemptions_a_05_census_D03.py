@@ -145,7 +145,7 @@ EXEMPTIONS = {
         'cfccd74aa2a553e602f411a3efb02bb684cc716a05dcb354ab5953bbbe5563dd',
         'the function takes select_for_update (row = get_object_or_404(EventHelpType.objects.select_for_update(), event=event, pk=type_id) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/mentoring/notifications.py::deliver_one::save#1': (
-        'da045725307fd4cb6242aa3b6f32b4e835c6a9358df535f8070a01a461aa1dc0',
+        '46e3bec7e21196ca87d6220b5ff5a07e7842c2139febcecf5f901b89f87434d6',
         'the function takes select_for_update (event = Event.objects.select_for_update().get(pk=seed.event_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/mentoring/round_management.py::save.mutate::save#1': (
         'd7236bb205d28e867c05ed8865e62c47f63b7cc26d96283a3648921ee4f7d3a4',

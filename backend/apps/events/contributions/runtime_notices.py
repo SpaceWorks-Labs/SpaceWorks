@@ -26,15 +26,16 @@ def contribution_recipients(row):
         if not feature_enabled(event.makerspace, "events.volunteering"):
             return ()
         if row.kind == "cancelled":
-            return (signup.member_id,) if signup.shift.version == row.generation and (
+            return (signup.member_id,) if signup.shift.version == row.generation and signup.shift.ends_at > timezone.now() and (
                 signup.state == "withdrawn" or signup.shift.state == "closed") else ()
         if (event.status != "published" or not feature_enabled(event.makerspace, "events.volunteering")
                 or signup.state != "approved" or signup.assignment.state != "approved"
                 or signup.assignment.imported_inert or signup.shift.state != "open"
-                or signup.shift.version != row.generation or signup.shift.ends_at <= timezone.now()):
+                or signup.shift.version != row.generation or signup.shift.starts_at <= timezone.now()):
             return ()
         return (signup.member_id,)
-    if not feature_enabled(event.makerspace, "events.mentoring") or row.booking.state != "cancelled":
+    if (not feature_enabled(event.makerspace, "events.mentoring") or row.booking.state != "cancelled"
+            or row.booking.slot.ends_at <= timezone.now()):  # a time that has passed needs no cancellation
         return ()
     return tuple(pk for pk in (row.booking.booked_by_id, row.booking.mentor_assignment.member_id) if pk)
 
@@ -61,7 +62,7 @@ def help_eligible(envelope):
     row = MentorNotificationIntent.objects.select_related("event__makerspace", "request__type").filter(
         pk=envelope.source_id, event_id=envelope.context.get("event_id"), generation=envelope.revision).first()
     if (row is None or row.makerspace_id != envelope.makerspace_id or row.request.practice_run_id
-            or row.event.status != "published"
+            or row.event.status != "published" or row.event.ends_at <= timezone.now()
             or not is_servable(row.event.makerspace) or not module_enabled(row.event.makerspace, "events")
             or not feature_enabled(row.event.makerspace, "events.mentoring")):
         return False

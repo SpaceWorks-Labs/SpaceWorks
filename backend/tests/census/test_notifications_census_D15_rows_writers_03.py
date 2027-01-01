@@ -241,7 +241,7 @@ WRITERS = (
     ('apps/events/mentoring/help_workflow.py::command.mutate', '1e28b56967d5219e47475fb4dc0bad266ae6d46835653f1dff59be5cab10da96'),
     ('apps/events/mentoring/import_export.py::export_role_owner', 'e780d2458a7c90d69e1d025e6b395aab9a364cf05a9a18efb65d9938bdb9c8e6'),
     ('apps/events/mentoring/import_export.py::export_teams', 'b65deb0f26be3e6a1bd23880b9510f83f5b784918ce1698284facc96856a3b3d'),
-    ('apps/events/mentoring/notifications.py::deliver_one', 'da045725307fd4cb6242aa3b6f32b4e835c6a9358df535f8070a01a461aa1dc0'),
+    ('apps/events/mentoring/notifications.py::deliver_one', '46e3bec7e21196ca87d6220b5ff5a07e7842c2139febcecf5f901b89f87434d6'),
     ('apps/events/mentoring/notifications.py::escalate', 'c5d01009e6d0f04d19e0cdf8533d2f986a9396ba1c74dec3d09fc83145cbaf05'),
     ('apps/events/mentoring/office_hours_workflow.py::cancel_locked', '0aa9a4a73a8de53a6d81603c7ceccad17faffe4b0c1e05566a8bd799fdc4e110'),
     ('apps/events/mentoring/round_triggers.py::fire_locked', '721ff4d5083fdf5ea745f8347d234bdcbcbc24d538cc75a01a585f2e96e96683'),

@@ -1,5 +1,7 @@
 """F1 owns delayed email/chat claims; uncertain deliveries are never auto-reclaimed."""
 
+from datetime import timedelta
+
 from django.utils.translation import gettext
 from django.db import transaction
 
@@ -17,6 +19,10 @@ from apps.operations.reminder_types import ReminderMessage, ReminderSource
 
 def _logs(space, model):
     return rbac.scope_notification_policy(model.objects.all(), makerspace_id=space.pk)
+
+
+# A held message this far past its release time speaks about something that is over.
+STALE_AFTER = timedelta(days=7)
 
 
 def discover(space, now, limit, tz):
@@ -68,7 +74,8 @@ def dispatch(space, row, message, now, tz):
     log = _logs(space, model).filter(pk=int(log_id), status='pending', error=f'deferred:{kind}:{_due}').first()
     if log is None:
         return NotificationResult(False)
-    if quiet_until(space, 'email' if kind == 'email' else log.channel, now):
+    stale = now >= row.due_at + STALE_AFTER
+    if not stale and quiet_until(space, 'email' if kind == 'email' else log.channel, now):
         try:
             defer_log(log, kind=kind, now=now)
         except LeaseLost:
@@ -77,8 +84,8 @@ def dispatch(space, row, message, now, tz):
     from .delivery_sources import finished, prepare
     # Sources resolve live recipients as well as content. Suppression must use
     # that address, rather than the account address captured before quiet hours.
-    if (isinstance(log, EmailLog) and not prepare(log)) or not _allowed(log, space):
-        log.status, log.error = 'skipped', 'notification_disabled_before_release'
+    if stale or (isinstance(log, EmailLog) and not prepare(log)) or not _allowed(log, space):
+        log.status, log.error = 'skipped', 'expired_before_release' if stale else 'notification_disabled_before_release'
         try:
             lease_save(log, ['status', 'error', 'updated_at'])
         except LeaseLost:
@@ -112,7 +119,8 @@ def _digest(space, row, now):
         recipient_id=int(user_id), status='pending', error=f'deferred:digest:{due}',
     ).order_by('pk')
     digests_enabled = space.pk in feature_enabled_servable_ids([space.pk], 'notifications.digests')
-    quiet = quiet_until(space, 'email', now)
+    stale = now >= row.due_at + STALE_AFTER
+    quiet = not stale and quiet_until(space, 'email', now)
     # A disabled digest must not be converted to ordinary quiet-hours email.
     if digests_enabled and quiet:
         for log in queryset.iterator():
@@ -129,10 +137,10 @@ def _digest(space, row, now):
         lock_notification_makerspaces((space.pk,), role="write", serialize=True)
         for log in queryset.select_for_update()[:200]:
             from .delivery_sources import digestible, prepare
-            if not digestible(log) or never_deferred(log.stream, log.event):
+            if not stale and (not digestible(log) or never_deferred(log.stream, log.event)):
                 ordinary.append(log)
                 continue
-            allowed = digests_enabled and prepare(log) and _allowed(log, space)
+            allowed = not stale and digests_enabled and prepare(log) and _allowed(log, space)
             if allowed:
                 # Preserve family and address boundaries so a queued summary can
                 # still honour opt-outs and matrix changes at SMTP delivery time.
@@ -140,7 +148,8 @@ def _digest(space, row, now):
                 family = log.feature or STREAM_FEATURES.get(log.stream, log.stream)
                 groups.setdefault((family, recipient_address(log), log.audience), []).append(log)
             log.status = 'skipped'
-            log.error = 'included_in_daily_digest' if allowed else 'notification_disabled_before_release'
+            log.error = ('included_in_daily_digest' if allowed else
+                         'expired_before_release' if stale else 'notification_disabled_before_release')
             try:
                 lease_save(log, ['status', 'error', 'updated_at'])
             except LeaseLost:
@@ -181,7 +190,8 @@ def _digest(space, row, now):
         if remaining:
             from apps.operations.reminder_services import schedule_reminders
             schedule_reminders(makerspace=space, source='notifications.deferred',
-                               subject=f'digest:{user_id}:{due}', kind=f'digest-tail-{remaining[0].pk}', due_at=now)
+                               subject=f'digest:{user_id}:{due}', kind=f'digest-tail-{remaining[0].pk}',
+                               due_at=row.due_at if stale else now)
         queued = sum(summary.status not in {'failed', 'skipped'} for summary in summaries)
         failed = sum(summary.status == 'failed' for summary in summaries)
         return NotificationResult(False, {'email': queued} if queued else {},

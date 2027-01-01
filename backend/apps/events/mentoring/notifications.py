@@ -68,7 +68,7 @@ def deliver_one(intent_id):
         event = Event.objects.select_related("makerspace").get(pk=seed.event_id)
         require_feature(event.makerspace, "events.mentoring")
         adapter.require_event_feature(event_id=event.pk, feature="events.mentoring")
-        stale_alert = row.kind in ("created", "attention") and request.state != "open"
+        stale_alert = event.ends_at <= timezone.now() or (row.kind in ("created", "attention") and request.state != "open")
         if row.kind in ("created", "attention"):
             from .help_expiry import deadline
             stale_alert = stale_alert or deadline(request, event) <= timezone.now()

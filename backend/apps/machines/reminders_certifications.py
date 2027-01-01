@@ -14,6 +14,8 @@ from .notifications_certifications import notify_certification
 from .reminder_policy import policy_values, policy_window
 
 SOURCE = "machines.certification_expiry"
+# An expiry older than this is no longer news: a source that was off for weeks stays quiet about it.
+EXPIRED_TIMELY = timedelta(days=7)
 
 
 def eligible_grants(makerspace):
@@ -55,7 +57,7 @@ def discover(makerspace, now, limit, local_tz):
             makerspace, "cert_reminder_days", "certification_type__machine_type_id",
             lambda days: Q(expires_at__lte=to_local(makerspace, now) + timedelta(days=days)) if days else Q(pk__in=[]),
         )) if kind == "expiring" else rows.filter(
-            expires_at__lte=now,
+            expires_at__lte=now, expires_at__gt=now - EXPIRED_TIMELY,
         )
         for grant in rows.order_by("expires_at", "pk")[:limit]:
             due = reminder_time(makerspace, grant, kind)
@@ -72,7 +74,7 @@ def build(makerspace, reminder, now, local_tz):
     if due is None or utc_time(due) != reminder.due_at:
         return None
     expired = grant.expires_at <= now
-    if expired != (reminder.kind == "expired"):
+    if expired != (reminder.kind == "expired") or (expired and now >= grant.expires_at + EXPIRED_TIMELY):
         return None
     return ReminderMessage(title=grant.certification_type.name, event=reminder.kind,
                            body=clock_text(makerspace.timezone, grant.expires_at))

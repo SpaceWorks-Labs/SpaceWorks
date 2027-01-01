@@ -142,6 +142,7 @@ def test_a_failed_revoke_of_the_old_stripe_account_never_fails_the_onboarding(mo
 
     monkeypatch.setattr(views_connect, "deauthorize_account", lambda _account: None)
     monkeypatch.setattr(views_connect.transaction, "atomic", lambda: nullcontext())
+    monkeypatch.setattr(views_connect, "lock_makerspace", lambda *_args, **_kw: None)
     monkeypatch.setattr(views_connect.audit, "record", fail)
     monkeypatch.setattr(views_connect, "log_provider_failure", lambda *_args, **_kw: None)
     views_connect._revoke_previous(SimpleNamespace(pk=1), None, None, "acct_old")

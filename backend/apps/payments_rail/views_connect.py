@@ -13,7 +13,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.core.lock_order import lock_related_makerspaces
+from apps.core.lock_order import lock_makerspace, lock_related_makerspaces
 from apps.accounts import rbac
 from apps.admin_api.permissions import active_user
 from apps.audit import services as audit
@@ -21,7 +21,6 @@ from apps.makerspaces.domain_verification import hosts_other_spaces
 from apps.payments_rail.failure_log import log_provider_failure
 from apps.payments_rail.views_connect_support import _PostExchangeRejected, _lock_callback_authority, _redirect
 from apps.makerspaces.servability import is_servable
-from apps.tenant_migration.gate_runtime import tenant_write
 from apps.payments import account_change_notice
 from apps.payments.connect import (
     account_has_pending_payments,
@@ -58,13 +57,15 @@ def _revoke_previous(makerspace, actor, merchant, account_id):
         return
     try:
         deauthorize_account(account_id)
-        with tenant_write(makerspace.pk):  # outside the callback's transactions: admitted on its own
+        with transaction.atomic():  # outside the callback's transactions: admitted on its own
+            lock_makerspace(makerspace.pk, role="write", no_key=True)
             audit.record(actor, "payments.connect_previous_authorization_revoked", makerspace=makerspace,
                          target=merchant, meta={"connect_account_id": account_id})
     except Exception as exc:  # never fails the onboarding that already committed
         log_provider_failure(logger, "stripe_connect_previous_revoke_failed", exc, makerspace_id=makerspace.pk)
         try:  # shown to the operator in the space's audit log
-            with tenant_write(makerspace.pk):
+            with transaction.atomic():
+                lock_makerspace(makerspace.pk, role="write", no_key=True)
                 audit.record(actor, "payments.connect_previous_revoke_failed", makerspace=makerspace,
                              target=merchant, meta={"connect_account_id": account_id})
         except Exception:  # noqa: BLE001

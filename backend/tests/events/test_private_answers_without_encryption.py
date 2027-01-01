@@ -1,4 +1,5 @@
 """PII_ENCRYPTION_ENABLED is off by default: private answers still work, age questions are refused at save."""
+from base64 import b64encode
 from uuid import uuid4
 
 import pytest
@@ -30,6 +31,10 @@ def test_an_age_question_is_refused_when_the_form_is_saved(settings):
 @pytest.mark.django_db
 def test_a_private_answer_is_collected_and_stays_hidden_without_encryption(settings):
     settings.PII_ENCRYPTION_ENABLED = False
+    # Registering issues an entry code; the test runner has no credential keys of its own.
+    settings.EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION = 1
+    settings.EVENT_REGISTRATION_CREDENTIAL_KEYS = {"1": b64encode(b"a" * 32).decode()}
+    settings.EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY = b64encode(b"d" * 32).decode()
     space = make_space("private-no-encryption")
     event = make_event(space, custom_form=validate_form_schema(PLAIN))
     client = client_for(make_member(space, "private-no-encryption-member"))

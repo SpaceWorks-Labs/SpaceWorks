@@ -22,6 +22,7 @@ from apps.space_controls.models import SpaceControlState
 from apps.tenant_migration import middleware
 from tests.data_export.test_subject_access import client_for, subject_setup, url  # noqa: F401
 from tests.space_controls.test_machine_stops_s02b import STATES, space_in, through_the_gate
+from tests.stage4.helpers import bearer_client
 
 JOB = UUID(int=5)
 PAUSED, ACTIVE = Makerspace.LifecycleState.SUSPENDED, Makerspace.LifecycleState.ACTIVE
@@ -92,7 +93,7 @@ def test_the_operators_files_are_those_made_during_the_pause():
 
 @pytest.mark.parametrize(("source", "contact"), [("# Imprint\n\nmail@example.test", True), ("", False)])
 def test_a_refused_member_reads_whom_to_ask(monkeypatch, source, contact):
-    monkeypatch.setattr("apps.operations.legal_pages.resolve", lambda slug: {"markdown": source})
+    monkeypatch.setattr("apps.operations.legal_pages.resolve", lambda slug, **_more: {"markdown": source})
     told = middleware._lock_payload(SpaceSuspended(), "member-payments")
     assert told["code"] == "space_suspended" and "copy of your data. Ask the operator of this platform" in told["detail"]
     assert ("imprint" in told["detail"]) is contact
@@ -128,7 +129,7 @@ def test_the_sweep_also_makes_the_operators_file_in_a_paused_space(monkeypatch):
         job = Row(pk=name, makerspace_id=1, status="pending", expires_at=timezone.now() + timedelta(days=1))
         return Row(filter=lambda **_: [job])
 
-    monkeypatch.setattr(subject_tasks.rbac, "scope_for_scheduled_work", lambda _rows: rows("scheduled"))
+    monkeypatch.setattr(subject_tasks.rbac, "scope_for_scheduled_work", lambda _rows, **_more: rows("scheduled"))
     monkeypatch.setattr(subject_tasks, "operator_files", lambda: rows("operator"))
     monkeypatch.setattr(subject_tasks.rotation, "turn", lambda jobs, label, limit: jobs)
     monkeypatch.setattr(subject_tasks, "fanout_tenant_write", lambda *args, **kwargs: nullcontext(True))
@@ -155,8 +156,10 @@ def test_the_whole_way_in_a_paused_space(subject_setup, monkeypatch):  # noqa: F
     Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=PAUSED)
     SpaceControlState.objects.update_or_create(makerspace=space, defaults={
         "suspended_at": timezone.now(), "suspension_reason": "Unpaid"})
-    root = client_for(User.objects.create_user(username="paused-root", password="pw", role="superadmin",
-                                               account_kind="platform", is_superuser=True, is_staff=True))
+    # A real sign-in: only the token of a live platform superadmin opens a paused space for a write (#195).
+    root = bearer_client(User.objects.create_user(
+        username="paused-root", password="pw", role="superadmin", access_status="active", account_kind="platform",
+        is_superuser=True, is_staff=True), recent=True)
     page = reverse("admin-member-data-export", args=[space.pk, member.pk])
     assert root.post(page, {"reason": "By e-mail"}, format="json").status_code == 202
     job = DataExportJob.objects.latest("created_at")
@@ -168,5 +171,9 @@ def test_the_whole_way_in_a_paused_space(subject_setup, monkeypatch):  # noqa: F
     assert mine.post(url("member-subject-export-download", space, job)).status_code == 200
     assert mine.post(url("member-subject-export-download", space, before)).status_code == 423
     assert mine.get(url("member-subject-export-list", space)).status_code != 200
-    assert client_for(other).post(url("member-subject-export-download", space, job)).status_code == 404
+    # Another member of the space learns nothing: this person's file answers exactly like one that does not exist.
+    answers = [client_for(other).post(url("member-subject-export-download", space, Row(pk=pk))) for pk in (job.pk, JOB)]
+    assert answers[0].status_code == answers[1].status_code == 423 and answers[0].content == answers[1].content
+    stranger = client_for(User.objects.create_user(username="paused-stranger", access_status="active"))
+    assert stranger.post(url("member-subject-export-download", space, job)).status_code == 404
     assert MakerspaceMembership.objects.filter(user=member, makerspace=space).exists()

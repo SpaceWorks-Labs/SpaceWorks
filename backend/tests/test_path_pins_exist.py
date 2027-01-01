@@ -6,7 +6,7 @@ it checks nothing. This test fails instead. It needs no database. Add new lists 
 import ast
 import glob
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 import pytest
 
@@ -74,3 +74,77 @@ def test_recorded_source_paths_exist():
             if not (BACKEND / "apps" / path).is_file():
                 missing.append(f"{ledger.relative_to(BACKEND).as_posix()}: {path}")
     assert sorted(set(missing)) == []
+
+
+# The two helpers after the file layout move; before it, a file's name is its path.
+try:
+    from tests.layout_files import flat_path
+except ImportError:
+    flat_path = PurePosixPath
+GLOBBERS = {"glob", "rglob", "_modules", "layout_glob", "layout_rglob"}
+APPS = BACKEND / "apps"
+EVENTS = APPS / "events"
+
+
+def _strings(node):
+    return [n.value for n in ast.walk(node) if isinstance(n, ast.Constant) and isinstance(n.value, str)]
+
+
+def _tree(path):
+    return ast.parse(path.read_text(encoding="utf-8-sig"))
+
+
+def _assigned(tree, name):
+    return [node.value for node in ast.walk(tree) if isinstance(node, ast.Assign)
+            and any(isinstance(t, ast.Name) and t.id == name for t in node.targets)]
+
+
+def _patterns(path):
+    tree = _tree(path)
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Call) and getattr(node.func, "attr", getattr(node.func, "id", "")) in GLOBBERS:
+            yield from (value for arg in node.args for value in _strings(arg) if value.endswith(".py"))
+    for value in _assigned(tree, "SERVICE_PATTERNS"):
+        yield from _strings(value)
+
+
+def test_every_file_pattern_in_runtime_code_finds_a_file():
+    """A scan such as rglob("views*.py") that matches nothing reports no error and checks nothing."""
+    found, empty = 0, []
+    for source in APPS.rglob("*.py"):
+        root = EVENTS if EVENTS in source.parents else APPS
+        for pattern in _patterns(source):
+            found += 1
+            if not any(flat_path(PurePosixPath(p.relative_to(root).as_posix())).match(pattern)
+                       for p in root.rglob("*.py")):
+                empty.append(f"{source.relative_to(APPS).as_posix()}: {pattern}")
+    assert found > 5
+    assert empty == []
+
+
+def _is_module(parts):
+    path = EVENTS.joinpath(*parts)
+    return path.with_suffix(".py").is_file() or (path / "__init__.py").is_file()
+
+
+def test_events_tables_of_module_names_name_real_modules():
+    """The events fence looks a command up by its module's name: a name no module has is never looked up."""
+    preflight = _tree(EVENTS / "services_preflight.py") if (EVENTS / "services_preflight.py").is_file() else _tree(
+        EVENTS / "services" / "preflight.py")
+    names = [key.value for value in _assigned(preflight, "PERMISSIONS") for key in value.keys]
+    names += [name for value in _assigned(preflight, "LOCAL_GATES") for name in _strings(value)]
+    for node in ast.walk(preflight):
+        if isinstance(node, ast.Compare) and getattr(node.left, "id", "") == "module":
+            names += [name for item in node.comparators for name in _strings(item)]
+    for value in _assigned(_tree(EVENTS / "runtime_registry.py"), "factories"):
+        names += [key.value for key in value.keys]
+    assert len(names) > 20
+    assert sorted({name for name in names if not _is_module(name.split("."))}) == []
+
+
+def test_events_command_keys_name_real_modules():
+    from apps.events.services_capabilities import COMMAND_CAPABILITIES
+
+    unknown = [command for command in COMMAND_CAPABILITIES if "." in command
+               and not any(_is_module(command.split(".")[:end]) for end in range(1, command.count(".") + 1))]
+    assert unknown == []

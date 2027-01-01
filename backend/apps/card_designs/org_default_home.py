@@ -120,6 +120,8 @@ def rehome(actor, organization_id, *, leaving=None):
             assert_write_allowed(space_id)
         lock_makerspaces((target.pk,), role="write" if is_in_use(target) else "lock_only", serialize=True,
                          pii_tenants=())
+        if writes_source:  # the design row leaves this space: a write there too (its row is already held)
+            lock_makerspaces((source.pk,), role="write", pii_tenants=())
         documents = [design.document, design.published_document,
                      *CardDesignRevision.objects.filter(design=design).values_list("document", flat=True)]
         used = set().union(*(asset_ids(document) for document in documents if document))

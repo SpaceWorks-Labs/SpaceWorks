@@ -54,18 +54,21 @@ class MakerspaceCapabilityPurgeAdminMixin:
             if response is not None:
                 return response
             require_recent_reauth(request)
-            key, confirm = request.POST.get("key", ""), request.POST.get("confirm", "")
-            try:
-                if not key or confirm.strip() != key:
-                    raise ValidationError(gettext("Type the capability key exactly to confirm the purge."))
-                counts = capability_purge.purge_capability(space, key, request.user)
-            except ValidationError as exc:
-                self.message_user(request, "; ".join(exc.messages), messages.ERROR)
-            else:
-                summary = ", ".join(f"{name}: {count}" for name, count in counts.items()) or "nothing"
-                self.message_user(request, f"Purged {key} data ({summary}).", messages.SUCCESS)
-            return redirect(reverse(f"admin:{_URL_NAME}", args=[space.pk]))
+            return self.repair_write(request, lambda: self._purge_capability(request, space))
         return TemplateResponse(request, "admin/makerspaces/capability_purge.html", {
             **self.admin_site.each_context(request), "title": f"Capability data at {space.name}",
             "space": space, "plans": capability_purge.purgeable_capabilities(space), "opts": self.model._meta,
         })
+
+    def _purge_capability(self, request, space):
+        key, confirm = request.POST.get("key", ""), request.POST.get("confirm", "")
+        try:
+            if not key or confirm.strip() != key:
+                raise ValidationError(gettext("Type the capability key exactly to confirm the purge."))
+            counts = capability_purge.purge_capability(space, key, request.user)
+        except ValidationError as exc:
+            self.message_user(request, "; ".join(exc.messages), messages.ERROR)
+        else:
+            summary = ", ".join(f"{name}: {count}" for name, count in counts.items()) or "nothing"
+            self.message_user(request, f"Purged {key} data ({summary}).", messages.SUCCESS)
+        return redirect(reverse(f"admin:{_URL_NAME}", args=[space.pk]))

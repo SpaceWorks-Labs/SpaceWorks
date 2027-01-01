@@ -108,16 +108,10 @@ class MakerspaceSecurityAdminMixin:
                 return response
             require_recent_reauth(request)
             form = SecurityActionForm(request.POST)
-            if form.is_valid():
-                try:
-                    self._apply_security_action(request, space, form.cleaned_data)
-                except (ValidationError, APIException) as exc:
-                    self.message_user(request, _error_message(exc), messages.ERROR)
-                else:
-                    self.message_user(request, "Saved.", messages.SUCCESS)
-            else:
-                self.message_user(request, "Check the form and try again.", messages.ERROR)
-            return redirect(reverse("admin:makerspaces_makerspace_security", args=[space.pk]))
+            # A setting is a write the repair may make; opening a personal data window is not widened.
+            if form.is_valid() and form.cleaned_data["action"] in {"set", "lock", "unlock"}:
+                return self.repair_write(request, lambda: self._submit_security(request, space, form))
+            return self._submit_security(request, space, form)
         pii_access.sweep_expired(makerspace_id=space.pk)
         return TemplateResponse(request, "admin/makerspaces/security_settings.html", {
             **self.admin_site.each_context(request), "title": f"Security at {space.name}", "space": space,
@@ -125,6 +119,18 @@ class MakerspaceSecurityAdminMixin:
             "own_window": pii_access.active_grants(request.user).filter(makerspace=space).first(),
             "opts": self.model._meta,
         })
+
+    def _submit_security(self, request, space, form):
+        if form.is_valid():
+            try:
+                self._apply_security_action(request, space, form.cleaned_data)
+            except (ValidationError, APIException) as exc:
+                self.message_user(request, _error_message(exc), messages.ERROR)
+            else:
+                self.message_user(request, "Saved.", messages.SUCCESS)
+        else:
+            self.message_user(request, "Check the form and try again.", messages.ERROR)
+        return redirect(reverse("admin:makerspaces_makerspace_security", args=[space.pk]))
 
     def _apply_security_action(self, request, space, data):
         action, key, actor = data["action"], data["key"], request.user

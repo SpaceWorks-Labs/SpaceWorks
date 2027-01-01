@@ -65,6 +65,14 @@ class AdminSourceGateMixin:
             messages.error(request, gettext("This space is closed for changes, so nothing was saved."))
             return HttpResponseRedirect(request.get_full_path())
 
+    def repair_write(self, request, write):
+        """The same repair for a hand-written page's POST: paused spaces are open to the superadmin, the write
+        is named in the space (#195), and a space that takes no writes is a message, not a server error."""
+        from apps.space_controls.superadmin_bypass import confirm
+
+        confirm(request.user)
+        return self._control_write(request, write)
+
     def changeform_view(self, request, object_id=None, form_url="", extra_context=None):
         parent = super().changeform_view
         if request.method != "POST":

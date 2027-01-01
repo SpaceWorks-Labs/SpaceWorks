@@ -212,6 +212,11 @@ class StocktakeSessionAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             self.message_user(request, f"{success_label} {success_count} stocktake(s).", level=messages.SUCCESS)
 
     def count_line_view(self, request, object_id):
+        if request.method != "POST":
+            return self._count_line(request, object_id)
+        return self.repair_write(request, lambda: self._count_line(request, object_id))
+
+    def _count_line(self, request, object_id):
         stocktake = self.get_object(request, unquote(object_id))
         if stocktake is None:
             self.message_user(request, gettext_lazy("Stocktake was not found."), level=messages.ERROR)

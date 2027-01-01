@@ -22,7 +22,6 @@ from apps.accounts.pii_presentation import MASK
 from apps.hardware_requests.admin_workflow import WORKFLOW_EXCEPTIONS
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.request_workflow import accept_request, reject_request
-from apps.space_controls.superadmin_bypass import confirm
 
 
 class RequestReviewAdminMixin:
@@ -61,8 +60,7 @@ class RequestReviewAdminMixin:
             raise Http404("No hardware request matches the given query.")
 
         if request.method == "POST":
-            confirm(request.user)
-            return self._apply_review(request, obj)
+            return self.repair_write(request, lambda: self._apply_review(request, obj))
 
         visible = self.pii_row_visible(request.user, obj)
         review = {

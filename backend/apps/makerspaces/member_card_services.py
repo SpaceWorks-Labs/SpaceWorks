@@ -156,7 +156,8 @@ def auto_issue(membership_id):
 @transaction.atomic
 def reissue_card(actor, card, *, reason):
     """Rotate the QR: the old payload keeps resolving as REVOKED and stays in scan history."""
-    require_member_account(card.membership.user)  # every community boundary refuses a non-member first
+    if card.membership is not None:  # a purged account leaves a revoked card with no membership
+        require_member_account(card.membership.user)  # every community boundary refuses a non-member first
     _require(actor, rbac.Action.MANAGE_MEMBER_CARDS, card.makerspace_id)
     if reason not in REISSUE_REASONS:
         raise PermissionDenied(gettext("Unknown reissue reason."))

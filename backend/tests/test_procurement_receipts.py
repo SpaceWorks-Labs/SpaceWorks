@@ -170,7 +170,7 @@ def test_validate_receipt_object_sniffs_pdf_and_rejects_html(monkeypatch):
         storage.validate_receipt_object("procurement/1/receipt.pdf")
 
 
-def test_deleting_an_open_to_buy_item_locks_storage_before_the_item(monkeypatch):
+def test_deleting_an_open_to_buy_item_locks_storage_before_the_item(monkeypatch, django_capture_on_commit_callbacks):
     from apps.makerspaces import limits
     from tests.lock_order_tracker import track_lock_order
 
@@ -183,8 +183,10 @@ def test_deleting_an_open_to_buy_item_locks_storage_before_the_item(monkeypatch)
     )
     limits.add_storage(space, 150)
 
-    with track_lock_order(storage=True, extra_levels={ToBuyItem._meta.db_table: 5}) as traces:
-        response = authenticated_client(manager).delete(detail_url(item))
+    # The storage is freed once the file is gone, so after the commit: outside the traced transaction.
+    with django_capture_on_commit_callbacks(execute=True):
+        with track_lock_order(storage=True, extra_levels={ToBuyItem._meta.db_table: 5}) as traces:
+            response = authenticated_client(manager).delete(detail_url(item))
     assert (response.status_code, response.content) == (204, b"")
     assert any((5, ToBuyItem._meta.db_table) in trace for trace in traces)
     assert not ToBuyReceipt.objects.filter(pk=receipt.pk).exists()

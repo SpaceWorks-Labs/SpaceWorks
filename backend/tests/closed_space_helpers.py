@@ -15,6 +15,16 @@ def close(space, how):
     type(space).objects.filter(pk=space.pk).update(**changes)
 
 
+def move_out(space):
+    """The space was handed to another server: its source gate never opens again."""
+    from uuid import uuid4
+
+    from apps.tenant_migration.models import SourceMigrationGate
+    now = timezone.now()
+    SourceMigrationGate.objects.create(makerspace=space, state="migrated_out", owner_id=uuid4(), heartbeat_at=now,
+                                       lease_expires_at=now)
+
+
 def sweep_queries(monkeypatch, sweep):
     """The SELECTs `sweep` would run, with every read answered empty (no database)."""
     seen = []

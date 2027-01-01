@@ -265,6 +265,7 @@ def purge_expired_batches(limit=50):
 
     from apps.operations.cloud_jobs import rotation
     from apps.operations.sweep_isolation import keep_going
+    from apps.space_controls.write_policy import fanout_context
 
     now = timezone.now()
     due = CardPhotoBatch.objects.filter(expires_at__lte=now).filter(
@@ -273,7 +274,8 @@ def purge_expired_batches(limit=50):
         pk__in=CardPhotoBatchItem.objects.filter(file_key__gt="").values("batch_id"))
     # In turn: a batch of a space that takes no writes now stays due and must not hold back the others.
     for batch in rotation.batch(rows, "card-photo-batch-expired", limit):
-        with keep_going("card_photo_batches", batch_id=batch.pk):
+        # A paused space still loses them on time; one that is being moved waits.
+        with keep_going("card_photo_batches", batch_id=batch.pk), fanout_context("card_photo_batch_expiry"):
             if not _claim_expired(batch):
                 continue
             _drop_objects(batch)

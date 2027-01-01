@@ -199,10 +199,11 @@ RESUME_CHUNKS = 20  # at most 200 photos per sweep per batch; a longer batch sim
 
 def _resume(batch_id):
     """-> True when the batch was resumed without error (it may still have photos waiting for the next sweep)."""
-    from apps.space_controls.write_policy import enforcing_read_only
+    from apps.space_controls.write_policy import enforcing_read_only, without_permits
     try:
         # Attaching photos creates records, so a read-only space refuses it here (a failed resume, then closed).
-        with enforcing_read_only():  # each chunk is its own transaction, so a failed one rolls back alone
+        # The sweep's permit is for deleting only.
+        with without_permits(), enforcing_read_only():  # each chunk is its own transaction, so a failed one rolls back alone
             for _ in range(RESUME_CHUNKS):
                 if not apply_chunk(batch_id):
                     break
@@ -217,7 +218,7 @@ def expire_stalled(limit=20):
     lock (``skip_locked``: a worker or another sweep already on it wins, so the chunk path stays single-flight);
     only a resume that fails closes it, so its temporary photos are deleted like every other batch's
     (`purge_expired_batches` skips applying batches): the remaining photos are skipped as `expired`. A batch of an
-    archived space is closed the same way and never resumed. One tenant boundary per space (decision 337c)."""
+    archived or paused space is closed the same way and never resumed. One tenant boundary per space (decision 337c)."""
     from apps.makerspaces.servability import is_servable
     from apps.operations.cloud_jobs import rotation
     from apps.operations.sweep_isolation import keep_going

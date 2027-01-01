@@ -56,8 +56,8 @@ def hold_space(space_id):
 def forget_file(space_id, item_pk, key):
     """The store has deleted this file, so its item stops naming it. Call it with no lock held, after the store.
 
-    A space that takes no writes now (it is paused or being moved) keeps the name: `purge_expired_batches` deletes the
-    file once more, which is harmless, and clears the name then."""
+    A space that takes no writes now (it is paused or being moved) keeps the name: `purge_expired_batches`, which may
+    write in a paused one, deletes the file once more, which is harmless, and clears the name then."""
     try:
         with transaction.atomic():
             hold_space(space_id)

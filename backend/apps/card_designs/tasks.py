@@ -80,6 +80,7 @@ def purge_expired_card_job_results(limit=200):
 
     from apps.core.lock_order import lock_makerspace_rows
     from apps.operations.sweep_isolation import keep_going
+    from apps.space_controls.write_policy import fanout_context
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
     from apps.tenant_migration.gate_locks import held_for_storage
     from .job_outputs import discard_parts
@@ -100,7 +101,8 @@ def purge_expired_card_job_results(limit=200):
             if job.result_key and job.result_expires_at and job.result_expires_at <= now:
                 candidate = CardJob.objects.filter(expired_result, pk=job.pk)
                 # Storage runs with no row lock. A crash leaves the key on the expired row for the next sweep.
-                with held_for_storage(job.makerspace_id):
+                # A paused space keeps the 7 days too.
+                with fanout_context("card_photo_batch_expiry"), held_for_storage(job.makerspace_id):
                     with transaction.atomic():
                         # The people on these files are owed the deletion in an archived space too.
                         list(lock_makerspace_rows((job.makerspace_id,), role="write", no_key=True,
@@ -118,7 +120,8 @@ def purge_expired_card_job_results(limit=200):
                                                           archived_cleanup=(job.makerspace_id,)))
                                 candidate.filter(result_key=key).update(result_key="", result_size=0)
             if job.parts:
-                discard_parts(job.pk)
+                with fanout_context("card_photo_batch_expiry"):
+                    discard_parts(job.pk)
         except (NotFound, SourceMigrationGateClosed):
             continue
 

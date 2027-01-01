@@ -152,11 +152,16 @@ def no_domain_writes():
         yield
 
 
+def command_audits():
+    # The row-level security capability row is sampled, once per process: which test meets it depends on test order.
+    return AuditLog.objects.exclude(action="rls.capability_used").count()
+
+
 def run_object_case(case):
     index, key, native = case
     operation = OPERATIONS[index]
     space, client, objects = object_world(native)
-    before, audits = retained(objects), AuditLog.objects.count()
+    before, audits = retained(objects), command_audits()
     # Roll back on-state commands too, so restoration can use the same object and body.
     with rolled_back():
         response = request(client, operation, objects)
@@ -181,7 +186,7 @@ def run_object_case(case):
     if code in {"module_disabled", "feature_disabled"}:
         assert response.data["feature" if feature else "module"] == key
     assert retained(objects) == before
-    assert AuditLog.objects.count() == audits
+    assert command_audits() == audits
 
     setattr(space, field, original)
     space.save(update_fields=[field])
@@ -190,7 +195,7 @@ def run_object_case(case):
         response = request(client, operation, objects)
         assert response_pair(response) == (operation.status, operation.code), (case, getattr(response, "data", None))
     assert retained(objects) == before
-    assert AuditLog.objects.count() == audits
+    assert command_audits() == audits
 
 
 def validate_object_contracts():

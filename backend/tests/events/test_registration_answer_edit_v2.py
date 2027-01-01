@@ -1,4 +1,5 @@
 """A version 2 registration is corrected by its member and by staff (api-contract-r2 F3)."""
+from base64 import b64encode
 from uuid import uuid4
 
 import pytest
@@ -24,8 +25,12 @@ def encryption_on():
 
 
 @pytest.fixture
-def world():
+def world(settings):
     from apps.forms_schema.validation import validate_form_schema
+    # Registering issues an entry code; the test runner has no credential keys of its own.
+    settings.EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION = 1
+    settings.EVENT_REGISTRATION_CREDENTIAL_KEYS = {"1": b64encode(b"a" * 32).decode()}
+    settings.EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY = b64encode(b"d" * 32).decode()
     space = make_space("answers-v2")
     event = make_event(space, custom_form=validate_form_schema({**FORM, "questions": [*FORM["questions"], AGE]}))
     get_or_create_active_dek(space.pk)  # staff publishing an event provisions the space's key; this row skips that

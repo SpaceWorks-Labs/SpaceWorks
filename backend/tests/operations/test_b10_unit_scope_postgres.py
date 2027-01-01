@@ -106,13 +106,15 @@ def test_the_requests_hub_shows_what_the_owning_pages_show():
 def test_a_machine_job_still_running_from_before_the_window_is_on_the_schedule():
     from datetime import timedelta
 
-    from apps.machines.models import MachineServiceRequest
+    from apps.machines.models import MachineServiceRequest, MachineType, ServiceQueue
     from apps.operations.schedule import _machine_jobs
 
     world = World("b10-sched")
     now = timezone.now()
+    kind = MachineType.objects.create(makerspace=world.space, slug="b10-sched-kind", name="Printer")
+    queue = ServiceQueue.objects.create(makerspace=world.space, machine_type=kind, name="Prints")
     job = MachineServiceRequest.objects.create(
-        makerspace=world.space, requester=world.boss, title="Long print", status="in_progress",
+        makerspace=world.space, requester=world.boss, title="Long print", status="in_progress", queue=queue,
         started_at=now - timedelta(days=1))
     rows = _machine_jobs(world.boss, world.space, now - timedelta(hours=1), now + timedelta(hours=1))
     assert [row["id"] for row in rows] == [job.pk]

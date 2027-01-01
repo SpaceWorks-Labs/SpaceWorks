@@ -168,12 +168,11 @@ def test_a_row_is_dated_by_itself_or_by_the_row_that_names_the_person(label, pat
 def test_the_purge_asks_under_the_lock_and_scrubs_nothing_when_the_record_is_kept(monkeypatch):
     asked, holder = [], _holder()
     monkeypatch.setattr(account_purge.transaction, "atomic", nullcontext)
-    monkeypatch.setattr(account_purge, "User", SimpleNamespace(objects=SimpleNamespace(
-        select_for_update=lambda **kw: asked.append(kw) or SimpleNamespace(get=lambda **_kw: holder))))
+    monkeypatch.setattr(account_purge, "lock_access_user", lambda _pk, **kw: asked.append(kw) or holder)
     monkeypatch.setattr(account_purge, "keep_if_known", lambda user: asked.append(user) or True)
     monkeypatch.setattr(account_purge, "alias_tenant_ids", lambda _user: pytest.fail("the purge went on"))
     account_purge.purge_account.__wrapped__(8, {})
-    assert asked == [{}, holder]  # a full lock, not `no_key`, or another space could still add a row
+    assert asked == [{"no_key": False}, holder]  # a full lock, not `no_key`, or another space could still add a row
 
 
 def test_a_question_that_fails_leaves_out_that_guest_only(monkeypatch):
@@ -188,10 +187,11 @@ def test_a_question_that_fails_leaves_out_that_guest_only(monkeypatch):
     monkeypatch.setattr(guest_record, "_approved", lambda: SimpleNamespace(
         filter=lambda **_kw: SimpleNamespace(values=lambda *_a: ()), values=lambda *_a: ()))
     monkeypatch.setattr(guest_record, "User", SimpleNamespace(
-        objects=SimpleNamespace(filter=lambda **_kw: chain, select_for_update=lambda: SimpleNamespace(get=lambda pk: pk)),
+        objects=SimpleNamespace(filter=lambda **_kw: chain),
         _base_manager=SimpleNamespace(filter=lambda **_kw: SimpleNamespace(values_list=lambda *_a, **_k: [80]))))
     monkeypatch.setattr(guest_record.transaction, "atomic", nullcontext)
     monkeypatch.setattr(guest_record, "_next_kept", lambda _rows: [])
+    monkeypatch.setattr(guest_record, "lock_access_user", lambda pk, **_kw: pk)
     monkeypatch.setattr(guest_record, "keep_if_known", question)
     monkeypatch.setattr("apps.accounts.apple_revocation.sweep_revocations", lambda: None)
     monkeypatch.setattr(account_purge, "end_for_deleted_accounts", lambda _counts, *, without: ended.append(without))

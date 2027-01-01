@@ -17,6 +17,7 @@ from apps.accounts.account_purge_aliases import purge_alias_globals, shred_accou
 from apps.accounts.account_purge_scrub import scrub_email_logs, scrub_tenant
 from apps.accounts.address_ownership import OwnAddresses, confirmed_address
 from apps.accounts.audit_events import fingerprint
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.guest_record import keep_if_known, settle_guests
 from apps.accounts.late_returns import clear_late_returns
 from apps.accounts.models import User
@@ -40,9 +41,10 @@ def purge_account(user_id, counts):
     # This global-only preparation commits before acquiring any tenant locks.
     # It also recovers departures recorded before Stage B was installed.
     with transaction.atomic():
-        # FOR UPDATE: no space can add a row that names the person while the question below is asked.
-        user = User.objects.select_for_update().get(pk=user_id)
-        if (user.account_kind != "member" or user.account_purged_at or not user.deletion_requested_at or not user.deletion_purge_after
+        # FOR UPDATE: no space can add a row that names the person while the question below is asked. The spaces are
+        # locked first, as `keep_if_known` may write `is_active`.
+        user = lock_access_user(user_id, no_key=False)
+        if (user is None or user.account_kind != "member" or user.account_purged_at or not user.deletion_requested_at or not user.deletion_purge_after
                 or user.deletion_purge_after > timezone.now()):
             return
         if keep_if_known(user):

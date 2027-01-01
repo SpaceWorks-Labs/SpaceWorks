@@ -16,6 +16,7 @@ from django.db import transaction
 from django.db.models import F, Max, Q
 from django.utils import timezone
 
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.models import SocialIdentity, User
 from apps.audit import services as audit
 
@@ -153,7 +154,10 @@ def settle_guests(counts):
         for pk in ids:
             try:
                 with transaction.atomic():
-                    step(User.objects.select_for_update().get(pk=pk))
+                    # Spaces before the person: a step that ends a deletion writes `is_active`, which asks for them.
+                    person = lock_access_user(pk, no_key=False)
+                    if person is not None:
+                        step(person)
             except Exception as exc:
                 failed.add(pk)
                 counts["failed"] += 1

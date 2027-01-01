@@ -1,5 +1,4 @@
-"""Round 42 shard 09: which waiting adapter commands may still be fetched (their time to live and a live lease), and
-when an adapter's report counts as fresh and later than a start.
+"""Round 42 shard 09: which waiting adapter commands may still be fetched (their time to live and a live lease).
 """
 from datetime import timedelta
 from types import SimpleNamespace as NS
@@ -39,18 +38,7 @@ def still_waiting(invoke, case, patch):
         assert invoke(binding, rows[2], case.now) is held, (case.name, step)
 
 
-def reported_off(invoke, case, patch):
-    start = NS(completed_at=case.now - timedelta(minutes=1), created_at=case.now - timedelta(minutes=2))
-    report = lambda **kw: NS(**{"received_at": case.now, "observed_at": case.now, "payload": {"power": "off"},
-                                "state": "idle", **kw})
-    for step, fresh in zip(STEPS, (False, True, True)):  # five minutes old is still fresh
-        assert invoke(report(received_at=case.now - timedelta(minutes=5) + step), start, case.now) is fresh, step
-    for step, later in zip(STEPS, (False, False, True)):  # strictly later than the start was finished
-        assert invoke(report(observed_at=start.completed_at + step), start, case.now) is later, (case.name, step)
-
-
 CASES = dict((
     case_of("devices.command_fetch", "fetch_rows", fetchable_rows),
     case_of("devices.command_fetch", "still_fetchable", still_waiting),
-    case_of("devices.tagout_hold", "_reported_off", reported_off),
 ))

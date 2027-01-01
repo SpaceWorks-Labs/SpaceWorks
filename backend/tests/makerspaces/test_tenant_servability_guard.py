@@ -274,6 +274,7 @@ EXEMPTIONS = {
     # charged. It only picks ids of expired jobs for the purge and serves no row to anybody
     # (tests/data_export/test_closed_space_purge.py proves the purge is its one caller).
     ("data_export/tasks.py", "archived_expired_jobs"),
+    ("data_export/tasks.py", "closed_stale_running_jobs"),  # the same purge, for a crashed worker's row
 }
 
 

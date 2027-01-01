@@ -69,19 +69,62 @@ def test_a_file_the_storage_kept_is_counted_and_the_next_run_retires_the_row(mon
     assert (_used(space), _expiries(space)) == (600, 1)
 
 
+def _running_job(slug, *, gate, archived, deadline, expires):
+    space, job = _expired_job(slug, gate=gate, archived=archived)
+    DataExportJob.objects.filter(pk=job.pk).update(
+        status="running", accounted_size_bytes=0, started_at=timezone.now() - timedelta(hours=2),
+        deadline_at=timezone.now() + deadline, expires_at=timezone.now() + expires)
+    return space, job
+
+
+@pytest.mark.parametrize("gate, archived", [
+    (State.MIGRATED_OUT, True), (State.QUIESCED, False), (None, True),
+], ids=["moved-out", "move-stalled", "archived"])
+@pytest.mark.parametrize("expires", [timedelta(days=1), -timedelta(seconds=5)], ids=["kept", "expired"])
+def test_a_crashed_run_of_a_closed_space_is_retired_exactly_once(gate, archived, expires, monkeypatch):
+    removed = []
+    monkeypatch.setattr(storage, "delete_object", lambda key: removed.append(key) or True)
+    space, job = _running_job(f"crashed-{gate or 'archived'}", gate=gate, archived=archived,
+                              deadline=-timedelta(seconds=5), expires=expires)
+    with collect() as failures:
+        assert purge_expired_exports_task.run() == {"deleted": 1, "skipped": 0}
+        assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert failures.count == 0 and removed == [job.object_key]
+    assert not DataExportJob.objects.filter(pk=job.pk).exists()
+    assert (_used(space), _expiries(space)) == (1000, 1)  # it was never charged
+
+
+def test_a_run_inside_its_time_limit_is_left_alone(monkeypatch):
+    monkeypatch.setattr(storage, "delete_object", lambda key: pytest.fail("a running export lost its file"))
+    _space, job = _running_job("running-archived", gate=None, archived=True,
+                               deadline=timedelta(minutes=5), expires=timedelta(days=1))
+    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert DataExportJob.objects.get(pk=job.pk).status == "running"
+
+
+def test_a_worker_that_still_holds_the_file_keeps_it(monkeypatch):
+    monkeypatch.setattr(storage, "delete_object", lambda key: pytest.fail("a running export lost its file"))
+    _space, job = _running_job("held-archived", gate=None, archived=True,
+                               deadline=-timedelta(seconds=5), expires=timedelta(days=1))
+    with storage.export_object_lock(job.object_key):
+        assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 1}
+    assert DataExportJob.objects.filter(pk=job.pk).exists()
+
+
 def test_the_archived_space_query_is_used_by_the_purge_alone():
     """It deliberately skips the servability rule, so nothing that answers somebody may call it."""
     import ast
     from pathlib import Path
 
     apps_dir = Path(tasks.__file__).resolve().parent.parent
+    names = {"archived_expired_jobs", "closed_stale_running_jobs"}
     uses = []
     for path in apps_dir.rglob("*.py"):
         source = path.read_text(encoding="utf-8")
-        if "archived_expired_jobs" not in source:
+        if not any(name in source for name in names):
             continue
         for function in ast.walk(ast.parse(source)):
             if isinstance(function, ast.FunctionDef):
                 uses += [(path.name, function.name) for node in ast.walk(function)
-                         if getattr(node, "id", getattr(node, "attr", None)) == "archived_expired_jobs"]
-    assert uses == [("tasks.py", "purge_expired_exports_task")]
+                         if getattr(node, "id", getattr(node, "attr", None)) in names]
+    assert uses == [("tasks.py", "purge_expired_exports_task")] * 2

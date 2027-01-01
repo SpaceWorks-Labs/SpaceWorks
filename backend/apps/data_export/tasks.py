@@ -35,13 +35,7 @@ def purge_expired_exports_task(self):
     jobs = rbac.scope_for_scheduled_work(DataExportJob.objects.all())
     counts = {"deleted": 0, "skipped": 0}
     stale_started = now - timedelta(seconds=settings.DATA_EXPORT_DEADLINE_SECONDS)
-    overdue = retention_jobs.filter(status=DataExportJob.Status.RUNNING).exclude(
-        fidelity="SUBJECT", expires_at__gt=now,
-    ).filter(
-        Q(deadline_at__lte=now)
-        | Q(deadline_at__isnull=True, started_at__lte=stale_started)
-        | Q(deadline_at__isnull=True, started_at__isnull=True, created_at__lte=stale_started)
-    ).filter(Q(expires_at__lte=now) | Q(pk__in=jobs.values("pk"))).order_by("deadline_at", "pk")
+    overdue = overdue_running(retention_jobs, now, stale_started).filter(Q(expires_at__lte=now) | Q(pk__in=jobs.values("pk"))).order_by("deadline_at", "pk")
     attempted = 0
     for job in bounded.page(overdue, "overdue-export-recovery"):
         operation = "expired_data_export_purge" if job.expires_at <= now else "expired_data_export_recovery"
@@ -73,7 +67,8 @@ def purge_expired_exports_task(self):
     # A frozen, moved or archived space is skipped above, so it is taken here: its file carries the
     # space's keys and personal data (reviews G2-9, G3-2, G3-6). A row an earlier run left behind
     # (file gone, row open) is retired here too.
-    closed = frozen_expired_jobs(now) | archived_expired_jobs(now)
+    closed = (frozen_expired_jobs(now) | archived_expired_jobs(now)
+              | closed_stale_running_jobs(now, stale_started))
     for job in bounded.page(closed, "frozen-export-purge"):
         done = False
         with keep_going("frozen_export_purge", closed_is_failure=True, job_id=str(job.pk)):
@@ -103,6 +98,27 @@ def archived_expired_jobs(now):
         Q(makerspace__source_migration_gate__isnull=True) | Q(**{gate + "state": "open"}),
         expires_at__lte=now, makerspace__archived_at__isnull=False,
     ).exclude(status=DataExportJob.Status.RUNNING).order_by("expires_at", "pk")
+
+
+def overdue_running(jobs, now, stale_started):
+    """RUNNING rows past the worker's time limit: no run can finish them any more."""
+    return jobs.filter(status=DataExportJob.Status.RUNNING).exclude(
+        fidelity="SUBJECT", expires_at__gt=now,
+    ).filter(
+        Q(deadline_at__lte=now)
+        | Q(deadline_at__isnull=True, started_at__lte=stale_started)
+        | Q(deadline_at__isnull=True, started_at__isnull=True, created_at__lte=stale_started)
+    )
+
+
+def closed_stale_running_jobs(now, stale_started):
+    """A crashed worker's row in an archived, frozen or moved space, which recovery leaves out."""
+    gate = "makerspace__source_migration_gate__"
+    frozen = Q(makerspace__source_migration_gate__isnull=False) & ~Q(**{gate + "state": "open"})
+    waiting = Q(**{gate + "state": "quiesced", gate + "lease_expires_at__gt": now})
+    return overdue_running(DataExportJob.objects.all(), now, stale_started).filter(
+        Q(makerspace__archived_at__isnull=False) | frozen,
+    ).exclude(waiting).order_by("expires_at", "pk")
 
 
 @transaction.atomic

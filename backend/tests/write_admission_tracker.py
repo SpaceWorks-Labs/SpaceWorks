@@ -119,6 +119,8 @@ PRODUCTION_ALLOWLIST = {
         "Appends the exclusive-lock quiescence receipt.",
     ("tenant_migration/source_gate_release.py", "release_after_copy_capture", "INSERT", AUDIT_TABLE):
         "The copy-capture owner records release of its freeze under the exclusive source lock.",
+    ("tenant_migration/source_gate_release.py", "_reopen", "UPDATE", "tenant_migration_sourcemigrationgate"):
+        "Reopens the gate row that the failing run itself froze, under the row lock, after its owner and token matched.",
     ("tenant_migration/source_gate_release.py", "release_failed_run", "INSERT", AUDIT_TABLE):
         "A failed run records the end of its own freeze under the exclusive source lock.",
     **{

@@ -2,7 +2,11 @@
 
 `photo_batch` re-imports both names so callers and tests keep patching `photo_batch.discard_file`.
 """
+import logging
+
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 
 def consume_file(key):
@@ -19,6 +23,7 @@ def discard_file(key):
     """Keep a permanent, promptly retryable receipt when deletion fails."""
     from apps.makerspaces.models import StorageQuotaReservation
     from apps.makerspaces.storage_reservation_cleanup import cleanup
+    from apps.makerspaces.storage_reservation_uploads import due_at
     receipt = StorageQuotaReservation.objects.filter(object_key=key).first()
     if receipt is None:  # pre-reservation batches retain their existing cleanup
         try:
@@ -29,5 +34,8 @@ def discard_file(key):
     try:
         return cleanup(receipt.pk, cancel=True)
     except Exception:
-        StorageQuotaReservation.objects.filter(pk=receipt.pk).update(expires_at=timezone.now())
+        try:
+            due_at(receipt, timezone.now())
+        except Exception:  # the space takes no writes now (it is being moved): the receipt's own date still ends it
+            logger.warning("photo_batch_receipt_kept_its_date", extra={"reservation_id": receipt.pk}, exc_info=True)
         return False

@@ -140,7 +140,15 @@ def _end_lease(receipt, version, now):
     """A failed deletion can be retried at once; the claim stays, so the upload cannot be attached."""
     from .storage_reservations import claimed_receipt
 
+    _lock_space(receipt.makerspace_id)
     row = claimed_receipt(receipt, version)
     if row is not None:
         row.next_attempt_at = now
         row.save(update_fields=["next_attempt_at"])
+
+
+@transaction.atomic
+def due_at(receipt, when):
+    """The next sweep takes this receipt: its file was not wanted and could not be deleted."""
+    _lock_space(receipt.makerspace_id)
+    Reservation.objects.filter(pk=receipt.pk).update(expires_at=when)

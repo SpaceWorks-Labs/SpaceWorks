@@ -21,7 +21,9 @@ export type HealthCard = {
   usage: { managed: boolean; resources: UsageResource[] };
   usage_peak_percent: number | null;
   last_activity_at: string | null;
-  backups: { last_backed_up_at: string | null; last_drill: { outcome: "passed" | "failed"; finished_at: string | null } | null };
+  backups: { last_backed_up_at: string | null; last_drill: { outcome: "passed" | "failed"; finished_at: string | null } | null;
+    /** At a retired destination: the app cannot delete these. */
+    copies_out_of_reach?: { destination_name: string; copies: number }[] };
   security: { blocked_accounts: number; locked_settings: number };
   open_issues: number;
   modules: string[];

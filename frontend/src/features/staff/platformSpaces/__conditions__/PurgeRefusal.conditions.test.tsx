@@ -40,6 +40,20 @@ describe("purge refused for unsettled money (decision 1132a)", () => {
   });
 });
 
+describe("outside copies the app cannot delete (2467)", () => {
+  const show = (copies_out_of_reach: object[]) => render(<QueryClientProvider client={new QueryClient()}>
+    <PurgeDialog card={{ ...card, backups: { copies_out_of_reach } } as HealthCard} onClose={vi.fn()} /></QueryClientProvider>);
+  it("names each retired destination and how many copies lie there", () => {
+    show([{ destination_name: "Cold store", copies: 3 }, { destination_name: "Old disk", copies: 1 }]);
+    expect(screen.getByText("3 copies lie at a destination that is no longer connected: Cold store. The app cannot delete them. They hold the data until you delete them there.")).toBeVisible();
+    expect(screen.getByText("1 copy lies at a destination that is no longer connected: Old disk. The app cannot delete it. It holds the data until you delete it there.")).toBeVisible();
+  });
+  it("says nothing when there are none", () => {
+    show([]);
+    expect(screen.queryByText(/no longer connected/)).not.toBeInTheDocument();
+  });
+});
+
 describe("purge of an aborted import (decision 2305)", () => {
   const show = (import_purge: object) => render(<QueryClientProvider client={new QueryClient()}>
     <PurgeDialog card={{ ...card, lifecycle_state: "aborted", ...{ import_purge } }} onClose={vi.fn()} /></QueryClientProvider>);

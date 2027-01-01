@@ -1,4 +1,4 @@
-import { ph, t } from "@lingui/core/macro";
+import { ph, plural, t } from "@lingui/core/macro";
 import { Trans } from "@lingui/react/macro";
 import { useState } from "react";
 import { Field } from "../../../components/ui";
@@ -51,9 +51,15 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
       {card.lifecycle_state === "aborted" ? <>{" "}{copy.peopleRecorded
         ? <Trans>People who came only with this import are deleted too.</Trans>
         : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}
-      {" "}<Trans>Backups of this space on this server expire on their own. Outside copies end at most 90 days from now. Backups of the whole server made before hold the data until they expire.</Trans></>}
+      {" "}<Trans>Backups of this space on this server expire on their own. Copies at connected destinations end at most 90 days from now. Backups of the whole server made before, here and at connected destinations, hold the data until they expire.</Trans></>}
     onSubmit={() => mutation.mutate({ confirm_slug: slug.trim(), ...moved.confirmed, ...(settled ? { confirm_hosting_money: true } : {}) })}>
     {moved.notice}
+    {card.backups?.copies_out_of_reach?.length ? <div role="note" className="grid gap-1 text-sm text-warn-ink">
+      {card.backups.copies_out_of_reach.map(({ destination_name: destination, copies }) => <p key={destination} className="break-words">{plural(copies, {
+        one: `# copy lies at a destination that is no longer connected: ${destination}. The app cannot delete it. It holds the data until you delete it there.`,
+        other: `# copies lie at a destination that is no longer connected: ${destination}. The app cannot delete them. They hold the data until you delete them there.`,
+      })}</p>)}
+    </div> : null}
     {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">
       <ul className="list-disc pl-5">{copied.map(line => <li key={line}>{line}</li>)}</ul>
       <p>{t`This money is settled on the old server. Make sure that server has the space back before you delete this copy.`}</p>

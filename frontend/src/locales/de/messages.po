@@ -1097,6 +1097,9 @@ msgstr "{cooldownLeft, plural, one {Neuen Code in # Sekunde senden} other {Neuen
 msgid "{copies, plural, one {# copy} other {# copies}}"
 msgstr "{copies, plural, one {# Kopie} other {# Kopien}}"
 
+msgid "{copies, plural, one {# copy lies at a destination that is no longer connected: {destination}. The app cannot delete it. It holds the data until you delete it there.} other {# copies lie at a destination that is no longer connected: {destination}. The app cannot delete them. They hold the data until you delete them there.}}"
+msgstr "{copies, plural, one {# Kopie liegt an einem Ziel, das nicht mehr verbunden ist: {destination}. Die App kann sie nicht löschen. Sie enthält die Daten, bis du sie dort löschst.} other {# Kopien liegen an einem Ziel, das nicht mehr verbunden ist: {destination}. Die App kann sie nicht löschen. Sie enthalten die Daten, bis du sie dort löschst.}}"
+
 msgid "{copies} copies"
 msgstr "{copies} Kopien"
 
@@ -1156,6 +1159,10 @@ msgstr "{count, plural, one {# Fehler} other {# Fehler}}"
 
 msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
 msgstr "{count, plural, one {Vollständig, # Datei fehlt} other {Vollständig, # Dateien fehlen}}"
+
+#: src/features/staff/backupLabels.ts
+msgid "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
+msgstr "{count, plural, one {# Upload wurde noch geprüft und ist nicht enthalten.} other {# Uploads wurden noch geprüft und sind nicht enthalten.}}"
 
 msgid "{count, plural, one {# file attached} other {# files attached}}"
 msgstr "{count, plural, one {# Datei angehängt} other {# Dateien angehängt}}"
@@ -11791,8 +11798,8 @@ msgstr "Sicherungen sind bereits mit dem Plattformschlüssel verschlüsselt; jed
 msgid "Backups of this space and restoring from one."
 msgstr "Sicherungen dieses Spaces und Wiederherstellung aus einer Sicherung."
 
-msgid "Backups of this space on this server expire on their own. Outside copies end at most 90 days from now. Backups of the whole server made before hold the data until they expire."
-msgstr "Sicherungen dieses Space auf diesem Server laufen von selbst ab. Externe Kopien enden spätestens 90 Tage von heute an. Frühere Sicherungen des ganzen Servers enthalten die Daten, bis sie ablaufen."
+msgid "Backups of this space on this server expire on their own. Copies at connected destinations end at most 90 days from now. Backups of the whole server made before, here and at connected destinations, hold the data until they expire."
+msgstr "Sicherungen dieses Space auf diesem Server laufen von selbst ab. Kopien an verbundenen Zielen enden spätestens 90 Tage von heute an. Frühere Sicherungen des ganzen Servers, hier und an verbundenen Zielen, enthalten die Daten, bis sie ablaufen."
 
 msgid "Backups per space"
 msgstr "Sicherungen pro Space"

@@ -22,6 +22,8 @@ function failureText(code: string) {
   }
 }
 
+const isNotFound = (error: unknown) => error instanceof StructuredApiError && error.status === 404;
+
 export function ReportExportDialog({ selection, onClose }: { selection: ExportSelection; onClose: () => void }) {
   const { path, query, title, filename, format } = selection;
   const client = useQueryClient();
@@ -49,9 +51,6 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
       ? false : 2000,
     retry: false,
   });
-  // An export lives one hour: one that expired while this dialog was open is gone for good, so a new one is offered.
-  const gone = initial && progress.error instanceof StructuredApiError && progress.error.status === 404;
-  const job: Job | undefined = gone ? { ...initial, status: "failed", failure_code: "" } : progress.data ?? initial;
   const download = useMutation({
     mutationFn: async (jobId?: string) => {
       if (jobId) return savePreparedReport(`${path}/jobs/${jobId}/download`, filename);
@@ -59,6 +58,10 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
       return "started" as const;
     },
   });
+  // An export lives one hour. One that expired while this dialog was open is gone for good, so a new one is offered.
+  const expired = isNotFound(progress.error)
+    || (!!download.variables && isNotFound(download.error) && (!initial || initial.id === download.variables));
+  const job = expired ? undefined : progress.data ?? initial;
   const background = estimate.data?.background_available === true;
   const loading = estimate.isPending || (background && existing.isPending);
 
@@ -72,9 +75,10 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
       <ErrorBlock error={estimate.error} onRetry={() => { void estimate.refetch(); }} />
       <ErrorBlock error={existing.error} onRetry={() => { void existing.refetch(); }} />
       <ErrorBlock error={create.error} onRetry={() => create.mutate()} />
-      <ErrorBlock error={gone ? null : progress.error} onRetry={() => { void progress.refetch(); }} />
-      <ErrorBlock error={download.error} onRetry={() => download.mutate(job?.id)} />
+      <ErrorBlock error={expired ? null : progress.error} onRetry={() => { void progress.refetch(); }} />
+      <ErrorBlock error={expired ? null : download.error} onRetry={() => download.mutate(job?.id)} />
       {job?.status === "queued" && !progress.error ? <LiveStatus>{t`Preparing your file. You can close this dialog and return to the export later.`}</LiveStatus> : null}
+      {expired ? <p role="alert" className="text-danger">{t`This export has expired. Prepare a new one.`}</p> : null}
       {job?.status === "failed" ? <p role="alert" className="text-danger">{failureText(job.failure_code)}</p> : null}
       {job?.status === "ready" ? <LiveStatus>{t`Your file is ready. It expires at ${ph({ expiresAt: formatDateTime(job.expires_at) })}.`}</LiveStatus> : null}
       {estimate.data && !loading ? <div className="flex flex-wrap gap-2">

@@ -84,6 +84,9 @@ def test_restricted_payer_keeps_only_own_debt_with_membership_off_and_after_revo
         elsewhere = client.get(f"/api/v1/member/makerspaces/{space.pk}/activity")
     assert former.status_code == 200
     assert [(row["id"], row["amount"]) for row in former.data] == [(debt.pk, "12.50")]
-    assert elsewhere.status_code in {403, 404}
+    if native:  # the phone's typed answer for a held account (decision 260)
+        assert (elsewhere.status_code, elsewhere.data["code"]) == (401, f"account_{state}")
+    else:
+        assert elsewhere.status_code in {403, 404}
     assert list(Payment.objects.order_by("pk").values()) == before
     assert AuditLog.objects.count() == audits

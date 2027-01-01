@@ -188,7 +188,8 @@ def report_refusal(action, refusal):
     else:
         kind = "writes"
         sent = getattr(refusal, "sent", 0)
-        told = f" {sent} messages were sent after the update." if sent else ""
+        noun = "message was" if sent == 1 else "messages were"
+        told = f" {sent} {noun} sent after the update." if sent else ""
         print(f"rollback_post_update_activity: Post-update activity exists (tables: {names}).{told} "
               "Roll forward with a fixed release instead.", file=sys.stderr)
     if action in {"arm", "compare-backup"}:

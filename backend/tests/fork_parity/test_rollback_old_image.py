@@ -6,6 +6,7 @@ packages runs in the selected release's image.
 import ast
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -20,12 +21,33 @@ OLD_IMAGE = (
     "installer/rollback-state.py", "installer/rollback_watermarks.py", "installer/key-backfill-probe.py",
     "installer/capacity-metrics.py", "installer/retention.py", "installer/retention-receipts.py",
     "installer/legacy-identity.py", "restore-database-identity.py", "select-main-release.py",
+    "installer/record-snapshot.py", "installer/update-rollback-record.py", "validate-compose-wrapper.py",
 )
+# In a container of the image of the release that the script belongs to.
+OWN_IMAGE = {
+    "bundled-database-url.py", "compose-capabilities.py", "configure-compose-wrapper.py", "host-capability.py",
+    "probe-external.py", "recovery-toolchain.py", "restore-terminal.py", "update-restore-external.py",
+    "verify-archive-dump.py",
+}
+# Run by the server's own Python, or only named in a file list.
+HOST = {
+    "__init__.py", "affected_tests.py", "answers.py", "bootstrap.py", "capacity.py", "cli.py", "completion.py",
+    "compose-plugin.py", "credential.py", "database_probe.py", "email_config.py", "environment.py", "errors.py",
+    "external-db-dump.py", "external-restore-db.py", "free_profile.py", "host_commit.py", "import-journal.py",
+    "init-cloud-environment.py", "interactive.py", "key-format.py", "kubernetes.py", "managed-files.py",
+    "merge-continuity.py", "mutate.py", "native.py", "private_files.py", "probe-bundle.py", "probe-common.py",
+    "probe-integrations.py", "probe-services.py", "probe-storage.py", "project-name.py", "recipes.py",
+    "release-fetch.py", "release-host-bundle.py", "render.py", "retention-schedule.py", "root-files.py",
+    "runner-release.py", "runtime-probes.py", "secret_files.py", "secrets.py", "service_probes.py", "state.py",
+    "storage_probe.py", "uninstall-admission.py", "uninstall-files.py", "validation.py", "work-path.py",
+}
 # What those scripts take from the application; checked against both tags below.
 OLD_APPLICATION = {
     "apps.audit.models": {"AuditLog"},
     "apps.audit.services": {"record"},
     "apps.backup.host_marker": {"MarkerState", "read_marker"},
+    "apps.backup.host_pointer": {"PointerError"},
+    "apps.backup.host_topology_record": {"TopologyRecordError", "validate_compose_wrapper"},
     "apps.backup.models": {"RestoreOperation"},
     "apps.encryption.models": {"MakerspaceEncryptionKey", "SearchKeyGeneration"},
     "apps.evidence.storage": {"_client"},
@@ -66,6 +88,17 @@ def imports(name):
     visitor = Imports()
     visitor.visit(ast.parse((SCRIPTS / name).read_text(encoding="utf-8")))
     return visitor.found
+
+
+def test_every_script_the_shell_names_has_a_known_place_to_run():
+    existing = {path.name for path in SCRIPTS.rglob("*.py") if not {"ci", "dev"} & set(path.parts)}
+    named = set()
+    for shell in SCRIPTS.rglob("*.sh"):
+        if not {"ci", "dev"} & set(shell.relative_to(SCRIPTS).parts):
+            named.update(re.findall(r"[A-Za-z0-9_-]+\.py\b", shell.read_text(encoding="utf-8")))
+    known = {Path(item).name for item in OLD_IMAGE} | OWN_IMAGE | HOST
+    unplaced = (named & existing) - known
+    assert not unplaced, f"Say where these run, above; the installed release's image has old packages: {unplaced}"
 
 
 @pytest.mark.parametrize("script", OLD_IMAGE)
@@ -122,9 +155,11 @@ echo "after=${MAKERSPACE_IMAGE_TAG:-unset}"
         "after=unset",
     ]
     backup = (SCRIPTS / "installer/update-backup.sh").read_text(encoding="utf-8")
-    body = backup[backup.index("create_update_backup() {"):]
-    assert body.count("snapshot_with_target_image") == 2 and "create_rollback_snapshot" not in body.split(
-        "# Complete migrations")[0]
+    body = backup[backup.index("create_update_backup() {"):].split("# Complete migrations")[0]
+    assert "create_rollback_snapshot" not in body
+    for function in body.split("create_external_update_backup() {"):
+        # Both databases: the clear "could not download" refusal comes before the snapshot.
+        assert 0 <= function.find("pull_target_backend") < function.find("snapshot_with_target_image")
 
 
 def test_a_leftover_database_copy_is_removed_and_nothing_else(tmp_path):

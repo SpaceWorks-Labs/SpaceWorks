@@ -14,6 +14,21 @@ files below are an example protected sink for a self-hosted host.
 
 ## Turn it on for a server that already runs
 
+> **Decide first: this may not be undone.** As soon as one of these records is encrypted, by the backfill or because
+> somebody makes a new one, encryption **cannot be switched off on this server any more**:
+>
+> - machine usage (`machines.MachineUsageEntry`)
+> - event feedback (`events.EventFeedbackResponse`)
+> - attendance certificates (`events.EventAttendanceCertificate`)
+> - confirmed or sent event messages made with the composer (`events.EventBroadcast`)
+>
+> They are history that nothing may change, and nothing turns them back into plain text. Work goes on as normal, but
+> the server needs its keys for good: without them this text is lost. Only the backup of step 2 brings back a server
+> without encryption, and everything done since then is missing in it.
+>
+> Birth dates used as proof of age and the protected payment details (payees, payout decisions, prize claims, tax
+> details of donors) are encrypted on every server and stay so in any case.
+
 Do these in this order. Each step is described in the sections below.
 
 1. **Keys.** [Configure secrets and a broker](#configure-secrets-and-a-broker), and keep a copy of both keys off the
@@ -42,7 +57,8 @@ Do these in this order. Each step is described in the sections below.
    `events.EventRegistration`, `machines.MachineServiceRequest` and `machines.MachineUsageEntry`. The
    [rollout sequence](#dual-read-rollout-sequence) lists everything to check.
 
-The way back is the [fenced decrypt rollback](#fenced-decrypt-rollback-and-schema-reversal). It does not undo the
+The way back is the [fenced decrypt rollback](#fenced-decrypt-rollback-and-schema-reversal), as long as none of the
+records named at the top is encrypted. It does not undo the
 mail log redaction, and records that are always encrypted stay encrypted.
 
 ## Configure secrets and a broker
@@ -219,6 +235,16 @@ bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role man
 ```
 
 ## Fenced decrypt rollback and schema reversal
+
+First check that there is a way back. Nothing is changed by this:
+
+```sh
+bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py decrypt_scoped_pii --makerspace "$MAKERSPACE_ID" \
+  --model hardware_requests.HardwareRequest --dry-run --actor-id "$ACTOR_ID"
+```
+
+If it says `These records stay encrypted for good`, stop here and keep encryption on. It looks at every space of the
+server. The real run refuses for the same reason before it changes the first record, so nothing is left half decrypted.
 
 Rollback is global. Keep the global and every makerspace fence closed from the
 first decrypt batch through proof, fleet replacement, and disabled-mode

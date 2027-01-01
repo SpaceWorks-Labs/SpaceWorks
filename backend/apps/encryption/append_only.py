@@ -5,20 +5,40 @@ one way in is narrow: the transaction names a single row in ``ROW_SETTING``, and
 (``pii_backfill_row_allowed``) then lets only protected text of that row go from plain text to an
 encrypted value. Everybody else meets the same refusals as before.
 """
+from functools import reduce
+from operator import or_
+
+from django.apps import apps
 from django.db import DatabaseError, connection, transaction
+from django.db.models import Q
 
 from .blind_index import upsert_index
-from .crypto import PiiUnavailable, encrypt, is_envelope
+from .crypto import ENVELOPE_PREFIX, PiiUnavailable, encrypt, is_envelope
 from .look_alikes import keys_loader, open_value
 from .maintenance import write_legacy_values
 from .preparation import prepared_keys
-from .registry import fields_for, makerspace_id_for
+from .registry import fields_for, fields_for_label, makerspace_id_for
 
 APPEND_ONLY_LABELS = frozenset({
     "bookings.BookingDepartureEvent", "events.AdmissionStageReview", "events.EventAttendanceCertificate",
     "events.EventBroadcast", "events.EventFeedbackResponse", "machines.MachineUsageEntry",
 })
 ROW_SETTING = "app.pii_backfill_row"
+# Once encrypted, their triggers never let the text go back to plain text.
+ONE_WAY_LABELS = APPEND_ONLY_LABELS - {"bookings.BookingDepartureEvent", "events.AdmissionStageReview"}
+
+
+def one_way_records():
+    """``{label: rows}`` of the whole server that cannot be decrypted any more."""
+    found = {}
+    for label in sorted(ONE_WAY_LABELS):
+        rows = apps.get_model(label)._base_manager.filter(reduce(or_, (
+            Q(**{f"{field.field_name}__startswith": ENVELOPE_PREFIX}) for field in fields_for_label(label))))
+        if label == "events.EventBroadcast":  # its trigger guards composer messages only, and not their drafts
+            rows = rows.filter(render_schema_version=2).exclude(status="draft", confirmed_preview__isnull=True)
+        if count := rows.count():
+            found[label] = count
+    return found
 
 
 class NotReadableAgain(PiiUnavailable):

@@ -12,7 +12,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import DatabaseError, connection, transaction
 
-from apps.encryption.append_only import APPEND_ONLY_LABELS, ROW_SETTING
+from apps.encryption.append_only import APPEND_ONLY_LABELS, ONE_WAY_LABELS, ROW_SETTING, one_way_records
 from apps.encryption.crypto import is_envelope
 from apps.encryption.maintenance_programme import IMMUTABLE_LABELS
 from apps.encryption.models import PiiBlindIndex
@@ -218,6 +218,45 @@ def test_the_migrations_run_twice_and_back_and_never_cut_an_encrypted_note():
         with pytest.raises(DatabaseError):
             sql("machines", "0052_usage_note_text", "reverse_sql")
         assert _stored(row)["note"] == sealed
+
+
+@pytest.mark.parametrize("label", sorted(APPEND_ONLY_LABELS))
+def test_the_way_back_refuses_before_the_first_change_and_names_what_stays_encrypted(label, capsys):
+    from django.contrib.auth import get_user_model
+    from apps.hardware_requests.models import HardwareRequest
+    from apps.makerspaces.models import Makerspace
+    operator = get_user_model().objects.create_superuser(username="rollback-operator-2450")
+    row = _row(label)  # in another space than the one that is decrypted
+    space = Makerspace.objects.create(name="Way back", slug="way-back-2450")
+    request = HardwareRequest.objects.create(
+        makerspace=space, requester=operator, requester_username="way-back", requester_name="Ada Example",
+        requester_contact_email="ada@example.test", requester_contact_phone="1")
+
+    def decrypt(target, **options):
+        call_command("decrypt_scoped_pii", makerspace=_space(target), model=target._meta.label,
+                     actor_id=operator.pk, **options)
+
+    with enabled_encryption():
+        _backfill(request)
+        _backfill(row)
+        sealed = _stored(request)
+        operation = close_global("decrypt_rollback", operator.pk, all_makerspaces=True)
+        try:
+            if label in ONE_WAY_LABELS:
+                assert one_way_records() == {label: 1}
+                decrypt(request, dry_run=True)
+                assert f"{label} (1)" in capsys.readouterr().err
+                with pytest.raises(CommandError, match=rf"{label} \(1\)\. Nothing was changed"):
+                    decrypt(request, confirm_makerspace=space.pk, fence_operation=str(operation))
+                assert _stored(request) == sealed
+            else:
+                assert one_way_records() == {}
+                for target in (request, row):
+                    decrypt(target, confirm_makerspace=_space(target), fence_operation=str(operation))
+                    first = fields_for_label(target._meta.label)[0].field_name
+                    assert not is_envelope(_stored(target)[first])
+        finally:
+            reopen(operation, operator.pk)
 
 
 def test_it_also_runs_while_the_write_fence_is_closed_for_switching_on():

@@ -12,6 +12,7 @@ from django.db import transaction
 
 from apps.core.lock_order import lock_makerspace
 from apps.audit.services import record
+from apps.encryption.append_only import one_way_records
 from apps.encryption.crypto import PiiUnavailable, is_envelope
 from apps.encryption.maintenance import decrypted_values, validate_legacy_values, write_legacy_values
 from apps.encryption.maintenance_programme import MANDATORY_SOURCE_LABEL, MANDATORY_SOURCE_ERROR
@@ -78,6 +79,8 @@ class Command(BaseCommand):
                 assert_ready()
             except PiiUnavailable as exc:
                 raise CommandError("Scoped PII readiness preflight failed.") from exc
+        if not options["verify_only"]:
+            self._refuse_half_a_rollback(mutate)
         labels = [options["model"]] if options["model"] else sorted(registered_labels())
         if MANDATORY_SOURCE_LABEL in labels and apps.get_model(MANDATORY_SOURCE_LABEL).objects.filter(
             event__makerspace_id=makerspace.pk,
@@ -89,6 +92,17 @@ class Command(BaseCommand):
             for name, value in counts.items():
                 total[name] += value
         self.stdout.write(" ".join(f"{name}={value}" for name, value in total.items()))
+
+    def _refuse_half_a_rollback(self, mutate):
+        """Encryption goes off for the whole server or not at all, so one such record anywhere stops it."""
+        stuck = one_way_records()
+        if not stuck:
+            return
+        message = ("These records stay encrypted for good, so encryption cannot be switched off on this server: "
+                   + ", ".join(f"{label} ({count})" for label, count in stuck.items()) + ".")
+        if mutate:
+            raise CommandError(f"{message} Nothing was changed. Keep PII_ENCRYPTION_ENABLED=True and open the fence.")
+        self.stderr.write(message)
 
     def _operation(self, options, mutate):
         if not mutate:

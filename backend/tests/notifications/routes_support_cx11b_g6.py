@@ -53,6 +53,12 @@ def send(client, method, url, body=None):
     return getattr(client, method)(url, body or {}, format="json")
 
 
+def _written(before):
+    # The sampled first-use row of a cross-space read is process-wide bookkeeping, not a write of this route.
+    rows = AuditLog.objects.exclude(pk__in=before).exclude(action="rls.capability_used").order_by("pk")
+    return list(rows.values_list("action", flat=True))
+
+
 def cycle(space, key, call, check, *, on=(200, None), off=(404, "not_found"),
           probes=(), actions=(), prepare=None, off_check=None, off_mutates=False):
     """A saved-on command is checked twice; refusal forbids attempts, not only commits.
@@ -71,7 +77,7 @@ def cycle(space, key, call, check, *, on=(200, None), off=(404, "not_found"),
         response = request()
         assert response_pair(response) == on, getattr(response, "data", None)
         check(response)
-        written = list(AuditLog.objects.exclude(pk__in=before).order_by("pk").values_list("action", flat=True))
+        written = _written(before)
         assert written == list(actions), (written, list(actions))
 
     def outsiders(disabled):
@@ -96,8 +102,7 @@ def cycle(space, key, call, check, *, on=(200, None), off=(404, "not_found"),
             response = request()
             assert response_pair(response) == off, getattr(response, "data", None)
             off_check(response)
-            assert list(AuditLog.objects.exclude(pk__in=audits).order_by("pk").values_list(
-                "action", flat=True)) == list(actions)
+            assert _written(audits) == list(actions)
     else:
         with no_domain_writes():
             response = request()

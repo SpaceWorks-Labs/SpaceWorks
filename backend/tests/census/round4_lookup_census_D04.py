@@ -91,9 +91,9 @@ def pickup_choice(case, patch):
 
     world, foreign = seed_world(case.now), seed_world(case.now)
     start, end = case.bounds
-    event = Event.objects.create(makerspace=world.space, title="Pickup", status="published",
+    event = Event.objects.create(makerspace=world.space, title="Pickup", status="published", is_public=True,
         starts_at=start, ends_at=end, timezone_name="America/New_York", registration_audience="accounts")
-    other = Event.objects.create(makerspace=foreign.space, title="Other", status="published",
+    other = Event.objects.create(makerspace=foreign.space, title="Other", status="published", is_public=True,
         starts_at=start, ends_at=end + timedelta(days=1), timezone_name="America/New_York",
         registration_audience="accounts")
     before = audit_count(world)

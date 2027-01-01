@@ -23,6 +23,7 @@ from rest_framework.exceptions import ValidationError
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.ascii_int import ascii_int
+from apps.core.lock_order import lock_makerspace
 from apps.hardware_requests.submission_idempotency import IdempotencyKeyReused
 from apps.makerspaces.local_time import local_day_bounds, to_local
 from apps.makerspaces.membership_renewals import grace_end
@@ -98,6 +99,8 @@ def send_reminders(actor, makerspace, membership_ids, *, now=None, due=None):
             skipped.append(membership_id)
             continue
         with transaction.atomic():
+            # A space that is frozen or read-only by now records no reminder.
+            lock_makerspace(makerspace.pk, role="write", no_key=True)
             notify_renewal_reminder(term, day)
             audit.record(actor, "membership.renewal_reminder_sent", makerspace=makerspace, target=term.membership,
                          meta={"membership_id": membership_id, "term_id": term.pk, "day": day.isoformat()})

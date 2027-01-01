@@ -2166,27 +2166,27 @@
     },
     "apps/makerspaces/membership_renewal_desk.py::_day_bounds": {
       "previous": "4125f122f5fa45b1a375f328b1baf8f5efb018e95a6c2e3c0cd67c3b69daf837",
-      "fingerprint": "379ec7331caf889fa42dd0c40427263c52f856d4c7e9f580a8de5f87c5fdfa10",
+      "fingerprint": "5851fea765eb8f8f45c18de96baccd79b682de2688a268d341abca9a69eed236",
       "reason": "Current boundary expressions: local_day_bounds(makerspace, day); to_local(makerspace, now); to_local(makerspace, now).date()"
     },
     "apps/makerspaces/membership_renewal_desk.py::extend": {
       "previous": "1bb0ffd969e76543f42982273f461a4a6dd7d23549df7a99f9ae213f5b219a59",
-      "fingerprint": "6c72a65b29a733e8eb155fb9dace8f46c3b0a63e975bcc9929e1f0a70600af72",
+      "fingerprint": "b9c296dd98afad96d037dca9cd6b68caa7b21c02e6289b522f98065d01f219f8",
       "reason": "Current boundary expressions: term.ends_at <= previous; local_day_bounds(makerspace, until); timedelta(days=int(days)); timezone.now()"
     },
     "apps/makerspaces/membership_renewal_desk.py::latest_terms": {
       "previous": "4e00dfae22f9acebc9cdc76a0d872dd846dc40a5141d7fb324b189327a6ee9a2",
-      "fingerprint": "5a3baa99ac9c7eaa59b2c794f3040fcf7ea7eb054af9586cc6b6de7c9e417194",
+      "fingerprint": "1bbfe615bc65da70f00e688c285b8db09bb6823777fcdce70e3512e4f5ebc570",
       "reason": "Current boundary expressions: grace_end(term) < now - timedelta(days=LAPSED_DAYS); term.ends_at < now - timedelta(days=LAPSED_DAYS); term.ends_at > horizon; timedelta(days=LAPSED_DAYS); timedelta(days=window_days); timezone.now()"
     },
     "apps/makerspaces/membership_renewal_desk.py::send_reminders": {
       "previous": "60884dafe3abc92700376c3274d6ae545e8fd40c1ca9b6965e4a43901952d10e",
-      "fingerprint": "63ff1489cd245e2263175e48de6b4e2f3388a59dd53c39b5c29b47581bbb28a3",
+      "fingerprint": "589e5f9665986c5c75260738bba8b0432c9d12c3d0311fd0994320283497e894",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/makerspaces/membership_renewal_desk.py::worklist": {
       "previous": "0a1bec79a6becaef506e94a818e4b2988ac5a2c349b4f4424db6451c598531f8",
-      "fingerprint": "dd089ab9804bddfd757c188c2a8e218ceb423127d6cfc9e0b0963ae7b95c3c0f",
+      "fingerprint": "5562399127b5f4dafefc39668d309cf9f983094738b83f0ebff5c55fe3b896e0",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/makerspaces/membership_renewals.py::_expire": {

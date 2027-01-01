@@ -29,7 +29,7 @@ OPERATIONS = {
     'apps/makerspaces/financial_year.py::_local_date': 'f90bdea926684f13e7cf8836f173c6a962a8df73d06779656c233f03c9c423bf',
     'apps/inventory/public_stats_period.py::_local_date': '5baa125cde6c805cce886f42f06128b0eb4953c8c28a661181debcfa5b61d7ec',
     'apps/inventory/public_stats_period.py::_span': 'b55571e694ea3cf69247b5858ec8f2909c9958eec1f186953fb625c8ae084c4b',
-    'apps/makerspaces/membership_renewal_desk.py::_day_bounds': '379ec7331caf889fa42dd0c40427263c52f856d4c7e9f580a8de5f87c5fdfa10',
+    'apps/makerspaces/membership_renewal_desk.py::_day_bounds': '5851fea765eb8f8f45c18de96baccd79b682de2688a268d341abca9a69eed236',
     'apps/makerspaces/membership_plan_services.py::_local_start': 'ef59afef6567d8a45f79d86fbf390f1e63d47f0794b2b2d4cd5a3a481e7cecbb',
     'apps/events/answer_derivations/dates.py::event_date': '627b5d88ec6f3fd9adcb7e9d7c2555f7dda83f3d9ff9ff03511f22315ad3e1f2',
     'apps/makerspaces/minors.py::_local_today': 'eb6895d14d8d8d9888e4dfadda2266603b62845b83b31430cdac09ca13c09404',

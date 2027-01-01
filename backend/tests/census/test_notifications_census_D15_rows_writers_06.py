@@ -164,7 +164,7 @@ WRITERS = (
     ('apps/makerspaces/membership_renewal_credit.py::_link', '711855e713288a09a846b07273038b42d84541a73d23348f98b368d8ff17d48c'),
     ('apps/makerspaces/membership_renewal_credit.py::resolve_review', '0684e19f0cf469dcca9a82a84a762c6375fdfd99aa106a6c5b853d53ad95b778'),
     ('apps/makerspaces/membership_renewal_desk.py::extend', 'bb87f4d71f9e478ea5dde7f5167679a84f68eaec91feb0ae54a44bf007e4e1c1'),
-    ('apps/makerspaces/membership_renewal_desk.py::send_reminders', '9b6fbddbf160f17e0793e80f59aeccbd269bb2b2325d3c9898eb752d41fd50fa'),
+    ('apps/makerspaces/membership_renewal_desk.py::send_reminders', '6e66440974d5e2ee0a98660cc8ca2ac0bdd9f60f7d6d2cb13dd5e6a50bb4af8f'),
     ('apps/makerspaces/membership_renewals.py::_expire', 'b0a9efdac2e827a6a13f080eb1e8dde8739753da72175110f9c45f38badb64f7'),
     ('apps/makerspaces/membership_renewals.py::_open_next', '73f3369a62aba03ccee982913c71bfad506b927a22a4b002f7b0a0859b040306'),
     ('apps/makerspaces/membership_renewals.py::_process', '6e8e9be26fc7099c11086fba2c29997658aad2fc07ec3a367827c423d154a068'),

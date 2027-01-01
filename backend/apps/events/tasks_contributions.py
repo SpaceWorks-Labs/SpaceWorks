@@ -15,10 +15,11 @@ from apps.operations.cloud_jobs import bounded, rotation
 logger = logging.getLogger(__name__)
 
 
-def _attempt(callback, counts, **kwargs):
+def _attempt(callback, counts, *, counted=False, **kwargs):
+    """Run one step; a `counted` step covers a whole space and returns how many rows it worked on."""
     try:
-        callback(**kwargs)
-        counts["processed"] += 1
+        done = callback(**kwargs)
+        counts["processed"] += done if counted else 1
     except Exception:
         counts["failed"] += 1
         logger.exception("event_contributor_maintenance_failed", extra={
@@ -37,7 +38,7 @@ def maintain_tenant(space, counts):
     from .transfer_resend import resend_unsent_offers
 
     now = timezone.now()
-    _attempt(resend_unsent_offers, counts, space=space)
+    _attempt(resend_unsent_offers, counts, counted=True, space=space)
     # Expiry removes authority even after a feature is disabled. The domain
     # service rechecks the event/module and owns all audit/lease transitions.
     event_ids = EventHelpRequest.objects.filter(makerspace=space,

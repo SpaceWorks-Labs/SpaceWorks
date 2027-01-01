@@ -103,7 +103,7 @@ WRITERS = (
     ('apps/makerspaces/member_card_services.py::record_print', '4c267aecfb3f8119d8de69a46e0ad2c70d45da552e5f1d4a78fe9ec326a4ee85'),
     ('apps/makerspaces/member_card_services.py::reissue_locked', 'c149e51b41770fd505de5185b41290c38f3085f97ab1dbdc921013c5947c11b6'),
     ('apps/makerspaces/member_card_services.py::resolve', '350cecd97033d05c02af3efc68c223b8ca980518646aa34e320e6592d2ba44b9'),
-    ('apps/makerspaces/member_card_storage.py::replace_photo_bytes', 'e5b2a8e8ab45b8d46e8bc7446fc8398975e2070b7273c1ae6e8d923565b80be6'),
+    ('apps/makerspaces/member_card_storage.py::replace_photo_bytes', 'f7d36fee09d12f5d09718dc0286c14f2a4f316283706dfe977412b3caf2ce0c3'),
     ('apps/makerspaces/member_card_views.py::MemberCardOwnView.patch', '9e9d61f565b695bf492962a1ffae8eae916ea3b6f00065f42a5a631a83a435bb'),
     ('apps/makerspaces/member_card_views.py::MemberCardPhotoView.delete', 'b9957f415b48c1df108e0c1fcc9b3e7831d141e129cb4138b5c820634f0ff080'),
     ('apps/makerspaces/member_unit_assign.py::assign_member_unit', 'ddbfe964c7288e7e0eaec1dee9455670a66224e85b578c5402c50e09d3be5483'),

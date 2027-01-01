@@ -153,7 +153,7 @@ def import_file(actor, space, value):
     from apps.makerspaces.limits_usage import add_storage
     from apps.managed_hosting.extra_quotas import check_extra_quota_locked
 
-    from .stored_photo import claim_key, keep_photo
+    from .stored_photo import claim_space_key, keep_photo
     images = _images(space, _check_file(value))
     pending = [(image["key"], image["png"]) for image in images.values()]
 
@@ -168,7 +168,7 @@ def import_file(actor, space, value):
         write()
         transaction.set_rollback(True)
     for key, _png in pending:
-        claim_key(key)  # until a row names it, the released-file sweep owns the key
+        claim_space_key(space.pk, key)  # until a row names it, the released-file sweep owns the key
     _store(space, pending, charge=False)
     # Refused now, e.g. somebody took the last free template: the sweep deletes the images. Not here: an error may also
     # come after the commit, when the template already names them.

@@ -144,7 +144,7 @@ def finalize(actor, kind, card, *, object_key, consent, staff_card_for=None,
         if data is None:
             raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
         check_upload_size(current.makerspace, len(data))
-        prepared = store_new_photo(data, object_key)
+        prepared = store_new_photo(data, object_key, current.makerspace_id)
         with transaction.atomic():
             current, done = admit()
             if done:

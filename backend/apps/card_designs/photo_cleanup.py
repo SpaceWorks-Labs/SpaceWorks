@@ -94,7 +94,7 @@ def accept(actor, kind, card, job):
         else:
             from .photos import final_key
             new_key = final_key(checked)
-        prepared = store_new_photo(data, new_key)
+        prepared = store_new_photo(data, new_key, checked.makerspace_id)
         with transaction.atomic():
             card, job, again = _ready(kind, card, job)
             if again != key or card.photo_object_key != source:

@@ -17,7 +17,7 @@ def prepare_pass(job):
     issue leaves the object claimed for the released-file sweep."""
     from ..jobs import holder_kind
     from ..storage import put_bytes
-    from ..stored_photo import claim_key
+    from ..stored_photo import claim_space_key
     from ..switches import wallet_on
 
     row = WalletPass.objects.select_related("makerspace").filter(
@@ -33,6 +33,6 @@ def prepare_pass(job):
     from .apple import build_pkpass
     key = pass_key(job)
     with boundary_tenant_write(job.makerspace_id):
-        claim_key(key)
+        claim_space_key(job.makerspace_id, key)
         put_bytes(key, build_pkpass(row, content), "application/vnd.apple.pkpass")
     return key, content_digest(content)

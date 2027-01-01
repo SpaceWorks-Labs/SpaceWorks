@@ -2051,7 +2051,7 @@
     },
     "apps/makerspaces/member_card_storage.py::replace_photo_bytes": {
       "previous": "becbf1cec629d7110d89b8f53fc3ecbda8fcdb69e3e859778a7a7ff5f2a63f04",
-      "fingerprint": "5f5f60058ed1437e48cb086ffaca4d2ecc62912c8ddf766ddd9f905ba641288f",
+      "fingerprint": "428d7d9eacb58328b95be2e259ae306589f0fb54724ca564466242d7ff221706",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/makerspaces/member_dashboard_service.py::_dues_currency": {

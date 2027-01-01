@@ -154,7 +154,7 @@ WRITERS = (
     ('apps/card_designs/photo_batch_apply.py::_apply_locked', 'db73536d835bb28a6b42d1c3bc755d05004ed588d1d315fd939edb0c66f28acc'),
     ('apps/card_designs/photo_batch_apply.py::_finish', 'f36a66f7ba02cd704f3f0280d7ebbc7074c593fa858e0b866d76b9f4bec51d0d'),
     ('apps/card_designs/photo_batch_apply.py::expire_stalled', '2adf3cbb6d5b163c91d06067eb1b97065c977f53dffaaa68c98c932f328153c7'),
-    ('apps/card_designs/photo_cleanup.py::accept', '22de9aff757926d0059436a28e519bc0d664edf340acb78788cae5381999aa2b'),
+    ('apps/card_designs/photo_cleanup.py::accept', '9086848223565afd179c877bfd57903acd3005cddcfba2ecc8f9bf4818a080ba'),
     ('apps/card_designs/photo_cleanup.py::discard', 'f388d3cedefbe0a33fc6dbc414557cdf591cf7f9b09f0c07ad3a2e26282ce7e7'),
     ('apps/card_designs/photos.py::attach_bytes', 'b84a96fd4886a6f0485c6e7976605e3461aeef23d46bd94e33dbcc0eb9f5ca1c'),
     ('apps/card_designs/photos.py::record_staff_photo', '4a89f28d7891ec38ca3d04adef0c59c3eb82303dd56fda3356a71c81206d5d78'),

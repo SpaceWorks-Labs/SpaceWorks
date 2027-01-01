@@ -62,7 +62,7 @@ def photo_upload(card, *, object_key, consent, consent_version=PHOTO_CONSENT_VER
     """All the storage work of an upload, with no row lock: yields the re-encoded photo, already at its final key.
     The per-key fence stays held until the caller has committed, so a second finalize never overwrites an accepted
     photo; a photo that no row takes is deleted by the released-file sweep."""
-    from apps.card_designs.stored_photo import claim_key
+    from apps.card_designs.stored_photo import claim_space_key
     from apps.makerspaces.storage_reservations import object_operation
     _validate_key(card, object_key)
     if not consent:
@@ -89,7 +89,7 @@ def photo_upload(card, *, object_key, consent, consent_version=PHOTO_CONSENT_VER
         if not data:
             raise ValidationError({"object_key": gettext("Upload not found; upload the photo first.")})
         png = normalise(data, max_edge=1200, keep_alpha=False)[0]
-        claim_key(object_key)
+        claim_space_key(card.makerspace_id, object_key)
         _write_photo(object_key, png)
         yield png
 
@@ -175,7 +175,7 @@ def replace_photo_bytes(actor, card, data, *, upload_key=None, prepared=None):
         png = prepared[1]
     else:
         with boundary_tenant_write(card.makerspace_id):
-            png = store_new_photo(data, key)[1]
+            png = store_new_photo(data, key, card.makerspace_id)[1]
     with transaction.atomic():
         lock_makerspace(card.makerspace_id, role="write", no_key=True)
         card = type(card).objects.select_for_update().get(pk=card.pk)

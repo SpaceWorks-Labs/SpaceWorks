@@ -41,7 +41,7 @@ def finalize(actor, makerspace, asset_id):
     from apps.makerspaces.storage_reservations import object_operation
     from apps.tenant_migration.gate_runtime import assert_write_allowed, boundary_tenant_write
 
-    from .stored_photo import claim_key
+    from .stored_photo import claim_space_key
     rows = CardDesignAsset.objects.filter(makerspace_id=makerspace.pk, asset_id=asset_id)
     row = rows.first()
     if row is None:
@@ -58,7 +58,7 @@ def finalize(actor, makerspace, asset_id):
             raise ValidationError({"asset_id": gettext("Upload not found; upload the image first.")})
         check_upload_size(makerspace, len(data))
         prepared = normalise(data, max_edge=EDGES[row.kind])
-        claim_key(row.object_key)  # until the row is ready the released-file sweep owns the key
+        claim_space_key(makerspace.pk, row.object_key)  # until the row is ready the released-file sweep owns the key
         put_bytes(row.object_key, prepared[0], "image/png")
         return _attach(actor, makerspace, asset_id, prepared)
 

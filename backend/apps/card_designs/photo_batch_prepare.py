@@ -54,7 +54,7 @@ def _store(kind, space_id, source):
     if not data:
         return "photo_missing"
     if not durable:  # the source stays until the chunk commits
-        return store_new_photo(data, key)
+        return store_new_photo(data, key, space_id)
     png = normalise(data, max_edge=1200, keep_alpha=False)[0]
     put_bytes(key, png, "image/png")
     consume_file(source)  # the quota moves to the final copy, so the source must be gone before it does

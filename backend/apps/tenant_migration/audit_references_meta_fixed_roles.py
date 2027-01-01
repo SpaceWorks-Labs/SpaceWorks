@@ -25,6 +25,7 @@ FIXED_ROLE_AUDIT_EDGES = {
     ("staff.roles_migrated", "membership_request_id"): AuditReference(R, "makerspaces.MembershipRequest"),
     ("staff.roles_migrated", "from_role.id"): AuditReference(S, "makerspaces.MakerspaceRole"),
     ("staff.roles_migrated", "old_role_id"): AuditReference(S, "makerspaces.MakerspaceRole"),
+    ("staff.roles_migrated", "role_id"): AuditReference(R, "makerspaces.MakerspaceRole"),
     ("staff.roles_migrated", "invitation_id"): AuditReference(S, "accounts.StaffInvitation"),
     ("staff.roles_migrated", "machine_scope.from.types"): AuditReference(S, "machines.MachineType"),
     ("staff.roles_migrated", "machine_scope.from.machines"): AuditReference(S, "machines.Machine"),

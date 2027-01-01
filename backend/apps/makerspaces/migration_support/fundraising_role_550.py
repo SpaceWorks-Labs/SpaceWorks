@@ -5,7 +5,7 @@ spaces missing it; the audit records exactly which rows it inserted. Reversal le
 pre-existing roles alone and PROTECT refuses reversal of a role now in use.
 """
 
-from .fixed_roles_audit import record
+from apps.makerspaces.migration_support.fixed_roles_audit import record
 
 SOURCE = "migration:makerspaces.0156"
 LABELS = ("makerspaces.Makerspace", "makerspaces.MakerspaceRole", "audit.AuditLog", "audit.AuditMacKey")

@@ -83,7 +83,8 @@ def prove(operation, transport, world):
             assert subject is not None
             assert subject.makerspace_id == world.space.pk
             if model is Category:
-                assert prepared.serializer.validated_data["slug"] == subject.slug
+                # An edit that sends no slug writes none; one that sends it keeps the category's own.
+                assert prepared.serializer.validated_data.get("slug", subject.slug) == subject.slug
         if operation.callback.cls is CategoryListCreateView:
             assert prepared.serializer.context["makerspace_id"] == world.space.pk
 

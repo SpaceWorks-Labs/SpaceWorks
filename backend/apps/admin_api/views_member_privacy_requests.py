@@ -33,6 +33,7 @@ from apps.makerspaces.guest_erasure import record_guest_erasure
 from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.makerspaces.models import GuestPass, MakerspaceMembership, MembershipErasureRequest
 from apps.makerspaces.platform import feature_enabled
+from apps.payments.payout_session import require_own_payout_session
 
 MANAGE = rbac.Action.MANAGE_MEMBERS
 TAGS = ["Admin members"]
@@ -120,11 +121,13 @@ class MemberDataExportDownloadView(APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=TAGS, summary="Open a walk-in's data export to hand it over",
-                   description="Only for a walk-in, who has no sign-in. A member's file answers 403. Audited.",
+                   description="Only for a walk-in, who has no sign-in. A member's file answers 403. Audited. "
+                               "403 full_session_required for access tokens and API clients: the file states payouts.",
                    request=None,
                    responses={200: DataExportDownloadUrlSerializer, **ERRORS,
                               503: OpenApiResponse(ErrorSerializer, description="Object storage unavailable.")})
     def post(self, request, makerspace_id, user_id, job_id):
+        require_own_payout_session(request)  # decision 2458: the file lists what the person was paid
         space = _makerspace(request.user, makerspace_id, MANAGE)
         user = _person(request.user, space, user_id)
         job = get_object_or_404(subject_jobs(request.user, user, space.pk), pk=job_id)

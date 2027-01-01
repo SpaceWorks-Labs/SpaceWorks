@@ -103,7 +103,7 @@ def test_an_api_client_is_refused_before_anything_is_looked_up(view, method, kwa
 
 def test_a_token_sees_a_payout_notice_without_its_text(monkeypatch):
     space, person = world("own-payout-inbox")
-    for event in ("prize_payout_recorded", "prize_split_changed", "reimbursement.award_issued", "event_cancelled"):
+    for event in ("prize_payout_recorded", "prize_split_changed", "reimbursement.awarded", "event_cancelled"):
         NotificationInboxRow.objects.create(
             makerspace=space, user=person, event_key=uuid4(), feature="events", event=event, audience="member",
             title="A notice", summary="INR 4500.00")
@@ -118,7 +118,7 @@ def test_a_token_sees_a_payout_notice_without_its_text(monkeypatch):
     for kind in ("pat", "oauth"):
         client = token_client(kind, person, space, monkeypatch)
         assert texts(client) == {"prize_payout_recorded": "", "prize_split_changed": "",
-                                 "reimbursement.award_issued": "", "event_cancelled": "INR 4500.00"}
+                                 "reimbursement.awarded": "", "event_cancelled": "INR 4500.00"}
     row = NotificationInboxRow.objects.get(makerspace=space, event="prize_payout_recorded")
     read = token_client("pat", person, space, monkeypatch).post(f"{url}/{row.pk}/read")
     assert (read.status_code, read.data["summary"]) == (200, "")

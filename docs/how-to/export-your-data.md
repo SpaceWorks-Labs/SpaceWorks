@@ -14,7 +14,7 @@ A **data export** is a readable copy of your space's records. It is not a backup
 1. Open **Data export** (`/admin/data-export`). Space Managers see it under **Settings > Administration**.
 2. Press **Request export**. Only one export can be building at a time.
 3. Watch the status: **Queued**, **Building snapshot**, then **Ready**. A failed export shows why; one that took too long can be retried at a quieter time.
-4. Press **Download** on a ready export. The download link is prepared when you press the button and is short-lived.
+4. Press **Download** on a ready export. The download link is prepared when you press the button and is short-lived. The file lists prize payouts, so it can only be downloaded in a signed-in session: an access token, a connected app or an API client can request an export and read its status, but not fetch the file.
 
 ## What is in it
 

@@ -134,6 +134,10 @@ This holds for the person's **own** payouts too. Your prizes, the prize split, s
 payouts, your travel support and the download of your personal data export answer the same 403 to a token, an app
 connection or a signed client, before anything is looked up. They open in the browser and, except for event payouts,
 on your own device in the native app. Inbox notices that state such an amount reach a token with an empty `summary`.
+
+Staff tokens may ask for a space's data export or a walk-in's export and read its status, but the download address of
+either file answers the same 403, because both files state payouts. Download them in a signed-in session.
+
 Other reports still follow the staff role's area: a token only
 reads the reports its holder's role manages.
 

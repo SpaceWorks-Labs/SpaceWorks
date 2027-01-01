@@ -4298,6 +4298,13 @@ makerspace's rows. Code lives in `apps/tenant_rls/`.
   co-hosting). Each is attached to exact route names or task names only; every use is audited as
   `rls.capability_used` (sampled: first per capability and path per process, then 1 in 500; path and actor kind
   only); `tests/tenant_rls/test_cross_tenant_paths.py` pins all three tables. Adding one is a reviewed act.
+- **A scheduled sweep is audited when it wrote (decision 2461).** For the four tasks in
+  `SWEEPS_AUDITED_ON_WRITE` (notification outbox, space backups, deployment backup, space-restore resume) the
+  `rls.capability_used` row is written after a run that wrote something or failed; a run that only read leaves
+  one `rls_sweep_nothing_written` log line (task, capability, duration) every time and no database row, so an
+  idle installation stays untouched and an update can still be rolled back. `tenant_rls/sweep_watch.py` counts
+  anything it does not plainly recognise as a read as written. It cannot see `cursor.callproc`, `copy_expert`
+  or a driver used outside Django: a task that uses one must not be added to that set.
 - **PostgreSQL client tools.** `backup.postgres_client.run_client` sends every data `pg_dump`
   `--enable-row-security` (pg_dump otherwise refuses policed tables); a tool session is never bound, so the dump
   is complete. No `PGOPTIONS` is sent (managed transports refuse inherited startup options).
@@ -5363,7 +5370,8 @@ refuses (`staffAccess.ts`), but the server is the authority.
   A person's **own** payout and payee data (decision 2458) uses `own_payout_session` in the same file: a browser session
   and the person's own device pass, tokens, app connections and API clients do not, and it is asked before any lookup
   (prizes, prize split/share/claim commands, travel support, personal export download). Own event payouts stay
-  browser-only (1461). A personal notice that states such an amount belongs in `PAYOUT_NOTICES`
+  browser-only (1461). Staff get a file that states payouts by the same predicate: the space export's `download-url` and a
+  walk-in's export. Creating an export and its status stay open to a token; a new export download must ask first too. A personal notice that states such an amount belongs in `PAYOUT_NOTICES`
   (`notifications/serializers_inbox.py`), which empties its text for a token.
 - **Handout-only roles get a counter-only API (224d).** When `rbac.is_handout_only`, the report
   catalogue, every inventory-wide report and export are refused (`operations/views_report_helpers.py`);

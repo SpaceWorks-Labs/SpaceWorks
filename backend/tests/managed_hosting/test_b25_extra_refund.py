@@ -192,7 +192,7 @@ def test_a_space_with_an_open_extra_payment_is_purged_only_with_the_confirmation
     billing.record_payment(actor, invoice.pk, method="cash", reference="R1", received_on=invoice.due_on)
     online.settle({"invoice_id": str(invoice.pk), "amount_minor": invoice.amount_minor,
                    "currency": invoice.currency, "reference": "pi_j1c", "method": "online_stripe"})
-    Payment.objects.filter(makerspace=space).update(status=Payment.Status.CANCELLED)
+    Payment.objects.filter(makerspace=space).update(status=Payment.Status.CANCELED)
     lifecycle.archive(space, actor)
     space.refresh_from_db()
     with pytest.raises(PurgeRefusedHostingMoney):

@@ -5,6 +5,9 @@ import pytest
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.accounts.models_devices import DeviceRefreshFamily
+from apps.accounts.models_reauthentication import ReauthenticationSession
+from apps.accounts.reauthentication import versions
 from apps.operations.models import ReportDelivery, ReportSchedule
 from tests.operations.test_inventory_report_routes_cx11b_g4 import seed
 from tests.operations.route_support_cx11b_g4 import contains, cycle, outsider, send
@@ -19,6 +22,10 @@ pytestmark = [pytest.mark.django_db, pytest.mark.area_reports]
     for key in ("reports", "request_workflow", "loans.enabled") if method != "DELETE" or key == "reports"])
 def test_report_schedule_routes_preserve_settings_and_produce_exact_delivery(native, name, method, key, monkeypatch):
     space, client, actor, _product, _issued, _returned = seed(native)
+    if native:  # changing a schedule needs the password again; the browser client already carries that proof
+        family = DeviceRefreshFamily.objects.get(user=actor)
+        ReauthenticationSession.objects.create(session_id=f"device:{family.pk}", user=actor, surface="member",
+                                               auth_time=timezone.now(), **versions(actor))
     row = ReportSchedule.objects.create(makerspace=space, report_key="most-lent", format="csv", cadence="weekly",
         next_run_at=timezone.now(), created_by=actor, recipient_emails=["g4-ops@example.test"])
     stored, sent = {}, []

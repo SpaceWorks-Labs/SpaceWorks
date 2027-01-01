@@ -1,7 +1,7 @@
 """How long a recurring series holds the space lock: queries per date and for a year as a whole.
 
 Notices are sent after the series commits; while they ran under the lock one date cost 355 queries on PostgreSQL
-(CI run 53120965443). Without them it is about 70 on the SQLite harness, mostly the per-date re-check of the space
+(CI run 53120965443). With one stored notice job per date it is 88 on the SQLite harness, mostly the re-check of the space
 locks, admission and audit; tighten the ceilings to the printed numbers once a PostgreSQL run has shown them."""
 from datetime import timedelta
 

@@ -2,7 +2,7 @@ import { ph, plural, t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { ErrorBlock, Modal } from "../../../components/ui";
-import { staffRequest } from "../../../lib/api";
+import { StructuredApiError, staffRequest } from "../../../lib/api";
 import { saveStaffDownload } from "../../../lib/api/requests";
 import { formatDateTime, formatNumber } from "../../../lib/format";
 import { savePreparedReport } from "./reportExportDownload";
@@ -49,7 +49,9 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
       ? false : 2000,
     retry: false,
   });
-  const job = progress.data ?? initial;
+  // An export lives one hour: one that expired while this dialog was open is gone for good, so a new one is offered.
+  const gone = initial && progress.error instanceof StructuredApiError && progress.error.status === 404;
+  const job: Job | undefined = gone ? { ...initial, status: "failed", failure_code: "" } : progress.data ?? initial;
   const download = useMutation({
     mutationFn: async (jobId?: string) => {
       if (jobId) return savePreparedReport(`${path}/jobs/${jobId}/download`, filename);
@@ -70,7 +72,7 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
       <ErrorBlock error={estimate.error} onRetry={() => { void estimate.refetch(); }} />
       <ErrorBlock error={existing.error} onRetry={() => { void existing.refetch(); }} />
       <ErrorBlock error={create.error} onRetry={() => create.mutate()} />
-      <ErrorBlock error={progress.error} onRetry={() => { void progress.refetch(); }} />
+      <ErrorBlock error={gone ? null : progress.error} onRetry={() => { void progress.refetch(); }} />
       <ErrorBlock error={download.error} onRetry={() => download.mutate(job?.id)} />
       {job?.status === "queued" && !progress.error ? <LiveStatus>{t`Preparing your file. You can close this dialog and return to the export later.`}</LiveStatus> : null}
       {job?.status === "failed" ? <p role="alert" className="text-danger">{failureText(job.failure_code)}</p> : null}

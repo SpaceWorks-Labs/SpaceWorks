@@ -1,6 +1,7 @@
 """A space frozen for a move takes no restore or drill rows; a suspended space may still be restored."""
 
 import uuid
+from datetime import timedelta
 from unittest.mock import Mock
 
 import pytest
@@ -28,7 +29,8 @@ def rig(monkeypatch):
     monkeypatch.setattr(tasks_space_restore, "dispatch_apply", Mock())
     space, actor = make_space("restore-gate"), make_actor("restore-gate")
     archive = BackupArchive.objects.create(scope="makerspace", makerspace=space, status="available",
-                                           object_key=f"gate/{uuid.uuid4()}", completed_at=timezone.now())
+                                           object_key=f"gate/{uuid.uuid4()}", completed_at=timezone.now(),
+                                           expires_at=timezone.now() + timedelta(days=1))
     return space, actor, archive
 
 

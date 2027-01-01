@@ -19,11 +19,6 @@ RELATION_500 = {
     ("apps.backup.views_space_restore.SpaceRestoreListCreateView", "POST"),
     ("apps.backup.views_restore.RestoreOperationListCreateView", "POST"),
 }
-CERTIFICATE_500 = {
-    ("apps.events.views_certificate_templates.EventCertificateTemplateView", "POST"),
-    ("apps.events.views_certificate_templates.EventCertificateTemplateView", "PUT"),
-    ("apps.events.views_certificate_templates.EventCertificatePreviewView", "POST"),
-}
 TIMEZONE_500 = ROOT_500 | {
     ("apps.admin_api.views_makerspace_profile.MakerspaceProfileView", "PATCH"),
 }
@@ -38,9 +33,6 @@ def decoder_case(operation, family):
     if family in {"types", "text"} and identity in RELATION_500:
         marks.append(pytest.mark.xfail(strict=True, raises=DjangoValidationError,
             reason="CENSUS-D09-6: restore UUID relation leaks Django ValidationError"))
-    if family in {"types", "text"} and identity in CERTIFICATE_500:
-        marks.append(pytest.mark.xfail(strict=True, raises=ValueError,
-            reason="CENSUS-D09-7: nested PrintInputSerializer scalar errors crash ReturnDict"))
     if family == "text" and identity in TIMEZONE_500:
         marks.append(pytest.mark.xfail(strict=True, raises=OSError,
             reason="CENSUS-D09-8: timezone validator leaks oversized filesystem key OSError"))

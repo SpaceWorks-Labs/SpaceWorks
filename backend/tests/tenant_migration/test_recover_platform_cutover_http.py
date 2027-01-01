@@ -138,6 +138,8 @@ def test_an_export_request_on_a_live_approval_is_accepted_and_audited(monkeypatc
                                text=True).stdout.strip()
     dispatched = []
     monkeypatch.setattr("apps.tenant_migration.views_admission_export.dispatch", lambda *a: dispatched.append(a))
+    # Whether this server can move a space at all (decision 2399) has its own tests in test_server_can_move_2399.
+    monkeypatch.setattr("apps.tenant_migration.services_export_job.check_server_can_move", lambda _space: None)
     lab = space("rcp-export-live")
     owner = superadmin("rcp-export-owner")
     # The window comes first: opening it is in the history that travels, so the list to approve names who opened it.

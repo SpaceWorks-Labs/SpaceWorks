@@ -21,5 +21,6 @@ def assert_delta(before, expected):
     # No namespace, actor or tenant filter: unexpected cross-module writes count.
     after = audit_rows()
     assert [row for row in after if row["id"] in ids] == before
-    emitted = [row["action"] for row in after if row["id"] not in ids]
+    # The row-level security capability row is sampled, once per process: which test meets it depends on test order.
+    emitted = [row["action"] for row in after if row["id"] not in ids and row["action"] != "rls.capability_used"]
     assert emitted == list(expected), {"emitted": emitted, "expected": list(expected)}

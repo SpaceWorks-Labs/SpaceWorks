@@ -9,6 +9,10 @@ def before(sender, instance, raw=False, update_fields=None, **kwargs):
     fields = {"access_status", "is_active", "is_superuser", "role"}
     if raw or not instance.pk or (update_fields is not None and not fields.intersection(update_fields)):
         return
+    # A row that is only now being written (an import gives it its number first) had no access to confirm, and
+    # locking for it would take the fences after the accounts the caller already holds.
+    if instance._state.adding and not User._base_manager.filter(pk=instance.pk).exists():
+        return
     previous = lock_access_user(instance.pk)
     if previous is not None:
         instance._notice_access_before = {field: getattr(previous, field) for field in fields}

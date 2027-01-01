@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
+import type { PaginatedDirectLoanList } from "../../generated/api";
 import type { DirectLoan } from "./DirectLoanList";
 import type { DirectLoanResolution } from "./DirectLoanReturnModal";
 import { invalidateInventoryViews } from "./queryInvalidation";
@@ -51,7 +52,7 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     onError: (error, { loanId }) => {
       if (isStaleLendingConflict(error) || answerLost(error) || isOldReturnNumbers(error)) void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
       // The form showed old numbers: reload this loan into it, keeping the photo and remark (decision 2434).
-      if (isOldReturnNumbers(error)) void staffRequest<{ results: DirectLoan[] }>(`/admin/makerspace/${makerspace.id}/direct-loans?id=${loanId}`)
+      if (isOldReturnNumbers(error)) void staffRequest<PaginatedDirectLoanList>(`/admin/makerspace/${makerspace.id}/direct-loans?id=${loanId}`)
         .then(page => { const fresh = page.results[0]; if (fresh) setReturningLoan(current => current?.id === loanId ? fresh : current); });
     },
   });

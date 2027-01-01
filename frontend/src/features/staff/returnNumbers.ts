@@ -1,5 +1,5 @@
 import { StructuredApiError, staffRequest } from "../../lib/api";
-import type { HardwareRequest } from "./panels/RequestQueues";
+import type { PaginatedAdminRequestList } from "../../generated/api";
 
 /** Decision 2434: a return form tells the server how many units it showed as still out. */
 export const outstandingUnits = (items: { issued_quantity: number; returned_quantity: number; damaged_quantity: number; missing_quantity: number }[]) =>
@@ -11,6 +11,6 @@ export const isOldReturnNumbers = (error: unknown) =>
 
 /** One open loan as the server has it now. */
 export async function reloadLoan(makerspaceId: number, id: number) {
-  const page = await staffRequest<{ results: HardwareRequest[] }>(`/admin/makerspace/${makerspaceId}/active-loans?id=${id}`);
+  const page = await staffRequest<PaginatedAdminRequestList>(`/admin/makerspace/${makerspaceId}/active-loans?id=${id}`);
   return page.results.find((row) => row.id === id);
 }

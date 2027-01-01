@@ -3428,7 +3428,7 @@ export type AdminRequest = {
   "created_at": string;
   "updated_at": string;
   "issue_evidence_id": number | null;
-  "return_evidence_ids": Array<unknown>;
+  "return_evidence_ids": Array<number>;
   "items": Array<AdminRequestItem>;
 };
 
@@ -3451,7 +3451,7 @@ export type AdminRequestItem = {
   "damaged_quantity": number;
   "missing_quantity": number;
   "needs_fix_quantity": number;
-  "issued_assets": Array<unknown>;
+  "issued_assets": Array<IssuedAsset>;
 };
 
 export type AdminRole = {
@@ -10774,6 +10774,7 @@ export type DirectLoanReturn = {
   "qr_payload"?: string;
   "capture_source"?: CaptureSourceC63Enum;
   "allow_partial"?: boolean;
+  "seen_outstanding"?: number;
   "resolutions"?: Array<ReturnItemResolution>;
 };
 
@@ -16771,6 +16772,12 @@ export type IssueAssignment = {
 };
 
 export type IssueBlockedReasonEnum = "deposit_due" | "guest_pass" | "membership_required" | "membership_paused" | "term_lapsed" | "waiver_missing" | "not_checked_in" | "minor_rules" | "not_eligible" | "item_archived" | "event_only" | "borrower_blocked" | "overdue" | "borrow_limit" | "lending_rules";
+
+export type IssuedAsset = {
+  "asset_id": number;
+  "asset_tag": string;
+  "serial_number": string;
+};
 
 export type IssuedCertificate = {
   "pii_masked"?: boolean;
@@ -34564,6 +34571,7 @@ export type ReplayDirectReturn = {
   "qr_payload"?: string;
   "capture_source"?: CaptureSourceC63Enum;
   "allow_partial"?: boolean;
+  "seen_outstanding"?: number;
   "resolutions"?: Array<ReturnItemResolution>;
 };
 
@@ -34673,6 +34681,7 @@ export type ReplayReviewedReturn = {
   "capture_source"?: CaptureSource897Enum;
   "remark": string;
   "resolutions": Array<ReturnItemResolution>;
+  "seen_outstanding"?: number;
 };
 
 export type ReplaySubjectSummary = {
@@ -35271,6 +35280,7 @@ export type ReturnRequest = {
   "capture_source"?: CaptureSource897Enum;
   "remark": string;
   "resolutions": Array<ReturnItemResolution>;
+  "seen_outstanding"?: number;
 };
 
 export type ReturnsReport = {
@@ -38198,6 +38208,9 @@ export type SpacePurgeHostingMoney = {
   "currency": string;
   "amount_minor": number;
   "refunded": boolean;
+  "returned_minor": number;
+  "invoice_open": boolean;
+  "certain_on": string | null;
 };
 
 export type SpacePurgeRefused = {
@@ -38290,6 +38303,7 @@ export type SpaceScheduleState = {
   "scheduled_at": string | null;
   "last_schedule_error_at": string | null;
   "reminders_sent": Array<string>;
+  "waiting_for": Array<string>;
 };
 
 export type SpaceSuspension = {

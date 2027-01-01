@@ -133,6 +133,7 @@ class AdminRequestItemSerializer(serializers.Serializer):
     def get_requires_asset_qr(self, obj) -> bool:
         return obj.product.tracking_mode == TrackingMode.INDIVIDUAL
 
+    @extend_schema_field(IssuedAssetSerializer(many=True))
     def get_issued_assets(self, obj) -> list:
         if obj.product.tracking_mode != TrackingMode.INDIVIDUAL:
             return []
@@ -206,6 +207,7 @@ class AdminRequestSerializer(serializers.Serializer):
             result[field] = lending_person(self.context, instance.makerspace_id, getattr(instance, field))
         return result
 
+    @extend_schema_field(serializers.ListField(child=serializers.IntegerField()))
     def get_return_evidence_ids(self, obj) -> list:
         return [event.evidence_id for event in obj.returnevent_set.all() if event.evidence_id]
 

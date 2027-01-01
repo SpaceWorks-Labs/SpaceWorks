@@ -369125,7 +369125,9 @@
                     },
                     "return_evidence_ids": {
                         "type": "array",
-                        "items": {},
+                        "items": {
+                            "type": "integer"
+                        },
                         "readOnly": true
                     },
                     "items": {
@@ -369244,7 +369246,9 @@
                     },
                     "issued_assets": {
                         "type": "array",
-                        "items": {},
+                        "items": {
+                            "$ref": "#/components/schemas/IssuedAsset"
+                        },
                         "readOnly": true
                     }
                 },
@@ -401048,6 +401052,10 @@
                         "type": "boolean",
                         "default": false
                     },
+                    "seen_outstanding": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
                     "resolutions": {
                         "type": "array",
                         "items": {
@@ -430072,6 +430080,28 @@
                 },
                 "required": [
                     "assignment_id"
+                ]
+            },
+            "IssuedAsset": {
+                "type": "object",
+                "properties": {
+                    "asset_id": {
+                        "type": "integer",
+                        "readOnly": true
+                    },
+                    "asset_tag": {
+                        "type": "string",
+                        "readOnly": true
+                    },
+                    "serial_number": {
+                        "type": "string",
+                        "readOnly": true
+                    }
+                },
+                "required": [
+                    "asset_id",
+                    "asset_tag",
+                    "serial_number"
                 ]
             },
             "IssuedCertificate": {
@@ -508372,6 +508402,10 @@
                         "type": "boolean",
                         "default": false
                     },
+                    "seen_outstanding": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
                     "resolutions": {
                         "type": "array",
                         "items": {
@@ -508896,6 +508930,10 @@
                         "items": {
                             "$ref": "#/components/schemas/ReturnItemResolution"
                         }
+                    },
+                    "seen_outstanding": {
+                        "type": "integer",
+                        "minimum": 0
                     }
                 },
                 "required": [
@@ -511640,6 +511678,10 @@
                         "items": {
                             "$ref": "#/components/schemas/ReturnItemResolution"
                         }
+                    },
+                    "seen_outstanding": {
+                        "type": "integer",
+                        "minimum": 0
                     }
                 },
                 "required": [
@@ -523434,14 +523476,28 @@
                     },
                     "refunded": {
                         "type": "boolean"
+                    },
+                    "returned_minor": {
+                        "type": "integer"
+                    },
+                    "invoice_open": {
+                        "type": "boolean"
+                    },
+                    "certain_on": {
+                        "type": "string",
+                        "format": "date",
+                        "nullable": true
                     }
                 },
                 "required": [
                     "amount_minor",
+                    "certain_on",
                     "currency",
+                    "invoice_open",
                     "number",
                     "reference",
-                    "refunded"
+                    "refunded",
+                    "returned_minor"
                 ]
             },
             "SpacePurgeRefused": {
@@ -523815,6 +523871,13 @@
                         "items": {
                             "type": "string"
                         }
+                    },
+                    "waiting_for": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "description": "Why a due purge waits, as sentences; empty when nothing holds it."
                     }
                 },
                 "required": [
@@ -523825,7 +523888,8 @@
                     "purge_grace_days",
                     "reminders_sent",
                     "scheduled_at",
-                    "scheduled_by"
+                    "scheduled_by",
+                    "waiting_for"
                 ]
             },
             "SpaceSuspension": {

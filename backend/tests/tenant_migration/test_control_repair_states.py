@@ -55,7 +55,7 @@ def _next_request_is_plain(monkeypatch):
         return real(self, request, match, ids)
 
     monkeypatch.setattr(SourceMigrationGateMiddleware, "_dispatch", record)
-    response = Client(HTTP_HOST="localhost").post(reverse("one-click-unsubscribe", args=["no-token"]))
+    response = Client(HTTP_HOST="localhost").post(reverse("notifications:one-click-unsubscribe", args=["no-token"]))
     assert response.status_code == 400
     assert seen == [(False, None)] and _powers() == (False, None)
 

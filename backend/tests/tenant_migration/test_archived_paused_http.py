@@ -87,7 +87,7 @@ def test_a_signed_out_unsubscribe_finds_no_space():
     _close(lab)
     before = list(NotificationPreference.objects.values()), _writes()
 
-    response = api().post(reverse("one-click-unsubscribe", args=[unsubscribe_token(lab.pk, person.pk, "events")]),
+    response = api().post(reverse("notifications:one-click-unsubscribe", args=[unsubscribe_token(lab.pk, person.pk, "events")]),
                           {"List-Unsubscribe": "One-Click"}, format="json")
 
     assert (response.status_code, response.data["code"]) == (404, "not_found")
@@ -111,6 +111,8 @@ def test_the_admin_api_answers_the_superadmin_and_the_staff_member_as_for_no_spa
     opened = _create_category(client, lab.pk, "before")
     assert opened.status_code == 201, opened.content
     _close(lab)
+    # The database holds categories of other spaces too, so the whole list is compared with itself.
+    categories = list(Category.objects.order_by("pk").values())
     before = _writes()
 
     response = _create_category(client, lab.pk, "tools")
@@ -118,7 +120,8 @@ def test_the_admin_api_answers_the_superadmin_and_the_staff_member_as_for_no_spa
 
     assert (response.status_code, response.json()["code"]) == (404, "not_found")
     assert (response.status_code, response.content) == (missing.status_code, missing.content)
-    assert list(Category.objects.values_list("slug", flat=True)) == ["before"] and _writes() == before
+    assert list(Category.objects.order_by("pk").values()) == categories and _writes() == before
+    assert list(Category.objects.filter(makerspace=lab).values_list("slug", flat=True)) == ["before"]
 
 
 def test_an_app_token_with_its_own_scope_is_refused(settings):

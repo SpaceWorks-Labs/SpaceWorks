@@ -37,7 +37,16 @@ Old versions are disabled one by one once no stored value or history needs them.
 ## API client and public site keys
 
 - **API client secret.** In **API access**, open the client's menu and choose **Rotate secret**. The old secret works for 24 hours; rotating twice inside the window invalidates the oldest immediately.
-- **Public site key.** Rotating issues a new key at once; the previous one is accepted for `PUBLISHABLE_KEY_ROTATION_GRACE_HOURS` (72) and then refused.
+- **Public site key.** Rotating issues a new key at once; the previous one is accepted for `PUBLISHABLE_KEY_ROTATION_GRACE_HOURS` (72) and then refused. Rotating once more does not shorten that time for a key that was already replaced.
+
+### End a leaked site key at once
+
+The site key is in every page of the public site, so seeing it is normal. Do this when somebody misuses it.
+
+1. On the server, in the install folder, set `PUBLISHABLE_KEY_ROTATION_GRACE_HOURS=0` in `.env` and run `bash scripts/apply-settings.sh`. Do this **before** you replace the key: the time is fixed at the moment of the replacement.
+2. In the staff console, open **Platform > Spaces**, then **Manage** and **Keys** on the space's card. Under **Rotate**, choose **Rotate the browser key**. The old key is refused from that moment.
+3. Put the new key into every website of your own that uses it. Until then those pages cannot load the space's data.
+4. Set `PUBLISHABLE_KEY_ROTATION_GRACE_HOURS=72` again and run `bash scripts/apply-settings.sh`.
 
 ## SECRET_KEY
 

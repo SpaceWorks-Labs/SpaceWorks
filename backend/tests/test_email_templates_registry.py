@@ -69,7 +69,7 @@ def test_registry_declares_all_send_path_keys():
         "staff_role_granted", "staff_role_changed", "staff_role_revoked", "access_restricted",
         "access_restored", "authority_changed")}
     expected |= {(stream, audience, event) for stream, events in (
-        ("hardware", ("return_due_changed", "problem_report_triaged")),
+        ("hardware", ("return_due_changed", "problem_report_triaged", "kiosk_replay_unmet_rules")),
         ("bookings", ("arrival_reversed", "issue_resolved")))
         for event in events for audience in ("requester", "staff")}
     expected |= {("events", "requester", event) for event in PROGRAMME_UPDATES}

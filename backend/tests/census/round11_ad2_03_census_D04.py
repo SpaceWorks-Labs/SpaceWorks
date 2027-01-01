@@ -143,7 +143,7 @@ def restore_until(case, patch):
 
 
 TABLE = (
-    ("bookings.services_schedule", "confirmed_overlap", overlap),
+    ("bookings.overlap", "confirmed_overlap", overlap),
     ("bookings.services_schedule", "confirmed_occupancy", occupancy),
     ("bookings.services_schedule", "validate_buffer_change", buffer_change),
     ("bookings.member_notices", "booking_notices", notices),

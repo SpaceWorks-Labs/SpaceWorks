@@ -76,5 +76,5 @@ def send_child(scenario, patch):
 
 
 _N = "notifications."
-CASES = {key(_N + "tasks", "sweep_member_push"): sweep, key(_N + "envelope_push_transport", "send_child"): send_child}
+CASES = {key(_N + "tasks", "sweep_member_push"): sweep, key(_N + "envelope_push_transport", "send_child.record"): send_child}  # the closure is driven through its owner
 DATABASE_CASES = set(CASES)

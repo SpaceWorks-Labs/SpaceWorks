@@ -85,8 +85,10 @@ def other_worlds(step, settings=None, monkeypatch=None):
     if step == "media_signal":
         from tests.census.inventory_census_D07 import clients_for
         from tests.census.test_inv_lane_b_07_D07 import world as watch_world
-        home, member, _watch, request, *_rest = watch_world(U("d07b-ms-home"))
-        _away, other, _other_watch, other_request, *_rest = watch_world(U("d07b-ms-away"))
+        home, member, watch, request, *_rest = watch_world(U("d07b-ms-home"))
+        _away, other, other_watch, other_request, *_rest = watch_world(U("d07b-ms-away"))
+        # The job owner starts a silent watch; one already open with sound is refused as `watch_already_open`.
+        watch.__class__.objects.filter(pk__in=[watch.pk, other_watch.pk]).update(audio=False, talk=False)
         started = []
         for who, space, req in ((member, home["space"], request), (other, _away["space"], other_request)):
             response = clients_for(who, space)["browser"].post(f"/api/v1/member/adapter-watch/requests/{req.pk}", {},

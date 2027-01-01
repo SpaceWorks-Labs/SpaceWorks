@@ -43,7 +43,8 @@ def test_card_photo_requires_consent_then_attaches_to_a_new_server_owned_key(mon
         "url": "https://private.test/staging/" + key, "method": "PUT"})
     monkeypatch.setattr(photos, "take_staging", lambda key, cap: staged.get(key))
     monkeypatch.setattr(photos, "discard_staging_on_commit", lambda key: staged.pop(key))
-    monkeypatch.setattr(photos, "put_bytes", lambda key, data, content_type: final.update({key: data}))
+    # A new upload is written by `stored_photo.store_new_photo`, which takes `put_bytes` from the storage module.
+    monkeypatch.setattr("apps.card_designs.storage.put_bytes", lambda key, data, content_type: final.update({key: data}))
     api = client(w.sm)
     url = f"{API}/event-id-cards/{w.card.pk}/photo"
     first = api.post(url, {"content_type": "image/png"}, format="json")

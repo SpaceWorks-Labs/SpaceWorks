@@ -59,7 +59,7 @@ def test_what_happens_to_a_kept_record_whose_reference_goes(monkeypatch, label, 
     outcome = graph.GraphOutcome()
     model = apps.get_model(label)
     cascaded = graph._resolve_rows(1, model, model._meta.get_field(field), [5], outcome,
-                                   frozenset(plan.restorable_labels()), apply=False)
+                                   frozenset(plan.restorable_labels()))
     assert (len(cascaded), sum(outcome.summary()["references_cleared"].values()), len(outcome.blocked)) == (deleted, nulled, blocked)
 
 
@@ -69,9 +69,9 @@ def test_rows_of_a_type_the_backup_lacks_follow_the_ordinary_delete_rules(monkey
     event = model._meta.get_field("event")
     everything = frozenset(plan.restorable_labels())
     outcome = graph.GraphOutcome()
-    assert graph._resolve_rows(1, model, event, [5], outcome, everything, apply=False) == []
+    assert graph._resolve_rows(1, model, event, [5], outcome, everything) == []
     kept_type = everything - {"events.EventRegistration"}
-    assert graph._resolve_rows(1, model, event, [5], outcome, kept_type, apply=False) == [5]
+    assert graph._resolve_rows(1, model, event, [5], outcome, kept_type) == [5]
 
 
 def test_a_missing_dataset_file_is_not_an_empty_dataset(tmp_path):

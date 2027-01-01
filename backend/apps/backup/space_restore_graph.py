@@ -39,6 +39,7 @@ class GraphOutcome:
     deleted: dict = field(default_factory=lambda: defaultdict(set))  # label -> pks
     nulled: dict = field(default_factory=lambda: defaultdict(set))  # label.field -> pks
     blocked: list = field(default_factory=list)
+    steps: list = field(default_factory=list)  # the writes the walk decided on, in walk order
 
     def summary(self):
         return {
@@ -63,6 +64,9 @@ def inbound_edges(target_label):
 def resolve(makerspace_id, gone, *, apply):
     """Walk every reference into ``gone`` ({label: pks}); mutate only when ``apply``.
 
+    The whole walk is decided before anything is written: who owns a row is read through its parents
+    (an order line through its order), so a parent deleted early would make its parts look foreign.
+
     ``gone`` names every type the restore replaces, also with nothing removed: rows of any
     other type stay as they are and are resolved row by row.
     """
@@ -82,12 +86,15 @@ def resolve(makerspace_id, gone, *, apply):
                 if not rows:
                     continue
                 wholes = _wholes(model, fk, rows)
-                cascaded = _resolve_rows(makerspace_id, model, fk, rows, outcome, replaced, apply=apply)
+                cascaded = _resolve_rows(makerspace_id, model, fk, rows, outcome, replaced)
                 if cascaded:
                     queue.append((model._meta.label, set(cascaded)))
                 if cascaded and wholes:
-                    _delete(apps.get_model(wholes[0]), wholes[1], outcome, apply=apply)
+                    _delete(apps.get_model(wholes[0]), wholes[1], outcome)
                     queue.append(wholes)
+    if apply and not outcome.blocked:
+        for write, *args in outcome.steps:
+            write(*args)
     return outcome
 
 
@@ -101,13 +108,12 @@ def _wholes(model, fk, pks):
         model._base_manager.filter(pk__in=pks).values_list(owner.attname, flat=True))
 
 
-def _delete(model, pks, outcome, *, apply):
+def _delete(model, pks, outcome):
     outcome.deleted[model._meta.label] |= set(pks)
-    if apply:
-        raw_delete(model, pks)
+    outcome.steps.append((raw_delete, model, list(pks)))
 
 
-def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
+def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced):
     label = model._meta.label
     foreign = foreign_pks(makerspace_id, model, pks)
     if label in replaced:
@@ -128,15 +134,14 @@ def _resolve_rows(makerspace_id, model, fk, pks, outcome, replaced, *, apply):
             continue
         elif cleared:
             outcome.nulled[f"{label}.{fk.name}"].add(pk)
-            if apply:
-                _raw_update_null(model, fk, pk)
+            outcome.steps.append((_raw_update_null, model, fk, pk))
             continue
         else:
             reason = "protected"
         outcome.blocked.append({"model": label, "pk": str(pk), "field": fk.name,
                                 "references": fk.related_model._meta.label, "reason": reason})
     if cascaded:
-        _delete(model, cascaded, outcome, apply=apply)
+        _delete(model, cascaded, outcome)
     return cascaded
 
 

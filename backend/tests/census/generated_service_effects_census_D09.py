@@ -112,7 +112,7 @@ register("apps.makerspaces.views_community_member.MemberVolunteerHoursView", "PO
     gates=("membership", "membership.volunteer_credit"),
     setup=volunteer_ready,
     status=201,
-    outsider={"browser": (403, "membership_required"), "native": (403, "permission_denied")},
+    outsider={"browser": (404, "not_found"), "native": (403, "permission_denied")},  # a stranger is not told of the space
 ))
 
 _INBOX = "notifications.NotificationInboxRow"

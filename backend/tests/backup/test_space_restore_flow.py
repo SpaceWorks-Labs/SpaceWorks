@@ -145,29 +145,29 @@ def test_restore_api_is_superadmin_only_and_confirm_needs_reauth(restore_keys):
     from rest_framework.test import APIClient
 
     from tests.stage4.helpers import bearer_client
+    # One key for the whole test: every entry of enabled_encryption() makes a new master key.
     with enabled_encryption():
         root = _superadmin()
         member = make_user("api-member")
         space, _request = seed_space("restore-api", member)
         manager = make_staff(space, username="restore-api-manager")
         archive = _backup(space, root)
-    url = reverse("admin-makerspace-restores", args=[space.pk])
-    staff = APIClient()
-    force_recent_authenticate(staff, manager)
-    assert staff.post(url, {"archive": str(archive.pk)}, format="json").status_code == 403
-    admin = APIClient()
-    force_recent_authenticate(admin, root)
-    created = admin.post(url, {"archive": str(archive.pk)}, format="json")
-    assert created.status_code == 202, created.data
-    with enabled_encryption():  # the preview opens the archived values, so the server still holds its master key
+        url = reverse("admin-makerspace-restores", args=[space.pk])
+        staff = APIClient()
+        force_recent_authenticate(staff, manager)
+        assert staff.post(url, {"archive": str(archive.pk)}, format="json").status_code == 403
+        admin = APIClient()
+        force_recent_authenticate(admin, root)
+        created = admin.post(url, {"archive": str(archive.pk)}, format="json")
+        assert created.status_code == 202, created.data
         runner.run_preview(created.data["id"])
-    preview = Op.objects.get(pk=created.data["id"])
-    assert preview.stage == "preview_ready", preview.error_detail
-    confirm = reverse("admin-space-restore-confirm", args=[created.data["id"]])
-    stale = bearer_client(root).post(confirm, {"confirm_slug": space.slug}, format="json")
-    assert stale.status_code == 403 and stale.data["code"] == "recent_reauth_required"
-    assert admin.post(confirm, {"confirm_slug": "nope"}, format="json").status_code == 400
-    abort = admin.post(reverse("admin-space-restore-abort", args=[created.data["id"]]))
-    assert abort.status_code == 200 and abort.data["stage"] == "aborted"
-    assert admin.get(reverse("admin-backup-schedule")).status_code == 200
-    assert staff.get(reverse("admin-backup-schedule")).status_code == 403
+        preview = Op.objects.get(pk=created.data["id"])
+        assert preview.stage == "preview_ready", preview.error_detail
+        confirm = reverse("admin-space-restore-confirm", args=[created.data["id"]])
+        stale = bearer_client(root).post(confirm, {"confirm_slug": space.slug}, format="json")
+        assert stale.status_code == 403 and stale.data["code"] == "recent_reauth_required"
+        assert admin.post(confirm, {"confirm_slug": "nope"}, format="json").status_code == 400
+        abort = admin.post(reverse("admin-space-restore-abort", args=[created.data["id"]]))
+        assert abort.status_code == 200 and abort.data["stage"] == "aborted"
+        assert admin.get(reverse("admin-backup-schedule")).status_code == 200
+        assert staff.get(reverse("admin-backup-schedule")).status_code == 403

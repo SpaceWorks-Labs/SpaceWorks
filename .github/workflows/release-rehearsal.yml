@@ -90,3 +90,51 @@ jobs:
           version="$(tr -d '[:space:]' < VERSION)-main.0.${GITHUB_SHA:0:12}"
           bash scripts/release-assets.sh "$version" "$GITHUB_SHA" release-assets
           (cd release-assets && sha256sum -c SHA256SUMS)
+
+  # The backend tests run in a container without git or Docker, where these skip. They run here, on the
+  # plain runner with the release tags, and a skip fails the job.
+  host-tests:
+    name: tests that need git or a real host
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DEBUG: "True"
+      TRUSTED_PROXY_COUNT: "0"
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgres://none:none@127.0.0.1:1/none
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: ./.github/actions/backend-python
+
+      - name: Generate throwaway keys
+        run: python scripts/ci/throwaway_keys.py >> "$GITHUB_ENV"
+
+      - name: Run them
+        working-directory: backend
+        run: >-
+          python -m pytest -rs -p no:cacheprovider --junitxml="$RUNNER_TEMP/host-tests.xml"
+          tests/test_update_from_0_9_3.py
+          tests/test_privileged_script_modes.py
+          tests/test_line_install_02_continuity.py
+          tests/r2_tidy_local/test_check_rules_mojibake.py
+          tests/r2_tidy_local/test_check_rules_paperwork.py
+
+      - name: Refuse a skipped test
+        shell: bash
+        run: |
+          python - "$RUNNER_TEMP/host-tests.xml" <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          cases = list(ET.parse(sys.argv[1]).iter("testcase"))
+          skipped = [f'{c.get("classname")}::{c.get("name")}' for c in cases if c.find("skipped") is not None]
+          if skipped or not cases:
+              sys.exit("skipped here, so nothing runs them:\n" + "\n".join(skipped))
+          EOF
+

@@ -107,7 +107,7 @@ def round2_registry():
     from apps.makerspaces.public_stats_settings_serializers import _KeyListField
     from apps.payments.event_payouts.serializers import AwareDateTime
 
-    safe = lambda module: (f"{module}:SafeInteger.to_internal_value", "acdb4755f1297212")  # noqa: E731
+    safe = lambda module: (f"{module}:SafeInteger.to_internal_value", "2a4c95b715763191")  # noqa: E731
     return {
         BookingSafeInteger: Domain(None, "Integer in [minimum, 2**53-1]; any other type is refused.",
                                    (safe("apps.bookings.serializers_loan_context"),), extra=safe_integer_cases,

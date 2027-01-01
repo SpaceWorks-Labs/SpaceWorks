@@ -20,6 +20,9 @@ function show(action: MoveAction) {
   return { invalidate, onClose };
 }
 beforeEach(() => { api.staffRequest.mockReset(); });
+// The export form is offered once the personal-data window is known to be open.
+vi.mock("../../../../lib/api/piiAccess", async original => ({ ...(await original<object>()),
+  getPiiAccess: () => Promise.resolve({ viewer_is_superadmin: true, pii_visible: true }) }));
 
 describe("self-host move decisions", () => {
   it("approve: sends the note, closes and reloads the move list", async () => {
@@ -36,9 +39,9 @@ describe("self-host move decisions", () => {
     expect(screen.getByText("The request from North Lab is closed and the space stays on this platform.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Decline move" })).toBeVisible();
   });
-  it("export: needs a valid age key, and says what is wrong with an invalid one", () => {
+  it("export: needs a valid age key, and says what is wrong with an invalid one", async () => {
     show("export");
-    expect(screen.getByRole("button", { name: "Start export" })).toBeDisabled();
+    expect(await screen.findByRole("button", { name: "Start export" })).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/The new server's encryption key/), { target: { value: "not-a-key" } });
     expect(screen.getByText("This is not a valid encryption key. It starts with age1.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Start export" })).toBeDisabled();
@@ -47,7 +50,7 @@ describe("self-host move decisions", () => {
     api.staffRequest.mockResolvedValue(move);
     const { onClose } = show("export");
     const key = "age1" + "q".repeat(30);
-    fireEvent.change(screen.getByLabelText(/The new server's encryption key/), { target: { value: key } });
+    fireEvent.change(await screen.findByLabelText(/The new server's encryption key/), { target: { value: key } });
     fireEvent.click(screen.getByRole("button", { name: "Start export" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(JSON.parse(api.staffRequest.mock.calls[0][1].body)).toEqual({ recipient: key });

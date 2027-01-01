@@ -22,6 +22,7 @@ import {
 import { getBackupSchedule } from "./spaceRestoreApi";
 import { UploadPauseNotice } from "./UploadPauseNotice";
 import { useMoveWindowClosed } from "./useMoveWindowClosed";
+import { MoveWindowCheckError } from "./MoveWindowCheckError";
 import { ReopenPausedSpace } from "./ReopenPausedSpace";
 import { freezeLostReason, SourceFreezeStatus, useSourceFreezeRenewal } from "./TenantMigrationFreeze";
 import { abortReceiptWords, ErrorText, openDownload, parseReceipt, ReceiptOutput, StatusPill } from "./tenantMigrationUi";
@@ -74,7 +75,7 @@ export function TenantMigrationExports({
     (item) => !item.revoked_at && item.closure_digest === closureDigest,
   ) ?? [];
   const selectedApproval = approvalId || validApprovals[0]?.id || "";
-  const windowClosed = useMoveWindowClosed(makerspaceId, active && phase === "export");
+  const moveWindow = useMoveWindowClosed(makerspaceId, active && phase === "export");
   const createExport = useMutation({
     mutationFn: () => createMigrationExport(makerspaceId, {
       approval_id: selectedApproval,
@@ -132,8 +133,9 @@ export function TenantMigrationExports({
       </div>
       <div className="mt-3"><UploadPauseNotice minutes={schedule.data?.move_pause_minutes} /></div>
       <div className="mt-3"><ActionControl primary action={{ label: t`Create encrypted migration export`, pending: createExport.isPending, pendingLabel: t`Requesting encrypted export…`,
-        disabled: windowClosed || !selectedApproval || !recipient.trim(),
-        disabledReason: windowClosed ? t`Open personal data access for this space first. The button is at the top of this page.` : !selectedApproval ? t`Approve the current list first.` : t`Enter the new server's encryption key.`, onClick: () => createExport.mutate() }} /></div>
+        disabled: moveWindow.closed || moveWindow.unknown || !selectedApproval || !recipient.trim(),
+        disabledReason: moveWindow.error ? t`Couldn't load personal data access. Try again.` : moveWindow.unknown ? t`Loading…` : moveWindow.closed ? t`Open personal data access for this space first. The button is at the top of this page.` : !selectedApproval ? t`Approve the current list first.` : t`Enter the new server's encryption key.`, onClick: () => createExport.mutate() }} /></div>
+      <MoveWindowCheckError check={moveWindow} />
       <ErrorText error={createExport.error} field="target_age_recipient" />
       </> : null}
 

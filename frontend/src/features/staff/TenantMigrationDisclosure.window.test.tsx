@@ -34,3 +34,18 @@ it("lets the list be approved once the access is open", async () => {
   await waitFor(() => expect(approve).toBeEnabled());
   expect(screen.queryByText(REASON)).not.toBeInTheDocument();
 });
+
+it("keeps the people hidden while the access check has failed, and checks again on request", async () => {
+  mocks.staffRequest.mockImplementation((path: string) => Promise.resolve(path.endsWith("/disclosure-closure")
+    ? { digest: "a", identities: [{ id: 1, username: "asha", display_name: "Asha", first_name: "", last_name: "",
+        email: "asha@example.test", phone: "", date_joined: "2026-01-01T00:00:00Z" }] } : []));
+  mocks.getPiiAccess.mockRejectedValueOnce(new Error("down"))
+    .mockResolvedValue({ viewer_is_superadmin: true, pii_visible: true });
+  const approve = await review();
+  const again = await screen.findByRole("button", { name: "Retry" });
+  expect(approve).toBeDisabled();
+  expect(screen.queryByText("asha@example.test", { exact: false })).not.toBeInTheDocument();
+  fireEvent.click(again);
+  expect(await screen.findByText("asha@example.test", { exact: false })).toBeInTheDocument();
+  await waitFor(() => expect(approve).toBeEnabled());
+});

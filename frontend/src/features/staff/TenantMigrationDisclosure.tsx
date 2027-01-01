@@ -13,6 +13,7 @@ import {
 import { ActionControl, StatusPill } from "../../components/ui";
 import { ErrorText } from "./tenantMigrationUi";
 import { useMoveWindowClosed } from "./useMoveWindowClosed";
+import { MoveWindowCheckError } from "./MoveWindowCheckError";
 import { BoxArt } from "../../components/BoxSpinner";
 
 export function TenantMigrationDisclosure({ makerspaceId, active = true }: { makerspaceId: number; active?: boolean }) {
@@ -49,7 +50,7 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
     (item) => !item.revoked_at && item.closure_digest !== closure.data?.digest,
   ) ?? [];
   // Opening the window adds its opener to this list, so it has to be open before the approval.
-  const windowClosed = useMoveWindowClosed(makerspaceId, active && !activeApproval);
+  const moveWindow = useMoveWindowClosed(makerspaceId, active);
   const reviewMatches = review.digest === closure.data?.digest;
   const decisions = reviewMatches ? review.decisions : {};
   const acknowledged = reviewMatches && review.acknowledged;
@@ -74,8 +75,9 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
         one: "# record of this space points to an organization. Organizations do not move with a space: it arrives without the link, or is left out, and the import report names it.",
         other: "# records of this space point to an organization. Organizations do not move with a space: they arrive without the link, or are left out, and the import report names them.",
       })}</p> : null}
-      {closure.isLoading || approvals.isLoading ? <p className="mt-3 text-sm text-muted">{t`Computing the exact identity closure…`}</p> : null}
+      {closure.isLoading || approvals.isLoading || (moveWindow.unknown && !moveWindow.error) ? <p className="mt-3 text-sm text-muted">{t`Computing the exact identity closure…`}</p> : null}
       <ErrorText error={closure.error ?? approvals.error} />
+      <MoveWindowCheckError check={moveWindow} />
       {voidApprovals.map((approval) => (
         <div className="mt-3 rounded-md border border-danger-line bg-panel p-3" key={approval.id} role="status">
           <p className="font-semibold text-danger">{t`VOID — disclosure closure changed after approval`}</p>
@@ -89,7 +91,7 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
           <p className="break-all code-text text-xs text-ink" data-testid="closure-digest">{closure.data.digest}</p>
           <div className="mt-3 grid gap-2">
             {closure.data.identities.length === 0 ? <p className="text-sm text-muted">{t`This closure contains no identities.`}</p> : null}
-            {closure.data.identities.map((identity) => (
+            {moveWindow.unknown ? null : closure.data.identities.map((identity) => (
               <label className="flex min-h-11 items-start gap-3 rounded-md border border-line bg-surface p-3" key={identity.id}>
                 <input
                   className="mt-1 h-5 w-5 accent-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
@@ -131,9 +133,9 @@ export function TenantMigrationDisclosure({ makerspaceId, active = true }: { mak
                   decisions: current.digest === closure.data!.digest ? current.decisions : {},
                 }))} />
                 {t`I reviewed every person and understand the approved fields leave this deployment.`}</label>
-              {windowClosed ? <p className="mt-2 text-sm text-warn-ink" id="migration-approve-window">{t`Open personal data access for this space first. The button is at the top of this page.`}</p> : null}
-              <button className="desk-button-primary mt-2" type="button" aria-describedby={windowClosed ? "migration-approve-window" : undefined}
-                disabled={windowClosed || !acknowledged || approve.isPending} onClick={() => approve.mutate()}>
+              {moveWindow.closed ? <p className="mt-2 text-sm text-warn-ink" id="migration-approve-window">{t`Open personal data access for this space first. The button is at the top of this page.`}</p> : null}
+              <button className="desk-button-primary mt-2" type="button" aria-describedby={moveWindow.closed ? "migration-approve-window" : undefined}
+                disabled={moveWindow.closed || moveWindow.unknown || !acknowledged || approve.isPending} onClick={() => approve.mutate()}>
                 {approve.isPending ? <><BoxArt size={16} mono />{t`Approving exact closure…`}</> : t`Approve exact closure`}
               </button>
             </div>

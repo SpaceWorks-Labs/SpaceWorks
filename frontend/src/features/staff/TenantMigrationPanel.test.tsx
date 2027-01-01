@@ -11,6 +11,10 @@ vi.mock("../../lib/api", async () => {
   return { ...actual, staffRequest };
 });
 
+// The personal-data window is open: the people are listed only once that is known.
+vi.mock("../../lib/api/piiAccess", async original => ({ ...(await original<object>()),
+  getPiiAccess: () => Promise.resolve({ viewer_is_superadmin: true, pii_visible: true }) }));
+
 const digest = "a".repeat(64);
 const oldDigest = "b".repeat(64);
 const identity = {

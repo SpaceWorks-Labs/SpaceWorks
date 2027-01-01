@@ -91,7 +91,7 @@ describe("SelfhostMovesSection", () => {
   it("exports only to an age public key", async () => {
     renderSection();
     fireEvent.click(await screen.findByRole("button", { name: "Export… South Lab" }));
-    const start = screen.getByRole("button", { name: "Start export" });
+    const start = await screen.findByRole("button", { name: "Start export" });
     fireEvent.change(screen.getByRole("textbox", { name: "The new server's encryption key (starts with age1)" }), { target: { value: "ssh-ed25519 AAAA" } });
     expect(start).toBeDisabled();
     fireEvent.change(screen.getByRole("textbox", { name: "The new server's encryption key (starts with age1)" }), { target: { value: AGE } });

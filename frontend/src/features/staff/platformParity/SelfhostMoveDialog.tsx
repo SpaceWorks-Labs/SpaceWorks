@@ -5,6 +5,7 @@ import { toast } from "../../../components/ui/toastStore";
 import { ActionDialog } from "../platformSpaces/ActionDialog";
 import { PiiAccessBanner } from "../PiiAccessBanner";
 import { useMoveWindowClosed } from "../useMoveWindowClosed";
+import { MoveWindowCheckError } from "../MoveWindowCheckError";
 import { useMoveAction, type MoveAction, type SelfhostMove } from "./selfhostMovesApi";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 
@@ -26,7 +27,7 @@ const AGE_KEY = /^age1\S{20,}$/i;
 export function SelfhostMoveDialog({ move, action, onClose }: { move: SelfhostMove; action: MoveAction; onClose: () => void }) {
   const copy = getCopy()[action];
   const mutation = useMoveAction(move.id, action);
-  const windowClosed = useMoveWindowClosed(move.makerspace, action === "export");
+  const moveWindow = useMoveWindowClosed(move.makerspace, action === "export");
   const [note, setNote] = useState("");
   const [recipient, setRecipient] = useState("");
   useUnsavedWork([note, recipient].some(Boolean));
@@ -34,7 +35,11 @@ export function SelfhostMoveDialog({ move, action, onClose }: { move: SelfhostMo
   const keyError = key && !AGE_KEY.test(key) ? t`This is not a valid encryption key. It starts with age1.` : undefined;
   const body: Record<string, string> = action === "export" ? { recipient: key } : action === "discard" ? {} : { note: note.trim() };
   // Opening the window here switches this dialog to the export form.
-  if (windowClosed) return <Modal open title={copy.title} onClose={onClose}
+  if (moveWindow.unknown) return <Modal open title={copy.title} onClose={onClose}
+    footer={<button type="button" className="desk-button w-full sm:w-auto" onClick={onClose}>{t`Cancel`}</button>}>
+    {moveWindow.error ? <MoveWindowCheckError check={moveWindow} /> : <p className="text-sm text-muted">{t`Loading…`}</p>}
+  </Modal>;
+  if (moveWindow.closed) return <Modal open title={copy.title} onClose={onClose}
     footer={<button type="button" className="desk-button w-full sm:w-auto" onClick={onClose}>{t`Cancel`}</button>}>
     <div className="grid gap-4">
       <p className="text-sm text-muted">{t`The export holds everyone's personal data. Open personal data access for ${ph({ space: move.makerspace_name })} first, then start the export.`}</p>

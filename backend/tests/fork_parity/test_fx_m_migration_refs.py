@@ -51,7 +51,7 @@ def test_deleted_portable_audit_target_keeps_typed_source_provenance(tmp_path):
     }
     source = {"id": str(event.pk)}
     row = {"action": event.action, "actor_id": None, "target_type": "", "target_id": "", "meta": {}}
-    references = SimpleNamespace(get=lambda *_key: entry)
+    references = SimpleNamespace(get=lambda *_key: entry, unresolved_audit_meta_ids=0)
     assert remap_semantic_references("audit.AuditLog", source, row, PkMap({}), references)
     assert row["meta"]["source_target_provenance"] == {
         "id": f"source:{source_id}", "model": "inventory.InventoryProduct",

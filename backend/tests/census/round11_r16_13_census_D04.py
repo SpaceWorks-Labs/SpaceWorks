@@ -60,7 +60,9 @@ def rehydrate(invoke, case, patch):
     end, probes = edges(case)
     for at, live in zip(probes, (True, False, False), strict=True):
         destination = fill(BackupDestination, {})
-        archive = fill(BackupArchive, {}, scope="deployment", status="available", expires_at=end)
+        archive = fill(BackupArchive, {}, scope="deployment", status="available", expires_at=end, completed_at=case.now)
+        # The newest good archive outlives its expiry (decision 2202), so the expiry rule shows on a superseded one.
+        fill(BackupArchive, {}, scope="deployment", status="available", expires_at=end + LONG, completed_at=case.now + DAY)
         freeze(patch, at)
         try:
             invoke(archive, destination)

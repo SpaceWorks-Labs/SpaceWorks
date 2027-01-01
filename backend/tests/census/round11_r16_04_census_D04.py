@@ -149,6 +149,10 @@ def request(invoke, case, patch):
         RestoreOperation.objects.all().delete()
         _recovery(State.Mode.NORMAL)
         archive = _archive(end)
+        # The newest good archive outlives its expiry (decision 2202), so the expiry rule shows on a superseded one.
+        type(archive).objects.filter(pk=archive.pk).update(completed_at=case.now)
+        newer = _archive(end + LONG)
+        type(archive).objects.filter(pk=newer.pk).update(completed_at=case.now + DAY)
         freeze(patch, at)
         try:
             got = invoke(actor, archive, RestoreOperation.Kind.DISASTER).archive_id == archive.pk

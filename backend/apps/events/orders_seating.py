@@ -37,7 +37,10 @@ PROBLEMS = (
     ("try_again", "It did not work this time"),
 )
 #: The link itself was wrong, so nothing is known about the place.
-_NOT_ABOUT_THE_PLACE = {"claim_invalid", "claim_email_mismatch"}
+_NOT_ABOUT_THE_PLACE = {"claim_invalid", "claim_email_mismatch",
+                        # The space is frozen: nothing may be written into it, a note included.
+                        "space_read_only", "space_suspended", "tenant_migration_quiesced",
+                        "tenant_migration_gate_unavailable"}
 #: Nothing more happens by itself to a place of an event that is over.
 _FINAL = ("closed", "refunded")
 _WAITING = (EventRegistration.Status.WAITLISTED, EventRegistration.Status.PENDING_APPROVAL)

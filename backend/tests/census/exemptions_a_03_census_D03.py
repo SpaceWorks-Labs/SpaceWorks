@@ -119,7 +119,7 @@ EXEMPTIONS = {
         '8fbccbe01b791a8bac550d4c160248805135a05f680dd59426691f15a1f928fe',
         'the function takes select_for_update (fence = PiiAccountWriteFence.objects.select_for_update().get(user_id=user_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/encryption/management/commands/backfill_scoped_pii.py::Command.handle::save#1': (
-        'd99ea879df3db705411fe375f04aef56427d2a90ceb366f8cbb1ff25748266c2',
+        'f849723de2cc693c83489fff079704218c773955135c31884e22b6cf89a08ee2',
         'the function takes select_for_update (rows = list(model.objects.select_for_update().filter(pk__in=ids).order_by("pk"))) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/encryption/management/commands/bind_pii_search_key.py::Command.handle::create#1': (
         'fd5af8cb8fc80a0f732d3cb43da1a3d0b0d3b785502b16fdea81d23d6305b9c8',

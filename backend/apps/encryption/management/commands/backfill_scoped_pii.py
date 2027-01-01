@@ -7,6 +7,7 @@ from django.db import transaction
 from contextlib import ExitStack
 from uuid import UUID
 
+from apps.encryption.append_only import APPEND_ONLY_LABELS, NotReadableAgain, encrypt_append_only
 from apps.encryption.crypto import PiiUnavailable, is_envelope
 from apps.encryption.look_alikes import key_history
 from apps.encryption.registry import fields_for_label, registered_labels
@@ -49,6 +50,7 @@ class Command(BaseCommand):
         counts = {key: 0 for key in ("plaintext", "encrypted", "empty", "corrupt", "missing_key")}
         checkpoint = options["resume_after_pk"]
         history = key_history(makerspace_id)
+        kept = []
         while True:
             ids = list(model.objects.filter(**filters, pk__gt=checkpoint).order_by("pk").values_list("pk", flat=True)[:options["batch_size"]])
             if not ids:
@@ -86,6 +88,12 @@ class Command(BaseCommand):
                         # save() uses the row PK + registry resolver and only encrypts source fields.
                         if label in IMMUTABLE_LABELS:
                             encrypt_immutable(row)
+                        elif label in APPEND_ONLY_LABELS:
+                            try:
+                                if not encrypt_append_only(row, history):
+                                    kept.append(row.pk)
+                            except NotReadableAgain as exc:
+                                raise CommandError(str(exc)) from exc
                         elif label == MANDATORY_SOURCE_LABEL:
                             # Intrinsic source ciphertext is not an optional mapper.
                             if not is_envelope(row.__dict__.get("source_dob_envelope")):
@@ -97,5 +105,8 @@ class Command(BaseCommand):
                 checkpoint = rows[-1].pk if rows else ids[-1]
             self.stdout.write(f"checkpoint={checkpoint} plaintext={counts['plaintext']} encrypted={counts['encrypted']} empty={counts['empty']}")
         self.stdout.write(" ".join(f"{key}={value}" for key, value in counts.items()))
+        if kept:
+            raise CommandError("Not encrypted, because the typed text has the exact form of an encrypted value: "
+                               f"{label} id {', '.join(map(str, kept))}")
         if counts["corrupt"] or counts["missing_key"] or (not settings.PII_ENCRYPTION_DUAL_READ and counts["plaintext"]):
             raise CommandError("Scoped PII verification failed.")

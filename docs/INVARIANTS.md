@@ -1620,6 +1620,14 @@ during maintenance; mapped services acquire the fence **before** their domain ro
 staged dual-read rollout; `decrypt_scoped_pii` is the fenced rollback. **Encryption is never enabled
 before H3 (search) ships.**
 
+**Records nothing may change are encrypted one named row at a time (decision 2450).** `encryption/append_only.py` lists
+the models whose save or trigger refuses every later update. The backfill names one row in the transaction-local
+`app.pii_backfill_row`; the table's trigger asks `pii_backfill_row_allowed()`, which says yes only when every other
+column is the same and the protected text goes from plain text to an encrypted value. Never the other way, and never a
+second encryption. The trigger sees only the form of the value, so the command opens each value again and compares it
+with the text before it writes. A new append-only model with protected text joins this list or the closed-fence lists
+(`test_append_only_walk_2450.py` fails otherwise), and its column is a `TextField`.
+
 **`warranty.Warranty.vendor_contact` is NOT registered as PII — by decision, not omission (forward plan
 phase 6, owner decision 6, 2026-09-04).** It is a free-text vendor/business contact (a support desk, a
 reseller's sales line), and no vendor or business contact anywhere in `warranty` or `procurement` is

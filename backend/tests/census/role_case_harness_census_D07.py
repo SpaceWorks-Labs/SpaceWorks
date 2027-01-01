@@ -11,6 +11,7 @@ from django.core.cache import cache
 from django.db import transaction
 from rest_framework.test import APIClient
 
+from tests.census.assertions_census_D07 import rollback_block
 from tests.census.guard_census_D07 import no_domain_writes
 from tests.census.inventory_census_D07 import answer, clients_for
 from tests.fixed_roles.helpers import staff_account
@@ -69,13 +70,13 @@ def check_roles(route, subject, admitted, *, denied=DENIED, public=False):
 
     everyone = (*clients.values(), *outsiders)  # a public route answers them all alike
     for client in (everyone if public else [clients[role] for role in sorted(admitted)]):
-        with transaction.atomic():
+        with rollback_block():
             response = _send(client, subject)
             assert response.status_code == subject.ok, (route, answer(response))
             transaction.set_rollback(True)
 
     for person, status, code in subject.people:
-        with transaction.atomic():
+        with rollback_block():
             response = _send(authenticated_client(person), subject)
             assert answer(response) == (status, code), (route, person.username, answer(response))
             transaction.set_rollback(True)

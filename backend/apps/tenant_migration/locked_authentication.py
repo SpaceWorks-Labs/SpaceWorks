@@ -4,6 +4,7 @@ from contextlib import contextmanager
 
 from django.db import transaction
 from rest_framework.exceptions import APIException, NotFound, PermissionDenied
+from rest_framework.request import Empty
 
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
 from apps.accounts.authentication_device import staff_grant_matches_targets
@@ -14,6 +15,7 @@ from apps.apiclients.person_auth import (
     admit_person,
 )
 from apps.makerspaces.models import MakerspaceMembership
+from apps.tenant_rls.boundary import request_binding
 
 
 PERSON_AUTHENTICATORS = (PersonalAccessTokenAuthentication, OAuthPersonAuthentication)
@@ -154,3 +156,19 @@ def _admit_paused_staff_notice(request, user, token, grant, targets):
         raise NotFound()
     assert_staff_network(request, user, targets)
     require_staff_mfa(user, token, route=name)
+
+
+def probe_binding(raw_request, parsed=Empty):
+    if parsed is Empty:
+        return request_binding(raw_request)
+    # Bind using the already-parsed target and the raw request's identity.
+    # Reading .user on a DRF Request would start authentication again.
+    original_data = getattr(raw_request, "data", Empty)
+    raw_request.data = parsed
+    try:
+        return request_binding(raw_request)
+    finally:
+        if original_data is Empty:
+            del raw_request.data
+        else:
+            raw_request.data = original_data

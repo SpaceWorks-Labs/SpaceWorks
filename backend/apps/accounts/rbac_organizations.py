@@ -13,10 +13,12 @@ from .rbac_actions import (
 )
 
 
-def _organization_authority_memberships(actor, *, makerspace_ids=None, include_paused=False):
+def _organization_authority_memberships(actor, *, makerspace_ids=None, include_paused=False,
+                                        any_space_state=False):
     """Active organization grants whose linked makerspace may serve traffic.
 
-    ``include_paused`` is for checks that PROTECT the person, never for granting."""
+    ``include_paused`` is for checks that PROTECT the person, never for granting.
+    ``any_space_state`` drops the servable-space condition, only to tell a holder why a space refuses."""
     from apps.makerspaces.servability import servable_q
     from apps.organizations.models import OrganizationMembership
 
@@ -36,8 +38,9 @@ def _organization_authority_memberships(actor, *, makerspace_ids=None, include_p
             status=OrganizationMembership.Status.ACTIVE,
             organization__is_active=True,
         )
-        & servable_q("organization__makerspace_links__makerspace")
     )
+    if not any_space_state:
+        filters &= servable_q("organization__makerspace_links__makerspace")
     if not include_paused:
         filters &= Q(organization__review_status="approved")  # decision 2250: suspending pauses these rights
     if makerspace_ids is not None:

@@ -4,8 +4,10 @@ import re
 import pytest
 from django.utils import timezone
 
+from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
+from apps.organizations.models import Organization, OrganizationMakerspace, OrganizationMembership
 from apps.tenant_migration.http_tenant_protocols import PAUSED_MEMBER_READS, PAUSED_MEMBER_WRITES, STAFF_OBJECT_ROUTES
 from tests.api_r2.test_person_credentials import _manager
 from tests.events.checkin_helpers import make_event
@@ -106,3 +108,22 @@ def test_a_paused_object_looks_missing_to_a_stranger_and_paused_to_the_spaces_ow
             assert (real.status_code, real.content) == (missing.status_code, missing.content), url
         answer = own.get(url.format(pk))
         assert (answer.status_code, answer.json()["code"]) == (423, "space_suspended"), (url, answer.content)
+
+
+def test_staff_through_the_owning_organization_are_told_it_is_paused_while_it_holds_the_space():
+    space = _space("own-org")
+    organization = Organization.objects.create(name="Own org", slug="own-org-holder")
+    OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="owner")
+    owner = user("own-org-owner")
+    OrganizationMembership.objects.create(organization=organization, user=owner,
+                                          granted_actions=[rbac.Action.VIEW_AUDIT])
+    product = make_product(space)
+    url = "/api/v1/admin/inventory/{}/chain-of-custody"
+    client = authenticated_client(owner)
+    _paused(space)
+    answer = client.get(url.format(product.pk))
+    assert (answer.status_code, answer.json()["code"]) == (423, "space_suspended"), answer.content
+    OrganizationMakerspace.objects.filter(organization=organization, makerspace=space).delete()
+    missing, real = client.get(url.format(2147483647)), client.get(url.format(product.pk))
+    assert (real.status_code, real.content) == (missing.status_code, missing.content)
+    assert real.status_code != 423

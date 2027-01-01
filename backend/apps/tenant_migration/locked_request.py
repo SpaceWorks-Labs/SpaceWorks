@@ -14,6 +14,9 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope_routes import REPLAY_TOKEN_ROUTES
 from apps.makerspaces.servability import public_availability_queryset, servable_queryset
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
+from apps.tenant_migration.hidden_space_caller import (
+    insider_of_paused_object, reads_one_object, reads_paused_object, stands_for,
+)
 from apps.tenant_migration.http_tenant_authority import check_action_authority
 from apps.tenant_migration.http_tenant_protocols import (
     STATION_PIN_ROUTES, admits_station_pin, may_read_paused, missing_answer, paused_member_route,
@@ -23,13 +26,12 @@ from apps.tenant_migration.http_tenant_resolution import declaration_for
 from apps.tenant_migration.http_tenant_write_authority import write_authority
 from apps.tenant_migration.locked_authentication import (
     PERSON_AUTHENTICATORS, LockedJWTAuthentication, PersonCredentialProbe,
-    check_native_notice_scope, has_row_standing, has_tenant_wide_authority,
+    check_native_notice_scope, has_tenant_wide_authority, probe_binding,
 )
 from apps.tenant_migration.locked_targets import (
     ENROLLMENT_ROUTES, QR_CREATION_ROUTES, ROUTE_REFUSALS,
     check_route_refusal, missing_target, validate_qr_input,
 )
-from apps.tenant_rls.boundary import request_binding
 from apps.tenant_rls.context import bind
 from config.locale_resolution import SYSTEM, apply as apply_locale
 
@@ -140,22 +142,6 @@ def _finish(view, response):
     return view.response
 
 
-def _probe_binding(raw_request, parsed=Empty):
-    if parsed is Empty:
-        return request_binding(raw_request)
-    # Bind using the already-parsed target and the raw request's identity.
-    # Reading .user on a DRF Request would start authentication again.
-    original_data = getattr(raw_request, "data", Empty)
-    raw_request.data = parsed
-    try:
-        return request_binding(raw_request)
-    finally:
-        if original_data is Empty:
-            del raw_request.data
-        else:
-            raw_request.data = original_data
-
-
 def locked_api_response(raw_request, match, targets, refusal, payload, *, original=None):
     original_user = raw_request.user
     original_auth = getattr(raw_request, "auth", Empty)
@@ -204,11 +190,13 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
             pk__in=targets, lifecycle_state=Makerspace.LifecycleState.SUSPENDED,
         ).values_list("pk", flat=True))
     own_paused = bool(paused_targets) and paused_member_route(match.url_name, raw_request.method)
-    if refusal is not None and (allow_notice or own_paused) and targets and (
+    # An object's read in a paused space: only its managers and the person it is for are told, decided after sign-in.
+    object_read = bool(paused_targets) and reads_one_object(declaration, match, raw_request.method)
+    if refusal is not None and (allow_notice or own_paused or object_read) and targets and (
         lifecycle or servable_queryset().filter(pk__in=targets).count() == len(targets)
     ):
         parsed_data = original._full_data if original is not None else Empty
-        with bind(_probe_binding(raw_request, parsed_data)):
+        with bind(probe_binding(raw_request, parsed_data)):
             actual = _prepare_view(
                 raw_request, match, credentials, original=original, paused_targets=paused_targets,
             )
@@ -240,8 +228,10 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
                         raise NotFound()
                     if getattr(actual.request, "claim_session", None) is not None:
                         raise NotFound()
-                    if not actor.is_authenticated or not all(has_row_standing(actor, target) for target in targets) or (
+                    if not actor.is_authenticated or not stands_for(actor, match, declaration, targets) or (
                             own_paused and not may_read_paused(match.url_name, actor, targets)):
+                        raise NotFound()
+                    if not (allow_notice or own_paused) and not reads_paused_object(actor, match, declaration, targets):
                         raise NotFound()
                     if paused_targets:
                         check_native_notice_scope(actual.request, actor, targets)
@@ -267,7 +257,7 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
 
                     admitted = admits_locked_device(actual, targets)
             except (APIException, Http404, DjangoPermissionDenied):
-                pass
+                admitted = object_read and insider_of_paused_object(actual.request, match, declaration, targets)
             if admitted:
                 try:
                     check_throttles(actual.request)
@@ -289,7 +279,7 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
     raw_request._source_gate_missing_target = True
     try:
         view = _prepare_view(raw_request, missing, credentials, original=parsed, data=data)
-        with bind(_probe_binding(raw_request, data)):
+        with bind(probe_binding(raw_request, data)):
             try:
                 _admit(view)
                 paused = lifecycle and refusal.code == SpaceSuspended.code

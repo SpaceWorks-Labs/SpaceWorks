@@ -107,10 +107,10 @@ def may_read_paused(name, actor, targets):
         return True
     from apps.accounts import rbac
     from apps.accounts.platform_authority import is_platform_superadmin
-    from apps.accounts.rbac_memberships import _membership_for
+    from apps.tenant_migration.hidden_space_caller import holds_right
 
     return is_platform_superadmin(actor) or all(
-        rbac.Action.VIEW_AUDIT in rbac.actions_for_membership(_membership_for(actor, target)) for target in targets)
+        holds_right(actor, target, rbac.Action.VIEW_AUDIT) for target in targets)
 
 
 def missing_answer(view, match, missing, *, paused):

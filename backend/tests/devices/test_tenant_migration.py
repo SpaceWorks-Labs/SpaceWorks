@@ -38,7 +38,7 @@ def _devices(space, user, _request):
         device=device, key_version=3, nonce_digest="n" * 64,
         claimed_at=device.created_at, expires_at=device.created_at,
     )
-    return {"device": device, "snapshot": snapshot}
+    return {"device": device, "snapshot": snapshot, "operator": operator}
 
 
 def test_devices_move_as_pending_identity_with_remapped_ids_and_inert_snapshots():
@@ -47,6 +47,7 @@ def test_devices_move_as_pending_identity_with_remapped_ids_and_inert_snapshots(
         source = make_space("devices-move")
         with portable_import_case(source, user, prepare_source=_devices) as case:
             case.decide_walk_in(user)
+            case.decide_walk_in(case.source_data["operator"])
             graph = case.source_data
             result = materialize_tenant(
                 case.root, case.job, case.carried,

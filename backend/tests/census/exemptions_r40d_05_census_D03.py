@@ -102,7 +102,7 @@ EXEMPTIONS = {
         'Not a database write: replaces owner fields in the serialized list.',
     ),
     'apps/backup/offsite_retention.py::prune_offsite_copies::update#1': (
-        '4df2fb00fbe7d2cb8e1b35c1aa58a39a0761b50a3c9e218e801d7ed40a0e9def',
+        '9162b6d6bd3d8030b02b88c4e8e5449878882c5efc88a009ea102e96a80e4e83',
         'Each UPDATE is filtered on the held upload states, so a row already abandoned or pruned is not touched again.',
     ),
     'apps/backup/offsite_reverify.py::reverify_offsite_copies::update#1': (

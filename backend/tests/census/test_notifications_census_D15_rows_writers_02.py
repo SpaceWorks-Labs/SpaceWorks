@@ -21,7 +21,7 @@ WRITERS = (
     ('apps/backup/offsite_retention.py::_mark_deleted', '1619d2788e736c1c13e4158ce0fd8d9a665efd41ea8977939167ea32905c2dc9'),
     ('apps/backup/offsite_reverify.py::_requeue', '16dae84be50f245ae9e119f4d3797c202c961cb2e10d01bcaaca83afa13aed26'),
     ('apps/backup/operator_notice.py::_archive_ready', '8022f452dd5e72e03e394d84485b46e626375ba7e4ce9d6bc13bca528afb0161'),
-    ('apps/backup/operator_notice.py::_mail_files_missing', '5d3bcaeb3c6344028d27060070a03eefd14d55de50239ddf25d5e6497cc7a69b'),
+    ('apps/backup/operator_notice.py::_mail_files_missing', '7783490dfbeafbb27b43f850a5dd550561e540858928ee004908a03cb63a9a23'),
     ('apps/backup/platform_key_rotation.py::record_rotation', 'a5a4a19a16255991e59205f7766fa3db79d2dd1607a64ad3b428549233c98e65'),
     ('apps/backup/promotion.py::_enter_promotion_state', '5eca89a2b6a072636e5766ca4d087e2f427531482cb1a3c8880b7f08481cba78'),
     ('apps/backup/promotion.py::_promote_atomic', '4b13b93062b090cccc95b69c538e29e013ce163760a2d7364abaf021b02a9ff7'),

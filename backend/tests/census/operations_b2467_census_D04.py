@@ -1,10 +1,9 @@
 """Reviewed fingerprints of the time operations of decision 2467; proofs: ``round11_b2467_01_census_D04.py``."""
 OPERATIONS = {
-    'apps/backup/last_complete_notice.py::_ending': '876d6c93275d7eb86099c7c3d89799407a78b39e9fedfc55f4ad95d4993bad53',
-    'apps/backup/last_complete_notice.py::_tell': '1097f0869512ce0b0f272ce05a2411f7fbdbc81830080b8d40efd7c4050513e9',
-    'apps/backup/last_complete_notice.py::notify_ending': 'c6126496a572f7bbaee5dca8e54a32335ad76fc68d1d92b4e84e5079f93527e4',
-    'apps/backup/offsite_retention.py::_limit_copies_of_deleted_spaces': '0141495c22237c5b9a8c486e4c4e6e911126b314a7c56ba31baad614c80d9742',
-    'apps/backup/retention.py::last_complete_until': '525759941047d63ec478c9a04ce84b5210fef906a3e9f8b1f43c3f2c66de7a5a',
-    'apps/backup/retention.py::replacements': '464260a62a38ccaee637d1c34ea19f05ec18128457284aaae9b3136ef358b977',
-    'apps/backup/retention.py::superseded_archives': '3cf93a3f4ac32bc4691de85c9d4c21c1bb443f67809e1e59e2abdecf798ad6b5',
+    'apps/backup/last_complete_notice.py::_ending': 'b6161bdf455d4d8e90dfbb067ecb2d4cd93e07c51925b84dda8df042b261a3bb',
+    'apps/backup/last_complete_notice.py::_mail': 'c2313e71dbc11505b6e832f3404b41e6aa3d2b679dd462ba945fe5cb1f7e99a1',
+    'apps/backup/last_complete_notice.py::notify_ending': 'aafa57d12f8feac26719c0d1bdb7cfcefa594b456a8a629373711c26b3453369',
+    'apps/backup/offsite_retention.py::_limit_copies_of_deleted_spaces': '1de00156f397f0f38534f5dbdda4eb103ae2f539690a61fc38ddcdadf73fcb49',
+    'apps/backup/retention.py::extra_days_over': 'bf93297e405fadd887cc48fe59b352bada6c51e639e091b64a4d86985401b80a',
+    'apps/backup/retention.py::last_complete_until': 'c63043b309efeab3ce6ce068a59bb9e97c69d0469e383724a43e16b832098acc',
 }

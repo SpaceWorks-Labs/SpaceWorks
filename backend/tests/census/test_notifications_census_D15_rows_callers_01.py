@@ -29,7 +29,7 @@ CALLERS = (
     ('apps/admin_api/views_staff_roles.py::StaffRoleListCreateView.post', 'be37abcb77d45e900dd06d17493ad689a02c6d213ccf034c0576c138b17f6711'),
     ('apps/apiclients/notifications_p2.py::notify_api_key_request_resolved', '107f5b32f5fe70548c77ec1965824829b831efb3b8b998ccdef5ca282bd150a8'),
     ('apps/backup/operator_notice.py::_archive_ready', '8022f452dd5e72e03e394d84485b46e626375ba7e4ce9d6bc13bca528afb0161'),
-    ('apps/backup/operator_notice.py::_mail_files_missing', '5d3bcaeb3c6344028d27060070a03eefd14d55de50239ddf25d5e6497cc7a69b'),
+    ('apps/backup/operator_notice.py::_mail_files_missing', '7783490dfbeafbb27b43f850a5dd550561e540858928ee004908a03cb63a9a23'),
     ('apps/backup/operator_notice.py::notify_drill_failed', '0a67ad2e48ec8c9f71e75a99f88d127b4d5aab57c24ac159c734436f5d4d3796'),
     ('apps/backup/space_restore_notifications.py::_email', 'fc537ed609a100fbfac6ec7d623f09e77ddb2db2a370037adb1f84439b087f7e'),
     ('apps/bookings/broadcasts.py::eligible', '2d87b3d2baea4f924e812e347dcc3d9350f11846a646febfcf28686a65c5ef69'),

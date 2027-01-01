@@ -96,7 +96,10 @@ def offsite_prune(case, patch):
         candidate = upload(1, now, now, now - DAY, missing=old)
         patch.setattr(model, "objects", Rows([candidate, upload(2, now + DAY, now, now - SECOND, missing=new)]))
         yield (candidate, now), {}, wanted, None
-    # The complete one outlives its expiry by 90 days, and then gives way to one that lacks files (2467).
+    # Once its extra days and the warning are over, a complete one gives way to one that lacks files (2467).
+    from apps.backup import retention
+    patch.setattr(retention, "_noticed_at", lambda _model, pks: {str(pk): now - 14 * DAY for pk in pks})
+    patch.setattr(Rows, "model", model, raising=False)
     for expires, wanted in ((now - 90 * DAY + EDGE, False), (now - 90 * DAY, True), (now - 90 * DAY - EDGE, True)):
         candidate = upload(1, expires, now, now - DAY)
         patch.setattr(model, "objects", Rows([candidate, upload(2, now + DAY, now, now - SECOND, missing=1)]))

@@ -10,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from rest_framework.test import APIClient
 
+from apps.accounts import pii_access
 from apps.accounts.models_pii_access import PlatformPiiAccessGrant
 from apps.audit.models import AuditLog
 from apps.operations import report_export_jobs, views_report_export_jobs
@@ -155,3 +156,38 @@ def test_a_ticket_issued_before_the_right_ended_downloads_nothing(surface, monke
     assert refused.status_code in {401, 403, 404}, refused.status_code
     assert not refused.streaming
     assert not AuditLog.objects.filter(action="report.downloaded", target_id=str(job_id)).exists()
+
+
+def test_a_finished_file_is_not_served_once_the_personal_data_window_is_closed_or_replaced(monkeypatch):
+    space, root, args = _world("platform", monkeypatch)
+    opened = []
+    real_open = views_report_export_jobs.open_report_stream
+    monkeypatch.setattr(views_report_export_jobs, "open_report_stream",
+                        lambda key: opened.append(key) or real_open(key))
+    client = _client(root)
+    queued = _queue(client, "platform", args)
+    assert queued.status_code == 202, queued.data
+    job_id = queued.data["id"]
+    report_export_jobs.run_export_job(job_id)
+    _, ticket_name, download_name = SURFACES["platform"]
+    ticket_url = reverse(ticket_name, args=[*args, job_id])
+    ticket = client.post(ticket_url)
+    assert ticket.status_code == 200, ticket.data
+    browser = APIClient(**({"HTTP_ORIGIN": _origin()} if _origin() else {}))
+
+    def download():
+        return browser.post(reverse(download_name, args=[*args, job_id]), urlencode({"ticket": ticket.data["ticket"]}),
+                            content_type="application/x-www-form-urlencoded")
+
+    pii_access.close_grant(root, PlatformPiiAccessGrant.objects.get(actor=root, closed_at__isnull=True))
+    for refused in (client.post(ticket_url), download()):
+        assert refused.status_code == 403 and not refused.streaming, refused.status_code
+
+    pii_access.open_grant(root, space, "D11 export again")
+    for refused in (client.post(ticket_url), download()):
+        assert refused.status_code == 409 and not refused.streaming, refused.status_code
+        assert refused.data["code"] == "report_export_scope_changed"
+
+    assert opened == []  # the stored file is never even read
+    assert not AuditLog.objects.filter(action="report.downloaded", target_id=str(job_id)).exists()
+    assert len(ReportExportJob.objects.get(pk=job_id).download_tickets) == 1

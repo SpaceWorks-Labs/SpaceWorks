@@ -113,6 +113,10 @@ _BUILDING = (BackupArchive.Status.RUNNING, BackupArchive.Status.PROMOTING)
 _WORKER_STOPPED = "The backup worker stopped before it finished. Start the backup again."
 
 
+def being_built(archive_id):
+    return BackupArchive.objects.filter(pk=archive_id, status__in=_BUILDING).exists()
+
+
 def sweep_dead_builds_when_idle():
     """The periodic sweep, which starts without the lock. A build that is still running keeps it busy."""
     if not BackupArchive.objects.filter(status__in=_BUILDING).exists():

@@ -27,7 +27,7 @@ from apps.backup.runs import BackupRunHolderMismatchError
 from apps.backup.services_archive_failures import (
     _fail_archive,
     _safe_failure_detail,
-    discard_upload_leftovers,
+    being_built, discard_upload_leftovers,
     fail_archive_dispatch,
     sweep_stale_promotions,
 )
@@ -250,7 +250,8 @@ def _complete_archive(archive_id, holder, manifest, size, archive_sha256):
     won = _commit_archive_available(
         archive_id, holder, manifest, size, archive_sha256
     )
-    discard_upload_leftovers(archive_id)
+    if won or not being_built(archive_id):  # a late worker never touches another holder's running build
+        discard_upload_leftovers(archive_id)
     return won
 
 

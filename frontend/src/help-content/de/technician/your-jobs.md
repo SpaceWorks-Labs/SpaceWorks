@@ -19,6 +19,10 @@ actions: manage_machines, edit_inventory, manage_bookings
 
 Die Person, die es gemeldet hat, wird benachrichtigt, dass es behoben ist. Du siehst nur den Vornamen der meldenden Person.
 
+## Dir zugewiesene Arbeitsaufträge
+
+Arbeitsaufträge, die dir zugewiesen sind und zu keinem Reparaturauftrag gehören, stehen auf derselben Seite unter **Dir zugewiesene Arbeitsaufträge**. Nutze **Arbeit starten**, **Zurückstellen** und **Arbeitsauftrag abschließen**. Deine eigenen Aufträge siehst du auch bei einer Maschine außerhalb deiner Bereiche.
+
 ## Angebote
 
 Ein Angebot, das du erfasst, wartet auf die Genehmigung der Bereichsverwaltung oder der Space-Leitung, bevor die Arbeit weitergeht. Mit Zahlungen hast du nie zu tun.

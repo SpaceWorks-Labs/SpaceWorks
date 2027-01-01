@@ -21,18 +21,23 @@ Do these in this order. Each step is described in the sections below.
 2. **Backup.** Run `bash scripts/backup-now.sh` before you change anything. Step 3 removes text from the platform mail
    log that cannot be brought back.
 3. **Switch.** [Close the write fence and stop the app](#fence-operations-and-platform-log-redaction), bind the search
-   key, redact the platform mail log, set `PII_ENCRYPTION_ENABLED=True`, run `bash scripts/apply-settings.sh` and open
-   the fence.
-4. **Backfill.** Encrypt what is already stored, for every space and every model. For one space:
+   key, redact the platform mail log, set `PII_ENCRYPTION_ENABLED=True` and run `bash scripts/apply-settings.sh`. Leave
+   the fence **closed**: some records can only be encrypted while it is.
+4. **Backfill.** Encrypt what is already stored, for every space and every model. `$OPERATION` is the number that closing
+   the fence printed. For one space:
 
    ```sh
    for label in $(bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py shell -v 0 -c "from apps.encryption.registry import registered_labels; print(*sorted(registered_labels()))"); do
-     bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backfill_scoped_pii --makerspace "$MAKERSPACE_ID" --model "$label" || echo "look at $label"
+     bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py backfill_scoped_pii --makerspace "$MAKERSPACE_ID" --model "$label" --fence-operation "$OPERATION" || echo "look at $label"
    done
    ```
 
-   Money records that are always encrypted answer with `Use --verify-only`. That is expected.
-5. **Check.** Run the same loop with `--verify-only` added to `backfill_scoped_pii`; it covers every model. Then
+   Money records that are always encrypted answer with `Use --verify-only`. That is expected. If a run stops, run it
+   again: what is done stays done. On a big server you may open the fence earlier, after the
+   [records that need it closed](#records-that-need-the-closed-fence) are done for every space, and run the rest
+   without `--fence-operation` while people work.
+5. **Open.** [Open the fence](#fence-operations-and-platform-log-redaction). People can work again.
+6. **Check.** Run the same loop with `--verify-only` in place of `--fence-operation "$OPERATION"`; it covers every model. Then
    run `reindex_scoped_pii ... --verify-only` for the four models it takes: `hardware_requests.HardwareRequest`,
    `events.EventRegistration`, `machines.MachineServiceRequest` and `machines.MachineUsageEntry`. The
    [rollout sequence](#dual-read-rollout-sequence) lists everything to check.
@@ -166,13 +171,34 @@ leaves the persisted fence closed: correct the cause, resume the same operation
 and command checkpoint, validate, then reopen. Do not bypass the fence with ORM
 or SQL writes.
 
+### Records that need the closed fence
+
+These are history that nothing may change. The backfill may encrypt them only while the `enable_transition` fence is
+closed and with `--fence-operation "$OPERATION"`:
+
+- `inventory.EquipmentProposalReceipt`, `inventory.EquipmentConsumableUseReceipt`, `integrations.MessagingConsent`,
+  `makerspaces.GuardianConsent`, `devices.PrinterJob`
+- `events.SubmissionSnapshot`, `events.HackathonApplicationAnswerRevision`, `events.ApplicationReview`,
+  `events.TeamComment`, `events.EventContributionHoursEntry`, `events.EventShiftAttendanceCorrection`,
+  `events.EventHelpAction`, `events.EventHelpComment`, `events.MentorRoundCheckin`, `events.OfficeHoursChange`,
+  `events.EventRoleAnswerRevision`, `events.EventRequirementOverride`, `events.JudgingReason`, `events.JudgeScore`,
+  `events.JudgePairwiseComparison`, `events.StageFormResponseRevision`
+- `event_reimbursements.ClaimAppeal`, `event_reimbursements.ClaimAttendanceAttestation`, `event_reimbursements.ClaimDecision`,
+  `event_reimbursements.ClaimLine`, `event_reimbursements.ClaimLineDecision`,
+  `event_reimbursements.ClaimScreeningReview`, `payments.EventPayeeReview`, `payments.PayoutHold`,
+  `payments.ReceiptAllocationOverride`
+
+Was the fence opened too early? Close it again with `--operation-kind enable_transition`, run the backfill for these
+records, and open it. Every other record, including machine usage, event feedback, certificates, sent event messages,
+booking departures and application reviews by stage, can be encrypted with the fence open or closed.
+
 ## Dual-read rollout sequence
 
 1. Deploy H1-H4 everywhere with `PII_ENCRYPTION_ENABLED=False` and `PII_ENCRYPTION_DUAL_READ=True`; verify byte-for-byte legacy source storage and new platform EmailLog persistence/field-value behavior, compatible report/public-policy outputs, the documented search/sort/`__str__` changes, open fence rows, green tests, and zero pre-existing envelope markers. Mutating backfill/reindex commands must refuse to run in this state.
 2. Generate independent `PII_MASTER_KEY` and `PII_SEARCH_HASH_KEY` secrets (or provision KMS and install the optional dependency). Back them up in the operator secret store; losing either makes data unreadable or search unrebuildable.
 3. Run non-mutating wrapping/search preflight and create/verify one active DEK per makerspace; unwrap every existing DEK version. Do not redact platform logs or bind a search key while normal flag-off writers are running.
-4. Enter a brief maintenance/drain window: stop intake, drain jobs, close the global write fence (which waits for in-flight mapped writers), and stop every flag-off web, worker, scheduler, and long-running command process. While the fence remains closed, run `bind_pii_search_key --initial`, then `redact_platform_email_logs --dry-run` and `--apply`; verify generation 1's fingerprint matches the configured key and every existing platform row has empty recipient/text/HTML plus a fixed non-PII subject/event label. Keep `PII_ENCRYPTION_DUAL_READ=True`, set `PII_ENCRYPTION_ENABLED=True`, start the replacement fleet, and require readiness from every process against the persisted search generation and every DEK version. Only after the enabled fleet is exclusively ready may the operator reopen the global fence and restore traffic/jobs. This single fleet switch activates authenticated envelope reads, legacy plaintext reads, encryption-on-write, generation-bound Bloom/exact-index-on-write, enabled platform-log minimization, and indexed lookup. A rolling mixed-flag restart is forbidden because an old process could read a new envelope as plaintext. Do not start backfill until the enabled fleet is exclusively active.
-5. Before mutation, record database size, free disk/WAL headroom, replica lag, and autovacuum health; require capacity for the measured rewrite/WAL amplification plus a fresh encrypted backup. Benchmark a conservative batch size on a restored production-like database for both self-hosted PostgreSQL and the managed transaction-pooler profile, and start production at or below the tested managed-platform size. Run `backfill_scoped_pii` and then the H3-revised `reindex_scoped_pii` for every makerspace/model in throttled, bounded row-locked batches. Pause on disk/WAL/lag thresholds, avoid long transactions, and schedule/observe post-rewrite `VACUUM (ANALYZE)` rather than assuming space is immediately reclaimed. Concurrent normal writes remain encrypted/indexed and serialize with each command's lock. Rerun both commands idempotently to close interrupted batches, then verify counts and sample authorized reads without printing PII.
+4. Enter a brief maintenance/drain window: stop intake, drain jobs, close the global write fence (which waits for in-flight mapped writers), and stop every flag-off web, worker, scheduler, and long-running command process. While the fence remains closed, run `bind_pii_search_key --initial`, then `redact_platform_email_logs --dry-run` and `--apply`; verify generation 1's fingerprint matches the configured key and every existing platform row has empty recipient/text/HTML plus a fixed non-PII subject/event label. Keep `PII_ENCRYPTION_DUAL_READ=True`, set `PII_ENCRYPTION_ENABLED=True`, start the replacement fleet, and require readiness from every process against the persisted search generation and every DEK version. Once the enabled fleet is exclusively ready, and before the fence opens, run `backfill_scoped_pii` with `--fence-operation` for the [records that need the closed fence](#records-that-need-the-closed-fence) in every makerspace. Only then may the operator reopen the global fence and restore traffic/jobs. This single fleet switch activates authenticated envelope reads, legacy plaintext reads, encryption-on-write, generation-bound Bloom/exact-index-on-write, enabled platform-log minimization, and indexed lookup. A rolling mixed-flag restart is forbidden because an old process could read a new envelope as plaintext. Do not start backfill until the enabled fleet is exclusively active.
+5. Before mutation, record database size, free disk/WAL headroom, replica lag, and autovacuum health; require capacity for the measured rewrite/WAL amplification plus a fresh encrypted backup. Benchmark a conservative batch size on a restored production-like database for both self-hosted PostgreSQL and the managed transaction-pooler profile, and start production at or below the tested managed-platform size. Run `backfill_scoped_pii` and then the H3-revised `reindex_scoped_pii` for every remaining makerspace/model in throttled, bounded row-locked batches. Pause on disk/WAL/lag thresholds, avoid long transactions, and schedule/observe post-rewrite `VACUUM (ANALYZE)` rather than assuming space is immediately reclaimed. Concurrent normal writes remain encrypted/indexed and serialize with each command's lock. Rerun both commands idempotently to close interrupted batches, then verify counts and sample authorized reads without printing PII.
 6. Run strict verify-only plus the expanded leak sweep. Confirm zero nonempty plaintext mapped values, zero missing/stale/wrong-generation Bloom/exact/event hashes, the configured key fingerprint matches the sole active generation, no plaintext makerspace EmailLog/Notification/audit/log copies, no unredacted enabled-mode platform logs, no corrupt envelopes, one active DEK per makerspace, no mapped-field DB expressions, and unchanged report totals/API shapes.
 7. Optionally set `PII_ENCRYPTION_DUAL_READ=False` and restart all processes. This is the desired steady state. Keep it true only for a time-boxed compatibility window.
 

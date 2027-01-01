@@ -48,8 +48,7 @@ bookings/services_website_assets.py::upload_asset
 card_designs/asset_library.py::delete_asset
 card_designs/org_default_home.py::_carry
 data_export/signals.py::release_export_archive.release
-data_export/tasks.py::_purge_expired_job
-data_export/tasks.py::_purge_frozen_job
+data_export/tasks.py::_delete_or_fail
 devices/services_adapter_artifacts.py::_delete_bytes
 devices/services_adapter_recording.py::_purge_recording
 events/certificates/print_cleanup.py::cleanup_job

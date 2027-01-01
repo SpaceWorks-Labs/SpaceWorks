@@ -19,7 +19,7 @@ class ConfigInput(CommandInput):
     team_eligibility = serializers.ChoiceField(choices=["offered", "confirmed"], required=False)
     review_count = serializers.IntegerField(min_value=1, max_value=20, required=False)
     blind_review = LiteralBoolean(required=False)
-    review_rubric = serializers.DictField(required=False, child=serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
+    review_rubric = serializers.DictField(required=False, child=serializers.JSONField(validators=[MaxItemsValidator(50000)]), validators=[MaxItemsValidator(50)])
     review_round_closed = LiteralBoolean(required=False)
     rsvp_days = serializers.IntegerField(min_value=1, max_value=30, required=False)
     offer_capacity = serializers.IntegerField(min_value=0, max_value=2**31 - 1, allow_null=True, required=False)

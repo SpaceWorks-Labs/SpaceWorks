@@ -70,7 +70,10 @@ def setup(native, monkeypatch, settings):
     settings.STORAGE_CAPABILITIES_FILE = ""
     settings.SPACEWORKS_DEPLOYMENT_MODE = "host"
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
+    real_delete = storage.delete_object
     w, url, body, _ = scenario(native, "machine", monkeypatch, settings)
+    # scenario() stubs the removal of a refused upload; these cases need the real all-version removal.
+    monkeypatch.setattr(storage, "delete_object", real_delete)
     response = w.client.post(url, body, format="json")
     assert response_pair(response) == (201, None)
     document = MachineDocument.objects.get(pk=response.data["id"])

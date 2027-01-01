@@ -2,7 +2,6 @@
 
 from django.db import transaction
 
-from apps.audit import services as audit
 from apps.bookings import services_images, services_spaces, storage
 from apps.bookings.models import BookableSpace
 from apps.bookings.services_bookings import (
@@ -63,25 +62,24 @@ def create_space(
         requester_notifications_enabled=requester_notifications_enabled,
         payment_amount=payment_amount,
         machine_type=machine_type,
-        audit_service=audit,
         machine=machine,
     )
 
 
 def update_space(space, *, actor, **changes):
     return services_spaces.update_space(
-        space, actor=actor, audit_service=audit, **changes
+        space, actor=actor, **changes
     )
 
 
 def deactivate_space(space, *, actor):
     return services_spaces.deactivate_space(
-        space, actor=actor, audit_service=audit
+        space, actor=actor
     )
 
 
 def reactivate_space(space, *, actor):
-    return services_spaces.reactivate_space(space, actor=actor, audit_service=audit)
+    return services_spaces.reactivate_space(space, actor=actor)
 
 
 def validate_space_image_key(space, object_key):
@@ -95,7 +93,6 @@ def set_space_image(space, *, actor, object_key, size_bytes):
         actor=actor,
         object_key=object_key,
         size_bytes=size_bytes,
-        audit=audit,
         limits=limits,
         storage=storage,
     )
@@ -106,7 +103,6 @@ def remove_space_image(space, *, actor):
     return services_images.remove_space_image(
         space,
         actor=actor,
-        audit=audit,
         limits=limits,
         storage=storage,
     )

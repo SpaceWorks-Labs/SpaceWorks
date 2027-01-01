@@ -10,6 +10,7 @@ import apps
 from apps.audit import constants as audit_constants
 from apps.data_export.models import EXPORTED_MODELS
 
+from .audit_reference_calls import _audit_record_imports, _is_record_call, hidden_record_uses
 from .audit_fingerprint import code_fingerprint
 from .audit_reference_values import NOT_ROW_IDS, looks_like_audit_id, queried_id_columns
 from .audit_reference_wrappers import wrapper_calls
@@ -21,6 +22,7 @@ UNRESOLVED_ALLOWLIST = Path(__file__).with_name("audit_reference_unresolved.json
 # What the detector reports. An allow-list reason must say why the import is safe, never repeat these.
 DETECTOR_CATEGORIES = frozenset({
     "dynamic action", "non-literal meta", "non-literal meta key", "dynamic context action",
+    "record function used as a value", "record on an audit module the guard cannot resolve",
 })
 
 
@@ -96,7 +98,10 @@ def discover_audit_meta_references(apps_dir=APPS_DIR):
         if "migrations" in path.parts:
             continue
         trees[path] = tree = ast.parse(path.read_text(encoding="utf-8-sig"))
-        module_aliases, direct_names = _audit_record_imports(tree)
+        package = ("apps", *path.relative_to(apps_dir).parts[:-1])
+        module_aliases, direct_names = _audit_record_imports(tree, package)
+        unresolved.extend(_unresolved(path, node, reason)
+                          for node, reason in hidden_record_uses(tree, module_aliases, direct_names))
         action_literals = audit_action_literals(tree)
         for node in ast.walk(tree):
             if _is_context_audit(node):
@@ -221,42 +226,6 @@ def _dict_key_looks_like_id(node):
     ) or (
         isinstance(node, ast.Name)
         and (node.id == "id" or node.id.endswith(("_id", "_ids")))
-    )
-
-
-def _audit_record_imports(tree):
-    module_aliases, direct_names = set(), set()
-    for node in ast.walk(tree):
-        if not isinstance(node, ast.ImportFrom):
-            continue
-        if node.module == "apps.audit":
-            module_aliases.update(
-                item.asname or item.name
-                for item in node.names
-                if item.name == "services"
-            )
-        elif node.module in {
-            "apps.audit.services",
-            # Historical migration writer has the same action/meta positions and
-            # must pass the same portable-reference and presentation drift checks.
-            "apps.makerspaces.migration_support.fixed_roles_audit",
-        }:
-            direct_names.update(
-                item.asname or item.name for item in node.names if item.name == "record"
-            )
-    return module_aliases, direct_names
-
-
-def _is_record_call(node, module_aliases, direct_names):
-    if not isinstance(node, ast.Call):
-        return False
-    if isinstance(node.func, ast.Name):
-        return node.func.id in direct_names
-    return (
-        isinstance(node.func, ast.Attribute)
-        and node.func.attr == "record"
-        and isinstance(node.func.value, ast.Name)
-        and node.func.value.id in module_aliases
     )
 
 

@@ -17,13 +17,12 @@ pytestmark = pytest.mark.django_db
 
 
 def bookable(w, machine, *, on=True):
-    from apps.audit import services as audit
     enable(w.space, "bookings")
     if on:
         w.space.enabled_features = sorted(set(w.space.enabled_features or []) | {"machines.time_booking"})
         w.space.save(update_fields=["enabled_features"])
     return create_space(makerspace=w.space, actor=w.staff, name=f"{machine.name} time", kind="machine",
-                        description="", capacity=1, location="", is_public=True, audit_service=audit,
+                        description="", capacity=1, location="", is_public=True,
                         machine=machine.pk)
 
 

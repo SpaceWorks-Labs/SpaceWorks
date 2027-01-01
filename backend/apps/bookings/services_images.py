@@ -2,6 +2,7 @@ from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework import serializers
 
+from apps.audit import services as audit
 from apps.core.lock_order import lock_domain_parent
 from apps.bookings.models import BookableSpace
 
@@ -66,7 +67,6 @@ def set_space_image(
     actor,
     object_key,
     size_bytes,
-    audit,
     limits,
     storage,
 ):
@@ -111,7 +111,7 @@ def set_space_image(
     return locked
 
 
-def remove_space_image(space, *, actor, audit, limits, storage):
+def remove_space_image(space, *, actor, limits, storage):
     _assert_active(space)
     snapshot_key = space.image_key
     old_size = storage.object_size(snapshot_key) if snapshot_key else None

@@ -18,7 +18,7 @@ def write_section(actor, makerspace, section, row, values):
         if row is None:
             row = create_space(makerspace=makerspace, actor=actor, name=values["name"],
                                kind="other", description="", capacity=0, location="",
-                               is_public=False, audit_service=audit)
+                               is_public=False)
         return update_booking_rules(row, actor=actor, **{key: value for key, value in values.items() if key != "name"})
     if section == "loan_policy":
         from .loan_policy_settings import update_loan_policy

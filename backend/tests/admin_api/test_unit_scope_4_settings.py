@@ -118,7 +118,7 @@ def test_a_room_with_a_price_is_opened_by_whole_space_staff_only(limits, monkeyp
     monkeypatch.setattr(booking_authority, "require_tenant", lambda *args: None)
     limits.narrow = {A.MANAGE_BOOKINGS}
     room = dict(makerspace=SPACE, actor=ACTOR, name="Room", kind="meeting", description="", capacity=1, location="",
-                is_public=False, audit_service=None)
+                is_public=False)
     assert refused(services_spaces.create_space.__wrapped__, payment_amount=5, **room)
 
 

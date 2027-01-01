@@ -183,7 +183,7 @@ def cleanup_artifact(found, *, now=None):
 
 def purge_artifact(row, now):
     from apps.devices.models import AdapterArtifact
-    from apps.devices.services_adapter_artifacts import due_artifacts, _delete_bytes, audit
+    from apps.devices.services_adapter_artifacts import due_artifacts, _delete_bytes
     from . import storage_reservations as reservations
     from .limits_usage import release_storage_locked
     with reservations.object_operation(row.object_key, wait=False) as owned:
@@ -209,6 +209,6 @@ def purge_artifact(row, now):
             receipt.released, receipt.cleaning = True, False
             receipt.save(update_fields=["released", "cleaning"])
             AdapterArtifact.objects.filter(pk=fresh.pk).update(status="purged", purged_at=now)
-            audit.record(None, "devices.adapter_artifact_purged", makerspace=space, target=fresh.binding,
+            record(None, "devices.adapter_artifact_purged", makerspace=space, target=fresh.binding,
                          meta={"artifact_id": str(fresh.pk), "kind": fresh.kind})
             return 1

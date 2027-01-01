@@ -156,7 +156,7 @@ class BookingLeadTests(SimpleTestCase):
             self.assertRaises(ValidationError) as raised,
         ):
             lock.return_value.get.return_value = locked
-            services_spaces.update_space.__wrapped__(space, actor=object(), audit_service=object(), machine_type=7)
+            services_spaces.update_space.__wrapped__(space, actor=object(), machine_type=7)
         self.assertEqual((raised.exception.status_code, raised.exception.get_codes()),
                          (400, {"machine_type": "invalid"}))
         no_bookings.assert_not_called()

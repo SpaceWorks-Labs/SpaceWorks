@@ -158,8 +158,8 @@ def _matrix(result, *, json):
     return [
         list(result.field_order),
         *[
-            [convert(record.get(field)) for field in result.field_order]
-            for record in result.records
+            [convert(row.get(field)) for field in result.field_order]
+            for row in result.records
         ],
     ]
 

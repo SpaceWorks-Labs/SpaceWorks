@@ -7,6 +7,7 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework import serializers
 
+from apps.audit import services as audit
 from apps.bookings.exceptions import (
     BookerNamesRequiresAvailability,
     BookingInvalidTransition,
@@ -109,16 +110,6 @@ def _validate_public_visibility(instance):
         raise BookerNamesRequiresAvailability()
 
 
-def _audit(space, actor, action, target, audit_service, meta=None):
-    return audit_service.record(
-        actor,
-        action,
-        makerspace=space.makerspace,
-        target=target,
-        meta=meta or {},
-    )
-
-
 def _type_booking_defaults(makerspace, machine_type):
     if machine_type is None:
         return {}
@@ -136,7 +127,7 @@ def _require_price_authority(actor, makerspace_id):
 @transaction.atomic
 def create_space(
     *, makerspace, actor, name, kind, description, capacity, location, is_public,
-    audit_service, show_public_availability=False,
+    show_public_availability=False,
     show_public_booker_names=False,
     approval_mode=None, custom_form=None,
     requester_notifications_enabled=None, payment_amount=0, machine_type=None, machine=None,
@@ -178,13 +169,13 @@ def create_space(
     _validate_public_visibility(space)
     _validate(space)
     space.save()
-    _audit(space, actor, 'booking.space_created', space, audit_service)
+    audit.record(actor, 'booking.space_created', makerspace=space.makerspace, target=space, meta={})
     space.refresh_from_db()
     return space
 
 
 @transaction.atomic
-def update_space(space, *, actor, audit_service, expected_updated_at=None, **changes):
+def update_space(space, *, actor, expected_updated_at=None, **changes):
     parents = BookableSpace.objects.select_related("makerspace")
     locked = lock_domain_parent((space.makerspace_id,), parents, role="write", strength="update").get(pk=space.pk)
     from .booking_authority import require
@@ -226,13 +217,12 @@ def update_space(space, *, actor, audit_service, expected_updated_at=None, **cha
     _validate(locked)
     if changes:
         locked.save(update_fields=[*sorted(changes), 'updated_at'])
-    _audit(
-        locked,
+    audit.record(
         actor,
         'booking.space_updated',
-        locked,
-        audit_service,
-        {'changed_fields': sorted(changes)},
+        makerspace=locked.makerspace,
+        target=locked,
+        meta={'changed_fields': sorted(changes)},
     )
     if 'payment_amount' in changes:
         # Lane L24: a lowered room price opens refund cases for paid upcoming bookings.
@@ -243,7 +233,7 @@ def update_space(space, *, actor, audit_service, expected_updated_at=None, **cha
 
 
 @transaction.atomic
-def deactivate_space(space, *, actor, audit_service):
+def deactivate_space(space, *, actor):
     parents = BookableSpace.objects.select_related("makerspace")
     locked = lock_domain_parent((space.makerspace_id,), parents, role="write", strength="update").get(pk=space.pk)
     from .booking_authority import require
@@ -253,20 +243,19 @@ def deactivate_space(space, *, actor, audit_service):
     require_no_live_bookings(locked)  # decision 1124
     locked.is_active = False
     locked.save(update_fields=['is_active', 'updated_at'])
-    _audit(
-        locked,
+    audit.record(
         actor,
         'booking.space_deactivated',
-        locked,
-        audit_service,
-        {'old_status': 'active', 'new_status': 'inactive'},
+        makerspace=locked.makerspace,
+        target=locked,
+        meta={'old_status': 'active', 'new_status': 'inactive'},
     )
     locked.refresh_from_db()
     return locked
 
 
 @transaction.atomic
-def reactivate_space(space, *, actor, audit_service):
+def reactivate_space(space, *, actor):
     from .booking_authority import require
     from .services_bookings import _locked_space
     from apps.managed_hosting.extra_quotas import check_extra_quota
@@ -279,6 +268,6 @@ def reactivate_space(space, *, actor, audit_service):
     _machine(locked.makerspace, locked.machine_id, locked.pk)
     locked.is_active = True
     locked.save(update_fields=["is_active", "updated_at"])
-    _audit(locked, actor, "booking.space_reactivated", locked, audit_service,
-           {"old_status": "inactive", "new_status": "active"})
+    audit.record(actor, "booking.space_reactivated", makerspace=locked.makerspace, target=locked,
+                 meta={"old_status": "inactive", "new_status": "active"})
     return locked

@@ -75,4 +75,4 @@ def _machine_time(space, manager, laser):
     from apps.bookings.services_spaces import create_space
     create_space(makerspace=space, actor=manager, name="Laser cutter time", kind="machine",
                  description="Book the 60 W laser for your own job (certification needed).", capacity=1,
-                 location=laser.location or "Laser room", is_public=True, audit_service=audit, machine=laser.pk)
+                 location=laser.location or "Laser room", is_public=True, machine=laser.pk)

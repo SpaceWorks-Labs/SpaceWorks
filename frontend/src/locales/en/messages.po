@@ -3603,6 +3603,9 @@ msgstr "{record} is a permanent record and points at a record this restore remov
 msgid "{record} is in the backup but needs a record that was deleted since ({target})."
 msgstr "{record} is in the backup but needs a record that was deleted since ({target})."
 
+msgid "{record} is in the backup, but its {field} is used by another record now."
+msgstr "{record} is in the backup, but its {field} is used by another record now."
+
 msgid "{recording} · Current record"
 msgstr "{recording} · Current record"
 
@@ -8595,6 +8598,9 @@ msgstr "Also cancel my registration for this event"
 
 msgid "Also cancel the tickets this payment bought"
 msgstr "Also cancel the tickets this payment bought"
+
+msgid "Also deleted, because they belong to records that go:"
+msgstr "Also deleted, because they belong to records that go:"
 
 msgid "Also email the staff of these spaces"
 msgstr "Also email the staff of these spaces"

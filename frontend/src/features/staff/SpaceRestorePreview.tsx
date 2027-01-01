@@ -21,6 +21,8 @@ export function blockReason(row: RestoreBlock): string {
     return t`${ph({ record })} is in the backup but needs a record that was deleted since (${ph({ target })}).`;
   if (row.reason === "other_space")
     return t`${ph({ record })} belongs to another space and points at a record this restore removes (${ph({ target })}).`;
+  if (row.reason === "value_taken")
+    return t`${ph({ record })} is in the backup, but its ${ph({ field: row.field })} is used by another record now.`;
   if (row.reason === "append_only")
     return t`${ph({ record })} is a permanent record and points at a record this restore removes (${ph({ target })}).`;
   return t`${ph({ record })} cannot stay without a record this restore removes (${ph({ target })}).`;
@@ -55,6 +57,12 @@ export function PaymentsWithoutSubject({ payments }: { payments?: Preview["payme
   </>;
 }
 
+/** Records that go because what they belong to goes. Nothing is deleted that is not named. */
+export function AlsoDeleted({ rows }: { rows?: Preview["also_deleted"] }) {
+  return rows?.length ? <div><p>{t`Also deleted, because they belong to records that go:`}</p>
+    <ul className="grid list-disc gap-1 ps-5">{rows.map(row => <li key={row.label} className="break-words tabular-nums">{typeName(row)}: {row.count}</li>)}</ul></div> : null;
+}
+
 /** What a restore would keep, lose, clear or refuse, with the names of what is affected. */
 export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
   const { preview } = op;
@@ -69,6 +77,7 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
     {preview.no_manager_left ? <Callout size="inline" tone="warn" lead={t`After this restore nobody can manage the whole space.`} body={t`The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls.`} /> : null}
     {preview.payment_accounts_changed?.length ? <Callout size="inline" tone="warn" lead={t`This restore changes where online payments go.`} body={t`The payment account or keys go back to those in the backup for: ${ph({ providers: preview.payment_accounts_changed.map(key => paymentAccounts()[key] ?? key).join(", ") })}. The people who manage payments are told.`} /> : null}
     <PaymentsWithoutSubject payments={preview.payments_without_subject} />
+    <AlsoDeleted rows={preview.also_deleted} />
     <SharedDesignsKept designs={preview.shared_card_designs_kept} />
     {preview.seats_reopened ? <p>{t`Paid event places without their registration, open to be filled again: ${ph({ seats: preview.seats_reopened })}.`}</p> : null}
     {preview.variants_unlinked?.length ? <div><p>{t`Shop items that lose their stock link, because the stock is newer than the backup:`}</p>

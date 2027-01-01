@@ -15,6 +15,7 @@ from django.db import DatabaseError, connection
 
 from apps.tenant_migration.dependency_order import topologically_sort_models
 
+from .space_restore_fit import unfit_rows
 from .space_restore_graph import in_lock_order, raw_delete, resolve
 from .space_restore_guards import PointerDeferral, parents_first, restoring_space
 from .space_restore_keys import reopen_archive_keys
@@ -49,6 +50,8 @@ def apply_space_restore(makerspace, archive, *, spare=None):
         cursor.execute("SELECT set_config('app.account_retirement_makerspace_id', %s, true)",
                        [str(makerspace.pk)])
         cursor.execute("SET CONSTRAINTS ALL DEFERRED")
+    from .space_restore_preview import also_deleted
+
     blocked = staff_without_restored_membership(makerspace, archive)
     if blocked:
         raise SpaceRestoreError("staff_after_restore_point",
@@ -66,6 +69,8 @@ def apply_space_restore(makerspace, archive, *, spare=None):
     planned = planned_skips(makerspace, archive, models)
     if planned.refused:
         raise SpaceRestoreError("dangling_references", "Rows in the backup need something that was deleted since.")
+    if unfit_rows(makerspace, archive, models, planned, connection):
+        raise SpaceRestoreError("value_taken", "Values in the backup are used by other records now.")
     gone = {label: live[label] - (archive.pks(label) - planned.skipped.get(label, set())) for label in labels}
     # Named before the rows go, so that the report still knows whose they were.
     before = resolve(makerspace.pk, gone, apply=False)
@@ -93,6 +98,7 @@ def apply_space_restore(makerspace, archive, *, spare=None):
     _restore_makerspace_row(makerspace, archive, users)
     _relink_external(archive)
     report.update(outcome.summary())
+    report["also_deleted"] = also_deleted(outcome)
     report["payments_without_subject"] = subjects
     report.update(planned.stale.report())
     report["variants_unlinked"] = unlinked

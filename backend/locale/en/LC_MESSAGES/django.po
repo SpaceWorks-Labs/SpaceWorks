@@ -9506,10 +9506,16 @@ msgstr ""
 msgid "Account #%(account)s &rarr; #%(survivor)s"
 msgstr ""
 
-#, python-format
 msgid "These people are not told automatically. Contact each one, and refund them where needed."
 msgstr ""
 
+msgid "Also deleted, because they belong to records that go:"
+msgstr ""
+
+msgid "its value is used by another record now"
+msgstr ""
+
+#, python-format
 msgid "%(count)s payment(s) stay but lose what they were for:"
 msgstr ""
 

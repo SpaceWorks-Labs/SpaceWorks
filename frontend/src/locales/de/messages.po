@@ -3603,6 +3603,9 @@ msgstr "{record} ist ein dauerhafter Datensatz und verweist auf einen Datensatz,
 msgid "{record} is in the backup but needs a record that was deleted since ({target})."
 msgstr "{record} ist in der Sicherung, braucht aber einen Datensatz, der seitdem gelöscht wurde ({target})."
 
+msgid "{record} is in the backup, but its {field} is used by another record now."
+msgstr "{record} steht im Backup, aber {field} wird jetzt von einem anderen Eintrag verwendet."
+
 msgid "{recording} · Current record"
 msgstr "{recording} · Aktueller Eintrag"
 
@@ -8595,6 +8598,9 @@ msgstr "Auch meine Anmeldung für diese Veranstaltung stornieren"
 
 msgid "Also cancel the tickets this payment bought"
 msgstr "Auch die mit dieser Zahlung gekauften Tickets stornieren"
+
+msgid "Also deleted, because they belong to records that go:"
+msgstr "Ebenfalls gelöscht, weil sie zu Einträgen gehören, die wegfallen:"
 
 msgid "Also email the staff of these spaces"
 msgstr "Auch das Team dieser Spaces per E-Mail benachrichtigen"

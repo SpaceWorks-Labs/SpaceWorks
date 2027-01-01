@@ -8,7 +8,7 @@ export type SpaceRestoreStage = SpaceRestoreStageEnum;
 export type FlaggedMoney = { model: string; pk: string; created_at: string; amount: string; currency: string; status: string };
 /** One row that stops the restore; `model_name` and `references_name` are the types in plain words. */
 export type RestoreBlock = { model: string; pk: string; field: string; references: string; model_name?: string; references_name?: string;
-  reason: "other_space" | "append_only" | "protected" | "staff_after_restore_point" | "target_deleted"; username?: string };
+  reason: "other_space" | "append_only" | "protected" | "staff_after_restore_point" | "target_deleted" | "value_taken"; username?: string };
 export type SpaceRestorePreview = {
   snapshot_at: string | null;
   models: Array<{ label: string; name?: string; live: number; archived: number; removed: number; added: number }>;
@@ -28,6 +28,8 @@ export type SpaceRestorePreview = {
   objects: { count: number; bytes: number };
   inbound_relinked: number;
   /** Kept payments whose subject goes, or comes back as it was before the money moved. */
+  /** Records outside the replaced types that go with what the restore removes. */
+  also_deleted?: Array<{ label: string; name: string; count: number }>;
   payments_without_subject: { count: number; rows: Array<{ kind: string; name: string; person: string; amount: string;
     currency: string; status: string; outcome: "removed" | "older" | "refunded" }> };
   seats_reopened: number;
@@ -61,7 +63,8 @@ export type SpaceRestore = Refine<Omit<ApiSpaceRestore, "preview_ready_at" | "ap
   preview: Partial<SpaceRestorePreview>;
   progress: { step?: string; percent?: number };
   report: { objects_restored?: number; objects_verified?: number; money_after_restore_point?: FlaggedMoney[];
-    shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean; payments_without_subject?: SpaceRestorePreview["payments_without_subject"] };
+    shared_card_designs_kept?: SharedDesign[]; withdrawals_kept?: Withdrawn[]; no_manager_left?: boolean; payments_without_subject?: SpaceRestorePreview["payments_without_subject"];
+    also_deleted?: SpaceRestorePreview["also_deleted"] };
 }>;
 export type BackupSchedule = {
   automatic_backups_enabled: boolean;

@@ -175,6 +175,14 @@ describe("one-space backup and restore", () => {
     expect(screen.getByText(/Nobody can manage the whole space now/)).toBeVisible();
   });
 
+  it("names what is deleted along with it and a value another record took", async () => {
+    flow({ blocked: true, preview: { ...PREVIEW, blocked: true, also_deleted: [{ label: "events.EventOrder", name: "Ticket orders", count: 2 }],
+      blocking: [{ model: "makerspaces.Makerspace", model_name: "Makerspaces", pk: "1", field: "slug", references: "makerspaces.Makerspace", reason: "value_taken" }] } });
+    expect(await screen.findByText(/Also deleted, because they belong to records that go/)).toBeVisible();
+    expect(screen.getByText("Ticket orders: 2")).toBeVisible();
+    expect(screen.getByText(/Makerspaces #1 is in the backup, but its slug is used by another record now/)).toBeVisible();
+  });
+
   it("names the payments that lost what they were for on the done screen too", async () => {
     flow({ stage: "completed", report: { payments_without_subject: { count: 1, rows: [{ kind: "Ticket order", name: "Later", person: "Ada",
       amount: "20.000", currency: "usd", status: "paid_online", outcome: "removed" }] } } });

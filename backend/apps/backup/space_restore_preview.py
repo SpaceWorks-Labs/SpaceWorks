@@ -10,10 +10,12 @@ import hashlib
 
 from django.apps import apps
 from django.conf import settings
+from django.db import connection
 from itertools import batched
 from django.utils.dateparse import parse_datetime
 from django.utils.text import capfirst
 
+from .space_restore_fit import unfit_rows
 from .space_restore_graph import inbound_edges, resolve, foreign_pks
 from .space_restore_keys import required_versions
 from .space_restore_merges import MergeFollow
@@ -27,6 +29,12 @@ from .space_restore_subjects import payments_without_subject
 from .space_restore_users import user_fk_names
 
 MONEY_LISTED = 200
+
+
+def also_deleted(outcome):
+    """Records outside the replaced types that go with what the restore removes, by type."""
+    return [{"label": label, "name": type_name(label), "count": len(pks)}
+            for label, pks in sorted(outcome.deleted.items())]
 
 
 def type_name(label):
@@ -57,7 +65,8 @@ def compute_preview(makerspace, archive):
     required_versions(makerspace, archive)  # refuses here when a key the archive needs cannot be opened
     snapshot_at = parse_datetime(str(archive.manifest.get("snapshot_at", "")))
     from .space_restore_apply import restore_order, staff_without_restored_membership
-    planned = planned_skips(makerspace, archive, restore_order(archive))
+    ordered = restore_order(archive)
+    planned = planned_skips(makerspace, archive, ordered)
     models, gone, relinked = [], {}, 0
     for label in archive.replaced_labels():
         live = set(live_queryset(label, makerspace.pk).values_list("pk", flat=True))
@@ -69,6 +78,7 @@ def compute_preview(makerspace, archive):
         relinked += _foreign_inbound(makerspace.pk, label, archived & live)
     outcome = resolve(makerspace.pk, gone, apply=False)
     outcome.blocked.extend(planned.refused)
+    outcome.blocked.extend(unfit_rows(makerspace, archive, ordered, planned, connection))
     outcome.blocked.extend({"model": "accounts.User", "pk": str(pk), "field": "track",
                             "references": "makerspaces.MakerspaceMembership", "reason": "staff_after_restore_point",
                             "username": username}
@@ -103,6 +113,7 @@ def compute_preview(makerspace, archive):
         "objects": _objects(archive),
         "inbound_relinked": relinked,
         **outcome.summary(),
+        "also_deleted": also_deleted(outcome),
         "blocking": [{**row, "model_name": type_name(row["model"]), "references_name": type_name(row["references"])}
                      for row in outcome.summary()["blocking"]],
         "blocked": bool(outcome.blocked),

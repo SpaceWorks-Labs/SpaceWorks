@@ -35,6 +35,10 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 <p><strong>{% translate "These people are not told automatically. Contact each one, and refund them where needed." %}</strong></p>
 <ul>{% for row in preview.payments_without_subject.rows %}<li>{{ row.kind }}: {{ row.name }}{% if row.person %}, {{ row.person }}{% endif %}, {{ row.amount }} {{ row.currency }} ({% if row.outcome == "removed" %}{% translate "removed by the restore" %}{% elif row.outcome == "refunded" %}{% translate "was refunded, or has a refund waiting, and comes back as paid" %}{% else %}{% translate "goes back to how it was before the payment" %}{% endif %})</li>{% endfor %}</ul>
 {% endif %}
+{% if preview.also_deleted %}
+<p>{% translate "Also deleted, because they belong to records that go:" %}</p>
+<ul>{% for row in preview.also_deleted %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
+{% endif %}
 {% if preview.seats_reopened %}<p>{% blocktranslate trimmed with seats=preview.seats_reopened %}Paid event places without their registration, open to be filled again: {{ seats }}.{% endblocktranslate %}</p>{% endif %}
 {% if preview.variants_unlinked %}
 <p>{% translate "Shop items that lose their stock link, because the stock is newer than the backup:" %}</p>
@@ -78,7 +82,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {% endif %}
 {% if preview.blocked %}
 <p><strong>{% translate "Blocked:" %}</strong> {% translate "Resolve these first, then make a new preview:" %}</p>
-<ul>{% for row in preview.blocking %}<li>{% if row.reason == "staff_after_restore_point" %}{% blocktranslate trimmed with username=row.username %}{{ username }} got a staff role after the restore point. Remove that role first.{% endblocktranslate %}{% else %}{% firstof row.model_name row.model %} #{{ row.pk }} &rarr; {% firstof row.references_name row.references %} ({% if row.reason == "other_space" %}{% translate "belongs to another space" %}{% elif row.reason == "target_deleted" %}{% translate "needs a record that was deleted since" %}{% elif row.reason == "append_only" %}{% translate "a permanent record" %}{% else %}{% translate "cannot stay without it" %}{% endif %}){% endif %}</li>{% endfor %}</ul>
+<ul>{% for row in preview.blocking %}<li>{% if row.reason == "staff_after_restore_point" %}{% blocktranslate trimmed with username=row.username %}{{ username }} got a staff role after the restore point. Remove that role first.{% endblocktranslate %}{% else %}{% firstof row.model_name row.model %} #{{ row.pk }} &rarr; {% firstof row.references_name row.references %} ({% if row.reason == "other_space" %}{% translate "belongs to another space" %}{% elif row.reason == "target_deleted" %}{% translate "needs a record that was deleted since" %}{% elif row.reason == "value_taken" %}{% translate "its value is used by another record now" %}{% elif row.reason == "append_only" %}{% translate "a permanent record" %}{% else %}{% translate "cannot stay without it" %}{% endif %}){% endif %}</li>{% endfor %}</ul>
 {% endif %}
 <table><thead><tr><th scope="col">{% translate "Records" %}</th><th scope="col">{% translate "Now" %}</th><th scope="col">{% translate "In the restore point" %}</th></tr></thead><tbody>
 {% for row in preview.models %}<tr><td>{% firstof row.name row.label %}</td><td>{{ row.live }}</td><td>{{ row.archived }}</td></tr>{% endfor %}
@@ -104,6 +108,10 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {% if report.withdrawals_kept %}
 <p>{% translate "Kept as people left it after the backup:" %}</p>
 <ul>{% for row in report.withdrawals_kept %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
+{% endif %}
+{% if report.also_deleted %}
+<p>{% translate "Also deleted, because they belong to records that go:" %}</p>
+<ul>{% for row in report.also_deleted %}<li>{{ row.name }}: {{ row.count }}</li>{% endfor %}</ul>
 {% endif %}
 <p>{% blocktranslate trimmed with safety_archive_id=op.safety_archive_id objects_restored=report.objects_restored objects_verified=report.objects_verified %}Safety backup: {{ safety_archive_id }}. Files restored: {{ objects_restored }}, verified in place: {{ objects_verified }}.{% endblocktranslate %}</p>
 {% for row in report.shared_card_designs_kept %}

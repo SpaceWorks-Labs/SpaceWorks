@@ -10179,10 +10179,16 @@ msgstr ""
 msgid "Account #%(account)s &rarr; #%(survivor)s"
 msgstr "Konto #%(account)s &rarr; #%(survivor)s"
 
-#, python-format
 msgid "These people are not told automatically. Contact each one, and refund them where needed."
 msgstr "Diese Personen werden nicht automatisch benachrichtigt. Melde dich bei jeder und erstatte das Geld, wo nötig."
 
+msgid "Also deleted, because they belong to records that go:"
+msgstr "Ebenfalls gelöscht, weil sie zu Einträgen gehören, die wegfallen:"
+
+msgid "its value is used by another record now"
+msgstr "sein Wert wird jetzt von einem anderen Eintrag verwendet"
+
+#, python-format
 msgid "%(count)s payment(s) stay but lose what they were for:"
 msgstr "%(count)s Zahlung(en) bleiben, verlieren aber, wofür sie waren:"
 

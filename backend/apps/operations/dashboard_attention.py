@@ -79,7 +79,7 @@ def machines(actor, space, now):
     from apps.machines.models import Machine, MachineAccessGrant, MachineServiceRequest
 
     if not module_enabled(space, "machines"):
-        return []
+        return _own_work_orders(actor, space)  # item and room orders do not need the machines module
     out = []
     if rbac.can(actor, A.MANAGE_MACHINES, space.pk):
         fleet = scope_machines_for_actor(actor, Machine.objects.filter(makerspace=space, is_active=True))
@@ -109,16 +109,27 @@ def machines(actor, space, now):
 
 
 def _technician_items(actor, space):
-    """A Technician's own work: open repairs and work orders assigned to them."""
+    """The actor's own work: a Technician's open repairs, and the work orders assigned to anyone (2441)."""
     if not rbac.can(actor, A.WORK_REPAIRS, space.pk):
-        return []
-    from apps.maintenance.models import IssueReport, WorkOrder
+        return _own_work_orders(actor, space)
+    from apps.maintenance.models import IssueReport
     from apps.maintenance.repairs.authority import assigned_q
 
     mine = IssueReport.objects.filter(makerspace=space, state__in=IssueReport.OPEN_STATES).filter(
         assigned_q(actor)).distinct().count()
-    orders = WorkOrder.objects.filter(makerspace=space, status__in=WorkOrder.OPEN_STATUSES, assignee_id=actor.pk).count()
-    return [item("my_open_repairs", mine, "repairs", assigned="me"), item("my_work_orders", orders, "repairs")]
+    return [item("my_open_repairs", mine, "repairs", assigned="me"),
+            *_own_work_orders(actor, space, always=True)]
+
+
+def _own_work_orders(actor, space, *, always=False):
+    """The rows of the "My jobs" list (`assignee=me`, open), counted by the same queries."""
+    from apps.maintenance.models import WorkOrder
+    from apps.maintenance.views_work_orders import visible
+    from apps.maintenance.work_order_filters import narrow_orders
+
+    orders = narrow_orders(visible(actor, space), {"assignee": "me"}, actor).filter(
+        status__in=WorkOrder.OPEN_STATUSES).count()
+    return [item("my_work_orders", orders, "repairs", rp_view="mine")] if always or orders else []
 
 
 def events(actor, space, now):

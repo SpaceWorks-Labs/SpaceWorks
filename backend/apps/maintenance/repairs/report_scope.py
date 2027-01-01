@@ -9,6 +9,8 @@ The reports reuse the repairs authority rather than inventing a second one:
   order's assignee, or an issue assigned to them) and the scheduled maintenance orders
   their in-house coverage names -- the read-side twin of `technician_may_work_order`.
 
+Whoever an order is assigned to reads that one row (decision 2441).
+
 An area counts only while one of its repairs or maintenance switches is on (#128 C-9).
 """
 
@@ -61,8 +63,10 @@ def visible_work_orders(actor, space):
         allowed |= Q(subject_type__in=INVENTORY_SUBJECTS)
     if areas.ROOMS in live and rbac.can(actor, Action.MANAGE_BOOKINGS, space.pk):
         allowed |= Q(subject_type="bookable_space")
+    if authority.works_own_order(actor, space.pk):
+        allowed |= Q(assignee_id=actor.pk)  # decision 2441: the assignee's own order, whatever their reach
     if rbac.can(actor, Action.WORK_REPAIRS, space.pk):
-        allowed |= Q(assignee_id=actor.pk) | authority.assigned_q(actor, prefix="issue__")
+        allowed |= authority.assigned_q(actor, prefix="issue__")
     if rbac.can(actor, Action.RUN_MAINTENANCE, space.pk):
         contact = authority.contact_for(actor, space.pk)
         if contact is not None:

@@ -21,7 +21,6 @@ from apps.accounts.reauthentication_permissions import RecentReauthenticationMix
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
-from apps.tenant_migration.gate_runtime import tenant_write
 
 from .serializers_space_keys import (
     SpaceArchiveJobQueuedSerializer, SpaceArchiveKeyActionSerializer, SpaceKeyActionSerializer, SpaceKeyStateSerializer,
@@ -72,9 +71,7 @@ class SpaceKeyRotateView(RecentReauthenticationMixin, APIView):
             elif action == "rotate_search_key":
                 rotation.start_search_key_rotation(request.user, space)
             else:
-                # The other two services admit their own write; this one is admitted here.
-                with tenant_write(space.pk):
-                    publishable_keys.rotate_publishable_key(request.user, space)
+                publishable_keys.rotate_publishable_key(request.user, space)
         except ValidationError as exc:
             return _refused(exc)
         return Response(SpaceKeyStateSerializer(state(space)).data, status=status.HTTP_202_ACCEPTED)

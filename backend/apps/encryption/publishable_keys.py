@@ -5,6 +5,11 @@ origin on the space's allow-list impersonate its public site. Rotating issues a 
 once; the previous one keeps working for ``PUBLISHABLE_KEY_ROTATION_GRACE_HOURS`` so the
 space can redeploy its site, then it is refused. Audited in the space; key values are
 never written to the audit log.
+
+It follows the same rule as the space's other keys (``rotation_gate``): a suspended,
+archived, paused or read-only space still gets a new key, because a leaked one matters most
+there; during a copy or after a move it is refused in words. A move carries neither the
+current key nor a retired one, so the target always issues its own.
 """
 
 import hashlib
@@ -18,6 +23,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.audit import services as audit
 
 from .models_rotation import RetiredPublishableKey
+from .rotation_gate import hold_for_key_change
 
 
 def _fingerprint(key):
@@ -30,6 +36,7 @@ def rotate_publishable_key(actor, makerspace):
 
     grace = timedelta(hours=max(0, settings.PUBLISHABLE_KEY_ROTATION_GRACE_HOURS))
     with transaction.atomic():
+        hold_for_key_change(makerspace.pk)  # the space before any row lock
         locked = lock_makerspace(makerspace.pk, role="pii_write")
         old, new = locked.public_api_key, generate_publishable_key()
         valid_until = timezone.now() + grace

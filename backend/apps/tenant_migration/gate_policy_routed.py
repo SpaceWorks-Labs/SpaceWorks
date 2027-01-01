@@ -26,5 +26,8 @@ HTTP_PLAIN_VIEWS = {
     "apps.accounts.control_password.password_change": "The account's own password, sessions and devices; no tenant row.",
     "apps.operations.control_storage.control_storage": "Read-only (require_safe).",
     "apps.tenant_rls.control.control_rls": "Read-only (require_safe).",
+    "apps.apiclients.urls_tokens._protocol_view.<locals>.throttled": (
+        "The OAuth protocol views (token, revoke, introspect, userinfo): global token rows only, no tenant row."
+    ),
     "apps.apiclients.urls_tokens.authorize_redirect": "Redirects to the console consent screen; writes nothing.",
 }

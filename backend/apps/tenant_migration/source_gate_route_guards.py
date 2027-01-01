@@ -26,18 +26,20 @@ MARKER_AUTHENTICATORS = frozenset({"EventStationCookieAuthentication", "KioskSta
 TENANT_ARGUMENTS = frozenset({"makerspace_id", "makerspace_slug", "public_code"})
 
 
-def routed_views(patterns=None):
+def routed_views(patterns=None, prefix=""):
     """(view class or function, mutating methods a router maps to actions) for every routed view of apps/."""
     for pattern in get_resolver().url_patterns if patterns is None else patterns:
         if isinstance(pattern, URLResolver):
-            yield from routed_views(pattern.url_patterns)
+            yield from routed_views(pattern.url_patterns, prefix + str(pattern.pattern))
         elif isinstance(pattern, URLPattern):
             callback = pattern.callback
             view = getattr(callback, "cls", None) or getattr(callback, "view_class", None) or callback
             view = inspect.unwrap(view)
-            # A dotted plain name is an admin-site method or a closure; the admin source gate covers that plane.
-            nested = not inspect.isclass(view) and "." in view.__qualname__
-            if view.__module__.startswith("apps.") and not nested:
+            # Under /control/ a dotted plain name is an admin method, which the admin source gate and the
+            # /control/ page guard cover. Anywhere else a closure is a view like any other.
+            admin_method = (prefix + str(pattern.pattern)).startswith("control/") \
+                and not inspect.isclass(view) and "." in view.__qualname__
+            if view.__module__.startswith("apps.") and not admin_method:
                 yield view, getattr(callback, "actions", None) or {}
 
 
@@ -54,7 +56,11 @@ def _participates(handler):
 
 
 def _target(view, method=""):
-    return ".".join(part for part in (view.__module__, view.__name__, method) if part)
+    return ".".join(part for part in (view.__module__, view.__qualname__, method) if part)
+
+
+def _handler_targets(view, method, handler):
+    return {_target(view, method), f"{handler.__module__}.{handler.__qualname__}"}
 
 
 def check_view(view, actions, error_class):
@@ -72,8 +78,7 @@ def check_view(view, actions, error_class):
     marked = bool(authenticators) and set(authenticators) <= MARKER_AUTHENTICATORS
     if marked or not authenticators or any(item.__name__ == "AllowAny" for item in _permissions(view)):
         for method, handler in handlers.items():
-            declared = {_target(view, method), f"{handler.__module__}.{handler.__qualname__}"}
-            if not declared & declared_anywhere and not _participates(handler):
+            if not _handler_targets(view, method, handler) & declared_anywhere and not _participates(handler):
                 raise error_class(f"anonymous HTTP mutation bypasses the source gate: {_target(view, method)}")
     if marked or set(authenticators) <= GATED_AUTHENTICATORS or authenticators == [DEVICE_AUTHENTICATOR]:
         return
@@ -93,4 +98,11 @@ def validate_routed_views(error_class):
              if not (inspect.isclass(view) and issubclass(view, APIView))}
     if stale := set(HTTP_PLAIN_VIEWS) - plain:
         raise error_class(f"stale plain view declarations: {sorted(stale)}")
+    routed = set()
+    for view, actions in found:
+        if inspect.isclass(view) and issubclass(view, APIView):
+            for method, handler in _handlers(view, actions).items():
+                routed |= _handler_targets(view, method, handler)
+    if stale := (set(ROUTED_ANONYMOUS_EXEMPTIONS) | set(ROUTED_ANONYMOUS_PARTICIPANTS)) - routed:
+        raise error_class(f"stale routed declarations: {sorted(stale)}")
     return found

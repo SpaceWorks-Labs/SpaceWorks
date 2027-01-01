@@ -19,6 +19,7 @@ from apps.payments.services_refunds import settle_refund
 from apps.payments.services_refunds_offline import record_offline_refund, amend_offline_refund
 from apps.payments.services_webhooks import apply_webhook_event
 from apps.tenant_migration.money_digest import money_fingerprint
+from tests.accounts.superadmin_parity_helpers import bearer
 from tests.payments.test_refunds import paid_deposit
 from tests.rbac_f6_helpers import custom_actor
 from tests.return_helpers import authenticated_client, make_space, make_member, settlement_details
@@ -260,8 +261,11 @@ def test_revoked_payer_and_removed_finance_action_cannot_use_existing_grant():
     # Decision 2382: a former member still reads their own old receipt, nobody else does, and a dead account does not.
     assert client.get(grant).status_code == 200
     assert authenticated_client(make_member("revoked-document-other", space)).get(grant).status_code == 403
+    # A real sign-in token: the server loads the account on each request, as it does for a person.
+    signed_in = bearer(payment.member)
+    assert signed_in.get(grant).status_code == 200
     type(payment.member).objects.filter(pk=payment.member.pk).update(is_active=False)
-    assert client.get(grant).status_code in (401, 403)
+    assert signed_in.get(grant).status_code in (401, 403)
     staff = custom_actor(space, ["view_finance"])
     staff_client = authenticated_client(staff)
     staff_grant = staff_client.get(reverse("staff-payment-document-url", args=[space.pk, doc.pk])).data["url"]

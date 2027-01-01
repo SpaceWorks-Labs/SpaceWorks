@@ -152,6 +152,7 @@ def test_genesis_validation_hydrates_only_manifest_rows(signing_scope):
     assert sorted(seen) == sorted(entry["audit_log_id"] for entry in key.activation_payload["genesis_rows"])
 
 
+@pytest.mark.django_db  # the wrapped action is one transaction (the delete and its audit row)
 @pytest.mark.parametrize("count,ids", [(3, [1, 2, 3]), (201, list(range(1, 201)))])
 def test_bulk_delete_audit_captures_a_bounded_pk_list_before_deletion(monkeypatch, count, ids):
     modeladmin = SimpleNamespace(model=SimpleNamespace(_meta=SimpleNamespace(label_lower="inventory.category")))

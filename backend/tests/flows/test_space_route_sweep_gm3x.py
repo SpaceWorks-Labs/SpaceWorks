@@ -138,8 +138,8 @@ def test_a_member_of_an_archived_space_gets_exactly_what_an_unknown_space_gets_o
     assert not failures, failures
 
 
-#: Organization page-builder routes answer a stranger 403 for a real organization and 404 for an unknown one. This is the
-#: decided contract (1066 pins the 403; 1205: an organization's existence is public, so no leak); pinned by the last test.
+#: Organization page-builder routes refuse a stranger 403 the same for a real and an unknown organization (decision 2444),
+#: so ids cannot be probed; pinned by the last test.
 ORG_KEYS = [tuple(k) for k in json.loads((HERE / "gm3x_org_keys.json").read_text(encoding="utf-8"))]
 _OPINS = HERE / "gm3x_org_pins.json"
 ORG_PINS = json.loads(_OPINS.read_text(encoding="utf-8")) if _OPINS.is_file() else None

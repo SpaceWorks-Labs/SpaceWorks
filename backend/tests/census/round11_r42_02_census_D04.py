@@ -152,25 +152,30 @@ def outbox_hook(scenario, patch):
 
 
 def stop_shown(invoke, case, patch):
-    """A screen points at a stop for one hour, its first and last instant included."""
+    """A screen points at a stop for 24 hours (decision 2422), its first and last instant included."""
     from apps.devices.models import AdapterCommand
+    from apps.machines.models import Machine
+    from apps.devices.models import PrinterJob
     freeze(case, patch)
+    table(patch, Machine)  # no stored machine: no tag-out is open
+    table(patch, PrinterJob)  # and no start was carried out since the stop
 
     def stop(pk, at, by):
         return row(pk, capability="control", command="pause", params={}, makerspace_id=8, binding=NS(machine_id=5),
-                   created_at=at, created_by_id=by)
+                   created_at=at, created_by_id=by,
+                   status="queued")
 
-    hour_ago, reader = case.now - timedelta(hours=1), NS(pk=2)
+    day_ago, reader = case.now - timedelta(hours=24), NS(pk=2)
     for step, shown in zip(STEPS, (False, True, True)):
-        table(patch, AdapterCommand, stop(1, hour_ago + step, 9))
+        table(patch, AdapterCommand, stop(1, day_ago + step, 9))
         note = invoke(reader, 8, machine_id=5)
         assert note["last_stop_id"] == "1"
         assert (note["last_stop_at"] is not None) is shown, (case.name, step, note)
-        # The reader's own later stop does not hide a colleague's stop of the last hour.
-        table(patch, AdapterCommand, stop(1, hour_ago + step, 9), stop(2, case.now, reader.pk))
+        # The reader's own later stop does not hide a colleague's stop of the last 24 hours.
+        table(patch, AdapterCommand, stop(1, day_ago + step, 9), stop(2, case.now, reader.pk))
         note = invoke(reader, 8, machine_id=5)
         assert note["last_stop_before_yours"] is shown, (case.name, step, note)
-        assert note["last_stop_at"] == (hour_ago + step if shown else case.now), (case.name, step, note)
+        assert note["last_stop_at"] == (day_ago + step if shown else case.now), (case.name, step, note)
 
 
 CASES = dict((

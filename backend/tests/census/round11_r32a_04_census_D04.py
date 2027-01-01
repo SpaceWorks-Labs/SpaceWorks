@@ -158,15 +158,17 @@ def download_url(invoke, case, patch):
 
     patch.setattr(module, "signed_download_url", sign)
     serializer = module.ReportDeliverySerializer()
-    delivery = NS(object_key="reports/k.csv", created_at=end - timedelta(days=1),
-                  expires_at=end, schedule=NS(report_key="census-none"))
+    # Created in the last instant of the space's day: UTC is already on the next date.
+    delivery = NS(object_key="reports/k.csv", created_at=end - EDGE,
+                  expires_at=end, schedule=NS(report_key="census-none", makerspace=case.space()))
     for at, link in ((end - EDGE, True), (end, False), (end + EDGE, False)):
         patch.setattr(timezone, "now", lambda _at=at: _at)
         assert (invoke(serializer, delivery) is not None) is link, (case.name, at)
     assert invoke(serializer, NS(object_key="", expires_at=None, schedule=delivery.schedule)) is None
     delivery.expires_at = None
     assert invoke(serializer, delivery) == "https://example.test/reports/k.csv"
-    assert signed == [(delivery.object_key, delivery.created_at.date())] * 2
+    assert delivery.created_at.date() != case.date
+    assert signed == [(delivery.object_key, case.date)] * 2
 
 
 def _photo(tenant, value):

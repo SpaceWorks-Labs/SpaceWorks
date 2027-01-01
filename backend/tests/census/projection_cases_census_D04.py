@@ -1,5 +1,7 @@
 """Month filters, recurring delivery, provider resets and quiet-hour boundaries."""
 from datetime import time, timedelta, timezone
+from django.db.models import Q
+
 from tests.census.scenarios_census_D04 import instant, key
 
 
@@ -19,8 +21,8 @@ class EmptyCalendar:
     def __init__(self):
         self.filters = []
 
-    def filter(self, **kwargs):
-        self.filters.append(kwargs)
+    def filter(self, *conditions, **kwargs):
+        self.filters.append((conditions, kwargs))
         return self
 
     def order_by(self, *fields):
@@ -43,8 +45,11 @@ def presence_calendar(case, patch):
               "year_end": "2024-12-01T05:00Z"}
     with clock.override("UTC"):
         value = module.calendar_events(case.space(), now=case.now)
-    assert rows.filters == [{"starts_at__lt": instant(case.next_month) - timedelta(hours=8),
-                             "ends_at__gte": instant(starts[case.name])}]
+    # Decided 2026-12-26: the end is exclusive, and an event without a length belongs to the day it starts.
+    start = instant(starts[case.name])
+    window = Q(starts_at__lt=instant(case.next_month) - timedelta(hours=8)) & (
+        Q(ends_at__gt=start) | Q(starts_at__gte=start))
+    assert rows.filters == [((window,), {})]
     assert value == {"month": case.day[:7], "events": [], "live": []}
 
 

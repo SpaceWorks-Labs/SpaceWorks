@@ -105,3 +105,47 @@ def test_http_client_internals_stay_at_warning_even_at_debug():
 def test_every_compose_backend_environment_passes_the_log_level(name):
     text = (Path(__file__).resolve().parents[2] / name).read_text(encoding="utf-8")
     assert "LOG_LEVEL: ${LOG_LEVEL:-INFO}" in text
+
+
+def _lines(level, **extra):
+    from config.log_setup import RedactingFormatter
+
+    record = logging.LogRecord("apps.test", level, __file__, 1, "mail_enqueue_failed", (), None)
+    for key, value in extra.items():
+        setattr(record, key, value)
+    RequestIdFilter().filter(record)
+    return json.loads(JsonFormatter().format(record)), RedactingFormatter("%(message)s").format(record)
+
+
+def test_a_failure_line_names_the_class_and_database_code_but_never_the_text():
+    import sys
+
+    from django.db.utils import OperationalError
+
+    class DriverError(Exception):
+        sqlstate = "40P01"
+
+    try:
+        try:
+            raise DriverError("row of person@example.org")
+        except DriverError as cause:
+            raise OperationalError("deadlock for person@example.org") from cause
+    except OperationalError:
+        payload, plain = _lines(logging.WARNING)
+        named, _ = _lines(logging.ERROR, failure_type="Chosen")
+        quiet, _ = _lines(logging.INFO)
+        traced, _ = _lines(logging.ERROR, exc_info=sys.exc_info())
+    assert (payload["error_class"], payload["db_code"]) == ("OperationalError", "40P01")
+    assert plain == "mail_enqueue_failed error_class=OperationalError db_code=40P01"
+    assert named["failure_type"] == "Chosen" and "error_class" not in named
+    assert "error_class" not in quiet
+    assert traced["db_code"] == "40P01" and "error_class" not in traced and "person" not in json.dumps(traced)
+    assert "person" not in plain + json.dumps(payload)
+
+
+def test_a_line_outside_a_failure_gets_nothing_and_the_plain_format_keeps_a_named_class():
+    payload, plain = _lines(logging.WARNING)
+    assert "error_class" not in payload and "db_code" not in payload and plain == "mail_enqueue_failed"
+    # The line of GitHub run #319: the caller named the class, the plain format dropped it.
+    _, plain = _lines(logging.ERROR, error_class="IntegrityError", recipient="person@example.org")
+    assert plain == "mail_enqueue_failed error_class=IntegrityError"

@@ -15,7 +15,7 @@ from datetime import UTC, datetime
 
 from celery._state import get_current_task
 
-from config.log_redaction import extra_fields, redact, safe_exception, safe_message, scrub
+from config.log_redaction import extra_fields, failure_fields, failure_suffix, redact, safe_exception, safe_message, scrub
 from config.request_id import get_request_id
 
 # Attributes every LogRecord carries. Anything else on the record came from ``extra=`` and
@@ -39,6 +39,9 @@ class RequestIdFilter(logging.Filter):
         task = get_current_task()
         if task is not None and task.request.id:
             record.task_id, record.task_name = task.request.id, task.name
+        # Filters run in the `except` block that logs, so a failure names its class even where the caller did not.
+        for name, value in failure_fields(record).items():
+            setattr(record, name, value)
         # Django logs 4xx responses inside the handler, before middleware unwinds
         # and replaces request.path for Gunicorn. Cover those earlier records too.
         # A record holding a capability is rewritten for every other reader, but only after the cut-down:
@@ -69,7 +72,7 @@ class RedactingFormatter(logging.Formatter):
     def format(self, record):
         clean = copy.copy(record)
         # exc_text is a cache shared between handlers: never reuse one, never leave ours behind.
-        clean.msg, clean.args, clean.exc_text = safe_message(record), None, None
+        clean.msg, clean.args, clean.exc_text = safe_message(record) + failure_suffix(record), None, None
         return super().format(clean)
 
     def formatException(self, ei):

@@ -7,11 +7,13 @@ of addresses, tokens, query strings and capability paths.
 """
 import copy
 import linecache
+import logging
 import re
+import sys
 
 FIELDS = frozenset("""
 action adapter alias archive_path area audience audit_action audit_event_uuid bucket by_code callback
-capability cause change channel charge check_key cleanup code command credential_type currency dropped_fields email_fingerprint error error_class
+capability cause change channel charge check_key cleanup code command credential_type currency db_code dropped_fields email_fingerprint error error_class
 error_code error_codes error_type evidence_type event event_type exception_class exception_type failed failure_code
 failure_type failure_types family fault feature field final_outcome fn hook item job key kind method mode model needed_by notice
 object_key operation origin outcome owner_kind panel participant_asset pass path phase platform_setting
@@ -19,6 +21,8 @@ previous_status primary_error_code provider reason released_hold receiver report
 staging_outcome status status_code status_counts step stream strict subject_type sweep table task_key task_name
 telemetry_kind total trace unsaved view_name work_kind
 """.split())
+# The names callers use for the class of an exception.
+CLASS_FIELDS = ("error_class", "error_type", "exception_class", "exception_type", "failure_type")
 _ID_SUFFIXES = ("_id", "_ids", "_id_snapshot")
 _CELERY_DATA = ("id", "name", "runtime", "eta")
 REMOVED = "[removed]"
@@ -82,6 +86,25 @@ def extra_fields(record, standard):
         elif _allowed(key, value):
             fields[key] = _clean(value)
     return fields
+
+
+def failure_fields(record):
+    """Class (and database code) of the exception being handled while this line is logged, never its text."""
+    error = (record.exc_info or sys.exc_info())[1]
+    if error is None or record.levelno < logging.WARNING:
+        return {}
+    from apps.core.db import sqlstate
+
+    fields = {"db_code": sqlstate(error)}
+    if not record.exc_info and not any(getattr(record, name, None) for name in CLASS_FIELDS):  # a traceback names it
+        fields["error_class"] = type(error).__name__
+    return {name: value for name, value in fields.items() if value}
+
+
+def failure_suffix(record) -> str:
+    """The same facts for the plain format, which writes no other ``extra=`` field."""
+    return "".join(f" {name}={_clean(getattr(record, name))}" for name in (*CLASS_FIELDS, "db_code")
+                   if getattr(record, name, None))
 
 
 def _celery_context(context):

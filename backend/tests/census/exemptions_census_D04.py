@@ -5,6 +5,18 @@
 # window. Caller fingerprints and the helper dependency are independently pinned.
 # The two report helpers below have only a name match, with no temporal work.
 EXEMPTIONS = {
+    'apps/makerspaces/tasks_membership.py::settle_guest_invite_task': ('a1a94f5a94ad7396f6112e686269652747c4b605d412546a0d1f19eb6c57de8e',
+        "Only call:shared_task (its time limits); takes one space's gate and hands the invite to guest_pass_sponsoring.settle_invite, which owns the clock; no clock, comparison or window in this body."),
+    'apps/makerspaces/tasks_membership.py::notify_waiver_published_task': ('8a3bb61c2f6a62b623b3ceaa03db46fa07a83cf97848bd46e2cda7b5f19ceab7',
+        'Only call:shared_task (its time limits); sends the published-waiver notice to the members who have not accepted it; the waiver is chosen by is_active, not by time.'),
+    'apps/makerspaces/waiver_services.py::_announce': ('bf86cf6283373d849935c89517980c6196c23257a34c0ce2d2d2305868675a78',
+        'Only call:task; queues the waiver notice at once (no eta or countdown) and logs a broker failure; no clock is read.'),
+    'apps/payments/refund_case_dues.py::case_dues': ('1d13b70a8fbe7dba18b7afe9e10e00107061595c71353ec05a134ec6d3a3fafe',
+        'Only name and comparison matches: a due is an amount owed, not a date; it compares ids of dues and of moved dues.'),
+    'apps/payments/refund_case_filters.py::_cases_with_a_due': ('e1cf181e556b5f68db2dc5fcaf2ec16a042b19fc57336aedaa1034365a23e0b3',
+        'Only name and comparison matches: a due is an amount owed, not a date; it keeps the cases whose dues name the event id.'),
+    'apps/payments/refund_places.py::refuse_smaller_case': ('061831ec06aa69dc1a6168302467d67ba607a9131f7405c95100fb4d687735dc',
+        'The comparisons are money amounts (waiting case, refund asked, balance left); no clock, date or window is read.'),
     'apps/makerspaces/profile_validation.py::validate_timezone': ('79111dd341ec304a76c8ab2cd32047b14490ffffa5d149faaabee74e40c1f41b',
         'Only call:ZoneInfo; checks that a supplied string names an IANA zone and raises otherwise; no clock, comparison or day arithmetic (round 32 lane B).'),
     'apps/makerspaces/profile_validation.py::validate_opening_hours': ('5a409929fe6c93ae2553020ba440fe506473693a3317c7d18c681b360ffd7bea',

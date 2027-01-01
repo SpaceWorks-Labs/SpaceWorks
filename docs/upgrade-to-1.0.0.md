@@ -10,7 +10,7 @@ This guide covers updating to 1.0.0 from a published 0.9.x installation (0.9.0, 
 ## Before updating
 
 These steps are for a server that was set up with the installer. Run the commands on the server unless a step says
-otherwise. Plan an hour in which nobody uses the site.
+otherwise. Plan at least an hour in which nobody uses the site.
 
 1. **Pause automatic deploys** (above), and write down the release you have:
 
@@ -108,7 +108,10 @@ to run. It prints the full command for 0.9.x, which has no `apply-settings.sh`. 
 **Memory and time for the database step.** The update runs one short-lived `migrate` container that now may use 2048 MB
 (it was 768 MB). If your `.env` sets `SPACEWORKS_MIGRATION_MEM_LIMIT` lower than `2048m`, remove that line or raise it.
 The server needs at least 2 GB of RAM plus 2 GB of swap; 4 GB is recommended. The website, API and background jobs start
-only when this step has finished. It can take up to 45 minutes on a small server. If it is stopped for lack of memory
+only when this step has finished. Expect about half an hour for this step, and up to an hour on a small server; until it
+ends the page may load, but nothing on it works. **Do not interrupt it:** do not press Ctrl+C, and on SSH run the installer
+inside `tmux` or `screen`, so that a lost connection does not stop it. If it was interrupted, run the same command again;
+the site stays closed until it has finished. If it is stopped for lack of memory
 (exit code 137), the installer names the setting to raise; then run the same command again.
 
 **Make a new backup right after the update.** A whole-server backup from 0.9.x cannot be restored on 1.0.0 or newer. In

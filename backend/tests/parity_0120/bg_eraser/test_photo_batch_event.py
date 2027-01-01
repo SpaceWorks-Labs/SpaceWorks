@@ -49,7 +49,7 @@ def _body(event, **extra):
 @pytest.fixture
 def attached(monkeypatch):
     calls = []
-    def attach(actor, kind, card, data, *, consent, upload_key):
+    def attach(actor, kind, card, data, *, consent, upload_key, prepared=None):
         from apps.card_designs.models import CardPhotoBatchItem
         assert CardPhotoBatchItem.objects.get(file_key=upload_key).holder_id == card.pk
         assert upload_key.startswith("card-photo-batches/")

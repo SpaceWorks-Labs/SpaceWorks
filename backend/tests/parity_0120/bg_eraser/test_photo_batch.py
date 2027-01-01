@@ -51,7 +51,7 @@ def _add(api, space, batch_id, *files):
 @pytest.fixture
 def applied(monkeypatch):
     calls = []
-    def attach(actor, card, data, *, upload_key):
+    def attach(actor, card, data, *, upload_key, prepared=None):
         assert CardPhotoBatchItem.objects.get(file_key=upload_key).holder_id == card.pk
         assert upload_key.startswith("card-photo-batches/")
         calls.append((actor, card.pk, len(data)))

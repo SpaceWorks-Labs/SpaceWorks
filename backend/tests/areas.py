@@ -72,12 +72,13 @@ AREAS = {
                       "tests/test_rehearsal_rollback_backup.py", "tests/test_sweeps_delete_without_locks.py",
                       "tests/census/test_calendar_derivation_census_D04.py",
                       "tests/census/test_credit_guard_census_D04.py",
-                      "tests/census/test_inert_derivation_census_D04.py"),
+                      "tests/census/test_inert_derivation_census_D04.py",
+                      "tests/test_migration_memory_limit.py"),
                      ("managed_hosting", "hosting_requests", "space_controls", "storage_capabilities")),
     "api_contract": Area(("tests/api_r2/**", "tests/adapter_conformance/**", "tests/completeness/**", "tests/modules/**",
                           "tests/parity_0120/**", "tests/test_*openapi*.py", "tests/test_*contract*.py",
                           "tests/test_phase9_code_quality.py", "tests/test_areas*.py",
-                          "tests/l1_local/test_generate_openapi.py",
+                          "tests/l1_local/test_generate_openapi.py", "tests/test_route_names_unique.py",
                           "tests/census/test_callers_census_D03.py", "tests/census/test_choices_census_D03.py",
                           "tests/census/test_closure_census_D03.py", "tests/census/test_fingerprint_census_D03.py",
                           "tests/census/test_lock_helpers_census_D03.py", "tests/census/test_proof_census_D03.py",
@@ -117,6 +118,18 @@ for app, names in EXTRA_APPS.items():
 for name, area in AREAS.items():
     for app in area.apps:
         APP_AREAS.setdefault(app, set()).add(name)
+
+# D04 time proofs kept outside the registry belong to the apps whose rules they prove. They load their
+# shards with import_module, which static parsing cannot follow.
+for suffix, proved in {
+    "": ("admin_api", "bookings", "card_designs", "devices", "events", "hardware_requests",
+         "id_programmes", "makerspaces"),
+    "_c": ("accounts", "hardware_requests", "machines", "operations"),
+    "_de": ("backup", "groupings", "integrations", "operations", "payments"),
+}.items():
+    path = f"tests/census/test_moved_time_rules{suffix}_census_D04.py"
+    for name in set().union(*(APP_AREAS[app] for app in proved)):
+        AREAS[name] = Area((*AREAS[name].paths, path), AREAS[name].apps)
 
 # Feature directories can differ from backend app and module names.
 FRONTEND = {

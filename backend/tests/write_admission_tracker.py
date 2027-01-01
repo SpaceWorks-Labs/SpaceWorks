@@ -74,7 +74,8 @@ PRODUCTION_ALLOWLIST = {
         for path, function in (("makerspaces/member_register_bulk.py", "_record_summary"),
                                ("makerspaces/membership_admission_bulk.py", "_record_summary"),
                                ("integrations/mail_providers/probe_space.py", "_record_probe"),
-                               ("analytics/grafana_live.py", "check_connection"))
+                               ("analytics/grafana_live.py", "check_connection"),
+                               ("analytics/grafana_live.py", "embed"))
     },
     ("accounts/services_tokens.py", "revoke_device_grant", "UPDATE", "integrations_pushdevice"):
         "Signing a device out ends its notifications, also while one of the person's spaces is stopped or moved.",
@@ -171,6 +172,10 @@ PRODUCTION_ALLOWLIST = {
     **{("data_export/tasks.py", "_retire_export", verb, table): "An expired archive of a frozen or moved space is deleted."
        for verb, table in (("UPDATE", "makerspaces_makerspace"), ("DELETE", "data_export_dataexportjob"),
                            ("DELETE", "tenant_migration_tenantmigrationexportjob"), ("INSERT", AUDIT_TABLE))},
+    **{("operations/report_export_closed.py", "retire_closed_export", verb, table):
+       "An expired report export of a frozen or moved space is deleted."
+       for verb, table in (("DELETE", "operations_reportexportjob"), ("DELETE", "operations_reportfilecleanup"),
+                           ("INSERT", AUDIT_TABLE))},
     ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notification"):
         "The space is told how its move export ended while it is still frozen for the move.",
     ("tenant_migration/selfhost_move_notifications.py", "notify_status", "INSERT", "notifications_notificationinboxrow"):

@@ -12,6 +12,7 @@ from apps.notifications.envelope_push_leases import claim, due_deliveries, hold_
 from apps.notifications.member_push_policy import device_allowed, recipient_allowed
 from apps.notifications.models_inbox import NotificationInboxRow
 from apps.notifications.models_push import MemberPushDelivery
+from apps.notifications.push_space import REFUSED, space_held
 from apps.tenant_migration.gate_runtime import boundary_tenant_write
 
 logger = logging.getLogger(__name__)
@@ -48,7 +49,10 @@ def send_envelope_push(delivery, rendered):
             from apps.managed_hosting.platform_switch import platform_allowed
             if not platform_allowed(delivery.makerspace, "native_push"):
                 return ProviderResult(False, error_code="skipped")  # decision 281
-            return _deliver(delivery, envelope, rendered)
+            try:
+                return _deliver(delivery, envelope, rendered)
+            except REFUSED:  # the space closed meanwhile: the devices not reached yet are tried again when it is open
+                return ProviderResult(False, retryable=True, error_code="unavailable")
 
 
 def _deliver(parent, envelope, rendered):
@@ -65,19 +69,21 @@ def _deliver(parent, envelope, rendered):
     )
     settings_row = PlatformPushSettings.load()
     for device in devices.iterator():
-        child, _ = children.get_or_create(envelope_delivery=parent, push_device=device, defaults={
-            "inbox_row": inbox, "platform": device.device_grant.registration.platform,
-            "provider_source": "platform",
-        })
-        target = MemberPushDelivery.objects.filter(pk=child.pk, envelope_delivery_id=parent.pk)
-        if not device_allowed(device, envelope):
-            skip(target, "recipient_or_device_ineligible")
-            continue
-        token = claim(target)
+        with space_held(parent.makerspace_id):
+            child, _ = children.get_or_create(envelope_delivery=parent, push_device=device, defaults={
+                "inbox_row": inbox, "platform": device.device_grant.registration.platform,
+                "provider_source": "platform",
+            })
+            target = MemberPushDelivery.objects.filter(pk=child.pk, envelope_delivery_id=parent.pk)
+            if not device_allowed(device, envelope):
+                skip(target, "recipient_or_device_ineligible")
+                continue
+            token = claim(target)
         if token is not None:
             from .envelope_push_transport import send_child
             send_child(envelope, rendered, settings_row, device, inbox, target, token, key)
-    hold_expired(children)
+    with space_held(parent.makerspace_id):
+        hold_expired(children)
     if children.filter(status="held").exists():
         return ProviderResult(False, ambiguous=True, error_code="ambiguous_timeout")
     if children.filter(status="sending").exists() or due_deliveries(children).exists():

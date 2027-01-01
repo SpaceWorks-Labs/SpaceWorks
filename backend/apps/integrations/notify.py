@@ -268,7 +268,7 @@ def notify_lifecycle(makerspace, *, feature, event, build, sync=False, snapshot_
     event_key = stable_event_key(makerspace.pk)
     try:
         from .notification_legacy import persist, dispatch, snapshot
-        envelope = persist(makerspace, feature, event, None, event_key, occurred_at)
+        envelope = persist(makerspace, feature, event, None, event_key, occurred_at, serialize=snapshot_on_schedule)
         if envelope.processed_at is not None:
             return NotificationResult(True, {}, {})
         occurred_at = envelope.context.get("occurred_at", occurred_at)

@@ -11,9 +11,11 @@ from .notification_cutover import guarded, sending_allowed
 
 
 @transaction.atomic
-def persist(makerspace, feature, event, payload, event_key, occurred_at):
+def persist(makerspace, feature, event, payload, event_key, occurred_at, *, serialize=False):
+    """``serialize``: the caller stores the message body in the same transaction, which needs the stronger space lock.
+    Taking the weak lock first and raising it later lets two such events wait for each other forever."""
     enter_pii_fence((makerspace.pk,))
-    lock_makerspaces((makerspace.pk,), role="write", for_pii=True)
+    lock_makerspaces((makerspace.pk,), role="write", serialize=serialize, for_pii=True)
     # get_or_create: a retried fan-out job reaches the SAME shell (stable event key) and its leg markers.
     return NotificationEnvelope.objects.get_or_create(dedup_key=f"legacy:{event_key}", defaults=dict(
         makerspace=makerspace, feature=feature,

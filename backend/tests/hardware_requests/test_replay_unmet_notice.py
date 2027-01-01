@@ -1,10 +1,9 @@
 """Decision 2413: the staff who may issue hear once that an offline handover broke an issue rule."""
-from types import SimpleNamespace
-
 import pytest
 
 from apps.audit.models import AuditLog
 from apps.hardware_requests import replay_dispatch
+from apps.hardware_requests.models import ReplayCommand
 from apps.hardware_requests.notification_outcomes import replay_unmet
 from apps.hardware_requests.replayed_issue import collector
 from apps.integrations.models_contract import NotificationEnvelope
@@ -23,7 +22,7 @@ def test_a_replayed_handover_that_broke_a_rule_tells_the_issuers_once(
         return None, {"request_id": env.request.pk}
 
     monkeypatch.setattr(replay_dispatch.online, "dispatch_validated", issued)
-    command = SimpleNamespace(operation_kind="reviewed_issue", evidence_id=None, predecessor=None)
+    command = ReplayCommand(operation_kind="reviewed_issue")
     with django_capture_on_commit_callbacks(execute=True):
         replay_dispatch.dispatch(command, env.station, env.user, {"payload": {}})
     receipt = AuditLog.objects.get(action="kiosk.replay_unmet_rules")

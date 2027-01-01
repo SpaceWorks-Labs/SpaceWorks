@@ -2,6 +2,7 @@ from apps.core.lock_order import lock_makerspace
 from apps.integrations.notification_cutover import guarded
 import logging
 from contextlib import ExitStack
+from functools import partial
 
 from django.db import transaction
 from django.utils import timezone
@@ -12,8 +13,17 @@ from apps.integrations.staff_notifications import staff_user_ids_for_feature
 from apps.integrations.push_payload import push_data
 from apps.integrations.models_tracking import PushDeliveryAttempt
 from apps.notifications.member_push_leases import claim, complete
+from apps.notifications.push_space import settle
 
 logger = logging.getLogger(__name__)
+
+
+@transaction.atomic
+def _claim_staff_attempt(log, device):
+    """(attempt, lease) with the space held once for both; no lease: another worker has it or it is done."""
+    attempt = _reserve_staff_attempt(log, device)
+    target = PushDeliveryAttempt.objects.filter(pk=attempt.pk, delivery_log_id=log.pk)
+    return target, claim(target)
 
 
 @transaction.atomic
@@ -55,6 +65,14 @@ def deactivate_push_device(device):
     PushDevice.objects.filter(pk=device.pk, makerspace_id=device.makerspace_id).update(
         active=False, invalidated_at=timezone.now(),
     )
+
+
+def _record_staff_attempt(device, target, lease, *, invalid_token=False, **result):
+    """Runs with the space held (`push_space.settle`), after the provider answered."""
+    changed = complete(target, lease, exhausted=invalid_token, **result)
+    if changed and invalid_token:
+        deactivate_push_device(device)
+    return changed
 
 
 def push_configured():
@@ -110,13 +128,12 @@ def deliver_native_push(log):
     with ExitStack() as clients:
         for device in devices:
             check()
-            attempt = _reserve_staff_attempt(log, device)
-            target = PushDeliveryAttempt.objects.filter(pk=attempt.pk, delivery_log_id=log.pk)
-            lease = claim(target)
+            target, lease = _claim_staff_attempt(log, device)
             if lease is None:
                 if target.exclude(status__in=("sent", "skipped")).exclude(last_error="invalid_token").exists():
                     transient_failure = True
                 continue
+            record = partial(_record_staff_attempt, device, target, lease)
             try:
                 data = push_data(
                     event_id=(log.payload or {}).get("event_key") or str(log.pk),
@@ -131,21 +148,20 @@ def deliver_native_push(log):
                 sent = send_device_push(settings_row, device, log.makerspace.name[:64], log.text_body, data,
                                         **provider_options)
                 check()
-                complete(target, lease, status="sent" if sent else "skipped",
-                         error="" if sent else "provider_not_configured")
+                settle(log.makerspace_id, partial(record, status="sent" if sent else "skipped",
+                                                  error="" if sent else "provider_not_configured"))
             except PushProviderError as exc:
-                changed = complete(target, lease, status="failed", exhausted=exc.invalid_token,
-                                   error="invalid_token" if exc.invalid_token else "provider_failed")
-                if changed and exc.invalid_token:
-                    deactivate_push_device(device)
-                else:
+                changed = settle(log.makerspace_id, partial(
+                    record, status="failed", invalid_token=exc.invalid_token,
+                    error="invalid_token" if exc.invalid_token else "provider_failed"))
+                if not (changed and exc.invalid_token):
                     transient_failure = True
                 logger.warning("native_push_provider_failed", extra={
                     "push_device_id": device.pk, "provider": device.provider,
                     "invalid_token": exc.invalid_token,
                 })
             except Exception:
-                complete(target, lease, status="failed", error="delivery_failed")
+                settle(log.makerspace_id, partial(record, status="failed", error="delivery_failed"))
                 transient_failure = True
                 logger.warning("native_push_delivery_failed", extra={
                     "push_device_id": device.pk, "provider": device.provider,

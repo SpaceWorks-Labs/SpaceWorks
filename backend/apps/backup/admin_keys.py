@@ -15,6 +15,7 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.accounts.reauthentication_control import RecentReauthenticationAdminMixin
 from apps.audit import services as audit
 
+from . import key_confirmations as confirmations
 from .admin import ReadOnlyBackupAdmin
 from .models import BackupArchive, PlatformBackupSettings
 from .models_drill import RestoreDrillReport
@@ -46,11 +47,13 @@ class BackupKeyFingerprintAdmin(RecentReauthenticationAdminMixin, ReadOnlyBackup
         if request.method == "POST":
             response = self._recent_redirect(request)
             return response if response is not None else self._post(request)
-        stale = [{"archive": row, "reencryptable": can_reencrypt(row)} for row in stale_archives()[:100]]
+        stale = [{"archive": row, "reencryptable": can_reencrypt(row), "last": confirmations.is_last_backup(row)}
+                 for row in stale_archives()[:100]]
         return TemplateResponse(request, "admin/backup/keys.html", {
             **self.admin_site.each_context(request), "title": "Backup keys, drills and notices",
             "opts": self.model._meta, "stale": stale, "settings_row": PlatformBackupSettings.load(),
             "current": {kind.label: current_fingerprint(kind) for kind in Kind},
+            "depending": {kind.value: confirmations.depending_on_retiring_key(kind) for kind in Kind},
             "retired": BackupKeyFingerprint.objects.filter(retired_at__isnull=False)[:50],
             "drills": RestoreDrillReport.objects.select_related("makerspace")[:20],
         })
@@ -63,11 +66,15 @@ class BackupKeyFingerprintAdmin(RecentReauthenticationAdminMixin, ReadOnlyBackup
         try:
             require_recent_reauth(request)
             if action in {"rotate_platform", "rotate_server"}:
+                confirmations.require_rotation_confirmed(action.removeprefix("rotate_"), request.POST.get("confirm", ""))
                 result = record_rotation(request.user, action.removeprefix("rotate_"))
                 self.message_user(request, f"Rotation recorded: {len(result['retired'])} key(s) retired, "
                                            f"{result['stale_archives']} archive(s) still on a retired key.")
             elif action in {"reencrypt", "purge"}:
                 row = get_object_or_404(BackupArchive, pk=request.POST.get("archive_id"))
+                if action == "purge":
+                    confirmations.require_purge_confirmed(row, request.POST.get("confirm", ""),
+                                                          request.POST.get("last_backup") == "1")
                 (reencrypt.reencrypt_archive if action == "reencrypt" else reencrypt.purge_archive)(row, actor=request.user)
                 self.message_user(request, "Archive re-encrypted." if action == "reencrypt" else "Archive purged.")
             elif action in {"reencrypt_all", "reencrypt_stop"}:

@@ -8,8 +8,17 @@ Recording retires every earlier key of that kind; a retired key is refused for e
 <table><thead><tr><th scope="col">{% translate "Key" %}</th><th scope="col">{% translate "Current fingerprint" %}</th></tr></thead><tbody>
 {% for label, fingerprint in current.items %}<tr><td>{{ label }}</td><td><code>{{ fingerprint|default:"not configured" }}</code></td></tr>{% endfor %}
 </tbody></table>
+<p><strong>{% translate "Recording a rotation cannot be undone: the earlier key is never accepted for a new backup again. Backups already encrypted to it open only with its identity file, so keep that file." %}</strong></p>
 <form method="post">{% csrf_token %}
+  <p>{% blocktranslate trimmed with count=depending.platform %}Backups still encrypted to the earlier platform key: {{ count }}.{% endblocktranslate %}</p>
+  <label for="confirm-platform">{% blocktranslate trimmed with name="platform" %}Type {{ name }} to confirm{% endblocktranslate %}</label>
+  <input id="confirm-platform" name="confirm" size="10" autocomplete="off" required>
   <button type="submit" name="action" value="rotate_platform">{% translate "Record platform key rotation" %}</button>
+</form>
+<form method="post">{% csrf_token %}
+  <p>{% blocktranslate trimmed with count=depending.server %}Backups still encrypted to the earlier server restore key: {{ count }}.{% endblocktranslate %}</p>
+  <label for="confirm-server">{% blocktranslate trimmed with name="server" %}Type {{ name }} to confirm{% endblocktranslate %}</label>
+  <input id="confirm-server" name="confirm" size="10" autocomplete="off" required>
   <button type="submit" name="action" value="rotate_server">{% translate "Record server restore key rotation" %}</button>
 </form>
 <h3>{% translate "Retired keys" %}</h3>
@@ -24,11 +33,16 @@ encrypted to the platform key alone, which never lives on the server: keep it un
   {% blocktranslate trimmed with reencrypt_requested_at=settings_row.reencrypt_requested_at %}(running since {{ reencrypt_requested_at }}){% endblocktranslate %}
   {% else %}<button type="submit" name="action" value="reencrypt_all">{% translate "Re-encrypt all in the background" %}</button>{% endif %}
 </form>
+<p>{% translate "Purge deletes the stored backup for good. It cannot be restored afterwards." %}</p>
 <table><thead><tr><th scope="col">{% translate "Taken" %}</th><th scope="col">{% translate "Scope" %}</th><th scope="col">{% translate "Space" %}</th><th scope="col">{% translate "Actions" %}</th></tr></thead><tbody>
 {% for item in stale %}<tr><td>{{ item.archive.completed_at }}</td><td>{{ item.archive.get_scope_display }}</td>
 <td>{{ item.archive.makerspace|default:"" }}</td><td><form method="post">{% csrf_token %}
 <input type="hidden" name="archive_id" value="{{ item.archive.pk }}">
 {% if item.reencryptable %}<button type="submit" name="action" value="reencrypt">{% translate "Re-encrypt" %}</button>{% endif %}
+</form>
+<form method="post">{% csrf_token %}<input type="hidden" name="archive_id" value="{{ item.archive.pk }}">
+<label>{% blocktranslate trimmed with name="purge" %}Type {{ name }} to confirm{% endblocktranslate %} <input name="confirm" size="8" autocomplete="off" required></label>
+{% if item.last %}<label><input type="checkbox" name="last_backup" value="1" required> {% translate "This is the only backup left of its kind. Delete it anyway." %}</label>{% endif %}
 <button type="submit" name="action" value="purge">{% translate "Purge" %}</button></form></td></tr>
 {% empty %}<tr><td colspan="4">{% translate "No archive is encrypted to a retired key." %}</td></tr>{% endfor %}
 </tbody></table>

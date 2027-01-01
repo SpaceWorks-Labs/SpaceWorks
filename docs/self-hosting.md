@@ -1065,6 +1065,8 @@ Restore order is database first, then object files. Stop the stack, restore the 
 ### Restore one space
 
 Each live space also gets a nightly one-space backup, and the superadmin can "Back up now" any space.
+A space that is being moved to another server, or has moved, is refused and passed over by the nightly
+run; a paused, read-only or archived space can still be backed up.
 Those restore points are restored in the app (Backup and restore, choose the space): preview, confirm with
 your password and the space's slug, then watch progress. A safety backup of the space is taken first. This
 needs the server's restore key: setup makes it, and an update adds it where it is missing
@@ -1090,6 +1092,10 @@ directory, an age identity left in it, an archive that does not cover the space,
 or one made by a newer release. Then restore it in the app as above.
 
 ### Rotate a backup key
+
+On the `/control/` keys page, recording a rotation and purging a backup cannot be undone, so each asks you
+to type a word first (`platform`, `server` or `purge`). The page shows how many backups still depend on the
+earlier key, and purging the only backup left of its kind needs a second tick.
 
 To replace the platform key (for example after a suspected compromise), generate a new age key pair on a
 trusted machine, put its public key in `BACKUP_AGE_RECIPIENT` and run `bash scripts/apply-settings.sh`. To replace this server's

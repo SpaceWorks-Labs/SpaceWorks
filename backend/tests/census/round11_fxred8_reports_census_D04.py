@@ -137,6 +137,7 @@ def render_crosses_expiry(case, patch):
 
     from apps.audit.models import AuditLog
     from apps.operations import report_export_jobs
+    from apps.operations.models_report_schedules import ReportFileCleanup
 
     space, actor, client, clock = report_world(case, patch)
     created = client.post(reverse("report-export-job", args=[space.pk, "recently-added"]))
@@ -144,16 +145,19 @@ def render_crosses_expiry(case, patch):
     job = ReportExportJob.objects.get(makerspace=space, requested_by=actor)
     store = Mock()
     patch.setattr(report_export_jobs, "store_report_stream", store)
-    moments = (job.expires_at - EDGE, job.expires_at)
+    expires = job.expires_at
+    # Claim, the render's own check, the recheck under the row lock, and the stamp on the file's removal.
+    moments = (expires - EDGE, expires, expires, expires)
     clock.now = Mock(side_effect=moments)
     report_export_jobs.run_export_job(job.pk)
     store.assert_not_called()
     assert clock.now.call_count == len(moments)
     job.refresh_from_db()
-    assert (job.status, job.failure_code, job.size_bytes) == ("failed", "report_unavailable", 0)
-    assert AuditLog.objects.get(makerspace=space, target_id=str(job.pk), action="report.export_failed").meta == {
-        "report_key": "recently-added", "failure_code": "report_unavailable",
-    }
+    # Expired while it was built (decision 2219): the job is never made ready, the expiry sweep takes it,
+    # and whatever may have been uploaded is due for removal at once.
+    assert (job.status, job.failure_code, job.size_bytes) == ("queued", "", 0)
+    assert not AuditLog.objects.filter(makerspace=space, target_id=str(job.pk), action="report.export_ready").exists()
+    assert ReportFileCleanup.objects.get(object_key=job.object_key).next_attempt_at == expires
 
 
 CASES = {

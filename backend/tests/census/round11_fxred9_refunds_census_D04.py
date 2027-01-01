@@ -78,17 +78,23 @@ def dispatch(invoke, case, patch):
         ("retention", end - timedelta(minutes=10), end - timedelta(hours=23)),
     ):
         row, _, actor = approved_refund(case, patch, last_attempt=last_attempt, created=created, suffix=window)
-        for at, eligible in zip((end - EDGE, end, end + EDGE), (False, True, True) if window == "lease" else
-                                (True, False, False), strict=True):
+        # (looked up at the provider, sent again): a passed lease always asks first, and nothing is sent
+        # once the provider's key has expired.
+        expected = ((False, False), (True, True), (True, True)) if window == "lease" else (
+            (True, True), (True, False), (True, False))
+        for at, (looked_up, eligible) in zip((end - EDGE, end, end + EDGE), expected, strict=True):
+            type(row).objects.filter(pk=row.pk).update(dispatch_attempted_at=last_attempt, last_sent_at=None, not_found_at=None)
+            row.refresh_from_db()
             freeze(patch, at)
             sender.reset_mock()
             lookup.reset_mock()
             assert invoke(row, actor=actor, now=at) == (row, False)
-            assert sender.call_count == lookup.call_count == int(eligible)
+            assert (lookup.call_count, sender.call_count) == (int(looked_up), int(eligible)), (case.name, window, at)
             if eligible:
                 sender.assert_called_once_with(row, at)
             row.refresh_from_db()
-            assert (row.dispatch_attempted_at, row.status) == (last_attempt, "pending")
+            stamped = at if looked_up and not eligible else last_attempt  # a closed window backs off instead
+            assert (row.dispatch_attempted_at, row.status) == (stamped, "pending")
 
 
 def dispatch_after_lookup(invoke, case, patch):

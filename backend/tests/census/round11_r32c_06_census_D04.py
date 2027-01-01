@@ -10,7 +10,7 @@ from zoneinfo import ZoneInfo
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_ad2_world_census_D04 import bookable, booking, seed_world
-from tests.census.scenarios_census_D04 import key
+from tests.census.scenarios_census_D04 import EDGE, key
 
 HOUR, DAY = timedelta(hours=1), timedelta(days=1)
 NY = ZoneInfo("America/New_York")
@@ -32,8 +32,11 @@ def board(invoke, case, patch):
     first, last = local_midnight(case.date), local_midnight(case.date + DAY)
     assert (result["range_starts_at"], result["range_ends_at"]) == (first, last), (case.name, result["range_starts_at"], result["range_ends_at"])
     assert [row["booking_id"] for row in result["busy"]] == [inside.pk], (case.name, [row["booking_id"] for row in result["busy"]])
-    # a window that ends exactly at the next local midnight pulls that whole next day in
-    wide = invoke(world.actor, room, starts_at=start, ends_at=end)
+    # the end is exclusive: a window ending exactly at the next local midnight stays on this day ...
+    whole = invoke(world.actor, room, starts_at=start, ends_at=end)
+    assert (whole["range_starts_at"], whole["range_ends_at"]) == (first, last), (case.name, whole["range_ends_at"])
+    # ... and one microsecond past it pulls that whole next day in
+    wide = invoke(world.actor, room, starts_at=start, ends_at=end + EDGE)
     assert (wide["range_starts_at"], wide["range_ends_at"]) == (first, last_of_range), (case.name, wide["range_ends_at"])
     assert [row["booking_id"] for row in wide["busy"]] == [inside.pk], case.name
     assert touching_before.pk and touching_after.pk

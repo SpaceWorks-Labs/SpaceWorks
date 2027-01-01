@@ -4,10 +4,10 @@ Every counter reads rows against the space's LOCAL day (``local_day_bounds`` of 
 scenario day's END (the next local midnight, never the UTC midnight) and the clock sits at ``end - 1us``, ``end``, ``end + 1us``, so a day counter flips at local midnight and a
 window counter at its own instant (``round11_r5_world``: a fresh tenant per check; ``flag``: the row is counted or not):
 
-* today's bookings / events: ``starts_at < next local midnight`` (strict) and ``ends_at >= local midnight`` (attention, inclusive) or ``> midnight`` (programme counters, strict)
+* today's bookings / events: ``starts_at < next local midnight`` (strict) and ``ends_at > local midnight`` (strict: what ended at midnight is not part of the next day)
 * upcoming bookings / events: ``ends_at > now`` (strict); room outages in the week: ``started_at < now + 7 d`` and still out (``expected_back_at > now``)
 * overdue loans ``return_due_at < now`` (strict); a loan is due TODAY while ``now <= return_due_at < next local midnight``
-* guest passes today: ``pass_date`` is the LOCAL date; maintenance overdue: ``next_due < local date``; machine access expiring: ``now <= expires_at < now + 30 d``
+* guest passes today: ``pass_date`` is the LOCAL date; maintenance overdue: ``next_due <= local date`` (the due day counts); machine access expiring: ``now <= expires_at < now + 30 d``
 
 ``build_attention(area=...)`` runs the very same builders, so each area's checks credit it too.
 """
@@ -69,12 +69,13 @@ def _grant(shift):
 def _schedule(tenant, value):
     from apps.maintenance.models import MaintenanceSchedule
     _kind, machine = new_machine(tenant.space, "ds")
-    return fill(MaintenanceSchedule, tenant.ctx, machine=machine, is_active=True, trigger="days", interval_days=7, next_due=_local_date(value))
+    return fill(MaintenanceSchedule, tenant.ctx, machine=machine, is_active=True, trigger="days", interval_days=7,
+                next_due=value.astimezone(NY).date())  # overdue from the midnight that starts this day
 
 
 def _pass(tenant, value):
     from apps.makerspaces.models import GuestPass
-    return fill(GuestPass, tenant.ctx, makerspace=tenant.space, kind="sponsored", holder=new_user("dp"),
+    return fill(GuestPass, tenant.ctx, makerspace=tenant.space, kind="sponsored", holder=new_user("dp"), issuing_intent={"operation": "staff"},
                 valid_from=value - HOUR, valid_until=value + HOUR, pass_date=_local_date(value))
 
 
@@ -112,8 +113,8 @@ def _both(*adapters):
 
 _WEEK, _THIRTY = -7 * DAY, -30 * DAY
 _DAY_CHECKS = {
-    "bookings": ("bookings_today", ((_B_ENDS, "always", ZERO), (_B_STARTS, "due_lte", ZERO))),
-    "events": ("events_today", ((_E_ENDS, "always", ZERO), (_E_STARTS, "due_lte", ZERO))),
+    "bookings": ("bookings_today", ((_B_ENDS, "live_gt", ZERO), (_B_STARTS, "due_lte", ZERO))),
+    "events": ("events_today", ((_E_ENDS, "live_gt", ZERO), (_E_STARTS, "due_lte", ZERO))),
     "lending": ("overdue_loans", ((_overdue, "due_lt", ZERO),)),
     "machines": ("maintenance_overdue", ((_schedule, "due_lte", ZERO),)),
     "people": ("guest_passes_today", ((_pass, "live_gt", ZERO),)),

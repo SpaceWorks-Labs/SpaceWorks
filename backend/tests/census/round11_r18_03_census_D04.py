@@ -60,7 +60,7 @@ def _case(module, name, checks, call, **options):
 
 
 CASES = dict((
-    _case(_E + "id_cards", "reconcile_due", ((_event_with_design, "live_gte", timedelta(days=1)),), _reconcile, scoped=False),
+    _case(_E + "id_cards", "reconcile_due", ((_event_with_design, "live_gt", timedelta()),), _reconcile, scoped=False),
 ))
 CASES[key("makerspaces.notifications_p2_members_join", "join_body")] = callable_case(
     key("makerspaces.notifications_p2_members_join", "join_body"), join_body)

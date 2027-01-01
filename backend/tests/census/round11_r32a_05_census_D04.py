@@ -2,7 +2,7 @@
 
 * ``schedule_loans.build_schedule_with_loans`` / ``schedule_comp1.build_schedule_full``  the window is the space's LOCAL first day to the LOCAL midnight after the last day
   (zoneinfo oracle, a 15-day default from the local "today"), and the ONE ``now`` (explicit, else the clock) reaches every layer builder
-* ``schedule_comp1.followup_rows``            an open action is listed for ``first <= due_date < last`` local days; it is ``overdue`` once its local midnight is STRICTLY before ``now``
+* ``schedule_comp1.followup_rows``            an open action is listed for ``first <= due_date < last`` local days; it is ``overdue`` from the local midnight that ENDS its due day (on the due day it is ``due``)
 * ``stocktake_discipline.dispatch``           the next due day skips whole intervals from the space's LOCAL today (flips at local midnight)
 * ``reports_events_programme.project_funnel`` the timeline covers 14 LOCAL days (and the 14 before) of the event's zone; ``end`` is the next local midnight
 * ``reports_refunds.build_refunds.add``       a manual refund lands in the LOCAL month of ``refunded_at``
@@ -85,7 +85,7 @@ def followups(invoke, case, patch):
     start, end = case.bounds
     for offset in (-1, 0, 1):
         fill(IncidentAction, own.ctx, incident=incident, description=f"r32a {offset}", due_date=case.date + offset * DAY)
-    for now, status in ((start - EDGE, "due"), (start, "due"), (start + EDGE, "overdue")):
+    for now, status in ((start - EDGE, "due"), (start, "due"), (end - EDGE, "due"), (end, "overdue")):
         found = invoke(own.actor, own.space, start, end, now)
         assert [(row["title"], row["status"], row["starts_at"]) for row in found] == [("r32a 0", status, start)], (case.name, now, found)
 

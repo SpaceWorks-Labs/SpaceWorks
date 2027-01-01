@@ -4,6 +4,7 @@
 
 * ``issued_at``  the tax reports (GSTR-3B, tax summary, documents register): the document counts in ``[start, end)``
 * ``money_at``   the accounting journal, receipts-and-payments and money-methods reports: the date the money moved, ``[start, end)``
+  (receipts-and-payments also carries earlier money of the same financial year in the opening balance, so only ``end`` excludes there)
 
 A fresh payment (and its document) is built per probe, so the only thing that differs between probes is the instant.
 """
@@ -67,7 +68,7 @@ CASES = dict([
     _case("operations.reports_tax_returns", "build_documents_register", ((issued, HALF_OPEN),)),
     _case("operations.reports_tax_returns", "build_tax_summary", ((issued_with_tax, HALF_OPEN),)),
     _case("operations.reports_tax_returns", "build_gstr3b", ((issued_with_tax, HALF_OPEN),)),
-    _case("operations.reports_bookkeeping_fy", "build_receipts_payments", ((money_moved, HALF_OPEN),)),
+    _case("operations.reports_bookkeeping_fy", "build_receipts_payments", ((money_moved, (True, True, True, False)),)),  # opening balance
     _case("operations.reports_money_methods", "build_money_methods", ((money_moved, HALF_OPEN),)),
 ])
 DATABASE_CASES = set(CASES)

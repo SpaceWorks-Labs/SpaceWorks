@@ -109,16 +109,17 @@ def expiry_calendar(invoke, case, patch):
     start = case.bounds[0]
     monday = case.date - timedelta(days=case.date.weekday())
     first, second = _midnight(monday + 7 * DAY), _midnight(monday + 14 * DAY)
-    for ends in (first - EDGE, first, second - EDGE, second):
+    # a week is (Monday 00:00, next Monday 00:00]: ends_at is exclusive, so Monday 00:00 itself closes the week before
+    for ends in (first - EDGE, first, first + EDGE, second):
         term_of_new_member(own, ends, ends=True)
     rows = invoke(own.space.pk, now=case.now, actor=own.actor).records
     weeks = {}
     for row in rows:
         weeks[row["week_start"]] = weeks.get(row["week_start"], 0) + row["terms_ending"]
-    expect = {(monday + 7 * DAY * k).isoformat(): count for k, count in ((0, 1), (1, 2), (2, 1))}
+    expect = {(monday + 7 * DAY * k).isoformat(): count for k, count in ((0, 2), (1, 2))}
     # the world's own member holds a term that ends at the scenario day's end (the next local midnight)
-    own_week = (case.date + DAY) - timedelta(days=(case.date + DAY).weekday())
-    expect[own_week.isoformat()] += 1
+    own_week = case.date - timedelta(days=case.date.weekday())  # midnight closes the day before it
+    expect[own_week.isoformat()] = expect.get(own_week.isoformat(), 0) + 1
     assert {week: n for week, n in weeks.items() if n} == expect, (case.name, weeks)
     assert len(weeks) >= 13 and start
 

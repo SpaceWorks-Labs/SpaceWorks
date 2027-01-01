@@ -49,10 +49,10 @@ def http_world(case):
 
 
 def schedule_list(case, invoke, patch):
-    """``MaintenanceScheduleListCreateView.get``: ``overdue`` turns True when the space-local date passes ``next_due``."""
+    """``MaintenanceScheduleListCreateView.get``: ``overdue`` turns True when the space-local date reaches ``next_due``."""
     from apps.maintenance import views_schedules
     world, machine, client, url = http_world(case)
-    schedule_for(machine, case.date)
+    schedule_for(machine, case.date + DAY)  # due from the midnight that starts the next local day
     for at, overdue in ((case.bounds[1] - EDGE, False), (case.bounds[1], True), (case.bounds[1] + EDGE, True)):
         view_clock(patch, views_schedules, at)
         response = client.get(url)
@@ -66,7 +66,7 @@ def schedule_create(case, invoke, patch):
     world, machine, client, url = http_world(case)
     for at, overdue in ((case.bounds[1] - EDGE, False), (case.bounds[1], True)):
         view_clock(patch, views_schedules, at)
-        response = client.post(url, {"description": "census", "interval_days": 7, "next_due": case.date.isoformat()},
+        response = client.post(url, {"description": "census", "interval_days": 7, "next_due": (case.date + DAY).isoformat()},
                                format="json")
         assert response.status_code == 201, response.content
         assert response.json()["overdue"] is overdue, at
@@ -77,7 +77,7 @@ def schedule_patch(case, invoke, patch):
     from django.urls import reverse
     from apps.maintenance import views_schedules
     world, machine, client, _ = http_world(case)
-    row = schedule_for(machine, case.date)
+    row = schedule_for(machine, case.date + DAY)
     for at, overdue in ((case.bounds[1] - EDGE, False), (case.bounds[1], True)):
         view_clock(patch, views_schedules, at)
         response = client.patch(reverse("admin-maintenance-schedule-detail", kwargs={"pk": row.pk}),
@@ -100,13 +100,13 @@ def schedule_deactivate(case, invoke, patch):
 
 
 def overdue_list(case, invoke, patch):
-    """``OverdueMaintenanceListView.get_queryset``: overdue is ``next_due < local today``, so a schedule due on the
-    scenario day is listed from the next local midnight on; one due the day after never is at these instants."""
+    """``OverdueMaintenanceListView.get_queryset``: overdue is ``next_due <= local today``, so a schedule due on the
+    next local day is listed from the midnight that starts it; one due the day after never is at these instants."""
     from django.urls import reverse
     from apps.maintenance import views_overdue
     world, machine, client, _ = http_world(case)
-    due = schedule_for(machine, case.date)
-    schedule_for(machine, case.date + DAY)
+    due = schedule_for(machine, case.date + DAY)
+    schedule_for(machine, case.date + 2 * DAY)
     url = reverse("admin-maintenance-overdue", kwargs={"makerspace_id": world.space.pk})
     for at, listed in ((case.bounds[1] - EDGE, []), (case.bounds[1], [due.pk]), (case.bounds[1] + EDGE, [due.pk])):
         view_clock(patch, views_overdue, at)
@@ -116,14 +116,14 @@ def overdue_list(case, invoke, patch):
 
 
 def overdue_service(case, invoke, patch):
-    """``overdue_schedules``: with a space the day is its local day and overdue is ``next_due < today``, so the
-    scenario-day schedule joins at local midnight and the next-day one is not overdue at any probed instant."""
+    """``overdue_schedules``: with a space the day is its local day and overdue is ``next_due <= today``, so the
+    next-day schedule joins at local midnight and the one after it is not overdue at any probed instant."""
     from apps.maintenance import services_workflows
     world = mk_world(case)
     machine = machine_for(world)
-    today = schedule_for(machine, case.date)
-    schedule_for(machine, case.date + DAY)
+    today = schedule_for(machine, case.date + DAY)
     schedule_for(machine, case.date + 2 * DAY)
+    schedule_for(machine, case.date + 3 * DAY)
     for at, listed in ((case.bounds[1] - EDGE, set()), (case.bounds[1], {today.pk}), (case.bounds[1] + EDGE, {today.pk})):
         freeze(patch, at)
         patch.setattr(services_workflows, "timezone", SimpleNamespace(now=lambda at=at: at, localdate=lambda at=at: at.date()))
@@ -131,15 +131,15 @@ def overdue_service(case, invoke, patch):
 
 
 def due_filter(case, invoke, patch):
-    """``due_queryset``: calendar overdue is ``next_due < today`` - the supplied date itself is NOT yet overdue."""
+    """``due_queryset``: calendar overdue is ``next_due <= today`` - the due day itself counts, the day after it does not."""
     from apps.maintenance.models import MaintenanceSchedule
     world = mk_world(case)
     machine = machine_for(world)
     before, same, after = (schedule_for(machine, case.date + shift) for shift in (-DAY, timedelta(0), DAY))
     got = {row.pk for row in invoke(MaintenanceSchedule.objects.filter(machine=machine), case.date)}
-    assert got == {before.pk}
-    assert {row.pk for row in invoke(MaintenanceSchedule.objects.filter(machine=machine), case.date + DAY)} == {
-        before.pk, same.pk}
+    assert got == {before.pk, same.pk}
+    assert {row.pk for row in invoke(MaintenanceSchedule.objects.filter(machine=machine), case.date - DAY)} == {
+        before.pk}
 
 
 def hosting_overdue(case, invoke, patch):

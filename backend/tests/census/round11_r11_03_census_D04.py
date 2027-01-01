@@ -40,7 +40,9 @@ def _swept(invoke, tenant, at, row):
 def content(invoke, case, patch):
     own = tenants(mk_world(case))[0]
     row = _ENDS(own, case.bounds[1])
-    assert invoke(row)["valid_until"] == f"{case.date + DAY:%d %b %Y} 00:00", case.name
+    from zoneinfo import ZoneInfo
+    local = case.bounds[1].astimezone(ZoneInfo("America/New_York"))  # the next local midnight, with its zone
+    assert invoke(row)["valid_until"] == f"{case.date + DAY:%d %b %Y} 00:00 {local:%Z}", case.name
 
 
 _W = "card_designs.wallet.guest"

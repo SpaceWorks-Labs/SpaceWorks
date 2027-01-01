@@ -13,15 +13,19 @@ def cap(invoke, case, patch):
 
     world, end = seed_world(case.now), case.bounds[1]
     address = "census@example.test"
-    for status, field in (("invited", "invite_expires_at"), ("pending_verification", "verification_expires_at")):
-        near, _ = invited_row(makerspace=world.space, status=status, applicant_email=address,
-                              invited_by=world.actor, **{field: end})
-        peers = [public_row(applicant_email=f"census+{index}@example.test")[0] for index in range(2)]
-        for at, room in ((end - EDGE, False), (end, True), (end + EDGE, True)):
-            freeze(patch, at)
-            assert invoke(address) is room
-        for row in [near, *peers]:
-            row.delete()
+    peers = [public_row(applicant_email=f"census+{index}@example.test")[0] for index in range(2)]
+    # An invitation is staff's own row and never counts against the public cap, before or after its deadline.
+    sent, _ = invited_row(makerspace=world.space, status="invited", applicant_email=address,
+                          invited_by=world.actor, invite_expires_at=end)
+    for at in (end - EDGE, end, end + EDGE):
+        freeze(patch, at)
+        assert invoke(address) is True
+    near, _ = public_row(status="pending_verification", applicant_email=address, verification_expires_at=end)
+    for at, room in ((end - EDGE, False), (end, True), (end + EDGE, True)):
+        freeze(patch, at)
+        assert invoke(address) is room
+    for row in [sent, near, *peers]:
+        row.delete()
 
 
 def open_invitation(invoke, case, patch):

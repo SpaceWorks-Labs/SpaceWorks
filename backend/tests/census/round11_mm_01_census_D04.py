@@ -119,19 +119,20 @@ def answered_anchor(case, invoke, patch):
 
 
 def downtime_summary(case, invoke, patch):
-    """``summary``: uptime/MTTR over an absolute window; a period ending before the window is ignored, AT it counts."""
+    """``summary``: uptime/MTTR over an absolute window; a period ending at or before its start is ignored, one just after counts."""
     w = machines_world(case, "sum")
     start, end = w.start, w.end
     since = end - DAY
     downtime(w.machine, start, end)
     downtime(w.machine, since - timedelta(hours=1), since - EDGE, kind="offline")  # ended before the window
-    downtime(w.machine, since - timedelta(hours=1), since)  # ends exactly at the window start
+    downtime(w.machine, since - timedelta(hours=1), since)  # ends exactly at the window start: ignored
+    downtime(w.machine, since - timedelta(hours=1), since + EDGE)  # one microsecond inside it: counted
     day_seconds = {"spring": 82800, "fall": 90000}.get(case.name, 86400)
     down = min(day_seconds, 86400)
     summary = invoke(w.machine, days=1, now=end)
     assert summary["periods"] == 2, summary
     assert summary["uptime_percent"] == round(100 * (86400 - down) / 86400, 1), summary
-    assert summary["mean_hours_to_repair"] == round((day_seconds + 3600) / 2 / 3600, 1), summary
+    assert summary["mean_hours_to_repair"] == round((day_seconds + 3600 + EDGE.total_seconds()) / 2 / 3600, 1), summary
     assert invoke(new_machine(w.stranger.space, "foreign")[1], days=1, now=end)["periods"] == 0  # per machine
 
 

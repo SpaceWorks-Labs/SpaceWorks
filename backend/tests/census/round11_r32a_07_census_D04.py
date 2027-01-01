@@ -47,7 +47,7 @@ def dashboard(invoke, case, patch):
     machine = new_machine(own.space, "dash")[1]
     loan(own, end)
     stamp(fill(EmailLog, own.ctx, makerspace=own.space, status="failed"), created_at=end - 7 * DAY)
-    fill(MaintenanceSchedule, own.ctx, machine=machine, is_active=True, next_due=case.date, interval_days=30)
+    fill(MaintenanceSchedule, own.ctx, machine=machine, is_active=True, next_due=case.date + DAY, interval_days=30)  # due from the start of that day
     fill(Warranty, own.ctx, makerspace=own.space, machine=new_machine(own.space, "warr")[1], warranty_expires_on=case.date + 31 * DAY)
     expected = {"overdue_loans": (0, 0, 1), "failed_emails": (1, 1, 0), "maintenance_overdue": (0, 1, 1), "warranty_expiring": (0, 1, 1)}
     for index, at in enumerate((end - EDGE, end, end + EDGE)):

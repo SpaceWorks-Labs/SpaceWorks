@@ -6,7 +6,7 @@ New York scenario day's END, an instant that is not the UTC midnight in any scen
 * ``display_pairing.register``  an UNCLAIMED screen is swept when ``code_expires_at < now`` (strict: kept AT the instant)
 * ``display_pairing.touch`` / ``display_state.paired_state``  ``last_seen_at`` is refreshed only when the silence is STRICTLY longer than 30 ELAPSED seconds
 * ``display_pairing._claim_waiting_screen``  staff can claim a waiting screen while ``code_expires_at > now`` (strict)
-* ``views_display.state_response``  a waiting screen answers while ``code_expires_at >= now`` (inclusive), a claimed one always
+* ``views_display.state_response``  a waiting screen answers while ``code_expires_at > now`` (exclusive, like claiming it), a claimed one always
 * ``services_claim.expire_claim_presence``  a claim's presence is ended once ``absolute_expires_at <= now`` (inclusive)
 * ``services_claim.end_sessions_for_claim``  only a session still open AFTER the end instant is ended (``expires_at > ended_at``, strict)
 * ``guard.require_active_member_presence``  a check-in session counts while ``expires_at > now`` (strict)
@@ -138,7 +138,7 @@ _ROWS = {
         key(_P + "display_pairing", "_claim_waiting_screen"), ((_WAITING, "live_gt", ZERO),), _claim_screen,
         scoped=False, per_probe=True),
     key(_P + "views_display", "state_response"): liveness(
-        key(_P + "views_display", "state_response"), ((_waiting_with_secret, "live_gte", ZERO),), _state, scoped=False),
+        key(_P + "views_display", "state_response"), ((_waiting_with_secret, "live_gt", ZERO),), _state, scoped=False),
     key(_P + "services_claim", "expire_claim_presence"): liveness(
         key(_P + "services_claim", "expire_claim_presence"), ((_claim_session(False), "due_lte", ZERO),),
         effect(_expire, _ended), scoped=False, per_probe=True),

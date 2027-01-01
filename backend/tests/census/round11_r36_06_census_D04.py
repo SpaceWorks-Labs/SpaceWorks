@@ -50,6 +50,9 @@ def payment_notice(invoke, case, patch):
     patch.setattr(reminders, "_eligible", lambda space: True)  # the billing.reminders switch is not under test
     patch.setattr("apps.integrations.notification_outbox.enqueue", lambda pk: None)
     world = mk_world(case)
+    from apps.payments.models import MakerspaceBillingSettings
+    # A later step, so that the due-day notice is not the last one (the last step never expires, decision 2398).
+    MakerspaceBillingSettings.objects.update_or_create(makerspace=world.space, defaults={"reminder_days_before": [1], "reminder_days_after": [3], "max_reminders": 5})
     start, end = case.bounds  # the due local midnight D and the next one
     freeze(patch, start)
     request = subject_request(world)

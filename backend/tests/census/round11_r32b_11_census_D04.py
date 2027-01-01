@@ -37,6 +37,7 @@ def renewal_world(case):
 def current(case, patch):
     from apps.makerspaces.membership_renewal_reminders import _current, _steps
     from apps.makerspaces.membership_renewals import grace_end
+    freeze(patch, case.bounds[0] - timedelta(days=30))  # a term stored after it ended never gets reminders
     space, _manager, term = renewal_world(case)
     grace = grace_end(term)
     steps = dict(_steps(space, term))

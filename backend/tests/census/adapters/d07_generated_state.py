@@ -86,6 +86,8 @@ def _reissue(world):
 
 
 def _give_back(world):
+    from django.test import TestCase
+
     from apps.events.models_orders import EventOrder
     from tests.events.orders_helpers import L6_FEATURES, order_payment, place, settle_offline, ticketed_event, verified
     world.space.enabled_features = sorted(set(world.space.enabled_features) | set(L6_FEATURES)
@@ -98,7 +100,8 @@ def _give_back(world):
                      attendees=[f"d07-friend-{uuid4().hex[:10]}@example.test"])
     assert response.status_code == 201, response.data
     order = EventOrder.objects.get(event=event)
-    settle_offline(order_payment(order), staff)
+    with TestCase.captureOnCommitCallbacks(execute=True):  # the order is seated after the payment commits
+        settle_offline(order_payment(order), staff)
     return State(bindings={"pk": order.pk, "seat_id": order.seats.get(buyer_seat=False).pk})
 
 

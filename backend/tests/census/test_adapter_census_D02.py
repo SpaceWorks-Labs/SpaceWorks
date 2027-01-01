@@ -114,7 +114,7 @@ def test_disabled_signed_batch_conceals_nul_payload(adapter_world, path, feature
 
 
 @pytest.mark.parametrize("path,feature,caps", [
-    ("status", adapter_access.DIAGNOSTICS_SWITCH, ("status",)),
+    ("status", adapter_access.DIAGNOSTICS_SWITCH, ("status", "detection.report")),  # a binding needs one capability
     ("events", adapter_access.DETECTIONS_SWITCH, ("status", "detection.report")),
     ("sessions/start", "machines.sessions", ("status", "session.start")),
 ])

@@ -61,7 +61,7 @@ def test_a_room_already_chosen_stays_and_a_changed_one_is_refused(limits, monkey
 def test_run_now_asks_again_when_the_schedule_has_a_room(room, narrow, runs, limits, monkeypatch):  # noqa: F811
     schedule = NS(pk=5, makerspace_id=SPACE.pk, makerspace=SPACE, report_key=KEY, destination_id=room)
     ran = []
-    monkeypatch.setattr(views, "_scoped_schedule", lambda user, pk: schedule)
+    monkeypatch.setattr(views, "_scoped_schedule", lambda user, pk, **_session: schedule)
     monkeypatch.setattr(views, "require_action", lambda *a: None)
     monkeypatch.setattr(views.holders, "require_holder", lambda *a: None)
     monkeypatch.setattr(views, "run_schedule", lambda pk, **k: ran.append(pk))  # None: "skipped", 409
@@ -124,7 +124,7 @@ def test_an_old_room_id_is_judged_against_the_locked_row(narrow, status, limits,
     monkeypatch.setattr(views, "lock_makerspaces", lambda ids, role: locks.append(role))
     monkeypatch.setattr(views, "ReportSchedule", NS(objects=Rows()))
     monkeypatch.setattr(views, "get_object_or_404", lambda rows, **lookup: rows.get(**lookup))
-    monkeypatch.setattr(views, "_scoped_schedule", lambda user, pk: now if locks else read)
+    monkeypatch.setattr(views, "_scoped_schedule", lambda user, pk, **_session: now if locks else read)
     monkeypatch.setattr(views, "ReportScheduleSerializer", Serializer)
     monkeypatch.setattr(views.holders, "require_holder", lambda *a: None)
     monkeypatch.setattr(views.audit, "record", lambda *a, **k: None)
@@ -153,8 +153,8 @@ def test_a_room_removed_during_the_request_is_not_put_back():
     waiting = threading.Event()
     scoped = views._scoped_schedule
 
-    def read_then_wait(user, pk):
-        found = scoped(user, pk)
+    def read_then_wait(user, pk, **session):
+        found = scoped(user, pk, **session)
         waiting.set()  # the first read is done; the lock comes next
         return found
 

@@ -1,3 +1,5 @@
+from collections.abc import Mapping
+
 from django.utils.translation import gettext
 from django.db import transaction
 from django.http import Http404
@@ -50,8 +52,21 @@ def _require_room_change(user, schedule, changes):
         require_space_wide(user, schedule.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
 
 
-def _scoped_schedule(user, pk):
-    """Resolve a schedule through the RBAC scope of ITS report's action (404 otherwise)."""
+def _refuse_payouts_on_a_device(request, *report_keys):
+    """224(c)/226g: a device or token gets one answer for a payout report, before it learns a role, switch or module."""
+    for key in report_keys:
+        definition = REPORT_REGISTRY.get(str(key))
+        if definition is not None and is_payout_report(definition):
+            require_full_session(request)
+
+
+def _asked_report(request):
+    return request.data.get("report_key") if isinstance(request.data, Mapping) else None
+
+
+def _scoped_schedule(user, pk, *, payouts_for=None):
+    """Resolve a schedule through the RBAC scope of ITS report's action (404 otherwise). ``payouts_for``: the request
+    that changes or runs it. Deleting one shows no payout money, so a device may."""
     visible = ReportSchedule.objects.none()
     for action in {definition.required_action for definition in REPORT_DEFINITIONS}:
         visible = visible | rbac.scope_by_action(user, action, ReportSchedule.objects.all())
@@ -69,6 +84,8 @@ def _scoped_schedule(user, pk):
     schedule = get_object_or_404(queryset, pk=pk)
     if not manager_reaches(user, schedule, definition):
         raise Http404  # decision 2228: a file wider than the reader's own reach is not theirs to manage
+    if payouts_for is not None:
+        _refuse_payouts_on_a_device(payouts_for, report_key, _asked_report(payouts_for))
     require_module(schedule.makerspace, "reports")
     return schedule
 
@@ -124,13 +141,15 @@ class ReportScheduleListCreateView(RecentReauthenticationMixin, generics.ListCre
             .order_by("-created_at", "-id")
         )
 
+    def create(self, request, *args, **kwargs):
+        _refuse_payouts_on_a_device(request, _asked_report(request))
+        return super().create(request, *args, **kwargs)
+
     def perform_create(self, serializer):
         makerspace = self._makerspace()
         definition = REPORT_REGISTRY[serializer.validated_data["report_key"]]
         require_action(self.request.user, definition.required_action, makerspace.id)
         holders.require_holder(self.request.user, makerspace.id, definition)  # decision 2337
-        if is_payout_report(definition):  # 224(c): a token must not schedule payee money out
-            require_full_session(self.request)
         from apps.managed_hosting.extra_quotas import check_extra_quota_locked
         with transaction.atomic():
             # The quota check locks the same row again, so the first lock is already the strong one.
@@ -153,13 +172,13 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
         responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
     )
     def patch(self, request, pk, *args, **kwargs):
-        makerspace_id = _scoped_schedule(request.user, pk).makerspace_id
+        makerspace_id = _scoped_schedule(request.user, pk, payouts_for=request).makerspace_id
         with transaction.atomic():
             # Everything is decided on the locked row: a room or a report changed by somebody else since the first read
             # counts as it is now, so an old room id cannot put back a room that was taken out.
             lock_makerspaces((makerspace_id,), role="write")
             get_object_or_404(ReportSchedule.objects.select_for_update(), pk=pk)
-            schedule = _scoped_schedule(request.user, pk)
+            schedule = _scoped_schedule(request.user, pk, payouts_for=request)
             context = {"request": request, "makerspace": schedule.makerspace}
             serializer = ReportScheduleSerializer(schedule, data=request.data, partial=True, context=context)
             serializer.is_valid(raise_exception=True)
@@ -168,9 +187,6 @@ class ReportScheduleDetailView(RecentReauthenticationMixin, APIView):
             require_action(request.user, REPORT_REGISTRY[new_key].required_action, schedule.makerspace_id)
             if serializer.validated_data != {"is_active": False}:  # pausing is always open
                 holders.require_holder(request.user, schedule.makerspace_id, REPORT_REGISTRY[new_key])
-            old = REPORT_REGISTRY.get(schedule.report_key)
-            if is_payout_report(REPORT_REGISTRY[new_key]) or (old is not None and is_payout_report(old)):
-                require_full_session(request)  # 224(c)
             schedule = serializer.save()
             audit.record(
                 request.user, "report_schedule.updated", makerspace=schedule.makerspace, target=schedule,
@@ -203,7 +219,7 @@ class ReportScheduleRunNowView(APIView):
         },
     )
     def post(self, request, pk, *args, **kwargs):
-        schedule = _scoped_schedule(request.user, pk)
+        schedule = _scoped_schedule(request.user, pk, payouts_for=request)
         definition = REPORT_REGISTRY.get(schedule.report_key)
         if definition is None:
             raise ValidationError({"report_key": [gettext("Report is unavailable on this deployment.")]})
@@ -217,8 +233,6 @@ class ReportScheduleRunNowView(APIView):
             require_feature(schedule.makerspace, definition.required_feature)
         for source in definition.required_modules:
             require_source(schedule.makerspace, source)
-        if is_payout_report(definition):
-            require_full_session(request)  # 224(c)
         delivery = run_schedule(schedule.pk, force=True, actor=request.user)
         if delivery is None:
             return Response(
@@ -239,11 +253,11 @@ class ReportScheduleTakeOverView(RecentReauthenticationMixin, APIView):
         responses={200: ReportScheduleSerializer, **ERROR_RESPONSES},
     )
     def post(self, request, pk, *args, **kwargs):
-        makerspace_id = _scoped_schedule(request.user, pk).makerspace_id
+        makerspace_id = _scoped_schedule(request.user, pk, payouts_for=request).makerspace_id
         with transaction.atomic():  # decided on the locked row, like a change
             lock_makerspaces((makerspace_id,), role="write")
             get_object_or_404(ReportSchedule.objects.select_for_update(), pk=pk)
-            schedule = _scoped_schedule(request.user, pk)
+            schedule = _scoped_schedule(request.user, pk, payouts_for=request)
             definition = REPORT_REGISTRY.get(schedule.report_key)
             if definition is None:
                 raise ValidationError({"report_key": [gettext("Report is unavailable on this deployment.")]})
@@ -251,8 +265,6 @@ class ReportScheduleTakeOverView(RecentReauthenticationMixin, APIView):
             require_space_wide(request.user, schedule.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
             require_action(request.user, definition.required_action, schedule.makerspace_id)
             holders.require_holder(request.user, schedule.makerspace_id, definition)
-            if is_payout_report(definition):
-                require_full_session(request)  # 224(c)
             confirmed = holders.ReportScheduleTakeOverSerializer(data=request.data)
             confirmed.is_valid(raise_exception=True)
             holders.take_over(schedule, request.user, confirmed.validated_data)

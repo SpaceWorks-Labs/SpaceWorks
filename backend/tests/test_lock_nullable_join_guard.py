@@ -5,6 +5,7 @@ import importlib
 
 import pytest
 from django.db import DEFAULT_DB_ALIAS, connections
+from django.db.models import Q
 
 from tests.lock_join_scan import ROOT, Report, scan
 
@@ -40,6 +41,8 @@ SAMPLES = {
     "of is lost with values_list": 'X.objects.select_for_update(of=("self",)).values_list("membership__user_id").first()',
     "filter through a nullable relation": 'X.objects.select_for_update().filter(membership__user__isnull=True).first()',
     "distinct": 'X.objects.select_for_update(of=("self",)).distinct().first()',
+    # The expiry sweep of report exports (F36): the join came from a helper's Q built by ``**``.
+    "exclude through a helper's spread lookup": 'X.objects.exclude(unclaimed()).select_for_update().first()',
 }
 
 
@@ -60,10 +63,15 @@ def locked(rows):
     return rows.select_for_update()
 
 
+def unclaimed():
+    gate = "membership__"
+    return Q(**{gate + "user__username__in": ("a", "b")})
+
+
 def _faults(line):
     from apps.makerspaces.models import MembershipErasureRequest
 
     report = Report()
     tree = ast.parse(f"def sample(pk):\n    return {line}")
-    scan(tree, {"X": MembershipErasureRequest, "locked": locked}, "sample.py", report)
+    scan(tree, {"X": MembershipErasureRequest, "Q": Q, "locked": locked, "unclaimed": unclaimed}, "sample.py", report)
     return report.faults

@@ -73,6 +73,15 @@ class Scan:
         if isinstance(node, ast.IfExp):
             chosen, other = self.value(node.body), self.value(node.orelse)
             return chosen if isinstance(chosen, (QuerySet, Manager, tuple)) else other
+        if isinstance(node, ast.Dict):  # lookups spread later with ``**``: names known, values read there
+            return {name: item for key, item in zip(node.keys, node.values)
+                    if key is not None and isinstance(name := self.value(key), str)}
+        if isinstance(node, ast.JoinedStr):
+            parts = [self.value(part.value if isinstance(part, ast.FormattedValue) else part) for part in node.values]
+            return "".join(parts) if all(isinstance(part, str) for part in parts) else None
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            left, right = self.value(node.left), self.value(node.right)
+            return left + right if isinstance(left, str) and isinstance(right, str) else None
         if isinstance(node, ast.Attribute):
             owner = self.value(node.value)
             return getattr(owner, node.attr, None) if inspect.isclass(owner) or inspect.ismodule(owner) else None
@@ -87,21 +96,32 @@ class Scan:
             return self.value(node.value)
         return self.call(node) if isinstance(node, ast.Call) else None
 
-    def conditions(self, call):
+    def lookups(self, call):
+        """(name, value node) of each keyword, also of those spread from a dict."""
         for keyword in call.keywords:
-            if keyword.arg in (None, "defaults", "create_defaults"):
+            if keyword.arg is not None:
+                yield keyword.arg, keyword.value
                 continue
-            given = self.value(keyword.value)
-            path, _, lookup = keyword.arg.rpartition("__")
+            spread = self.value(keyword.value)
+            for name, item in spread.items() if isinstance(spread, dict) else ():
+                if isinstance(name, str):
+                    yield name, item if isinstance(item, ast.AST) else ast.Constant(item)
+
+    def conditions(self, call):
+        for name, node in self.lookups(call):
+            if name in ("defaults", "create_defaults"):
+                continue
+            given = self.value(node)
+            path, _, lookup = name.rpartition("__")
             if lookup == "in":
-                yield (keyword.arg, given) if isinstance(given, QuerySet) else (path, F("pk"))
+                yield (name, given) if isinstance(given, QuerySet) else (path, F("pk"))
             elif lookup == "range":
-                yield keyword.arg, (F("pk"), F("pk"))
+                yield name, (F("pk"), F("pk"))
             elif isinstance(given, bool) or lookup == "isnull":
-                yield keyword.arg, given if isinstance(given, bool) else True
+                yield name, given if isinstance(given, bool) else True
             else:
-                null = isinstance(keyword.value, ast.Constant) and keyword.value.value is None
-                yield keyword.arg, None if null else F("pk")
+                null = isinstance(node, ast.Constant) and node.value is None
+                yield name, None if null else F("pk")
 
     def call(self, node):
         if isinstance(node.func, ast.Attribute):

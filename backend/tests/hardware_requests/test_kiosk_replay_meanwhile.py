@@ -1,11 +1,14 @@
 """offline-423 F1: a queued handover is not recorded over one that staff entered while it waited."""
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.utils import timezone
 from rest_framework.test import APIClient
 
 from apps.hardware_requests import kiosk_online_commands as online
 from apps.hardware_requests.models import PublicToolLoan, ReplayCommand, ReturnEvent
+from apps.makerspaces.station_operator_leases import issue_lease
 from tests.events.checkin_helpers import make_member
 from tests.hardware_requests.replay_helpers import envelope, execute, prepare, replay_env  # noqa: F401
 from tests.return_helpers import make_issue_evidence, make_issued_request, make_product, make_return_evidence
@@ -31,6 +34,13 @@ def _by_hand(env, loan, item, units):
         "evidence_id": make_return_evidence(env.space, env.user).pk})
 
 
+def _new_shift(env):
+    env.lease, token = issue_lease(station=env.station, credential=env.credential,
+                                   session_id=env.lease.station_session_id,
+                                   session_expires_at=env.lease.expires_at, user=env.user)
+    env.headers["HTTP_X_KIOSK_OPERATOR_LEASE"] = token
+
+
 def _returned(item):
     item.refresh_from_db()
     return item.returned_quantity
@@ -53,11 +63,24 @@ def test_a_return_entered_by_hand_meanwhile_is_not_recorded_twice(replay_env):
     shown = staff.get(f"/api/v1/admin/kiosk-replays/{failed.pk}/").data["recorded_meanwhile"]
     assert [(row["quantity"], bool(row["recorded_by"])) for row in shown] == [(2, True)]
 
-    # "It is another part": captured again after the hand entry, so it is recorded.
+    # "It is another part": captured again with a new shift after the hand entry, so it is recorded.
+    _new_shift(env)
     another = _part_return(env, loan, item, 2, "Two more")
     assert prepare(env, another).status_code == 200
     assert execute(env, another).status_code == 200
     assert _returned(item) == 4 and ReturnEvent.objects.filter(request=loan).count() == 2
+
+
+def test_a_device_clock_that_runs_fast_does_not_hide_a_hand_entry(replay_env):
+    env = replay_env
+    loan, item = _loan(env)
+    fast = (timezone.now() + timedelta(minutes=4)).isoformat()
+    queued = _part_return(env, loan, item, 2, client_created_at=fast)
+    assert prepare(env, queued).status_code == 200
+    _by_hand(env, loan, item, 2)
+
+    assert execute(env, queued).data["code"] == "return_recorded_meanwhile"
+    assert _returned(item) == 2
 
 
 def test_two_queued_part_returns_of_one_chain_are_both_recorded(replay_env):

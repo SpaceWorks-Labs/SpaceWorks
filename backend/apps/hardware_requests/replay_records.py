@@ -23,10 +23,13 @@ def ownership(command, identity, envelope):
         raise ReplayFailure("idempotency_conflict")
 
 
+CLOCK_SKEW = timedelta(minutes=5)
+
+
 def age(envelope, lease):
     now = timezone.now()
     timestamp = envelope["client_created_at"]
-    if timestamp > now + timedelta(minutes=5):
+    if timestamp > now + CLOCK_SKEW:
         raise ReplayFailure("clock_skew")
     expires = min(lease.expires_at, timestamp + timedelta(seconds=settings.KIOSK_COMMAND_MAX_AGE_SECONDS))
     if expires <= now:

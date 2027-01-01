@@ -14,13 +14,18 @@ from tests.census.input_inventory_census_D09 import operations
 # Mounts whose owning helper graph reaches the notification fan-out (dispatch_channel / fanout), a recursive effectful
 # chain that has no finite-invocation proof yet. Each stays a NAMED gap, never a pass: if a proof arrives the entry must
 # be deleted (the exact-set assertion below fails on a stale entry), and any other unproven mount fails as before.
+# The shared write-admission layers have grown since: the walk now reaches its 640 bound first and would need 2232
+# (guardian terms) and 2379 (guest-pass revoke) visits, past the 768 ceiling, to name the same recursion again.
+# Their effects, late failures and refusals are tested in tests/admin_api/test_unproven_mount_effects.py.
 OPEN_RECURSION = {
     "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guardian-terms "
     "[admin-guardian-terms; apps.admin_api.views_community_minors.GuardianTermsView]":
-        "dispatch_channel: recursive owning helper needs a finite invocation proof",
+        (
+            "apps.admin_api.views_community_minors.GuardianTermsView: owning helper graph exceeds 640 functions"),
     "POST /api/v1/admin/makerspaces/<int:makerspace_id>/guest-passes/<int:pass_id>/revoke "
     "[admin-guest-pass-revoke; apps.admin_api.views_guest_passes.GuestPassRevokeView]":
-        "fanout: recursive owning helper needs a finite invocation proof",
+        (
+            "apps.admin_api.views_guest_passes.GuestPassRevokeView: owning helper graph exceeds 640 functions"),
 }
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_api_contract]
 

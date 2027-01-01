@@ -1098,7 +1098,8 @@ class InstallerShellTests(unittest.TestCase):
 
     def continuity_import(self, payload):
         """Run the import up to install_import_environment with a container continuity payload."""
-        self.copy("scripts/import-backup.sh")
+        # The merge is the real one: without it every import stops before the keys are installed.
+        self.copy("scripts/import-backup.sh", "scripts/installer/merge-continuity.py")
         self.recovery_stubs()
         self.stub("bin/id", "echo 0")
         self.stub("bin/stat", """case "$2" in %d:%i) exec /usr/bin/stat "$@";; %u) echo 0;; *) exit 90;; esac""")
@@ -1161,6 +1162,7 @@ class InstallerShellTests(unittest.TestCase):
                     self.assertIn("cannot be represented safely", result.stderr)
                     self.assertFalse(installed.exists())
                     continue
+                self.assertTrue(installed.exists(), result.stderr)
                 lines = installed.read_bytes().split(b"\n")
                 self.assertEqual(lines[:2], original.split(b"\n")[:2])
                 self.assertEqual(lines[2], b"SECRET_KEY='value-secret_key'")

@@ -11,6 +11,7 @@ from django.utils import timezone
 
 from apps.audit.models import AuditLog
 from apps.inventory.models import Category
+from tests.census.assertions_census_D07 import rollback_block
 from tests.census.adapters.d01_factory import prepare, seeded_world
 from tests.census.inventory_census_D01 import error_codes, operations
 from tests.census.test_fields_census_D01 import expected_error
@@ -76,7 +77,8 @@ def test_factory_category_declared_boundaries_have_exact_http_rows_and_audits(
     for path, case, body in cases:
         # Each successful boundary starts from the same persisted world, avoiding
         # duplicate slug/conflicting-state failures caused by an earlier probe.
-        with transaction.atomic():
+        # A harness block, not a domain transaction: sign-in commits its own account lock before the view, as it does live.
+        with rollback_block():
             previous = snapshot(boundary_world.space)
             cache.clear()
             expected = adapter.validate(body).validated_data if case.code is None else None

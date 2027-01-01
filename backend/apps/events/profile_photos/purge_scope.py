@@ -40,9 +40,23 @@ def _moved_out(tenant_id):
         makerspace_id=tenant_id, state=SourceMigrationGate.State.MIGRATED_OUT).exists()
 
 
+def _lock_with_card_homes(tenants, roles, card_homes):
+    """One row at a time: a card's new home stays open for new child rows, the purged space and its hosts do not."""
+    from apps.core.lock_order import enter_pii_fence, lock_makerspace_rows
+    from apps.tenant_rls.context import bind
+    enter_pii_fence(tenants)
+    for pk in sorted({*tenants, *card_homes}):
+        if pk in roles:
+            list(lock_makerspace_rows((pk,), role=roles[pk], pii_tenants=()))
+        else:
+            with bind(None):  # a bound request does not see the new home
+                list(lock_makerspace_rows((pk,), role="lock_only", no_key=True, pii_tenants=()))
+
+
 @contextmanager
-def presentation_purge_scope(tenant_id, *, include_hosted=False, profile_owners=None, purge_writers=None):
-    """Lock source/host parents and yield cleanup to run after purge admission."""
+def presentation_purge_scope(tenant_id, *, include_hosted=False, profile_owners=None, purge_writers=None, card_homes=()):
+    """Lock source/host parents and yield cleanup to run after purge admission. `card_homes`: spaces that get an
+    organisation's default card in this purge; their rows are locked in the same PK order as the others."""
     from apps.encryption.account_write_fence import account_fences
     from apps.core.lock_order import lock_domain_parent, lock_makerspace_rows
     from apps.core.makerspace_admission import retain_admission
@@ -92,7 +106,10 @@ def presentation_purge_scope(tenant_id, *, include_hosted=False, profile_owners=
         if purge_writers is not None:
             roles = {pk: "write" if pk in writers else "lock_only" for pk in tenants}
             with require_open_space():
-                list(lock_makerspace_rows(tenants, role=roles))
+                if set(card_homes) <= set(tenants):
+                    list(lock_makerspace_rows(tenants, role=roles))
+                else:
+                    _lock_with_card_homes(tenants, roles, card_homes)
             stack.enter_context(retain_admission(writers))
         if not prepared:
             yield clear

@@ -28,7 +28,9 @@ def tenant_purge_scope(makerspace_id):
 
     with purge_dependency_scope():
         writers = _event_purge_writers(makerspace_id)
-    with presentation_purge_scope(makerspace_id, include_hosted=True, purge_writers=writers) as clear_presentations:
+    from apps.card_designs.org_default_locks import homes_after_purge
+    with presentation_purge_scope(makerspace_id, include_hosted=True, purge_writers=writers,
+                                  card_homes=homes_after_purge(makerspace_id)) as clear_presentations:
         space = lock_makerspace_rows((makerspace_id,), role="lock_only").first()
         with purge_dependency_scope():
             current_writers = _event_purge_writers(makerspace_id)

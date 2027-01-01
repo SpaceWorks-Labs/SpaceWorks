@@ -56,6 +56,8 @@ def change_link(actor, organization_id, makerspace_id, *, relationship=None):
     # the shared freeze lock before the makerspace root lock, as other services do.
     get_object_or_404(visible_spaces(actor), pk=makerspace_id)
     assert_write_allowed(makerspace_id)
+    from apps.card_designs.org_default_locks import lock_for_link_change
+    lock_for_link_change(organization_id, makerspace_id, owned=relationship == "owner")
     space = get_object_or_404(lock_makerspace_rows((makerspace_id,), role="write", rows=visible_spaces(actor)))
     organization = get_object_or_404(Organization.objects.select_for_update(), pk=organization_id)
     links = OrganizationMakerspace.objects.filter(organization=organization, makerspace=space)

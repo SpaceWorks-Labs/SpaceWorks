@@ -133,12 +133,12 @@ def _space_id(state_id):
     return SpaceControlState.objects.filter(pk=state_id).values_list("makerspace_id", flat=True).first()
 
 
-def _locked_pair(state_id):
-    """Lock order makerspace -> control state, as every other control takes them."""
+def _locked_pair(state_id, **use):
+    """Lock order makerspace -> control state, as every other control takes them. `use`: see `locked_space`."""
     space_id = _space_id(state_id)
     if space_id is None:
         return None, None
-    space = locked_space(space_id)
+    space = locked_space(space_id, **use)
     state = SpaceControlState.objects.select_for_update().filter(pk=state_id).first()
     return space, state
 
@@ -174,7 +174,7 @@ def _dropped_for_move(space, state):
 def run_archive(state_id, now=None):
     now = now or timezone.now()
     with transaction.atomic(), control_context():
-        space, state = _locked_pair(state_id)
+        space, state = _locked_pair(state_id, in_use=False)
         if state is None or state.archive_on is None or state.archive_on > now:
             return False
         if _dropped_for_move(space, state):

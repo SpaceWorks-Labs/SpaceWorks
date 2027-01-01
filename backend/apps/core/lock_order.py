@@ -30,6 +30,7 @@ makerspaces.capability_purge.purge_capability | 0 -> 2 -> 4 before the selected 
 events.profile_photos.purge_scope.presentation_purge_scope (membership, account and tenant purge) | 0 -> 2 across source and host tenants -> 3 (series/events); caller clears selections at 5 after admission
 integrations.messaging.purge.purge_channel | 2 -> 3 -> 5 (envelopes then deliveries) -> 6; module callers prelock 3 before 4
 makerspaces.lifecycle_purge.purge (admin bulk, admin delete and console), space_controls.services_schedule.run_purge | Admit affected tenants before 0 -> 2 -> 3 (event, booking, notification and template parents) -> 4 (the acting superadmin, asked again) -> 5 (bookings, machines, warranties, purchases) and the tenant graph, then the receipt advisory lock of purge_object_receipts
+card_designs.org_default_locks (archive, pause, move, link change, purge, creating again) | 2 by PK for the changed space, the holder and the new home, before the first of them changes -> organization -> 3 (card design) -> pictures; `org_default_home.rehome` counts storage in both spaces
 space_controls.tasks._record_schedule_failure | 2 -> control state -> audit for a failed purge attempt
 accounts.account_deletion._attempt | 0 -> 2 -> organization authority -> 4 -> 5 -> 6
 accounts.account_purge.purge_account / _scrub / _finish_tenant / _finish_global | 4 in the separate intent transaction; 0 -> 2 -> 3 when clearing presentation sources -> 4 -> 5 -> 6 for scrub and global finalization; 2 -> 4 for tenant completion

@@ -39,7 +39,11 @@ def clean_reason(value):
     return text
 
 
-def locked_space(makerspace_id):
+def locked_space(makerspace_id, *, in_use=None):
+    """`in_use`: the space will be in use after this change, or not (an organisation's default card may then move)."""
+    if in_use is not None:
+        from apps.makerspaces.lifecycle import lock_space_and_card_home
+        return lock_space_and_card_home(makerspace_id, in_use=in_use)
     return lock_makerspace(makerspace_id, role="lock_only")
 
 
@@ -52,7 +56,7 @@ def suspend(actor, makerspace_id, reason):
     require_platform_superadmin(actor)
     reason = clean_reason(reason)
     with transaction.atomic(), control_context():
-        space = locked_space(makerspace_id)
+        space = locked_space(makerspace_id, in_use=False)
         # Explicit state: the superadmin's admission makes a paused space "servable" to them.
         if space.lifecycle_state != Makerspace.LifecycleState.ACTIVE or not is_servable(space):
             raise SpaceControlConflict("space_not_active", gettext("Only an active space can be paused."))
@@ -71,7 +75,7 @@ def suspend(actor, makerspace_id, reason):
 def unsuspend(actor, makerspace_id):
     require_platform_superadmin(actor)
     with transaction.atomic(), control_context():
-        space = locked_space(makerspace_id)
+        space = locked_space(makerspace_id, in_use=True)
         if space.lifecycle_state != Makerspace.LifecycleState.SUSPENDED:
             raise SpaceControlConflict("space_not_suspended", gettext("This space is not paused."))
         state = locked_state(space)

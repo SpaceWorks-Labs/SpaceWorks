@@ -174,7 +174,7 @@ WRITERS = (
     ('apps/organizations/authority_notices.py::changed', 'a8cd7c8c4f66e21fe2867c938a8c2072fe23b0a7ce3785f36b476031324105d7'),
     ('apps/organizations/invitation_delivery.py::send', '2c36cb1ff89b60368b746e8d75fce4b27719249017a0cf1ebf221f6c6d85ed81'),
     ('apps/organizations/member_leave.py::leave_organization', 'a04ecf94c94d82cc0aaea6727b36dcd2e1869bf0862107f5b84d15ed8c82cf3a'),
-    ('apps/organizations/services_console.py::change_link', '063f40cf7e4c603e43ad7137de0a16fbc6345acadcf5d30f6c25b3dc6b2be571'),
+    ('apps/organizations/services_console.py::change_link', '2892377a6654d02871797e570668ef37482dcc57c9844c6baa043b2bf6aeb328'),
     ('apps/organizations/services_console.py::create_organization', 'e55b1661f46ea573f9cc2b38bea89769e04dc7e52adc55fb49b372de2d5ff53b'),
     ('apps/organizations/services_governance.py::delete_organization', 'a3fcddd5b280f3076390b86a56a9e612cef17d7f256800d844e175c20cf12fa7'),
     ('apps/organizations/services_governance.py::self_departure', 'b8505fe5af36fd386a2feaedee2eb7a43b0af905b664a2a6175755a91e5f4bcb'),

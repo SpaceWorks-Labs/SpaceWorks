@@ -506,6 +506,8 @@ LOCK_WRAPPERS = {
     "apps.makerspaces.authority_lock.lock_actor_authority": 2,
     "apps.machines.service_workflow_helpers._assert_request_write_allowed": 2,
     "apps.space_controls.services_access.locked_space": 3,
+    "apps.makerspaces.lifecycle.lock_space_and_card_home": 3,
+    "apps.makerspaces.lifecycle_archive.lock_space_and_card_home": 3,
     "apps.presence.services._lock_account": 2,
 }
 # The checked result is the admission boundary. Their callers stop on a null

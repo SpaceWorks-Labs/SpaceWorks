@@ -15,11 +15,11 @@ from apps.space_controls import services_access
 @pytest.mark.parametrize("call, state", [("suspend", "active"), ("unsuspend", "suspended")])
 def test_pausing_and_unpausing_ask_the_shared_design_to_follow(monkeypatch, call, state):
     space = Mock(pk=4, lifecycle_state=state, archived_at=None, LifecycleState=Makerspace.LifecycleState)
-    followed = []
+    followed, locked = [], []
     monkeypatch.setattr(services_access, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(services_access, "control_context", nullcontext)
     monkeypatch.setattr(services_access, "require_platform_superadmin", lambda _actor: None)
-    monkeypatch.setattr(services_access, "locked_space", lambda _pk: space)
+    monkeypatch.setattr(services_access, "locked_space", lambda pk, *, in_use: locked.append((pk, in_use)) or space)
     monkeypatch.setattr(services_access, "locked_state", lambda _space: Mock(read_only_at=None))
     monkeypatch.setattr(services_access, "audit", Mock())
     monkeypatch.setattr(services_access, "notifications", Mock())
@@ -31,6 +31,7 @@ def test_pausing_and_unpausing_ask_the_shared_design_to_follow(monkeypatch, call
 
     after = "suspended" if call == "suspend" else "active"
     assert followed == [("root", 4, after)]
+    assert locked == [(4, call == "unsuspend")]  # so the card's other space is locked with this one
 
 
 def test_a_move_that_fails_does_not_undo_the_pause(monkeypatch):
@@ -39,7 +40,7 @@ def test_a_move_that_fails_does_not_undo_the_pause(monkeypatch):
     monkeypatch.setattr(services_access, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(services_access, "control_context", nullcontext)
     monkeypatch.setattr(services_access, "require_platform_superadmin", lambda _actor: None)
-    monkeypatch.setattr(services_access, "locked_space", lambda _pk: space)
+    monkeypatch.setattr(services_access, "locked_space", lambda _pk, *, in_use: space)
     monkeypatch.setattr(services_access, "locked_state", lambda _space: Mock(read_only_at=None))
     monkeypatch.setattr(services_access, "audit", audit)
     monkeypatch.setattr(services_access, "notifications", Mock())

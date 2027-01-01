@@ -1,4 +1,5 @@
 """Organisation default member-card design (O-B4): one design, every space the organisation owns."""
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
@@ -7,7 +8,7 @@ from rest_framework.views import APIView
 
 from apps.openapi_errors import errors
 
-from . import org_default
+from . import org_default, org_default_locks
 from .serializers import CardDesignCreateSerializer, CardDesignSerializer
 
 TAGS = ["Card designs"]
@@ -40,7 +41,9 @@ class OrganizationMemberCardDesignView(APIView):
         org_default.require_default_anchor(organization_id)
         data = CardDesignCreateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
-        row, created = org_default.create(request.user, organization, template=data.validated_data.get("template"),
-                                          theme=data.validated_data["theme"], revalidate_access=True)
+        with transaction.atomic():
+            org_default_locks.lock_for_create(organization_id)
+            row, created = org_default.create(request.user, organization, template=data.validated_data.get("template"),
+                                              theme=data.validated_data["theme"], revalidate_access=True)
         return Response(CardDesignSerializer(row, context={"request": request}).data,
                         status=status.HTTP_201_CREATED if created else status.HTTP_200_OK)

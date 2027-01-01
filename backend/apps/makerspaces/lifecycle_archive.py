@@ -38,6 +38,14 @@ def archive_impact(makerspace):
     }
 
 
+def lock_space_and_card_home(makerspace_id, *, in_use):
+    """The space's row, for a change after which it is in use or not. An organisation's default card may move with
+    that change, so the other space the move writes in is locked here too, in PK order."""
+    from apps.card_designs.org_default_locks import lock_for_use_change
+    lock_for_use_change(makerspace_id, in_use=in_use)
+    return lock_makerspace(makerspace_id, role="lock_only")
+
+
 def archive(makerspace, actor):
     from apps.makerspaces.archive_requests import direct_archive
 
@@ -76,7 +84,7 @@ def _archive_locked(makerspace, actor, *, archived_at):
 def unarchive(makerspace, actor):
     require_platform_superadmin(actor)
     with transaction.atomic():
-        locked = lock_makerspace(makerspace.pk, role="lock_only")
+        locked = lock_space_and_card_home(makerspace.pk, in_use=True)
         if locked.archived_at is None:
             raise ValidationError(gettext("Makerspace is not archived."))
         from apps.tenant_migration.cutover import has_active_migrated_out_handoff

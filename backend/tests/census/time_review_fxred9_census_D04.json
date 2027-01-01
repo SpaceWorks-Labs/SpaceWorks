@@ -3096,7 +3096,7 @@
     },
     "apps/space_controls/services_schedule.py::run_archive": {
       "previous": "6234fa7534126e8b648638d01a9f480fac36278b48c973fec49f7c0fe069b45b",
-      "fingerprint": "92bc39cba5d7608366b8aab3e49d207e1a25d9db1df13f323aaa58178aa2052e",
+      "fingerprint": "6941921f916a38b7ca19499700d65f5fa592dce25e70d3e6b3c3bb1f0a758c0a",
       "reason": "Current boundary expressions: state.archive_on > now; timedelta(days=state.purge_grace_days); timezone.now()"
     },
     "apps/space_controls/services_schedule.py::run_purge": {

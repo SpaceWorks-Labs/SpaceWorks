@@ -68,7 +68,7 @@ class ArchiveNowView(_ControlView):
 
         try:
             with transaction.atomic(), control_context():
-                space = locked_space(pk)
+                space = locked_space(pk, in_use=False)
                 if space.lifecycle_state == Makerspace.LifecycleState.SUSPENDED:
                     # Archiving a paused space ends the pause in the same transaction (as a
                     # scheduled archive does), so it is never both paused and archived.
@@ -93,7 +93,7 @@ class UnarchiveView(_ControlView):
         from .services_access import locked_space
 
         with transaction.atomic(), control_context():
-            space = locked_space(pk)
+            space = locked_space(pk, in_use=True)
             if not is_archived(space):
                 raise SpaceControlConflict("space_not_archived", gettext("This space is not archived."))
             state = SpaceControlState.objects.select_for_update().filter(makerspace=space).first()

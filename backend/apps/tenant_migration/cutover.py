@@ -37,7 +37,7 @@ def retire_source(*, pairing, makerspace, actor):
     """Archive source, persist MIGRATED_OUT, and issue one receipt atomically."""
     _require_superuser(actor)
     acquire_exclusive(makerspace.pk)
-    locked_space = lock_makerspace(makerspace.pk, role="lock_only")
+    locked_space = lifecycle.lock_space_and_card_home(makerspace.pk, in_use=False)
     pairing = _locked_pairing(pairing)
     if str(locked_space.pk) != pairing.source_tenant_id:
         raise TransitionConflictError("The pairing names a different source tenant.")
@@ -113,7 +113,7 @@ def reopen_source(*, pairing, makerspace, receipt_envelope, actor):
     """Consume the target's ABORTED proof while reopening its source handoff."""
     _require_superuser(actor)
     acquire_exclusive(makerspace.pk)
-    locked_space = lock_makerspace(makerspace.pk, role="lock_only")
+    locked_space = lifecycle.lock_space_and_card_home(makerspace.pk, in_use=True)
     pairing = _locked_pairing(pairing)
     if str(locked_space.pk) != pairing.source_tenant_id:
         raise TransitionConflictError("The pairing names a different source tenant.")
@@ -166,7 +166,7 @@ def reopen_source_without_receipt(*, pairing, makerspace, actor):
     """
     _require_superuser(actor)
     acquire_exclusive(makerspace.pk)
-    locked_space = lock_makerspace(makerspace.pk, role="lock_only")
+    locked_space = lifecycle.lock_space_and_card_home(makerspace.pk, in_use=True)
     pairing = _locked_pairing(pairing)
     if str(locked_space.pk) != pairing.source_tenant_id:
         raise TransitionConflictError("The pairing names a different source tenant.")

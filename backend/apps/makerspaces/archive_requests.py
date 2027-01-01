@@ -123,12 +123,12 @@ def approve(archive_request, actor, resolution_note=""):
     require_platform_superadmin(actor)
     note = _optional_note(resolution_note)
     with transaction.atomic():
-        locked_space = lock_makerspace(archive_request.makerspace_id, role="lock_only")
+        from apps.makerspaces import lifecycle
+
+        locked_space = lifecycle.lock_space_and_card_home(archive_request.makerspace_id, in_use=False)
         locked_request = _lock_request(archive_request.pk, locked_space.pk)
         _require_pending(locked_request)
         resolved_at = timezone.now()
-        from apps.makerspaces import lifecycle
-
         lifecycle._archive_locked(locked_space, actor, archived_at=resolved_at)
         _resolve(
             locked_request,
@@ -182,7 +182,9 @@ def decline(archive_request, actor, resolution_note):
 def direct_archive(makerspace, actor):
     require_platform_superadmin(actor)
     with transaction.atomic():
-        locked_space = lock_makerspace(makerspace.pk, role="lock_only")
+        from apps.makerspaces import lifecycle
+
+        locked_space = lifecycle.lock_space_and_card_home(makerspace.pk, in_use=False)
         pending = (
             MakerspaceArchiveRequest.objects.select_for_update()
             .filter(
@@ -192,8 +194,6 @@ def direct_archive(makerspace, actor):
             .first()
         )
         resolved_at = timezone.now()
-        from apps.makerspaces import lifecycle
-
         lifecycle._archive_locked(locked_space, actor, archived_at=resolved_at)
         if pending is not None:
             _resolve(

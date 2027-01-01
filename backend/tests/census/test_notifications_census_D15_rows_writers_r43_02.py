@@ -36,7 +36,7 @@ WRITERS = (
     ('apps/space_controls/services_access.py::_move_shared_design', '868b4af7c405b4f2cd890c36534e87694f7cc9373d8e05b1cf5d73cbf90763ee'),
     ('apps/space_controls/services_schedule.py::_dropped_for_move', 'afa2bda00d5ad08b9ec255526ce913a646d4575fd8cdce1c12958d37eb16cdab'),
     ('apps/space_controls/views_lifecycle.py::_record_unarchive_cancel', 'de611a1aae35fa8df34a0afaf36f63949e8349dbb432d574b43e885efa7f547d'),
-    ('apps/tenant_migration/cutover.py::reopen_source_without_receipt', 'fca88bf753145f792e45125f095e2042c43257d6769e98808e3a0caa02d5f3de'),
+    ('apps/tenant_migration/cutover.py::reopen_source_without_receipt', 'b996f96f9bba55e2406708d5c85352fb5799f43939f37ab68bf65c7e8dd377a6'),
     ('apps/tenant_migration/cutover_authority.py::record_command_archive', '405ac46c8857f06f7acd9a2ca68e5a51877d2e2adaefa305e94ca786bb5b72e8'),
     ('apps/tenant_migration/import_dispatch.py::fail_undispatched_import', 'ce05e71cfedae7a84bc43edccd578a3adc28d5b24de5b4d2e3ecb4c75afbeb08'),
     ('apps/tenant_migration/import_expiry.py::give_up', '716d48dba79211e6333e2b540ffa661948477f8641f4c360edbb3b9ec51d0bb2'),

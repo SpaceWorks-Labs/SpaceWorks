@@ -86,6 +86,8 @@ class OrganizationMakerspaceAdmin(RecentReauthenticationAdminMixin, SuperuserOnl
         # Match that order for every tenant before taking any root row lock.
         for makerspace_id in makerspace_ids:
             assert_write_allowed(makerspace_id)
+        from apps.card_designs.org_default_locks import lock_for_unlinks
+        lock_for_unlinks(links)
         # Acquire every root first: do not discover a lower-PK root after an org lock.
         list(lock_makerspace_rows(makerspace_ids, role="lock_only").order_by("pk"))
         # Fence the complete organization set before any per-link service call.

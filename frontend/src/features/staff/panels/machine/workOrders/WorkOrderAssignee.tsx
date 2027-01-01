@@ -6,7 +6,7 @@ import { useAssignWorkOrder, type WorkOrder } from "./workOrdersApi";
 
 /**
  * Assign a work order to a staff member, reusing the machine's operator-candidate list (the
- * makerspace's active memberships). The server refuses anyone without a staff action here and the
+ * makerspace's active members and staff). The server refuses anyone without a staff action here and the
  * reason is shown. Only machine work orders have this list, and only open orders can be reassigned.
  */
 export function WorkOrderAssignee({ order, disabled }: { order: WorkOrder; disabled: boolean }) {

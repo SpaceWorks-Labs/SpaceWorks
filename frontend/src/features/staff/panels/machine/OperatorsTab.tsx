@@ -67,9 +67,9 @@ export function OperatorsTab({ machineId, canDelegate }: { machineId: number; ca
       {canDelegate ? (
         <form className="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end"
           onSubmit={(event) => { event.preventDefault(); add.mutate(); }}>
-          <label className="eyebrow grid gap-1">{t`Member`}<select className="desk-input" value={userId} disabled={candidates.isLoading}
+          <label className="eyebrow grid gap-1">{t`Person`}<select className="desk-input" value={userId} disabled={candidates.isLoading}
               onChange={(event) => setUserId(event.target.value)} required>
-              <option value="">{candidates.isLoading ? t`Loading members...` : t`Select a member`}</option>
+              <option value="">{candidates.isLoading ? t`Loading people…` : t`Select a person`}</option>
               {eligibleCandidates.map((candidate) => (
                 <option key={candidate.user_id} value={candidate.user_id}>
                   {candidate.display_name ? `${candidate.display_name} (${candidate.username})` : candidate.username}

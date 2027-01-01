@@ -36,6 +36,9 @@ REVIEWED = {
     # The activity feed's "Done by" search (admin-activity-people, not in PLATFORM_ROUTES): names of people already
     # in the viewer's own scoped feed.
     'apps.audit.views_activity.ActivityPersonSerializer': _STAFF,
+    # The operator picker (admin-machine-operator-candidates, not in PLATFORM_ROUTES): username and display name of
+    # this space's own people, as before 2ec3047b6 moved it from the membership model to the account.
+    'apps.admin_api.serializers_machine_candidates.OperatorCandidateSerializer': _STAFF,
     'apps.devices.serializers_printers.JobSerializer': _STAFF,
     'apps.events.serializers_broadcasts.EventBroadcastSerializer': _STAFF,
     'apps.events.serializers_feedback.CertificateSummarySerializer': _STAFF,

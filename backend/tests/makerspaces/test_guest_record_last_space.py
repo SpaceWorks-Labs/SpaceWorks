@@ -61,6 +61,32 @@ def test_a_new_pass_in_a_space_that_erased_the_person_counts_again(probe, guest)
 
 
 @pytest.mark.django_db(transaction=True)
+def test_an_approval_that_failed_changes_nothing_and_can_be_approved_again(probe, guest, monkeypatch):  # noqa: F811
+    from django.core.exceptions import FieldError
+    type(guest.foreign).objects.filter(pk=guest.foreign.pk).update(enabled_features=["membership.erasure"])
+    _pass_in(guest.foreign, guest.staff, guest.holder)
+    _erase_in(guest, guest.foreign)
+    assert _record(guest).status_code == 201
+    row = MembershipErasureRequest.objects.get(holder=guest.holder, makerspace=guest.space, status="requested")
+    url = reverse("admin-membership-erasure-approve", args=[row.pk])
+
+    def fail(*_args):
+        raise FieldError("stands for any fault while the other spaces are asked")
+
+    with monkeypatch.context() as broken, pytest.raises(FieldError):
+        broken.setattr("apps.accounts.guest_rows.knows_again", fail)
+        client_for(guest.staff).post(url, {}, format="json")
+    row.refresh_from_db()
+    guest.holder.refresh_from_db()
+    assert (row.status, guest.holder.deletion_requested_at) == ("requested", None) and guest.holder.email
+    assert GuestPass.objects.get(pk=guest.live.pk).status in GuestPass.LIVE_STATUSES
+    answer = client_for(guest.staff).post(url, {}, format="json")
+    assert answer.status_code == 200, answer.data
+    guest.holder.refresh_from_db()
+    assert guest.holder.deletion_requested_at is not None
+
+
+@pytest.mark.django_db(transaction=True)
 def test_an_imported_person_who_deleted_their_account_is_purged(guest):  # noqa: F811
     """As `tenant_migration.portable_people` creates them: a walk-in with the dates of the source."""
     User.objects.filter(pk=guest.holder.pk).update(

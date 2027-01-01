@@ -42,6 +42,15 @@ def test_no_deadline_or_expiry_is_read_as_the_start_of_a_row():
     assert asked and not [name for name in asked if AHEAD.search(name)]
 
 
+@pytest.mark.django_db
+def test_the_question_can_be_asked_through_every_path_to_the_person():
+    """Some paths are a plain id column, not a relation (an upload's owner): the question answers, it does not fail."""
+    from apps.accounts.guest_rows import knows_again
+    from tests.return_helpers import make_space, make_user
+    space, person = make_space("guest-paths"), make_user("guest-paths")
+    assert knows_again(person, space.pk, timezone.now()) is False
+
+
 @pytest.mark.parametrize("path", ["profile__user", "guardian_user"])
 def test_a_guardian_consent_counts_from_its_signature(path):
     query = guest_rows._since(apps.get_model("makerspaces.GuardianConsent"), path, NOW)

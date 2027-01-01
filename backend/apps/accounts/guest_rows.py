@@ -90,6 +90,6 @@ def knows_again(user, makerspace_id, when):
                 here |= Q(**{path: makerspace_id})
             for owner in owners:
                 newer = _since(model, owner, when)
-                if newer is not None and rows.filter(here, newer, **{owner: account.pk}).exists():
+                if newer is not None and rows.filter(here, newer, **{f"{owner}_id": account.pk}).exists():
                     return True
     return False

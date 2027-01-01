@@ -233,7 +233,7 @@ def test_revoke_reinstate_and_a_deleted_request_reach_the_holder_once_each(djang
         for action, reason in (("revoke", "lost"), ("revoke", "lost"), ("reinstate", "")):
             programme_cards.decide(w.sm, w.prog, action, [card.pk], reason)
     assert told.count() == before + 2  # the second revoke changes nothing
-    other = programme_cards.add(w.sm, w.prog, name="B", email="", source="form", user=w.im)
+    other = programme_cards.add(w.sm, w.prog, name="B", email="", source="form", user=w.mem)
     with django_capture_on_commit_callbacks(execute=True):
         programme_cards.delete(w.sm, other)
-    assert NotificationEnvelope.objects.filter(recipient=w.im, context__removed=True).count() == 1
+    assert NotificationEnvelope.objects.filter(recipient=w.mem, context__removed=True).count() == 1

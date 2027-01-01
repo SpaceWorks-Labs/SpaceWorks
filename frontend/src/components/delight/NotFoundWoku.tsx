@@ -14,13 +14,14 @@ const WIDTH = 128; // half the 256 px frame: crisp on 2x screens, never upscaled
 const SPEED = 0.18; // px per ms, a brisk walk
 const WANDER_AFTER = 4000; // idle ms before Woku strolls off on its own
 const NAP_AFTER = 15000; // idle ms before Woku naps on walk frame 6 (eyes closed, as drawn)
+const STROLL = 360; // px: the one walk he takes unasked lasts 2 s, so nothing moves on its own for long (WCAG 2.2.2)
 const PRINT_EVERY = 40; // px walked between boot prints
 const MAX_PRINTS = 6;
 
 /**
  * The 404 page's pet. Woku stands shrugging in his "lost-page" pose, then walks along the bottom of the screen towards the pointer or a tap,
- * using the approved left-facing sheet when heading left (never a CSS flip), wanders when left
- * alone and then naps. Decorative only: hidden from assistive tech, no pointer events; under reduced
+ * using the approved left-facing sheet when heading left (never a CSS flip), takes one short
+ * stroll when left alone and then naps. Decorative only: hidden from assistive tech, no pointer events; under reduced
  * motion he never leaves the lost-page still. The behaviour is adapted from AGPL-3.0 code; the attribution is in NOTICE.
  */
 export function NotFoundWoku() {
@@ -38,7 +39,7 @@ export function NotFoundWoku() {
     const limit = () => Math.max(0, window.innerWidth - WIDTH);
     let x = Math.min(limit(), window.innerWidth * 0.15), target = x;
     let last: number | null = null, lastInput = 0, stride = 0, travelled = 0, nextPrint = 0, raf = 0;
-    let face: Facing = "right", asleep = false;
+    let face: Facing = "right", asleep = false, strolled = false;
     // Positions and frames are written straight to the DOM each frame; React state changes
     // only when the facing, the nap or the boot prints change.
     const aim = (centre: number) => {
@@ -50,6 +51,7 @@ export function NotFoundWoku() {
     };
     const follow = (event: PointerEvent) => {
       lastInput = last ?? 0;
+      strolled = false;
       if (asleep) { asleep = false; setNapping(false); }
       aim(event.clientX);
     };
@@ -59,7 +61,7 @@ export function NotFoundWoku() {
       last = now;
       const idle = now - lastInput, arrived = Math.abs(target - x) < 0.5;
       if (arrived && !asleep && idle > NAP_AFTER) { asleep = true; setNapping(true); }
-      else if (arrived && !asleep && idle > WANDER_AFTER && Math.random() < dt / 2000) aim(Math.random() * window.innerWidth);
+      else if (arrived && !asleep && !strolled && idle > WANDER_AFTER) { strolled = true; aim(x + WIDTH / 2 + (Math.random() < 0.5 ? -STROLL : STROLL)); }
       const step = Math.sign(target - x) * Math.min(Math.abs(target - x), SPEED * dt);
       x += step;
       let frame = asleep ? WOKU_WALK.napFrame : 0;

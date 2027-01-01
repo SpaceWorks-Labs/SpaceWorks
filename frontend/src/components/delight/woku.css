@@ -6,7 +6,7 @@
 .sw-woku-pet-still { display: block; width: 96px; height: 96px; margin-inline: 16px; }
 .sw-woku-print { position: absolute; bottom: 6px; color: rgb(var(--color-muted)); animation: sw-woku-print 1600ms ease-out forwards; }
 @keyframes sw-woku-print { from { opacity: 0.7; } to { opacity: 0; } }
-.sw-woku-z { position: absolute; top: -10px; right: 22px; color: rgb(var(--color-muted)); font-weight: 600; animation: sw-woku-z 2400ms ease-in-out infinite; }
+.sw-woku-z { position: absolute; top: -10px; right: 22px; color: rgb(var(--color-muted)); font-weight: 600; animation: sw-woku-z 2400ms ease-in-out 2; } /* twice, 4.8 s, then it rests */
 @keyframes sw-woku-z { from { opacity: 0; transform: translateY(6px); } 50% { opacity: 1; } to { opacity: 0; transform: translateY(-10px); } }
 @media (prefers-reduced-motion: reduce) {
   .sw-woku-print, .sw-woku-z { animation: none; }

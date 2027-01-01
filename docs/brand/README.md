@@ -232,7 +232,7 @@ Patch, the painted wolf, on 2027-01-01 (design system v2.8.0, decision DS-17). T
 
 | Pose | Screens |
 |---|---|
-| `lost-page` | 404 (`NotFoundWoku`: he shrugs, then walks the bottom of the screen; with reduced motion he stays shrugging); "Site unavailable" for an unknown address; a public search or filter that matches nothing |
+| `lost-page` | 404 (`NotFoundWoku`: he shrugs, then walks the bottom of the screen towards the pointer, with one short stroll of his own; with reduced motion he stays shrugging); "Site unavailable" for an unknown address; a public search or filter that matches nothing |
 | `something-broke` | "Site unavailable" for other errors; a whole-page crash on a public or member route |
 | `nothing-here` | "This space is paused"; real empty states: public inventory, events, machines, bookings and discovery, "Here now", member "Coming up", "nothing out", history, event history and wallet |
 | `welcome` | The choose-your-username dialog and member sign-up (`?mode=signup`) |

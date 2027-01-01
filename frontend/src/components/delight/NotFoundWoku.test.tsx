@@ -1,3 +1,5 @@
+/// <reference types="node" />
+import { readFileSync } from "node:fs";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -73,6 +75,18 @@ describe("NotFoundWoku", () => {
     fireEvent.pointerMove(window, { clientX: 100 });
     frames(32);
     expect(body(container)).not.toHaveAttribute("data-napping");
+  });
+
+  it("moves on its own once only, for a couple of seconds, and the z stops too", () => {
+    motion(false);
+    vi.spyOn(Math, "random").mockReturnValue(0.99);
+    const { container } = render(<NotFoundWoku />);
+    frames(8000); // the 4 s wait, then the 2 s stroll
+    const rested = offset(container);
+    expect(rested).toBeGreaterThan(150);
+    frames(6000);
+    expect(offset(container)).toBe(rested);
+    expect(readFileSync("src/components/delight/woku.css", "utf8")).not.toMatch(/sw-woku-z 2400ms ease-in-out infinite/);
   });
 
   it("walks on the dark sticker sheets in dark mode, both ways", () => {

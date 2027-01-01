@@ -43,4 +43,6 @@ Erlaube unter **Verkaufsregeln**, dass Teilnehmende ihr Ticket an jemand anderen
 
 Setze unter **Erstattungsrichtlinie** ein Häkchen, um die eigene Richtlinie dieser Veranstaltung zu nutzen, und lege sie fest. Nach dem ersten Verkauf kann sie nur noch großzügiger werden. Erstattungen bleiben vom Team zu genehmigen.
 
+Ohne Erstattungsrichtlinie eröffnet ein bezahlter Platz, den du ablehnst oder stornierst, einen Erstattungsfall über den gesamten Restbetrag. Du genehmigst ihn oder lehnst ihn ab. Storniert eine Person ihren Platz selbst, wird kein Fall eröffnet.
+
 > **Wer das tun kann:** Veranstaltungsleitung und Space-Leitung; Zahlungen am Schalter durch Teammitglieder mit Check-in-Zugang.

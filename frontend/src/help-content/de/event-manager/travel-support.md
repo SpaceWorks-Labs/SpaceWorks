@@ -7,6 +7,8 @@ modules: event_reimbursements
 ---
 **Reiseunterstützung** ist ein Zusatz für Veranstaltungen. Leute bitten um Hilfe bei den Reisekosten, du bietest begrenzte Förderungen aus einem festen Budget an, sie machen tatsächliche Auslagen mit Belegen geltend, und das Finanzteam entscheidet über jeden Antrag. Das Programm erfasst Erstattungen und geschuldete Beträge; es sendet selbst nie Geld.
 
+Anträge gibt es hier nur für Reise und Unterkunft. Geld, das für Material für eine Veranstaltung ausgegeben wurde, erfasst du als Ausgabe im Kassenbuch: Wähle in **Finanzen** unter **Veranstaltungsgeld** die Veranstaltung, drücke **Eine Ausgabe für diese Veranstaltung hinzufügen** und hänge den Beleg an.
+
 ## Das Programm einrichten
 
 1. Öffne die Veranstaltung, dann **Mehr**, dann **Reiseunterstützung**, dann **Programm und Budget**. Du brauchst die Finanzberechtigung und eine verifizierte Sitzung.

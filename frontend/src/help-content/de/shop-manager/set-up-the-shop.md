@@ -46,8 +46,8 @@ Wenn du **Verbrauchsmaterial aus dem Inventar verkaufen** ausschaltest, werden n
 | Online-Reservierung | 15 Minuten | 5–120 Minuten |
 | Reservierung bei Zahlung am Empfang | 48 Stunden | 1–720 Stunden |
 | Rückgabefrist | 14 Tage nach der Zahlung | 0–365 Tage; null bedeutet keine Rückgaben |
-| Erste Abholerinnerung | 3 Tage nach Bereitstellung | 1–90 Tage |
-| Zweite Abholerinnerung | 7 Tage nach Bereitstellung | 1–180 Tage, nach der ersten Erinnerung |
+| Erste Abholerinnerung | 3 Tage nach der Zahlung | 1–90 Tage |
+| Zweite Abholerinnerung | 7 Tage nach der Zahlung | 1–180 Tage, nach der ersten Erinnerung |
 | Nicht abgeholte stornieren nach | 30 Tage | 1–365 Tage |
 | Abholhinweis | Leer | Bis zu 300 Zeichen: wo und wann Käufer:innen abholen |
 | Shop-Regeln | Leer | Bis zu 2.000 Zeichen, vor dem Bestellen und Bezahlen angezeigt |

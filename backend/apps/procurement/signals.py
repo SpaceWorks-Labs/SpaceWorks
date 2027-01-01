@@ -10,7 +10,7 @@ from apps.audit.services import record
 from apps.core.lock_order import lock_makerspaces
 from apps.core.makerspace_admission import archived_authority
 from apps.makerspaces import limits
-from apps.procurement.models import ToBuyReceipt
+from apps.procurement.models import ToBuyItem, ToBuyReceipt
 
 logger = logging.getLogger(__name__)
 
@@ -19,6 +19,8 @@ logger = logging.getLogger(__name__)
 def lock_receipt_storage_owner(sender, instance, using, **kwargs):
     if instance.object_key and instance.size_bytes:
         lock_makerspaces((instance.to_buy_item.makerspace_id,), role="write", using=using, serialize=True)
+    # A cascade from the item deletes receipts first: take the item before any receipt, as the routes do.
+    ToBuyItem.objects.using(using).select_for_update().filter(pk=instance.to_buy_item_id).values_list("pk").first()
 
 
 @receiver(post_delete, sender=ToBuyReceipt)

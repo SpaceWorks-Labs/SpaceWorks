@@ -26,7 +26,9 @@ from apps.accounts.staff_identity import person_q
 
 logger = logging.getLogger(__name__)
 
-LOGIN_METHODS_CACHE_KEY = "accounts:login_methods:last_known_good:v1"
+# v2: 0.9.3 reads v1 and builds its model from every field in it, so a field it does not know would fail sign-in
+# after a rollback while the database cannot be read. Change the version whenever `_SWITCH_FIELDS` changes.
+LOGIN_METHODS_CACHE_KEY = "accounts:login_methods:last_known_good:v2"
 _SWITCH_FIELDS = (
     "password_enabled",
     "social_enabled",

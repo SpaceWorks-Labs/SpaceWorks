@@ -111,3 +111,12 @@ def test_failed_member_accounts_read_without_cache_fails_open(monkeypatch, caplo
         assert member_identity.member_accounts_enabled() is True
 
     assert "member_accounts_read_failed" in caplog.text
+
+
+def test_the_login_methods_cache_version_belongs_to_its_fields():
+    """After a rollback the old release reads this key with its own model: new fields need a new version."""
+    assert login_methods.LOGIN_METHODS_CACHE_KEY == "accounts:login_methods:last_known_good:v2"
+    assert login_methods._SWITCH_FIELDS == (
+        "password_enabled", "social_enabled", "phone_enabled", "self_registration_enabled", "mfa_enabled",
+        "google_enabled", "apple_enabled", "github_enabled", "clerk_enabled", "passkeys_enabled",
+    ), "change the cache version together with the fields"

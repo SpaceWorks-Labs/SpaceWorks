@@ -1,16 +1,22 @@
 """A backup whose worker died ends as failed; a living one is never touched, and a late one changes nothing."""
 
 import uuid
+from datetime import timedelta
 from types import SimpleNamespace
 
 import pytest
+from django.db import connection
+from django.test.utils import CaptureQueriesContext
+from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from apps.backup import services_archive_failures as failures
 from apps.backup import services_archives
 from apps.backup.archive_integrity import mark_damaged
 from apps.backup.models import BackupArchive, MakerspaceRestoreOperation
 from apps.backup.operation_lock import deployment_operation_lock
 from apps.makerspaces.models import Makerspace
+from apps.tenant_migration.models import SourceMigrationGate
 
 
 pytestmark = pytest.mark.django_db
@@ -186,3 +192,38 @@ def test_a_true_leftover_of_an_unfinished_build_is_still_removed(deleted):
     failures.retry_owed_removals()
 
     assert archive.object_key in deleted
+
+
+@pytest.mark.parametrize("state", ["quiesced", "migrated_out"])
+def test_the_clean_up_of_a_closed_space_touches_only_its_own_row_and_files(deleted, state):
+    """The write guard admits this clean-up while the space is closed or has moved out, under exactly this condition."""
+    dead = _archive()
+    space = dead.makerspace
+    finished = _archive(BackupArchive.Status.PROMOTING)
+    BackupArchive.objects.filter(pk=finished.pk).update(makerspace=space)
+    services_archives._commit_archive_available(finished.pk, finished.build_holder, {}, 1, "0" * 64)
+    other = _archive(BackupArchive.Status.PENDING)
+    BackupArchive.objects.filter(pk=dead.pk).update(
+        status=BackupArchive.Status.FAILED, staging_object_key=f"{_staging(dead)}x.tar.age")
+    now = timezone.now()
+    SourceMigrationGate.objects.update_or_create(makerspace=space, defaults={
+        "state": state, "owner_id": SourceMigrationGate.new_owner_id(),
+        "heartbeat_at": now, "lease_expires_at": now + timedelta(hours=1)})
+    deleted.clear()
+
+    def others():
+        return (list(BackupArchive.objects.exclude(pk=dead.pk).order_by("pk").values()),
+                Makerspace.objects.filter(pk=space.pk).values().get(), AuditLog.objects.count())
+
+    kept, before = others(), BackupArchive.objects.filter(pk=dead.pk).values().get()
+    with CaptureQueriesContext(connection) as queries:
+        failures.retry_owed_removals()
+
+    written = {row["sql"].split()[1].strip('"') for row in queries if row["sql"].startswith("UPDATE")}
+    assert written == {"backup_backuparchive"}
+    assert not [row["sql"] for row in queries if row["sql"].startswith(("INSERT", "DELETE"))]
+    assert others() == kept
+    after = BackupArchive.objects.filter(pk=dead.pk).values().get()
+    assert {key for key in after if after[key] != before[key]} == {"staging_object_key", "updated_at"}
+    assert set(deleted) == {_staging(dead), f"{_staging(dead)}x.tar.age", dead.object_key}
+    assert not {finished.object_key, other.object_key} & set(deleted)

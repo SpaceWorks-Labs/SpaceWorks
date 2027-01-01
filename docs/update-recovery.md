@@ -34,8 +34,18 @@ SpaceWorks; the guard could not be set up and nothing was written to them.
 A few technical tables are not watched: `operations_periodictaskrun` (when each scheduled job last ran),
 `events_eventprogrammesweepcursor`, `payments_financesweepcursor` and `operations_reportrollupcursor`
 (where a scheduled job continues next time), and `spaceworks_cache` (rate limits and temporary values on an
-installation without Redis). The rollback empties `spaceworks_cache`, as a Redis restart would, so that no
-used one-time value returns. A table is watched again as soon as a release adds a column to it.
+installation without Redis). The rollback keeps the cache entries the backup held; entries that have expired
+are ignored. A table is watched again as soon as a release adds a column to it.
+
+**How long a way back is offered.** `--rollback` works only while nothing has been written to the database
+since the update finished its migrations. On a site that people use, that is often minutes. Messages that were
+already waiting in the queue go out as soon as the new release starts (mail, push, chat, webhooks, reports that
+fell due while the site was down). They reached people, so they end the offer; the refusal names the tables and
+says how many messages were sent. The one-time "your profile is open" notices wait until no way back is on offer.
+
+After that, the way back is a restore of the backup taken before the update
+([Roll back an upgrade](backup-and-restore.md#roll-back-an-upgrade)): it loses everything written since, and it
+does not take back a message that was already sent.
 
 Before it stops anything, the updater asks the new release whether a migration would refuse data that is already there
 (`manage.py preflight_upgrade`, which only reads). If so it names the entries and what to change, and the old release

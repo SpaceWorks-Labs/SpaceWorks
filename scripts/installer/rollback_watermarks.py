@@ -17,8 +17,8 @@ NAME_LIMIT = 50
 EXCLUSIONS = {
     # Idle scheduler ticks record their own diagnostics.
     ("public", "operations_periodictaskrun"): ("scheduler_bookkeeping", {"id", "name", "last_run_at", "last_error"}),
-    # The cache of an installation without Redis: rate limits and temporary values. The rollback
-    # empties it (rollback-state.py), so no used one-time value comes back with the old database.
+    # The cache of an installation without Redis: rate limits, short-lived "already used" marks and other
+    # temporary values. The rollback keeps what the backup held; expired rows are ignored by the cache.
     ("public", "spaceworks_cache"): ("temporary_cache", {"cache_key", "value", "expires"}),
     # Where a sweep continues next tick. It moves with nothing to do; whatever a sweep does to a
     # record is written to that record's own table, which stays guarded.
@@ -162,6 +162,9 @@ def arm(cursor, backup, registry):
             RETURN NULL;
         END;
         $$;
+        -- The app reads whether a way back is still on offer (table names only), to hold notices until not.
+        GRANT USAGE ON SCHEMA spaceworks_rollback TO PUBLIC;
+        GRANT SELECT ON spaceworks_rollback.activity TO PUBLIC;
     """ % NAME_LIMIT)
     for table, columns in tables.items():
         if exclusion(table, columns):

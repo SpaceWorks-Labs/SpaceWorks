@@ -2,7 +2,6 @@ from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
 
 from apps.makerspaces.account_profile import account_profile_for
-from apps.makerspaces.notifications_profile_open import send_open_notices
 from apps.makerspaces.public_profile_handles import ensure_default_handle
 from apps.operations.sweep_isolation import keep_going
 
@@ -23,13 +22,13 @@ class Command(BaseCommand):
             else:
                 skipped += 1
         self.stdout.write(self.style.SUCCESS(f"Handles claimed: {claimed}; left to choose at sign-in: {skipped}."))
-        # The other one-off of an update: open the missing profiles and write their notices now, before the
-        # rollback checkpoint. Left to the hourly sweep, this work would refuse the rollback of the update.
+        # The other one-off of an update: open the missing profiles now, before the rollback checkpoint. Their
+        # "your profile is open" notices are not queued here: the hourly sweep does that once no way back to
+        # the old release is on offer (decision 2463), because the worker delivers after the checkpoint.
         missing = (get_user_model().objects
                    .filter(account_kind="member", is_active=True, account_profile__isnull=True,
-                           retired_at__isnull=True, merged_into__isnull=True)
+                           retired_at__isnull=True, merged_into__isnull=True, is_walk_in=False)
                    .order_by("pk"))
         for user in missing.iterator():
             with keep_going("profile_open_backfill", user_id=user.pk):
                 account_profile_for(user)
-        send_open_notices()

@@ -645,7 +645,8 @@ bash scripts/update.sh --rollback
 Pause automatic deploys and any outside database writers first. The updater checks the verified
 pre-update dump and host snapshot. It exits with `rollback_post_update_activity` if it finds
 post-update activity, including audit entries, money changes and access changes. The message names
-the database tables that were written (names only, never content). Roll forward with
+the database tables that were written (names only, never content) and, if messages went out, how many. A message
+that was already waiting before the update and is sent afterwards counts too. Roll forward with
 a fixed release instead. If activity
 first appears after the updater stops local writers, it restarts the current release and records the
 abort in `deployment.log`.

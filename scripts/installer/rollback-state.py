@@ -4,6 +4,7 @@ import gzip
 import json
 import os
 from pathlib import Path
+import re
 from shutil import copyfileobj
 import sys
 from tempfile import TemporaryDirectory
@@ -66,6 +67,27 @@ def dump_with_snapshot(cursor, spec, backup, *, major=None):
     print(json.dumps(state))
 
 
+# One row per message handed to a provider, each channel once.
+SENT_TABLES = ("integrations_emaillog", "integrations_messagingdelivery", "integrations_notificationdeliverylog",
+               "notifications_memberpushdelivery")
+
+
+def sent_since(cursor, backup):
+    """Messages sent after the update began, by the time in the backup's name (UTC)."""
+    stamp = re.search(r"\d{8}T\d{6}Z", backup)
+    if not stamp:
+        return 0
+    total = 0
+    for table in SENT_TABLES:
+        cursor.execute("SELECT to_regclass(%s)", ["public." + table])
+        if cursor.fetchone()[0]:
+            cursor.execute(f"SELECT count(*) FROM public.{table} WHERE sent_at >= "
+                           "to_timestamp(%s, 'YYYYMMDD\"T\"HH24MISS\"Z\"')::timestamp AT TIME ZONE 'UTC'",
+                           [stamp.group()])
+            total += cursor.fetchone()[0]
+    return total
+
+
 def rotate_session_authority(cursor, backup):
     from django.apps import apps
     from django.contrib.sessions.models import Session
@@ -74,10 +96,6 @@ def rotate_session_authority(cursor, backup):
 
     from rest_framework_simplejwt.token_blacklist.models import BlacklistedToken, OutstandingToken
 
-    # The restored cache would bring used one-time values back; like a Redis restart, it starts empty.
-    cursor.execute("SELECT to_regclass('public.spaceworks_cache')")
-    if cursor.fetchone()[0]:
-        cursor.execute("DELETE FROM public.spaceworks_cache")
     action = "rollback.session_authority_rotated"
     if AuditLog.objects.filter(action=action, meta__backup=backup).exists():
         return
@@ -127,10 +145,14 @@ def main(action, name, oid, identity, backup):
                 dump_with_snapshot(cursor, spec, backup, major=database.server_version // 10000)
             else:
                 baseline = json.loads(Path("/rollback-input.json").read_text(encoding="utf-8"))
-                if action == "compare":
-                    compare(cursor, baseline["checkpoint"], backup, guarded=True)
-                else:
-                    compare(cursor, baseline, backup)
+                try:
+                    if action == "compare":
+                        compare(cursor, baseline["checkpoint"], backup, guarded=True)
+                    else:
+                        compare(cursor, baseline, backup)
+                except PostUpdateActivity as refusal:
+                    refusal.sent = sent_since(cursor, backup)
+                    raise
         return
 
     at("load the application")
@@ -165,7 +187,9 @@ def report_refusal(action, refusal):
               f"{names}. Nothing was written to them. Roll forward with a fixed release instead.", file=sys.stderr)
     else:
         kind = "writes"
-        print(f"rollback_post_update_activity: Post-update activity exists (tables: {names}). "
+        sent = getattr(refusal, "sent", 0)
+        told = f" {sent} messages were sent after the update." if sent else ""
+        print(f"rollback_post_update_activity: Post-update activity exists (tables: {names}).{told} "
               "Roll forward with a fixed release instead.", file=sys.stderr)
     if action in {"arm", "compare-backup"}:
         print(f"{kind}|{','.join(refusal.tables)}")

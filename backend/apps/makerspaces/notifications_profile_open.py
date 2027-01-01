@@ -5,10 +5,13 @@ Sent ONCE to each person whose legacy profile was merged without an explicit hid
 notification catalogue (translated in the recipient's language, preferences respected), minted in
 the person's home space because every envelope is space-scoped; it links to the profile settings.
 This sweep also backfills a profile row (and the default handle) for member accounts that have
-none yet. It rides the hourly membership sweep, one tenant at a time.
+none yet. It rides the hourly membership sweep, one tenant at a time. After an update it waits
+until no way back to the old release is on offer (decision 2463): sending writes rows, and the first
+written row ends that offer.
 """
 import logging
 
+from django.db import connection
 from django.utils.translation import gettext
 
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
@@ -54,6 +57,22 @@ def register():
     register_source(KIND, NotificationSource(eligible))
 
 
+def rollback_on_offer():
+    """The updater's write guard is armed and nothing has been written since."""
+    if connection.vendor != "postgresql":
+        return False
+    with connection.cursor() as cursor:
+        # Never armed (a new installation, or one set up without the updater): there is no such schema.
+        cursor.execute("SELECT to_regnamespace('spaceworks_rollback') IS NOT NULL")
+        if not cursor.fetchone()[0]:
+            return False
+        cursor.execute("SELECT has_schema_privilege('spaceworks_rollback', 'USAGE')")
+        if not cursor.fetchone()[0]:
+            return True  # armed, and this role cannot tell: waiting loses nothing
+        cursor.execute("SELECT EXISTS (SELECT 1 FROM spaceworks_rollback.activity)")
+        return not cursor.fetchone()[0]
+
+
 def send_open_notices():
     """Backfill missing profiles, then deliver pending notices. Returns the number sent."""
     from apps.accounts.models import User
@@ -64,6 +83,8 @@ def send_open_notices():
     from .models_account_profile import AccountProfile
     from .profile_images import home_space
 
+    if rollback_on_offer():
+        return 0
     for user in User.objects.filter(account_kind="member", is_active=True, account_profile__isnull=True,
                                     merged_into__isnull=True, retired_at__isnull=True)[:BATCH]:
         account_profile_for(user)

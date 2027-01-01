@@ -6,15 +6,20 @@ model, or a new job that writes with nothing to do, fails here and not on a serv
 
 import importlib.util
 from pathlib import Path
+import sys
 
 from botocore.client import BaseClient
 from django.apps import apps
 from django.conf import settings
 from django.core.management import call_command
 from django.db import connection, transaction
+from django.utils import timezone
 from django.utils.module_loading import import_string
 import pytest
 
+from apps.integrations.models_email import EmailLog
+from apps.makerspaces import notifications_profile_open
+from apps.makerspaces.models_account_profile import AccountProfile
 from apps.operations.cloud_jobs.catalog import LEGACY_ENTRIES
 from tests.accounts.account_factories import make_staff
 from tests.tenant_migration.source_gate_helpers import make_space
@@ -68,10 +73,36 @@ def scheduled_jobs():
     return sorted(beat | {path for _key, path, _minutes in LEGACY_ENTRIES})
 
 
+def update_one_off(monkeypatch):
+    """The updater's one-off, before it arms. The worker is stopped then, so nothing is delivered here."""
+    with monkeypatch.context() as stopped:
+        stopped.setattr("celery.app.task.Task.apply_async", lambda *args, **kwargs: None)
+        call_command("claim_default_handles", verbosity=0)
+
+
+def test_waiting_profile_notices_wait_until_no_way_back_is_on_offer(guard, monkeypatch):
+    space = make_space("held-notices")
+    make_staff(space, username="held-manager")
+    update_one_off(monkeypatch)
+    arm(guard)
+    assert notifications_profile_open.send_open_notices() == 0
+    assert written(guard) == []
+    space.save()  # somebody used the site: the way back is gone
+    assert notifications_profile_open.send_open_notices() == 1
+    assert notifications_profile_open.send_open_notices() == 0  # once per person
+
+
+def test_without_the_updater_the_notices_are_not_held(monkeypatch):
+    make_staff(make_space("never-armed"), username="fresh-manager")
+    update_one_off(monkeypatch)
+    assert notifications_profile_open.send_open_notices() == 1
+
+
 @pytest.mark.django_db(transaction=True)  # sweeps insist on autocommit, as in a worker
-def test_every_scheduled_job_leaves_an_idle_installation_untouched(guard, empty_bucket):
+def test_every_scheduled_job_leaves_an_idle_installation_untouched(guard, empty_bucket, monkeypatch):
     make_staff(make_space("idle-one-space"), username="idle-manager")
-    call_command("claim_default_handles", verbosity=0)  # the updater's one-off, before it arms
+    update_one_off(monkeypatch)
+    assert AccountProfile.objects.filter(open_notice_pending=True).exists()  # a notice is waiting
     checkpoint = arm(guard)
     found, failed = {}, {}
     for turn in (1, 2):
@@ -130,3 +161,26 @@ def test_health_checks_write_nothing(guard, client):
     for path in ("/api/v1/health/", "/api/v1/health/readiness/"):
         client.get(path)
     assert written(guard) == []
+
+
+def test_a_message_delivered_by_the_worker_after_the_checkpoint_is_named_and_counted(guard):
+    space = make_space("queued-before")
+    checkpoint = arm(guard)
+    EmailLog.objects.create(makerspace=space, to_email="a@example.org", subject="queued", sent_at=timezone.now())
+    with connection.cursor() as cursor:
+        with pytest.raises(guard.PostUpdateActivity) as refusal:
+            guard.compare(cursor, checkpoint, BACKUP, guarded=True)
+        assert "integrations_emaillog" in refusal.value.tables
+        assert updater_state().sent_since(cursor, BACKUP) == 1
+        assert updater_state().sent_since(cursor, "pre-update-29990101T000000Z-1.dump") == 0
+
+
+def updater_state():
+    sys.path.insert(0, str(SCRIPT.parent))
+    try:
+        spec = importlib.util.spec_from_file_location("rollback_state_tool", SCRIPT.parent / "rollback-state.py")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(SCRIPT.parent))
+    return module

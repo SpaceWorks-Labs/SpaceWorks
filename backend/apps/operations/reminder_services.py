@@ -15,6 +15,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.models import Makerspace
 from apps.operations.models_reminders import ReminderSchedule
 from apps.tenant_migration.gate_runtime import _boundary_shared_locks, tenant_write
@@ -113,6 +114,7 @@ def claim_reminders(*, makerspace, source, now=None, limit=200, normalize_claim=
     if type(limit) is not int or limit < 1:
         raise ValidationError(gettext("Claim limit must be a positive integer."))
     with _reminder_write(makerspace.pk):
+        lock_makerspace(makerspace.pk, role="write", no_key=True)  # the space before its reminder rows
         rows = list(
             _reminders(makerspace).select_for_update(skip_locked=True)
             .filter(makerspace=makerspace, source=source,

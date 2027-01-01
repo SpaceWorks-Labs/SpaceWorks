@@ -4,6 +4,7 @@ from apps.operations.cloud_jobs.contracts import JobsUnavailable
 
 
 import logging
+from contextlib import contextmanager
 from datetime import tzinfo
 from itertools import islice
 from zoneinfo import ZoneInfo
@@ -13,6 +14,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.local_time import to_local
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import feature_enabled, module_enabled
@@ -116,6 +118,15 @@ def _current_tenant(makerspace):
     ).first()
 
 
+@contextmanager
+def _admitted(makerspace):
+    """One write of the sweep under the space's row lock: a space that stopped taking writes refuses, and the
+    work is found again on a later round. The sweep's gate boundary alone admits nothing."""
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write", no_key=True)
+        yield
+
+
 def _run_source(makerspace, source, now, local_tz, limit, counts):
     if source.waits_for_quiet_hours:
         from apps.integrations.quiet_hours import quiet_until
@@ -124,10 +135,11 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
             return
     for subject in bounded.items(islice(source.discover(makerspace, now, limit, local_tz), limit)):
         try:
-            schedule_reminders(
-                makerspace=makerspace, source=source.key, subject=subject.subject,
-                kind=subject.kind, due_at=subject.due_at, offsets=subject.offsets,
-            )
+            with _admitted(makerspace):
+                schedule_reminders(
+                    makerspace=makerspace, source=source.key, subject=subject.subject,
+                    kind=subject.kind, due_at=subject.due_at, offsets=subject.offsets,
+                )
         except JobsUnavailable:
             raise
         except Exception as exc:
@@ -143,7 +155,8 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
         for row_id in bounded.items(handover.due_ids(makerspace, source, now, limit)):
             _one_step(makerspace, source, row_id, now, local_tz, counts)
         return
-    handover.take_over(makerspace, source, now)
+    with _admitted(makerspace):
+        handover.take_over(makerspace, source, now)
     for row in bounded.items(claim_reminders(makerspace=makerspace, source=source.key, now=now, limit=limit,
                               normalize_claim=source.normalize_claim)):
         try:
@@ -156,10 +169,11 @@ def _run_source(makerspace, source, now, local_tz, limit, counts):
             handover.keep_due(makerspace, source, row.pk, now, claim_token=row.claim_token)
             continue
         counts[outcome] += 1
-        complete_reminder(
-            makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
-            now=now, failed=outcome == "failed",
-        )
+        with _admitted(makerspace):
+            complete_reminder(
+                makerspace=makerspace, reminder_id=row.pk, claim_token=row.claim_token,
+                now=now, failed=outcome == "failed",
+            )
 
 
 def _one_step(makerspace, source, row_id, now, local_tz, counts):

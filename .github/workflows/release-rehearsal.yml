@@ -115,6 +115,9 @@ jobs:
       - name: Generate throwaway keys
         run: python scripts/ci/throwaway_keys.py >> "$GITHUB_ENV"
 
+      - name: Tools the tests look for
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends gettext
+
       - name: Run them
         working-directory: backend
         run: >-
@@ -124,15 +127,28 @@ jobs:
           tests/test_line_install_02_continuity.py
           tests/r2_tidy_local/test_check_rules_mojibake.py
           tests/r2_tidy_local/test_check_rules_paperwork.py
+          tests/test_host_orchestration_surface_h1a.py
+          tests/test_settings_file_helper.py
+          tests/fork_parity/test_fx_m_deploy.py
+          tests/cloud/recipes/test_manifests.py
+          tests/i18n/test_catalogue_drift.py
+
+      - name: Run the ones that need root
+        working-directory: backend
+        run: >-
+          sudo -E env "PATH=$PATH" python -m pytest -rs -p no:cacheprovider --junitxml="$RUNNER_TEMP/host-root-tests.xml"
+          tests/fork_parity/test_protected_recovery_toolchain.py
+          tests/test_line_install_02_records.py
+          tests/cloud/installer/test_state_and_failure_paths.py
 
       - name: Refuse a skipped test
         shell: bash
         run: |
-          python - "$RUNNER_TEMP/host-tests.xml" <<'EOF'
+          python - "$RUNNER_TEMP/host-tests.xml" "$RUNNER_TEMP/host-root-tests.xml" <<'EOF'
           import sys
           import xml.etree.ElementTree as ET
 
-          cases = list(ET.parse(sys.argv[1]).iter("testcase"))
+          cases = [case for report in sys.argv[1:] for case in ET.parse(report).iter("testcase")]
           skipped = [f'{c.get("classname")}::{c.get("name")}' for c in cases if c.find("skipped") is not None]
           if skipped or not cases:
               sys.exit("skipped here, so nothing runs them:\n" + "\n".join(skipped))

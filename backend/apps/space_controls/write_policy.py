@@ -70,13 +70,17 @@ SETTLEMENT_OPERATIONS = frozenset({
 # Privacy retention that also runs while the tenant is paused (decision 1621).
 PAUSED_RETENTION_OPERATIONS = frozenset({
     "evidence_object_expiry", "evidence_abandoned_upload_cleanup", "expired_data_export_purge",
+    # Temporary card photos and card files are promised gone after 7 days. A batch stalled past that is closed for it.
+    "card_photo_batch_expiry",
+    # Who worked at a shared station, and when: kept for KIOSK_OPERATOR_LEASE_RETENTION_SECONDS.
+    "kiosk_operator_lease_cleanup",
 })
 # Sweeps that only deliver, expire, retain or reconcile what already exists.
 READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | PAUSED_RETENTION_OPERATIONS | frozenset({
     "auto_stop", "canonical_retention", "event_approval_digest", "event_asset_work",
     "event_certificate_resume", "event_judging_notices", "event_submission_integrity",
     "free_channel_drain", "github_contributions_refresh", "inventory_stock_snapshot",
-    "issue_missing_bills", "kiosk_operator_lease_cleanup", "kiosk_replay_cleanup", "loan_pickup_expiry", "loan_waitlist_lapse",
+    "issue_missing_bills", "kiosk_replay_cleanup", "loan_pickup_expiry", "loan_waitlist_lapse",
     "member_push_recovery", "membership_admission_expiry", "membership_admission_release",
     "messaging_stop_consents",
     "notification_contract_outbox", "notification_escalation", "notification_legacy_inbound",
@@ -86,8 +90,6 @@ READ_ONLY_OPERATIONS = SETTLEMENT_OPERATIONS | PAUSED_RETENTION_OPERATIONS | fro
     # Device adapters (NCA audit 0.12.0): push delivery and byte/telemetry retention create nothing new, and the
     # safety pass only powers an idle machine off or ends an over-cap session, which protects people (decision 332b).
     "devices.adapter_webhook", "devices.adapter_retention", "devices.adapter_safety",
-    # A card photo batch stalled past its expiry is closed and its temporary photos deleted (retention).
-    "card_photo_batch_expiry",
     # Tells the wallets what a card already says (renewed, ended); a wrongly valid pass must not outlive a read-only space.
     "wallet_pass_refresh",
     # The machine-access "ends within a week" reminder delivers a notice about an existing grant.

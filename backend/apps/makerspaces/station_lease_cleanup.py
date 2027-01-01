@@ -26,7 +26,7 @@ def purge_expired_operator_leases(*, now=None, tenant_limit=500):
     """Delete leases past ``expires_at + retention`` and revocations past expiry.
 
     One skip-and-count source-gate boundary per makerspace, in bounded PK order, so a
-    migrating tenant is skipped (and counted) rather than written to.
+    migrating tenant is skipped (and counted) rather than written to. A paused one is cleaned.
     """
     from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write

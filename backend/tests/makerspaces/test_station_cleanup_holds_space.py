@@ -1,4 +1,4 @@
-"""The daily removal of old kiosk sign-ins is a write of the space: it holds the space and skips one that is paused."""
+"""The daily removal of old kiosk sign-ins is a write of the space: it holds the space, and a space that is being moved waits."""
 from datetime import timedelta
 from uuid import uuid4
 
@@ -9,7 +9,7 @@ from apps.makerspaces import station_lease_cleanup
 from apps.makerspaces.models import Station
 from apps.makerspaces.models_station_leases import StationOperatorLease, StationSessionRevocation
 from tests.account_split.sweep_g1_helpers import event_staff
-from tests.closed_space_helpers import close
+from tests.closed_space_helpers import close, move_out
 from tests.makerspaces.test_kiosk_stations import kiosk_settings, kiosk_space  # noqa: F401
 
 pytestmark = pytest.mark.django_db
@@ -45,10 +45,10 @@ def test_both_removals_hold_the_space_first(monkeypatch):
     assert (counts["leases"], counts["revocations"], _left(space)) == (1, 1, (0, 0))
 
 
-@pytest.mark.parametrize("how, left", [("archived", (0, 0)), ("suspended", (1, 1))])
-def test_an_archived_space_is_cleaned_and_a_paused_one_waits(how, left):
+@pytest.mark.parametrize("how, left", [("archived", (0, 0)), ("suspended", (0, 0)), ("migrated_out", (1, 1))])
+def test_an_archived_or_paused_space_is_cleaned_and_a_moved_one_waits(how, left):
     now = timezone.now()
     shut, other = _old_rows(f"station-{how}", now), _old_rows(f"station-open-{how}", now)
-    close(shut, how)
+    move_out(shut) if how == "migrated_out" else close(shut, how)
     station_lease_cleanup.purge_expired_operator_leases(now=now)
     assert (_left(shut), _left(other)) == (left, (0, 0))

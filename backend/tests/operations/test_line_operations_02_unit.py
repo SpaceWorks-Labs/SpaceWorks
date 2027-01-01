@@ -1,3 +1,4 @@
+import csv
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal
 from inspect import signature
@@ -12,6 +13,7 @@ from apps.admin_api.bulk_import_members import normalise
 from apps.admin_api.bulk_import_parsers import InvalidDelimitedFile, delimited_rows
 from apps.admin_api.import_sources_sheets import SheetImportError, fetch_sheet
 from apps.analytics import grafana_client
+from apps.data_export.archive import configure_portable_csv_reader
 from apps.operations import reports_tax_gst, reports_tax_gst_json
 from apps.operations.report_definitions_existing import EXISTING_REPORT_DEFINITIONS
 from apps.operations.report_member_scope import SCOPED_MEMBER_REPORT_KEYS
@@ -131,6 +133,11 @@ class ReportRegressions(SimpleTestCase):
 
 
 class ImportAndTransportRegressions(SimpleTestCase):
+    def setUp(self):
+        # An archive read earlier in the same process leaves csv's process-wide limit raised.
+        self.addCleanup(csv.field_size_limit, csv.field_size_limit())
+        configure_portable_csv_reader()
+
     def test_oversized_and_malformed_upload_cells_return_validation_errors(self):
         for content in (b"name\n" + b"x" * 200_000, b'name\n"unterminated'):
             with self.subTest(size=len(content)), self.assertRaises(InvalidDelimitedFile) as error:

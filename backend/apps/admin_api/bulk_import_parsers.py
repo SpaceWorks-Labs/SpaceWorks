@@ -27,11 +27,27 @@ class InvalidDelimitedFile(ValueError):
     pass
 
 
+# csv's own default, checked here too: its limit is process-wide and reading a portable archive raises it.
+CELL_MAX_CHARS = 131072
+
+
+def _too_long(record):
+    cells = record.values() if isinstance(record, dict) else record
+    return any(_too_long(cell) if isinstance(cell, list) else len(cell or "") > CELL_MAX_CHARS for cell in cells)
+
+
 def csv_records(reader):
+    refusal = gettext("A cell in this file is too long or malformed.")
     try:
-        yield from reader
+        header = getattr(reader, "fieldnames", None)
+        if header and _too_long(header):
+            raise InvalidDelimitedFile(refusal)
+        for record in reader:
+            if _too_long(record):
+                raise InvalidDelimitedFile(refusal)
+            yield record
     except csv.Error:
-        raise InvalidDelimitedFile(gettext("A cell in this file is too long or malformed.")) from None
+        raise InvalidDelimitedFile(refusal) from None
 
 
 def rows_from_upload(uploaded_file):

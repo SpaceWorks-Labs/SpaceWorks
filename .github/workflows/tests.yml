@@ -283,6 +283,25 @@ jobs:
           TOMBSTONED_APPS: bookings,devices,event_reimbursements,events,id_programmes,maintenance,notifications,payments_rail,presence,procurement,shop,tenant_migration,warranty
         run: bash scripts/dev.sh test -q tests/tombstone
 
+  backend-rls:
+    needs: [plan, test-image]
+    if: ${{ !cancelled() && needs.plan.result == 'success' && needs.plan.outputs.mode == 'full' }}
+    name: backend tests (row-level security, runtime role)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ needs.plan.outputs.ref }}
+
+      - uses: ./.github/actions/test-image
+
+      # The shards run as the database owner, which row-level security does not bind. Here every test connects as the
+      # runtime role. tests/tenant_rls stays in the shards: it creates and switches its own probe roles, which needs the owner.
+      - name: Run as the narrow runtime role
+        run: bash scripts/dev.sh test -v --narrow-role tests/_narrow tests/events/test_states_loan_context_evtb2.py
+
   frontend:
     needs: plan
     if: ${{ needs.plan.outputs.web != '[]' }}
@@ -388,7 +407,7 @@ jobs:
 
   result:
     name: tests result
-    needs: [plan, contracts, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    needs: [plan, contracts, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, backend-rls, frontend, areas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -408,6 +427,7 @@ jobs:
             "backend-heavy": {"result": "${{ needs.backend-heavy.result }}"},
             "backend-migrations": {"result": "${{ needs.backend-migrations.result }}"},
             "backend-tombstone": {"result": "${{ needs.backend-tombstone.result }}"},
+            "backend-rls": {"result": "${{ needs.backend-rls.result }}"},
             "frontend": {"result": "${{ needs.frontend.result }}"},
             "areas": {"result": "${{ needs.areas.result }}"}}
           MODE: ${{ needs.plan.outputs.mode }}
@@ -419,7 +439,7 @@ jobs:
   # required check would count as passed).
   full-suite:
     name: ${{ needs.plan.outputs.mode == 'full' && 'full suite' || 'full suite not requested' }}
-    needs: [plan, contracts, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, frontend, areas]
+    needs: [plan, contracts, test-image, backend, backend-heavy, backend-migrations, backend-tombstone, backend-rls, frontend, areas]
     if: ${{ always() }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -439,6 +459,7 @@ jobs:
             "backend-heavy": {"result": "${{ needs.backend-heavy.result }}"},
             "backend-migrations": {"result": "${{ needs.backend-migrations.result }}"},
             "backend-tombstone": {"result": "${{ needs.backend-tombstone.result }}"},
+            "backend-rls": {"result": "${{ needs.backend-rls.result }}"},
             "frontend": {"result": "${{ needs.frontend.result }}"},
             "areas": {"result": "${{ needs.areas.result }}"}}
           MODE: ${{ needs.plan.outputs.mode }}

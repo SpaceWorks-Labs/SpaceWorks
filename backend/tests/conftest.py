@@ -369,7 +369,7 @@ def open_new_machines():
     pre_save.disconnect(sender=Machine, dispatch_uid="tests.open_new_machines")
 
 
-# LOCAL ONLY (R3 test phase): `--narrow-role` runs the whole session as the narrow runtime role
+# `--narrow-role` runs the whole session as the narrow runtime role
 # spaceworks_app (RLS enforce), not the owner. Off unless the flag is passed.
 def pytest_addoption(parser):
     parser.addoption("--narrow-role", action="store_true", default=False,

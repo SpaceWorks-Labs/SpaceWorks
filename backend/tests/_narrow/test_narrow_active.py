@@ -8,7 +8,7 @@ pytestmark = pytest.mark.django_db
 
 @pytest.fixture(autouse=True)
 def _only_under_narrow_role(request):
-    # The session reconnects as the narrow role only under the LOCAL-ONLY --narrow-role option (tests/conftest.py).
+    # The session reconnects as the narrow role only under the --narrow-role option (tests/conftest.py).
     if not request.config.getoption("--narrow-role"):
         pytest.skip("needs --narrow-role")
 

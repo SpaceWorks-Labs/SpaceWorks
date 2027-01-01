@@ -1,4 +1,4 @@
-"""LOCAL ONLY (never committed): run the suite as the narrow runtime role, not the owner.
+"""Run the suite as the narrow runtime role, not the owner.
 
 Enabled by ``--narrow-role`` (option and session fixture in tests/conftest.py). After pytest-django has created and migrated the
 test database as the owner/superuser (post_migrate also ran rls_sync, so every policy exists),

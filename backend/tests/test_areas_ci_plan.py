@@ -221,7 +221,7 @@ def test_a_draft_into_main_with_shared_changes_stays_quick_with_the_guards(histo
 
 
 def test_the_parts_load_the_shared_image_and_still_run_without_it():
-    for name in ("backend", "backend-heavy", "backend-migrations", "backend-tombstone"):
+    for name in ("backend", "backend-heavy", "backend-migrations", "backend-tombstone", "backend-rls"):
         assert JOBS[name]["needs"] == ["plan", "test-image"], name
         assert JOBS[name]["if"].startswith("${{ !cancelled() && needs.plan.result == 'success'"), name
         assert any(step.get("uses") == "./.github/actions/test-image" for step in JOBS[name]["steps"]), name
@@ -295,3 +295,13 @@ def test_a_full_run_switches_the_release_guards_on_and_dev_sh_passes_the_switch_
     assert step["env"]["FLOW_GUARD_RELEASE"] == "${{ needs.plan.outputs.mode == 'full' && '1' || '' }}"
     runner = (ROOT / "scripts/dev.sh").read_text(encoding="utf-8")
     assert 'TEST_ENV+=(-e "FLOW_GUARD_RELEASE=$FLOW_GUARD_RELEASE")' in runner
+
+
+def test_a_full_run_runs_the_row_level_security_files_as_the_runtime_role():
+    job = JOBS["backend-rls"]
+    assert "needs.plan.outputs.mode == 'full'" in job["if"]
+    command = job["steps"][-1]["run"]
+    assert "--narrow-role" in command
+    for path in (word for word in command.split() if word.startswith("tests/")):
+        assert (ROOT / "backend" / path).exists(), path
+    assert "tests/_narrow" in command

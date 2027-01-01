@@ -13,7 +13,7 @@ import os
 import sys
 
 FULL_JOBS = ("plan", "contracts", "backend", "backend-heavy", "backend-migrations", "backend-tombstone",
-             "frontend")
+             "backend-rls", "frontend")
 
 
 def failures(needs: dict, full: bool) -> list[str]:

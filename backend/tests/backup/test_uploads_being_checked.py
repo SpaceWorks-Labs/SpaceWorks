@@ -28,6 +28,17 @@ def test_a_backup_says_how_many_uploads_were_still_being_checked():
     facts = lost_files.account(SimpleNamespace(scope="platform", makerspace_id=None, pk=None), [], [])
     assert facts["uploads_still_checked"] == 1 == pending_uploads.count()
     assert lost_files.files_missing({"storage": facts}) == 0
+    assert lost_files.uploads_still_checked({"storage": facts}) == 1 and lost_files.uploads_still_checked({}) == 0
+
+
+def test_the_space_backup_page_says_how_many_uploads_were_left_out():
+    from django.template.loader import render_to_string
+
+    item = {"archive": SimpleNamespace(completed_at=None, size_bytes=1, pk=1, get_trigger_display="Manual"),
+            "scope": "space", "restorable": False, "files_missing": 0, "uploads_checked": 2}
+    page = render_to_string("admin/backup/space_backup.html",
+                            {"timeline": [item], "space": SimpleNamespace(pk=1, name="Lab")})
+    assert "2 uploads were still being checked and are not in it." in page
 
 
 class _Rows:

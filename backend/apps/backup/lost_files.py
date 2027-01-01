@@ -51,6 +51,11 @@ REMOVED = {
 }
 
 
+def uploads_still_checked(manifest):
+    """Uploads that were still being checked when it was made: not in it, and not a loss (decision 2468)."""
+    return (manifest or {}).get("storage", {}).get("uploads_still_checked", 0)
+
+
 def files_missing(manifest):
     """How many files this backup does not hold because the store no longer had them."""
     return len((manifest or {}).get("storage", {}).get(NOT_CAPTURED, ()))

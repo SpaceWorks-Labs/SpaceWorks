@@ -165,5 +165,5 @@ DEPENDENCIES = {
     "apps/events/judging/peoples_choice.py::require_live":
         "d9ff28e8a9af10a2b98f025714e941ef19d22081c6131857a27fa6571af7776e",
     "apps/events/services_core.py::_may_promote":
-        "2573c38576d1bedc063d744429d23819c3fc74e11749b5ed91b0d9c4a390cff7",
+        "58705b9d782803612197425d5d32371377f5dc61825b8cbf0e366d6c8970d6be",
 }

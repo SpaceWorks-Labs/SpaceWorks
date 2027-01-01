@@ -73,7 +73,7 @@ def waiting(monkeypatch):
 
     rows, calls = {EmailLog: _Rows(), NotificationDeliveryLog: _Rows()}, SimpleNamespace(sent=[], closed=[], told=[])
     monkeypatch.setattr(notification_cutover, "state",
-                        lambda: SimpleNamespace(activated_at=timezone.now() - 30 * 24 * HOUR))
+                        lambda *_rest: SimpleNamespace(activated_at=timezone.now() - 30 * 24 * HOUR))
     monkeypatch.setattr(notifications_p2_alerts, "notify_not_sent",
                         lambda log, count: calls.told.append((log.makerspace_id, log.pk, count)))
     monkeypatch.setattr(budget_config, "free_profile", lambda: False)

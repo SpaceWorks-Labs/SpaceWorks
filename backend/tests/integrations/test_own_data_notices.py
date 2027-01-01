@@ -18,7 +18,7 @@ def space(monkeypatch):
     """A space that chose who hears about the event, and did not choose the person it is about."""
     monkeypatch.setattr(recipients, "has_selection", lambda *args: True)
     monkeypatch.setattr(recipients, "requester_selected", lambda *args: False)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space, **_more: True)
     return SimpleNamespace(pk=4, refresh_from_db=lambda: None)
 
 

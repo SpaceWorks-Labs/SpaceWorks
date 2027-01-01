@@ -66,7 +66,7 @@ def test_a_changed_permission_reaches_the_member(monkeypatch, stored, expected):
 
     row = SimpleNamespace(user_id=8, can_refer=stored, can_verify=False, makerspace=SPACE)
     monkeypatch.setattr(notices.rbac, "scope_notification_policy", lambda *_, **__: _rows(row))
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
     monkeypatch.setattr("apps.makerspaces.platform.module_enabled", lambda *_: True)
 
     assert source_eligible(_envelope(notices.KIND, notices.EVENT,
@@ -79,7 +79,7 @@ def test_money_recorded_as_dealt_with_reaches_the_member(monkeypatch, member, ex
 
     payment = SimpleNamespace(member_id=member, makerspace=SPACE)
     monkeypatch.setattr(notices, "scoped", lambda *_: _rows(payment))
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
 
     assert source_eligible(_envelope(notices.SOURCE, notices.EVENT, context={"payment_id": 7})) is expected
 

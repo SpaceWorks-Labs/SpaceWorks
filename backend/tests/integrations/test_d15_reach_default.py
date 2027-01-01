@@ -194,7 +194,7 @@ def _staff(monkeypatch, row, context, **options):
 
     envelope = _world(monkeypatch, row, "member", audience="staff", **options)
     envelope.context = context
-    monkeypatch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda *_: [8])
+    monkeypatch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda *_, **_more: [8])
     return envelope
 
 

@@ -31,7 +31,7 @@ def _eligible(monkeypatch, row, *, drop=(), without=()):
     matter = (source_kind, event, feature, stream, modules, capabilities)
     envelope = _world(monkeypatch, matter, "member", audience=audience, drop=drop)
     envelope.makerspace.enabled_features = [key for key in envelope.makerspace.enabled_features if key not in without]
-    monkeypatch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda *_: [8])
+    monkeypatch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda *_, **_more: [8])
     return notification_resolution.eligible(envelope)
 
 

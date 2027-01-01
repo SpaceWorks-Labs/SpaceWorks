@@ -39,7 +39,7 @@ def test_an_own_smtp_account_counts_only_after_its_test(platform, settings):
 def test_a_broken_provider_is_not_ready(platform, monkeypatch):
     platform.works = True
 
-    def broken(space, tenant):
+    def broken(space, tenant=False):
         raise ValueError("unreadable")
     monkeypatch.setattr("apps.integrations.mail_providers.selection.stored_config", broken)
     assert email.makerspace_email_enabled(Makerspace(pk=1, email_provider="resend")) is False

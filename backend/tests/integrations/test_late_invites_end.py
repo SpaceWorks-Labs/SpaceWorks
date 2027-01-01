@@ -80,7 +80,7 @@ def test_a_card_invite_stops_when_the_card_is_over(monkeypatch, expires, mode, u
     card = SimpleNamespace(programme=programme, status="pending",
                            expires_at=timezone.now() + expires if expires else None)
     monkeypatch.setattr(IdProgrammeCard, "objects", _Query(row=card))
-    monkeypatch.setattr(servability, "is_servable", lambda space: True)
+    monkeypatch.setattr(servability, "is_servable", lambda space, **_more: True)
     monkeypatch.setattr(switches, "programmes_on", lambda space: True)
     log = SimpleNamespace(source_id=3, makerspace_id=2, text_body="held copy", source_metadata={"card_id": 4})
     assert invites._may_send(log) is sent

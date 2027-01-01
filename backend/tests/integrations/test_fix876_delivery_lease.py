@@ -24,7 +24,7 @@ def _stale(model, pk):
 def space(settings, monkeypatch):
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_: (None, "s@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_, **_more: (None, "s@example.test"))
     monkeypatch.setattr("apps.integrations.email.platform_mail_connection", lambda: (None, "s@example.test"))
     return make_space("fix876-lease")
 

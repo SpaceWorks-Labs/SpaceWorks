@@ -29,7 +29,7 @@ def _world(monkeypatch, who, *, account=True):
         monkeypatch.setattr(module, "owner_accounts", accounts)
         monkeypatch.setattr(module, "owner_membership", lambda *_: PEOPLE[who])
     monkeypatch.setattr(notification_resolution, "source_eligible", lambda _envelope: True)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda _space, **_more: True)
     monkeypatch.setattr(recipients, "feature_available", lambda *_, **__: True)
     return accounts
 

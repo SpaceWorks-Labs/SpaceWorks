@@ -17,7 +17,7 @@ def mail_space(settings, monkeypatch):
     space = make_space("wp6-mail-lifecycle")
     space.enabled_modules = [key for key in space.enabled_modules if key != "email"]
     space.save(update_fields=["enabled_modules"])
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_: (None, "sender@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_, **_more: (None, "sender@example.test"))
     monkeypatch.setattr("apps.integrations.email.platform_mail_connection", lambda: (None, "sender@example.test"))
     return space
 

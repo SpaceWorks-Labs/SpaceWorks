@@ -130,7 +130,7 @@ def test_sender_rotations_require_recent_reauthentication(change, monkeypatch):
     space = make_space("messages-reauth")
     actor = channel_manager(space)
     config = sms_config(space)
-    monkeypatch.setattr("apps.accounts.reauthentication.current", lambda request: None)
+    monkeypatch.setattr("apps.accounts.reauthentication.current", lambda request, **_more: None)
     request = APIRequestFactory().patch("/", change, format="json")
     force_authenticate(request, actor)
     response = ChannelSettingsView.as_view()(request, makerspace_id=space.pk, channel="sms")
@@ -157,7 +157,7 @@ def test_addressed_channel_diagnostic_audit_records_its_actor(monkeypatch):
 def test_failed_legacy_diagnostic_audit_rolls_back_the_envelope(monkeypatch):
     space = card_space("messages-test-atomic", modules=("sms",))
     actor = channel_manager(space)
-    monkeypatch.setattr("apps.integrations.notification_delivery.ensure_deliveries", lambda row: None)
+    monkeypatch.setattr("apps.integrations.notification_delivery.ensure_deliveries", lambda row, **_more: None)
     monkeypatch.setattr("apps.integrations.messaging.views_test.record", Mock(side_effect=RuntimeError("audit unavailable")))
     request = APIRequestFactory().post("/", {"channel": "sms"}, format="json")
     force_authenticate(request, actor)

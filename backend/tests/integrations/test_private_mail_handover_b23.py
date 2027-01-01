@@ -73,7 +73,7 @@ def till_receipt(patch):
 
 def guest_gift(patch):
     from apps.payments.donations import notices
-    patch.setattr(notices, "require_fundraising_locked", lambda space, **_: space)
+    patch.setattr(notices, "require_fundraising_locked", lambda space, *_rest, **_: space)
     notices._send.__wrapped__(SPACE, Obj(pk=2), "donation_received", account=None, email="giver@example.test",
                               subject="Thank you", text="Text", link="https://x.test/gift", marker=NOW)
 

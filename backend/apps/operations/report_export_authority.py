@@ -116,7 +116,8 @@ def _pii_scope(actor):
         return None
     from apps.accounts.pii_access import active_grants
 
-    return list(active_grants(actor).order_by("pk").values_list("pk", "makerspace_id", "subject_id"))
+    rows = active_grants(actor).order_by("pk").values_list("pk", "makerspace_id", "subject_id")
+    return [(str(pk), space_id, subject_id) for pk, space_id, subject_id in rows]  # the grant key is a UUID
 
 
 def _space_configuration(space):

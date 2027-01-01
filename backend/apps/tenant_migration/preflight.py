@@ -1,13 +1,16 @@
 """Fail-closed source checks for one-makerspace migration export."""
 
 from dataclasses import dataclass
+from datetime import timedelta
 
 from django.apps import apps
 from django.conf import settings
 from django.db.models import Q
-from django.utils.translation import gettext
+from django.utils import timezone
+from django.utils.translation import gettext, ngettext
 
 from apps.backup import storage
+from apps.backup.pending_uploads import being_checked
 from apps.encryption import services
 from apps.encryption.crypto import is_envelope, parse_envelope
 from apps.encryption.key_references import reference_to
@@ -61,7 +64,18 @@ def check_server_can_move(makerspace):
         ) from exc
     if any(mode not in {"versioned", "quiesced"} for mode in storage_mode.values()):
         _fail("storage_mode", "Object storage returned an unsupported consistency mode.")
+    _check_uploads_being_checked(makerspace)
     return keys, storage_mode
+
+
+def _check_uploads_being_checked(makerspace):
+    """A move waits for fresh uploads; one stuck for a day does not block it, and the import names it."""
+    since = timezone.now() - timedelta(hours=24)
+    waiting = sum(rows.filter(created_at__gte=since).count() for rows in being_checked(makerspace.pk))
+    if waiting:
+        _fail("uploads_being_checked", ngettext(
+            "%(count)d upload is still being checked. Try again in a few minutes.",
+            "%(count)d uploads are still being checked. Try again in a few minutes.", waiting) % {"count": waiting})
 
 
 def run_source_preflight(makerspace):

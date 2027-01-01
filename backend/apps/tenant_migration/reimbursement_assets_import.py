@@ -23,6 +23,23 @@ def asset_import_row(label, source, row, object_key_map):
     return row, object_key_map
 
 
+def uploads_not_moved(archive):
+    """What the import report names: files that were still being checked on the old server (decision 2468)."""
+    from apps.backup.pending_uploads import CHECKING
+
+    names = []
+    for label, (states, space) in CHECKING.items():
+        if space is None:
+            continue
+        kind = label.split(".")[1]
+        for row in archive.rows(label):
+            if row["state"] in states:
+                # Stage-form and receipt names are sealed personal data: they are not copied into a report.
+                sealed = label in ("events.StageFormAsset", "payments.FinanceAttachment")
+                names.append(f"{kind} {row['id']}" if sealed else f"{kind} {row['original_filename']}")
+    return names
+
+
 def register_imported_assets(target):
     """Create target cleanup locators for every imported stage upload and finance attachment."""
     from django.conf import settings

@@ -15,6 +15,10 @@ def report_lines(report):
     if pictures:
         yield (f"{pictures} profile picture{'s' if pictures > 1 else ''} changed during the move "
                f"and {'were' if pictures > 1 else 'was'} left out.")
+    for record in report.get("files_without_records") or ():
+        yield f"Moved without a file (never uploaded, or removed): {record['key']}."
+    for name in report.get("uploads_not_moved") or ():
+        yield f"Not moved, the file was still being checked: {name}."
     links = report.get("organization_links") or {}
     for row in links.get("cleared", ()):
         called = f" ({row['name']})" if row["name"] else ""

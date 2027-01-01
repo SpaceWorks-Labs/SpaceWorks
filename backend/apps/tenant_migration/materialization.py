@@ -23,8 +23,11 @@ from .import_finalization import finalize_import_job
 from .insertion_errors import MaterializationAlreadyCommitted, MaterializationSuperseded
 from .materialization_failure import handle_materialization_failure
 from .missing_pictures import left_out_count
+from .reimbursement_assets_import import uploads_not_moved
 from .models_import_job import TenantImportJob
 from .object_import import (
+    mark_never_uploaded,
+    records_without_a_file,
     prepare_import_objects,
     promote_import_objects,
 )
@@ -167,6 +170,8 @@ def materialize_tenant(
                     identity_report=identities,
                     regenerated_fields=regenerated,
                 )
+            without_file = records_without_a_file(archive.root)
+            mark_never_uploaded(target, without_file, object_plan.target_keys)
             result = MaterializationResult(
                 target_makerspace_id=target.pk,
                 imported=dict(accounting.imported),
@@ -192,6 +197,8 @@ def materialize_tenant(
             locked_job.materialization_report["deleted_record_references"] = soft_references.report(references)
             locked_job.materialization_report["staff_roles_left_out"] = staff_left_out
             locked_job.materialization_report["pictures_left_out"] = left_out_count(archive.root)
+            locked_job.materialization_report["files_without_records"] = without_file
+            locked_job.materialization_report["uploads_not_moved"] = uploads_not_moved(archive)
             locked_job.materialization_report["organization_links"] = organization_links.report(
                 archive, references.left_out)
             locked_job.materialization_report["accounts"] = {

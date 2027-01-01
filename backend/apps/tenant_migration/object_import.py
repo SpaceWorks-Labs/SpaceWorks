@@ -111,6 +111,25 @@ def prepare_import_objects(archive, job):
     )
 
 
+def records_without_a_file(root):
+    """The records that moved alone (never uploaded, or their file removed), for the import report."""
+    return [{"bucket_kind": row["bucket_kind"], "key": row["source_key"]}
+            for row in _manifest_records(root) if row.get("retention_state") == "never_uploaded"]
+
+
+def mark_never_uploaded(target, records, target_keys):
+    """A cancelled evidence upload arrives as a settled photo without a file, so nothing expects one (B1).
+
+    Not ``unconsumed``: an archive never carries cleanup authority (docs/INVARIANTS.md).
+    """
+    from apps.evidence.models import EvidenceObjectRetentionState as State
+
+    keys = [target_keys[record["key"]] for record in records if record["bucket_kind"] == "private"]
+    for photo in target.evidence_photos.filter(object_key__in=keys):
+        State.objects.get_or_create(
+            evidence=photo, defaults={"status": State.Status.UNUSABLE, "last_error": "never_uploaded"})
+
+
 def rollback_import_objects(job):
     rolled_back = 0
     for row in job.import_objects.exclude(

@@ -90,7 +90,7 @@ def test_tag_out_with_a_fetched_start_queues_a_stop_and_the_answer_says_so():
     start = commands.enqueue(case["manager"], case["binding_id"], "control", "power", {"on": True})
     AdapterCommand.objects.filter(pk=start.pk).update(status="succeeded")
     row = tagout.tag_out(case["machine"], case["manager"], "Lens cracked")
-    assert row.adapter_hold == {"stop_queued": True, "may_still_run": True}
+    assert row.adapter_hold == {"stop_queued": True, "may_still_run": True, "unreachable": False}
     assert AdapterCommand.objects.filter(binding_id=case["binding_id"], status="queued", params={"on": False}).exists()
 
 

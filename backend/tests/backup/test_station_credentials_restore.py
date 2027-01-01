@@ -61,7 +61,7 @@ def test_the_per_space_restore_calls_the_revocation_inside_its_transaction():
     import inspect
     from apps.backup import space_restore_runner
     source = inspect.getsource(space_restore_runner._apply_and_restore_objects)
-    assert source.index("apply_space_restore(locked, archive)") < source.index("revoke_station_credentials(")
+    assert source.index("apply_space_restore(locked, archive,") < source.index("revoke_station_credentials(")
     assert source.index("revoke_station_credentials(") < source.index("finally:")
 
 

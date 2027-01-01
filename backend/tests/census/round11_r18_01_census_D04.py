@@ -87,7 +87,8 @@ def smart_age(case, patch, evaluate=None, queryset=None, facts=None, python_ids=
         if queryset:
             assert (w.membership.pk in set(queryset(group, w.space, now=at).values_list("pk", flat=True))) is want, (case.name, at, "queryset")
         if facts:
-            assert facts(w.membership, at).age == (AGE if want else AGE - 1), (case.name, at, "facts_for")
+            # Age and answers are decrypted only when a leaf asks for them.
+            assert facts(w.membership, at).private_facts()[1] == (AGE if want else AGE - 1), (case.name, at, "facts_for")
         if python_ids:
             from apps.makerspaces.models import MakerspaceMembership
             base = MakerspaceMembership.objects.filter(pk=w.membership.pk)

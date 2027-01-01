@@ -8,7 +8,7 @@ from django.urls import reverse
 from django.utils import timezone
 from drf_spectacular.generators import SchemaGenerator
 
-from apps.core.lock_order import lock_makerspaces
+from apps.core.lock_order import lock_makerspace_rows
 from apps.data_export.classification import EXPORTED_MODEL_FIELDS
 from apps.data_export.datasets import DATASET_SPECS
 from apps.data_export.references import USER_EDGES
@@ -68,7 +68,7 @@ def test_bookings_purge_preserves_other_domain_sources(monkeypatch):
     )
     with transaction.atomic(), connection.cursor() as cursor:
         # The purge holds the space, its resources and its bookings before any collector runs.
-        lock_makerspaces((tenant.pk,), role="write")
+        lock_makerspace_rows((tenant.pk,), role="write").get()
         lock_booking_parents(tenant)
         lock_booking_rows(tenant)
         cursor.execute("SET LOCAL app.allow_immutable_delete = 'on'")

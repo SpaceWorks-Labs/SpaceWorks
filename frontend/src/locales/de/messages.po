@@ -3606,6 +3606,9 @@ msgstr "{record} ist in der Sicherung, braucht aber einen Datensatz, der seitdem
 msgid "{record} is in the backup, but its {field} is used by another record now."
 msgstr "{record} steht im Backup, aber {field} wird jetzt von einem anderen Eintrag verwendet."
 
+msgid "{record} links a loan to an event registration that it would no longer match. Change or remove that link first."
+msgstr "{record} verknüpft eine Ausleihe mit einer Event-Anmeldung, zu der sie nicht mehr passen würde. Ändere oder entferne zuerst diese Verknüpfung."
+
 msgid "{recording} · Current record"
 msgstr "{recording} · Aktueller Eintrag"
 
@@ -27502,6 +27505,9 @@ msgstr "Für diese Zuweisung autorisierte Dateien"
 msgid "Files expired"
 msgstr "Dateien abgelaufen"
 
+msgid "Files in this backup are damaged or missing. Choose another restore point."
+msgstr "Dateien in diesem Backup sind beschädigt oder fehlen. Wähle einen anderen Wiederherstellungspunkt."
+
 msgid "Files only"
 msgstr "Nur Dateien"
 
@@ -27510,6 +27516,9 @@ msgstr "Dateien privat"
 
 msgid "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 msgstr "Dateien bleiben privat. Das Kopieren eines gespeicherten Lebenslaufs erzeugt eine separate Veranstaltungskopie. Der Zugriff von Sponsoren auf Recruiting braucht unten eine eigene Auswahl."
+
+msgid "Files: {damagedCount}. For example: {names}"
+msgstr "Dateien: {damagedCount}. Zum Beispiel: {names}"
 
 msgid "Files: {title}"
 msgstr "Dateien: {title}"
@@ -67263,11 +67272,17 @@ msgstr "Erklärung, der das Mitglied zustimmt"
 msgid "Station 1"
 msgstr "Station 1"
 
+msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
+msgstr "Die Stationsgeräte (Kiosk, Check-in) dieses Space müssen danach neu eingerichtet werden."
+
 msgid "Station or operator no longer allowed"
 msgstr "Station oder bedienende Person nicht mehr zugelassen"
 
 msgid "Station PIN"
 msgstr "Stations-PIN"
+
+msgid "Stations: {stationCount}. Give each one a new station link and PIN."
+msgstr "Stationen: {stationCount}. Gib jeder einen neuen Stationslink und eine neue PIN."
 
 msgid "Stats"
 msgstr "Statistik"

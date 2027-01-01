@@ -72,6 +72,9 @@ def confirm_restore(actor, op, typed_slug):
     _require_superadmin(actor)
     if typed_slug != op.makerspace.slug:
         raise ValidationError({"detail": gettext("Type the makerspace's slug exactly to confirm."), "code": "confirmation_mismatch"})
+    if (op.preview.get("damaged_files") or {}).get("count"):
+        raise ValidationError({"detail": gettext("Files in this backup are damaged or missing. Choose another restore point."),
+                               "code": "archive_files_damaged"})
     if op.preview.get("blocked"):
         raise ValidationError({"detail": gettext("Rows outside this space would be left pointing at removed rows."),
                                "code": "dangling_references"})

@@ -10182,6 +10182,26 @@ msgstr "Konto #%(account)s &rarr; #%(survivor)s"
 msgid "These people are not told automatically. Contact each one, and refund them where needed."
 msgstr "Diese Personen werden nicht automatisch benachrichtigt. Melde dich bei jeder und erstatte das Geld, wo nötig."
 
+msgid "Files in this backup are damaged or missing. Choose another restore point."
+msgstr "Dateien in diesem Backup sind beschädigt oder fehlen. Wähle einen anderen Wiederherstellungspunkt."
+
+msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
+msgstr "Die Stationsgeräte (Kiosk, Check-in) dieses Space müssen danach neu eingerichtet werden."
+
+#, python-format
+msgid "Stations: %(stations)s."
+msgstr "Stationen: %(stations)s."
+
+msgid "the loan link would no longer match"
+msgstr "die Verknüpfung der Ausleihe würde nicht mehr passen"
+
+#, python-format
+msgid "Files in the backup are damaged or missing (%(count)s, for example %(names)s). Choose another restore point. Nothing was changed."
+msgstr "Dateien im Backup sind beschädigt oder fehlen (%(count)s, zum Beispiel %(names)s). Wähle einen anderen Wiederherstellungspunkt. Nichts wurde geändert."
+
+msgid "A loan that is linked to an event or a booking would not match the restored records. Change or remove that link, then make a new preview. Nothing was changed."
+msgstr "Eine Ausleihe, die mit einem Event oder einer Buchung verknüpft ist, würde nicht zu den wiederhergestellten Einträgen passen. Ändere oder entferne diese Verknüpfung und erstelle dann eine neue Vorschau. Nichts wurde geändert."
+
 msgid "Also deleted, because they belong to records that go:"
 msgstr "Ebenfalls gelöscht, weil sie zu Einträgen gehören, die wegfallen:"
 

@@ -8,7 +8,7 @@ export type SpaceRestoreStage = SpaceRestoreStageEnum;
 export type FlaggedMoney = { model: string; pk: string; created_at: string; amount: string; currency: string; status: string };
 /** One row that stops the restore; `model_name` and `references_name` are the types in plain words. */
 export type RestoreBlock = { model: string; pk: string; field: string; references: string; model_name?: string; references_name?: string;
-  reason: "other_space" | "append_only" | "protected" | "staff_after_restore_point" | "target_deleted" | "value_taken"; username?: string };
+  reason: "other_space" | "append_only" | "protected" | "staff_after_restore_point" | "target_deleted" | "value_taken" | "loan_context"; username?: string };
 export type SpaceRestorePreview = {
   snapshot_at: string | null;
   models: Array<{ label: string; name?: string; live: number; archived: number; removed: number; added: number }>;
@@ -28,6 +28,8 @@ export type SpaceRestorePreview = {
   objects: { count: number; bytes: number };
   inbound_relinked: number;
   /** Kept payments whose subject goes, or comes back as it was before the money moved. */
+  damaged_files?: { count: number; names: string[] };
+  stations_to_set_up?: number;
   /** Records outside the replaced types that go with what the restore removes. */
   also_deleted?: Array<{ label: string; name: string; count: number }>;
   payments_without_subject: { count: number; rows: Array<{ kind: string; name: string; person: string; amount: string;

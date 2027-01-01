@@ -15,6 +15,7 @@ from django.db import DatabaseError, connection
 
 from apps.tenant_migration.dependency_order import topologically_sort_models
 
+from .space_restore_checks import loan_links_refused, mismatched_loan_links, require_sound_files
 from .space_restore_fit import unfit_rows
 from .space_restore_graph import in_lock_order, raw_delete, resolve
 from .space_restore_guards import PointerDeferral, parents_first, restoring_space
@@ -56,6 +57,9 @@ def apply_space_restore(makerspace, archive, *, spare=None):
     if blocked:
         raise SpaceRestoreError("staff_after_restore_point",
                                 "Staff roles granted after the restore point must be revoked first.")
+    require_sound_files(archive)  # no row is committed for a file that is not there
+    if mismatched_loan_links(makerspace, archive):
+        raise loan_links_refused()
     reopen_archive_keys(makerspace, archive)
     # A type the backup does not contain keeps its live rows; the preview named each one.
     labels = archive.replaced_labels()

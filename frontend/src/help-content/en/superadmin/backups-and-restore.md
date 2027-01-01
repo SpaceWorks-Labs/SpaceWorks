@@ -16,6 +16,8 @@ Open **Backup & restore**. Under **What to back up or restore**, choose **Whole 
 
 A safety backup of the space is taken first.
 
+Station devices (kiosk, check-in) of the space must be set up again after a restore: give each station a new link and PIN. The preview says how many there are.
+
 The preview and the finished restore may list **Payments that lose what they were for**. These people are not told automatically. Contact each one, and refund them where needed.
 
 ## The whole platform

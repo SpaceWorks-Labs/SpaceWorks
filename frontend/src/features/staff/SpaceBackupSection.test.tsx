@@ -183,6 +183,13 @@ describe("one-space backup and restore", () => {
     expect(screen.getByText(/Makerspaces #1 is in the backup, but its slug is used by another record now/)).toBeVisible();
   });
 
+  it("blocks on damaged files and says how many stations must be set up again", async () => {
+    flow({ blocked: true, preview: { ...PREVIEW, blocked: true, damaged_files: { count: 2, names: ["evidence/a.jpg"] }, stations_to_set_up: 3 } });
+    expect(await screen.findByText(/Files in this backup are damaged or missing/)).toBeVisible();
+    expect(screen.getByText(/Files: 2\. For example: evidence\/a\.jpg/)).toBeVisible();
+    expect(screen.getByText(/Stations: 3\./)).toBeVisible();
+  });
+
   it("names the payments that lost what they were for on the done screen too", async () => {
     flow({ stage: "completed", report: { payments_without_subject: { count: 1, rows: [{ kind: "Ticket order", name: "Later", person: "Ada",
       amount: "20.000", currency: "usd", status: "paid_online", outcome: "removed" }] } } });

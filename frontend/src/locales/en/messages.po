@@ -3606,6 +3606,9 @@ msgstr "{record} is in the backup but needs a record that was deleted since ({ta
 msgid "{record} is in the backup, but its {field} is used by another record now."
 msgstr "{record} is in the backup, but its {field} is used by another record now."
 
+msgid "{record} links a loan to an event registration that it would no longer match. Change or remove that link first."
+msgstr "{record} links a loan to an event registration that it would no longer match. Change or remove that link first."
+
 msgid "{recording} · Current record"
 msgstr "{recording} · Current record"
 
@@ -27502,6 +27505,9 @@ msgstr "Files authorized for this assignment"
 msgid "Files expired"
 msgstr "Files expired"
 
+msgid "Files in this backup are damaged or missing. Choose another restore point."
+msgstr "Files in this backup are damaged or missing. Choose another restore point."
+
 msgid "Files only"
 msgstr "Files only"
 
@@ -27510,6 +27516,9 @@ msgstr "Files private"
 
 msgid "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
 msgstr "Files stay private. Copying a saved résumé creates a separate event copy. Sponsor recruiting access needs a separate choice below."
+
+msgid "Files: {damagedCount}. For example: {names}"
+msgstr "Files: {damagedCount}. For example: {names}"
 
 msgid "Files: {title}"
 msgstr "Files: {title}"
@@ -67263,11 +67272,17 @@ msgstr "Statement the member agrees to"
 msgid "Station 1"
 msgstr "Station 1"
 
+msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
+msgstr "Station devices (kiosk, check-in) of this space must be set up again afterwards."
+
 msgid "Station or operator no longer allowed"
 msgstr "Station or operator no longer allowed"
 
 msgid "Station PIN"
 msgstr "Station PIN"
+
+msgid "Stations: {stationCount}. Give each one a new station link and PIN."
+msgstr "Stations: {stationCount}. Give each one a new station link and PIN."
 
 msgid "Stats"
 msgstr "Stats"

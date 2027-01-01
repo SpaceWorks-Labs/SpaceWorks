@@ -9509,6 +9509,26 @@ msgstr ""
 msgid "These people are not told automatically. Contact each one, and refund them where needed."
 msgstr ""
 
+msgid "Files in this backup are damaged or missing. Choose another restore point."
+msgstr ""
+
+msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
+msgstr ""
+
+#, python-format
+msgid "Stations: %(stations)s."
+msgstr ""
+
+msgid "the loan link would no longer match"
+msgstr ""
+
+#, python-format
+msgid "Files in the backup are damaged or missing (%(count)s, for example %(names)s). Choose another restore point. Nothing was changed."
+msgstr ""
+
+msgid "A loan that is linked to an event or a booking would not match the restored records. Change or remove that link, then make a new preview. Nothing was changed."
+msgstr ""
+
 msgid "Also deleted, because they belong to records that go:"
 msgstr ""
 

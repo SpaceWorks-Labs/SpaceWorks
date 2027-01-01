@@ -16,6 +16,8 @@ keywords: Sicherung, Wiederherstellung, Installationsarchiv, gesamte Plattform, 
 
 Zuerst wird eine Sicherheitssicherung des Space erstellt.
 
+Die Stationsgeräte (Kiosk, Check-in) des Space müssen nach einer Wiederherstellung neu eingerichtet werden: Gib jeder Station einen neuen Link und eine neue PIN. Die Vorschau sagt, wie viele es sind.
+
 Die Vorschau und die abgeschlossene Wiederherstellung listen unter Umständen **Zahlungen, die ihren Bezug verlieren**. Diese Personen werden nicht automatisch benachrichtigt. Melde dich bei jeder und erstatte das Geld, wo nötig.
 
 ## Die gesamte Plattform

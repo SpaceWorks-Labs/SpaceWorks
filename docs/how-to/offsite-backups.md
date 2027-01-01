@@ -41,7 +41,7 @@ An offsite copy is worth nothing without its key. Setup makes the platform key o
 
 | Situation | Do this |
 | --- | --- |
-| One space was damaged | **Backup & restore**, choose the space, preview, restore. A safety backup is taken first. People listed under **Payments that lose what they were for** are not told automatically: contact or refund them |
+| One space was damaged | **Backup & restore**, choose the space, preview, restore. A safety backup is taken first. People listed under **Payments that lose what they were for** are not told automatically: contact or refund them. Station devices (kiosk, check-in) of the space must be set up again afterwards |
 | The server or database is lost | Follow [Restore](../runbooks/restore.md) step by step. You need the exact release that made the backup, the platform key and your copy of `.env` |
 | An update went wrong | Failed updates roll the images back by themselves; going back on purpose means restoring the pre-update dump |
 | Moving a space | [Move a space](move-a-space.md) |

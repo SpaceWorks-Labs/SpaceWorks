@@ -15,6 +15,7 @@ from itertools import batched
 from django.utils.dateparse import parse_datetime
 from django.utils.text import capfirst
 
+from .space_restore_checks import damaged_files, mismatched_loan_links, stations_to_set_up
 from .space_restore_fit import unfit_rows
 from .space_restore_graph import inbound_edges, resolve, foreign_pks
 from .space_restore_keys import required_versions
@@ -83,6 +84,8 @@ def compute_preview(makerspace, archive):
                             "references": "makerspaces.MakerspaceMembership", "reason": "staff_after_restore_point",
                             "username": username}
                            for pk, username in staff_without_restored_membership(makerspace, archive))
+    outcome.blocked.extend(mismatched_loan_links(makerspace, archive))
+    damaged = damaged_files(archive)
     memberships = next((row for row in models if row["label"] == "makerspaces.MakerspaceMembership"), {})
     return {
         "snapshot_at": snapshot_at.isoformat() if snapshot_at else None,
@@ -116,7 +119,9 @@ def compute_preview(makerspace, archive):
         "also_deleted": also_deleted(outcome),
         "blocking": [{**row, "model_name": type_name(row["model"]), "references_name": type_name(row["references"])}
                      for row in outcome.summary()["blocking"]],
-        "blocked": bool(outcome.blocked),
+        "damaged_files": damaged,
+        "stations_to_set_up": stations_to_set_up(makerspace),
+        "blocked": bool(outcome.blocked or damaged["count"]),
     }
 
 

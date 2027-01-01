@@ -21,6 +21,8 @@ export function blockReason(row: RestoreBlock): string {
     return t`${ph({ record })} is in the backup but needs a record that was deleted since (${ph({ target })}).`;
   if (row.reason === "other_space")
     return t`${ph({ record })} belongs to another space and points at a record this restore removes (${ph({ target })}).`;
+  if (row.reason === "loan_context")
+    return t`${ph({ record })} links a loan to an event registration that it would no longer match. Change or remove that link first.`;
   if (row.reason === "value_taken")
     return t`${ph({ record })} is in the backup, but its ${ph({ field: row.field })} is used by another record now.`;
   if (row.reason === "append_only")
@@ -74,6 +76,8 @@ export function SpaceRestorePreview({ op }: { op: SpaceRestore }) {
     {op.blocked && preview.blocking?.length ? <ul className="grid list-disc gap-1 ps-5">
       {preview.blocking.map(row => <li key={`${row.model}-${row.pk}-${row.field}`} className="break-words">{blockReason(row)}</li>)}
       {hidden > 0 ? <li>{t`More that are not shown: ${ph({ hidden })}`}</li> : null}</ul> : null}
+    {preview.damaged_files?.count ? <Callout size="inline" tone="danger" lead={t`Files in this backup are damaged or missing. Choose another restore point.`} body={t`Files: ${ph({ damagedCount: preview.damaged_files.count })}. For example: ${ph({ names: preview.damaged_files.names.join(", ") })}`} /> : null}
+    {preview.stations_to_set_up ? <Callout size="inline" tone="warn" lead={t`Station devices (kiosk, check-in) of this space must be set up again afterwards.`} body={t`Stations: ${ph({ stationCount: preview.stations_to_set_up })}. Give each one a new station link and PIN.`} /> : null}
     {preview.no_manager_left ? <Callout size="inline" tone="warn" lead={t`After this restore nobody can manage the whole space.`} body={t`The managers in the backup have left since, have no working account any more, or are limited to a part of the space. Name a Space Manager right after the restore, with Transfer ownership in the space's platform controls.`} /> : null}
     {preview.payment_accounts_changed?.length ? <Callout size="inline" tone="warn" lead={t`This restore changes where online payments go.`} body={t`The payment account or keys go back to those in the backup for: ${ph({ providers: preview.payment_accounts_changed.map(key => paymentAccounts()[key] ?? key).join(", ") })}. The people who manage payments are told.`} /> : null}
     <PaymentsWithoutSubject payments={preview.payments_without_subject} />

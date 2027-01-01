@@ -14,6 +14,7 @@ from django.utils import timezone
 from django.utils.translation import gettext
 
 from .models import BackupArchive, DeploymentRecoveryState, MakerspaceRestoreOperation as Op
+from .space_restore_checks import loan_links_refused
 from .space_restore_plan import SpaceRestoreError
 from .space_restore_sealing import spare_key
 from apps.core.lock_order import lock_makerspace
@@ -131,7 +132,10 @@ def _apply_and_restore_objects(op):
                 payment_account = account_before(locked)
                 report = apply_space_restore(locked, archive, spare=spare)
                 from apps.data_export.loan_context_integrity import validate_loan_context_import
-                validate_loan_context_import(locked.pk)
+                try:
+                    validate_loan_context_import(locked.pk)
+                except ValueError:
+                    raise loan_links_refused() from None
                 from apps.makerspaces.loan_context_generations import rotate
                 rotate(locked)
                 from .station_revocation import revoke_station_credentials

@@ -6,6 +6,6 @@ shared ``build_loans.local_days``; proofs are ``round11_r34d_03`` (raise_rental)
 """
 OPERATIONS = {
     'apps/hardware_requests/loan_charges_rental.py::raise_rental': '772f8cd3053ff2f7a01d7fffa0efe6df954f5e2d5a9e62b6ed2991e063ca5b5f',
-    'apps/payments/pricing/build_loans.py::late_lines': '5ec4c66b97dd019bb9dda1287296dc5a342a2d89411a61e4ab7fa715ac4893e8',
-    'apps/payments/pricing/build_loans.py::local_days': '811fa40138d175c51da4f1c6de3f3d1e911b336ee0d91067e6d08bf7b296cec8',
+    'apps/payments/pricing/build_loans.py::late_lines': '32358a3b22b3c62c54dce1690f6083f3a2201b7e996525393793b4a9f06e9ea8',
+    'apps/payments/pricing/build_loans.py::local_days': '79ec8ff61ea2f3a2038d1829d6f0327e1aa9ba69c33080ec2541e092f9c4450c',
 }

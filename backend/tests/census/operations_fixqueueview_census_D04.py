@@ -5,5 +5,5 @@ queue route no longer answers 500 ``events_admission_required``. The time rule (
 ``round11_r28_03``. Re-pinned by the orchestrator after the lane was stopped; the change was reviewed and accepted in decision 1049.
 """
 OPERATIONS = {
-    'apps/events/views_registration_queue.py::EventRegistrationQueueView.get': '41b965ca15e36f1796f6cc82b3ddf554ef835719247686c2afca3a6db3e56bf7',
+    'apps/events/views_registration_queue.py::EventRegistrationQueueView.get': '0cc26822a223b5389531e5ed353a88f353dcb6a3346c04084f92aeefd57f1b57',
 }

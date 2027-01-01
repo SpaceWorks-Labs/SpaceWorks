@@ -3,7 +3,7 @@
   "scope": "Current source fingerprints, reasons, and time expressions.",
   "new": {
     "apps/backup/object_restore_cleanup.py::_clean": {
-      "fingerprint": "bc9af7bb3918d726ef9f49e4d14351a08bf9aa5e1edbf37c340e9b01f1e45e6b",
+      "fingerprint": "53de1b41ed3ce7481dec0de81c6f4ba66831c946e574717b1514a2d75f4483f7",
       "reason": "Restore cleanup forwards scheduled rows to _clean_row, which rechecks expiry under lock. The scanner now follows this reviewed call.",
       "signals": [
         "delegation:_clean_row"
@@ -12,7 +12,7 @@
       "proof": "round11_r16_17_census_D04.py"
     },
     "apps/backup/services_access.py::consume_download_token": {
-      "fingerprint": "5eea4dce786936337c5ed4e70d466ac44ff3e8f96817ea08d05f5faa1ea7cd33",
+      "fingerprint": "2149b647f2b84ff5513f5ff2c0594498d955e6236117fff89172e7285b48e506",
       "reason": "The existing backup download proof enters the clock-free wrapper and exercises the shared archive and bearer expiry checks in _claim_download.",
       "signals": [
         "delegation:_claim_download"
@@ -21,7 +21,7 @@
       "proof": "round11_ad2_05_census_D04.py"
     },
     "apps/data_export/services.py::consume_download_token": {
-      "fingerprint": "a17e885e41b96613cc163dd1e89f9368ff07b907d2e2520c17d26d8050167ffa",
+      "fingerprint": "c706ff64e1ca2f51699e4226cb77dda770db9d8faf940670ff3fa0cf82b904e5",
       "reason": "The existing export download proof enters the clock-free wrapper and exercises bearer expiry and one-time consumption in _claim_download.",
       "signals": [
         "delegation:_claim_download"
@@ -30,7 +30,7 @@
       "proof": "round11_ad_01_census_D04.py"
     },
     "apps/events/mentoring/assignment_workflow.py::require_preview_teams": {
-      "fingerprint": "ad1dbd8b26542646de0101c92939d316ba3ac616b3cd11881ed8c18c9be4da25",
+      "fingerprint": "ab3938d7d5552756ebf52f385c3119901f9ccbd8d8a9293dd25fea359d9d2dd3",
       "reason": "Preview and replay share a check that passes one captured instant to the eligibility port and validates each team's practice context.",
       "signals": [
         "call:now"
@@ -54,7 +54,7 @@
       "proof": "round11_fxred20_receipts_census_D04.py"
     },
     "apps/integrations/messaging/correlation.py::_persist_probe_deadline": {
-      "fingerprint": "c217753f653a98f7cacea873cecc9d75219b71c36572559613f52527376f6548",
+      "fingerprint": "9a637cc2b5291d2c5bfa25ddd1c9b4d4258daaa25eb5b3b1240434f53bf9e005",
       "reason": "The envelope stores the selected probe cutoff as an ISO timestamp, or null for an already confirmed identity, without dropping existing routing data.",
       "signals": [
         "name"
@@ -63,7 +63,7 @@
       "proof": "round11_fxred20_probes_census_D04.py"
     },
     "apps/integrations/messaging/correlation.py::preserve_legacy_probe_deadline": {
-      "fingerprint": "07a5a513007b90c96da0b825a0701f5d5e08376f4a1bb12ab70033091b18c7ad",
+      "fingerprint": "470f7e84f708006b6c47005e6654687d2e72bcef1f9a836df5b36599ca89428c",
       "reason": "A live claim persists the legacy cutoff before retryable preparation or quiet hours. Repeated reads preserve it after the correlation row disappears.",
       "signals": [
         "name",
@@ -75,7 +75,7 @@
       "proof": "round11_fxred20_probes_census_D04.py"
     },
     "apps/integrations/messaging/legacy_probe.py::legacy_probe_deadline": {
-      "fingerprint": "cbfdc7107006919af0d30d23f8b4b9f13b8eeed17a1c746dea56d1af1f3f7a82",
+      "fingerprint": "94acd91a18f5383dd3ae26505df49b568eaebaffed35a3bd2fcabaf6864e7934",
       "reason": "The retained probe bounds a delivery enqueued during its window. A stale probe falls back to enqueue plus 72 hours, and a prior confirmation needs no deadline.",
       "signals": [
         "name",
@@ -87,7 +87,7 @@
       "proof": "round11_fxred20_probes_census_D04.py"
     },
     "apps/integrations/messaging/legacy_probe.py::probe_deadline_passed": {
-      "fingerprint": "9d00bf7917a698c64c92a9c496e8b8563a6dda97c43dcc00745fdff9e752c0ca",
+      "fingerprint": "2a86476f18ec2b7ef411219c005e8e683a296e0f38c0e29a29a2bdb59b5205c7",
       "reason": "A persisted cutoff expires at equality, and malformed or naive values fail closed.",
       "signals": [
         "call:now",
@@ -129,7 +129,7 @@
       "proof": "round11_fxred20_receipts_census_D04.py"
     },
     "apps/maintenance/repairs/optin.py::_contacts_for_token": {
-      "fingerprint": "8ac1be117cd4c94b2bd1af24d4ba3e653ddcb31ef0a23fc51f53815fe553c017",
+      "fingerprint": "cfec05e48c799cc2fd7ad98babce19b37829e93cd49ee6cfd96ae13c8f7c60c9",
       "reason": "The shared lookup enforces strict expiry and public servability. Legacy web links cannot prove Telegram consent.",
       "signals": [
         "call:now",
@@ -142,7 +142,7 @@
       "proof": "round11_mk_02_census_D04.py"
     },
     "apps/shop/tasks.py::sweep_shop_task": {
-      "fingerprint": "572a29ef32f882c7482d0726cc838374efc7912ba46a33de5122425f81c51162",
+      "fingerprint": "5426849215909d12e0b86c67ca8b7f9be59eaff050f263f5f03cb17484813728",
       "reason": "The existing orchestration proof follows the shop selectors and sale-cost recovery. The scanner now follows the reviewed call to sweep_sale_costs.",
       "signals": [
         "delegation:sweep_sale_costs"
@@ -154,7 +154,7 @@
   "changed": {
     "apps/devices/services_adapter_offline.py::reconcile": {
       "previous": "75789a2251939d3b48b1c2c6a7fbcc4f9f28f3106d9146e9d3f221b060bbd5f7",
-      "fingerprint": "e5247312c8c244285642e74fdd3dacbb1585c05ea2233aacb761f0cd1400f6d3",
+      "fingerprint": "a9788119651f3ba4037a0624b48bb6555c894dafc489217350144bc2d37aa8f6",
       "reason": "Report admission and account scope change the inputs that reach reconciliation. The receive clock still bounds the accepted age of offline decisions.",
       "signals": [
         "call:now",
@@ -183,7 +183,7 @@
     },
     "apps/devices/services_printer_apply.py::_apply": {
       "previous": "e71b17b14cad68a7039beed30b22610abf815f6691e295299d2cb99fcf6a4398",
-      "fingerprint": "54c86a6d206cb8c0d9b971a305b71b25f0f360f70ea28cf4e83de5f1a8a134b5",
+      "fingerprint": "3c21cc4a5d14954394e060cacf53070a0b4d90bac45b18364371b804944295a0",
       "reason": "Claim provenance and the live target are checked before applying the report. The applied timestamp records the successful workflow transition.",
       "signals": [
         "call:now"
@@ -207,7 +207,7 @@
     },
     "apps/devices/services_printer_reports.py::telemetry": {
       "previous": "bc042135999fd25fe2ccbf1679ea1124950391e576bceb140347d5fff6f8911c",
-      "fingerprint": "7bb24b97625b5c71c82f4874bc24fc58ac92840c0a97a36f28044a5f14f36507",
+      "fingerprint": "e11afba30f91a09bda1ce980fb477adc6b23dc3b19ec92d8dc20b31976616f2c",
       "reason": "Telemetry still timestamps an acknowledged nonterminal job only after validating its live target and external run ID.",
       "signals": [
         "call:now"
@@ -219,7 +219,7 @@
     },
     "apps/events/judging/results_workflow.py::finalize.run": {
       "previous": "866f214d3dbc9ca795579b8816a490ccfeac27c3ad68594441df736844553a40",
-      "fingerprint": "1826edec38f648a4e064934352b9b2e3e592b2dda0443f3ad4f98b846fcdc1db",
+      "fingerprint": "f5bd4d5132249491f4f6381f58c4b337c35a64f59c0584fe450e2bce84691bc7",
       "reason": "Round inputs and eligibility are checked before persisting a result revision. The finalized timestamp records the revision creation.",
       "signals": [
         "call:now"
@@ -243,7 +243,7 @@
     },
     "apps/events/services_checkin_sync.py::_registration_for": {
       "previous": "9988c515908a7562912d519c25a9495bd89b82d0002bc569f5989e85cf98d707",
-      "fingerprint": "c99fb0d1b049e91f7807a5973faa720107cd2dd16fb2f2e747012cd11e78f5d8",
+      "fingerprint": "f7a6207bf5b58b20258f069f9c94b6ea84f3d3b3a1efa43689e65cddd3f445c5",
       "reason": "The SWEC2 lookup keeps expiry strictly after the scan clock and checks the live badge-desk switch and credential mode.",
       "signals": [
         "call:now",
@@ -257,7 +257,7 @@
     },
     "apps/events/services_checkin_sync.py::synchronize": {
       "previous": "9ec45be1bda7c9385ca37a0deb24323b8782c3bebea94ed9bfd43a7247e5204c",
-      "fingerprint": "51de16e5412250d5be3a62a8ccb6a53b67acac953b5a81679c7318614a07f4ce",
+      "fingerprint": "d5925da7740468e11598ea66cae93d9c941540e55aba7a6b29d5044c51f9b294",
       "reason": "Offline sync revalidates source authority and only stamps the batch response after processing its operations.",
       "signals": [
         "call:now"
@@ -269,7 +269,7 @@
     },
     "apps/events/services_registration.py::register": {
       "previous": "905c0650c77a0bd912723cab1f2d54fa1ded6e27c5410c4e9cf81ec8b0903b0a",
-      "fingerprint": "a11c13be487dacdb12106d0d01a392ccf8d20ad3ba914370147d89be45391f8f",
+      "fingerprint": "770c9d269fc74e7c244ba778bcd0d2a1efe6f5b1e7a9b0361fe7cf15ba28f321",
       "reason": "The command receipt surface now distinguishes self-registration replay. Fresh admission still rejects registration at its cutoff.",
       "signals": [
         "call:month_start",
@@ -286,7 +286,7 @@
     },
     "apps/events/staged_forms/trigger_service.py::trigger_at": {
       "previous": "1ef92eeb6b96e4e2d6785a48122f99e6fb1b7c48c0faad40d3ea8f6c59c64d6c",
-      "fingerprint": "b525b4f6a2964054f84afc44985c75fac1d27a8edc55ae2bffd245f46c229feb",
+      "fingerprint": "f9540573310b43bf2e4c22328dc2d8cdc18c940fa2b936c416eae3963434e821",
       "reason": "Live participation and the stage's audience control whether an activation timestamp can be returned. Virtual application creation still uses the current instant.",
       "signals": [
         "call:now"
@@ -298,7 +298,7 @@
     },
     "apps/integrations/messaging/correlation.py::claim_canonical_probe": {
       "previous": "a3a3b94b43f955e76898b7dbc8f56064eb00a27cc03c13dd3180574d6a8666a2",
-      "fingerprint": "ff207f20b95c6dbc76ae123ba42635f94a2f43600a1e36007f72408054b108b5",
+      "fingerprint": "b5ce2d46ba9b7b3f7d7e3a585d28a09c27903d41f7e17f5aa72f8a396ca18133",
       "reason": "The canonical claim uses the stored deadline to prevent replacement probes from extending waiters' original window.",
       "signals": [
         "call:now",
@@ -315,7 +315,7 @@
     },
     "apps/integrations/messaging/correlation.py::claim_probe": {
       "previous": "e62248b12b60d99742669b4990c48f935ee7b8d59fb09da8ce01867a29ef9b9a",
-      "fingerprint": "02c3d96d0238a5f67002ecfb5d826fb393339136d05118e7232a461221733c81",
+      "fingerprint": "e9b888b409a02789ffcb0df2ead1f60c0ad1cd0ebd7dbe1c47e9df99854453e1",
       "reason": "The legacy claim uses the shared 72-hour constant and keeps the inclusive stale-probe cutoff.",
       "signals": [
         "call:now",
@@ -329,7 +329,7 @@
     },
     "apps/integrations/messaging/correlation.py::confirm_canonical_probe": {
       "previous": "7593041c17edc189e7221d568944620fb206182103bdd299f090686bfb600a03",
-      "fingerprint": "e17ec43d8c4e93da819c8c0d17e892d1ff9d06f3689dd1100166cb3eadd03461",
+      "fingerprint": "a5c3cefef4aa8117649396a0e0f07c0cfec24549a2d45e29ee46a414700aa0a6",
       "reason": "Canonical confirmation shares the new probe policy imports and preserves the first matching confirmation timestamp.",
       "signals": [
         "call:now"
@@ -341,7 +341,7 @@
     },
     "apps/integrations/messaging/correlation.py::confirm_probe": {
       "previous": "30ff6eb8a0650773985c0b75e5535d419c95c23f8f981f66e052411c0ec1cfa2",
-      "fingerprint": "49c28acc69e5de379802b2fa37b2a6deaf326431089477f130546a5bd8d89132",
+      "fingerprint": "9d6a7bb5fe4a6880a5ad37a44625a9b37c0c253a48cbd547f112f39077702718",
       "reason": "The legacy confirmation shares the probe module imports and records the first eligible confirmation instant.",
       "signals": [
         "call:now"
@@ -380,7 +380,7 @@
     },
     "apps/integrations/notification_wa_meta.py::MetaWhatsAppProvider.start_challenge": {
       "previous": "f3f5897aa252455134ea93e62ea49837538175d1fc5050eba13ca06d0ae67b7d",
-      "fingerprint": "7db3606f2524f6f0d2252e189b8309d793edbf05ffc9d07514ce443c8df315b3",
+      "fingerprint": "8b566cb2df774cc8d4b77c44a3228a725b7bb0d0df96ca661371e47d025dd410",
       "reason": "Meta checks current configuration and identity before a challenge is usable and refuses its exact expiry.",
       "signals": [
         "call:now",
@@ -394,7 +394,7 @@
     },
     "apps/integrations/notification_wa_twilio.py::TwilioWhatsAppProvider.start_challenge": {
       "previous": "ded6ebd88285720742b78e52b3426d3a7d034f0ad2ac6a8d8428ca392cc2451b",
-      "fingerprint": "539b24c1de669263a3e521567107170fbd14a8ec689e48645c6b04c0c52e6fd9",
+      "fingerprint": "1ddfead65f885e51ed2846c191443ab1d6c6b5bb3d44578db675e6bcaad9b018",
       "reason": "Twilio checks current configuration and identity before a challenge is usable and refuses its exact expiry.",
       "signals": [
         "call:now",
@@ -408,7 +408,7 @@
     },
     "apps/maintenance/repairs/optin.py::accept": {
       "previous": "f4ff681cdee5a8bbc0559bed203d3a3b1f549e713d00fba93c5ac6a8a9ffae43",
-      "fingerprint": "019f549872dca521aeda1161da9639dead80bd25b3fe8baf5c4ddc386a92caec",
+      "fingerprint": "1d063c84322147c2c50dc5f4f48b4a7f4f884971ddc8f23352886481bbb459a3",
       "reason": "Web consent uses the shared strict-expiry lookup, preserves legacy web links and gives closed or unavailable source gates the same invalid-link 404.",
       "signals": [
         "call:now"
@@ -420,7 +420,7 @@
     },
     "apps/maintenance/repairs/optin.py::create_link": {
       "previous": "8aad4dc64d875f8f90603c8544489e7fb2d2bfbfe27bfea7c08bf466602f9441",
-      "fingerprint": "4584ed84f53ee6c979c7979b8fbd89ca02270f79ce46089aa51b7cc1c74150b4",
+      "fingerprint": "e984fab4663f5066d6129a53fd66f77dca4944a689c4b38a57d5d14160c36f39",
       "reason": "The versioned opt-in digest keeps the seven-day elapsed expiry anchored to link creation.",
       "signals": [
         "call:now"
@@ -432,7 +432,7 @@
     },
     "apps/maintenance/repairs/optin.py::telegram_start": {
       "previous": "aa761a70a11cce2dbefe4edd1e508be3d7c5825d58bcd6170bc246f0fe6e824a",
-      "fingerprint": "c35de604c4c02bac4209741ed571bb1013810dd0b4fc7b511c0b0237412f2511",
+      "fingerprint": "3d54067852f5ea44da398ed6ae9a511230d06a209efd0d8bb7031a3b3db373bc",
       "reason": "Telegram consumes its own proof under a lock and records the first chat consent instant. A replay cannot bind a different chat.",
       "signals": [
         "call:now"

@@ -5,9 +5,9 @@ OPERATIONS = {
     "apps/events/staged_forms/response_workflow.py::lock_at_deadline_locked":
         "da8897e68f9e20bdb2698248dc4f1ca36158b96bcd2c4ef07c4f55512dbec1b1",
     "apps/events/judging/deposits.py::summary":
-        "760591ec974022de064f10b790f9585dc1d91b6a7393329c93b524549d49b952",
+        "9057236ef09c5a918c4454adaad5e04ef7f2f6ea2686319c54d13590bf16c760",
     "apps/events/judging/peoples_choice_payouts.py::payable":
-        "74b7b386e8bf0c980535630f9db5386fbba6eb6e0478c4aefec9505aef11daf2",
+        "69a04e0910230c66b829f0ece88b3d607a7370fea8f79d150ad06c9c3a71a366",
     "apps/events/judging/peoples_choice_payouts.py::record_payout":
-        "b5927cd5819990dcc55705d1b20016611118a4138c8071da7839a060f893044f",
+        "1637cbc352d6aba77ea4c638986684c01f4397e9fbf4ae30430704e2a8aba643",
 }

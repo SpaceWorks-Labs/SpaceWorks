@@ -126,7 +126,7 @@ def round3_registry():
             extra=literal_boolean_cases, finite=lambda field: True),
         ReportScheduleFiltersField: _pass_through(
             s.JSONField, "Pass-through JSON object; the typed filter schema is validated by the schedule serializer, the key count is bounded.",
-            ("apps.operations.serializers_report_schedules:ReportScheduleFiltersField", "5895cc125a4c9ba4"), seed=lambda field, world: {}),
+            ("apps.operations.serializers_report_schedules:ReportScheduleFiltersField", "545d610fb2186586"), seed=lambda field, world: {}),
         StrictBooleanField: Domain(
             s.BooleanField, "BooleanField that refuses every non-bool JSON type.",
             (("apps.admin_api.serializers_notification_rules:StrictBooleanField.to_internal_value", "6589d1c35afc9bdd"),),

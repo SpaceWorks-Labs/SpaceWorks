@@ -1,7 +1,7 @@
 """D04 time-operation pins for persona-fx-lending (rounds 1 and 2): each is a derived inert exemption (name signal only)."""
 OPERATIONS = {
     "apps/hardware_requests/manual_reminder_views.py::reminder_scope":
-        "cbd0a6c80d4ef5880d504f2518eca42e927afa0060838fb39716799e79f8043b",
+        "49c9a1de4b295bb632d508f9bcefbf13390d4bcc400edf9864a488d77146d642",
     "apps/hardware_requests/renewal_late_days.py::overdue_renewal_periods":
         "c1999f4a42386bf2f0ad67c8d743909c412b456d423eeeae2f9166accb2d3f32",
     "apps/hardware_requests/renewal_late_days.py::renewal_stretches":

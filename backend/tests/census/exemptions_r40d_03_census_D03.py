@@ -122,7 +122,7 @@ EXEMPTIONS = {
         'lock_audited_rows takes the space and the cutout FOR UPDATE; queued or stale-running is checked there, so one worker claims an attempt.',
     ),
     'apps/card_designs/designs.py::_withdraw_pending::save#1': (
-        '9ce19b70153fb33c77b803115c9ff4a086e94484ffd412d1d080a7583cda30e5',
+        '160ad74f46de4db15cdee25561259c2b96c18cae9aa92c29178610faf334e810',
         'Both callers hold the design row lock (_locked_editable), which decide() takes as well, so a pending request cannot be approved and withdrawn at once.',
     ),
     'apps/card_designs/designs.py::submit::save#1': (

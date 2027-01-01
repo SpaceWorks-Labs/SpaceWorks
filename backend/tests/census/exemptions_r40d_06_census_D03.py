@@ -34,7 +34,7 @@ EXEMPTIONS = {
         'history.lock plus an UPDATE filtered on sending with no provider id, so one answer is recorded once.',
     ),
     'apps/maintenance/repairs/dispatch_sweep.py::_give_up::update#1': (
-        '78125cb9bd2940eb389d38308e3303f7fae7c6049b1b8ac2619e87dfedd1f97d',
+        '4f99aa8c40950ceeadfe3067ad97e86df081346030d2634e22db9ce2b255f4aa',
         'history.lock then an UPDATE restricted to rows still unsent past the cutoff; only a changed row is audited.',
     ),
     'apps/maintenance/repairs/maintenance_subjects.py::update_schedule::save#1': (

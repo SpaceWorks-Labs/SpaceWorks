@@ -4,5 +4,5 @@ Behaviour is covered by tests/bookings/test_queue_windows_dux4.py; no DST/month/
 The `today` window's date extraction is a derived static exemption (to_local -> local_day_bounds, the canonical pattern).
 """
 GAPS = {
-    'apps/bookings/queue_filters.py::queue_window': ('b7cd82729e27d92fa0d1855138b04ca60eae7c87ffd9142045e28c8a8e3fc0a6', 'CENSUS-D04-PROOF-9401', 'No executable DST/month/year boundary adapter; signals: call:now, call:to_local, call:local_day_bounds, call:timedelta, query:ends_at__gte, query:ends_at__lt, query:starts_at__lt.'),
+    'apps/bookings/queue_filters.py::queue_window': ('3755e1001eeb099a90adf653f8ad2795f41d6418d8b542512ef35700267ae180', 'CENSUS-D04-PROOF-9401', 'No executable DST/month/year boundary adapter; signals: call:now, call:to_local, call:local_day_bounds, call:timedelta, query:ends_at__gte, query:ends_at__lt, query:starts_at__lt.'),
 }

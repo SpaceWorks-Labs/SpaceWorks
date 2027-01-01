@@ -4,9 +4,9 @@
 renders it on the space clock); it decides nothing by time itself, so the derived premise covers it.
 """
 OPERATIONS = {
-    'apps/events/certificates/issue_plan.py::plan': '934d783c1d30dce386675a74bd417e43eaaaf2ef9f2429d9c56d640beb128aa9',
+    'apps/events/certificates/issue_plan.py::plan': 'c05589fb5c342fd9c4b6b0e1ca0ecdfee3d1e2d30176798691d2de7e68d355a5',
     # Decision 1011 (D04-R27 shard round11_int4_orghours): the bank period is the tenant's local month / year; proved, no longer gap rows.
-    'apps/bookings/organization_hours.py::quote_allowance': 'e452c32f0f28cbff0362208c847ebdaa80282ef69c06a02fc4cd5e6d3589a003',
-    'apps/bookings/organization_hours_admin.py::adjust': '21f295b612af0caa98d4df46bffe227680833ff0a4cce1aed354c3139470b25d',
-    'apps/bookings/organization_hours_admin.py::state': '2adc2981bff45b6d085792a313af141fb62cbd023b11909d6ce155a87182ca70',
+    'apps/bookings/organization_hours.py::quote_allowance': '2faef3a3991d07cc57949940ab9dd5f132b8bbe4b25a9a2e5beaf84323e6b548',
+    'apps/bookings/organization_hours_admin.py::adjust': 'b251741803ef3d204680d237125f8237cdc74f802a6f1264457fa706c1e0581f',
+    'apps/bookings/organization_hours_admin.py::state': '9eda205f5ce067c90a70c38a0142d9f1aab715a3dd77a25338c31116b0c99e63',
 }

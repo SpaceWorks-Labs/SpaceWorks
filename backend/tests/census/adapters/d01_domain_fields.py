@@ -250,7 +250,7 @@ def registry():
             None, "Same-origin path grammar; the length check lives in validate_next_path.",
             ("apps.accounts.safe_next:NextPathField.__init__", "b66b83f3d18c02ae"),
             ("apps.accounts.safe_next:NextPathField.to_internal_value", "a4e8b389f25c2945"),
-            ("apps.accounts.safe_next:validate_next_path", "de15e2ffefc9e951"),
+            ("apps.accounts.safe_next:validate_next_path", "22490a244042376f"),
             extra=next_path_cases, finite=lambda field: True),
         SocialProviderKeyField: _subclass(
             None, "Closed provider enum plus oidc:<slug> keys resolved against configured providers.",

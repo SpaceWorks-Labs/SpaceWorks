@@ -805,6 +805,7 @@
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.service_workflow_review::send_quote\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.sessions_device::_close\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.sessions_sweep::run_session_sweep\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.tagout_sessions::_stop_member\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.views_sessions_member::MemberSessionStopView.post\",\"http\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"maintenance.incidents.action_notices::_dispatch\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"maintenance.incidents.services::add_action\",\"internal\"]": "Missing verified creator proof: admitted, last_slot, refused",
@@ -8569,6 +8570,15 @@
    "site": "integrations/push.py::_reserve_staff_attempt",
    "transport": "internal"
   },
+  "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.tagout_sessions::_stop_member\",\"internal\"]": {
+   "admitted": [],
+   "key": "native_push",
+   "last_slot": [],
+   "refused": [],
+   "root": "machines.tagout_sessions::_stop_member",
+   "site": "integrations/push.py::_reserve_staff_attempt",
+   "transport": "internal"
+  },
   "[\"integrations/push.py::_reserve_staff_attempt\",\"native_push\",\"machines.views_sessions_member::MemberSessionStopView.post\",\"http\"]": {
    "admitted": [],
    "key": "native_push",
@@ -14759,6 +14769,7 @@
     "machines.service_workflow_review::send_quote",
     "machines.sessions_device::_close",
     "machines.sessions_sweep::run_session_sweep",
+    "machines.tagout_sessions::_stop_member",
     "machines.views_sessions_member::MemberSessionStopView.post",
     "maintenance.incidents.action_notices::_dispatch",
     "maintenance.incidents.services::add_action",

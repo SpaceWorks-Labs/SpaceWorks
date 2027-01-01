@@ -1,7 +1,7 @@
 """Reviewed registrations inventory; AST hashes exclude line locations."""
 REGISTRATIONS = (
     ('apps/accounts/authority_notices.py::register', 'dbcc23e49b5e3a5b281fb75e99bc5ba0d10b4032a8262f8353e71c32cfc358c1'),
-    ('apps/accounts/security_alert_delivery.py::register', 'dd7d9b912541efbd3b57013d80fd705c3736fb17a74abe270e8d5802cfd6bf14'),
+    ('apps/accounts/security_alert_delivery.py::register', 'f5eee90501c1a638ddb9a821caa527002cf285b5686540053d2320cdbebea950'),
     ('apps/accounts/staff_role_notices.py::register', 'cecc2628e7e631854266cbe7e278b353819f35b82804677fe704703d53c8d752'),
     ('apps/apiclients/notifications_p2.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),
     ('apps/backup/space_restore_notifications.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),
@@ -33,7 +33,7 @@ REGISTRATIONS = (
     ('apps/events/notices_transfer.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
     ('apps/events/notices_r2_l21a.py::register', '9028cd76158b2a2d257f2a0b47bcfb3ae1acf1728e31a5e0bb19e9a9195d833d'),
     ('apps/events/notices_r2_l6.py::register', '1b2c0df03ffbb16dc288f71f32299bcd0701934435bb1c63bf8b42d25238e7d3'),
-    ('apps/events/notification_sources.py::register_event_sources', 'a1b0796c03b52772ced6fdb2cb49f175107e4a54397ae6c489f36eaddd895443'),
+    ('apps/events/notification_sources.py::register_event_sources', '4345d62cf37a8497954543d058d9e7a1a7ff059a89977d32259bf1c133edc5b0'),
     ('apps/events/programme/broadcast_test.py::register_test_source', 'e53037baf900d54f6407e36e6eb93856da5571207541ebf32415ef7a3f330307'),
     ('apps/events/programme/notification_manifest.py::register_programme_sources', '3a55d71292bbf288bc838b5f0084d5f1fb044da5ab56cc829031240c0fd01286'),
     ('apps/events/programme_runtime.py::register_programme_runtime', '6f2c3e215880d527f9077b51d00c193853d648acb9271ba4bc7e3b2f56120f21'),
@@ -77,7 +77,7 @@ REGISTRATIONS = (
     ('apps/maintenance/repairs/room_outage_notices.py::register', 'c937b98d54a15aa07b4ec35840f479d0ca51a42a2d8b43499c3110f0b152ecaf'),
     ('apps/makerspaces/notifications_guardian.py::register', 'd2fbd43a9e19ea77952e886a4b38947c1551b839ad97109c25fd8bb076ec1cc5'),
     ('apps/makerspaces/notifications_guest_passes.py::register', '585a573529ceb2b9f16b60fc08db7679e0447e07d1f1a07c378a58277d32bd41'),
-    ('apps/makerspaces/notifications_l4.py::register', '08410b415e1b358f221c68c98a740f2a3bd7dc16afc04d3d1e768b66d8a3dea1'),
+    ('apps/makerspaces/notifications_l4.py::register', 'bf53e34e6c9fd6a7e3dbbc1d9d313821ee41638d052242b16e6ca9d5e33d5dca'),
     ('apps/makerspaces/notifications_p2_broadcasts.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),
     ('apps/makerspaces/notifications_p2_members.py::register', '7f12f492a37479db9728130efe08341fcc4efd1d4981824fede0144148a44d29'),
     ('apps/makerspaces/notifications_p2_subdomains.py::register', 'c94f0a5bdf4d718f23078ee374b4d32425845a3a2cb1323df76dc33e9a1af7e8'),

@@ -6,5 +6,5 @@ is in scope for exactly the span ``record_return`` still accepts a return. The d
 is ``round11_r38_02_census_D04.py`` (boundary at ``-1us``, ``0`` and ``+1us`` in all five scenarios).
 """
 OPERATIONS = {
-    'apps/shop/bundle_guard.py::require_bundle_shape_free': '53c401016da75324e6a416fcf1c1ccd0414f0784c76b916a215f87af44cae0d1',
+    'apps/shop/bundle_guard.py::require_bundle_shape_free': '59a7a42be29554039df087cd5941cd4d667f960ba33b57384ad7514cb4043a9d',
 }

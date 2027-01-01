@@ -6,5 +6,5 @@ in the space zone) instead of ``issued_at + timedelta(days=N)``; the proof is ``
 """
 OPERATIONS = {
     # 1290 sweep: function body identical, fingerprint moved with its source context; time rule unchanged, proof CENSUS-D04-PROOF-1273 ordinary due date preserves local wall time across DST at tests/census/round11_r34d_01_census_D04.py:16
-    'apps/hardware_requests/handover_workflow.py::issue_request': 'feaa5fd0b094caab20a8e53530a9975e29ae32bc7a3b14d01fc17f24f752ea99',
+    'apps/hardware_requests/handover_workflow.py::issue_request': '3d0e6e5f7353daf54123730a480994e39beff685ce459d5d386bf3d5f634bfce',
 }

@@ -3,5 +3,5 @@
 Its stored deadline is INCLUSIVE (dead AT ``expires_at``); the executable proof is ``round11_r38_01_census_D04.py``.
 """
 OPERATIONS = {
-    'apps/shop/checkout_restart.py::restart_checkout': '50e6daf362a1c776bad31660eb6dbdd5c9d8860cbd4ad1d37d97721967f55976',
+    'apps/shop/checkout_restart.py::restart_checkout': '4806ce76d94af2bdad0de13fb4fa1d43fa8aff049a57c81a8ae28f6b65d5267b',
 }

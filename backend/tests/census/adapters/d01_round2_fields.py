@@ -126,13 +126,13 @@ def round2_registry():
         ClampedNumber: Domain(
             None, "Finite number clamped into [low, high]; non-numbers and non-finite values are refused.",
             (("apps.devices.serializers_integrations:ClampedNumber.to_internal_value", "fb711cfa1206641d"),
-             ("apps.devices.serializers_integrations:clamp", "9652592e07a05f8d")),
+             ("apps.devices.serializers_integrations:clamp", "9b9ef4fe66efd5e6")),
             extra=clamped_cases, finite=lambda field: True, seed=lambda field, world: field.low),
         CertificateParametersField: Domain(
             None, "v3 document passes through; v1/v2 layout is CertificateParametersSerializer's contract.",
             (("apps.events.serializers_certificate_templates:CertificateParametersField", "f4c5f8c03b530e19"),
              ("apps.events.certificate_templates:normalize_certificate_template", "c0698385bd4e7f16"),
-             ("apps.events.certificate_templates:_studio_document", "fc1aa07c70183600")),
+             ("apps.events.certificate_templates:_studio_document", "f71b8cd8ecdc7083")),
             extra=certificate_parameters_cases, finite=lambda field: True),
         _KeyListField: Domain(
             s.ListField, "ListField of unique choices, max_length = limit.",
@@ -166,6 +166,6 @@ def round2_registry():
             ("apps.forms_schema.serializers:FormEditorDocumentField", "0d678787b981bf95")),
         CustomFormSchemaField: _json(
             "JSON validated by validate_form_schema (forms_schema census); D01 owns only the size bound.",
-            ("apps.forms_schema.serializers:CustomFormSchemaField.to_internal_value", "2440575cd4a87ee7"),
+            ("apps.forms_schema.serializers:CustomFormSchemaField.to_internal_value", "2ed97860eb86987e"),
             sized=lambda field, size, world: SKIP),
     }

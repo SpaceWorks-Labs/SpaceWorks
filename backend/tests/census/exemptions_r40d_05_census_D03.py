@@ -66,7 +66,7 @@ EXEMPTIONS = {
         'Inside the reminder write boundary; get_or_create on the unique step identity, then an UPDATE filtered on PENDING and a different due time.',
     ),
     'apps/operations/report_delivery_mail.py::give_up::save#1': (
-        '6b52a126269f4913aea67c57c210066e69a3df5e109515297e377c01789e71f8',
+        '414dc7b43d44e280c6ee99f6aaa9a4c440c87962f87365757f895a41874ae235',
         'Space lock then the delivery FOR UPDATE; only a WAITING row is written, from its mail answers when all are in, else as not sent.',
     ),
     'apps/operations/report_export_jobs.py::enqueue::create#1': (
@@ -78,7 +78,7 @@ EXEMPTIONS = {
         '_claim_export gives one worker the job and the queued row is re-checked FOR UPDATE after the build before it is marked.',
     ),
     'apps/operations/report_schedule_holders.py::take_over::save#1': (
-        'fdab47e35ec29ad05e42a1cf5c32ba46f103b223dc07bdb1097cccdb64cd3de2',
+        'c2b78c04cb4dcf91bdd4e033911bb5e1da9ccab626914a835f10de8a3c475ba1',
         'The view locks the schedule FOR UPDATE and reloads it before calling take_over, which writes only the confirmed recipients.',
     ),
     'apps/operations/services_transfers.py::_apply_intra_makerspace_line::create#1': (

@@ -4,10 +4,10 @@ EXEMPTIONS = {
         'babc0eb516486b618c41c3fba7df71969c82c18a512a42119ea76f3648b60101',
         'membership is a child of the HackathonTeam locked select_for_update at team_lifecycle.py:34; runs inside command()/write_boundary, which row-locks the Event (events/services_write_boundary.py:149) and calls lock_domain_parents (hackathons/admission_transactions.py:172,261-271) so every HackathonTeam and HackathonApplicationCohort of the event is locked before any write; the application lock quoted by the generated reason is not what serialises this row'),
     'apps/events/hackathons/team_lifecycle.py::leave::save#1': (
-        'ca8e278c5219cf53831302ad7f55e672a1a0a34030ababbcf0449c2cc54433f9',
+        '96f1f9186b86cfac88de4ce6d4bda21f2350a75ba301765c2fca407c16120897',
         'the function takes select_for_update (team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_lifecycle.py::lock::save#1': (
-        '619386c56829fa458d14b968b2c958299d771a944a78d7513336a69c520fca8c',
+        'c5d8e9191826e4d6e36381aaf6f69c91c43b264dca0ffa7d153f128a47963908',
         'the function takes select_for_update (team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=te) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_lifecycle.py::remove_member::save#1': (
         '19928fc8f2eca1a181654b26c02f9ccddb7c2ff8e1ef8beb64c45c79d2a44c09',
@@ -19,31 +19,31 @@ EXEMPTIONS = {
         '909a5f8417e36dcde0ebffa73d26814af4e022d52828a18758c1cfd02444b1bf',
         'the function takes select_for_update (team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::delete::save#1': (
-        '76b66942416a6cdd4f382fe26f9fe25d607e6c82e1ec2303ccba9c03983174be',
+        '340b41ad641bc3a75bbaf791a136f241f624f2d143510577b105947e880b5b07',
         'the function takes select_for_update (rows = list(team.memberships.select_for_update().filter(state="active").order_by("pk"))) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::delete::save#2': (
-        '76b66942416a6cdd4f382fe26f9fe25d607e6c82e1ec2303ccba9c03983174be',
+        '340b41ad641bc3a75bbaf791a136f241f624f2d143510577b105947e880b5b07',
         'the function takes select_for_update (rows = list(team.memberships.select_for_update().filter(state="active").order_by("pk"))) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::move_member::save#1': (
-        'c018ce5682e96a94ca1c945c7909f00144411934b28d7f797839396bd0864c9f',
+        '43a321faa284db0c963da9158d80b0634720116fcc978b32775c58d0ad4c3a32',
         'the function takes select_for_update (target = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=data["to_team_id") before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::move_member::save#2': (
-        'c018ce5682e96a94ca1c945c7909f00144411934b28d7f797839396bd0864c9f',
+        '43a321faa284db0c963da9158d80b0634720116fcc978b32775c58d0ad4c3a32',
         'the function takes select_for_update (target = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=data["to_team_id") before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::reopen::save#1': (
         '38c8c525eee21d732378b78e41a6a30f6496309673a490692f372efb19e17fcc',
         'the function takes select_for_update (team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event=ctx.) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::restore::save#1': (
-        '8613bfbbe84bbb307dc64d3b188cd0f03659029454d449db2031c773d39eff64',
+        '8ef874119e6e6981c5cce8e374d8965d67a7eb6e7b5fc77d0d9ce8d860ee11b8',
         'the function takes select_for_update (rows = list(team.memberships.select_for_update().filter(state="removed", left_at=team.dele) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_moderation.py::restore::save#2': (
-        '8613bfbbe84bbb307dc64d3b188cd0f03659029454d449db2031c773d39eff64',
+        '8ef874119e6e6981c5cce8e374d8965d67a7eb6e7b5fc77d0d9ce8d860ee11b8',
         'the function takes select_for_update (rows = list(team.memberships.select_for_update().filter(state="removed", left_at=team.dele) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_workflow.py::create_solo_locked::create#2': (
-        'dc3a26684c75b7f08f61319ea38afa359fbacea37d6a407167912008bb7aa0ed',
+        '96ff2ff0aeb6a3bb74f845d85ed90d5523e6ca99e265654954cb71a12ef5135b',
         'call-chain proof: every caller path ends inside a lock-taking context (events/hackathons/admission_rsvp.py:rsvp [with command]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/hackathons/team_workflow.py::lock_roster_locked::save#1': (
-        '4b254ffb67994aa28a31a57ce6ee118064c0ccd8f5ec330d91d0f995069b7606',
+        'ec33097e03766d2fae16ea47862b49cb628c4cd8e8e6814b1d4d9cdcf7b29398',
         'the function takes select_for_update (team = get_object_or_404(HackathonTeam.objects.select_for_update(), pk=team_id, event_id=l) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/hackathons/team_workflow.py::member_application::create#1': (
         'ad03a94cd97aa59ca1a8aec3d73039edb4ab1de5d8e9aacc6781b3d0ae70d165',
@@ -52,28 +52,28 @@ EXEMPTIONS = {
         '8865215f2bc6759a1ecc917bf5a49a448b494cad37fb9cc697a52ad009b8a577',
         'the function takes select_for_update (team = get_object_or_404(HackathonTeam.objects.select_for_update(), event=ctx.event, pk=te) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/invites.py::redeem_invite_locked::save#1': (
-        'c1c3f284f0def54338ff3dfb2a7a5a6282e118d9c319a4302ec4e122541087ae',
+        '1c1afb81aca202e9c7f5349ba07c3bc31c9a94e297f938c73baea0fd21ecb121',
         'call-chain proof: every caller path ends inside a lock-taking context (events/invites.py:redeem_invite [with write_boundary]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/invites.py::resolve_for_account_locked::save#1': (
-        '1c7d159a765d0a80728f9d90715c39eb2973faea9196edb4fbfdbdee1cafff06',
+        'af7e4995e170879ea26af68e1596105492d07c998126b3a8116bd8d11c15e534',
         'call-chain proof: every caller path ends inside a lock-taking context (events/invites.py:resolve_for_account [with write_boundary]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/judging/ballot_invalidation.py::invalidate_peers_locked::save#1': (
         '23a1c06236f474ae9088cc3d6c70815fc51e08779abe88cc9ba089ceb25f3721',
         'the function takes select_for_update (peers = JudgeAssignment.objects.select_for_update().filter(round_id=assignment.round_id,) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/clone.py::copy_definitions_locked::create#1': (
-        'ad10a2c6bfb1f35310927662e391ac2548bf3ef42f50964d6d0f4afb84cbabd5',
+        'c0188bfd48c7b3dd5a233f5d9a521fd4631d75d9b51a7b5c4c6d5c9cbb813f11',
         'call-chain proof: every caller path ends inside a lock-taking context (copy_programme_locked <- _duplicate_fenced <- events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/judging/clone.py::copy_definitions_locked::create#2': (
-        'ad10a2c6bfb1f35310927662e391ac2548bf3ef42f50964d6d0f4afb84cbabd5',
+        'c0188bfd48c7b3dd5a233f5d9a521fd4631d75d9b51a7b5c4c6d5c9cbb813f11',
         'call-chain proof: every caller path ends inside a lock-taking context (copy_programme_locked <- _duplicate_fenced <- events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/judging/clone.py::copy_definitions_locked::create#3': (
-        'ad10a2c6bfb1f35310927662e391ac2548bf3ef42f50964d6d0f4afb84cbabd5',
+        'c0188bfd48c7b3dd5a233f5d9a521fd4631d75d9b51a7b5c4c6d5c9cbb813f11',
         'call-chain proof: every caller path ends inside a lock-taking context (copy_programme_locked <- _duplicate_fenced <- events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/judging/clone.py::copy_definitions_locked::create#4': (
-        'ad10a2c6bfb1f35310927662e391ac2548bf3ef42f50964d6d0f4afb84cbabd5',
+        'c0188bfd48c7b3dd5a233f5d9a521fd4631d75d9b51a7b5c4c6d5c9cbb813f11',
         'call-chain proof: every caller path ends inside a lock-taking context (copy_programme_locked <- _duplicate_fenced <- events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/judging/deposits.py::settle.run::save#1': (
-        '02e05f6ed1e073ee3f76e52d71c89ae19bfcb1efee4ea7655fdc72e4c8e0953e',
+        'f87e282b5141f5dcc19baf618e20e022f25711953745fce8229cd71e5dfef156',
         'the function takes select_for_update (row = HackathonProgrammeOptions.objects.select_for_update().filter(event=event).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/lifecycle.py::invalidate_snapshot_locked::save#1': (
         '5851cb329f7b0a1503b599431fe2ce9b8dd5899908fc05b5796df09b220df88e',
@@ -88,7 +88,7 @@ EXEMPTIONS = {
         '7c4059e83087838c741ce2c83d4113405414ebc9da379905dc157734a844521a',
         'the function takes select_for_update (row = PeoplesChoiceConfig.objects.select_for_update().filter(event=event).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/peoples_choice_ballots.py::void.run::save#1': (
-        'ba7dfe592a93b588c7812206ab38bd3f82812ebe9345a6a6713a018ac1915f9c',
+        '20558759343cb7b4bcb2ee8038a8aa9fd6064593e9b77295b3c102870dbe4e97',
         'the function takes select_for_update (vote = PeoplesChoiceVote.objects.select_for_update().filter(event=event, handle=handle).fi) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/peoples_choice_votes.py::cast.run::create#1': (
         '14174d443dcb88058b4abcb728906144f06c136d51d443903f405066bffdf868',
@@ -106,52 +106,52 @@ EXEMPTIONS = {
         '006aa90443c36993092690d8c4327c795ae567c782ccd0886e11a0e70e817543',
         'the function takes select_for_update (claim = HackathonPrizeClaim.objects.select_for_update().select_related("share").filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/prize_outcomes.py::forfeit.run::save#1': (
-        '6ce5775324c03e7c70105c7305e4c86051e0e99697d3bfbc49b369df7127240e',
+        '4d3e84cb1deb597df0334e447636b5ee812b9f58e2101af48beca1194a22c8de',
         'the function takes select_for_update (share = HackathonPrizeShare.objects.select_for_update().filter(award=award, pk=values["sha) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/prize_shares.py::respond.run::save#1': (
         '05886492d1c7d586e3713c111ba7391bac1a904bd5f6403870d8f808beabc5fb',
         'the function takes select_for_update (share = HackathonPrizeShare.objects.select_for_update().filter(event=event, pk=share_id,) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/results_unpublish.py::unpublish.run::save#1': (
-        'c8eb1c6efbc270b401614707dfb8eff117e98ebe0515df05973af4ff265686e6',
+        '9c8d3d6867234d1150010dbfa4c1e55341821569335e7456c12fc7eff5a902bd',
         'the function takes select_for_update (state = ResultPublicationState.objects.select_for_update(of=("self",)).select_related() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/results_workflow.py::finalize.run::create#1': (
-        'e3e9b02aa2b7817095ad5b80665f2dd2c08ec1715dc84528337d484509c607d2',
+        'f16e3d031d64055f439137a6e6eaf2c8ff0501f257d169618a713ee4c0878440',
         'the function takes select_for_update (rounds = list(JudgingRound.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/results_workflow.py::finalize.run::create#2': (
-        'e3e9b02aa2b7817095ad5b80665f2dd2c08ec1715dc84528337d484509c607d2',
+        'f16e3d031d64055f439137a6e6eaf2c8ff0501f257d169618a713ee4c0878440',
         'the function takes select_for_update (rounds = list(JudgingRound.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/results_workflow.py::finalize.run::create#3': (
-        'e3e9b02aa2b7817095ad5b80665f2dd2c08ec1715dc84528337d484509c607d2',
+        'f16e3d031d64055f439137a6e6eaf2c8ff0501f257d169618a713ee4c0878440',
         'the function takes select_for_update (rounds = list(JudgingRound.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/scoring_workflow.py::rank.run::create#1': (
-        '5d11b22bde8b9600d2d82e7fc6c93da105ea3f71c55fdda557e75b6735c1c584',
+        '47446bf39d8f2a04ac876502106482e5c15b15322f7077c01707938e571cd414',
         'the function takes select_for_update (rows = list(round.assignments.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/scoring_workflow.py::rank.run::create#2': (
-        '5d11b22bde8b9600d2d82e7fc6c93da105ea3f71c55fdda557e75b6735c1c584',
+        '47446bf39d8f2a04ac876502106482e5c15b15322f7077c01707938e571cd414',
         'the function takes select_for_update (rows = list(round.assignments.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/judging/scoring_workflow.py::rank.run::save#1': (
-        '5d11b22bde8b9600d2d82e7fc6c93da105ea3f71c55fdda557e75b6735c1c584',
+        '47446bf39d8f2a04ac876502106482e5c15b15322f7077c01707938e571cd414',
         'the function takes select_for_update (rows = list(round.assignments.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/loan_context_services.py::mutate::create#1': (
-        '6b6fcf3dc2baef2628fa590c003d419aae13ac5312f351c751231d61453b4264',
+        'bee820a1c03ce461a54643c945d605cdcbb539a6779ed50e8791df6c4e21a2b2',
         'Event, Makerspace, EventRegistration, the HardwareRequest (line 119) and the EventLoanContext row (line 122) are all locked select_for_update(nowait) in this transaction before the insert; the unique request FK turns a late duplicate into IntegrityError (line 179)'),
     'apps/events/loan_context_services.py::mutate::save#1': (
-        '6b6fcf3dc2baef2628fa590c003d419aae13ac5312f351c751231d61453b4264',
+        'bee820a1c03ce461a54643c945d605cdcbb539a6779ed50e8791df6c4e21a2b2',
         'the EventLoanContext row being saved is itself locked select_for_update(nowait) at line 122, after the Event, Makerspace, registration and request locks (lines 110-119), and the revision is compared (CAS) against the locked row before the write'),
     'apps/events/machine_booking_links.py::link_machine_booking::create#1': (
-        '33d3f702bbc26760e4bc47d3b916f60994f9a584065ca6c007402cbd256f173b',
+        '98ed50679961751b4a7583b207b8acc636d8519eac5323c4d20408c317ac2c3e',
         'the function takes select_for_update (booking = Booking.objects.select_for_update(of=("self",)).select_related("space__makerspac) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/mentoring/configuration_workflow.py::save_help_type.mutate::save#1': (
-        'd2ea8b4578d33353812ebfc80f155d0740a025b188c24d079511ca854857ffd9',
+        'cfccd74aa2a553e602f411a3efb02bb684cc716a05dcb354ab5953bbbe5563dd',
         'the function takes select_for_update (row = get_object_or_404(EventHelpType.objects.select_for_update(), event=event, pk=type_id) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/mentoring/notifications.py::deliver_one::save#1': (
-        '6f6e5ac657bfb5ee6b129bfa30f89c41a477f06deae77ba75e7aade772b2019f',
+        'da045725307fd4cb6242aa3b6f32b4e835c6a9358df535f8070a01a461aa1dc0',
         'the function takes select_for_update (event = Event.objects.select_for_update().get(pk=seed.event_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/mentoring/round_management.py::save.mutate::save#1': (
-        'bf214b04ddebc8568185cd9faa053e1a92cb2a046121ace37046992ad16be853',
+        'd7236bb205d28e867c05ed8865e62c47f63b7cc26d96283a3648921ee4f7d3a4',
         'the function takes select_for_update (row = get_object_or_404(MentorRound.objects.select_for_update(), pk=round_id, event=event)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_cancel.py::_cancel_locked::save#1': (
-        '2eebde63dcebf6bd223a82ebcc925347dd40d98fb929d90b650c5d5b65278bd1',
+        '7d1a2c39ba30e838dcf9d50936e27664dbb66a3c93dbe09283bd7b481377b2cf',
         'the function takes select_for_update (order = EventOrder.objects.select_for_update().get(pk=order_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_cancel.py::_cancel_seats_for_refund::save#1': (
         '7b66b60d5854102e40bcb7130326bc53cdbf27d62d4b7b979431590c54ac27fd',
@@ -160,22 +160,22 @@ EXEMPTIONS = {
         '6cb8acffdff00bf89112392ce8d4a5d350e26f23b786df2210c70a591c6f0e8d',
         'the function takes select_for_update (seat = (EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "li) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_codes.py::spend::save#1': (
-        '4e9fa86be6cde806d04f1dea3727cdc02fab41b37b2927dff43d26f2db8adde5',
+        'b367769e3546d2656afbf94217e2bb73c649bc6eaf4da1c5adef8b21bbcda279',
         'the function takes select_for_update (locked = EventPromoCode.objects.select_for_update().get(pk=promo.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_refunds.py::pass_occurrence_cancelled::save#1': (
-        '17f5822e557ce5b542876d56e875aea145da4fa4695e09a1b2fbcee2007ab06d',
+        '11fc473b94b88340987003ed62f027c070a958db8b80574b3e2f336ec1edc749',
         'the function takes select_for_update (seats = (EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "l) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_refunds.py::seat_cancelled::save#1': (
-        '65589a78240a8eb39b570d96eebd036e66b3fa4aecf62953792b915d92792c51',
+        '7ddc27d50cdc734e188a261103297743d02c5f9b8dbc41de4270cd409fc2c632',
         'the function takes select_for_update (seat = EventOrderSeat.objects.select_for_update(of=("self",)).select_related("order", "lin) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/orders_settlement.py::settle_locked::save#1': (
-        '77804bfb26244ac19980b08bb1c0a9c51694014d255cd796fdb52916d2c14602',
+        'b2af62f583becdf2a5026d2810dfdcf470805cef9ab568cd6eb1ac74f62d6cf0',
         'the function takes select_for_update (order = EventOrder.objects.select_for_update().get(pk=order.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
-    'apps/events/orders_type_change.py::change_type::create#1': ('402c68481d2a5d0347f0f40380ef209aa49bdd9d4f5dba0ddc00a6273bc81463', 'Event write boundary locks the event and owned registration through the pending-order lookup and new order insert.'),
-    'apps/events/orders_type_change.py::change_type::create#2': ('402c68481d2a5d0347f0f40380ef209aa49bdd9d4f5dba0ddc00a6273bc81463', 'The ticket change creates its hold in the same event-locked transaction as the authorized order and capacity check.'),
+    'apps/events/orders_type_change.py::change_type::create#1': ('38fe5f3da8ff794e8f12a211a1c84c3c8f51a770c51bdf522ef8baf33e04ea9a', 'Event write boundary locks the event and owned registration through the pending-order lookup and new order insert.'),
+    'apps/events/orders_type_change.py::change_type::create#2': ('38fe5f3da8ff794e8f12a211a1c84c3c8f51a770c51bdf522ef8baf33e04ea9a', 'The ticket change creates its hold in the same event-locked transaction as the authorized order and capacity check.'),
     'apps/events/orders_type_change.py::settle_type_change::save#1': ('b6d1dcf37e5041750da36ba04f1171b67b794fee6c44bbc47f408f0cce23a422', 'Settlement passes the locked order and locks the registration before rechecking ownership, status and ticket capacity.'),
     'apps/events/passes.py::save_pass_type::save#1': (
-        'dc9ed01c9abdd5acd9e79d04db0948007cbd602a34c5914edc084eea7e529892',
+        '4bfe68ecf6d9af9879e78ec87b0ddca5fc01e3cd52ba34ec1df8bbad16dee294',
         'EventSeries row is locked select_for_update at passes.py:48 before the save; save_pass_type is the only writer of EventPassType (views_ticketing_money.py:127,142), so every pass-type write serialises on the series lock'),
     'apps/events/profile_photos/selection_workflow.py::select::create#1': (
         '27483b995b4e99cf497ce515487e1594f690d971afe3491f13c3bb1d91667766',
@@ -200,10 +200,10 @@ EXEMPTIONS = {
         'call-chain proof: every caller path ends inside a lock-taking context (append_locked <- events/staged_forms/stage_workflow.py:configure [with command]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     # 1290 sweep: re-pin promo redemption; reviewed guard still holds at apps/events/promos.py:57 (EventPromoCode row lock)
     'apps/events/promos.py::redeem_promo::save#1': (
-        'b8362c61eda00a2ba82efe5c1add6fccef234f518de44aaf770455c76aa65d67',
+        'c8bda87078e9484d47c10dee24651750bfebe1b8434efa7225da374629eb967c',
         'The registration transaction locks the promo row before checking kind, ticket scope, revocation, expiry and the usage cap, then increments uses while still holding the lock (apps/events/promos.py:57)'),
     'apps/events/reminders_payments.py::_expire_locked::save#1': (
-        'a116f0ec47cc51c4e26a7e96200168c0ab6f2afdec646c0d70398a14f12ef6b8',
+        'bb94782e945284c053c77f9e1e61d8d1b10b25341cdf099de2d21690852b916e',
         'the function takes select_for_update (order = EventOrder.objects.select_for_update().get(pk=order_id)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_attendance_correction.py::correct_attendance::save#1': (
         'c41b318a2fa04077bad7b1508959b06b5d1126f795010b5331c32aa2a838a4d9',
@@ -215,45 +215,45 @@ EXEMPTIONS = {
         'f724944f5efd2d5d5b395e49dc2ee8188caec8e69a1a79d75e9ff43ab1e3e592',
         'the function takes select_for_update (existing = list(EventAudienceOrganization.objects.select_for_update().filter(event=locked)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_broadcasts.py::change_admitted::save#1': (
-        'a25b96f15f8246f0b83a681c6d2c2b213ee30a7c4bebb82620369ff62cdfea52',
+        '98e3c48a4d642951d57e020b529d16490d4aa45966fa1b35521d43312f4cbe8c',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_broadcasts.py:change [with write_boundary]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_calendar_feeds.py::issue_or_rotate_feed::create#1': (
-        '70c94ffce30aad529c7b9eabcbd3fd3fbd17249ae44cc8c963f62c91c8dd14f0',
+        '38cbbf9391dbb602f7e4828e248b7091fbaa8ba9e9a8ad1ff10ae49bf77b0ba4',
         'the function takes select_for_update (locked_membership = MakerspaceMembership.objects.select_for_update().get(pk=membership.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_clone.py::_duplicate_fenced::create#1': (
-        '248c70ec11eccff2beb192fe3a1504a60839fca94e7eb6ec434f073a5d0d3e7d',
+        '8da11b86356057ccd5d39a417ea859978fba6f5d579e2dc6df84f7d1f02c1669',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_clone.py::_duplicate_fenced::save#1': (
-        '248c70ec11eccff2beb192fe3a1504a60839fca94e7eb6ec434f073a5d0d3e7d',
+        '8da11b86356057ccd5d39a417ea859978fba6f5d579e2dc6df84f7d1f02c1669',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_clone.py::_duplicate_fenced::save#2': (
-        '248c70ec11eccff2beb192fe3a1504a60839fca94e7eb6ec434f073a5d0d3e7d',
+        '8da11b86356057ccd5d39a417ea859978fba6f5d579e2dc6df84f7d1f02c1669',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_clone.py::_duplicate_fenced::save#3': (
-        '248c70ec11eccff2beb192fe3a1504a60839fca94e7eb6ec434f073a5d0d3e7d',
+        '8da11b86356057ccd5d39a417ea859978fba6f5d579e2dc6df84f7d1f02c1669',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_clone.py:_duplicate_event [with fences]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_event_details.py::create_event::save#1': (
-        '19ece7921f597fc7d08378c8e13a2a9c7e663611b15fa6aa3e4af7b97a801361',
+        'f35f820b73c40acb8612881075eb0b4a243b579477b416df1e0c33d9d63c632d',
         'the function takes select_for_update (locked_spaces = list(Makerspace.objects.select_for_update().filter(pk__in={makerspace.pk, ) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_event_details.py::update_event::save#1': (
-        '29b18eb9b4e52768004fec7e6e458d4da6e4413c1e54fb346010d6a67c2ef76a',
+        '941a74825734b27cc6b12a34f2fa44e84d2046c94e8e46624437bebf6288bc17',
         'locked is the Event row taken by _locked_event(event.pk) at services_event_details.py:102 (series locked first at line 100); the quoted series lock is only the parent'),
     'apps/events/services_feedback.py::_submit_identified_locked::create#1': (
-        'ad06444c4615536b3e6e26fd96c713ba7223989a8591644c5fe86a1ee44dfcab',
+        'a4efe2644b9d2e123a3ee35d93707496293bdf0274755d95570447d06fb546e6',
         'call-chain proof: every caller path ends inside a lock-taking context (events/services_feedback.py:submit_identified_feedback [with write_boundary]); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
     'apps/events/services_lifecycle.py::cancel::save#1': (
-        'd56fb1049d78fb9dca24ef4acd2ccb7d74cb96b0ddfdb560fbaf9088988d97e8',
+        '3d32a9ec5c8ca71d96076a2124e7214d9bd6234c63ea67566f95ca07d2e4889a',
         'the event row is locked by _lock_series_first and services._locked_event(event.pk) at services_lifecycle.py:108-109 before the save at line 116; the quoted registration lock is a later statement'),
     'apps/events/services_lifecycle.py::cancel::save#2': (
-        'd56fb1049d78fb9dca24ef4acd2ccb7d74cb96b0ddfdb560fbaf9088988d97e8',
+        '3d32a9ec5c8ca71d96076a2124e7214d9bd6234c63ea67566f95ca07d2e4889a',
         'the function takes select_for_update (for registration in EventRegistration.objects.select_for_update().filter(event=locked).ord) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_lifecycle.py::cancel::save#3': (
-        'd56fb1049d78fb9dca24ef4acd2ccb7d74cb96b0ddfdb560fbaf9088988d97e8',
+        '3d32a9ec5c8ca71d96076a2124e7214d9bd6234c63ea67566f95ca07d2e4889a',
         'the function takes select_for_update (for registration in EventRegistration.objects.select_for_update().filter(event=locked).ord) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_organizers.py::replace_organizers::bulk_create#1': (
-        'ea63b30aeadeb59190867a8e620e83d566dcc713147508d1be5ccb766789ba05',
+        '7cf320e1a23b93792c167e3f2699894780d3b006fbee083c5595f99a821f5a5a',
         'the function takes select_for_update (locked_event = Event.objects.select_for_update().get(pk=event.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/events/services_registration_admission.py::create_pending_locked::save#1': (
-        '4d448be7048c6db9fae060bb93f8c2eb8cb41f291d77df5ae4d8a7804c853e75',
+        '4b03a33b037ef93f3b7dea0701742b3bd758dcfdf5cfda345bdbddcd1424a087',
         'call-chain proof: every caller path ends inside a lock-taking context (_submit_identified_locked <- events/services_feedback.py:submit_identified_feedback [with write_boundary] | events/certificates/issuance.py:create_pending [with event_command] (+2 more callers)); that context takes the programme fences/event row locks (write_boundary, command or locked_asset) before any write, so the mutation is serialised per event'),
 }

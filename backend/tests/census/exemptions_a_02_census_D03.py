@@ -1,16 +1,16 @@
 """D03 per-site review, lane A (apps a-l), decision 827: exact key -> (AST fingerprint, site-specific reason)."""
 EXEMPTIONS = {
     'apps/accounts/services_registration.py::register_member::save#1': (
-        'cea16bafcc7f597ebc12368d74b671730bfb2323774d7a52a3d56b3d13860adf',
+        'db064ba4271ee6a8cfd442c833c90eff8337eef05e81cae4f58516b86d9d98fb',
         'existing user fetched select_for_update inside transaction.atomic; the new-user insert runs in a savepoint and an IntegrityError (unique email/username) falls back to re-fetching the winner under select_for_update'),
     'apps/accounts/services_social_identity.py::_explicit_link::create#1': (
-        '37493f9c37a93cca62f2e6c48b84cd2695db907757c67389b68665bec5a69e26',
+        '4b49433ca04d449ce1b5a98d4ac0eb97dce4ca7ae88d24a864912624d0214082',
         'User and the (user, provider) SocialIdentity row are select_for_update; the create is guarded by the SocialIdentity unique constraint with IntegrityError mapped to identity_conflict'),
     'apps/accounts/services_social_identity.py::resolve_social_identity::create#1': (
-        'e83f2930259551a42e4551a6ecee40524e1ccedf142ba2dd0e81a27476315d59',
+        'e2fa6237c0f44a0cb78f55766d6bf36dd4c039d2c5a181c575cfca14e76ddf10',
         'runs in transaction.atomic with SocialIdentity and matched User fetched select_for_update; creates are guarded by the unique (provider, provider_sub) key with IntegrityError handling'),
     'apps/accounts/services_social_identity.py::resolve_social_identity::save#1': (
-        'e83f2930259551a42e4551a6ecee40524e1ccedf142ba2dd0e81a27476315d59',
+        'e2fa6237c0f44a0cb78f55766d6bf36dd4c039d2c5a181c575cfca14e76ddf10',
         'runs in transaction.atomic with SocialIdentity and matched User fetched select_for_update; creates are guarded by the unique (provider, provider_sub) key with IntegrityError handling'),
     'apps/accounts/services_tokens.py::blacklist_device_family::get_or_create#1': (
         'e9511a200f0133bef4e49a30aa317149ef0e4e9fc68281ea7eacf18cb8b2f578',
@@ -28,10 +28,10 @@ EXEMPTIONS = {
         '16d69dee83669647b4bd8466b47ec372d6a790cf7b48c85d14564a4052f2e6cc',
         'writes the constants status=revoked, revoked_at, revoked_by; both callers hold a lock (revoke: scoped_space and target_row lock=True under staff_write; disable: lock_credentials on the user) and a second run just re-sets revoked'),
     'apps/accounts/staff_account_lifecycle.py::restore::save#1': (
-        'c07d8bfec3252c5bcf2381883b2c3aa1d96a583085aec35410eb8072d192f16d',
+        '8396fcf1ad2377263e6f012b69d459ab8950dfeadd3760ef57eccef125d0a1b5',
         'staff_write plus scoped_space(lock=True) and target_row(lock=True); status is checked under the lock before the write'),
     'apps/accounts/staff_invitation_acceptance.py::_challenge::create#1': (
-        '764203c923e73e6dbee4c65cb5cf65c175b860f3dcf6e6213a4ab174f8417333',
+        '4872a5e0663bf844592380408326f919ea5cf448c5efcf10977a59a95f136d51',
         'staff_write lock plus _lock_redeemable on the invitation; the cooldown check, consume and the new EmailVerificationChallenge insert run under that lock'),
     'apps/accounts/unification_plan.py::_rows::execute#1': (
         '1f76679034bdf70aa9fca44bece635a2169f7efae486dcb9b2ac5c2c370f5ce3',
@@ -46,34 +46,34 @@ EXEMPTIONS = {
         '63c2355cfb2e055dbe84ebbf2e8b4bd091bf302503127014147002dbb972e467',
         'each insert runs in its own savepoint and relies on the unique username constraint; a concurrent collision raises IntegrityError and a new random candidate is tried'),
     'apps/accounts/username_allocation.py::allocate_username::create#1': (
-        'bb400e5c2b0d454c478d88d60eceed81a3fd31b1e452702d697c5c775741e110',
+        'deb859f319e5b1bf6abce6d2035bfdeedaa19359b9624b1608a29b0491f122f2',
         'each insert runs in its own savepoint and relies on the unique username constraint; a concurrent collision raises IntegrityError and a new random candidate is tried'),
     'apps/accounts/views_self_service.py::AccountProfileView.patch::save#1': (
-        'd495359677d85c2b21ab9ce6b11c9e629b2d3b0f0bfb19fe0e179ede4a603bf3',
+        '09cc20af4826f78d24641c5cab92c4e037d9ce0768ac14e50411bb97be5ec335',
         'User fetched select_for_update inside transaction.atomic after the feature gate lock; the partial serializer update is applied to that locked row'),
     'apps/accounts/web_sessions.py::revoke_legacy_session::get_or_create#1': (
-        '409a4f52a2995dc1d78657d21fd6255a81dc60f67607f92b5f8d80b6885e862e',
+        'a7b48f73f04581fc2df460472a2414caeb7d43ad04be574dd728ee9ce0240793',
         '@transaction.atomic; User select_for_update(no_key) and OutstandingToken select_for_update first; BlacklistedToken.get_or_create is unique on token'),
     'apps/accounts/web_sessions.py::revoke_session::get_or_create#1': (
         '31b972ab910f38925c1a2daa514d31b7247722a474eb18542baa2d30890964f4',
         '@transaction.atomic; User select_for_update(no_key) and OutstandingToken select_for_update first; BlacklistedToken.get_or_create is unique on token'),
     'apps/admin_api/bulk_import_members_apply.py::apply_members::save#1': (
-        '028a803a1192e4f7afe79057d0b2d3e2a8d0185a5876f7cf504bb29892d386b0',
+        'b027ab726ab508b770bbe6b85bf28d4c58d669c6b13d8cb9d74b40cc6ac941bd',
         'row is an ImportedMember built and first saved inside this transaction.atomic (bulk_import_members_apply.py:75-79) so no other writer can see it before commit; the tenant is locked by require_membership_feature_locked at line 58; the quoted lock at line 90 belongs to the update branch only'),
     'apps/admin_api/bulk_import_members_apply.py::apply_members::save#2': (
-        '028a803a1192e4f7afe79057d0b2d3e2a8d0185a5876f7cf504bb29892d386b0',
+        'b027ab726ab508b770bbe6b85bf28d4c58d669c6b13d8cb9d74b40cc6ac941bd',
         'row is an ImportedMember built and first saved inside this transaction.atomic (bulk_import_members_apply.py:75-82) so no other writer can see it before commit; the tenant is locked by require_membership_feature_locked at line 58; the quoted lock at line 90 belongs to the update branch only'),
     'apps/admin_api/cloud_work.py::chunk::update#1': (
-        '279b45090d87c8c7037fb9d0f0b014fb63041eee1bb7934f21ef5b08779784d9',
+        'ff9029661ff3ca2b8aed0aabf77078dd7d249dd953fc7e12a6a4396f5374008b',
         'single conditional UPDATE ... WHERE pk=job.pk AND status=job.status (cloud_work.py:31) is a database-side compare-and-set that matches nothing if another worker already moved the job, and it writes only constants; the quoted lock at line 52 is on a later path'),
     'apps/admin_api/services_staff.py::attach_staff_membership::create#1': (
-        '189b194d731e1e65776975d460057235df472147adb8d9983fbd8b5b37822045',
+        '2baf9222847d1a1c542b3be084e935d739a28cb38138f04e639c43502eb49a10',
         'Inside atomic after lock_makerspace(write); the membership belongs to an account inserted in this same transaction, so no other writer can hold a row for it'),
     'apps/admin_api/views_makerspace_profile.py::MakerspaceProfileView._locked_rows::get_or_create#1': (
-        'f1910f754fa77fe6bf5fe41217e0ee71f5a161b5e1fdca9ecb7f5f7dfb57c735',
+        '801e3589b159a42a390825797265a631256dd14a8c4cc0b9890f8627d2a6d154',
         'MakerspacePaymentSettings.makerspace is a OneToOneField (payments/models_settings.py:34) so concurrent creators converge on one row; lines 68-72 re-check exists() after a validation error; the root locks come after the insert on purpose (comments at lines 55-63) to keep the settings-first lock order'),
     'apps/admin_api/views_makerspaces.py::MakerspaceDetailView.perform_update::save#1': (
-        '784d4b44df93bb206bffc966a47b6af67db0110905923d41a57d79dbe0333b85',
+        'f391566cf601781b5bf34ae09bc28acd4d03fcde76dc40387111be99e5c1fa42',
         'the function takes select_for_update (serializer.instance = Makerspace.objects.select_for_update().get() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/analytics/db_ddl.py::ensure_functions::execute#1': (
         'e1bfbfa456d4fb31f5dcf234a17fd25a4ed5fc3060477f819d1e90c35e9cbc94',
@@ -85,7 +85,7 @@ EXEMPTIONS = {
         'd52399ea78ffd130487fe213221763b047b4a562034eb5187ee2fcc016c70105',
         '_row(scope, lock=True) takes select_for_update on the connection row inside transaction.atomic; rotated is computed from the locked row'),
     'apps/analytics/grafana_services.py::update::save#1': (
-        '231fad0c8ca1c99c3ded779ac1c53ba848e51892e182f4062706d798f3b60c2a',
+        'b811faa69dc309f434ecf0434666f3f18de7edadd6385d1339cc0f7b147a28f3',
         '_row(scope, lock=True) select_for_update inside transaction.atomic; changed fields are compared against the locked row before the save'),
     'apps/analytics/migration_acl.py::null_acl_defaults::execute#1': (
         '56c31144692c42906dd3d73099c70d17c1237bbe1383777f3145850c031ed23a',
@@ -115,13 +115,13 @@ EXEMPTIONS = {
         'a58154445b18ba7bd8ad520bbcb3a849fafbb12c792c60280e9d9119c4e6e149',
         'executes one fixed provisioning function inside its own atomic block; its only callers (analytics services _set_login/revoke_login) hold the connection row lock, and the DB functions are idempotent ensure/drop operations'),
     'apps/analytics/services.py::_set_login::save#1': (
-        'e8e66323425fd65a2a53150573e25dd7e6dff49c91ee2b7039fc9b2ce0ac4f2f',
+        'e1e694fc29c4706a6db30a9bb9bd8ec8aac8c234ad9cd2db2c0e6a6537800fa2',
         '_row(scope, lock=True) select_for_update inside transaction.atomic; login_role existence is checked under that lock before provisioning and the save'),
     'apps/analytics/services.py::revoke_login::save#1': (
         '3be55eee68a0a82715eadc93a57d9073d7cb0be0a5a38d4b50f313d39858d8f7',
         '_row(scope, lock=True) select_for_update inside transaction.atomic before the role is dropped and the row cleared'),
     'apps/analytics/services.py::update::save#1': (
-        '4f1cf6b5f705f55dfde980db49203d05223abed99443f82b283f41b006947f9b',
+        '63c923ab1f4391ec31505d24e39dcfa3b7621852e5882d5cf3688048c6483dc2',
         'tenant_write gate plus _row(scope, lock=True) select_for_update inside transaction.atomic; every compare-and-set reads the locked row'),
     'apps/apiclients/models.py::ApiClient.issue::save#1': (
         'd41ae3e93176d436625d507050a81454dd83ba0c2b62dff4f8040709ad58272a',
@@ -130,10 +130,10 @@ EXEMPTIONS = {
         '1d663ac41582f909930f5596230a77dfb66ac104a99d12252e37734585e990d8',
         'not a SQL write: execute() runs a Redis pipeline that HSETs the latest observation payload for one client_id and sets a TTL; last-writer-wins is the intended semantics and no value is derived from a previous read'),
     'apps/audit/batches.py::seal_scope::bulk_create#1': (
-        'db726761856010e382369757c9ae00b95b6176823a47532997389ea64191409d',
+        'a406432a25aa3e8431137984638f1cb20f5f775c5652c1f1dbec8be3f6c8f7e5',
         '_scope_lock plus select_for_update on the active AuditSigningKey inside transaction.atomic; the unbatched-row set, previous batch_seq and new batch/leaf inserts are computed under that scope lock'),
     'apps/audit/batches.py::seal_scope::create#1': (
-        'db726761856010e382369757c9ae00b95b6176823a47532997389ea64191409d',
+        'a406432a25aa3e8431137984638f1cb20f5f775c5652c1f1dbec8be3f6c8f7e5',
         '_scope_lock plus select_for_update on the active AuditSigningKey inside transaction.atomic; the unbatched-row set, previous batch_seq and new batch/leaf inserts are computed under that scope lock'),
     'apps/audit/keys.py::provision_audit_mac_key::create#1': (
         'c2ee00d767f0bd551da569757760840937a9a0b9cf644513ead00ea3d928c4be',
@@ -157,7 +157,7 @@ EXEMPTIONS = {
         'aabf6b5cf82b7beaab9c8a507e7714915c0218e135c0e4272654e84174419022',
         'one active key per scope: the create runs in a savepoint and a concurrent creator hits the active-key unique constraint, caught by IntegrityError and replaced by a re-read of the winner'),
     'apps/audit/verification_runs.py::request_run::create#1': (
-        '1e186f5861dd7790da86aa8f8d18285839911646a5ae9ec3b3646f0fc81884da',
+        '3e1ada9810e618be784e4d1a8a1c69efd06421a5ba589a539b7ed789bb4b9e19',
         'Makerspace row select_for_update inside transaction.atomic; the active-run check and the new AuditVerificationRun insert happen under that lock'),
     'apps/backup/artifact_ledger.py::mark_managed_bytes_deleted::update#1': (
         '92da6ba21e0ee7e2d4c1285be648ce10df1c0ff4edade58d5b7071a18236de42',
@@ -166,13 +166,13 @@ EXEMPTIONS = {
         'edab4aed1d138399f6acc4817135fc40e88afec5cab28839a67411cdb2456b0e',
         'the function takes select_for_update (BackupDestinationUpload.objects.select_for_update(skip_locked=True)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/promotion.py::_promote_atomic::update#1': (
-        '5b72a5c30b86c0af125e8cb55ad12a505b689f3a2c37285c47f4382ca5e4ddef',
+        'ec2e3c2942b0ef98b085edd77a2b85bb06f900e39a040875bea23a061cada0c1',
         'runs after _lock_artifacts(artifact_ids) and _lock_components(artifact) (promotion.py:50,54) locked the artifact ledger and component rows, and the archive row is locked at line 55; the UPDATE targets exactly the locked artifact components'),
     'apps/backup/services_archive_failures.py::_commit_archive_failed::update_or_create#1': (
-        'ad3fdf4f5478d3a9ed59a4433babc63bae73ab16688b33b27c919b2fa3be9ff3',
+        '6bdeb09031664088fa0fa83f380789db3c51b5b6929b570b3c04756f3f956630',
         'the function takes select_for_update (archive = BackupArchive.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/services_archives.py::_commit_archive_available::update_or_create#1': (
-        '4ee8590a9bf1726c02ef6aca9d7224f8644c674d8898c01092e45c32fc6f9bb3',
+        '99805f12b69487381636eb94cf77bf3d6d60842e2d00c0704365f7f5c8dc4ebe',
         'the function takes select_for_update (archive = BackupArchive.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/services_lease.py::_claim_lease::get_or_create#1': (
         '9f233464c6b84a0364b47186a5867eca2fc7615ccfa77e51325ca9a816fe44a7',
@@ -181,37 +181,37 @@ EXEMPTIONS = {
         'e77e0dcd060e84373a8efb71218f8f26d6aad491601afd3f04bb58da534dd86e',
         'the function takes select_for_update (row = PlatformBackupSettings.objects.select_for_update().filter(pk=1).first()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/backup/station_revocation.py::revoke_station_credentials::update#1': (
-        '0b3b6783cfe5619d2b1a156596a47ac6d573efcffb1c2b1382fb26ec077ab8ac',
+        'b02a1bdb9ed952ff5d8c0d6c7b7386732eda3c8c090c909070d7f9321fbe8009',
         'the function takes select_for_update (credentials = StationCredential.objects.select_for_update()) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/loan_context_services.py::mutate::create#1': (
-        'a7bfb44b02f2aa5904ca9e9945c3ceff9aa24300ecb072f23d0c852bc3549b78',
+        '536f39482ef390b72a008d34aefe52787b8cb2f19025564660c2d8c2b754cf50',
         'the function takes select_for_update (spaces = {x.pk: x for x in BookableSpace.objects.select_for_update(nowait=True, of=("self") before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/loan_context_services.py::mutate::save#1': (
-        'a7bfb44b02f2aa5904ca9e9945c3ceff9aa24300ecb072f23d0c852bc3549b78',
+        '536f39482ef390b72a008d34aefe52787b8cb2f19025564660c2d8c2b754cf50',
         'the function takes select_for_update (spaces = {x.pk: x for x in BookableSpace.objects.select_for_update(nowait=True, of=("self") before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/organization_hours_admin.py::update_allowance::save#1': (
-        '3fef1e3c7743256eb36969ffe458f2143538bfe10ee821b90cd79a03d2da23a7',
+        'c0e42181e5796609f2665baf616e57a1f2e5d6fecdc7a08e41f3e6f86396bd06',
         'the function takes select_for_update (row = OrganizationHoursAllowance.objects.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/reminders.py::_upgrade_pending_legacy::get_or_create#1': (
-        '30545a4630c55fc0350c6e3a8591e0c8cfb187320c4c0284f8449dda4dc15667',
+        '3882756cf10c76bde26297ba9e659b4974862b0188cf68319e646de05a20e958',
         'the function takes select_for_update (pending = schedules.select_for_update().filter() before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/services_gallery.py::reorder_photos::save#1': (
         '5e69c2eb826e11aecfc2d55c4a6828f75260fa5dd4f9cb4a04fea252c8b0033d',
         'the function takes select_for_update (rows = {row.pk: row for row in BookableSpacePhoto.objects.select_for_update().filter(space) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/services_spaces.py::create_space::save#1': (
-        '14381cb425240e134c9866b5e3b7df507a3a67f3904edce0016147bfeabbc219',
+        '1d4ae2493d59c27755cacb8e3d92f932baf4d212c784c67e194755f533b75194',
         'the function takes select_for_update (locked_makerspace = Makerspace.objects.select_for_update().get(pk=makerspace.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/bookings/views_feed.py::BookingFeedSettingsView.post::get_or_create#1': (
-        '0ed065a8b2ffbf9ee6009837c0378ed9a92422ea02f113e4d82362ac7c5636da',
+        '22ddcb00e323ac6dcae8e3652c6a485e1bc57d030de49236f0ab1f819742a345',
         'the function takes select_for_update (owner = type(request.user).objects.select_for_update().get(pk=request.user.pk)) before its writes, so concurrent callers serialise on that lock and the state checks run under it'),
     'apps/boxes/api_views_external.py::_create_asset::create#1': (
         '5023e59c313972e890b1774cb49b7a5d0ecb50a57c50294c689884f8b2e06d07',
         'product fetched select_for_update; asset insert runs in a savepoint and the asset_tag unique constraint turns a concurrent duplicate into IntegrityError mapped to a validation error'),
     'apps/boxes/api_views_qr.py::CreateBoxQrView.post::create#1': (
-        'bb98fb293a89f1808f2646bbf18efece6039d9025482da08bcdabc02a45edbda',
+        'd779037edb1b8182de8f52acfb3bfded8485fa84c54f5e517e7313de7ba2dda4',
         '@transaction.atomic with require_module_locked (makerspace row lock); the box label is guarded by uniq_box_label_per_makerspace and the QrCode row is created for the box created in this request'),
     'apps/boxes/api_views_qr.py::CreateBoxQrView.post::save#1': (
-        'bb98fb293a89f1808f2646bbf18efece6039d9025482da08bcdabc02a45edbda',
+        'd779037edb1b8182de8f52acfb3bfded8485fa84c54f5e517e7313de7ba2dda4',
         '@transaction.atomic with require_module_locked (makerspace row lock); the box label is guarded by uniq_box_label_per_makerspace and the QrCode row is created for the box created in this request'),
     # 1290 sweep: re-pin QR creation; reviewed guard still holds at apps/boxes/models.py:170 (partial unique constraint for the active target)
     'apps/boxes/api_views_qr.py::CreateToolQrView.post::get_or_create#1': (
@@ -221,42 +221,42 @@ EXEMPTIONS = {
         '95af922af6de6dd424f2214a4862b57a2d67b0b3814217570a45ad98acecaeed',
         'only called from move_asset_across_makerspaces, which holds require_module_locked on the destination makerspace (row lock) and select_for_update on the candidate products, so the find-or-create of the destination product is serialised per destination'),
     'apps/boxes/asset_rebind.py::move_asset_across_makerspaces::create#1': (
-        '27d4b04c633c5ead31a1e8a1740a587757ec958c8f4b33717ae509a7d3030c0c',
+        '6e7bdf60c3e71ba0dcb635184434beff98a860701d764b6fe1516e5ffdd26599',
         'asset and candidate products fetched select_for_update and the destination makerspace is row-locked through require_module_locked; the unique asset_tag per makerspace turns a late duplicate into IntegrityError'),
     'apps/boxes/asset_rebind.py::move_asset_across_makerspaces::save#1': (
-        '27d4b04c633c5ead31a1e8a1740a587757ec958c8f4b33717ae509a7d3030c0c',
+        '6e7bdf60c3e71ba0dcb635184434beff98a860701d764b6fe1516e5ffdd26599',
         'asset and candidate products fetched select_for_update and the destination makerspace is row-locked through require_module_locked; the unique asset_tag per makerspace turns a late duplicate into IntegrityError'),
     'apps/boxes/external_qr.py::assign_external_qr::create#1': (
-        'e39805f35e2032281779d67f392f9fb5969acb026e34c946458237e1d39f0939',
+        '2d8a5e6953fd1bea630dd04f04d0bf308284390f127498cc7a800dd838387b2f',
         'QrCode insert runs in a savepoint backed by uniq_external_qr_value_per_makerspace and uniq_active_qr_per_target; IntegrityError is mapped to a conflict after re-reading the holder'),
     'apps/boxes/rebind.py::rebind_qr_target::create#1': (
-        '36fd74fc2b82a0c885ed576c8d772149ec0ba9794be0f6d5ac10ad4c468b3115',
+        '21cd18b38fafb31b13034b79bf6d2aeb9ae104634d3516315f8c273b7f0c9cb5',
         'QR fetched via locked_qr_for_action (select_for_update) and target via _locked_target; the save runs in a savepoint with uniq_active_qr_per_target mapped from IntegrityError to a conflict'),
     'apps/boxes/rebind.py::rebind_qr_target::save#1': (
-        '36fd74fc2b82a0c885ed576c8d772149ec0ba9794be0f6d5ac10ad4c468b3115',
+        '21cd18b38fafb31b13034b79bf6d2aeb9ae104634d3516315f8c273b7f0c9cb5',
         'QR fetched via locked_qr_for_action (select_for_update) and target via _locked_target; the save runs in a savepoint with uniq_active_qr_per_target mapped from IntegrityError to a conflict'),
     'apps/boxes/serializers.py::CreateBoxQrSerializer.create::create#1': (
         'c989488888ee2f1f149611d107b6a4841041f0c40caec67b8b734de42920cbc0',
         'Box insert runs in a savepoint; uniq_box_label_per_makerspace raises IntegrityError mapped to a validation error, so duplicates cannot both commit'),
     'apps/card_designs/approval.py::set_level::update_or_create#1': (
-        'e78ff0a4859a749c581496a04cce260ee813c1cb4fa3673ed8c72267ea2f666b',
+        '1b1856969a52df2cfe691c8e8af4014045d5ac2833ea84f775d31e3dd020d9d4',
         'CardApprovalSetting.update_or_create (Django wraps it in atomic with select_for_update) sets the single constant bool required for one scope key; no value is derived from an earlier read'),
     'apps/card_designs/cutouts.py::_fail::save#1': (
-        'f74a3d652093bf1907e6cdee7ab1f3077a3382a0f31190c5ccd1e3c44879843c',
+        'b8acd5a90b1f900df14c89ede68efac64aa64e2c86945941dbe7bf5cec61e38a',
         '@transaction.atomic and the row is re-read with _live(pk, locked=True) (select_for_update) before state/error constants are written'),
     'apps/card_designs/cutouts.py::_fail::update#1': (
-        'f74a3d652093bf1907e6cdee7ab1f3077a3382a0f31190c5ccd1e3c44879843c',
+        'b8acd5a90b1f900df14c89ede68efac64aa64e2c86945941dbe7bf5cec61e38a',
         '@transaction.atomic and the row is re-read with _live(pk, locked=True) (select_for_update) before state/error constants are written'),
     'apps/card_designs/cutouts.py::request::create#1': (
-        '2766d586c040194c3311c7896d41cb8032c4f1eae0afed71dc6b8349f053be9a',
+        '2769946860a64331bd6ddcea7dfa42d1d931d9899e83a282d69eed817f28650e',
         '@transaction.atomic; the card row is taken select_for_update ("one request per card at a time") and the quota check is the locked variant before the CardPhotoCutout insert'),
     'apps/card_designs/cutouts.py::run::save#1': (
-        '40ccd5f9277614179842731b77cc2bcdbedef0e2756c58325e292a4a4e73a57a',
+        'ef93e5e46623d23cd782797030ef334b5497317e31c8c0f5067ae4ca31d29674',
         'the claim goes through _claim and the completion block re-reads the cutout with _live(pk, locked=True) inside transaction.atomic, discarding the result if the source_key changed'),
     'apps/card_designs/cutouts.py::set_use::save#1': (
-        '50d5cee269f6d54254b98966da08a5a7db70831c24e71c0409899d9eedeed3d5',
+        '74c07695cf7b36d343d15edacd82f7aa1c3c72be12781927e015a470f1d536b9',
         'save(update_fields) writes only the use_cutout boolean (a constant from the request) and updated_at; last-writer-wins on a display preference with no read-derived value'),
     'apps/card_designs/designs.py::_publish::save#1': (
-        '7f8c4698264f4bbbdd9f294071d4b7ecaa41b683bb137ab4f102b19daa1aa78a',
+        '73334d0514cc75e4b41ac878da9fae5901ef53e798ebab8edabf4476c1a52c18',
         'only called from publish() and decide(), both @transaction.atomic and both fetch the CardDesign with select_for_update before calling it'),
 }

@@ -5,10 +5,12 @@ default membership manager hides the staff one, so the operator tier refused the
 """
 import pytest
 
+from apps.accounts.models import User
 from apps.machines import access
 from apps.machines.access_bulk import capabilities_for_machines
 from apps.machines.models import Machine, MachineOperator
 from apps.makerspaces.models import MakerspaceMembership
+from tests.accounts.account_factories import make_membership
 from tests.machines.eta_helpers import world
 from tests.return_helpers import authenticated_client, make_member, make_space, make_user
 
@@ -75,3 +77,37 @@ def test_staff_of_another_space_and_an_outsider_stay_refused():
         assert access.operator_level(person, machine) is None
         assert machine.pk not in _visible(person)
         assert not access.can_hold_operator(person, w.space.pk)
+
+
+def _candidates(w, actor=None):
+    response = authenticated_client(actor or w.staff).get(
+        f"/api/v1/admin/machines/{w.machines[0].pk}/operator-candidates")
+    assert response.status_code == 200, response.content
+    return response.json()
+
+
+def test_the_picker_offers_exactly_the_people_who_can_be_assigned():
+    w = world("op-picker")
+    elsewhere = make_space(f"{w.space.slug}-other")
+    staff_only = _staff_only(w)
+    both = _staff_only(w, "both")
+    make_membership(both, w.space)
+    ended = _staff_only(w, "ended")  # no longer a member, still staff
+    make_membership(ended, w.space)
+    MakerspaceMembership.objects.filter(user=ended).update(status="revoked")
+    revoked = _staff_only(w, "revoked")
+    MakerspaceMembership.staff_tracks.filter(user=revoked).update(status="revoked")
+    suspended = _staff_only(w, "suspended")
+    suspended.access_status = User.AccessStatus.SUSPENDED
+    suspended.save(update_fields=["access_status"])
+    foreign = make_member(f"foreign-{w.space.slug}", elsewhere, "inventory_manager")
+
+    rows = _candidates(w)
+
+    offered = [row["user_id"] for row in rows]
+    assert len(offered) == len(set(offered))
+    assert {staff_only.pk, both.pk, ended.pk} <= set(offered)
+    assert all(set(row) == {"user_id", "username", "display_name"} for row in rows)
+    for person in (w.staff, staff_only, both, ended, revoked, suspended, foreign):
+        assert (person.pk in offered) is access.can_hold_operator(person, w.space.pk), person.username
+    assert not {revoked.pk, suspended.pk, foreign.pk} & set(offered)

@@ -77,6 +77,8 @@ def test_revoked_member_is_not_an_operator_candidate():
     revoked = make_handout_member("p4-revoked-candidate-user", space)
     machine = _machine(space, "p4-revoked-candidate")
     _revoke(revoked, space)
+    # Fully revoked: a person who is still staff stays a candidate (tests/machines/test_operator_staff_only.py).
+    MakerspaceMembership.staff_tracks.filter(makerspace=space, user=revoked).update(status="revoked")
 
     response = authenticated_client(manager).get(
         reverse("admin-machine-operator-candidates", kwargs={"pk": machine.pk})

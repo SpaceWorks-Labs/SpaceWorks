@@ -1,17 +1,17 @@
 from rest_framework import serializers
 
-from apps.makerspaces.models import MakerspaceMembership
+from apps.accounts.models import User
 
 
 class OperatorCandidateSerializer(serializers.ModelSerializer):
-    user_id = serializers.IntegerField(read_only=True)
-    username = serializers.CharField(source='user.username', read_only=True)
+    user_id = serializers.IntegerField(source='pk', read_only=True)
+    username = serializers.CharField(read_only=True)
     display_name = serializers.SerializerMethodField()
 
     class Meta:
-        model = MakerspaceMembership
+        model = User
         fields = ['user_id', 'username', 'display_name']
         read_only_fields = fields
 
     def get_display_name(self, obj) -> str:
-        return obj.user.get_full_name() or obj.user.username
+        return obj.get_full_name() or obj.username

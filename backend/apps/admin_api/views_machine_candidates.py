@@ -3,15 +3,13 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import User
 from apps.accounts.staff_identity import person_q
 from apps.admin_api.machine_access import resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
 from apps.admin_api.serializers_machine_candidates import OperatorCandidateSerializer
 from apps.machines import access
 from apps.makerspaces.guards import require_module
-from apps.makerspaces.member_unit_scope import narrow_memberships
-from apps.makerspaces.models import MakerspaceMembership
+from apps.makerspaces.member_unit_scope import narrow_user_queryset
 
 
 class MachineOperatorCandidatesView(APIView):
@@ -32,17 +30,6 @@ class MachineOperatorCandidatesView(APIView):
         if not access.can_delegate_operators(request.user, machine):
             raise PermissionDenied()
         require_module(machine.makerspace_id, 'machines')
-        memberships = (
-            MakerspaceMembership.objects.filter(
-                person_q("user__"),
-                makerspace_id=machine.makerspace_id,
-                status="active",
-                user__is_active=True,
-                user__is_tenant_dump_stub=False,
-                user__access_status=User.AccessStatus.ACTIVE,
-            )
-            .select_related('user')
-            .order_by('user__username', 'user_id')
-        )
-        memberships = narrow_memberships(memberships, request.user, machine.makerspace_id, 'manage_machines')  # decision 963
-        return Response(OperatorCandidateSerializer(memberships, many=True).data)
+        people = access.operator_holders(machine.makerspace_id).filter(person_q()).order_by('username', 'pk')
+        people = narrow_user_queryset(people, request.user, machine.makerspace_id, 'pk', 'manage_machines')  # decision 963
+        return Response(OperatorCandidateSerializer(people, many=True).data)

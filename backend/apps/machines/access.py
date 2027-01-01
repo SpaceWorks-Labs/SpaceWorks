@@ -47,6 +47,7 @@ from .access_core import (
     is_full_operator,
     is_machine_admin,
     machine_capabilities,
+    operator_holders,
     operator_level,
 )
 from .access_scoping import (
@@ -62,5 +63,5 @@ __all__ = [
     "can_manage_machine", "can_operate_machine", "can_retire_machine",
     "can_see_machines", "can_unretire_machine", "capabilities_for_machines",
     "can_hold_operator", "is_active_member", "is_full_operator", "is_machine_admin", "machine_capabilities",
-    "operator_level", "scope_machines_for_actor", "scope_manageable_machines_for_actor",
+    "operator_holders", "operator_level", "scope_machines_for_actor", "scope_manageable_machines_for_actor",
 ]

@@ -4,6 +4,8 @@ The tier model is documented on the `access` barrel. Every function here is
 re-exported from `apps.machines.access`; import from there, not from this file.
 This path is pinned by ``tenant_migration.authority_guards.AUTHORIZATION_SOURCES``.
 """
+from django.db.models import Q
+
 from apps.accounts import rbac, rbac_memberships
 from apps.accounts.membership_context import valid_staff_membership_q
 from apps.accounts.models import User
@@ -46,6 +48,19 @@ def can_hold_operator(user, makerspace_id):
     """
     return is_active_member(user, makerspace_id) or (
         _live_account(user) and _active_staff_rows(user).filter(makerspace_id=makerspace_id).exists()
+    )
+
+
+def operator_holders(makerspace_id):
+    """`can_hold_operator` as a queryset: every person it accepts in this space, each once."""
+    from apps.makerspaces.models import MakerspaceMembership
+
+    member = MakerspaceMembership.objects.filter(makerspace_id=makerspace_id, status="active")
+    staff = MakerspaceMembership.staff_tracks.filter(
+        valid_staff_membership_q(), makerspace_id=makerspace_id, status="active")
+    return User.objects.filter(
+        Q(pk__in=member.values("user_id")) | Q(pk__in=staff.values("user_id")),
+        is_active=True, is_tenant_dump_stub=False, access_status=User.AccessStatus.ACTIVE,
     )
 
 

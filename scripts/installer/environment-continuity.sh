@@ -175,7 +175,7 @@ preserve_installer_environment() {
     [[ -v "$name" ]] || continue
     export "$name"
     result+="${result:+,}$name"
-  done < <(installer_environment_names; printf '%s\n' "${FILE_ONLY_NAMES[@]:0:6}" PUSH_TOKEN_HMAC_KEY MESSAGING_RECIPIENT_HASH_KEY "${RECOVERED_KEY_NAMES[@]}")
+  done < <(installer_environment_names; printf '%s\n' "${FILE_ONLY_NAMES[@]:0:8}" PUSH_TOKEN_HMAC_KEY MESSAGING_RECIPIENT_HASH_KEY "${RECOVERED_KEY_NAMES[@]}")
   INSTALLER_PRESERVED_NAMES="$result"
 }
 

@@ -148,6 +148,29 @@ def test_a_container_that_agrees_with_the_settings_file_does_not_stop_the_update
     assert result.returncode == 0 and server.version() == NEW, result.stdout + result.stderr
 
 
+def test_a_0_9_server_with_a_changed_recipient_goes_on_with_the_shown_commands(server):
+    """It has no apply-settings.sh. The owner changed the file, and the app still has the old recipient (review F10)."""
+    (server.root / "scripts/apply-settings.sh").unlink()
+    container(server, BACKUP_AGE_RECIPIENT="age1old")
+    with server.settings.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("BACKUP_AGE_RECIPIENT='age1new'\n")
+    record = server.update()
+    assert record.returncode != 0 and "init-host-orchestration.sh" in record.stderr and "apply-settings" not in record.stderr
+    server.record_settings()  # what that command does
+    before = server.settings.read_bytes()
+    result = server.update()
+    assert result.returncode != 0 and ": BACKUP_AGE_RECIPIENT. It came from" in result.stderr, result.stderr
+    assert "apply-settings" not in result.stderr and server.settings.read_bytes() == before and server.version() == OLD
+    start = result.stderr.strip().splitlines()[-1].partition(" && ")[2]
+    (server.root / "compose.log").unlink(missing_ok=True)
+    started = server.bash("-c", start)
+    assert started.returncode == 0 and " up -d" in server.compose_log(), started.stderr
+    docker = server.root / "bin/docker"  # the new container has the value of the file
+    docker.write_text(docker.read_text(encoding="utf-8").replace("age1old", "age1new"), encoding="utf-8", newline="\n")
+    done = server.update()
+    assert done.returncode == 0 and server.version() == NEW, done.stdout + done.stderr
+
+
 def position(name, text):
     script = (ROOT / name).read_text(encoding="utf-8")
     assert script.count(text) >= 1, (name, text)

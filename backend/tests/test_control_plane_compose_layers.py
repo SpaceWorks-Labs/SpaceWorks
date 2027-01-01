@@ -7,7 +7,7 @@ import subprocess
 
 import pytest
 
-from tests.cloud.installer.clean_environment import FILE_ONLY as NAMES, KEYS
+from tests.cloud.installer.clean_environment import FILE_ONLY as NAMES, KEYS, KMS_PLACE
 from tests.update_harness import posix
 
 SAVED_KEYS = KEYS
@@ -213,7 +213,7 @@ def test_wrapper_starts_nothing_with_a_backup_or_kms_setting_that_only_the_shell
                               env={**env, "SPACEWORKS_STATIC_ENV_FILE": posix(root / ".env"), name: "aws_kms", **keys},
                               capture_output=True, text=True)
     for settings in ("A=1\n", f"{name}=\n", f"{name}=stored-value\n"):
-        result = start(settings)
+        result = start(KMS_PLACE.get(name, "") + settings)
         assert result.returncode == 64 and f": {name}. Only that file counts" in result.stderr, result.stderr
         assert "aws_kms" not in result.stderr and "stored-value" not in result.stderr
         assert not (root / "compose.args").exists() and not (root / "docker.log").exists()

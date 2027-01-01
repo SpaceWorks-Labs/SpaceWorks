@@ -429,7 +429,8 @@ def test_the_settings_that_choose_a_backup_or_kms_key_reach_no_started_program(t
     """The wrapper of an older release, which an update still uses at first, passes them on (review F7)."""
     names = {"BACKUP_AGE_RECIPIENT": "age1other", "TENANT_MIGRATION_AGE_RECIPIENT": "age1other", "PII_KEY_BROKER": "aws_kms",
              "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY": "other", "BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY": "other",
-             "PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_KEY_BROKER": "local"}
+             "PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_KEY_BROKER": "local",
+             "PII_AWS_KMS_REGION": "other", "PII_AWS_KMS_ENDPOINT_URL": "other"}
     (tmp_path / ".env").write_text("".join(f"{name}={value}\n" for name, value in names.items()))
     seen = f"env | grep -E '^({'|'.join(names)})=' || true\n"
     result = run(tmp_path, steps="check_given_keys\n" + seen + 'echo "kept $ACCOUNT_PII_KEY_BROKER"\n', **names)

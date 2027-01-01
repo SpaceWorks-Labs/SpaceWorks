@@ -10,7 +10,8 @@ SAVED_KEY_NAMES=(SECRET_KEY API_CLIENT_ENC_KEY PII_MASTER_KEY PII_MASTER_KEY_PRE
   EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION)
 # These decide which key opens or signs a backup or wraps a space key: only the settings file counts (check_file_only_names).
 FILE_ONLY_NAMES=(BACKUP_AGE_RECIPIENT TENANT_MIGRATION_AGE_RECIPIENT BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY
-  BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY PII_KEY_BROKER PII_AWS_KMS_KEY_ID ACCOUNT_PII_KEY_BROKER ACCOUNT_PII_AWS_KMS_KEY_ID)
+  BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY PII_KEY_BROKER PII_AWS_KMS_KEY_ID PII_AWS_KMS_REGION PII_AWS_KMS_ENDPOINT_URL
+  ACCOUNT_PII_KEY_BROKER ACCOUNT_PII_AWS_KMS_KEY_ID)
 
 refuse_other_stored_key() {
   die "$1: $2 already holds another value than the one you gave. Nothing was changed, because data may be saved \
@@ -45,12 +46,19 @@ check_stored_key() {
   refuse_other_stored_key "$1" "$2"
 }
 
+# NAME FILE VALUES: the region and the endpoint say nothing where no key is in AWS KMS: FILE has no key id, VALUES no broker.
+kms_place_unused() {
+  local ids; [[ "$1" == PII_AWS_KMS_REGION || "$1" == PII_AWS_KMS_ENDPOINT_URL ]] && [[ "$3" != *KEY_BROKER=aws_kms* ]] || return 1
+  [[ ! -f "$2" ]] || { ids="$(env_file_value PII_AWS_KMS_KEY_ID "$2" 2>/dev/null)" \
+    && ids+="$(env_file_value ACCOUNT_PII_AWS_KMS_KEY_ID "$2" 2>/dev/null)" && [[ -z "$ids" ]]; }
+}
+
 # One of FILE_ONLY_NAMES in the shell must be in FILE already: dropped without a word, the server would go on with another
 # key. With "saved" as the second word, setup and update may add the two ACCOUNT_ ones to a FILE that has none.
 check_file_only_names() {
   local name stored wrong=''
   for name in "${FILE_ONLY_NAMES[@]}"; do
-    [[ -n "${!name:-}" ]] || continue
+    [[ -n "${!name:-}" ]] && ! kms_place_unused "$name" "$1" "KEY_BROKER=${PII_KEY_BROKER:-} KEY_BROKER=${ACCOUNT_PII_KEY_BROKER:-}" || continue
     stored=''
     if [[ -f "$1" ]] && env_file_has "$name" "$1"; then stored="$(stored_key "$name" "$1")" || return
     elif [[ "${2:-}" == saved && "$name" == ACCOUNT_* ]]; then continue; fi
@@ -236,14 +244,6 @@ deployment_services() {
     ROLLBACK_SERVICES+=(frontend)
   fi
   [[ "$(deployment_value SPACEWORKS_STORAGE)" == external ]] || RUN_ONCE_SERVICES+=(createbuckets)
-}
-
-# Settings can be applied while the app is stopped: the installed release is then the recorded one.
-installed_release_tag() {
-  local tag
-  [[ -f "$ROOT/.spaceworks-version" ]] && tag="$(tr -d '[:space:]' < "$ROOT/.spaceworks-version")" \
-    && [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || return
-  printf '%s' "$tag"
 }
 
 # New settings would be mixed with half-replaced server files. After a failed update that went back to the

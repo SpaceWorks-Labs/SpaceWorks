@@ -9,7 +9,7 @@ import sys
 
 import pytest
 
-from tests.cloud.installer.clean_environment import FILE_ONLY
+from tests.cloud.installer.clean_environment import FILE_ONLY, KMS_PLACE
 from tests.cloud.installer.test_key_backfill import BASH, MASTER, ROOT, SEARCH, URL_SAFE, run
 
 pytestmark = pytest.mark.skipif(not BASH, reason="requires Bash")
@@ -29,7 +29,7 @@ def refused(root, text, result):
 @pytest.mark.parametrize("saved", ["", "{name}=\n", "{name}=stored-value\n"], ids=["absent", "empty", "different"])
 @pytest.mark.parametrize("name", FILE_ONLY)
 def test_a_name_only_in_the_shell_stops_the_run(tmp_path, name, saved, steps):
-    original = ("SECRET_KEY=existing\n" + saved.format(name=name)).encode()
+    original = ("SECRET_KEY=existing\n" + KMS_PLACE.get(name, "") + saved.format(name=name)).encode()
     (tmp_path / ".env").write_bytes(original)
     result = run(tmp_path, steps=steps, **{name: VALUE})
     if name in SAVED_BY_SETUP and not saved and steps == UPDATE:
@@ -57,7 +57,8 @@ def test_the_word_that_the_app_takes_by_itself_is_no_difference(tmp_path):
 @pytest.mark.parametrize("name", FILE_ONLY)
 @pytest.mark.parametrize("profile", ["full", "free"])
 def test_a_new_server_says_when_to_add_them(tmp_path, name, profile):
-    result = run(tmp_path, steps="check_recovered_keys\n", SPACEWORKS_DEPLOYMENT_PROFILE=profile, **{name: VALUE})
+    broker = {"PII_KEY_BROKER": "aws_kms"} if name in KMS_PLACE else {}
+    result = run(tmp_path, steps="check_recovered_keys\n", SPACEWORKS_DEPLOYMENT_PROFILE=profile, **{name: VALUE}, **broker)
     if name in SAVED_BY_SETUP and profile == "full":
         assert result.returncode == 0, result.stderr
     else:
@@ -68,7 +69,7 @@ def test_a_new_server_says_when_to_add_them(tmp_path, name, profile):
 @pytest.mark.parametrize("steps", ["check_container_names\n", UPDATE], ids=["before-the-old-release-starts", "plan"])
 @pytest.mark.parametrize("name", FILE_ONLY)
 def test_a_name_only_in_the_container_stops_the_run(tmp_path, name, steps):
-    original = ("SECRET_KEY=existing\n" + LOCAL).encode()
+    original = ("SECRET_KEY=existing\n" + KMS_PLACE.get(name, "") + LOCAL).encode()
     (tmp_path / ".env").write_bytes(original)
     result = run(tmp_path, steps=steps, CONTAINER=f"PATH=/usr/bin\n{name}={VALUE}\r\nLAST=1")
     refused(tmp_path, f": {name}. It came from", result)
@@ -190,3 +191,67 @@ def test_the_commands_of_the_guide_copy_the_value_without_showing_it(tmp_path):
     before = (tmp_path / ".env").read_bytes()
     empty = run(tmp_path, steps=commands.replace("SECRET_KEY", "PII_KEY_BROKER"), CONTAINER="PII_KEY_BROKER=")
     assert empty.stdout == "The app has no PII_KEY_BROKER.\n" and (tmp_path / ".env").read_bytes() == before
+
+
+@pytest.mark.skipif(not shutil.which("sed"), reason="requires sed")
+def test_the_guide_reads_the_app_and_keeps_the_first_safety_copy(tmp_path):
+    """A leftover `run` container is newer than the app, and a second name was copied over the first safety copy (F12)."""
+    section = (ROOT / "docs/update-recovery.md").read_text(encoding="utf-8").partition("## A setting that only the app has")[2]
+    commands = re.search(r"```bash\n(.*?)```", section, re.S)[1]
+    docker = """docker() {
+  if [[ "$1" == ps ]]; then [[ "$*" == *oneoff=False* ]] || echo leftover-run; echo app-id
+  elif [[ "${!#}" == app-id ]]; then printf 'PII_KEY_BROKER=aws_kms\\nPII_AWS_KMS_KEY_ID=alias/a\\n'
+  else printf 'PII_KEY_BROKER=local\\nPII_AWS_KMS_KEY_ID=other\\n'; fi
+}
+"""
+    original = b"SECRET_KEY=existing\n"
+    (tmp_path / ".env").write_bytes(original)
+    for name in ("PII_KEY_BROKER", "PII_AWS_KMS_KEY_ID"):
+        result = run(tmp_path, steps=docker + commands.replace("name=PII_KEY_BROKER", f"name={name}"))
+        assert (result.returncode, result.stdout, result.stderr) == (0, "", "")
+    assert (tmp_path / ".env").read_text().split() == ["SECRET_KEY=existing", "PII_KEY_BROKER='aws_kms'", "PII_AWS_KMS_KEY_ID='alias/a'"]
+    assert (tmp_path / ".env.before-copy").read_bytes() == original
+
+
+@pytest.mark.parametrize("steps", [UPDATE, OTHERS, "check_recovered_keys\n"], ids=["setup-and-update", "other-scripts", "new-server"])
+def test_aws_settings_stop_no_server_without_kms(tmp_path, steps):
+    aws = {"AWS_REGION": "eu-west-1", "AWS_DEFAULT_REGION": "eu-west-1", "AWS_ACCESS_KEY_ID": "invented", "AWS_ENDPOINT_URL": "https://s3.example.org"}
+    place = {"PII_AWS_KMS_REGION": "eu-west-1", "PII_AWS_KMS_ENDPOINT_URL": "https://kms.example.org"}
+    if steps != "check_recovered_keys\n":
+        (tmp_path / ".env").write_text(LOCAL + "PII_KEY_BROKER=local\nPII_AWS_KMS_KEY_ID=''\n")
+        steps += "check_container_names\n"
+    container = "PII_KEY_BROKER=local\n" + "\n".join(f"{name}={value}" for name, value in {**aws, **place}.items())
+    result = run(tmp_path, steps=steps, CONTAINER=container, **aws, **place)
+    assert result.returncode == 0, result.stderr
+    # With AWS KMS the general AWS settings still say nothing about the key.
+    (tmp_path / ".env").write_text("PII_KEY_BROKER=aws_kms\nPII_AWS_KMS_KEY_ID=alias/a\nACCOUNT_PII_KEY_BROKER=aws_kms\n")
+    result = run(tmp_path, steps=UPDATE + "check_container_names\n", CONTAINER="\n".join(f"{name}={value}" for name, value in aws.items()), **aws)
+    assert result.returncode == 0, result.stderr
+
+
+def test_a_container_on_kms_names_its_region_together_with_its_broker(tmp_path):
+    (tmp_path / ".env").write_text(LOCAL)
+    result = run(tmp_path, steps=UPDATE, CONTAINER="PII_AWS_KMS_REGION=eu-west-1\nPII_KEY_BROKER=aws_kms\nPII_AWS_KMS_KEY_ID=alias/a")
+    refused(tmp_path, ": PII_AWS_KMS_REGION, PII_KEY_BROKER, PII_AWS_KMS_KEY_ID. It came from", result)
+    assert "eu-west-1" not in result.stderr
+
+
+@pytest.mark.parametrize("files, layer, shown", [
+    (["apply-settings.sh", "spaceworks-compose.sh"], "", 'bash "$ROOT/scripts/apply-settings.sh"'),
+    (["spaceworks-compose.sh"], "", 'env MAKERSPACE_BACKEND_IMAGE=example/backend MAKERSPACE_IMAGE_TAG=0.9.3 bash "$ROOT/scripts/init-host-orchestration.sh"'
+     ' && bash "$ROOT/scripts/spaceworks-compose.sh" bundled up -d'),
+    (["spaceworks-compose.sh"], "tls", 'env MAKERSPACE_BACKEND_IMAGE=example/backend MAKERSPACE_IMAGE_TAG=0.9.3 bash "$ROOT/scripts/init-host-orchestration.sh"'
+     ' && env SPACEWORKS_COMPOSE_LAYER=tls bash "$ROOT/scripts/spaceworks-compose.sh" bundled up -d'),
+    ([], "", 'env MAKERSPACE_IMAGE_TAG=0.9.3 docker compose --env-file "$ROOT/.env" -f "$ROOT/docker-compose.prod.yml" up -d'),
+], ids=["1.0.0", "0.9.x", "0.9.x-layer-in-the-shell", "before-the-host-scripts"])
+def test_the_container_message_names_commands_that_this_release_has(tmp_path, files, layer, shown):
+    """Releases 0.9.x have no apply-settings.sh (F10)."""
+    (tmp_path / "scripts").mkdir()
+    for name in files:
+        (tmp_path / "scripts" / name).touch()
+    (tmp_path / ".spaceworks-version").write_text("0.9.3\n")
+    (tmp_path / ".env").write_text("BACKUP_AGE_RECIPIENT=age1new\n")
+    result = run(tmp_path, steps="id() { echo 1000; }\ncheck_container_names\n", CONTAINER="BACKUP_AGE_RECIPIENT=age1old",
+                 MAKERSPACE_BACKEND_IMAGE="example/backend", SPACEWORKS_COMPOSE_LAYER=layer)
+    assert result.returncode != 0 and "age1" not in result.stderr
+    assert result.stderr.splitlines()[-1].strip() == shown.replace('"$ROOT', tmp_path.as_posix()).replace('"', "")

@@ -28,14 +28,8 @@ settings_are_applied() {
 }
 
 require_applied_settings() {
-  local installed remedy; remedy="bash $(printf %q "$ROOT/scripts/apply-settings.sh")"
   ! settings_are_applied || return 0
-  if [[ ! -f "$ROOT/scripts/apply-settings.sh" ]]; then
-    installed="$(tr -d '[:space:]' < "$VERSION_FILE")"
-    remedy="env MAKERSPACE_BACKEND_IMAGE=$MAKERSPACE_BACKEND_IMAGE MAKERSPACE_IMAGE_TAG=$installed bash $(printf %q "$ROOT/scripts/init-host-orchestration.sh")"
-    [[ "$(id -u)" != 0 ]] || remedy="sudo $remedy"
-  fi
-  die "The settings or a server file changed since they were last applied. Run: $remedy"
+  die "The settings or a server file changed since they were last applied. Run: $(apply_settings_command)"
 }
 
 wait_for_backend() {

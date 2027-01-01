@@ -83,7 +83,8 @@ new Caddy settings are already there. Run the installer again; it finishes the u
 
 The settings file (`.env`) is the only place for the settings that choose a key: `PII_KEY_BROKER`,
 `PII_AWS_KMS_KEY_ID`, the same two with `ACCOUNT_` in front, `BACKUP_AGE_RECIPIENT`,
-`TENANT_MIGRATION_AGE_RECIPIENT` and the two `BACKUP_ARCHIVE_..._KEY` settings. An older release also took them from the
+`TENANT_MIGRATION_AGE_RECIPIENT` and the two `BACKUP_ARCHIVE_..._KEY` settings. On a server that uses AWS KMS,
+`PII_AWS_KMS_REGION` and `PII_AWS_KMS_ENDPOINT_URL` count too: an alias can name another key in another region. An older release also took them from the
 shell or from a service file. Without them the app would go on with another key: it could not read personal data that
 AWS KMS protects, or it would make backups that your private key does not open.
 
@@ -99,15 +100,30 @@ as the owner of the file, once for each name:
 
 ```bash
 name=PII_KEY_BROKER
-app=$(docker ps -a -q --filter label=com.docker.compose.service=backend --filter "label=com.docker.compose.project.working_dir=$PWD" | head -n 1)
+app=$(docker ps -a -q --filter label=com.docker.compose.service=backend --filter label=com.docker.compose.oneoff=False --filter "label=com.docker.compose.project.working_dir=$PWD" | head -n 1)
 line=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | sed -n "s/^$name=\(..*\)$/$name='\1'/p")
-if [ -n "$line" ]; then cp -p .env .env.before-copy && sed -i "/^$name=/d" .env && printf '\n%s\n' "$line" >> .env; else echo "The app has no $name."; fi
+if [ -n "$line" ]; then { [ -e .env.before-copy ] || cp -p .env .env.before-copy; } && sed -i "/^$name=/d" .env && printf '\n%s\n' "$line" >> .env; else echo "The app has no $name."; fi
 unset line
 ```
 
-Then run `bash scripts/apply-settings.sh`, and the command that stopped. Delete `.env.before-copy` when the app works: it
-holds every key. The same commands help when a message says that a saved setting contains a `$` that Compose replaces: they
+Then run `bash scripts/apply-settings.sh`, and the command that stopped. `.env.before-copy` is the file as it was before the
+first copy; a later copy does not replace it. Delete it when the app works: it holds every key, and an old one would be
+kept the next time. The same commands help when a message says that a saved setting contains a `$` that Compose replaces: they
 save the value that the app really uses. Only a value with a `'` in it needs your own hand: write each `'` as `\'`.
+
+**A server on release 0.9.x** has no `scripts/apply-settings.sh`. Run these two commands in the install folder instead, with
+`sudo` before `bash` and `env` if you installed with it:
+
+```sh
+env MAKERSPACE_IMAGE_TAG="$(cat .spaceworks-version)" bash scripts/init-host-orchestration.sh
+bash scripts/spaceworks-compose.sh bundled up -d
+```
+
+The first one records the changed file, the second one starts the app with it. They are also the way on when you changed
+`BACKUP_AGE_RECIPIENT` in the file yourself and the update now stops because the app still has the old one. The second
+command is the same for HTTP, automatic HTTPS, a server without the website and outside object storage, because setup saved
+that choice. Only if you turned on HTTPS by hand with `SPACEWORKS_COMPOSE_LAYER=tls`, write `env SPACEWORKS_COMPOSE_LAYER=tls`
+before it. If a service file starts the app, take the old value out of it first. Releases 0.9.x always use their own database.
 
 A message that this server protects data with AWS KMS, while the file does not say so, means that the database holds keys
 that only AWS KMS opens. Put back `PII_KEY_BROKER=aws_kms` and the key id from your own notes or from the AWS console; no

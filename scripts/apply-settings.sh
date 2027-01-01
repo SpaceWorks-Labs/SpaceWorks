@@ -193,6 +193,14 @@ running_container() {
   [[ "$containers" != *$'\n'* ]] || refuse "Multiple running containers found for $1."
   printf '%s' "$containers"
 }
+# Settings can be applied while the app is stopped: the installed release is then the recorded one.
+installed_release_tag() {
+  local tag
+  [[ -f "$ROOT/.spaceworks-version" ]] && tag="$(tr -d '[:space:]' < "$ROOT/.spaceworks-version")" \
+    && [[ "$tag" =~ ^[0-9]+\.[0-9]+\.[0-9]+-main\.[0-9]+\.[0-9a-f]{12}$ ]] || return
+  printf '%s' "$tag"
+}
+
 PROJECT='' tag=''
 container="$(running_container "$APP_SERVICE")"
 if [[ -z "$container" ]]; then

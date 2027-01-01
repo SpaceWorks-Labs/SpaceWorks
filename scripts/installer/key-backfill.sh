@@ -29,6 +29,23 @@ check_given_keys() {
   hide_given_keys
 }
 
+# What applies the settings file. Releases 0.9.x have no apply-settings.sh: there one script makes the record of the file
+# and, with "start", the next command makes the containers. The saved layer and settings choose the same Compose files.
+apply_settings_command() {
+  local sudo='' installed command; command="bash $(printf %q "$ROOT/scripts/apply-settings.sh")"
+  if [[ ! -f "$ROOT/scripts/apply-settings.sh" ]]; then
+    [[ "$(id -u)" != 0 ]] || sudo='sudo '
+    installed="$(tr -d '[:space:]' < "$ROOT/.spaceworks-version" 2>/dev/null)" || true
+    command="${sudo}env MAKERSPACE_BACKEND_IMAGE=${MAKERSPACE_BACKEND_IMAGE:-} MAKERSPACE_IMAGE_TAG=$installed bash $(printf %q "$ROOT/scripts/init-host-orchestration.sh")"
+    if [[ ! -f "$ROOT/scripts/spaceworks-compose.sh" ]]; then  # before the host scripts
+      command="${sudo}env MAKERSPACE_IMAGE_TAG=$installed docker compose --env-file $(printf %q "$ROOT/.env") -f $(printf %q "$ROOT/docker-compose.prod.yml") up -d"
+    elif [[ "${1:-}" == start ]]; then
+      command+=" && ${sudo}${SPACEWORKS_COMPOSE_LAYER:+env SPACEWORKS_COMPOSE_LAYER=$SPACEWORKS_COMPOSE_LAYER }bash $(printf %q "$ROOT/scripts/spaceworks-compose.sh") bundled up -d"
+    fi
+  fi
+  printf '%s' "$command"
+}
+
 # Older releases took FILE_ONLY_NAMES from a service file too, and that value is only in the app's container, running or
 # stopped. A new container would lose it, so this stops first. With "missing", another value in the file is a change that
 # the operator made; without it the caller knows that the file is applied.
@@ -47,6 +64,7 @@ check_container_names() {
     while IFS= read -r line; do
       name="${line%%=*}"; line="${line#*=}"; line="${line%$'\r'}"
       [[ " ${FILE_ONLY_NAMES[*]} " == *" $name "* && -n "$line" && ", $wrong," != *", $name,"* ]] || continue
+      ! kms_place_unused "$name" "$ROOT/.env" "$values" || continue
       # A stored value that only Compose can read cannot be compared, and a server that runs must not stop on it.
       stored="$(deployment_value "$name" 2>/dev/null)" || continue
       [[ "${1:-}" != missing || -z "$stored" ]] || continue
@@ -57,8 +75,9 @@ check_container_names() {
   done
   [[ -z "$wrong" ]] || die "The app's container has another value than $ROOT/.env: $wrong. It came from a shell or a service \
 file, and the app would lose it now. Put it into the settings file: docs/update-recovery.md, \"A setting that only the app \
-has\", shows how to do that without showing the value; the container is $last. If the file is right, start the app with it \
-first (bash scripts/apply-settings.sh). Nothing was changed."
+has\", shows how to do that without showing the value; the container is $last. Nothing was changed.
+If the file is right, start the app with it first, then run this command again:
+  $(apply_settings_command start)"
 }
 
 # Rows in the database are locked with AWS KMS and the settings file does not say so.

@@ -270,6 +270,10 @@ EXEMPTIONS = {
     # The opposite question again: only a space that is paused, which can resume, holds its event notices for later.
     # An archived or purged one ends them, and `is_servable` answers the same for both. It admits nobody.
     ("events/paused_host.py", "_paused"),
+    # The retention purge must also reach an archived or moved-out space: its expired export file is still stored and
+    # charged. It only picks ids of expired jobs for the purge and serves no row to anybody
+    # (tests/data_export/test_closed_space_purge.py proves the purge is its one caller).
+    ("data_export/tasks.py", "archived_expired_jobs"),
 }
 
 

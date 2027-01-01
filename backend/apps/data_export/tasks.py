@@ -14,7 +14,7 @@ from apps.audit import services as audit
 from apps.data_export import storage
 from apps.data_export.models import DataExportJob
 from apps.data_export.services import _fail_job, run_export_job
-from apps.makerspaces import limits
+from apps.makerspaces.limits_usage import release_storage_locked
 from apps.makerspaces.models import Makerspace
 from apps.operations.sweep_isolation import keep_going
 from apps.space_controls.write_policy import retention_makerspaces
@@ -65,16 +65,20 @@ def purge_expired_exports_task(self):
         ) as should_process:
             if not should_process:
                 continue
-            counts["deleted"] += _purge_expired_job(job, now)
+            done = _purge_expired_job(job, now)
+            counts["deleted" if done else "skipped"] += 1
             attempted += 1
             if attempted == 100 and not bounded.active():
                 break
-    # A frozen or moved space is skipped above, so it is taken here: its file carries the
-    # space's keys and personal data (reviews G2-9, G3-2, G3-6).
-    frozen = frozen_expired_jobs(now)
-    for job in bounded.page(frozen, "frozen-export-purge"):
-        with keep_going("frozen_export_purge", job_id=str(job.pk)):
-            counts["deleted"] += _purge_frozen_job(job)
+    # A frozen, moved or archived space is skipped above, so it is taken here: its file carries the
+    # space's keys and personal data (reviews G2-9, G3-2, G3-6). A row an earlier run left behind
+    # (file gone, row open) is retired here too.
+    closed = frozen_expired_jobs(now) | archived_expired_jobs(now)
+    for job in bounded.page(closed, "frozen-export-purge"):
+        done = False
+        with keep_going("frozen_export_purge", closed_is_failure=True, job_id=str(job.pk)):
+            done = _purge_frozen_job(job)
+        counts["deleted" if done else "skipped"] += 1
     return counts
 
 
@@ -90,6 +94,15 @@ def frozen_expired_jobs(now):
     ).exclude(status=DataExportJob.Status.RUNNING).exclude(**{gate + "state": "open"}).exclude(
         waiting,
     ).order_by("expires_at", "pk")
+
+
+def archived_expired_jobs(now):
+    """Expired archives of archived spaces with no closed source gate: the live scan leaves them out."""
+    gate = "makerspace__source_migration_gate__"
+    return DataExportJob.objects.filter(
+        Q(makerspace__source_migration_gate__isnull=True) | Q(**{gate + "state": "open"}),
+        expires_at__lte=now, makerspace__archived_at__isnull=False,
+    ).exclude(status=DataExportJob.Status.RUNNING).order_by("expires_at", "pk")
 
 
 @transaction.atomic
@@ -108,8 +121,9 @@ def recover_expired_job(jobs, job_id):
 def _purge_frozen_job(job):
     """Every version of the file, then the row and its audit entry, as source housekeeping."""
     with storage.export_object_lock(job.object_key, blocking=False) as acquired:
-        if not acquired or not storage.delete_object(job.object_key):
-            return False
+        if not acquired:
+            return False  # another worker holds the file; the next run sees the row again
+        _delete_or_fail(job.object_key)
         with tenant_context(job.makerspace_id, label="expired_data_export_purge"):
             return _retire_export(DataExportJob.objects.all(), job.pk, role="lock_only")
 
@@ -133,9 +147,14 @@ def _purge_expired_job(job, now):
                     locked, DataExportJob.FailureCode.DEADLINE_EXCEEDED,
                     gettext("The export expired before it could start."), queryset=jobs,
                 )
-        if not storage.delete_object(locked.object_key):
-            return False
+        _delete_or_fail(locked.object_key)
         return _retire_export(jobs, locked.pk)
+
+
+def _delete_or_fail(object_key):
+    """A file the storage did not delete keeps its row, and the run says it failed."""
+    if not storage.delete_object(object_key):
+        raise storage.ExportStorageError("The expired export file was not deleted.")
 
 
 @transaction.atomic
@@ -148,7 +167,8 @@ def _retire_export(jobs, job_id, *, role="write"):
     if locked is None:
         return False
     before = space.storage_bytes_used
-    limits.free_storage(space, locked.accounted_size_bytes)
+    # The row is locked above. A second write admission would be refused by a moved space's gate.
+    release_storage_locked(space, locked.accounted_size_bytes)
     space.refresh_from_db(fields=("storage_bytes_used",))
     audit.record(None, "data_export.expired", makerspace=space, target=locked, meta={
         "status": locked.status,

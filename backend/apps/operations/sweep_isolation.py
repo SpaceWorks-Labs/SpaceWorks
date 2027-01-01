@@ -97,14 +97,17 @@ def note_failure(job, exc):
 
 
 @contextmanager
-def keep_going(job, **ids):
-    """Log and count what failed inside and let the loop go on. A run that must stop still stops."""
+def keep_going(job, *, closed_is_failure=False, **ids):
+    """Log and count what failed inside and let the loop go on. A run that must stop still stops.
+
+    ``closed_is_failure``: for work aimed at closed spaces, where a closed-space refusal is a fault.
+    """
     try:
         yield
     except Exception as exc:
         if must_stop(exc):
             raise
-        if _closed_space(exc):
+        if _closed_space(exc) and not closed_is_failure:
             logger.info("sweep_item_skipped_closed_space", extra={"job": job, **ids})
             return
         # Frames only: an exception message can carry an address, a name or a provider's answer.

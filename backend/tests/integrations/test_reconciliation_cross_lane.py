@@ -7,9 +7,13 @@ import pytest
 from django.utils import timezone
 from rest_framework.exceptions import NotFound
 
+from apps.accounts.models import DeviceGrant
+from apps.integrations.models import PushDevice
 from apps.integrations.models_contract import NotificationDelivery
 from apps.integrations.notification_delivery import claim, record_result
 from apps.integrations.notification_providers import ProviderResult
+from apps.notifications.models_push import MemberPushDelivery
+from tests.device_helpers import make_native_app_registration
 from apps.integrations.notification_builtin import send_builtin
 from apps.integrations.messaging.consent import grant_consent, live_consent, member_space
 from tests.account_split.p1_helpers import staff
@@ -43,6 +47,17 @@ def test_sweep_hold_survives_an_older_uncertain_result(error, retryable):
 def test_expired_native_parent_claim_is_held_instead_of_reclaimed():
     row = delivery(space(), account(), channel="native_push", attempt_count=1,
         claim_until=timezone.now() - timedelta(seconds=1))
+    # A device was called and never answered (F23 resumes a claim only when no device is in doubt).
+    user, now = row.envelope.recipient, timezone.now()
+    grant = DeviceGrant.objects.create(user=user, registration=make_native_app_registration(platform="android"),
+        authority="member", platform="android", app_id="org.spaceworks.app", environment="development",
+        signing_identity="TEAM.org.spaceworks.app", attestation_subject_fingerprint="f" * 64,
+        attested_at=now, last_used_at=now, credential_generation=user.credential_generation,
+        login_method="password")
+    device = PushDevice.objects.create(user=user, makerspace=row.makerspace, device_grant=grant,
+        provider="fcm", environment="development", token_fingerprint="a" * 64)
+    MemberPushDelivery.objects.create(envelope_delivery=row, push_device=device,
+                                      status=MemberPushDelivery.Status.SENDING)
     assert claim(row.pk) is None
     row.refresh_from_db()
     assert row.state == "held" and row.attempt_count == 1

@@ -185,7 +185,7 @@ def test_expired_exports_and_backups(worked):
     worked.patch(bounded, "page", lambda rows, label, **kwargs: lists[label])
     worked.patch(rotation, "turn", lambda *args: None)
     worked.patch("apps.accounts.rbac.scope_for_scheduled_work", lambda rows, **kwargs: rows)
-    worked.patch(exports, "frozen_expired_jobs", lambda now: None)
+    worked.patch(exports, "frozen_expired_jobs", lambda now: exports.DataExportJob.objects.none())  # joined by OR
     worked.patch(exports, "fanout_tenant_write", worked.admit)
     worked.patch(exports, "_purge_expired_job", worked.step)
     worked.patch(exports, "_purge_frozen_job", worked.step)

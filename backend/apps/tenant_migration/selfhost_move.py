@@ -30,7 +30,6 @@ from rest_framework.exceptions import ValidationError
 from apps.core.lock_order import lock_audited_rows, lock_makerspace, lock_makerspace_rows, lock_makerspaces, lock_related_makerspaces
 from apps.audit import services as audit
 
-from .gate_runtime import assert_write_allowed
 from .models_selfhost_move import SelfHostMoveRequest
 from .move_window import require_move_window, require_window_still_open
 from .preflight import check_server_can_move
@@ -142,7 +141,7 @@ def start_export(actor, move, recipient):
                     "The last export of this space is still finishing. Try again in a few minutes."))
             locked = _locked(move, Status.APPROVED, Status.FAILED)
             release_run_of(locked.makerspace_id, earlier)  # the new attempt replaces the only name it had
-            assert_write_allowed(locked.makerspace_id)  # the claim is a space write, like every other move step
+            lock_makerspace(locked.makerspace_id, role="write")  # the claim is a space write: admitted and rechecked
             locked.status, locked.recipient_fingerprint, locked.failure_code = Status.EXPORTING, fingerprint, ""
             locked.export_attempt = attempt = uuid.uuid4()
             locked.save(update_fields=["status", "recipient_fingerprint", "failure_code", "export_attempt", "updated_at"])

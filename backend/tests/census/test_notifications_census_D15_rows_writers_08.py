@@ -186,7 +186,7 @@ WRITERS = (
     ('apps/tenant_migration/selfhost_move.py::_finish', '676ae36a4329385be82d60ac48f8b524fb1a6208b6ca19611f0d141fa33b2478'),
     ('apps/tenant_migration/selfhost_move.py::decide', 'a9ab378e70caf6a6b995b8c7b520df31cb03cdf35d515ab4eba204c61bc95680'),
     ('apps/tenant_migration/selfhost_move.py::request_move', '10adb60b7d97d08f238e62ffe0b4be5cfcdd4d7bccbea9289fc5027f7edaca6c'),
-    ('apps/tenant_migration/selfhost_move.py::start_export', '246477739a99550137044935e2947a142c5ae92cdd3635c590afd4ccaf54947d'),
+    ('apps/tenant_migration/selfhost_move.py::start_export', '6965fa846e69e6af333f71ba81e55b751631229dc05ad5863f4f7c20239dd9a9'),
     ('apps/tenant_migration/selfhost_move_import.py::import_selfhost_move', '4abf303d798073f145543aa0dc1eed2f26a36657b62fcff0e6b4776e2a548b19'),
     ('apps/tenant_migration/services_export_job.py::create_migration_export_job', 'c6cf1c1d6bcbffd6e1319a744a7e21e55d3ddc9d7a5d54ded3628488efd4d1c5'),
     ('apps/tenant_migration/services_import_job.py::claim_import_job', '41a1adfbe1d722ea3b0e7f3c06764ea34e82c288cddcc42359b9d6da70dba3e5'),

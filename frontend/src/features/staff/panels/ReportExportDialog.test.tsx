@@ -56,6 +56,7 @@ async function prepareNew() {
   fireEvent.click(screen.getByRole("button", { name: "Prepare CSV in background" }));
   expect(await screen.findByRole("button", { name: "Download CSV" })).toBeEnabled();
   expect(screen.queryByText(EXPIRED)).toBeNull();
+  expect(screen.queryByText("Not found.")).toBeNull();
 }
 
 it("says that a waiting export expired and offers a new one", async () => {

@@ -83,7 +83,7 @@ export function ReportExportDialog({ selection, onClose }: { selection: ExportSe
       {job?.status === "ready" ? <LiveStatus>{t`Your file is ready. It expires at ${ph({ expiresAt: formatDateTime(job.expires_at) })}.`}</LiveStatus> : null}
       {estimate.data && !loading ? <div className="flex flex-wrap gap-2">
         {background && (!job || job.status === "failed") ? <button type="button" className="desk-button-primary min-h-11"
-          disabled={create.isPending || !!existing.error} onClick={() => create.mutate()}>{t`Prepare ${ph({ format: format.toUpperCase() })} in background`}</button> : null}
+          disabled={create.isPending || !!existing.error} onClick={() => { download.reset(); create.mutate(); }}>{t`Prepare ${ph({ format: format.toUpperCase() })} in background`}</button> : null}
         {background && job?.status === "ready" ? <button type="button" className="desk-button min-h-11"
           disabled={create.isPending} onClick={() => { download.reset(); create.mutate(); }}>{t`Prepare a fresh file`}</button> : null}
         {(!background || job?.status === "ready") ? <button type="button" className="desk-button-primary min-h-11"

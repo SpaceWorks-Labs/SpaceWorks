@@ -58,10 +58,11 @@ def extract_space_restore_point(actor, source_dir, makerspace, *, unification_ac
         objects = _copy_objects(root, manifest, object_keys, bundle / "objects")
         archive_id = uuid.uuid4()
         space_manifest = _manifest(archive_id, makerspace, manifest, objects, recipients)
-        gone = [item for item in _not_captured(manifest)
-                if item["key"] in object_keys.get(item["bucket_kind"], {})]  # this space's only
-        if gone:
-            space_manifest["storage"]["not_captured"] = gone
+        for name in ABSENT_LISTS:  # this space's only
+            listed = [item for item in _listed_absent(manifest, name)
+                      if item["key"] in object_keys.get(item["bucket_kind"], {})]
+            if listed:
+                space_manifest["storage"][name] = listed
         space_manifest["contents"] = build_content_ledger(bundle)
         (bundle / "manifest.json").write_text(json.dumps(space_manifest, sort_keys=True, default=str),
                                               encoding="utf-8")
@@ -148,9 +149,12 @@ def _require_known_migrations(alias):
                                 "The archive was made by a newer release; upgrade before extracting.")
 
 
-def _not_captured(manifest):
-    """Files the whole-platform backup lists as already gone from the store (decision 2459)."""
-    return manifest.get("storage", {}).get("not_captured", [])
+#: Lists of the files a backup names without holding them (``lost_files``): lost, never uploaded, not expected.
+ABSENT_LISTS = ("not_captured", "never_uploaded", "not_expected")
+
+
+def _listed_absent(manifest, name):
+    return manifest.get("storage", {}).get(name, [])
 
 
 def _copy_objects(root, manifest, object_keys, destination):
@@ -169,7 +173,8 @@ def _copy_objects(root, manifest, object_keys, destination):
         target = safe_object_path(destination, item)
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
-    missing = wanted - {(item.get("bucket_kind"), item.get("key")) for item in (*copied, *_not_captured(manifest))}
+    listed = [item for name in ABSENT_LISTS for item in _listed_absent(manifest, name)]
+    missing = wanted - {(item.get("bucket_kind"), item.get("key")) for item in (*copied, *listed)}
     if missing:
         raise SpaceRestoreError("archive_unreadable", f"{len(missing)} object(s) the space references are not in the archive.")
     return copied

@@ -32,5 +32,7 @@ def test_a_linked_member_arrives_without_the_old_acceptance_and_is_asked_again()
         assert membership.waiver_version_accepted in (None, "")
         # The membership itself stays active (backend-reds-2-r2 F1): only the acceptance is asked for again.
         assert membership.status == "active"
+        # Materialization leaves the space importing, closed to everyone. Ask the door as publication leaves it.
+        target.lifecycle_state = Makerspace.LifecycleState.ACTIVE
         with pytest.raises(WaiverAcceptanceRequired):
             require_active_member(target_user, target)

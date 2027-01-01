@@ -81,8 +81,30 @@ MEMBERSHIP_REQUIRED_ROUTES = frozenset({
 PERMISSION_DENIED_ROUTES = frozenset({"member-machines", "member-machine-access", "member-machine-type-guide"})
 
 
+# Member pages whose paused-space answer to a stranger is a membership refusal. The space's own people are told it
+# is paused instead: a paying member is never asked to join because the operator paused the space.
+PAUSED_MEMBER_READS = MEMBERSHIP_REQUIRED_ROUTES | PERMISSION_DENIED_ROUTES | {
+    "member-event-calendar", "member-event-calendar-feed", "member-refund-suggestion", "events-programme-member-my-prizes",
+    "to-buy-counts",
+}
+
+
+#: The same pages that only take a write.
+PAUSED_MEMBER_WRITES = frozenset({
+    "member-card-photo", "member-profile-image", "member-profile-project-import", "member-collaborative-event-register",
+})
+
+
+def paused_member_route(name, method):
+    return name in (PAUSED_MEMBER_READS if method in {"GET", "HEAD"} else PAUSED_MEMBER_WRITES)
+
+
 def missing_protocol_response(view, name):
     request = view.request
+    if name == "to-buy-counts":  # zeros, as for any space outside the caller's scope
+        from apps.procurement.models import ToBuyItem
+
+        return Response({"total": 0, "status_counts": dict.fromkeys(ToBuyItem.Status.values, 0)})
     if name in MEMBERSHIP_REQUIRED_ROUTES:
         from apps.presence.guard import MemberPresenceRequired
 

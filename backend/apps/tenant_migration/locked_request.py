@@ -15,7 +15,7 @@ from apps.makerspaces.origin_scope_routes import REPLAY_TOKEN_ROUTES
 from apps.makerspaces.servability import public_availability_queryset, servable_queryset
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.http_tenant_authority import check_action_authority
-from apps.tenant_migration.http_tenant_protocols import STATION_PIN_ROUTES, admits_station_pin
+from apps.tenant_migration.http_tenant_protocols import STATION_PIN_ROUTES, admits_station_pin, paused_member_route
 from apps.tenant_migration.http_tenant_registry import DEVICE_NOTICE_ROUTES, is_tenant_write, supports_notice
 from apps.tenant_migration.http_tenant_resolution import declaration_for
 from apps.tenant_migration.http_tenant_write_authority import write_authority
@@ -201,7 +201,8 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
         paused_targets = tuple(public_availability_queryset(Makerspace.objects.all()).filter(
             pk__in=targets, lifecycle_state=Makerspace.LifecycleState.SUSPENDED,
         ).values_list("pk", flat=True))
-    if refusal is not None and allow_notice and targets and (
+    own_paused = bool(paused_targets) and paused_member_route(match.url_name, raw_request.method)
+    if refusal is not None and (allow_notice or own_paused) and targets and (
         lifecycle or servable_queryset().filter(pk__in=targets).count() == len(targets)
     ):
         parsed_data = original._full_data if original is not None else Empty
@@ -241,7 +242,7 @@ def _locked_api_response(raw_request, match, targets, refusal, payload, original
                         raise NotFound()
                     if paused_targets:
                         check_native_notice_scope(actual.request, actor, targets)
-                    if default_conceal and not has_tenant_wide_authority(actor, targets):
+                    if default_conceal and not own_paused and not has_tenant_wide_authority(actor, targets):
                         raise NotFound()
                     qr_validation = match.url_name in QR_CREATION_ROUTES
                     if lifecycle and qr_validation:

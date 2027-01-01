@@ -52,8 +52,6 @@ SELF_CONCEALING_ROUTES = frozenset({
     "member-volunteer-hours", "member-volunteer-credits", "member-join-prefill",
     # Stores nothing, yet a POST: refusing a missing space before it would answer faster than a hidden one.
     "member-event-order-quote",
-    # Counts are zero for every space outside the caller's scope, missing, paused or unrelated.
-    "procurement:to-buy-counts",
 })
 
 

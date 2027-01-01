@@ -28,7 +28,7 @@ def early_answer(op):
 # bindings and input, since a lookup or serializer can run before the full-session check.
 SESSION_ONLY_READS = frozenset({
     ("events-programme-admin-prize-payouts", "GET"), ("events-programme-admin-prize-claims", "GET"),
-    ("events-programme-admin-peoples-choice-payouts", "GET"),
+    ("events-programme-admin-peoples-choice-payouts", "GET"), ("events-programme-admin-prize-pool", "GET"),
     # 1290 sweep: full payee details and PAN require an interactive session even on a POST read; backend/apps/events/judging/views_prize.py:85-94 and backend/apps/payments/payout_session.py:17-27
     ("events-programme-admin-prize-claim-reveal", "POST"),
     # 1290 sweep: insist on the same session-only rule when the finance detail includes payee and payout data; backend/apps/payments/payout_session.py:17-27 and backend/apps/payments/event_payouts/views_finance.py:31-42

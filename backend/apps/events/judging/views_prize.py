@@ -104,8 +104,10 @@ class PrizeClaimReveal(PrivateView):
 
 class PrizePool(PrivateView):
     @schema(summary="Read the event prize pool", response=PrizePoolRead, description="G8: announced cash, sponsorship earmarked to the pool, paid, "
-                                                "tax recorded, owed and recovered.")
+                                                "tax recorded, owed and recovered. "
+                                                "403 full_session_required outside an interactive browser session.")
     def get(self, request, pk):
+        require_full_session(request)  # 224(c): totals of prize payouts are payee money too, session-only
         event = finance_event(request.user, pk)  # decision 2237: the pool is money of every unit
         require_space_wide(request.user, event.makerspace_id, payee_action(request.user, event.makerspace_id))
         return Response(PrizePoolRead(prize_reads.prize_pool(event)).data)

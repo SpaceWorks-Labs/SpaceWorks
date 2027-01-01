@@ -144,6 +144,7 @@ ARITHMETIC_EXEMPTIONS = {
     "payments/services_refund_cases.py:_added_since_release": "Exact difference of one case's amount and the recorded one, clamped at zero.",
     "payments/services_refund_cases.py:released_cases_for_refund": "Bitwise OR joins Q filters; no numerical money arithmetic.",
     "payments/views_pricing_discounts.py:DiscountListView.get": "Bitwise OR joins Q filters; no numerical money arithmetic.",
+    "payments/price_drop/notices.py:notify_settled": "Percent signs fill message text; the amount the caller passes is printed unchanged, labelled with its currency.",
     "shop/notices.py:_copy": "Percent signs fill message text; the amount due is frozen and labelled with its currency.",
     "payments/capture_flags.py:_open_flag_case": "Exact cap/subtraction over one charge creates an entitlement only; approval amount and refundable balance are tested before money moves.",
     "payments/document_snapshot.py:bill_tax_note": "Only divides basis points into a displayed tax percentage; money is frozen text with a currency label.",

@@ -6,7 +6,7 @@
     "dev": "vite",
     "generate:api": "node scripts/generate-api-client.mjs",
     "generate:locales": "node scripts/generate-locales.mjs",
-    "i18n:extract": "lingui extract --clean",
+    "i18n:extract": "lingui extract --clean --overwrite",
     "i18n:compile": "lingui compile --strict",
     "i18n:check": "node scripts/check-i18n-literals.mjs",
     "test": "vitest run",

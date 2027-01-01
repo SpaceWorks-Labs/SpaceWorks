@@ -94,7 +94,7 @@ def _restage(actor, job, archive):
 def _restore_staging(job, archive):
     from .import_staging import decrypted_archive
     from .insertion_errors import ImportVerificationError
-    from .object_export import object_member_path
+    from .object_export import WITHOUT_FILE, object_member_path
     from .object_import import _manifest_records, _verify_local_member, rollback_import_objects
 
     # The cleanup sweep may not have reached this job yet; afterwards no row owns a stored file.
@@ -103,7 +103,7 @@ def _restore_staging(job, archive):
     with decrypted_archive(archive) as (root, _carried):
         records = {
             record["source_key"]: record for record in _manifest_records(root)
-            if record.get("retention_state") != "expired"
+            if record.get("retention_state") not in WITHOUT_FILE
         }
         if set(records) != set(rows):
             raise ImportVerificationError("The archive does not hold the files this import recorded.")

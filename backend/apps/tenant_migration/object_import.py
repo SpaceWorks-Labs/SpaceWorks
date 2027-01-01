@@ -19,7 +19,7 @@ from .insertion_errors import (
     ImportVerificationError,
 )
 from .models_import_objects import TenantImportObject
-from .object_export import object_member_path
+from .object_export import WITHOUT_FILE, object_member_path
 from .object_promotion import promote_import_objects
 from . import object_storage
 
@@ -41,7 +41,7 @@ def prepare_import_objects(archive, job):
     regenerated = 0
     regenerated_keys = {}
     for record in records:
-        if record.get("retention_state") == "expired":
+        if record.get("retention_state") in WITHOUT_FILE:
             target_key, changed = object_storage.choose_target_key(
                 record["bucket_kind"], record["source_key"], job.pk
             )
@@ -104,7 +104,7 @@ def prepare_import_objects(archive, job):
         regenerated += changed
         if changed:
             regenerated_keys[record["source_key"]] = target_key
-    live_records = [row for row in records if row.get("retention_state") != "expired"]
+    live_records = [row for row in records if row.get("retention_state") not in WITHOUT_FILE]
     _audit_staged(job, len(live_records), live_records)
     return ObjectImportPlan(
         target_keys, len(live_records), regenerated, regenerated_keys
@@ -195,7 +195,7 @@ def _validate_record(record, line_number):
         raise ArchiveFormatError(f"Invalid object bucket at line {line_number}.")
     if not isinstance(record["source_key"], str) or not record["source_key"]:
         raise ArchiveFormatError(f"Invalid object key at line {line_number}.")
-    expired = record.get("retention_state") == "expired"
+    expired = record.get("retention_state") in WITHOUT_FILE
     if expired and not tombstone_fields.issubset(record):
         raise ArchiveFormatError(f"Incomplete expiry tombstone at line {line_number}.")
     if not expired and tombstone_fields & set(record):

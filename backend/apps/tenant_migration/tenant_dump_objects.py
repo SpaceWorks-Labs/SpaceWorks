@@ -4,6 +4,7 @@ import hashlib
 from pathlib import Path, PurePosixPath
 import shutil
 
+from .object_export import WITHOUT_FILE
 from .tenant_dump_errors import TenantDumpVerificationError
 
 _BUCKET_DIRECTORIES = {"private": "private", "public_image": "public"}
@@ -27,7 +28,7 @@ def package_staged_objects(staging_root, bundle_root, entries):
         member = PurePosixPath(
             "objects", _BUCKET_DIRECTORIES[bucket_kind], opaque
         )
-        if entry.get("retention_state") == "expired":
+        if entry.get("retention_state") in WITHOUT_FILE:
             if not isinstance(entry.get("object_expired_at"), str):
                 raise TenantDumpVerificationError(
                     "Lane D expiry tombstone has no terminal timestamp."
@@ -41,7 +42,7 @@ def package_staged_objects(staging_root, bundle_root, entries):
                     "size": 0,
                     "content_type": "",
                     "sha256": "",
-                    "retention_state": "expired",
+                    "retention_state": entry["retention_state"],
                     "object_expired_at": entry.get("object_expired_at"),
                     "expired_size_bytes": entry.get("expired_size_bytes"),
                 }

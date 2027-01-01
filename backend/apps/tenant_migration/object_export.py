@@ -8,6 +8,7 @@ from django.conf import settings
 
 from apps.backup import storage
 from apps.backup.archive_pictures import copy_pictures
+from apps.backup.lost_files import never_uploaded
 from apps.makerspaces.storage_key_collectors import (
     collect_private_object_keys,
     collect_public_image_keys,
@@ -17,6 +18,10 @@ from apps.evidence.retention_objects import retention_object_states
 from apps.evidence.storage import staging_key
 
 from .missing_pictures import leave_out, space_pictures
+
+
+#: ``retention_state`` of a record that travels without a file.
+WITHOUT_FILE = ("expired", "never_uploaded")
 
 
 class SourceMigrationObjectError(RuntimeError):
@@ -90,7 +95,16 @@ def capture_tenant_objects(root, makerspace, storage_modes):
                 continue
             if bucket_kind == "public_image" and source_key in pictures:
                 continue
-            records.append(_copy(root, bucket_kind, bucket, source_key, storage_modes))
+            try:
+                records.append(_copy(root, bucket_kind, bucket, source_key, storage_modes))
+            except SourceMigrationObjectError as exc:
+                gone = isinstance(exc.__cause__, storage.BackupObjectMissing)
+                if not (gone and never_uploaded(bucket_kind, source_key)):
+                    raise
+                # A cancelled upload: the record moves, there never was a file.
+                records.append({"bucket_kind": bucket_kind, "source_key": source_key, "size": 0, "sha256": "",
+                                "version_id": None, "content_type": "", "retention_state": "never_uploaded",
+                                "object_expired_at": "", "expired_size_bytes": None})
     records.sort(key=lambda record: (record["bucket_kind"], record["source_key"]))
     manifest_path = root / "objects" / "manifest.jsonl"
     manifest_path.parent.mkdir(parents=True, exist_ok=True)

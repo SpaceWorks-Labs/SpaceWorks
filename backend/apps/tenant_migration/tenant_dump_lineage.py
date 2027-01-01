@@ -4,6 +4,7 @@ import hashlib
 import json
 
 from .tenant_dump_catalog import CATALOG_SCHEMA_SHA256
+from .object_export import WITHOUT_FILE
 from .tenant_dump_errors import TenantDumpVerificationError
 from .tenant_dump_manifest import verify_envelope_custody_manifest
 from apps.tenant_migration.constants import TENANT_DUMP_FORMAT
@@ -34,9 +35,9 @@ def object_ledger(entries):
                 "sha256": entry["sha256"],
                 "content_type": entry.get("content_type") or "",
             }
-        if entry.get("retention_state") == "expired":
+        if entry.get("retention_state") in WITHOUT_FILE:
             item.update(
-                retention_state="expired",
+                retention_state=entry["retention_state"],
                 object_expired_at=entry.get("object_expired_at"),
                 expired_size_bytes=entry.get("expired_size_bytes"),
             )

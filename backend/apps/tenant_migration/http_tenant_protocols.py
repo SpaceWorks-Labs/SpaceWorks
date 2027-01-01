@@ -66,15 +66,45 @@ def admits_station_pin(view, targets):
     return pin_matches(material, credential.pin_digest)
 
 
+# Member pages that answer a stranger `membership_required` for any number, missing or not. A paused space is
+# refused before their view, so that refusal has to say the same (decision 2447).
+MEMBERSHIP_REQUIRED_ROUTES = frozenset({
+    "member-card", "member-card-photo", "member-card-preview", "member-profile", "member-profile-image",
+    "member-profile-project-import", "member-activity", "member-allowances", "member-directory",
+    "member-directory-detail", "member-skills-directory", "member-skills-suggestions", "member-space-projects",
+    "member-collaborative-events",
+    "member-collaborative-event-register",
+})
+
+
+# The same, for member pages whose own refusal carries the general wording.
+PERMISSION_DENIED_ROUTES = frozenset({"member-machines", "member-machine-access", "member-machine-type-guide"})
+
+
 def missing_protocol_response(view, name):
     request = view.request
-    if name in {"member-card", "member-card-photo", "member-profile", "member-profile-image",
-                "member-profile-project-import"}:
+    if name in MEMBERSHIP_REQUIRED_ROUTES:
         from apps.presence.guard import MemberPresenceRequired
 
         return view.handle_exception(MemberPresenceRequired())
     if name == "events-programme-admin-prize-claim-reveal" and request.method == "POST":
         view.require_reveal_session(request)
+    if name in PERMISSION_DENIED_ROUTES:
+        raise PermissionDenied()
+    if name in {"member-event-calendar", "member-event-calendar-feed"} and request.method in {"GET", "HEAD"}:
+        raise PermissionDenied(gettext("Active membership is required."))  # the feed's writes answer "not found"
+    if name == "member-refund-suggestion":
+        raise PermissionDenied(gettext("An active membership or an existing charge is required."))
+    if name == "admin-event-stage-file-download":
+        from apps.events.contributions.errors import ProgrammeError
+
+        raise ProgrammeError("not_found", gettext("Not found."), status=404)
+    if name == "public-inventory-detail":
+        raise NotFound(gettext("Item not found."))
+    if name == "report-export-job-download" and request.method == "POST":
+        from apps.operations.report_download_ticket import invalid_ticket
+
+        raise invalid_ticket()  # what a real space says to a caller without a ticket
     if name == "notification-media":
         raise NotFound(gettext("Document unavailable."))
     if name in PUBLIC_LEDGER_LINKS:

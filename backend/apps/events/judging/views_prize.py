@@ -7,6 +7,7 @@ from rest_framework.response import Response
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.payments.payout_session import require_full_session
+from apps.makerspaces.space_relation import hide_from_strangers
 
 from . import prize_claims, prize_outcomes, prize_reads, prize_shares
 from .api_common import MONEY, MemberView, PrivateView, paginated, schema
@@ -158,6 +159,7 @@ class MyPrizes(MemberView):
     def get(self, request, makerspace_id):
         from .boundary import active_member
         active_member(request.user)
+        hide_from_strangers(request.user, makerspace_id)  # a paused space is "not found", so is a missing one
         return paginated(request, prize_reads.my_prizes(request.user, makerspace_id), MyPrizeRead)
 
 

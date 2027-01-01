@@ -12,6 +12,7 @@ from apps.admin_api.permissions import active_user
 from apps.admin_api.views_member_capabilities import _membership_for_verifier
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces import membership_services
+from apps.makerspaces.space_relation import hide_from_strangers
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
@@ -85,6 +86,7 @@ class MemberVerificationView(GenericAPIView):
     def post(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
+        hide_from_strangers(request.user, makerspace_id)  # before the body: a stranger learns nothing about the space
         serializer = MemberVerificationRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data

@@ -80,6 +80,7 @@ class InboxSnoozeView(_InboxRowAction):
     @extend_schema(summary="Snooze a personal inbox notification", tags=["Personal notifications"], request=InboxSnoozeSerializer,
                    responses={200: InboxSerializer, **WRITE_ERRORS})
     def post(self, request, makerspace_id, pk):
+        self.owned_row(request, makerspace_id, pk)  # not yours is "not found", whatever the body says
         payload = InboxSnoozeSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         return self.change(request, makerspace_id, pk, snoozed_until=payload.validated_data["until"])

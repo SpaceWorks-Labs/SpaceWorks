@@ -5,22 +5,31 @@ Real age keys, the real archive builder and MinIO; the Celery steps are called d
 
 import shutil
 import subprocess
+from contextlib import contextmanager
 from datetime import timedelta
 
 import pytest
 from django.urls import reverse
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.audit.models import AuditLog
-from apps.backup import space_restore_runner as runner, space_restore_services as services
+from apps.backup import space_restore_runner as runner, space_restore_services as services, space_restore_staging
+from apps.backup.lost_files import files_missing
 from apps.backup.models import BackupArchive, MakerspaceRestoreOperation as Op
 from apps.backup.services import create_archive, run_archive
 from apps.hardware_requests.models import HardwareRequest
+from apps.inventory.models import InventoryProduct
+from apps.makerspaces.models import Station
+from apps.makerspaces.models_stations import StationCredential
 from apps.notifications.models import Notification
 from apps.payments.models import Payment
+from apps.tenant_migration import object_storage
+from apps.tenant_migration.models_source_gate import SourceMigrationGate
 from tests.accounts.account_factories import make_staff
 from tests.accounts.reauth_helpers import force_recent_authenticate
-from tests.backup.space_restore_helpers import charge, make_user, seed_space
+from tests.backup.space_restore_helpers import charge, fingerprint, make_user, put_public, read_public, seed_space
+from tests.backup.test_compound_archive_e3 import allow_projection_databases  # noqa: F401
 from tests.encryption.conftest import enabled_encryption
 
 pytestmark = pytest.mark.django_db(transaction=True)
@@ -97,7 +106,6 @@ def test_restore_round_trip_keeps_audit_money_and_notifies(restore_keys):
         assert {"backup.space_restore_requested", "backup.space_restore_preview_ready",
                 "backup.space_restore_confirmed", "backup.space_restore_completed"} <= actions
         assert Notification.objects.filter(makerspace=space, event="backup.space_restore_completed").exists()
-        from apps.tenant_migration.models_source_gate import SourceMigrationGate
         assert SourceMigrationGate.objects.get(makerspace=space).state == "open"
         assert manager.pk  # the space's managers are the email audience
 
@@ -171,3 +179,80 @@ def test_restore_api_is_superadmin_only_and_confirm_needs_reauth(restore_keys):
         assert abort.status_code == 200 and abort.data["stage"] == "aborted"
         assert admin.get(reverse("admin-backup-schedule")).status_code == 200
         assert staff.get(reverse("admin-backup-schedule")).status_code == 403
+
+
+def test_a_lost_photo_costs_only_that_photo_through_the_runner_and_later_backups(
+    restore_keys, monkeypatch, allow_projection_databases,
+):
+    """Decisions 2456 and 2459, the whole way: backup, damage, drift, preview, tick, real runner and gate."""
+    with enabled_encryption():
+        root = _superadmin()
+        member = make_user("lost-member")
+        space, request = seed_space("restore-lost", member)  # a loan and the space's logo
+        lost_key, kept_key = "spike/restore-lost/drill.png", "spike/restore-lost/saw.png"
+        for name, key in (("Drill", lost_key), ("Saw", kept_key)):
+            put_public(key, f"photo-of-{name}".encode())
+            InventoryProduct.objects.create(makerspace=space, name=name, image_key=key)
+        paid = charge(space, member, "Before the backup")
+        station = Station.objects.create(makerspace=space, kind=Station.Kind.HANDOVER, name="Front desk")
+        StationCredential.objects.create(station=station, pin_digest="digest", pin_ciphertext=b"sealed")
+        archive = _backup(space, root)
+
+        # The store loses one photo, the backup's copy of it is damaged, and the space changes.
+        object_storage.delete_object("public_image", lost_key)
+        _damage_when_opened(monkeypatch, lost_key)
+        HardwareRequest.objects.filter(pk=request.pk).update(status="rejected")
+        InventoryProduct.objects.filter(makerspace=space, name="Saw").update(name="Renamed")
+        written = []
+        for name in ("copy_from_staging", "delete_object"):
+            original = getattr(object_storage, name)
+            monkeypatch.setattr(object_storage, name,
+                                lambda *args, _original=original: (written.append(args), _original(*args))[1])
+
+        op = services.request_restore(root, space, archive)
+        assert runner.run_preview(op.pk).stage == "preview_ready"
+        op.refresh_from_db()
+        assert op.preview["damaged_files"]["count"] == 1 and op.preview["blocked"] is False
+        before = fingerprint(space.pk)
+        with pytest.raises(ValidationError) as refused:
+            services.confirm_restore(root, op, space.slug)
+        assert refused.value.detail["code"] == "missing_files_not_accepted"
+        assert Op.objects.get(pk=op.pk).stage == "preview_ready" and fingerprint(space.pk) == before
+        assert not BackupArchive.objects.filter(trigger=BackupArchive.Trigger.SAFETY).exists()
+
+        services.confirm_restore(root, op, space.slug, without_missing_files=True)
+        done = runner.run_apply(op.pk)
+        assert done.stage == "completed", (done.error_code, done.error_detail)
+        assert HardwareRequest.objects.get(pk=request.pk).status != "rejected"
+        assert InventoryProduct.objects.get(makerspace=space, image_key=kept_key).name == "Saw"
+        assert InventoryProduct.objects.filter(makerspace=space, image_key=lost_key).exists()
+        assert Payment.objects.filter(pk=paid.pk).exists()
+        assert read_public(kept_key) == b"photo-of-Saw" and read_public(space.logo_key) == b"logo-of-restore-lost"
+        assert not object_storage.object_exists("public_image", lost_key)
+        assert not [args for args in written if kept_key in args or space.logo_key in args]
+        assert (done.report["files_missing"], done.report["safety_backup_lacks"]) == (1, 1)
+        assert done.report["station_credentials_revoked"] == 1
+        assert not StationCredential.objects.get(station=station).is_enabled
+        meta = AuditLog.objects.get(action="backup.space_restore_completed").meta
+        assert (meta["files_missing"], meta["safety_backup_lacks"]) == (1, 1)
+        assert SourceMigrationGate.objects.get(makerspace=space).state == "open"
+
+        # The restored record still names the photo: later backups go on and say so.
+        assert files_missing(_backup(space, root).manifest) == 1
+        whole = run_archive(create_archive(root, scope=BackupArchive.Scope.DEPLOYMENT).pk)
+        assert whole.status == "available", whole.failure_detail
+        assert files_missing(whole.manifest) == 1
+
+
+def _damage_when_opened(monkeypatch, key):
+    """Every opening of the restore point finds its copy of ``key`` damaged."""
+    opened = space_restore_staging.opened_space_archive
+
+    @contextmanager
+    def damaged(*args):
+        with opened(*args) as archive:
+            (item,) = [item for item in archive.objects() if item["key"] == key]
+            archive.object_path(item).write_bytes(b"damaged")
+            yield archive
+
+    monkeypatch.setattr(space_restore_staging, "opened_space_archive", damaged)

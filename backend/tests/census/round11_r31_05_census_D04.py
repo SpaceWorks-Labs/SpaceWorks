@@ -168,7 +168,7 @@ def asset_download(case, patch):
     consent = NS(items=NS(filter=lambda **kw: NS(exists=lambda: True)))
     patch.setattr(module, "public_event", lambda **kw: NS(pk=1))
     patch.setattr(module, "GalleryEntryAsset", NS(objects=NS(select_related=lambda *a: NS(filter=lambda **kw: NS(first=lambda: item)))))
-    patch.setattr(module, "live_entry", lambda entry: (snapshot, consent))
+    patch.setattr(module, "live_entry", lambda entry, **_more: (snapshot, consent))
     patch.setattr(module, "runtime", lambda: NS(stream_asset=lambda **kw: "streamed"))
     for at, want in ((end - EDGE, "returned"), (end, "asset_expired"), (end + EDGE, "asset_expired")):
         freeze(patch, at)

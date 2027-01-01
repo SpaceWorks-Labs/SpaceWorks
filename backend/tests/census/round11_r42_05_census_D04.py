@@ -87,7 +87,7 @@ def retried_holds(invoke, case, patch):
     patch.setattr(module, "lock_tenant", nothing)
     patch.setattr(module, "_machine", lambda pk: NS(pk=pk))
     patch.setattr(module, "open_tagout", lambda machine: NS())
-    patch.setattr(module, "hold_machine", lambda machine, actor, since: held.append((machine.pk, since)))
+    patch.setattr(module, "hold_machine", lambda machine, actor, since=None: held.append((machine.pk, since)))
     invoke(1, case.now)
     assert held == [(2, started[1]), (3, started[2])], (case.name, held)
 

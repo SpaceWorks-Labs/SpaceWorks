@@ -70,7 +70,7 @@ def _reminder_world(patch, end, claim_row):
     patch.setattr(reminders, "ReimbursementClaim", NS(objects=NS(filter=lambda **kw: NS(first=lambda: claim_row))))
     patch.setattr(reminders, "reminder_offsets", lambda space, name: (3600,))
     patch.setattr("apps.makerspaces.platform.module_enabled", lambda space, name: True)
-    patch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    patch.setattr("apps.makerspaces.servability.is_servable", lambda space, **_more: True)
     patch.setattr(reminders, "eligible_owner", lambda space, owner: True)
     return reminders
 
@@ -103,7 +103,7 @@ def advance(invoke, case, patch):
     end, probes = edges(case)
     closed = []
     patch.setattr(deadlines, "close_award_locked", lambda ctx, **kw: (closed.append(kw["reason"]), True)[1])
-    patch.setattr(deadlines, "finalize_terminal_locked", lambda ctx, found: (closed.append("finalised"), True)[1])
+    patch.setattr(deadlines, "finalize_terminal_locked", lambda ctx, found, **_more: (closed.append("finalised"), True)[1])
     patch.setattr(deadlines, "attendance_required", lambda award, programme: False)
     patch.setattr(attendance, "current_registration", lambda grant: None)
     ctx = NS(event=NS(status="published", ends_at=end - timedelta(days=1)))

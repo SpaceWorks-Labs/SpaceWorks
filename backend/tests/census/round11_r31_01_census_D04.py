@@ -165,7 +165,7 @@ def office_hours(case, patch):
 def apply_template(case, patch):
     from apps.events import services_registration_state as state, organization_audience, services_series_templates as module
     end, promoted = case.bounds[1], []
-    patch.setattr(state, "promote_automatically", lambda event, actor: promoted.append(event))
+    patch.setattr(state, "promote_automatically", lambda event, actor, *_rest: promoted.append(event))
     patch.setattr(organization_audience, "candidate_ids", lambda event: [])
     patch.setattr(module, "audit", NS(record=lambda *a, **kw: None))
     series = NS(registration_audience="accounts", organization_admission_blocked=False)
@@ -200,7 +200,7 @@ def transition(case, patch):
     patch.setattr(module, "_application", lambda *a, **kw: (app, row))
     patch.setattr(organization_audience, "require_queued_admission", lambda *a: None)
     patch.setattr(admission_transactions, "require_member", lambda member: None)
-    patch.setattr(registration_access, "require_registration_access", lambda *a: None)
+    patch.setattr(registration_access, "require_registration_access", lambda *a, **_more: None)
 
     def room(*a, **kw):
         raise Reached
@@ -238,7 +238,7 @@ def contributor(case, patch):
     patch.setattr(Event, "objects", NS(get=lambda pk: event))
     patch.setattr(User, "objects", NS(get=lambda pk: NS(pk=pk)))
     patch.setattr(event_authority, "require", lambda *a, **kw: None)
-    patch.setattr(registration_access, "require_registration_access", lambda *a: None)
+    patch.setattr(registration_access, "require_registration_access", lambda *a, **_more: None)
     patch.setattr(role_policy, "require_requirements", lambda **kw: None)
 
     def ticket(*a, **kw):

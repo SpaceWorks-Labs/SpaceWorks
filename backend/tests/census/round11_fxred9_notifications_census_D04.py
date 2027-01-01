@@ -184,10 +184,10 @@ def dispatch_destination(invoke, case, patch):
                                                          telegram_chat_id="-1")
     patch.setattr(dispatch_channels, "configuration_blocks", lambda space, channel: False)
     patch.setattr(dispatch_channels, "channel_module_blocks", lambda space, channel: False)
-    patch.setattr(dispatch_channels, "_channel_configured", lambda space, channel, destination: True)
+    patch.setattr(dispatch_channels, "_channel_configured", lambda space, channel, destination=None: True)
     patch.setattr("apps.integrations.notification_catalog_sources.event_live", lambda *args: True)
     patch.setattr("apps.integrations.destinations.resolve_destinations", lambda *args: [destination])
-    patch.setattr("apps.integrations.timing_dispatch.defer_log", lambda log, *, kind: False)
+    patch.setattr("apps.integrations.timing_dispatch.defer_log", lambda log, *, kind, **_more: False)
     patch.setattr("apps.integrations.mail_providers.outbox.enqueue_inline_allowed", lambda **kwargs: False)
     patch.setattr(dispatch_channels.limits, "reserve_notification_quota", Mock(side_effect=[True, False, True]))
 

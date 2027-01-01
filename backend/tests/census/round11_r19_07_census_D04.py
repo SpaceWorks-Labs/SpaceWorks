@@ -75,7 +75,7 @@ def _opened(patch):
     patch.setattr(series_invites, "feature_enabled", lambda space, feature: True)
     patch.setattr(invites, "_locked_context", lambda event, member: None)
     patch.setattr("apps.events.organization_audience.require_organization_audience", lambda event, member: None)
-    patch.setattr("apps.managed_hosting.extra_quotas.check_extra_quota", lambda space, name: None)
+    patch.setattr("apps.managed_hosting.extra_quotas.check_extra_quota", lambda space, name, **_more: None)
 
 
 def _attempt(call):

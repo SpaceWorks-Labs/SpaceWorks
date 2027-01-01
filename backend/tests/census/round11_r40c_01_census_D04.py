@@ -70,7 +70,7 @@ def spend_code(invoke, case, patch):
     from apps.accounts import services_mfa
     seen = []
     patch.setattr(services_mfa, "decrypt_value", lambda value: value)
-    patch.setattr(services_mfa, "matching_step", lambda secret, code, timestamp, last: seen.append(timestamp))
+    patch.setattr(services_mfa, "matching_step", lambda secret, code, timestamp, last=None: seen.append(timestamp))
     end = case.bounds[1]
     for at, checked in zip(probes(case), (False, True, True), strict=True):
         freeze(patch, at)

@@ -73,7 +73,7 @@ def _locked(invoke, tenant, at, row):
         return 0
     from apps.makerspaces.models import Makerspace
     with (mock.patch("apps.events.tasks_assets.runtime_active", lambda module: True),
-          mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [s.pk for s in Makerspace.objects.all()]),
+          mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [s.pk for s in Makerspace.objects.all()]),
           mock.patch("apps.events.submissions.deadlines.lock_event_submissions", lock),
           mock.patch("apps.events.submissions.stage_notices.remind_due_stages", lambda: 0)):
         invoke()

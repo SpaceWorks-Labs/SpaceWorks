@@ -19,7 +19,7 @@ def export_ready(invoke, case, patch):
     envelope = NS(event="data_export_ready", recipient_id=5, makerspace_id=2, revision="3")
     for step, ready in zip(STEPS, (False, False, True)):
         job = row(3, requested_by_id=5, prepared_by_staff=True, status="available", expires_at=case.now + step)
-        patch.setattr(module, "scoped", lambda model, space: Rows(job))
+        patch.setattr(module, "scoped", lambda model, space, **_more: Rows(job))
         assert invoke(envelope) is ready, (case.name, step)
 
 
@@ -131,7 +131,7 @@ def upload_claim(invoke, case, patch):
 def upload_finished(invoke, case, patch):
     from apps.makerspaces import storage_reservation_uploads as module, storage_reservations
     no_db(patch)
-    patch.setattr(module, "_lock_space", lambda pk: "space")
+    patch.setattr(module, "_lock_space", lambda pk, **_more: "space")
     patch.setattr(module, "record", nothing)
     held = row(1, released=True, cleaning=True, proven_address="x", expires_at=None, next_attempt_at=case.now)
     patch.setattr(storage_reservations, "claimed_receipt", lambda receipt, version: held)
@@ -204,9 +204,9 @@ def open_invitations(invoke, case, patch):
     from apps.makerspaces import views_guest_passes as module
     freeze(case, patch)
     seen = []
-    patch.setattr(module, "_space", lambda user, pk: "space")
+    patch.setattr(module, "_space", lambda user, pk, *_rest: "space")
     patch.setattr(module, "open_invites", lambda user, space, now: seen.append(now) or Rows())
-    patch.setattr(module, "SponsorInviteSerializer", lambda rows, many: NS(data=[]))
+    patch.setattr(module, "SponsorInviteSerializer", lambda rows=None, many=None: NS(data=[]))
     assert invoke(None, NS(user=None), 1).data == [] and seen == [case.now], (case.name, seen)
 
 

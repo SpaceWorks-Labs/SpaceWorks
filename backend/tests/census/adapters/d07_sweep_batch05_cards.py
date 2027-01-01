@@ -75,7 +75,7 @@ def storage():
         assert content_type == "image/png" and 0 < exact_bytes <= max_bytes
         return {"method": "PUT", "url": f"https://storage.example.test/{key}"}
 
-    def delete(_client, *, bucket, key):
+    def delete(_client, *, bucket, key, **_more):
         objects.pop(key, None)
 
     def head(*, Bucket, Key):  # 1273 lane 5: evidence.storage.object_size reads the staged size (member_card_storage.finalize_photo)

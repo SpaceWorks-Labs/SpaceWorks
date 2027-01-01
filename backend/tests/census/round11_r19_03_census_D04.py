@@ -64,7 +64,7 @@ def _due_freeze(tenant, value):
 
 def _sweep(invoke, tenant, at, row):
     from apps.makerspaces.models_membership_freeze import MembershipFreeze
-    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [tenant.space.pk]):
+    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [tenant.space.pk]):
         invoke(now=at)
     return MembershipFreeze.objects.get(pk=row.pk).status == "resumed"
 

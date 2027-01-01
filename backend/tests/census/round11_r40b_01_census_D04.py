@@ -105,7 +105,7 @@ def payload_retention(invoke, case, patch):
                                               **more)
     table(patch, module.BulkImportJob, *[job(i, cutoff + step) for i, step in enumerate(STEPS)])
     taken = []
-    patch.setattr(rotation, "take", lambda rows, name, limit: taken.extend(r.pk for r in rows) or [])
+    patch.setattr(rotation, "take", lambda rows, name, limit, **_more: taken.extend(r.pk for r in rows) or [])
     patch.setattr(gate_runtime, "fanout_tenant_write", lambda *a, **k: nullcontext(True))
     # ``run`` is the task's own body; calling the task would first ask the database for the deployment gate.
     assert module.purge_expired_import_payloads.run() == {"purged": 0, "skipped": 0}

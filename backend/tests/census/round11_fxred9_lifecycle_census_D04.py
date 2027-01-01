@@ -19,7 +19,7 @@ def publish(invoke, case, patch):
     world, end = seed_world(case.now), case.bounds[1]
     # Document validation has its own census and design tests. Keep the real
     # approval and publication path to check withdrawal and reconcile clocks.
-    patch.setattr(designs, "validated", lambda maker_id, document, *, domain: document)
+    patch.setattr(designs, "validated", lambda maker_id, document, *, domain=None, **_more: document)
     for at in (end - EDGE, end, end + EDGE):
         event = Event.objects.create(makerspace=world.space, title="Proof", starts_at=end, ends_at=end + timedelta(hours=1))
         row = CardDesign.objects.create(makerspace=world.space, event=event, domain="event_card", document={})

@@ -20,7 +20,7 @@ def activation(invoke, case, patch):
     freeze(case, patch)
     patch.setattr(audit, "record", nothing)
     patch.setattr(transactions, "require_outer", nothing)
-    patch.setattr(event_authority, "can", lambda *a: True)
+    patch.setattr(event_authority, "can", lambda *a, **_more: True)
     patch.setattr(module, "live_revision", lambda form: NS(pk=1))
     patch.setattr(module, "pending_owner_ids", lambda job, limit: [])
     patch.setattr(module, "require", nothing)

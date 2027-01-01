@@ -105,7 +105,7 @@ def quota(invoke, case, patch):
     from apps.managed_hosting import extra_quota_counters, extra_quotas
     added = []
     patch.setattr(extra_quota_counters, "month_start", lambda: case.now)
-    patch.setattr(extra_quotas, "check_extra_quota", lambda space, code, adding: added.append((space, adding)))
+    patch.setattr(extra_quotas, "check_extra_quota", lambda space, code, adding=1: added.append((space, adding)))
     for step, counted in zip(STEPS, (False, True, True)):
         assert invoke(NS(makerspace="own"), NS(created_at=case.now + step)) is counted, (case.name, step)
     assert added == [("own", 1), ("own", 0), ("own", 0)]
@@ -139,7 +139,7 @@ def guest_repair(invoke, case, patch):
     held = [module.operation_id(9, pk) for pk in (5, 4, 3)]
     patch.setattr(module, "_without_pass", lambda space, now, since: rows)
     patch.setattr(GuestPass, "objects", NS(filter=lambda **kw: NS(values_list=lambda *a, **k: held)))
-    patch.setattr(rotation, "take", lambda missing, name, limit: missing[:limit])
+    patch.setattr(rotation, "take", lambda missing, name, limit, **_more: missing[:limit])
     issued = []
     patch.setattr(module, "_issue", lambda rows, space, pk: issued.append(pk) or 1)
     assert invoke(NS(pk=1), now=case.now, since=case.now, limit=2) == 2 and issued == [2, 1], (case.name, issued)

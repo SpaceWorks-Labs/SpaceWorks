@@ -56,8 +56,8 @@ def _followup(invoke, tenant, at, row):
 def _resume(invoke, tenant, at, row):
     from apps.makerspaces.models import Makerspace
     seen = []
-    with (mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [s.pk for s in Makerspace.objects.all()]),
-          mock.patch("apps.events.certificates.lifecycle.render_certificate", lambda certificate: seen.append(certificate.pk))):
+    with (mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [s.pk for s in Makerspace.objects.all()]),
+          mock.patch("apps.events.certificates.lifecycle.render_certificate", lambda certificate, **_more: seen.append(certificate.pk))):
         invoke(limit=25)
     return set(seen)
 

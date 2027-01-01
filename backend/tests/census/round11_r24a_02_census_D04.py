@@ -143,7 +143,7 @@ def expire_intents(invoke, case, patch):
 def storage_initialize(invoke, case, patch):
     from apps.accounts.saved_details import storage
     patch.setattr(storage, "bucket", lambda: "bucket")
-    patch.setattr(storage, "client", lambda public=False: NS(generate_presigned_post=lambda **k: {"url": "https://s.example.test", "fields": {}}))
+    patch.setattr(storage, "client", lambda public=False, **_more: NS(generate_presigned_post=lambda **k: {"url": "https://s.example.test", "fields": {}}))
     for at in (case.bounds[1] - EDGE, case.bounds[1]):
         freeze(patch, at)
         descriptor = invoke(NS(staging_key="staging/x", size_bytes=10, generation=1))

@@ -119,7 +119,7 @@ def admission_world(case, patch):
     patch.setattr(admission_transactions, "feature_enabled", lambda *args: True)
     patch.setattr(admission_transactions, "boundary_tenant_write", lambda *args: nullcontext())
     patch.setattr("apps.events.event_authority.require", lambda *args: None)
-    patch.setattr("apps.events.event_authority.get_event", lambda actor, pk, permission: Event.objects.get(pk=pk))
+    patch.setattr("apps.events.event_authority.get_event", lambda actor, pk, permission, **_more: Event.objects.get(pk=pk))
     return NS(space=space, event=event, owner=owner, config=config, bridge=bridge, notices=notices, end=case.bounds[1],
               new_member=lambda: account("r17-" + uuid4().hex[:10]))
 

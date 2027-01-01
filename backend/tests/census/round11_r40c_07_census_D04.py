@@ -106,7 +106,7 @@ def owe_charge(invoke, case, patch):
             return self
 
     patch.setattr("apps.payments.services_refund_cases.open_due_case", lambda *a, **k: None)
-    patch.setattr("apps.payments.refund_policy.refundable_balance", lambda payment: balance)
+    patch.setattr("apps.payments.refund_policy.refundable_balance", lambda payment, **_more: balance)
     patch.setattr("apps.payments.services_refund_partial.add_due_share",
                   lambda payment, **given: added.append(given["amount"]) or "added")
     patch.setattr(job_refunds, "_item", lambda payment: "item")

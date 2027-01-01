@@ -22,7 +22,7 @@ def link_webhook(invoke, case, patch):
     from apps.makerspaces import platform, servability
     seen = []
     patch.setattr(fanout_jobs, "maybe_defer", lambda *a, **k: False)
-    patch.setattr(servability, "is_servable", lambda space: True)
+    patch.setattr(servability, "is_servable", lambda space, **_more: True)
     patch.setattr(platform, "module_enabled", lambda space, name: True)
     patch.setattr(notification_catalog, "is_notification_enabled", lambda space, feature, channel: True)
     patch.setattr(dispatch_channels, "dispatch_channel", lambda **kw: seen.append(kw["payload"]))

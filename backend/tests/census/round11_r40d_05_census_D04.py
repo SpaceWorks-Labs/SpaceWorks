@@ -97,7 +97,7 @@ def shared_booking(case, patch):
     session = NS(account_id=5, started_at=started)
 
     room = NS(name="Room")
-    patch.setattr(booking_authority, "spaces_for", lambda actor, action, rows: [room])
+    patch.setattr(booking_authority, "spaces_for", lambda actor, action, rows=None: [room])
 
     def booking(departed, ends):
         return NS(pk=1, space=room, member_id=5, status="confirmed", arrived_at=started - HOUR,

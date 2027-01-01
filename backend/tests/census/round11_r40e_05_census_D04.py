@@ -209,7 +209,7 @@ def move_artifacts(case, patch):
     patch.setattr(module, "transaction", ATOMIC)
     patch.setattr(module, "lock_makerspace_rows", lambda ids, role: Rows([1]))
     removed = []
-    patch.setattr(module, "_delete_artifact", lambda move, actor: removed.append(move.pk) or 1)
+    patch.setattr(module, "_delete_artifact", lambda move, actor, **_more: removed.append(move.pk) or 1)
     patch.setattr(settings, "SELFHOST_MOVE_ARTIFACT_RETENTION_DAYS", 3, raising=False)
     end = case.bounds[1]
     old = timedelta(days=3)

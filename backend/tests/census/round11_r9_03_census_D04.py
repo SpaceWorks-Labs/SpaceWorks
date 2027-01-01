@@ -44,13 +44,13 @@ def recent_reauth(invoke, case, patch):
     for at in clocks(case):
         freeze(patch, at)
         for stored, fresh in ((at - window, True), (at - window - EDGE, False), (at, True), (at + EDGE, False)):
-            patch.setattr(reauthentication, "current", lambda request, stored=stored: NS(auth_time=stored))
+            patch.setattr(reauthentication, "current", lambda request, stored=stored, **_more: NS(auth_time=stored))
             if fresh:
                 assert invoke(NS()).auth_time == stored, (case.name, at, stored)
             else:
                 with pytest.raises(RecentAuthenticationRequired):
                     invoke(NS())
-        patch.setattr(reauthentication, "current", lambda request: NS(auth_time=None))
+        patch.setattr(reauthentication, "current", lambda request, **_more: NS(auth_time=None))
         with pytest.raises(RecentAuthenticationRequired):
             invoke(NS())
 

@@ -47,7 +47,7 @@ def _vouches(operation):
         patch.setattr(settings, "vouching_on", lambda space, policy: True)
         from apps.makerspaces import membership_plan_policy
         patch.setattr(membership_plan_policy, "plan_policy", lambda space, plan, policy: policy)  # e8a20c06d
-        patch.setattr(vouching, "valid_vouches", lambda request, policy: found_set)
+        patch.setattr(vouching, "valid_vouches", lambda request, policy, **_more: found_set)
         import django.utils.timezone as clock
         for at, expected in ((end - EDGE, True), (end, False), (end + EDGE, False)):
             patch.setattr(clock, "now", lambda _at=at: _at)

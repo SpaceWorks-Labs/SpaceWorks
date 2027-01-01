@@ -67,7 +67,7 @@ def due_notice(invoke, case, patch):
         def exists(self):
             return False
 
-    def scoped(queryset, *, makerspace_id):
+    def scoped(queryset, *, makerspace_id, **_more):
         spaces.append(makerspace_id)
         return Rows()
 
@@ -88,7 +88,7 @@ def eligible_offer(invoke, case, patch):
     entry = NS(status=LoanWaitlistEntry.Status.OFFERED, offer_expires_at=end, user_id=7)
     spaces = []
 
-    def scoped(queryset, *, makerspace_id):
+    def scoped(queryset, *, makerspace_id, **_more):
         spaces.append(makerspace_id)
         return NS(filter=lambda **given: NS(first=lambda: entry))
 

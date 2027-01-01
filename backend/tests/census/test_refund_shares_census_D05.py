@@ -40,7 +40,7 @@ def test_a_cheaper_ticket_gives_the_difference_with_its_tax_and_never_more_than_
 
     def give(difference, *charges):
         opened.clear(), unsure.clear()
-        monkeypatch.setattr(orders_give_back, "place_money", lambda _: list(charges))
+        monkeypatch.setattr(orders_give_back, "place_money", lambda _, **_more: list(charges))
         orders_give_back.cheaper_ticket(registration, difference, actor=None)
         return list(opened), list(unsure)
 
@@ -127,7 +127,7 @@ def test_a_charge_with_nothing_left_uses_none_of_the_missed_admission_limit(monk
 
 @pytest.mark.parametrize("left,total", [("100", "15.00"), ("12.345", "12.34")])
 def test_a_failed_refund_joins_the_open_case_up_to_what_is_left(monkeypatch, left, total):
-    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _: D(left))
+    monkeypatch.setattr(refund_policy, "refundable_balance", lambda _, **_more: D(left))
     monkeypatch.setattr(services_refund_cases, "record_case", lambda *_, **__: None)
     case = NS(due_amount=D(10), policy_snapshot={"shares": ["first"]}, save=lambda **_: None)
     refund_reversal._add_failed_amount(USD, case, NS(pk=8, amends_id=7, amount=D(5)), None)

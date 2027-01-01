@@ -40,7 +40,7 @@ def _hooks(tenant, notices):
         from apps.events.models import Event
         yield NS(event=Event.objects.get(pk=kwargs["event_id"]))
     from apps.makerspaces.models import Makerspace
-    with (mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [s.pk for s in Makerspace.objects.all()]),
+    with (mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [s.pk for s in Makerspace.objects.all()]),
           mock.patch("apps.events.submissions.ports.boundary", lambda: NS(locked=locked)),
           mock.patch("apps.events.submissions.deadlines.boundary", lambda: NS(locked=locked)),
           mock.patch("apps.events.judging.boundary.notice", lambda event, kind, source_id, revision: notices.append((kind, source_id, revision)))):

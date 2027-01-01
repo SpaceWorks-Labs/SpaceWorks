@@ -103,7 +103,7 @@ def seats_to_seat(invoke, case, patch):
     from apps.events import orders_seating as module, tasks_sweeps
     from apps.makerspaces import scheduled_scope
     freeze(case, patch)
-    patch.setattr(scheduled_scope, "live_space_ids", lambda module_key: [1])
+    patch.setattr(scheduled_scope, "live_space_ids", lambda module_key, *_rest: [1])
     patch.setattr(tasks_sweeps, "take_ids", lambda name, rows, limit: [r.pk for r in rows])
     published = module.Event.Status.PUBLISHED
     checked = case.now - module.RETRY_AFTER
@@ -147,7 +147,7 @@ def reminded_events(invoke, case, patch):
     freeze(case, patch)
     seen = []
     patch.setattr(member_history, "reach_hosts", lambda pk, **lookups: seen.append((pk, lookups["event__starts_at__gt"])))
-    patch.setattr(rbac, "scope_for_scheduled_work", lambda rows, field: Rows())
+    patch.setattr(rbac, "scope_for_scheduled_work", lambda rows, field='makerspace_id', **_more: Rows())
     invoke(NS(pk=7))
     assert seen == [(7, case.now)], (case.name, seen)
 
@@ -170,10 +170,10 @@ def rail_closed(invoke, case, patch):
     from apps.tenant_migration import gate_runtime
     freeze(case, patch)
     patch.setattr(gate_runtime, "assert_write_allowed", nothing)
-    patch.setattr(reconciliation_rail, "close_rail_unlocked", lambda payment: "closed")
+    patch.setattr(reconciliation_rail, "close_rail_unlocked", lambda payment, **_more: "closed")
     for step, closed in zip(STEPS, (True, True, False)):
         order, _ = _hold(case, patch, module, step)
-        patch.setattr(orders_settlement, "order_payment", lambda o: NS(status=Payment.Status.PENDING))
+        patch.setattr(orders_settlement, "order_payment", lambda o, **_more: NS(status=Payment.Status.PENDING))
         assert invoke(order) == ("closed" if closed else None), (case.name, step)
 
 

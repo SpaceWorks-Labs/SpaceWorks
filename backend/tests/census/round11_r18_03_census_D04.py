@@ -28,7 +28,7 @@ def _event_with_design(tenant, value):
 
 def _reconcile(invoke, tenant, at, row):
     from apps.makerspaces.models import Makerspace
-    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [s.pk for s in Makerspace.objects.all()]):
+    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [s.pk for s in Makerspace.objects.all()]):
         return invoke()
 
 

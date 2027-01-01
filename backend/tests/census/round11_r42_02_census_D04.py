@@ -95,7 +95,7 @@ def released_file(invoke, case, patch):
         def close(self):
             pass
 
-    patch.setattr(module.router, "db_for_write", lambda model: "default")
+    patch.setattr(module.router, "db_for_write", lambda model, **_more: "default")
     patch.setattr(module, "connections", {"default": NS(ops=NS(quote_name=str), get_connection_params=dict)})
     patch.setattr(module.psycopg2, "connect", lambda **params: Own())
     invoke("space/file")

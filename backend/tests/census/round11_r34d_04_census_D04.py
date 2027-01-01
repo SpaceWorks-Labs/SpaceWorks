@@ -146,7 +146,7 @@ def drill(case, patch):
         object_key=f"backup-archives/makerspace/{uuid.uuid4()}.tar.age", expires_at=at + timedelta(days=1), completed_at=at)
     patch.setattr(restore_drill, "throwaway_identity", lambda workdir: (PurePath(workdir, "identity.txt"), "age1stub"))
     patch.setattr(restore_drill, "_download", lambda key, destination: Path(destination).write_bytes(b"not the archive"))
-    patch.setattr("apps.backup.operator_notice.notify_superadmins", lambda subject, text, *, event: 1)
+    patch.setattr("apps.backup.operator_notice.notify_superadmins", lambda subject, text, *, event, **_more: 1)
     report = restore_drill.run_drill(archive)
     assert report.outcome == RestoreDrillReport.Outcome.FAILED and report.error_code == "archive_digest_mismatch", (report.outcome, report.error_code)
     assert report.started_at == at and report.finished_at == at, (case.name, report.started_at, report.finished_at)

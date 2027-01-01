@@ -89,7 +89,7 @@ def _sweep_gates(patch):
 
 def _sweep(invoke, tenant, at, row):
     from apps.makerspaces.models import MembershipRequest
-    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: {tenant.space.pk}):
+    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: {tenant.space.pk}):
         invoke(now=at)
     after = MembershipRequest.objects.get(pk=row.pk)
     return after.state != "held" if row.state == "held" else after.form_reminded_at is not None
@@ -114,7 +114,7 @@ def _complete_gates(patch):
     patch.setattr(order, "decide_after_form", lambda row, policy: None, raising=False)
     patch.setattr(order, "vouching_on", lambda space, policy: False)
     patch.setattr(membership_plan_policy, "plan_policy", lambda space, plan, settings: POLICY)
-    patch.setattr(membership_join_fields, "encode", lambda schema, raw, stored, request=None: "{}")
+    patch.setattr(membership_join_fields, "encode", lambda schema, raw, stored, request=None, **_more: "{}")
     patch.setattr(membership_join_fields, "stored", lambda row: None)
     patch.setattr(membership_answer_audit, "record_change", lambda *args, **values: None)
 

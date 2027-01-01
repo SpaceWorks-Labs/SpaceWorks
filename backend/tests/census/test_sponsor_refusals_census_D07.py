@@ -25,7 +25,7 @@ def _deny(actor, makerspace_id, **kwargs):
 
 def _call(monkeypatch, view, method, held):
     monkeypatch.setattr(gates.rbac, "scope_by_visibility_or_action", lambda *args, **kwargs: None)
-    monkeypatch.setattr(servability, "servable_queryset", lambda rows=None: NS(first=lambda: NS(pk=7)))
+    monkeypatch.setattr(servability, "servable_queryset", lambda rows=None, **_more: NS(first=lambda: NS(pk=7)))
     monkeypatch.setattr(gates.rbac, "can", lambda actor, action, space: action in held)
     monkeypatch.setattr(permissions, "deny_local", _deny)
     monkeypatch.setattr(gates, "require_feature", lambda *args: None)

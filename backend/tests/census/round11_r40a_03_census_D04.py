@@ -34,7 +34,7 @@ def digest_still_due(invoke, case, patch):
     freeze(case, patch)
     patch.setattr(module, "module_enabled", lambda *a: True)
     patch.setattr(module, "feature_enabled", lambda *a: True)
-    patch.setattr(event_authority, "can", lambda *a: True)
+    patch.setattr(event_authority, "can", lambda *a, **_more: True)
     table(patch, User, row(5))
     space = NS(pk=1)
     waiting = NS(status=EventRegistration.Status.PENDING_APPROVAL)
@@ -73,7 +73,7 @@ def delivery_round(invoke, case, patch):
 def next_send(invoke, case, patch):
     from apps.events import attendance_confirmation as module
     freeze(case, patch)
-    patch.setattr(module, "_targets", lambda event, actor: Rows())
+    patch.setattr(module, "_targets", lambda event, actor=None: Rows())
     table(patch, module.EventAttendanceReply)
     seen, free = [], case.now + DAY
     patch.setattr(module, "_open_and_wait", lambda event, replies, now: seen.append(now) or (Rows(), free))
@@ -102,7 +102,7 @@ def unraised_teams(invoke, case, patch):
             return self
     patch.setattr(module, "_team_events", lambda space, **kw: Events("event"))
     patch.setattr(team_payments, "missing_charges", lambda event: [NS(pk=pk) for pk in (1, 2, 3, 9)])
-    patch.setattr(programme_charges, "find_charge", lambda *a: None)
+    patch.setattr(programme_charges, "find_charge", lambda *a, **_more: None)
     assert [ref for ref, _raise in invoke("own", since=since)] == [("team_registration", 2), ("team_registration", 3)]
 
 
@@ -120,8 +120,8 @@ def shift_opens(invoke, case, patch):
 def no_show(invoke, case, patch):
     from apps.events.contributions import projections as module
     freeze(case, patch)
-    patch.setattr(module, "shift", lambda row: {})
-    patch.setattr(module, "signup", lambda item, owner: {"allowed_actions": [], "attendance": "scheduled"})
+    patch.setattr(module, "shift", lambda row, **_more: {})
+    patch.setattr(module, "signup", lambda item, owner=True: {"allowed_actions": [], "attendance": "scheduled"})
     signups = Rows(row(1, state="approved", queue_at=case.now, member_id=2))
     fields = dict.fromkeys(("signup_deadline", "mentor_assignment_id", "grace_minutes", "waitlist_enabled",
                             "approval_required", "requirements", "permission_preset"))
@@ -138,7 +138,7 @@ def public_crew(invoke, case, patch):
     from apps.makerspaces import editions, platform
     freeze(case, patch)
     patch.setattr(editions, "require_public_surface", nothing)
-    patch.setattr(website_visibility, "public_q", lambda: Q(public=True))
+    patch.setattr(website_visibility, "public_q", lambda *_rest: Q(public=True))
     patch.setattr(platform, "feature_enabled", lambda *a: False)
 
     def found(queryset, **lookups):

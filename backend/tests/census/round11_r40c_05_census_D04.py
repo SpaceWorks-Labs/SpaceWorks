@@ -87,7 +87,7 @@ def spent_matches(invoke, case, patch):
 def handout_due(invoke, case, patch):
     from apps.hardware_requests.workflow_errors import RequestValidationError
     patch.setattr("apps.hardware_requests.guest_lending.cap_due",
-                  lambda space, borrower, due, staff_entered=False: due)
+                  lambda space, borrower, due, staff_entered=False, **_more: due)
     space = case.space()
     for at in probes(case):
         freeze(patch, at)

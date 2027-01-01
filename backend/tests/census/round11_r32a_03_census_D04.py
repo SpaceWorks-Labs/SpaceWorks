@@ -107,7 +107,7 @@ def run_schedule(invoke, case, patch):
     own, _ = tenants(mk_world(case))
     seen = []
     row = _schedule(own, next_run_at=case.now)
-    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts, *, actor: seen.append(("claim", now, force, actor)) or row)
+    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts, *, actor, checked_report: seen.append(("claim", now, force, actor)) or row)
     patch.setattr(services, "_skip_reason", lambda schedule, definition: "")
     patch.setattr(services, "_build_and_deliver", lambda schedule, definition, now, actor: seen.append(("build", now, actor)))
     counts = {"delivered": 0, "failed": 0, "skipped": 0}
@@ -119,7 +119,7 @@ def run_schedule(invoke, case, patch):
     patch.setattr(timezone, "now", lambda: clock)
     invoke(row.pk)
     assert seen == [("claim", clock, False, None), ("build", clock, None)], (case.name, seen)
-    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts, *, actor: None)
+    patch.setattr(services, "_claim", lambda schedule_id, now, force, counts, *, actor, checked_report: None)
     seen.clear()
     assert invoke(row.pk, now=case.now) is None and seen == []
 

@@ -60,7 +60,7 @@ def browsers_stopped(invoke, case, patch):
 
     from apps.accounts import security_not_me_links as links
     rows = Recorder()
-    patch.setattr(apps, "get_model", lambda label: NS(_base_manager=rows))
+    patch.setattr(apps, "get_model", lambda label, *_rest: NS(_base_manager=rows))
     for at in probes(case):
         rows.filters.clear()
         assert invoke(NS(user_id=7, sent_at=at)) is False

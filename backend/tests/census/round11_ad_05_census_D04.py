@@ -66,7 +66,7 @@ class Token(dict):
 def staff_until(case, patch):
     from apps.accounts import staff_identity, staff_session_policy as policy
 
-    patch.setattr(staff_identity, "has_staff_role", lambda user: True)
+    patch.setattr(staff_identity, "has_staff_role", lambda user, *_rest: True)
     patch.setattr(policy, "limits", lambda user: (8, 30))
     patch.setattr(policy, "_is_device", lambda token: False)
     now = int(case.now.timestamp())

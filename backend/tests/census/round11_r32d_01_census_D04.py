@@ -110,7 +110,7 @@ def verification_task(case, patch):
     clock, enqueued, failed = [], [], []
     patch.setattr(timezone, "now", lambda: clock.append(1) or case.now)
     patch.setattr(tasks, "fail_attempt", lambda run_id, code: failed.append((run_id, code)))
-    patch.setattr("apps.audit.verification_runs._enqueue", lambda run_id, countdown: enqueued.append((run_id, countdown)))
+    patch.setattr("apps.audit.verification_runs._enqueue", lambda run_id, countdown=0: enqueued.append((run_id, countdown)))
 
     def outcome(effect=None, result=None):
         def execute(run_id):

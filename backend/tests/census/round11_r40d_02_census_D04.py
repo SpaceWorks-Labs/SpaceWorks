@@ -66,7 +66,7 @@ def due_rows(case, patch):
     """Open follow-ups due today or tomorrow, of this space only."""
     from apps.maintenance.incidents import action_notices as notices
     patch.setattr(notices.rbac, "scope_for_scheduled_work",
-                  lambda rows, makerspace_id, field: rows.filter(**{field: makerspace_id}))
+                  lambda rows, makerspace_id=None, field='makerspace_id': rows.filter(**{field: makerspace_id}))
 
     def row(pk, due, space=123):
         return NS(pk=pk, done_at=None, assignee=1, due_date=due,
@@ -185,8 +185,8 @@ def my_maintenance(case, patch):
     patch.setattr(Rows, "order_by", lambda self, *names: self)
     patch.setattr(views, "_machine_due", lambda row, today, meters_on, calendar_due: seen.append(today))
     patch.setattr(views.svc, "visible_schedules", lambda user, space: [])
-    patch.setattr(views, "SubjectScheduleSerializer", lambda rows, many: NS(data=[]))
-    patch.setattr(views, "Response", lambda data: data)
+    patch.setattr(views, "SubjectScheduleSerializer", lambda rows=None, many=None: NS(data=[]))
+    patch.setattr(views, "Response", lambda data, **_more: data)
     end = case.bounds[1]
     for at, day in ((end - EDGE, case.date), (end, case.date + DAY)):
         # ``local_now`` asks the standard library for the time, not ``timezone.now``.

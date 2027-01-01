@@ -50,7 +50,7 @@ def artwork_storage():
         assert Key.startswith("card-assets/") and ContentType == "image/png"
         objects[Key] = Body
 
-    def delete(_client, *, bucket, key):
+    def delete(_client, *, bucket, key, **_more):
         objects.pop(key, None)
 
     client = Mock(put_object=Mock(side_effect=put), get_object=Mock(side_effect=get))

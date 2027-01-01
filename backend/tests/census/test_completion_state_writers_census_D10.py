@@ -66,7 +66,7 @@ def test_a_restore_stores_its_spare_key_only_above_every_earlier_version(monkeyp
     keys = []
     monkeypatch.setattr(sealing, "lock_makerspace", lambda *a, **k: NS(pk=1))
     monkeypatch.setattr(sealing.services, "_latest_version", lambda _space: latest)
-    monkeypatch.setattr(sealing.services, "_audit", lambda *a: None)
+    monkeypatch.setattr(sealing.services, "_audit", lambda *a, **_more: None)
     monkeypatch.setattr(sealing, "MakerspaceEncryptionKey", NS(objects=Rows(keys)))
     if latest >= 3:
         with pytest.raises(PiiKeyUnavailable):
@@ -92,7 +92,7 @@ def _key_world(monkeypatch, rows):
     monkeypatch.setattr(services, "lock_makerspace", lambda *a, **k: NS(id=1, pk=1))
     monkeypatch.setattr(services, "dek_cache", NS(set=lambda *a: None, invalidate=lambda *a: None))
     monkeypatch.setattr(services, "key_for", lambda row: "key")
-    monkeypatch.setattr(services, "_audit", lambda *a: None)
+    monkeypatch.setattr(services, "_audit", lambda *a, **_more: None)
     monkeypatch.setattr(services, "unwrap_dek", lambda row: b"old")
     monkeypatch.setattr(services, "MakerspaceEncryptionKey",
                         NS(Status=model.Status, DoesNotExist=model.DoesNotExist, objects=Keys(rows)))

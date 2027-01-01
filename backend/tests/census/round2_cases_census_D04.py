@@ -56,7 +56,7 @@ def tenant_day_candidates(case, patch):
     disabled.save(update_fields=["enabled_features"])
     fixture_ids = [tenant.pk for tenant in tenants]
     real_live = scheduled_scope.live_space_ids
-    patch.setattr(scheduled_scope, "live_space_ids", lambda source: real_live(
+    patch.setattr(scheduled_scope, "live_space_ids", lambda source, *_rest: real_live(
         source, queryset=Makerspace.objects.filter(pk__in=fixture_ids)))
     calls, ticks = [], []
     patch.setattr(module.timezone, "now", lambda: ticks.append(True) or current)

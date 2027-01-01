@@ -48,7 +48,7 @@ def _eligible(invoke, tenant, at, row):
 def _sweep(invoke, tenant, at, row):
     from apps.operations import notice_wiring
     seen = []
-    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: {tenant.space.pk}), \
+    with mock.patch("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: {tenant.space.pk}), \
             mock.patch("apps.makerspaces.platform.feature_enabled", lambda space, feature: True), \
             mock.patch.object(notice_wiring, "notify_warranty_expiring", lambda warranty: seen.append(warranty.pk)):
         counts = invoke(now=at)

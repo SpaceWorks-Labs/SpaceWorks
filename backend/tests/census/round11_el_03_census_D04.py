@@ -100,7 +100,7 @@ def loan_reminder(case, invoke, patch):
     swap(patch, "apps.hardware_requests.loan_reminders", _current=lambda space, row, now=None: NS(pk=5, return_due_at=end, requester="borrower", items=items))
     space, row = case.space(), NS(kind="reminder")
     spoken = []
-    patch.setattr("config.locale_resolution.override_for", lambda **given: spoken.append(given["user"]) or nullcontext())  # decision 2131
+    patch.setattr("config.locale_resolution.override_for", lambda *_rest, **given: spoken.append(given["user"]) or nullcontext())  # decision 2131
     local = f"{formats.date_format(end.astimezone(NY), 'DATETIME_FORMAT')} {end.astimezone(NY):%Z}"
     for at, level in zip(edges(case), ("info", "info", "warning"), strict=True):
         message = invoke(space, row, at, NY)

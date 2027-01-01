@@ -20,7 +20,7 @@ def issue(invoke, case, patch):
     from apps.integrations.models_contract import NotificationDelivery
     from apps.integrations.models_endpoints import NotificationEndpoint
     from apps.integrations.models_notification_media import NotificationMediaGrant
-    patch.setattr(notification_wa_twilio_config, "validate_credentials", lambda creds: NS(public_base_url="https://census.example.test"))
+    patch.setattr(notification_wa_twilio_config, "validate_credentials", lambda creds, *_rest, **_more: NS(public_base_url="https://census.example.test"))
     patch.setattr(module, "live_delivery", lambda delivery: True)
     patch.setattr(module, "media_source_for", lambda ref: NS(media_field="document"))
     patch.setattr(module, "authorized_attachment", lambda *a, **k: NS(makerspace_id=k["makerspace_id"], storage_makerspace_id=k["makerspace_id"]))

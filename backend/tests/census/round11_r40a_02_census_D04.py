@@ -275,7 +275,7 @@ def recovery_run(invoke, case, patch):
             return {r.pk: r for r in self.rows if r.pk in ids}
     table(patch, module.Makerspace, row(1), row(2), kind=Spaces)
     patch.setattr(module, "_stuck", lambda now: instants.append(now) or NS(values=lambda name: [1, 2]))
-    patch.setattr(rotation, "take", lambda rows, name, limit: [r.pk for r in rows])
+    patch.setattr(rotation, "take", lambda rows, name, limit, **_more: [r.pk for r in rows])
     patch.setattr(gate_runtime, "fanout_tenant_write", lambda *a, **k: nullcontext(True))
     patch.setattr(module, "_settle_space", lambda space, **kw: instants.append(kw["now"]) or (1, 1))
     patch.setattr(module, "settings", NS())
@@ -308,7 +308,7 @@ def invite_cap(invoke, case, patch):
                          (module, "lock_makerspaces"), (dispatch_outbox, "dispatch_email")):
         patch.setattr(target, name, nothing)
     patch.setattr(module, "_invite_subject", nothing)
-    patch.setattr(servability, "is_servable", lambda space: True)
+    patch.setattr(servability, "is_servable", lambda space, **_more: True)
     patch.setattr(switches, "programmes_on", lambda space: True)
     start, end = case.bounds
     space = case.space()

@@ -73,7 +73,7 @@ def render_one(invoke, case, patch):
     freeze(patch, case.now)
     tenant = tenants(mk_world(case))[0]
     seen = []
-    patch.setattr("apps.events.certificates.lifecycle.render_certificate", lambda row: seen.append(row.pk))
+    patch.setattr("apps.events.certificates.lifecycle.render_certificate", lambda row, **_more: seen.append(row.pk))
     row = _certificate(tenant, case.now)
     assert invoke(row.pk + 10_000_000) is None and seen == [], case.name
     invoke(row.pk)

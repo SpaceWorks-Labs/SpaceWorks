@@ -117,7 +117,7 @@ def owner_actions(case, patch):
     from apps.payments.event_payouts import eligibility_workflow, payee_workflow, queries
     end = case.bounds[1]
     row = NS(state="superseded", purge_due_at=end, entries=NS(exists=lambda: False))
-    patch.setattr(payee_workflow, "current", lambda obligation: row)
+    patch.setattr(payee_workflow, "current", lambda obligation, **_more: row)
     patch.setattr(eligibility_workflow, "retention_held", lambda obligation: False)
     obligation = NS(state="open", approved_minor=100)
     for at, deletable in zip(_around(case), (False, True, True)):
@@ -275,7 +275,7 @@ def open_pages(case, patch):
 
     patch.setattr(Payment, "objects", Pending())
     patch.setattr(poll, "native_order", lambda payment: False)
-    patch.setattr(poll, "closed_by_time", lambda payment, opened, now: bool(seen.append(now)))
+    patch.setattr(poll, "closed_by_time", lambda payment, opened, now=None: bool(seen.append(now)))
     patch.setattr(resolution, "source_for_payment", lambda payment: None)
 
     def pick(result):

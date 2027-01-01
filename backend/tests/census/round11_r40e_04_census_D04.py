@@ -238,7 +238,7 @@ def unknown_push(case, patch):
         other = NS(pk=2, state="queued", retryable=True, next_attempt_at=end, last_error="", updated_at=None)
         rows = Rows([parent, other])
         patch.setattr(tasks.NotificationDelivery, "objects", rows)
-        patch.setattr(tasks.rbac, "scope_notification_policy", lambda qs, makerspace_id, rows=rows: rows)
+        patch.setattr(tasks.rbac, "scope_notification_policy", lambda qs, makerspace_id, rows=rows, **_more: rows)
         # A lease of None can only be held by the database-side hold; the parent still is not touched here.
         expected = (wanted if lease is not None else "queued", "queued")
         # Only the parent of a child whose lease has ended (or has none) is locked at all.

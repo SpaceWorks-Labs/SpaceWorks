@@ -150,7 +150,7 @@ def donation_export_name(case, patch):
 
     patch.setattr(module, "scoped", lambda user, model, makerspace_id: Rows())
     patch.setattr(module, "payments_by_gift", lambda gifts, makerspace_id: {})
-    patch.setattr(module, "tenant_write", lambda makerspace_id: nullcontext())
+    patch.setattr(module, "tenant_write", lambda makerspace_id, **_more: nullcontext())
     patch.setattr(module.audit, "record", lambda *args, **kwargs: None)
     patch.setattr(exports, "csv_response", lambda table, name: names.append(name) or name)
     start, end = case.bounds

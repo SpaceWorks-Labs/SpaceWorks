@@ -63,7 +63,7 @@ def missed_offers(invoke, case, patch):
     space = case.space()
     settled = []
     patch.setattr(space_history, "only_from_here", lambda rows, field: rows)
-    patch.setattr(module, "settle_invite", lambda pk, now: settled.append(pk))
+    patch.setattr(module, "settle_invite", lambda pk, now=None: settled.append(pk))
     offer = lambda pk, made, withdrawn: row(pk, makerspace=space, settled_at=None, created_at=made,
                                             withdrawn_at=withdrawn)
     edge = case.now - timedelta(minutes=5)
@@ -81,7 +81,7 @@ def undecided(invoke, case, patch):
     payment = NS(subject_type=module.Payment.SubjectType.MEMBERSHIP_REQUEST, status=module.Payment.Status.PENDING,
                  makerspace_id=8)
     reminded = []
-    patch.setattr(scheduled_scope, "live_space_ids", lambda name: [8])
+    patch.setattr(scheduled_scope, "live_space_ids", lambda name, *_rest: [8])
     patch.setattr(notifications_l5, "remind_claim", lambda item, week: reminded.append(("claim", item.pk, week)))
     patch.setattr(notifications_l5, "remind_confirmation",
                   lambda item, week: reminded.append(("confirmation", item.pk, week)))

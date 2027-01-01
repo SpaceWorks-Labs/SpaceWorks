@@ -54,7 +54,7 @@ def outage(case, patch):
     patch.setattr(module, "staff_link", lambda space, path: "link")
     patch.setattr(module, "_version", lambda outage, event: "v1")
     patch.setattr(module, "fanout", lambda **kwargs: sent.append(kwargs) or "fanned-out")
-    patch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda space, feature, event: [])
+    patch.setattr(staff_notifications, "staff_user_ids_for_feature", lambda space, feature, event=None, *_rest: [])
     patch.setattr(module, "_grantees", lambda event, staff_ids: [])
     booking = NS(pk=3, space=NS(makerspace=NS(pk=1), name="Room"))
     blocked = NS(pk=9, started_at=start)

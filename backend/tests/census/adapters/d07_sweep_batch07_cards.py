@@ -26,7 +26,7 @@ def health_provider():
     from apps.card_designs.image_adapter import contract, signing
     from tests.census.adapters.d07_factory import public_dns
 
-    def send(target, method, *, body, headers, **kwargs):
+    def send(target, method, *, body=None, headers=None, **kwargs):
         assert target.hostname == "eraser.example.test"
         assert method == "GET" and body is None and headers[contract.HEADER_VERSION] == contract.VERSION
         assert signing.verify(SECRET, method, contract.HEALTH_PATH, b"", headers) is None

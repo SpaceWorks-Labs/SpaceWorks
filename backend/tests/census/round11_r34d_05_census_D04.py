@@ -145,7 +145,7 @@ def operation_lock(case, patch):
     from apps.backup.managed import operation_lock as module
     from apps.backup.operation_lock import OperationLockUnavailable
     from config.cloud_database import django_database_spec
-    patch.setattr("apps.backup.managed.admission.assert_binding", lambda *args: {})
+    patch.setattr("apps.backup.managed.admission.assert_binding", lambda *args, **_more: {})
     params = parse_dsn(make_dsn(**django_database_spec().kwargs()))
     params.pop("options", None)
     environment = {"DATABASE_URL": make_dsn(**params), "DATABASE_CONNECTION_MODE": "direct", "SPACEWORKS_DEPLOYMENT_ID": str(uuid.uuid4())}

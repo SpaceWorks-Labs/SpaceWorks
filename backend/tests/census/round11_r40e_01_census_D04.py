@@ -70,7 +70,7 @@ def file_projection(case, patch):
              sha256="0" * 64, state="ready", scan_status="clean", expired_at=None, expires_at=end,
              purpose=next(iter(downloads.PURPOSES)))
     patch.setattr(eligibility_workflow, "retention_held", lambda obligation: False)
-    patch.setattr(downloads, "held_for", lambda row, obligation_held: obligation_held)
+    patch.setattr(downloads, "held_for", lambda row, obligation_held=None: obligation_held)
     obligation = NS(attachments=NS(order_by=lambda *_: [row]))
     for at, wanted in ((end - EDGE, ["download"]), (end, []), (end + EDGE, [])):
         freeze(patch, at)

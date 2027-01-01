@@ -94,7 +94,7 @@ def report_window(case, patch):
     from apps.operations import report_request_contract as module
     from apps.operations.report_date_ranges import CalendarDateRange
     seen = []
-    patch.setattr(module, "validate_report_dates", lambda start, end, key: seen.append((start, end)))
+    patch.setattr(module, "validate_report_dates", lambda start, end, key=None: seen.append((start, end)))
     day = case.date
     local = CalendarDateRange((None, None), labels=(day, day + DAY))
     yield (local,), {}, [(day, day)], _drain(seen)
@@ -210,7 +210,7 @@ def machine_day(case, patch):
     from apps.machines.models import MachineServiceRequest
     from apps.operations import schedule as module
     low, high = case.bounds
-    patch.setattr(module.rbac, "scope_by_makerspace", lambda actor, rows: rows)
+    patch.setattr(module.rbac, "scope_by_makerspace", lambda actor, rows=None, *_rest, **_more: rows)
     patch.setattr(role_scope, "scoped_service_requests", lambda actor, rows, spaces: rows)
     patch.setattr(module, "entry", lambda kind, module_key, pk, title, start, end, *a, **k: (pk, end))
     running = MachineServiceRequest.Status.IN_PROGRESS

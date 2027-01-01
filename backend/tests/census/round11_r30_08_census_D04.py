@@ -147,7 +147,7 @@ def review_submit(case, patch):
     patch.setattr(admission_transactions, "feature_enabled", lambda *args: True)
     patch.setattr(admission_transactions, "boundary_tenant_write", lambda *args: nullcontext())
     patch.setattr(event_authority, "require", lambda *args: None)
-    patch.setattr(event_authority, "get_event", lambda actor, pk, permission: Event.objects.get(pk=pk))
+    patch.setattr(event_authority, "get_event", lambda actor, pk, permission, **_more: Event.objects.get(pk=pk))
     world = NS(event=event, owner=owner, other=other, config=config)
     stamp = case.bounds[1]
     for delta, ok in ((-EDGE, True), (timedelta(0), True), (EDGE, False)):

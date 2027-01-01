@@ -111,7 +111,7 @@ def details_sweep(invoke, case, patch):
     from apps.member_answers import reminders
     w = mk_world(case)
     seen = []
-    patch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [w.space.pk])
+    patch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [w.space.pk])
     patch.setattr(reminders, "remind_space", lambda space, now: seen.append((space.pk, now)) or 2)
     freeze(patch, case.now)
     assert invoke()["notified"] == 2 and seen == [(w.space.pk, case.now)], (case.name, seen)

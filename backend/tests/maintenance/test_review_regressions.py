@@ -6,6 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.test import APIClient
 
 from apps.audit.models import AuditLog
+from apps.integrations.notify import NotificationResult
 from apps.maintenance import reminders, services
 from apps.maintenance.models import MaintenanceLog
 from apps.operations.reminder_sweeper import run_reminder_sweep
@@ -23,7 +24,11 @@ def test_overdue_notices_take_priority_in_small_discovery_batches(monkeypatch):
     overdue = services.create_schedule(machine, actor=actor, description="Overdue", interval_days=7,
                                        next_due=date(2026, 10, 1))
     seen = []
-    monkeypatch.setattr(reminders, "notify_maintenance_lifecycle", lambda row, event: seen.append((row.pk, event)))
+    def hand_over(row, event):  # the real adapter answers None only when it failed
+        seen.append((row.pk, event))
+        return NotificationResult(True)
+
+    monkeypatch.setattr(reminders, "notify_maintenance_lifecycle", hand_over)
     run_reminder_sweep(now=now, limit=1)
     assert seen == [(overdue.pk, "overdue")]
     run_reminder_sweep(now=now, limit=1)

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { EmptyState, ErrorText, ListRow, Pagination, RelativeTime, StatusPill, type Tone } from "../../../../components/ui";
 import { toast } from "../../../../components/ui/toastStore";
 import { ActionDialog } from "../../platformSpaces/ActionDialog";
+import { filesMissingLabel, lastCompleteLabel } from "../../backupLabels";
 import { PAGE_SIZE } from "../../platformParity/parityRequest";
 import { useRehydrate, useUploads, type Destination, type Upload } from "./offsiteApi";
 import { LogoLoader } from "../../../../components/LogoLoader";
@@ -41,7 +42,14 @@ function UploadMeta({ upload }: { upload: Upload }) {
   return <>{verified ? <Trans>verified {verified}</Trans> : uploaded ? <Trans>uploaded {uploaded}</Trans>
     : plural(ph({ attempts: upload.attempts }), { one: "# attempt", other: "# attempts" })}
     {expires ? <Trans> · expires {expires}</Trans> : null}
-    {upload.last_error_code ? ` · ${offsiteErrorLabel(upload.last_error_code)}` : ""}</>;
+    {upload.last_error_code ? ` · ${offsiteErrorLabel(upload.last_error_code)}` : ""}
+    {upload.last_complete_until ? <span className="mt-1 block">{lastCompleteLabel(upload.last_complete_until)}</span> : null}</>;
+}
+
+/** Says when the copied backup lacks files. */
+function CopyFilesPill({ upload }: { upload: Upload }) {
+  if (upload.state === "deleted" || upload.state === "abandoned") return null;
+  return upload.files_missing ? <StatusPill label={filesMissingLabel(upload.files_missing)} tone="warn" /> : null;
 }
 
 function RehydrateDialog({ upload, destination, onClose }: { upload: Upload; destination: Destination; onClose: () => void }) {
@@ -69,7 +77,7 @@ export function OffsiteUploads({ destination }: { destination: Destination }) {
         const scope = upload.scope_snapshot === "makerspace" && upload.makerspace_id_snapshot ? t`Space #${ph({ makerspaceIdSnapshot: upload.makerspace_id_snapshot })}` : t`Whole platform`;
         return <ListRow key={upload.id} title={`${scope} · ${upload.archive_id_snapshot.slice(0, 8)}`}
           meta={<UploadMeta upload={upload} />}
-          right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={label} tone={tone} />
+          right={<div className="flex flex-wrap items-center gap-2"><StatusPill label={label} tone={tone} /><CopyFilesPill upload={upload} />
             {upload.state === "bytes_verified" && !destination.retired_at ? <button type="button" className="desk-button"
               onClick={() => setRestoring(upload)}>{t`Restore primary…`}</button> : null}</div>} />;
       })}

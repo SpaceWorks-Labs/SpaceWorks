@@ -50,7 +50,8 @@ export function PurgeDialog({ card, onClose }: { card: HealthCard; onClose: () =
     message={<><Trans>Every record, file and account link of <strong className="text-ink">{ph({ cardName: card.name })}</strong> is deleted. This cannot be undone.</Trans>
       {card.lifecycle_state === "aborted" ? <>{" "}{copy.peopleRecorded
         ? <Trans>People who came only with this import are deleted too.</Trans>
-        : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}</>}
+        : <Trans>This import has no record of the people it created, so they stay.</Trans>}</> : null}
+      {" "}<Trans>Backups of this space on this server expire on their own. Outside copies end at most 90 days from now. Backups of the whole server made before hold the data until they expire.</Trans></>}
     onSubmit={() => mutation.mutate({ confirm_slug: slug.trim(), ...moved.confirmed, ...(settled ? { confirm_hosting_money: true } : {}) })}>
     {moved.notice}
     {copied.length ? <div role="note" className="grid gap-1 text-sm text-muted">

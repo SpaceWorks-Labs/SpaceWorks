@@ -13,7 +13,7 @@ const destination = { id: 3, name: "r2-offsite", kind: "s3", endpoint_url: "http
   updated_at: "2026-11-01T00:00:00Z", retired_at: null, last_success_at: "2026-11-08T03:00:00Z", last_error_code: "" };
 const upload = { id: 9, destination: "r2-offsite", archive_id_snapshot: "0b7c9f3e-0000-4000-8000-000000000001", scope_snapshot: "makerspace",
   makerspace_id_snapshot: 7, archive_completed_at_snapshot: "2026-11-08T02:00:00Z", expected_size_bytes: 1024, state: "bytes_verified",
-  attempts: 1, uploaded_at: "2026-11-08T03:00:00Z", verified_at: "2026-11-08T03:05:00Z", expires_at: "2027-02-06T03:00:00Z", deleted_at: null, last_error_code: "" };
+  attempts: 1, uploaded_at: "2026-11-08T03:00:00Z", verified_at: "2026-11-08T03:05:00Z", expires_at: "2027-02-06T03:00:00Z", deleted_at: null, last_error_code: "", files_missing: 0, last_complete_until: null };
 
 const calls = (method: string) => request.mock.calls.filter(([, init]) => init?.method === method);
 
@@ -80,6 +80,22 @@ describe("OffsiteDestinationsSection", () => {
     const patchBody = JSON.parse(String(calls("PATCH")[0][1]!.body));
     expect(patchBody).not.toHaveProperty("access_key_id");
     expect(patchBody).not.toHaveProperty("secret_access_key");
+  });
+
+  it.each([[2, "Complete, 2 files missing"], [0, null]])("says what is known about missing files: %s", async (missing, label) => {
+    request.mockImplementation(async path => (path.includes("/uploads") ? page([{ ...upload, files_missing: missing }]) : page([destination])) as never);
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Copies" }));
+    expect(await screen.findByText("Verified copy")).toBeInTheDocument();
+    if (label) expect(screen.getByText(label)).toBeInTheDocument();
+    else expect(screen.queryByText(/files? missing/i)).toBeNull();
+  });
+
+  it("says when the last complete copy ends", async () => {
+    request.mockImplementation(async path => (path.includes("/uploads") ? page([{ ...upload, last_complete_until: "2027-05-07T12:00:00Z" }]) : page([destination])) as never);
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Copies" }));
+    expect(await screen.findByText("The last complete one. Deleted on May 7, 2027 at the latest.")).toBeInTheDocument();
   });
 
   it("offers restoring the primary copy from a verified offsite copy", async () => {

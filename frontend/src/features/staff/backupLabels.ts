@@ -1,4 +1,5 @@
 import { plural, t } from "@lingui/core/macro";
+import { formatDate } from "../../lib/format";
 
 const humanize = (value: string) => value.replace(/_/g, " ");
 
@@ -17,6 +18,9 @@ export function backupArchiveStatusLabel(status: string): string {
 
 /** A backup made without files the storage had lost: complete, with a warning. */
 export const filesMissingLabel = (count: number) => plural(count, { one: "Complete, # file missing", other: "Complete, # files missing" });
+
+/** The last backup, or outside copy of one, that holds every file while all later ones lack some: its end date. */
+export const lastCompleteLabel = (until: string) => { const date = formatDate(until); return t`The last complete one. Deleted on ${date} at the latest.`; };
 
 /** Translated wording for a one-space restore `stage`. */
 export function spaceRestoreStageLabel(stage: string): string {

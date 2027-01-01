@@ -8,6 +8,7 @@ provider's signed callback) and audited at platform level and in the space.
 """
 
 import json
+from contextlib import suppress
 
 from django.utils.translation import gettext
 from django.db import connection, transaction
@@ -232,6 +233,7 @@ def _reconcile_overdue(makerspace_id, today, *, allow_enforce, unpaid=()):
 
 def enforce_overdue(today=None, unpaid=None):
     """Read-only after the grace period, ONLY when the superadmin enabled auto-enforcement."""
+    from apps.operations.sweep_isolation import keep_going
     from apps.space_controls.models import SpaceControlState
     from .availability import plans_enabled
     if not plans_enabled():
@@ -250,9 +252,7 @@ def enforce_overdue(today=None, unpaid=None):
         ).values_list("makerspace_id", flat=True))
     changed = 0
     for space_id in sorted(space_ids):
-        try:
-            if _reconcile_overdue(space_id, today, allow_enforce=True, unpaid=unpaid or ()):
-                changed += 1
-        except SpaceControlConflict:
-            continue  # archived or importing: nothing to restrict
+        # SpaceControlConflict: archived or importing, so there is nothing to restrict.
+        with keep_going("hosting.overdue_enforcement", makerspace_id=space_id), suppress(SpaceControlConflict):
+            changed += bool(_reconcile_overdue(space_id, today, allow_enforce=True, unpaid=unpaid or ()))
     return changed

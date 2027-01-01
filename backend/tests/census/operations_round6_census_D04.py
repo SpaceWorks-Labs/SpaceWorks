@@ -37,7 +37,7 @@ OPERATIONS = {
     'apps/backup/retention.py::_week_start': '422222cc5b0be16e4732be98c43f06d72dbd029ee26b05d8bb0feb59ee394b16',
     'apps/bookings/organization_hours.py::period_key': '060e47205e168f3d1a6da958ffecdb089cf619de93ffe375b2b669abf969750b',
     'apps/bookings/organization_hours.py::period_ends_at': 'ad654f6f3b7d7a120de8fc42790f3b55ac55457bb9fc307f30788a8f026c4f0f',
-    'apps/managed_hosting/billing.py::is_overdue': '2186ad55d87e30474c6c5e90d8a0c88613b3aee362fbb817d6de1a8fde533062',
+    'apps/managed_hosting/billing.py::is_overdue': '1e7c1132972faddc24c4f821a79d5a2bc25f5af47a5588672a6bd73e51c60abc',
     'apps/events/programme/analytics_timeline.py::bucket_start': 'f9264625ad1f765df2edf86bde2733b336b68dde0e077959be0368d99823becd',
     'apps/events/submissions/stage_projection.py::deadline_warning': 'e733d728fee4ee852cd407de6312d9b47dd55886895c950ee54571b991a53f07',
     'apps/devices/telemetry_drops.py::record_drop': '0df116966300d71942ac433aa32210e70c07f04a8b55746bd1c4d36dd48e7607',

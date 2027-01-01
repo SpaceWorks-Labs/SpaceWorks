@@ -58,11 +58,7 @@ def extract_space_restore_point(actor, source_dir, makerspace, *, unification_ac
         objects = _copy_objects(root, manifest, object_keys, bundle / "objects")
         archive_id = uuid.uuid4()
         space_manifest = _manifest(archive_id, makerspace, manifest, objects, recipients)
-        for name in ABSENT_LISTS:  # this space's only
-            listed = [item for item in _listed_absent(manifest, name)
-                      if item["key"] in object_keys.get(item["bucket_kind"], {})]
-            if listed:
-                space_manifest["storage"][name] = listed
+        space_manifest["storage"].update(_absent_of_space(manifest, object_keys))
         space_manifest["contents"] = build_content_ledger(bundle)
         (bundle / "manifest.json").write_text(json.dumps(space_manifest, sort_keys=True, default=str),
                                               encoding="utf-8")
@@ -155,6 +151,13 @@ ABSENT_LISTS = ("not_captured", "never_uploaded", "not_expected")
 
 def _listed_absent(manifest, name):
     return manifest.get("storage", {}).get(name, [])
+
+
+def _absent_of_space(manifest, object_keys):
+    """The whole-server backup's lists of absent files, cut to this space, for the new manifest."""
+    lists = {name: [item for item in _listed_absent(manifest, name)
+                    if item["key"] in object_keys.get(item["bucket_kind"], {})] for name in ABSENT_LISTS}
+    return {name: listed for name, listed in lists.items() if listed}
 
 
 def _copy_objects(root, manifest, object_keys, destination):

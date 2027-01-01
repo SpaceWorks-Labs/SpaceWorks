@@ -184,6 +184,9 @@ READ_PROOFS.update({
         "test_local_staff_queue_refusal_respects_machine_service_before_action_denial"
     ),
 })
+READ_PROOFS[("apps/admin_api/serializers_member_email.py", "_blocked_by", "email")] = (
+    "tests/census/test_connections_census_D13_member_email.py::"
+    "test_member_email_answer_names_the_features_page_while_the_email_module_is_off")
 
 # Reviewed N/A reasons (checked premises) are not generated behaviour proofs; they are cited as `NA:` and validated by `_check`.
 from tests.census.r21_na_census_D13 import lane_na_proofs, na_proofs  # noqa: E402

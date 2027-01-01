@@ -43,7 +43,7 @@ reports.event_pdf>events shop.event_pickup>events shop.tax>feature:billing.tax
 """.split()
 GATE_IDS = """
 accounts>email accounts>events accounts>feature:membership.self_service admin_api>asset_units admin_api>bookings
-admin_api>events admin_api>feature:events.organization_audience admin_api>feature:events.saved_views
+admin_api>email admin_api>events admin_api>feature:events.organization_audience admin_api>feature:events.saved_views
 admin_api>feature:loans.kit_checklist admin_api>feature:machines.maintenance admin_api>feature:machines.sessions
 admin_api>feature:membership.auto_renew
 admin_api>feature:membership.guest_passes admin_api>feature:safety.incidents admin_api>machine_service

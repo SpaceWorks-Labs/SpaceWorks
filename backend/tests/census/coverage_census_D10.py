@@ -42,8 +42,19 @@ FIELD_EXEMPTIONS = {
     "apps.payments.models_disputes.PaymentDisputeEvent.status": "A provider dispute event is append-only history; PaymentDispute remains a separate required state machine.",
 }
 
+_GUARDED = "test_completion_state_writers_census_D10.py::test_"
 WRITER_CASES = {
     **COMPLETION_WRITERS,
+    "apps.backup.space_restore_sealing._save": _GUARDED + "a_restore_stores_its_spare_key_only_above_every_earlier_version",
+    "apps.devices.tagout_hold._queue_stop": _GUARDED + "a_tag_out_stop_is_queued_once_and_only_for_a_reachable_adapter",
+    "apps.encryption.services._provision_dek": _GUARDED + "a_first_key_is_created_only_when_none_is_active_and_no_version_moved",
+    "apps.encryption.services._publish_rotation": _GUARDED + "a_rotation_turns_over_only_the_active_key_it_has_seen",
+    "apps.id_programmes.invites._settle_broken_off": _GUARDED + "only_a_broken_off_sending_invite_is_marked_failed",
+    "apps.integrations.stale_pending.close": _GUARDED + "only_a_waiting_row_nobody_holds_back_is_closed",
+    "apps.operations.reminder_handover._claim": _GUARDED + "a_step_is_claimed_for_the_handover_only_while_it_is_pending",
+    "apps.operations.reminder_handover.keep_due": _GUARDED + "a_failure_keeps_due_only_a_pending_step_or_the_workers_own_claim",
+    "apps.operations.reminder_handover.take_over": _GUARDED + "only_a_claim_whose_lease_ended_is_taken_over",
+    "apps.operations.reminder_services.release_claim": _GUARDED + "a_claim_is_given_back_only_by_its_holder",
     "apps.card_designs.job_runner._finish": CARD_JOB_FINISH,
     "apps.hardware_requests.request_workflow.accept_request": LOANS,
     "apps.hardware_requests.request_workflow.reject_request": LOANS,
@@ -86,10 +97,12 @@ WRITER_CASES = {
     "apps.shop.services_cash._finish": CASH,
 }
 WRITER_EXEMPTIONS = {
+    "apps.tenant_migration.selfhost_move_heartbeat.exporting_heartbeat": "Thread is threading.Thread, not the messaging model of that name; beat() updates heartbeat_at only, and only while the attempt is exporting.",
     "apps.payments.providers.razorpay.RazorpayRequestError.__init__": "self.status is the HTTP response status on an exception, not a model state.",
     "apps.payments.event_payouts.attachment_content.ContentError.__init__": "self.status is an HTTP refusal status on a value object, not a persistent model state.",
 }
 READ_EXEMPTIONS = {
+    "hardware_requests:request-issue": "One object, issue_blocked_reason, for the request named in the URL; no rows. Found and module-gated by _scoped_action_request like the POST (ISSUE_REQUEST spaces only, module off refused, no unit limit on either); a personal reason is shown only by lending_privacy.shown_code.",
     "health": "Returns one deployment health object, with no collection to paginate.",
     "readiness": "Returns one deployment readiness object, with no collection to paginate.",
     "metrics": "Prometheus text exposition is a metrics document, not a row-list API.",

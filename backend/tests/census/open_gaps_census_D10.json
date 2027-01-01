@@ -347,8 +347,6 @@
 "apps.encryption.search_keys.activate",
 "apps.encryption.search_keys.start_building",
 "apps.encryption.services.disable_dek",
-"apps.encryption.services.get_or_create_active_dek",
-"apps.encryption.services.rotate_dek",
 "apps.encryption.tenant_preparation.deferred_tenant_key",
 "apps.encryption.write_fence._close_rows",
 "apps.encryption.write_fence.reopen",

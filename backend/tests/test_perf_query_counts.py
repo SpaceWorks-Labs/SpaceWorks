@@ -49,6 +49,7 @@ def test_container_list_query_count_does_not_grow_per_box(django_assert_num_quer
     url = f"/api/v1/admin/makerspace/{makerspace.id}/containers"
 
     _box_with_active_qr(makerspace, "Box 1", manager)
+    client.get(url)  # the first request of a run also fills the process's throttle-rate cache
     one_count = _capture_query_count(lambda: client.get(url))
 
     _box_with_active_qr(makerspace, "Box 2", manager)

@@ -132,6 +132,13 @@ def _event_page(made, _another):
     return {"event_id": _row(made, "events.Event").pk, "series_id": None, "venue": None}
 
 
+# A move waits for an expiry or a cleanup that still runs: only a settled state travels.
+@shape("evidence.EvidenceObjectRetentionState")
+def _settled_photo(made, _another):
+    return {"evidence_id": _row(made, "evidence.EvidencePhoto").pk, "status": "unusable",
+            "object_expired_at": None, "claim_token": None, "claimed_at": None}
+
+
 def point_pages_at_drafts(made):
     """A page that has saved versions names its draft, and an event page's draft is what the page holds now."""
     from apps.events.website_revisions import save_draft

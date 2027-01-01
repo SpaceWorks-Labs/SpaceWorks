@@ -20,9 +20,10 @@ Status = AdapterCommand.Status
 @pytest.fixture
 def binding():
     space = Makerspace.objects.create(name="Off lab", slug="off-lab")
-    device = Device.objects.create(makerspace=space, name="Bridge", kind="adapter")
+    device = Device.objects.create(makerspace=space, name="Bridge", kind="adapter", status="active")
     row = AdapterBinding.objects.create(makerspace=space, device=device, capabilities=["control"])
-    AdapterStatus.objects.create(binding=row, state="idle", payload={}, observed_at=timezone.now())
+    AdapterStatus.objects.create(binding=row, makerspace=space, state="idle", payload={}, observed_at=timezone.now(),
+                                 received_at=timezone.now())
     return AdapterBinding.objects.select_related("device", "status", "makerspace", "machine").get(pk=row.pk)
 
 

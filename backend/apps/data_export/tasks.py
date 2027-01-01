@@ -112,13 +112,17 @@ def overdue_running(jobs, now, stale_started):
 
 
 def closed_stale_running_jobs(now, stale_started):
-    """A crashed worker's row in an archived, frozen or moved space, which recovery leaves out."""
-    gate = "makerspace__source_migration_gate__"
-    frozen = Q(makerspace__source_migration_gate__isnull=False) & ~Q(**{gate + "state": "open"})
-    waiting = Q(**{gate + "state": "quiesced", gate + "lease_expires_at__gt": now})
+    """A crashed worker's row in an archived or moved space, which recovery leaves out.
+
+    A space still being frozen is not taken: the freeze sweep finds the dead run through this row,
+    ends it and opens the space (``source_gate_sweep``).
+    """
+    state = "makerspace__source_migration_gate__state"
+    archived = Q(makerspace__archived_at__isnull=False) & (
+        Q(makerspace__source_migration_gate__isnull=True) | Q(**{state: "open"}))
     return overdue_running(DataExportJob.objects.all(), now, stale_started).filter(
-        Q(makerspace__archived_at__isnull=False) | frozen,
-    ).exclude(waiting).order_by("expires_at", "pk")
+        archived | Q(**{state: "migrated_out"}),
+    ).order_by("expires_at", "pk")
 
 
 @transaction.atomic

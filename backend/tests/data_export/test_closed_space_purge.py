@@ -77,9 +77,7 @@ def _running_job(slug, *, gate, archived, deadline, expires):
     return space, job
 
 
-@pytest.mark.parametrize("gate, archived", [
-    (State.MIGRATED_OUT, True), (State.QUIESCED, False), (None, True),
-], ids=["moved-out", "move-stalled", "archived"])
+@pytest.mark.parametrize("gate, archived", [(State.MIGRATED_OUT, True), (None, True)], ids=["moved-out", "archived"])
 @pytest.mark.parametrize("expires", [timedelta(days=1), -timedelta(seconds=5)], ids=["kept", "expired"])
 def test_a_crashed_run_of_a_closed_space_is_retired_exactly_once(gate, archived, expires, monkeypatch):
     removed = []
@@ -92,6 +90,20 @@ def test_a_crashed_run_of_a_closed_space_is_retired_exactly_once(gate, archived,
     assert failures.count == 0 and removed == [job.object_key]
     assert not DataExportJob.objects.filter(pk=job.pk).exists()
     assert (_used(space), _expiries(space)) == (1000, 1)  # it was never charged
+
+
+@pytest.mark.parametrize("gate", [State.DRAINING, State.QUIESCED])
+def test_the_dead_run_of_a_frozen_space_is_left_for_the_freeze_sweep(gate, monkeypatch):
+    from apps.tenant_migration.source_gate_sweep import release_interrupted_freezes
+
+    monkeypatch.setattr(storage, "delete_object", lambda key: True)
+    space, job = _running_job(f"frozen-{gate}", gate=gate, archived=False,
+                              deadline=-timedelta(seconds=5), expires=timedelta(days=1))
+    SourceMigrationGate.objects.filter(pk=space.pk).update(owner_id=job.pk)  # the move's own export
+    assert purge_expired_exports_task.run() == {"deleted": 0, "skipped": 0}
+    assert release_interrupted_freezes() == 1
+    assert SourceMigrationGate.objects.get(pk=space.pk).state == State.OPEN
+    assert DataExportJob.objects.get(pk=job.pk).status == "failed"
 
 
 def test_a_run_inside_its_time_limit_is_left_alone(monkeypatch):

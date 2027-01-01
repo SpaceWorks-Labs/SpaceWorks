@@ -12,6 +12,7 @@ from django.core.management.base import CommandError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.accounts.authority_notice_signals import lock_access_user
 from apps.accounts.staff_identity import context_label
 from apps.accounts.models import User
 from apps.accounts.principal_guards import refuse_anonymous_requester_access_mutation
@@ -175,7 +176,7 @@ def create_members(space, root, manager, plan, password):
 def restrict(root, user, reason):
     """Mirror of the superadmin restrict endpoint: its guards, write and audit entry."""
     with transaction.atomic():
-        user = User.objects.select_for_update().get(pk=user.pk)
+        user = lock_access_user(user.pk, no_key=False)  # its spaces first, as the endpoint does
         require_user_access_mutation(root, user)
         refuse_anonymous_requester_access_mutation(user)
         user.access_status = User.AccessStatus.RESTRICTED
@@ -191,7 +192,7 @@ def restore(root, user):
     previous showcase run (members are global accounts and survive the purge)."""
     with transaction.atomic():
         # no_key: no key column changes, and `create_members` already holds this row that way.
-        user = User.objects.select_for_update(no_key=True).get(pk=user.pk)
+        user = lock_access_user(user.pk)
         if user.access_status == User.AccessStatus.ACTIVE:
             return user
         require_user_access_mutation(root, user)

@@ -21,6 +21,7 @@ from apps.makerspaces.domain_verification import hosts_other_spaces
 from apps.payments_rail.failure_log import log_provider_failure
 from apps.payments_rail.views_connect_support import _PostExchangeRejected, _lock_callback_authority, _redirect
 from apps.makerspaces.servability import is_servable
+from apps.tenant_migration.gate_runtime import tenant_write
 from apps.payments import account_change_notice
 from apps.payments.connect import (
     account_has_pending_payments,
@@ -57,13 +58,13 @@ def _revoke_previous(makerspace, actor, merchant, account_id):
         return
     try:
         deauthorize_account(account_id)
-        with transaction.atomic():
+        with tenant_write(makerspace.pk):  # outside the callback's transactions: admitted on its own
             audit.record(actor, "payments.connect_previous_authorization_revoked", makerspace=makerspace,
                          target=merchant, meta={"connect_account_id": account_id})
     except Exception as exc:  # never fails the onboarding that already committed
         log_provider_failure(logger, "stripe_connect_previous_revoke_failed", exc, makerspace_id=makerspace.pk)
         try:  # shown to the operator in the space's audit log
-            with transaction.atomic():
+            with tenant_write(makerspace.pk):
                 audit.record(actor, "payments.connect_previous_revoke_failed", makerspace=makerspace,
                              target=merchant, meta={"connect_account_id": account_id})
         except Exception:  # noqa: BLE001

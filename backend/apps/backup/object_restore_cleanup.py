@@ -12,6 +12,7 @@ from apps.core.lock_order import lock_makerspace_rows
 from apps.core.makerspace_admission import archived_write_authority, retain_admission
 from apps.operations.cloud_jobs import bounded
 from apps.operations.models_cloud_jobs import CloudTaskState
+from apps.operations.sweep_isolation import keep_going
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE
 from apps.tenant_migration.gate_runtime import has_tenant_lock_key
@@ -70,11 +71,19 @@ def _clean_host_page(candidates, *, limit, guard):
     for index, (object_id, makerspace_id) in enumerate(rows):
         # A blocked row retains its locator and quota. Visit it again after wrapping.
         checkpoint = ({} if index == len(rows) - 1 and len(rows) < limit else {"after_pk": object_id})
-        with transaction.atomic():
+        state.checkpoint = checkpoint
+        passed = False
+        with keep_going("backup.rollback_cleanup", rollback_object_id=object_id):
+            with transaction.atomic():
+                _check(guard)
+                done = _clean_row(object_id, makerspace_id, guard=guard, scheduled=True)
+                _check(guard)
+                state.save(update_fields=["checkpoint"])
+            passed = True
+        if passed:
+            cleaned += done
+        else:  # its own rollback took the step back: a row that always fails must not stop every later run
             _check(guard)
-            cleaned += _clean_row(object_id, makerspace_id, guard=guard, scheduled=True)
-            _check(guard)
-            state.checkpoint = checkpoint
             state.save(update_fields=["checkpoint"])
     if not rows and after:
         _check(guard)
@@ -90,7 +99,11 @@ def _clean(candidates, *, limit, guard, scheduled):
             else candidates.iterator(chunk_size=limit or 100))
     for row in rows:
         _check(guard)
-        if _clean_row(row.pk, row.makerspace_id, guard=guard, scheduled=scheduled):
+        done = False
+        # A restore by hand must hear about a file it could not remove; the periodic run goes on with the next one.
+        with keep_going("backup.rollback_cleanup_chunk", rollback_object_id=row.pk) if scheduled else nullcontext():
+            done = _clean_row(row.pk, row.makerspace_id, guard=guard, scheduled=scheduled)
+        if done:
             cleaned += 1
             if cleaned == limit:
                 break

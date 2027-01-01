@@ -56,3 +56,22 @@ def test_a_live_restore_and_another_migration_are_left_alone():
     close_gate(moving, make_actor("moving"), expired=True)  # a migration, not a restore
     resume_space_restores_task()
     assert _state(running) != Gate.State.OPEN and _state(moving) == Gate.State.QUIESCED
+
+
+def test_a_space_whose_gate_cannot_be_reopened_does_not_stop_the_others(monkeypatch):
+    from apps.operations import sweep_isolation
+    from apps.tenant_migration import source_gate
+
+    spaces = [_killed_restore(f"stuck-{number}")[0] for number in range(3)]
+    real = source_gate.recover_expired
+
+    def recover(space, actor, **kwargs):
+        if space.pk == spaces[1].pk:
+            raise RuntimeError("broken gate")
+        return real(space, actor, **kwargs)
+
+    monkeypatch.setattr(source_gate, "recover_expired", recover)
+    with sweep_isolation.collect() as failures:
+        resume_space_restores_task.run()
+    assert failures.job == "backup.space_restore_gate" and failures.count == 1
+    assert [_state(space) == Gate.State.OPEN for space in spaces] == [True, False, True]

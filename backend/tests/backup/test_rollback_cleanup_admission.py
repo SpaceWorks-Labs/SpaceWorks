@@ -11,9 +11,9 @@ from apps.backup.models import BackupArchive, DeploymentRecoveryState, RestoreOp
 pytestmark = pytest.mark.django_db
 
 
-def recovery_row(stage, *, terminal=True):
+def recovery_row(stage, *, terminal=True, key="expiry"):
     archive = BackupArchive.objects.create(scope=BackupArchive.Scope.DEPLOYMENT,
-        object_key="backup-archives/deployment/expiry.age", expires_at=timezone.now() + timedelta(days=1))
+        object_key=f"backup-archives/deployment/{key}.age", expires_at=timezone.now() + timedelta(days=1))
     restore = RestoreOperation.objects.create(archive=archive,
         kind=RestoreOperation.Kind.ROLLBACK_IN_PLACE, stage=stage,
         completed_at=timezone.now() if terminal else None)
@@ -86,3 +86,29 @@ def test_archived_rollback_cleanup_holds_authority_through_accounting(monkeypatc
     space.refresh_from_db()
     assert space.storage_bytes_used == 10
     assert not RestoreRollbackObject.objects.filter(pk=row.pk).exists()
+
+
+@pytest.mark.parametrize("limit, runs", [(100, 1), (1, 3)])
+def test_a_row_that_always_fails_does_not_stop_the_rows_behind_it(monkeypatch, settings, tmp_path, limit, runs):
+    """Its failure used to roll the place in the list back with it, so every later run began at the same row."""
+    from apps.operations import sweep_isolation
+
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
+    DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "normal", "active_restore": None})
+    rows = [recovery_row(RestoreOperation.Stage.COMPLETED, key=f"expiry-{number}")[1] for number in range(3)]
+    broken = rows[0] if limit == 1 else rows[1]
+    real = cleanup._clean_row
+
+    def clean(object_id, *args, **kwargs):
+        if object_id == broken.pk:
+            raise RuntimeError("broken row")
+        return real(object_id, *args, **kwargs)
+
+    monkeypatch.setattr(cleanup, "_clean_row", clean)
+    monkeypatch.setattr("apps.backup.storage.client", lambda: SimpleNamespace())
+    monkeypatch.setattr("apps.backup.object_restore.delete_all_versions", lambda _client, **values: None)
+    with sweep_isolation.collect() as failures:
+        assert sum(cleanup.cleanup_expired_rollback_objects(limit=limit) for _run in range(runs)) == 2
+
+    assert failures.count == 1 and failures.job == "backup.rollback_cleanup"
+    assert list(RestoreRollbackObject.objects.values_list("pk", flat=True)) == [broken.pk]

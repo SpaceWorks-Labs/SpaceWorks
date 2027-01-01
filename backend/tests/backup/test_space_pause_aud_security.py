@@ -178,3 +178,25 @@ def test_the_schedule_counts_the_spaces_a_night_did_not_reach(monkeypatch):
     assert space_backup_schedule.schedule_overview()["spaces_missed"] == 1
     PlatformBackupSettings.objects.update(automatic_backups_enabled=False)
     assert space_backup_schedule.schedule_overview()["spaces_missed"] == 0
+
+
+@pytest.mark.django_db(transaction=True)
+def test_a_space_that_cannot_be_reopened_does_not_keep_the_others_closed(monkeypatch, waits):
+    from apps.operations import sweep_isolation
+
+    monkeypatch.setattr(space_pause, "deployment_operation_lock", lambda: nullcontext())
+    spaces = [_space(f"pause-stuck-{number}") for number in range(3)]
+    for space in spaces:
+        space_pause._close(_archive(space))
+    real = space_pause._release_dead
+
+    def release(lease):
+        if lease.makerspace_id == spaces[1].pk:
+            raise RuntimeError("broken space")
+        real(lease)
+
+    monkeypatch.setattr(space_pause, "_release_dead", release)
+    with sweep_isolation.collect() as failures:
+        space_pause.reopen_abandoned_when_idle()
+    assert failures.summary == "failed=1 job=backup.abandoned_pause first_error=RuntimeError"
+    assert [_state(space) for space in spaces] == ["open", "draining", "open"]

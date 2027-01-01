@@ -35,6 +35,8 @@ def run_space_restore_apply_task(self, op_id):
 
 @shared_task(bind=True, max_retries=0)
 def resume_space_restores_task(self):
+    from apps.operations.sweep_isolation import keep_going
+
     from .models import MakerspaceRestoreOperation as Op
     from .space_restore_plan import SpaceRestoreError
     from .space_restore_runner import objects_incomplete, run_apply, run_preview
@@ -50,11 +52,13 @@ def resume_space_restores_task(self):
     from .services_pending import sweep_waiting_archives
     sweep_waiting_archives()  # and one refused the backup lock is started again, or ends as failed
     for op in Op.objects.filter(stage=Op.Stage.STAGING, updated_at__lt=now - STALE_PREVIEW)[:10]:
-        fail(op.pk, (Op.Stage.STAGING,), SpaceRestoreError("preview_interrupted", "The preview was interrupted."))
+        with keep_going("backup.stale_restore_previews", closed_is_failure=True, restore_id=str(op.pk)):
+            fail(op.pk, (Op.Stage.STAGING,), SpaceRestoreError("preview_interrupted", "The preview was interrupted."))
     for op in Op.objects.filter(stage=Op.Stage.APPLYING, applied_at__lt=now - STALE_APPLY)[:10]:
         error = objects_incomplete() if op.report.get("objects_pending") else SpaceRestoreError(
             "apply_interrupted", "The restore was interrupted; check the space and its safety backup.")
-        fail(op.pk, (Op.Stage.APPLYING,), error)
+        with keep_going("backup.stale_restores", closed_is_failure=True, restore_id=str(op.pk)):
+            fail(op.pk, (Op.Stage.APPLYING,), error)
     from .space_restore_leftovers import delete_what_was_left
     delete_what_was_left()
     queued = Op.objects.filter(stage=Op.Stage.REQUESTED, created_at__lt=now - timedelta(minutes=2)).first()
@@ -73,6 +77,7 @@ def _reopen_abandoned_spaces(now):
     ``recover_expired`` proves the lease ran out and nobody holds the space's exclusive lock,
     so a restore that is still running, or another migration's gate, is never touched.
     """
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_errors import SourceMigrationRecoveryError
     from apps.tenant_migration.models import SourceMigrationGate
     from apps.tenant_migration.source_gate import recover_expired
@@ -84,11 +89,12 @@ def _reopen_abandoned_spaces(now):
         lease_expires_at__lt=now,
     ).select_related("makerspace")
     for op in Op.objects.filter(pk__in=closed.values("owner_id")).select_related("makerspace", "confirmed_by")[:10]:
-        try:
-            recover_expired(op.makerspace, op.confirmed_by, now=now)
-        except SourceMigrationRecoveryError as exc:
-            logger.warning("space_restore_gate_not_reopened",
-                           extra={"restore_id": str(op.pk), "error_code": exc.code})
+        with keep_going("backup.space_restore_gate", closed_is_failure=True, restore_id=str(op.pk)):
+            try:
+                recover_expired(op.makerspace, op.confirmed_by, now=now)
+            except SourceMigrationRecoveryError as exc:
+                logger.warning("space_restore_gate_not_reopened",
+                               extra={"restore_id": str(op.pk), "error_code": exc.code})
 
 
 def _dispatch(task, op):

@@ -62,7 +62,7 @@ def purge_expired_backup_archives_task(self):
         notify_ending()
     except Exception as exc:  # the notice never holds up the clean-up; the next daily run tries again
         from apps.operations.sweep_isolation import note_failure
-        note_failure("backup.last_complete_notice", exc)
+        note_failure("backup.last_complete_notice_step", exc)
     return purge_expired_archives()
 
 

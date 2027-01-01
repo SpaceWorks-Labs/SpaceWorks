@@ -98,12 +98,14 @@ def _renew_waiting():
 
 def reopen_abandoned():
     """Reopen the spaces a killed backup left closed. The caller holds the deployment operation lock."""
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.source_gate import _lease
 
     if _waiting.get() is not None:
         return  # this run's own spaces are closed on purpose
-    for gate in _closed_gates():
-        _release_dead(_lease(gate))
+    for gate in _closed_gates():  # one that cannot be reopened never keeps the other spaces closed
+        with keep_going("backup.abandoned_pause", closed_is_failure=True, makerspace_id=gate.makerspace_id):
+            _release_dead(_lease(gate))
 
 
 def reopen_abandoned_when_idle():

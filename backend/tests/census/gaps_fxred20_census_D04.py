@@ -1,6 +1,6 @@
 """Operation pins for decision 1763. Registration determines proof coverage."""
 GAPS = {
-    'apps/backup/object_restore_cleanup.py::_clean': ('53de1b41ed3ce7481dec0de81c6f4ba66831c946e574717b1514a2d75f4483f7', 'CENSUS-D04-PROOF-176301', 'Restore cleanup forwards scheduled rows to _clean_row, which rechecks expiry under lock. The scanner now follows this reviewed call.'),
+    'apps/backup/object_restore_cleanup.py::_clean': ('3e4e656a661e3f4100980440a2d107b331a016f92784b4ae39f34d6dc00ba13e', 'CENSUS-D04-PROOF-176301', 'Restore cleanup forwards scheduled rows to _clean_row, which rechecks expiry under lock. The scanner now follows this reviewed call.'),
     'apps/backup/services_access.py::consume_download_token': ('2149b647f2b84ff5513f5ff2c0594498d955e6236117fff89172e7285b48e506', 'CENSUS-D04-PROOF-176302', 'The existing backup download proof enters the clock-free wrapper and exercises the shared archive and bearer expiry checks in _claim_download.'),
     'apps/data_export/services.py::consume_download_token': ('c706ff64e1ca2f51699e4226cb77dda770db9d8faf940670ff3fa0cf82b904e5', 'CENSUS-D04-PROOF-176303', 'The existing export download proof enters the clock-free wrapper and exercises bearer expiry and one-time consumption in _claim_download.'),
     'apps/events/mentoring/assignment_workflow.py::require_preview_teams': ('ab3938d7d5552756ebf52f385c3119901f9ccbd8d8a9293dd25fea359d9d2dd3', 'CENSUS-D04-PROOF-176304', "Preview and replay share a check that passes one captured instant to the eligibility port and validates each team's practice context."),

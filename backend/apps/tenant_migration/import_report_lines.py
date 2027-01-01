@@ -19,7 +19,8 @@ def report_lines(report):
         yield f"Moved without a file (never uploaded, or removed): {record['key']}."
     waiting = report.get("uploads_not_moved") or ()
     if waiting:
-        yield f"{len(waiting)} uploads were still being checked and did not move. On the old server:"
+        counted = "1 upload was" if len(waiting) == 1 else f"{len(waiting)} uploads were"
+        yield f"{counted} still being checked and did not move. On the old server:"
     for item in waiting:
         where = [f"event {item['event']}", item["form"] and f"form {item['form']}",
                  item["entry"] and f"entry {item['entry']}"]

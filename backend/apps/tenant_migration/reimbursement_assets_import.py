@@ -27,6 +27,11 @@ KIND_NAMES = {"events.StageFormAsset": "stage form file", "payments.FinanceAttac
               "events.SubmissionAsset": "submission file", "events.HackathonParticipantAsset": "participant file"}
 
 
+def _number(value):
+    """An archive row may hold its numbers as text; an empty one is no number."""
+    return None if value in (None, "") else int(value)
+
+
 def uploads_not_moved(archive):
     """What the import report names: files that were still being checked on the old server (decision 2468)."""
     from apps.backup.pending_uploads import CHECKING
@@ -40,9 +45,9 @@ def uploads_not_moved(archive):
                 continue
             # Ids only, never a file name: people write names into them and erasure does not reach the
             # report (decision 2470). Staff look the record up on the old server, by these numbers.
-            records.append({"kind": KIND_NAMES[label], "record": row["id"],
-                            "event": row.get("event_id") or row.get("event_id_snapshot"),
-                            "form": row.get("assignment_id"), "entry": row.get("response_id")})
+            records.append({"kind": KIND_NAMES[label], "record": _number(row["id"]),
+                            "event": _number(row.get("event_id") or row.get("event_id_snapshot")),
+                            "form": _number(row.get("assignment_id")), "entry": _number(row.get("response_id"))})
     return records
 
 

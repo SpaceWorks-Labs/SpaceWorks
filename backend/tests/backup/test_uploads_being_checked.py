@@ -52,15 +52,17 @@ def test_a_move_waits_for_fresh_uploads_but_not_for_stuck_ones(monkeypatch):
 
 
 def test_the_import_report_names_what_did_not_move():
-    rows = {"events.SubmissionAsset": [{"id": 7, "state": "validating", "event_id": 2,
+    rows = {"events.SubmissionAsset": [{"id": "7", "state": "validating", "event_id": "2",
                                         "original_filename": "jane-doe.mp4"}],
-            "events.StageFormAsset": [{"id": 3, "state": "uploaded", "event_id": 2, "assignment_id": 5,
-                                       "response_id": 9, "original_filename": "sealed"},
+            "events.StageFormAsset": [{"id": "3", "state": "uploaded", "event_id": "2", "assignment_id": "5",
+                                       "response_id": "9", "original_filename": "sealed"},
                                       {"id": 4, "state": "ready", "event_id": 2, "original_filename": "sealed"}]}
     records = uploads_not_moved(SimpleNamespace(rows=lambda label: rows.get(label, [])))
     assert [(item["kind"], item["record"]) for item in records] == [("stage form file", 3), ("submission file", 7)]
     lines = list(report_lines({"uploads_not_moved": records}))
     assert "jane-doe" not in str(records) + str(lines)
+    assert list(report_lines({"uploads_not_moved": records[:1]}))[-2].startswith("1 upload was still")
+    assert records[1]["form"] is None
     assert "2 uploads" in lines[-3] and lines[-2] == "- stage form file 3, event 2, form 5, entry 9."
 
 

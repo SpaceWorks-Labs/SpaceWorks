@@ -59,6 +59,7 @@ def test_platform_stripe_refuses_failed_exchange(site, fault, monkeypatch, accou
         configuration = PlatformHostingBillingSettings.load()
         configuration.provider = "stripe"
         configuration.set_secret("stripe_secret_key", "sk_census")
+        configuration.set_secret("stripe_webhook_secret", "whsec_census")  # no page opens without it (2274)
         configuration.save()
         invoice = HostingInvoice.objects.create(number="CENSUS-D06", makerspace=account_world.space,
             makerspace_id_snapshot=account_world.space.pk, makerspace_name=account_world.space.name,

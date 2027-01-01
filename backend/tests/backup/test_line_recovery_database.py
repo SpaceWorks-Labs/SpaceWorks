@@ -308,7 +308,7 @@ def test_post_commit_object_failure_is_retryable_without_reapplying_rows(monkeyp
     monkeypatch.setattr(space_restore_staging, "opened_space_archive", lambda *_: nullcontext(object()))
     monkeypatch.setattr(space_restore_objects, "referenced_keys", lambda _: {("private", "expected-key")})
 
-    def apply(locked, _archive):
+    def apply(locked, _archive, *, spare=None):  # the data key the restore asked for before closing the space
         type(space).objects.filter(pk=locked.pk).update(name="restored rows")
         return {"removed": {}, "restored": {}}
 

@@ -60,6 +60,9 @@ def _clean_host_page(candidates, *, limit, guard):
     _check(guard)
     if not DeploymentRecoveryState.objects.filter(pk=1, mode=DeploymentRecoveryState.Mode.NORMAL).exists():
         return 0
+    # Nothing to clean and no cursor yet: an idle installation writes nothing.
+    if not CloudTaskState.objects.filter(key=HOST_CURSOR_KEY).exists() and not candidates.exists():
+        return 0
     state, _ = CloudTaskState.objects.get_or_create(key=HOST_CURSOR_KEY)
     after = state.checkpoint.get("after_pk", 0)
     rows = list(candidates.filter(pk__gt=after).order_by("pk").values_list("pk", "makerspace_id")[:limit])

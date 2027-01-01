@@ -78,6 +78,9 @@ def _schedule_locked():
 def _claim_scheduled_window():
     row = PlatformBackupSettings.objects.select_for_update().filter(pk=1).first()
     if row is None:
+        # A switched-off schedule writes nothing, not even the settings row.
+        if not PlatformBackupSettings(pk=1).automatic_backups_enabled:
+            return False
         row = PlatformBackupSettings.objects.create(pk=1)
     now = timezone.now()
     if not row.automatic_backups_enabled:

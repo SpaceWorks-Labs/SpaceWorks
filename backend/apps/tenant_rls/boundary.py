@@ -12,11 +12,29 @@
 import inspect
 import logging
 
-from .capabilities import PATH_CAPABILITIES, ROUTE_CAPABILITIES, TASK_CAPABILITIES, capability_binding
+from django.db import connection
+
+from .capabilities import (
+    PATH_CAPABILITIES, ROUTE_CAPABILITIES, SWEEPS_AUDITED_ON_WRITE, TASK_CAPABILITIES,
+    capability_binding, record_use,
+)
 from .context import _binding, tenant_binding
 
 logger = logging.getLogger(__name__)
 _task_tokens = {}
+_sweep_writes = {}
+# Scheduler and cache bookkeeping is written by every tick and is not work of the sweep.
+_BOOKKEEPING = ("operations_periodictaskrun", "spaceworks_cache")
+
+
+class _Writes:
+    seen = False
+
+    def __call__(self, execute, sql, params, many, context):
+        text = str(sql).lstrip()
+        if text[:6].upper() in ("INSERT", "UPDATE", "DELETE") and not any(name in text for name in _BOOKKEEPING):
+            self.seen = True
+        return execute(sql, params, many, context)
 
 
 def actor_kind(user):
@@ -64,10 +82,22 @@ def on_task_prerun(task_id=None, task=None, args=None, kwargs=None, **extra):
         logger.exception("tenant_rls_task_binding_failed")
         binding = None
     _task_tokens[task_id] = _binding.set(binding)
+    if getattr(task, "name", None) in SWEEPS_AUDITED_ON_WRITE:
+        watcher = _Writes()
+        wrapper = connection.execute_wrapper(watcher)
+        wrapper.__enter__()
+        _sweep_writes[task_id] = (watcher, wrapper)
 
 
 def on_task_postrun(task_id=None, **extra):
     token = _task_tokens.pop(task_id, None)
+    if watched := _sweep_writes.pop(task_id, None):
+        watcher, wrapper = watched
+        wrapper.__exit__(None, None, None)
+        name = extra["task"].name
+        # A failed run may have read anything before it stopped: it is audited too.
+        if watcher.seen or extra.get("state") != "SUCCESS":
+            record_use(TASK_CAPABILITIES[name], label=name, actor_kind="task")
     from .report import flush
     from .wrapper import release_connections
     flush(label=getattr(extra.get("task"), "name", ""))

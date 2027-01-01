@@ -64,7 +64,8 @@ def latest_restorable_archive(makerspace_id):
 
 def due_archive(now=None):
     """The newest restorable archive of the space whose last drill is oldest, or None."""
-    row = PlatformBackupSettings.load()
+    # Read without creating the row: a tick with nothing due writes nothing.
+    row = PlatformBackupSettings.objects.filter(pk=1).first() or PlatformBackupSettings(pk=1)
     days = row.restore_drill_interval_days
     if not days:
         return None

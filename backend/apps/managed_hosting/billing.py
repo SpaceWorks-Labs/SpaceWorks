@@ -236,7 +236,7 @@ def enforce_overdue(today=None, unpaid=None):
     from .availability import plans_enabled
     if not plans_enabled():
         return 0
-    settings_row = PlatformHostingBillingSettings.load()
+    settings_row = PlatformHostingBillingSettings.current()
     today = today or timezone.localdate()
     space_ids = set(SpaceControlState.objects.filter(
         read_only_at__isnull=False, read_only_source=SpaceControlState.ReadOnlySource.PAYMENT_OVERDUE,

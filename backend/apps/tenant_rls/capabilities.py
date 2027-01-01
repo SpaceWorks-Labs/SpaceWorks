@@ -5,7 +5,9 @@ by design; it is attached to exact routes (by URL name) or tasks (by Celery name
 and nowhere else except an explicit ``capability_context(name)`` in the code that owns
 that path. Every use is audited as ``rls.capability_used`` (sampled: the first use per
 capability and path in a process, then one in ``SAMPLE_EVERY``), with the path and the
-actor kind only. ``tests/tenant_rls/test_cross_tenant_paths.py`` pins all three tables.
+actor kind only. A scheduled sweep is audited when it wrote something, not when its tick
+merely looked and found nothing (``SWEEPS_AUDITED_ON_WRITE``): an idle installation must
+stay untouched, or the rollback of an update is refused minutes after it. ``tests/tenant_rls/test_cross_tenant_paths.py`` pins all three tables.
 """
 
 import logging
@@ -86,6 +88,14 @@ TASK_CAPABILITIES = {
     "apps.tenant_migration.tasks.run_selfhost_move_export_task": "tenant_migration",
 }
 
+# Beat sweeps among TASK_CAPABILITIES; ``boundary`` records their use after the run.
+SWEEPS_AUDITED_ON_WRITE = frozenset({
+    "apps.integrations.notification_tasks.sweep_notification_outbox",
+    "apps.backup.tasks.scheduled_space_backups_task",
+    "apps.backup.tasks.scheduled_deployment_backup_task",
+    "apps.backup.tasks_space_restore.resume_space_restores_task",
+})
+
 _counts = Counter()
 _lock = Lock()
 
@@ -119,7 +129,8 @@ def record_use(name, *, label, actor_kind):
 
 def capability_binding(name, *, label="", actor_kind="system"):
     require(name)
-    record_use(name, label=label, actor_kind=actor_kind)
+    if not (actor_kind == "task" and label in SWEEPS_AUDITED_ON_WRITE):
+        record_use(name, label=label, actor_kind=actor_kind)
     return Binding(capability=name, label=label)
 
 

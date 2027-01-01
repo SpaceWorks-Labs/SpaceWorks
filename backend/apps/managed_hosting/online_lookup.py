@@ -187,7 +187,7 @@ def unpaid_pages():
 
     from .online import PENDING as MARKER, _marker_live
 
-    settings_row = PlatformHostingBillingSettings.load()
+    settings_row = PlatformHostingBillingSettings.current()
     unpaid, counts = set(), {}
     rows = HostingInvoice.objects.filter(status=HostingInvoice.Status.OPEN).exclude(provider_session_id="")
     pages = [(row, row.provider, row.provider_session_id, "page") for row in rows.order_by("pk")]

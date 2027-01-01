@@ -151,7 +151,7 @@ def purge_archive(row, *, actor=None):
 def run_requested_reencryption(limit=BATCH):
     """Complete up to limit re-encryptions for the current request."""
     from .models import PlatformBackupSettings
-    requested_at = PlatformBackupSettings.load().reencrypt_requested_at
+    requested_at = PlatformBackupSettings.objects.filter(pk=1).values_list("reencrypt_requested_at", flat=True).first()
     if requested_at is None or limit <= 0:
         return 0
     pending = [row for row in stale_archives() if can_reencrypt(row)]

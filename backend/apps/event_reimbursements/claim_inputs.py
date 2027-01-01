@@ -2,7 +2,7 @@
 from django.utils.translation import gettext
 from rest_framework import serializers
 from apps.core.input_bounds import bounded_json_dict
-from .serializers_request import ClosedSerializer, StrictInteger, Currency
+from .strict_fields import ClosedSerializer, StrictInteger, Currency
 from apps.payments.event_payouts.validation import MAX_MINOR
 
 

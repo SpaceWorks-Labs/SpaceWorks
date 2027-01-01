@@ -6,12 +6,9 @@ from django.utils import timezone
 
 from apps.makerspaces.secrets import decrypt_value, encrypt_value
 from apps.payments.money_model import MoneyDecimalField
+from apps.payments.validators import currency_validator
 
 
-currency_validator = RegexValidator(
-    regex=r"^[a-z]{3}$",
-    message="Default currency must be a three-letter lowercase ISO currency code.",
-)
 connect_account_validator = RegexValidator(
     regex=r"^acct_[A-Za-z0-9]+$",
     message="Enter a valid Stripe connected account ID.",

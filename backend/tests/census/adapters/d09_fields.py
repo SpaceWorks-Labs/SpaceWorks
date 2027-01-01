@@ -24,7 +24,7 @@ PLAIN_TEXT = {
 REJECTED_TEXT = {
     "apps.accounts.safe_next.NextPathField",
     "apps.accounts.serializers_social.SocialProviderKeyField",
-    "apps.event_reimbursements.serializers_request.Currency",
+    "apps.event_reimbursements.strict_fields.Currency",
     "apps.payments.event_payouts.serializers.Currency",
     "apps.events.serializers_website_content.HttpLinkField",
     "apps.makerspaces.public_page_sections.URL",

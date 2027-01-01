@@ -15,8 +15,8 @@ from django.db import models
 from django.db.models import F, Q
 
 from apps.encryption.mappers import ScopedPiiModelMixin
-from apps.payments.models_settings import currency_validator
 from apps.payments.money_model import MoneyDecimalField
+from apps.payments.validators import currency_validator
 
 
 class DonationCampaign(models.Model):

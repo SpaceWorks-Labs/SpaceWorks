@@ -9,6 +9,7 @@ from rest_framework import serializers
 from apps.bookings.models import Booking
 from apps.makerspaces.local_time import next_open_interval
 from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.bookings.overlap import confirmed_overlap
 
 
 def occupied_window(space, starts_at, ends_at):
@@ -33,25 +34,6 @@ def enforce_opening_hours(space, starts_at, ends_at):
                 'starts_at': gettext('Booking and cleanup buffers must fit within opening hours.'),
             })
         cursor = interval[1]
-
-
-def confirmed_overlap(space, starts_at, ends_at, *, exclude=None):
-    # Both reservations carry the same space's before/after buffers. The summed
-    # gap compares their occupied windows without backend-specific SQL arithmetic.
-    gap = timedelta(minutes=space.buffer_before_minutes + space.buffer_after_minutes)
-    from .event_holds import tentative_booking_ids  # decision 223 (m): a pending event venue holds its slot
-    holds = list(tentative_booking_ids(space, starts_at, ends_at))
-    if exclude is not None:
-        # First request wins: two pending holds on one slot must not block each other's approval,
-        # so a booking being admitted is blocked only by holds raised before it (lower id).
-        holds = [pk for pk in holds if pk < exclude]
-    queryset = Booking.objects.filter(
-        Q(status=Booking.Status.CONFIRMED) | Q(pk__in=holds),
-        space=space, starts_at__lt=ends_at + gap, ends_at__gt=starts_at - gap,
-    )
-    if exclude is not None:
-        queryset = queryset.exclude(pk=exclude)
-    return queryset.exists()
 
 
 def confirmed_occupancy(space, starts_at, ends_at):

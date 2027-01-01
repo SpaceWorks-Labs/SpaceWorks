@@ -6,7 +6,7 @@ from rest_framework.exceptions import ValidationError
 from .access import require_booking_account
 from .exceptions import BookingConflict, BookingInvalidTransition
 from .models import BookableSpace, Booking
-from .services_schedule import confirmed_overlap
+from .overlap import confirmed_overlap
 from apps.hardware_requests.lending_privacy import refusals_about
 from apps.makerspaces.constants import MACHINE_TIME_BOOKING_FEATURE
 

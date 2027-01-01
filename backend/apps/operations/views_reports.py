@@ -47,7 +47,7 @@ from apps.operations.views_report_helpers import (
     _require_superadmin,
 )
 from .report_render_throttles import ReportRenderThrottle
-from .report_download import _export_response
+from . import report_download
 from .report_definitions_machines import MACHINE_REPORT_KEYS
 from apps.constants import PRIVATE_NO_STORE
 
@@ -242,7 +242,7 @@ class ReportExportView(APIView):
         makerspace, definition = _report_context_with_sources(request, makerspace_id, report_key, for_export=True)
         from .report_subjects import require_report_action
         require_report_action(request.user, definition, makerspace.id, request.query_params)
-        return _export_response(request, definition, makerspace.id)
+        return report_download._export_response(request, definition, makerspace.id)
 
 
 class AggregateReportExportView(APIView):
@@ -271,7 +271,7 @@ class AggregateReportExportView(APIView):
         definition = reports.validate_report_key(
             report_key, for_export=True, deployment_aggregate=True, platform_context=context,
         )
-        return _export_response(request, definition, None, platform_context=context)
+        return report_download._export_response(request, definition, None, platform_context=context)
 
 
 def report_data(makerspace_id, report_key):

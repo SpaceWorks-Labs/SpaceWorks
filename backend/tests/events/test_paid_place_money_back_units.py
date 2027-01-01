@@ -59,7 +59,7 @@ def test_the_waitlist_never_confirms_a_place_that_was_paid_back(monkeypatch):
     asked = []
     monkeypatch.setattr(services_registration_state, "_boundary", lambda: None)
     monkeypatch.setattr(services_registration_state, "require_ordinary_transition", lambda row: None)
-    monkeypatch.setattr(services_registration_state, "places_back",
+    monkeypatch.setattr(orders_money_back, "places_back",
                         lambda rows, partly: asked.append(partly) or {row.pk for row in rows})
     assert services_registration_state._promote(None, None, [NS(pk=7)], 1, mode="automatic_fifo") == []
     assert asked == [True]

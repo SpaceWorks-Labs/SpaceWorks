@@ -15,13 +15,12 @@ from apps.makerspaces.guards import require_module_locked
 from apps.operations.cancellation_restore import record_cancellation
 
 
-from . import pay_window
+from . import orders_money_back, pay_window
 from .registration_locks import _boundary, _lock_registration
 from .services_registration_fences import _fence, require_seen_version
 from .services_write_boundary import event_write
 from .hackathons.admission_bridge import require_ordinary_transition, requires_admission
 from .orders_context import filling
-from .orders_money_back import places_back, require_place_money
 
 
 def _decision_is_open(event):
@@ -40,7 +39,7 @@ def _promote(event, actor, waiters, count=None, *, mode):
     services = _boundary()
     selected = []
     # A paid place whose money went back never comes back through the waitlist (decision 2265).
-    back = places_back(waiters, partly=mode != "manual")
+    back = orders_money_back.places_back(waiters, partly=mode != "manual")
     for registration in waiters:
         require_ordinary_transition(registration)
         if registration.pk in back and mode != "manual":
@@ -107,7 +106,7 @@ def approve_registration(registration, *, actor, expected_version=None):
     require_seen_version(locked, expected_version)
     from .organization_audience import require_queued_admission
     require_queued_admission(event, locked)
-    require_place_money(locked)
+    orders_money_back.require_place_money(locked)
     available = registration_spots_left(event, locked.ticket_type)
     new_status = (
         EventRegistration.Status.REGISTERED
@@ -182,7 +181,7 @@ def promote_registration(registration, *, actor):
         raise EventInvalidTransition("This registration cannot be promoted manually.")
     from .organization_audience import require_queued_admission
     require_queued_admission(event, locked)
-    require_place_money(locked)
+    orders_money_back.require_place_money(locked)
     available = registration_spots_left(event, locked.ticket_type)
     if available is not None and available <= 0:
         raise CapacityConflict("No event capacity is available.")

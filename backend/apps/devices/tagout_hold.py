@@ -256,7 +256,7 @@ def retry_failed_holds(space_id, now):
                 meta__step=FAILED_STEP, meta__machine_id=row.machine_id)
             if not failed.exists():
                 continue
-            with keep_going("devices.tagout_hold_retry", machine_id=row.machine_id), transaction.atomic():
+            with keep_going("devices.tagout_hold_retry_machine", machine_id=row.machine_id), transaction.atomic():
                 lock_tenant(space_id)
                 machine = _machine(row.machine_id)
                 if machine is not None and open_tagout(machine) is not None:

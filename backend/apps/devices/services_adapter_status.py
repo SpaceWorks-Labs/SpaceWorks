@@ -122,9 +122,9 @@ def _store_one(binding, item, now, observed):
 def ingest_events(principal, body):
     """Append typed events; a repeated ``operation_id`` is a no-op (``duplicate``), an unknown type is refused."""
     check_storage_envelope(EVENTS_BODY, body, label="events body")
-    require_adapters(principal.makerspace_id)
     types = _event_types(body)
-    events_cap.check_event_input(EVENTS_BODY, EVENT_ITEM, body, types)
+    events_cap.check_event_input(EVENTS_BODY, EVENT_ITEM, body, types)  # body only: unstorable text answers alike
+    require_adapters(principal.makerspace_id)
     check(EVENTS_BODY, body, label="events body")
     now = timezone.now()
     with transaction.atomic():

@@ -34,7 +34,7 @@ def adapter_side(slug):
     w.now = timezone.now()
     AdapterBinding.objects.filter(pk=w.binding.pk).update(capabilities=sorted({*w.binding.capabilities, "artifact.upload",
                                                                         "session.stop", "checkout.kiosk"}))
-    w.space.enabled_features = sorted(set(w.space.enabled_features) | {"inventory.self_checkout"})
+    w.space.enabled_features = sorted(set(w.space.enabled_features) | {"inventory.self_checkout", "machines.sessions"})
     w.space.save(update_fields=["enabled_features"])
     queue = ServiceQueue.objects.create(makerspace=w.space, machine_type=w.machine.machine_type, name="gm2x queue")
     w.job = MachineServiceRequest.objects.create(queue=queue, makerspace=w.space, requester=w.member, member=w.member,
@@ -42,7 +42,7 @@ def adapter_side(slug):
     session = MachineSession.objects.create(makerspace=w.space, machine=w.machine, machine_type=w.machine.machine_type,
         member=w.member, source=MachineSession.Source.DEVICE, device_job_ref=REF.format(w.device.pk),
         started_at=w.now - timedelta(minutes=3))
-    sid = f"gm2x-{uuid.uuid4().hex}"
+    sid = f"gm2x-{uuid.uuid4().hex[:27]}"  # the service reads no longer id than 32 characters
     cache.set(KIOSK_KEY.format(sid), {"device_id": str(w.device.pk), "key_version": w.device.key_version,
         "binding_id": str(w.binding.pk), "makerspace_id": w.space.pk, "user_id": w.member.pk}, 3600)
     integration = MachineTypeIntegration.objects.create(makerspace=w.space, machine_type=w.machine.machine_type,

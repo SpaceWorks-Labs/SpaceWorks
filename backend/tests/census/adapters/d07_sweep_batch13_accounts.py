@@ -36,7 +36,8 @@ def deployment(name, settings):
     if name == "auth-member-sign-up":
         PlatformLoginMethods.objects.update_or_create(pk=1, defaults={"self_registration_enabled": True})
     if name in PHONE:
-        settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
+        if not settings.API_CLIENT_ENC_KEY:  # the actors' second factor is sealed with the key that is already there
+            settings.API_CLIENT_ENC_KEY = Fernet.generate_key().decode()
         PlatformLoginMethods.objects.update_or_create(pk=1, defaults={"phone_enabled": True})
         sms = PlatformSmsSettings.load()
         sms.is_enabled, sms.provider = True, "twilio"

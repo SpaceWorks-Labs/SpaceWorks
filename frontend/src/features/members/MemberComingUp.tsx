@@ -45,8 +45,6 @@ export function MemberComingUp({ activity, modules, memberBase, now = Date.now()
       {kinds.length > 1 ? <SegmentedControl label={t`Show in Coming up`} value={filter} onChange={choose}
         options={[{ value: "all", label: t`All` }, ...kinds.map(kind => ({ value: kind, label: labels[kind] }))]} /> : null}
     </div>
-    {/* The borrower's own page: the only place "overdue" may show. */}
-    {activity.active_hardware_loans.some(loan => loan.overdue) && entries.some(entry => entry.kind === "loans") ? <WokuPose pose="overdue" size={96} /> : null}
     {shown.length ? <ul className="grid gap-2">{shown.slice(0, SHOWN).map(entry => <li key={entry.key}>
       <ListRow title={entry.title} identity={{ kind: "date", date: entry.at, timeZone: entry.timeZone ?? timeZone }} href={`${memberBase}/${entry.kind}`}
         meta={`${labels[entry.kind]} · ${entry.timeZone ? formatEventDateTime(entry.at, entry.timeZone) : formatZonedDateTime(entry.at, timeZone)}`}

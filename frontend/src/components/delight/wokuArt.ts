@@ -21,7 +21,6 @@ export const WOKU_POSES = {
   "nothing-here": pair("nothing-here"), // a real empty state
   "no-access": pair("no-access"), // a role or an induction is needed first
   "your-tool": pair("your-tool"), // a loan ready to collect
-  "overdue": pair("overdue"), // an overdue loan, to the borrower only
   "thinking": pair("thinking"), // a long wait, when motion is reduced
 } as const;
 export type WokuPoseName = keyof typeof WOKU_POSES;

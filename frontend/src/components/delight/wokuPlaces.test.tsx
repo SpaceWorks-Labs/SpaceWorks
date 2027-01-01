@@ -29,13 +29,13 @@ const request = (status: string) => ({ id: 4, status, created_at: "2026-11-10T09
 const modules = ["membership", "request_workflow"];
 
 describe("Woku's moments", () => {
-  it.each([[[], ["nothing-here"]], [[loan(true)], ["overdue"]], [[loan(false)], []]] as const)(
+  it.each([[[], ["nothing-here"]], [[loan(true)], []], [[loan(false)], []]] as const)(
     "Coming up with loans %j shows %j", (loans, expected) => {
       wrap(<MemberComingUp activity={activity([...loans])} modules={modules} memberBase="/m/forge/member" />);
       expect(wokus()).toEqual(expected);
     });
 
-  it.each([[[], ["nothing-here"]], [[loan(true)], ["overdue"]], [[loan(false)], []]] as const)(
+  it.each([[[], ["nothing-here"]], [[loan(true)], []], [[loan(false)], []]] as const)(
     "the Loans tab with loans %j shows %j", (loans, expected) => {
       wrap(<MemberActivityPanel section="loans" modules={modules} activity={activity([...loans])} makerspaceId={7} makerspaceSlug="forge" makerspaceName="Forge" />);
       expect(wokus()).toEqual(expected);

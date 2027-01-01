@@ -549,6 +549,23 @@ only platform operators and never promote an existing person.
   `core/closing_receipt.py`. A paused, read-only or archived space still gets it. While a copy or move needs the space's rows
   to stay still, or when the space is gone, the platform's log keeps it. It is a receipt only: never write a setting there.
 
+- That includes a message stored in the same transaction as the change it tells about: ask for the stronger lock from the
+  start (`serialize=True` in `integrations/notification_legacy.py`). Two writers that each take the weak lock and raise it
+  later wait for each other forever.
+
+**Guards that read the code, and what they ask of new code.**
+
+- **Child tables are watched too.** A table that belongs to a space only through a parent row is watched by the write
+  tracker from its first day (`tests/write_admission_children.py`). `UNWATCHED_CHILDREN` names the exceptions with a
+  reason and may only become shorter.
+- **Write audit calls out.** Give `audit.record` its action and `meta` at the call, never forwarded through `*args` or
+  `**kwargs`: an export refuses to run while it cannot read an audit call.
+- **Every CSV reader sets or checks its own cell limit.** `csv.field_size_limit` is process-wide and archive reads raise
+  it, so no reader may rely on it (`tests/test_csv_cell_limits.py`).
+
+**A stranger learns nothing about a space that is closed to them (decision 2447).** A paused, archived, moved or missing
+space answers a person without standing there with the same status, code and body, on every route.
+
 **Tenant roles and write admission (rounds 44–66, decision 1959, `core/makerspace_admission.py`).**
 
 - Declare a role for every locked tenant. Use `write` for every affected data owner, including

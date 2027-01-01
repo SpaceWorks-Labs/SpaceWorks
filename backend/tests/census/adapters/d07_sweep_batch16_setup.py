@@ -49,7 +49,7 @@ def form_control(case, world, event):
     bindings = {"form_key": key}
     if case[1] == "GET":
         saved = save_form(event, actor=world.actor, key=key, data=envelope(event.version, schema=schema))
-        return bindings, None, saved
+        return bindings, None, {**saved, "form_notice": None}  # no age question in this form, so nothing to say (AC1)
     if case[1] == "PUT":
         saved = {"event_id": event.pk, "version": event.version + 1, "form_key": key,
                  "schema": {**validate_form_schema(schema), "revision": 1}}

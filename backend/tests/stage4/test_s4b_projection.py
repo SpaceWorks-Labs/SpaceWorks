@@ -22,7 +22,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 # No route or command purges two spaces in one transaction; this one does so on purpose, to prove that no
 # per-space guard setting survives into the next purge.
-@pytest.mark.allow_lock_inversion("three purges in one outer transaction")
+@pytest.mark.allow_lock_inversion(reason="three purges in one outer transaction")
 @pytest.mark.parametrize("managed", [False, True])
 def test_three_purges_in_one_outer_transaction_finish_each_tenants_guards(settings, monkeypatch, managed):
     settings.MANAGED_POSTGRES = managed

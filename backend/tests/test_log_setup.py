@@ -149,3 +149,63 @@ def test_a_line_outside_a_failure_gets_nothing_and_the_plain_format_keeps_a_name
     # The line of GitHub run #319: the caller named the class, the plain format dropped it.
     _, plain = _lines(logging.ERROR, error_class="IntegrityError", recipient="person@example.org")
     assert plain == "mail_enqueue_failed error_class=IntegrityError"
+
+
+def _raising(**attributes):
+    return type("DriverError", (Exception,), attributes)("row of person@example.org")
+
+
+class _NoTruth:
+    def __bool__(self):
+        raise RuntimeError("person@example.org")
+
+
+class _NoName(type):
+    @property
+    def __name__(cls):
+        raise RuntimeError("person@example.org")
+
+
+def _refuse(self):
+    raise RuntimeError("person@example.org")
+
+
+@pytest.mark.parametrize("json_output", [True, False])
+@pytest.mark.parametrize("case", ["property", "truth", "class_name", "module_gone", "shutdown", "text", "dict", "lowercase",
+                                  "newline"])
+def test_a_strange_exception_costs_neither_the_line_nor_the_code_that_logs(monkeypatch, case, json_output):
+    import io
+    import sys
+
+    from config.log_setup import RedactingFormatter
+
+    error = {
+        "property": lambda: _raising(sqlstate=property(_refuse)),
+        "truth": lambda: _raising(sqlstate=_NoTruth()),
+        "class_name": lambda: _NoName("DriverError", (Exception,), {})("person@example.org"),
+        "text": lambda: _raising(sqlstate="row of person, Main Street 1"),
+        "dict": lambda: _raising(pgcode={"row": "person"}),
+        "lowercase": lambda: _raising(sqlstate="abcde"),
+        "newline": lambda: _raising(sqlstate="40P01\n"),
+    }.get(case, _raising)()
+    out = io.StringIO()
+    handler = logging.StreamHandler(out)
+    handler.addFilter(RequestIdFilter())
+    handler.setFormatter(JsonFormatter() if json_output else RedactingFormatter("%(message)s"))
+    logger = logging.Logger("apps.probe")  # not registered: nothing else hears it
+    logger.addHandler(handler)
+    try:
+        raise error
+    except Exception:  # noqa: BLE001
+        with monkeypatch.context() as patch:
+            if case == "module_gone":
+                patch.setitem(sys.modules, "apps.core.db", None)
+            if case == "shutdown":
+                patch.delitem(sys.modules, "apps.core.db", raising=False)
+                patch.setattr(sys, "meta_path", None)
+            logger.warning("mail_enqueue_failed")
+    line = out.getvalue()
+    assert line.count("mail_enqueue_failed") == 1
+    assert "db_code" not in line and "person" not in line and "Main Street" not in line
+    if case in {"text", "dict", "lowercase", "newline"}:
+        assert "DriverError" in line  # an unusable code costs only the code

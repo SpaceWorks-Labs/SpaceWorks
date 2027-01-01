@@ -33,6 +33,7 @@ _SCRUBBERS = (
     (re.compile(r"eyJ[\w-]+\.[\w-]+\.[\w-]+"), REMOVED),
     (re.compile(r"\?[^\s'\"<>?]*=[^\s'\"<>]*"), "?[removed]"),
 )
+_SQLSTATE = re.compile(r"[0-9A-Z]{5}")
 _TIMESTAMP = re.compile(r"\d{4}-\d\d-\d\d[T ][\d:.+-]+Z?")
 _IDENTIFIER = re.compile(r"[\w.-]{1,200}")
 _EXCEPTION_REPR = re.compile(r"([A-Za-z_][\w.]*)\(.*", re.DOTALL)
@@ -89,16 +90,24 @@ def extra_fields(record, standard):
 
 
 def failure_fields(record):
-    """Class (and database code) of the exception being handled while this line is logged, never its text."""
-    error = (record.exc_info or sys.exc_info())[1]
-    if error is None or record.levelno < logging.WARNING:
-        return {}
-    from apps.core.db import sqlstate
+    """Class (and database code) of the exception being handled while this line is logged, never its text.
 
-    fields = {"db_code": sqlstate(error)}
-    if not record.exc_info and not any(getattr(record, name, None) for name in CLASS_FIELDS):  # a traceback names it
-        fields["error_class"] = type(error).__name__
-    return {name: value for name, value in fields.items() if value}
+    Called from a handler filter, where logging catches nothing: whatever goes wrong here may cost these two
+    fields, never the line or the code that logs it."""
+    try:
+        error = (record.exc_info or sys.exc_info())[1]
+        if error is None or record.levelno < logging.WARNING:
+            return {}
+        from apps.core.db import sqlstate
+
+        fields, code = {}, sqlstate(error)
+        if isinstance(code, str) and _SQLSTATE.fullmatch(code):  # any exception may carry such an attribute
+            fields["db_code"] = code
+        if not record.exc_info and not any(getattr(record, name, None) for name in CLASS_FIELDS):  # a traceback names it
+            fields["error_class"] = type(error).__name__
+        return fields
+    except Exception:  # noqa: BLE001 - see above
+        return {}
 
 
 def failure_suffix(record) -> str:

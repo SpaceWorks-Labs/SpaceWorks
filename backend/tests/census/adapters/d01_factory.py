@@ -53,7 +53,33 @@ def seed_relations(world):
     if not any(isinstance(row, MembershipPlan) for row in world.objects.values()):
         world.objects["membership_plan"] = MembershipPlan.objects.create(
             makerspace=world.space, name="D01 plan", interval=MembershipPlan.Interval.MONTHLY)
+    seed_sponsorship_and_stock(world)
     seed_container_and_archives(world)
+
+
+def seed_sponsorship_and_stock(world):
+    """``organization``, ``tier`` and ``product_id``: each picker is scoped to the space, so each row belongs to it.
+
+    An organisation has no space column; the sponsor picker admits it through its link to the space.
+    """
+    from apps.inventory.models import InventoryProduct
+    from apps.organizations.models import Organization, OrganizationMakerspace
+    from apps.payments.donations.models_sponsors import SponsorTier
+
+    def absent(model):
+        return not any(isinstance(row, model) for row in world.objects.values())
+
+    if absent(Organization):
+        organization = Organization.objects.create(slug="d01-organization", name="D01 organisation")
+        OrganizationMakerspace.objects.create(
+            organization=organization, makerspace=world.space,
+            relationship=OrganizationMakerspace.Relationship.AFFILIATE)
+        world.objects["organization"] = organization
+    if absent(InventoryProduct):
+        world.objects["inventory_product"] = InventoryProduct.objects.create(
+            makerspace=world.space, name="D01 stock item", total_quantity=5, available_quantity=5)
+    if absent(SponsorTier):
+        world.objects["sponsor_tier"] = SponsorTier.objects.create(makerspace=world.space, name="D01 tier")
 
 
 def seed_container_and_archives(world):
@@ -113,6 +139,16 @@ def overlay(body, path, value):
     previous = result[part] if isinstance(result, list) else result.get(part)
     result[part] = overlay(previous, rest, value)
     return result
+
+
+# Their views hand the space to the serializer by hand (no get_serializer_context); without it the picker is empty.
+_SPACE_ID_CONTEXT = {"LinkMachineConsumableSerializer", "SponsorSerializer", "PerkSerializer"}
+
+
+def view_context(cls, context, world):
+    if cls.__name__ in _SPACE_ID_CONTEXT:
+        context["makerspace_id"] = world.space.pk
+    return context
 
 
 def complete_body(serializer, world, values=None):
@@ -198,6 +234,7 @@ def prepare(operation, world, *, transport="browser", bindings=None, values=None
                else {"request": view.request, "view": view, "format": None})
     instance = None
     cls = schema if isinstance(schema, type) else type(schema)
+    view_context(cls, context, world)
     model = getattr(getattr(cls, "Meta", None), "model", None)
     if cls.__name__ == "TypedNameSerializer":
         context.setdefault("makerspace", world.space)  # the view hands over the space whose name is typed

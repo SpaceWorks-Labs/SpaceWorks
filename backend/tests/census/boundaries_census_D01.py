@@ -218,7 +218,8 @@ def boundaries(field, *, world=None):
     if not limits and type(field) not in INHERENT_DOMAINS and not isinstance(field, s.ChoiceField) and not extra:
         return ()  # The companion enrollment assertion reports this missing contract.
     require_semantic_oracle(field)
-    if isinstance(field, s.ChoiceField):
+    owned = fixture.owns if fixture is not None else ()
+    if isinstance(field, s.ChoiceField) and "choices" not in owned:
         multiple = isinstance(field, s.MultipleChoiceField)
         cases += [Boundary(f"choice:{choice!r}", [choice] if multiple else choice)
                   for choice in field.choices]
@@ -266,7 +267,7 @@ def boundaries(field, *, world=None):
                 cases.append(Boundary(name + ":outside", outside_value, code))
         else:
             cases.append(Boundary(name + ":outside", numeric_step(field, value, -1 if minimum else 1), name))
-    if isinstance(field, s.DecimalField) and field.max_digits is not None:
+    if isinstance(field, s.DecimalField) and field.max_digits is not None and "precision" not in owned:
         digits, places = field.max_digits, field.decimal_places or 0
         with localcontext() as context:
             context.prec = digits + places + 4

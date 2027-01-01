@@ -1,4 +1,7 @@
 """D01 round 12: ``validate_<field>`` rules whose answer the generic samples cannot meet (same contract as r8)."""
+from dataclasses import replace
+from decimal import Decimal
+
 from tests.census.adapters.d01_domain_fields import SKIP
 from tests.census.adapters.d01_method_fixtures_r8 import _boundary, _entry, _text
 
@@ -22,7 +25,17 @@ def _evidence_types():
 def _evidence_type_cases(field):
     # Decision 2209: receipts go through the finance ledger, so this declared choice is refused with its own message.
     return tuple(_boundary(f"evidence:{value}", value, "invalid" if value == _evidence_types().RECEIPT else None)
-                 for value in _evidence_types().values)
+                 for value in _evidence_types().values) + (
+        _boundary("evidence:unknown", "__CENSUS_D01_UNKNOWN_CHOICE__", "invalid_choice"),)
+
+
+def _volunteer_amount_cases(field):
+    # The column holds three decimals; the rule allows only the space currency's (the census space counts in usd: two).
+    return (_boundary("amount:largest_in_cents", Decimal("99999999.99")), _boundary("amount:one_cent", Decimal("0.01")),
+            _boundary("amount:third_place", Decimal("99999999.999"), "invalid"),
+            _boundary("amount:below_a_cent", Decimal("0.001"), "invalid"),
+            _boundary("precision:max+1digit", Decimal("100000000"), "max_whole_digits"),
+            _boundary("scale:max+1place", Decimal("0.0001"), "max_decimal_places"))
 
 
 def _space_name(field):
@@ -38,19 +51,23 @@ def build():
     from tests.census.adapters.d01_function_validators import FunctionFixture
 
     config, evidence = "apps.events.hackathons.serializers_config", "apps.evidence.serializers"
+    community = "apps.makerspaces.serializers_community"
     members, reopen = "apps.admin_api.serializers_memberships", "apps.tenant_migration.serializers_reopen"
     refs = {
         "rubric": f"{config}:ConfigInput.validate_review_rubric",
         "evidence": f"{evidence}:EvidenceUrlRequestSerializer.validate_evidence_type",
         "password": f"{members}:MembershipCreateSerializer.validate_password",
+        "amount": f"{community}:CommunityPolicySerializer.validate_volunteer_credit_amount",
         "confirm": f"{reopen}:TypedNameSerializer.validate_confirm",
     }
     return {
         (config, "ConfigInput", "review_rubric"): _entry(
             refs["rubric"], "f798f6eb45f529a8", RUBRIC, _rubric_cases,
             sized=lambda field, size: {0: {}, 2: RUBRIC}.get(size, SKIP), entry_key="revision"),
-        (evidence, "EvidenceUrlRequestSerializer", "evidence_type"): _entry(
-            refs["evidence"], "cacd6a395974cb0e", "issue", _evidence_type_cases),
+        (evidence, "EvidenceUrlRequestSerializer", "evidence_type"): replace(_entry(
+            refs["evidence"], "cacd6a395974cb0e", "issue", _evidence_type_cases), owns=("choices",)),
+        (community, "CommunityPolicySerializer", "volunteer_credit_amount"): replace(_entry(
+            refs["amount"], "a62ee0add28747ee", Decimal("1"), _volunteer_amount_cases), owns=("precision",)),
         (members, "MembershipCreateSerializer", "password"): _entry(
             refs["password"], "9fbea280cc6d5985", "", _text((), ("x", "a long pass phrase"), blank=True)),
         (reopen, "TypedNameSerializer", "confirm"): FunctionFixture(

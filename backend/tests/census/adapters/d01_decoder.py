@@ -7,7 +7,7 @@ from dataclasses import dataclass
 
 from tests.census.adapters.d07_inputs import UnsupportedAdapter, payload, validated
 from tests.census.adapters.d01_schema import schema_view
-from tests.census.adapters.d01_factory import complete_body
+from tests.census.adapters.d01_factory import complete_body, view_context
 from tests.census.input_inventory_census_D09 import instantiate
 from rest_framework import serializers
 
@@ -30,6 +30,7 @@ def prepare_decoder(operation, variant, world):
     if hasattr(view, "get_serializer_context"):
         context.update(view.get_serializer_context())
     kind = variant if isinstance(variant, type) else type(variant)
+    view_context(kind, context, world)
     model = getattr(getattr(kind, "Meta", None), "model", None)
     rows = {row.pk: row for row in world.objects.values() if model and isinstance(row, model)}
     instance = next(iter(rows.values())) if len(rows) == 1 and operation.method in {"PUT", "PATCH"} else None

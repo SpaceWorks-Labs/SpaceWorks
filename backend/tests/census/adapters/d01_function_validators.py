@@ -22,6 +22,7 @@ class FunctionFixture:
     outside: object = None  # (field, name) -> error codes when an over-length value also fails the function
     entry_key: str = "entry"  # the key a DictField child boundary is probed under (a rule may allow only certain keys)
     inherent: bool = True   # False: the rule refuses the type's generic endpoint cases (date:max ...), so the fixture owns them
+    owns: tuple = ()       # "choices"/"precision": the rule refuses some of that generic group, so ``cases`` covers all of it
 
 
 def _boundary(*args, **kwargs):

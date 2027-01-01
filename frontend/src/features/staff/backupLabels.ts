@@ -1,4 +1,4 @@
-import { t } from "@lingui/core/macro";
+import { plural, t } from "@lingui/core/macro";
 
 const humanize = (value: string) => value.replace(/_/g, " ");
 
@@ -14,6 +14,9 @@ export function backupArchiveStatusLabel(status: string): string {
     default: return humanize(status);
   }
 }
+
+/** A backup made without files the storage had lost: complete, with a warning. */
+export const filesMissingLabel = (count: number) => plural(count, { one: "Complete, # file missing", other: "Complete, # files missing" });
 
 /** Translated wording for a one-space restore `stage`. */
 export function spaceRestoreStageLabel(stage: string): string {

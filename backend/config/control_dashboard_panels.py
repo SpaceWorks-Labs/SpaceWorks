@@ -24,19 +24,21 @@ def _link(route, query=""):
 def backup_status():
     """The newest whole-platform backup, the last backup run, the last drill and off-site copies."""
     try:
+        from apps.backup.lost_files import files_missing
         from apps.backup.models import BackupArchive
         from apps.backup.models_drill import RestoreDrillReport
         from apps.backup.models_offsite import BackupDestination, BackupDestinationUpload
         from apps.backup.models_runs import BackupRun
 
         platform = (BackupArchive.objects.filter(scope=BackupArchive.Scope.DEPLOYMENT, status=BackupArchive.Status.AVAILABLE)
-                    .order_by("-created_at").values_list("created_at", flat=True).first())
+                    .order_by("-created_at").only("created_at", "manifest").first())
         run = BackupRun.objects.order_by("-started_at").values("status", "started_at", "finished_at").first()
         drill = RestoreDrillReport.objects.order_by("-started_at").values("outcome", "started_at").first()
         upload = BackupDestinationUpload.objects.order_by("-pk").values("state").first()
         return {
             "ok": True,
-            "platform_at": platform,
+            "platform_at": platform.created_at if platform else None,
+            "files_missing": files_missing(platform.manifest) if platform else 0,
             "run": run,
             "drill": drill,
             "destinations": BackupDestination.objects.filter(retired_at__isnull=True).count(),

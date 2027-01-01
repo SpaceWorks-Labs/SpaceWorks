@@ -16,7 +16,7 @@
 To restore ONE space, choose it above; its own nightly and on-demand backups are restorable in the app.
 To restore one space from a whole-platform backup: restore via host command (see docs), which adds it as a restore point of that space.{% endblocktranslate %}</p>
 <table><thead><tr><th scope="col">{% translate "Taken" %}</th><th scope="col">{% translate "Kind" %}</th><th scope="col">{% translate "Size" %}</th><th scope="col">{% translate "Restores only on release" %}</th></tr></thead><tbody>
-{% for item in archives %}<tr><td>{{ item.row.completed_at }}</td><td>{{ item.row.get_trigger_display }}</td><td>{{ item.row.size_bytes|filesizeformat }}</td><td>{% if item.release %}{{ item.release }}{% else %}{% translate "Not known" %}{% endif %}{% if item.here == False %}<br>{% translate "This server runs another release." %}{% if item.command %} <code>{{ item.command }}</code>{% endif %}{% endif %}</td></tr>
+{% for item in archives %}<tr><td>{{ item.row.completed_at }}</td><td>{{ item.row.get_trigger_display }}{% if item.files_missing %}<br><strong>{% blocktranslate trimmed count files=item.files_missing %}Complete, {{ files }} file missing{% plural %}Complete, {{ files }} files missing{% endblocktranslate %}</strong>{% endif %}</td><td>{{ item.row.size_bytes|filesizeformat }}</td><td>{% if item.release %}{{ item.release }}{% else %}{% translate "Not known" %}{% endif %}{% if item.here == False %}<br>{% translate "This server runs another release." %}{% if item.command %} <code>{{ item.command }}</code>{% endif %}{% endif %}</td></tr>
 {% empty %}<tr><td colspan="4">{% translate "No whole-platform backups yet." %}</td></tr>{% endfor %}
 </tbody></table>
 

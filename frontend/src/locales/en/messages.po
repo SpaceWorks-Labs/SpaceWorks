@@ -1154,6 +1154,9 @@ msgstr "{count, plural, one {# failed delivery} other {# failed deliveries}}"
 msgid "{count, plural, one {# failure} other {# failures}}"
 msgstr "{count, plural, one {# failure} other {# failures}}"
 
+msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
+msgstr "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
+
 msgid "{count, plural, one {# file attached} other {# files attached}}"
 msgstr "{count, plural, one {# file attached} other {# files attached}}"
 
@@ -1824,6 +1827,9 @@ msgstr "{fileName} is larger than the {maxMegabytes} MB this machine accepts."
 
 msgid "{fileName} is too large."
 msgstr "{fileName} is too large."
+
+msgid "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
+msgstr "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
 
 msgid "{files, plural, one {# file verified} other {# files verified}}"
 msgstr "{files, plural, one {# file verified} other {# files verified}}"
@@ -41402,6 +41408,9 @@ msgstr "New work order"
 
 msgid "Newest"
 msgstr "Newest"
+
+msgid "Newest backup"
+msgstr "Newest backup"
 
 msgid "Newest first"
 msgstr "Newest first"

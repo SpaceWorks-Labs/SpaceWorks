@@ -47,7 +47,7 @@ the live server is never touched.{% endblocktranslate %}</p>
 It does not check the database's own rules about when a row may be added, or links to accounts and other spaces.{% endblocktranslate %}</p>
 <table><thead><tr><th scope="col">{% translate "Started" %}</th><th scope="col">{% translate "Space" %}</th><th scope="col">{% translate "Outcome" %}</th><th scope="col">{% translate "Rows" %}</th></tr></thead><tbody>
 {% for row in drills %}<tr><td><a href="{% url 'admin:backup_restoredrillreport_change' row.pk %}">{{ row.started_at }}</a></td>
-<td>{{ row.makerspace|default:row.makerspace_id_snapshot }}</td><td>{{ row.get_outcome_display }} {{ row.error_code }}</td><td>{{ row.checks.row_total|default:"" }}</td></tr>
+<td>{{ row.makerspace|default:row.makerspace_id_snapshot }}</td><td>{{ row.get_outcome_display }} {{ row.error_code }}{% if row.checks.files_missing %}<br><strong>{% blocktranslate trimmed count files=row.checks.files_missing %}The backup lacks {{ files }} file{% plural %}The backup lacks {{ files }} files{% endblocktranslate %}</strong>{% endif %}</td><td>{{ row.checks.row_total|default:"" }}</td></tr>
 {% empty %}<tr><td colspan="4">{% translate "No drills yet." %}</td></tr>{% endfor %}
 </tbody></table>
 {% endblock %}

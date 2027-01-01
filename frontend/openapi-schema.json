@@ -376503,6 +376503,11 @@
                         "type": "string",
                         "readOnly": true,
                         "description": "Whole-server backups: the command that gets the needed release, when this server runs another."
+                    },
+                    "files_missing": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Files the storage no longer had when the backup was made, so it does not hold them. 0 for a complete one."
                     }
                 },
                 "required": [
@@ -376511,6 +376516,7 @@
                     "created_at",
                     "expires_at",
                     "failure_detail",
+                    "files_missing",
                     "format",
                     "id",
                     "made_with_release",
@@ -483488,6 +483494,10 @@
                     "has_error": {
                         "type": "boolean"
                     },
+                    "files_missing": {
+                        "type": "integer",
+                        "description": "Files the newest whole-server backup does not hold."
+                    },
                     "cadence_minutes": {
                         "type": "integer"
                     }
@@ -483495,6 +483505,7 @@
                 "required": [
                     "automatic_enabled",
                     "cadence_minutes",
+                    "files_missing",
                     "finished_at",
                     "has_error",
                     "last_success_at",

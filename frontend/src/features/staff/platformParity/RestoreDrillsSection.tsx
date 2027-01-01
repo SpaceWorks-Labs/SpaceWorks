@@ -27,6 +27,9 @@ function drillErrorLabel(code: string): string {
   return labels[code] ?? code;
 }
 
+/** The drill passed, but the backup it opened was made without files the storage had lost. */
+const lackingLabel = (files: number) => plural(files, { one: "The backup lacks # file", other: "The backup lacks # files" });
+
 function checksText(report: DrillReport) {
   const parts: string[] = [];
   const rows = report.checks.row_total;
@@ -62,7 +65,8 @@ function Reports() {
       : !rows.length ? <EmptyState message={t`No drills have run yet.`} />
       : <div className="grid gap-3">{rows.map(report => <ListRow key={report.id}
         title={report.makerspace_name ?? t`Space #${ph({ makerspaceId: report.makerspace_id })} (deleted)`}
-        meta={<><DrillTimes report={report} />{checksText(report)}</>}
+        meta={<><DrillTimes report={report} />{checksText(report)}{report.checks.files_missing
+          ? <> <StatusPill tone="warn" label={lackingLabel(report.checks.files_missing)} /></> : null}</>}
         right={<StatusPill label={report.outcome === "passed" ? t`Passed` : t`Failed`} tone={report.outcome === "passed" ? "success" : "danger"} />} />)}
       </div>}
     <Pagination page={page} totalPages={Math.max(1, Math.ceil((list.data?.count ?? 0) / PAGE_SIZE))} onChange={setPage}

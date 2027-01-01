@@ -1154,6 +1154,9 @@ msgstr "{count, plural, one {# fehlgeschlagene Zustellung} other {# fehlgeschlag
 msgid "{count, plural, one {# failure} other {# failures}}"
 msgstr "{count, plural, one {# Fehler} other {# Fehler}}"
 
+msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
+msgstr "{count, plural, one {Vollständig, # Datei fehlt} other {Vollständig, # Dateien fehlen}}"
+
 msgid "{count, plural, one {# file attached} other {# files attached}}"
 msgstr "{count, plural, one {# Datei angehängt} other {# Dateien angehängt}}"
 
@@ -1824,6 +1827,9 @@ msgstr "{fileName} ist größer als die {maxMegabytes} MB, die diese Maschine an
 
 msgid "{fileName} is too large."
 msgstr "{fileName} ist zu groß."
+
+msgid "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
+msgstr "{files, plural, one {Im Backup fehlt # Datei} other {Im Backup fehlen # Dateien}}"
 
 msgid "{files, plural, one {# file verified} other {# files verified}}"
 msgstr "{files, plural, one {# Datei geprüft} other {# Dateien geprüft}}"
@@ -41402,6 +41408,9 @@ msgstr "Neuer Arbeitsauftrag"
 
 msgid "Newest"
 msgstr "Neueste"
+
+msgid "Newest backup"
+msgstr "Neuestes Backup"
 
 msgid "Newest first"
 msgstr "Neueste zuerst"

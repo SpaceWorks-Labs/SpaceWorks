@@ -67,10 +67,15 @@ def _backup_snapshot():
     if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed":
         return {"automatic_enabled": False, "last_success_at": None,
                 "status": "deployment_backup_requires_host_supervisor", "started_at": None,
-                "finished_at": None, "has_error": False, "cadence_minutes": 1440}
-    from apps.backup.models import PlatformBackupSettings
+                "finished_at": None, "has_error": False, "files_missing": 0, "cadence_minutes": 1440}
+    from apps.backup.lost_files import files_missing
+    from apps.backup.models import BackupArchive, PlatformBackupSettings
     from apps.backup.models_runs import BackupRun
+    from apps.backup.operator_notice import bucket_emptied
 
+    latest = BackupArchive.objects.filter(
+        scope=BackupArchive.Scope.DEPLOYMENT, status=BackupArchive.Status.AVAILABLE,
+    ).order_by("-completed_at", "-pk").only("manifest").first()
     config = PlatformBackupSettings.objects.filter(pk=1).first()
     run = BackupRun.objects.order_by("-started_at").first()
     return {
@@ -80,6 +85,8 @@ def _backup_snapshot():
         "started_at": run.started_at if run else None,
         "finished_at": run.finished_at if run else None,
         "has_error": bool(config and config.last_error),
+        "files_missing": files_missing(latest.manifest) if latest else 0,
+        "bucket_emptied": bool(latest and bucket_emptied(latest.manifest)),
         "taken_elsewhere": settings.BACKUPS_TAKEN_ELSEWHERE,
         "cadence_minutes": next(c for n, _, c in SCHEDULED_TASKS
                                 if n == "scheduled-deployment-backup"),

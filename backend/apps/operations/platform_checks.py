@@ -34,6 +34,13 @@ def backup_check(data, now):
         cadence = timedelta(minutes=data["cadence_minutes"])
         status = "error" if age > cadence * 3 else "warn" if age > cadence * 1.5 else "ok"
         message = gettext("Deployment backup is overdue.") if status != "ok" else gettext("Deployment backup is current.")
+        if status == "ok" and data.get("files_missing"):  # decision 2459: a warning; the backup itself is good
+            status, message = "warn", gettext(
+                "The latest deployment backup is complete, but files are missing from the file storage: {count}."
+            ).format(count=data["files_missing"])
+            if data.get("bucket_emptied"):
+                from apps.backup.operator_notice import wrong_bucket_hint
+                message = f"{message} {wrong_bucket_hint()}"
     # The daily mail reads this mark: every other state of a backup has its own mail.
     return [{**result("backup", status, message, PLATFORM_DATA_URL), "switched_off": switched_off}]
 

@@ -5080,6 +5080,7 @@ export type BackupArchive = {
   "made_with_release": string;
   "restores_on_this_release": boolean | null;
   "release_command": string;
+  "files_missing": number;
 };
 
 export type BackupArchiveScopeEnum = "deployment" | "makerspace";
@@ -28926,6 +28927,7 @@ export type PlatformBackupHealth = {
   "started_at": string | null;
   "finished_at": string | null;
   "has_error": boolean;
+  "files_missing": number;
   "cadence_minutes": number;
 };
 

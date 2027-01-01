@@ -1,6 +1,8 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy
 from unfold.admin import ModelAdmin
 
+from apps.backup.lost_files import files_missing
 from apps.backup.models import (
     BackupArchive,
     BackupArtifactComponent,
@@ -29,10 +31,14 @@ class ReadOnlyBackupAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 @admin.register(BackupArchive)
 class BackupArchiveAdmin(ReadOnlyBackupAdmin):
-    list_display = ("id", "scope", "makerspace", "status", "size_bytes", "created_at")
+    list_display = ("id", "scope", "makerspace", "status", "files_missing", "size_bytes", "created_at")
     list_filter = ("scope", "makerspace", "status", "created_at")
     search_fields = ("makerspace__name",)
     readonly_fields = tuple(field.name for field in BackupArchive._meta.fields)
+
+    @admin.display(description=gettext_lazy("Files missing"))
+    def files_missing(self, archive):
+        return files_missing(archive.manifest)
 
     def get_urls(self):
         from django.urls import path

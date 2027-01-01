@@ -6,7 +6,7 @@
     {% else %}
         <dl class="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             <dt>{% translate "Last whole-platform backup" %}</dt>
-            <dd class="font-semibold">{% if control_backups.platform_at %}{{ control_backups.platform_at|date:"j M Y, H:i" }}{% else %}<span class="sw-badge sw-badge--warning">{% translate "None yet" %}</span>{% endif %}</dd>
+            <dd class="font-semibold">{% if control_backups.platform_at %}{{ control_backups.platform_at|date:"j M Y, H:i" }}{% else %}<span class="sw-badge sw-badge--warning">{% translate "None yet" %}</span>{% endif %}{% if control_backups.files_missing %} <span class="sw-badge sw-badge--warning">{% blocktranslate trimmed count files=control_backups.files_missing %}Complete, {{ files }} file missing{% plural %}Complete, {{ files }} files missing{% endblocktranslate %}</span>{% endif %}</dd>
             <dt>{% translate "Last backup run" %}</dt>
             <dd>{% if control_backups.run %}{% with status=control_backups.run.status %}<span class="sw-badge {% if status == 'complete' %}sw-badge--success{% elif status == 'failed' %}sw-badge--danger{% else %}sw-badge--warning{% endif %}">{% if status == 'complete' %}{% translate "Complete" %}{% elif status == 'failed' %}{% translate "Failed" %}{% else %}{% translate "In progress" %}{% endif %}</span>{% endwith %}
                 {{ control_backups.run.started_at|date:"j M Y, H:i" }}{% else %}{% translate "No run yet" %}{% endif %}</dd>

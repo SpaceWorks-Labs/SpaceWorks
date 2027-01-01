@@ -14,6 +14,7 @@ from apps.backup.models import (
     BackupArtifactLedger,
     PlatformBackupSettings,
 )
+from apps.backup.operator_notice import notify_files_missing
 from apps.backup.promotion_validation import (
     validate_artifact_rows,
     validate_frozen_state,
@@ -114,6 +115,7 @@ def _promote_atomic(artifact_id, artifact_ids):
     ))
     from apps.integrations.operation_failure_hooks import backup
     backup(archive)
+    notify_files_missing(archive)
     audit.record(
         archive.requested_by,
         "backup.archive_completed",

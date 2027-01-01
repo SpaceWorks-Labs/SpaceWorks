@@ -4,6 +4,7 @@ from rest_framework import serializers
 
 from apps.backup import release_match
 from apps.backup.key_copies import key_copies, key_copy_due
+from apps.backup.lost_files import files_missing
 from apps.backup.models import (
     ARCHIVE_PURGE_WARNING,
     BackupArchive,
@@ -26,6 +27,8 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
         help_text="Whole-server backups: whether this server runs that release. Null when it cannot be told.")
     release_command = serializers.SerializerMethodField(
         help_text="Whole-server backups: the command that gets the needed release, when this server runs another.")
+    files_missing = serializers.SerializerMethodField(
+        help_text="Files the storage no longer had when the backup was made, so it does not hold them. 0 for a complete one.")
 
     class Meta:
         model = BackupArchive
@@ -33,12 +36,15 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
             "id", "scope", "makerspace", "status", "manifest", "size_bytes",
             "age_encrypted", "failure_detail", "started_at", "completed_at",
             "expires_at", "created_at", "purge_warning", "trigger", "format", "restorable_in_app",
-            "made_with_release", "restores_on_this_release", "release_command",
+            "made_with_release", "restores_on_this_release", "release_command", "files_missing",
         )
         read_only_fields = fields
 
     def get_purge_warning(self, _instance) -> str:
         return ARCHIVE_PURGE_WARNING
+
+    def get_files_missing(self, instance) -> int:
+        return files_missing(instance.manifest)
 
     def get_made_with_release(self, instance) -> str:
         return release_match.made_with(instance.manifest) if self._whole_server(instance) else ""

@@ -21,7 +21,7 @@ are never changed. Every step needs a recent identity check and is recorded in t
     <tr>
       <td>{{ item.archive.completed_at }}</td>
       <td>{% if item.scope == "space" %}{% translate "This space" %}{% else %}{% translate "Whole platform" %}{% endif %}</td>
-      <td>{{ item.archive.get_trigger_display }}</td>
+      <td>{{ item.archive.get_trigger_display }}{% if item.files_missing %}<br><strong>{% blocktranslate trimmed count files=item.files_missing %}Complete, {{ files }} file missing{% plural %}Complete, {{ files }} files missing{% endblocktranslate %}</strong>{% endif %}</td>
       <td>{{ item.archive.size_bytes|filesizeformat }}</td>
       <td>
         {% if item.restorable %}

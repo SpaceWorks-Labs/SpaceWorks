@@ -21,6 +21,8 @@ export type BackupArchive = {
   made_with_release?: string;
   /** Whether this server runs that release; null when it can't be told. */
   restores_on_this_release?: boolean | null;
+  /** Files the storage had lost when it was made, so the backup does not hold them. */
+  files_missing?: number;
   /** The command that gets the needed release, when this server runs another one. */
   release_command?: string;
 };

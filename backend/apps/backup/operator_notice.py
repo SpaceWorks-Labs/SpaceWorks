@@ -6,6 +6,8 @@
   opens a page for a signed-in superadmin: never the file, never an attachment, never a
   download bearer. Spaces get no backup email.
 * A failed restore drill and a new self-host move request always notify.
+* A backup made without files the storage had lost (decision 2459) notifies once, and again only when
+  a later backup of the same scope lacks more files than the one before it.
 
 Platform mail goes through the platform connection on the governance stream; a delivery
 failure is logged and swallowed, never raised into the backup, drill or request flow.
@@ -16,6 +18,7 @@ import time
 from django.core import signing
 from django.db import transaction
 from django.urls import reverse
+from django.utils.translation import gettext, ngettext
 
 from apps.audit import services as audit
 from apps.operations.sweep_isolation import note_failure
@@ -112,6 +115,56 @@ def _archive_ready(archive):
     audit.record(None, "backup.operator_notice_sent", makerspace=archive.makerspace, target=archive,
                  meta={"notice": "archive_ready", "scope": archive.scope, "recipients": sent})
     return sent
+
+
+def notify_files_missing(archive):
+    """After the commit that makes ``archive`` available; the mail itself never undoes the backup."""
+    from .lost_files import files_missing
+    missing = files_missing(archive.manifest)
+    if missing and archive.trigger != "extracted" and missing > files_missing(_manifest_before(archive)):
+        transaction.on_commit(lambda: _mail_files_missing(archive, missing), robust=True)
+
+
+def bucket_emptied(manifest):
+    """True when every file of a bucket is gone that the backup before still held (decision 2460)."""
+    return bool((manifest or {}).get("storage", {}).get("all_gone_buckets"))
+
+
+def wrong_bucket_hint():
+    return gettext("All files of one storage bucket are gone that the previous backup still held. The likely cause is "
+                   "a wrong bucket name in the storage settings (AWS_STORAGE_BUCKET_NAME or PUBLIC_IMAGE_BUCKET).")
+
+
+def _manifest_before(archive):
+    """The previous good backup of the same scope and space; one extracted today holds old data, so it does not count."""
+    from .models import BackupArchive
+    return BackupArchive.objects.filter(
+        scope=archive.scope, makerspace_id=archive.makerspace_id, completed_at__lte=archive.completed_at,
+        status__in=(BackupArchive.Status.AVAILABLE, BackupArchive.Status.EXPIRED),
+    ).exclude(pk=archive.pk).exclude(trigger="extracted").order_by("-completed_at", "-pk").values_list(
+        "manifest", flat=True).first()
+
+
+def _mail_files_missing(archive, missing):
+    from apps.operations.operator_alerts import recipients
+    from config.locale_resolution import override_for
+    sent = 0
+    for user in recipients():
+        with override_for(user=user):
+            where = archive.makerspace.name if archive.makerspace_id else gettext("the whole server")
+            subject = ngettext("Backup complete, {count} file missing", "Backup complete, {count} files missing",
+                               missing).format(count=missing)
+            text = "\n\n".join((
+                gettext("A new backup is complete ({where}), but some files are no longer in the file storage, "
+                        "so the backup does not hold them: {count}.").format(where=where, count=missing),
+                *([wrong_bucket_hint()] if bucket_emptied(archive.manifest) else []),
+                gettext("Everything else is in the backup. An older backup may still hold these files. "
+                        "The newest backup without missing files is kept."),
+                gettext("Open the backups: {url}").format(url=archive_link(archive)),
+                gettext("You get this mail again only when a later backup lacks more files.")))
+            sent += notify_superadmins(subject, text, event="backup_files_missing", emails=[user.email])
+    audit.record(None, "backup.operator_notice_sent", makerspace=archive.makerspace, target=archive,
+                 meta={"notice": "files_missing", "scope": archive.scope, "recipients": sent})
 
 
 def notify_drill_failed(report):

@@ -35,6 +35,7 @@ class PlatformBackupHealthSerializer(serializers.Serializer):
     started_at = serializers.DateTimeField(allow_null=True)
     finished_at = serializers.DateTimeField(allow_null=True)
     has_error = serializers.BooleanField()
+    files_missing = serializers.IntegerField(help_text="Files the newest whole-server backup does not hold.")
     cadence_minutes = serializers.IntegerField()
 
 

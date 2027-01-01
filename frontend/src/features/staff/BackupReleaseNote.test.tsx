@@ -24,6 +24,15 @@ it("says nothing about the release of a one-space backup", () => {
   expect(screen.queryByText(/Restores only on release/)).toBeNull();
 });
 
+it("shows a backup without lost files as complete with a warning", () => {
+  const { rerender } = render(<BackupArchiveRows rows={[archive({ files_missing: 3 })]} onDownload={vi.fn()} />);
+  expect(screen.getByText("Complete, 3 files missing")).toBeInTheDocument();
+  expect(screen.queryByText("Available")).toBeNull();
+  expect(screen.getByRole("button", { name: "Download" })).toBeEnabled();
+  rerender(<BackupArchiveRows rows={[archive({ files_missing: 0 })]} onDownload={vi.fn()} />);
+  expect(screen.getByText("Available")).toBeInTheDocument();
+});
+
 it("does not start a restore that needs another release", () => {
   const onRestore = vi.fn();
   render(<BackupRestoreDialog archives={[other]} pending={false} error={null} onCancel={vi.fn()} onRestore={onRestore} />);

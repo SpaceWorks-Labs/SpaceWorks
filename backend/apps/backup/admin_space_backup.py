@@ -17,6 +17,7 @@ from rest_framework.exceptions import APIException
 from apps.accounts.reauthentication import require_recent_reauth
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateError
 
+from .lost_files import files_missing
 from .models import BackupArchive, BackupRunCoverage, MakerspaceRestoreOperation
 from . import space_restore_services as services
 from .space_restore_people import as_seen_by
@@ -32,7 +33,8 @@ def restore_timeline(space):
         archive__status=BackupArchive.Status.AVAILABLE,
     ).select_related("archive").order_by("-completed_at_snapshot")[:30]
     platform = [{"archive": row.archive, "scope": "platform", "restorable": False} for row in covering]
-    return sorted(own + platform, key=lambda item: item["archive"].completed_at, reverse=True)
+    timeline = [{**item, "files_missing": files_missing(item["archive"].manifest)} for item in own + platform]
+    return sorted(timeline, key=lambda item: item["archive"].completed_at, reverse=True)
 
 
 def _restorable(row):

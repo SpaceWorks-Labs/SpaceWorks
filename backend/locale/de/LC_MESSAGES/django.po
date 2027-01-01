@@ -10208,6 +10208,51 @@ msgstr "Das entpackte Backup hat sich während der Wiederherstellung verändert.
 msgid "Tick \"Restore without these %(count)s files\" to restore without them, or choose another restore point."
 msgstr "Setze das Häkchen „Ohne diese %(count)s Dateien wiederherstellen“, um ohne sie wiederherzustellen, oder wähle einen anderen Wiederherstellungspunkt."
 
+msgid "Files missing"
+msgstr "Fehlende Dateien"
+
+#, python-format
+msgid "Complete, %(files)s file missing"
+msgid_plural "Complete, %(files)s files missing"
+msgstr[0] "Vollständig, %(files)s Datei fehlt"
+msgstr[1] "Vollständig, %(files)s Dateien fehlen"
+
+#, python-format
+msgid "The backup lacks %(files)s file"
+msgid_plural "The backup lacks %(files)s files"
+msgstr[0] "Im Backup fehlt %(files)s Datei"
+msgstr[1] "Im Backup fehlen %(files)s Dateien"
+
+#, python-brace-format
+msgid "The latest deployment backup is complete, but files are missing from the file storage: {count}."
+msgstr "Das neueste Backup des ganzen Servers ist vollständig, aber im Dateispeicher fehlen Dateien: {count}."
+
+msgid "the whole server"
+msgstr "ganzer Server"
+
+#, python-brace-format
+msgid "Backup complete, {count} file missing"
+msgid_plural "Backup complete, {count} files missing"
+msgstr[0] "Backup vollständig, {count} Datei fehlt"
+msgstr[1] "Backup vollständig, {count} Dateien fehlen"
+
+#, python-brace-format
+msgid "A new backup is complete ({where}), but some files are no longer in the file storage, so the backup does not hold them: {count}."
+msgstr "Ein neues Backup ist fertig ({where}), aber einige Dateien sind nicht mehr im Dateispeicher. Diese Dateien fehlen im Backup: {count}."
+
+msgid "Everything else is in the backup. An older backup may still hold these files. The newest backup without missing files is kept."
+msgstr "Alles andere ist im Backup. Ein älteres Backup enthält diese Dateien vielleicht noch. Das neueste Backup ohne fehlende Dateien bleibt erhalten."
+
+msgid "All files of one storage bucket are gone that the previous backup still held. The likely cause is a wrong bucket name in the storage settings (AWS_STORAGE_BUCKET_NAME or PUBLIC_IMAGE_BUCKET)."
+msgstr "Alle Dateien eines Speicher-Buckets fehlen, die das vorige Backup noch enthielt. Wahrscheinlich steht in den Speicher-Einstellungen ein falscher Bucket-Name (AWS_STORAGE_BUCKET_NAME oder PUBLIC_IMAGE_BUCKET)."
+
+#, python-brace-format
+msgid "Open the backups: {url}"
+msgstr "Backups öffnen: {url}"
+
+msgid "You get this mail again only when a later backup lacks more files."
+msgstr "Diese E-Mail kommt erst wieder, wenn in einem späteren Backup mehr Dateien fehlen."
+
 msgid "The backup found that all or most files are not in the storage. This usually means a wrong bucket or wrong storage credentials. Check the storage settings and try again. Nothing was changed."
 msgstr "Das Backup hat festgestellt, dass alle oder die meisten Dateien nicht im Speicher sind. Meist ist dann der falsche Bucket eingestellt oder die Zugangsdaten des Speichers sind falsch. Prüfe die Speicher-Einstellungen und versuche es erneut. Nichts wurde geändert."
 
@@ -39398,3 +39443,21 @@ msgstr "Name beim Umzug nicht übernommen"
 
 msgid "Actor"
 msgstr "Ausgeführt von"
+
+msgid "Bookable space created"
+msgstr "Buchbarer Raum angelegt"
+
+msgid "Bookable space updated"
+msgstr "Buchbarer Raum geändert"
+
+msgid "Bookable space deactivated"
+msgstr "Buchbarer Raum deaktiviert"
+
+msgid "Bookable space reactivated"
+msgstr "Buchbarer Raum wieder aktiviert"
+
+msgid "Bookable space picture updated"
+msgstr "Bild des buchbaren Raums geändert"
+
+msgid "Bookable space picture removed"
+msgstr "Bild des buchbaren Raums entfernt"

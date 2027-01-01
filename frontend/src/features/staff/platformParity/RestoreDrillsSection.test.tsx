@@ -12,7 +12,7 @@ const overview = (configured: boolean) => ({ configured, key_rotation: "On the s
   settings: { restore_drill_interval_days: 30, archive_ready_notice_enabled: false } });
 const reports = [
   { id: 1, makerspace_id: 2, makerspace_name: "North Lab", started_at: "2026-11-01T10:00:00Z", finished_at: "2026-11-01T10:05:00Z",
-    outcome: "passed", error_code: "", checks: { row_total: 120, objects_verified: 8 } },
+    outcome: "passed", error_code: "", checks: { row_total: 120, objects_verified: 8, files_missing: 1 } },
   { id: 2, makerspace_id: 9, makerspace_name: null, started_at: "2026-11-02T10:00:00Z", finished_at: null,
     outcome: "failed", error_code: "archive_unreadable", checks: {} },
 ];
@@ -37,6 +37,7 @@ describe("RestoreDrillsSection", () => {
     expect(screen.getByRole("button", { name: "Run a drill now" })).toBeDisabled();
     expect(await screen.findByText("North Lab")).toBeInTheDocument();
     expect(screen.getByText("Passed")).toBeInTheDocument();
+    expect(screen.getByText("The backup lacks 1 file")).toBeInTheDocument();
     expect(screen.getByText("Failed")).toBeInTheDocument();
     expect(screen.getByText("Space #9 (deleted)")).toBeInTheDocument();
   });

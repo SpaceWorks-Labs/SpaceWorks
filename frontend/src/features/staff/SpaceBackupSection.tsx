@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { EmptyState, ErrorText, ListRow, RelativeTime, StatusPill } from "../../components/ui";
 import { ACTIVE_RESTORE_STAGES, listSpaceBackups, listSpaceRestores, requestSpaceBackup, startSpaceRestore } from "./spaceRestoreApi";
 import { refreshRestoredSpace, SpaceRestoreFlow } from "./SpaceRestoreFlow";
-import { backupArchiveStatusLabel, spaceRestoreStageLabel } from "./backupLabels";
+import { backupArchiveStatusLabel, filesMissingLabel, spaceRestoreStageLabel } from "./backupLabels";
 import type { BackupArchive } from "./backupApi";
 import { BoxArt } from "../../components/BoxSpinner";
 import { isRetryable } from "../../lib/api/errors";
@@ -58,7 +58,8 @@ export function SpaceBackupSection({ makerspaceId }: { makerspaceId: number }) {
     {backups.isSuccess && !points.length ? <EmptyState message={t`No restore points for this space yet. Back it up now, or wait for tonight's backup.`} /> : null}
     <ul className="grid gap-3" aria-label={t`Restore points`}>{points.map(row => <li key={row.id}><ListRow
       title={TRIGGER()[row.trigger] ?? t`Backup`} identity={{ kind: "date", date: row.completed_at ?? row.created_at }}
-      meta={<><RelativeTime date={row.completed_at ?? row.created_at} /> · {row.size_bytes ? `${(row.size_bytes / 1024 / 1024).toFixed(1)} MB` : "—"}</>}
+      meta={<><RelativeTime date={row.completed_at ?? row.created_at} /> · {row.size_bytes ? `${(row.size_bytes / 1024 / 1024).toFixed(1)} MB` : "—"}{row.status === "available" && row.files_missing
+        ? <> <StatusPill tone="warn" label={filesMissingLabel(row.files_missing)} /></> : null}</>}
       right={backingUp(row) ? <StatusPill tone="warn" label={backupArchiveStatusLabel(row.status)} />
         : row.restorable_in_app
         ? <button className="desk-button-danger-outline" type="button" disabled={!restores.data || Boolean(active) || restore.isPending}

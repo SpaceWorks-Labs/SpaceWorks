@@ -39,6 +39,7 @@ class PlatformBackupSettingsAdmin(ReadOnlyBackupAdmin):
 
     def console_view(self, request):
         from apps.makerspaces.servability import servable_queryset
+        from .lost_files import files_missing
         from .release_match import command_for, made_with, restores_here
         from .space_backup_schedule import schedule_overview
 
@@ -53,7 +54,8 @@ class PlatformBackupSettingsAdmin(ReadOnlyBackupAdmin):
             **self.admin_site.each_context(request), "title": "Backup and restore",
             "spaces": servable_queryset().order_by("name"),
             "archives": [{"row": row, "release": made_with(row.manifest), "here": restores_here(row.manifest),
-                          "command": command_for(row.manifest)} for row in archives],
+                          "command": command_for(row.manifest),
+                          "files_missing": files_missing(row.manifest)} for row in archives],
             "schedule": schedule_overview(), "opts": self.model._meta,
         })
 

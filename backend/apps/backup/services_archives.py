@@ -22,6 +22,7 @@ from apps.backup.models import (
     PlatformBackupSettings,
 )
 from apps.backup.operation_lock import deployment_operation_lock
+from apps.backup.operator_notice import notify_files_missing
 from apps.backup.retention import archive_expires_at
 from apps.backup.runs import BackupRunHolderMismatchError
 from apps.backup.services_archive_failures import (
@@ -278,10 +279,9 @@ def _commit_archive_available(archive_id, holder, manifest, size, archive_sha256
     archive.age_encrypted = True
     archive.completed_at = completed_at
     if archive.expires_at is None:
-        archive.expires_at = archive_expires_at(
-            archive, completed_at, PlatformBackupSettings.load().retention_days
-        )
+        archive.expires_at = archive_expires_at(archive, completed_at, PlatformBackupSettings.load().retention_days)
     archive.save()
+    notify_files_missing(archive)
     if archive.backup_run_id is None:
         from apps.integrations.operation_failure_hooks import backup
         backup(archive)

@@ -5,6 +5,7 @@ import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { DashboardLayout } from "../../components/layouts";
 import { type CalloutProps, DataTable, EmptyState, KeyValueCard, ListRow, RelativeTime, StatusPill } from "../../components/ui";
 import { adminQueryState } from "./adminPresentation";
+import { filesMissingLabel } from "./backupLabels";
 import { getPlatformDashboard, getPlatformProblems, usageAmount, type Problem } from "./platformMonitoringApi";
 import { UsageTable } from "./TenantUsagePanel";
 import { PlatformAnalyticsPanels } from "./PlatformAnalyticsPanels";
@@ -87,6 +88,7 @@ export function PlatformDashboardPanel() {
     railContent={data ? <section aria-label={t`Backup and offsite`} className="grid gap-3"><KeyValueCard title={t`Backup status`} items={[
             { label: t`Last backup result`, value: <StatusPill label={data.backup.status_label || backupStatusLabel(data.backup.status)} /> },
             { label: t`Last success`, value: data.backup.last_success_at ? <RelativeTime date={data.backup.last_success_at} /> : t`No execution recorded` },
+            ...(data.backup.files_missing ? [{ label: t`Newest backup`, value: <StatusPill tone="warn" label={filesMissingLabel(data.backup.files_missing)} /> }] : []),
             { label: t`Automatic backups`, value: <StatusPill label={data.backup.automatic_enabled ? t`On` : t`Off`} tone={data.backup.automatic_enabled ? "success" : "neutral"} /> },
             ...data.offsite.map(row => ({ label: row.name, value: <><StatusPill label={offsiteStateLabel(row.state)} tone={row.has_error ? "warn" : "neutral"} />{row.has_error ? t` · Needs attention` : ""} … {row.verified_at ? <RelativeTime date={row.verified_at} /> : t`No verification recorded`}</> })),
             ...(!data.offsite.length ? [{ label: t`Offsite destinations`, value: t`No offsite destinations configured.` }] : []),

@@ -11,8 +11,10 @@ from tests.rbac_f6_helpers import community_member
 pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_auth, pytest.mark.area_events]
 
 
-@pytest.mark.parametrize("who,status", [("space_manager", 200), ("machine_manager", 403), ("member", 404),
-                                        ("foreign", 404)])
+# An event id is staff-addressed (decisions 625, 733): a person with no staff role gets the uniform 403 whether or not
+# the event exists, so the answer is compared with that of a missing id.
+@pytest.mark.parametrize("who,status", [("space_manager", 200), ("machine_manager", 403), ("member", 403),
+                                        ("foreign", 403)])
 def test_the_stage_form_list_refuses_without_the_event_right(who, status):
     space = live_space("d07-stage-list", {"events", "member_accounts"})
     event = make_event(space)
@@ -24,5 +26,10 @@ def test_the_stage_form_list_refuses_without_the_event_right(who, status):
     else:
         actor = staff_account(space, "d07-stage-actor", who)
     url = reverse("admin-event-stage-form-list", kwargs={"pk": event.pk})
+    client = clients_for(actor, space)["browser"]
 
-    assert clients_for(actor, space)["browser"].get(url).status_code == status
+    response = client.get(url)
+    assert response.status_code == status
+    if who in {"member", "foreign"}:
+        missing = client.get(reverse("admin-event-stage-form-list", kwargs={"pk": event.pk + 100_000}))
+        assert (missing.status_code, missing.content) == (response.status_code, response.content)

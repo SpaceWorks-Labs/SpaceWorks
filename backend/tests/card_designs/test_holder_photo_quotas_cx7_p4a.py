@@ -1,4 +1,7 @@
-"""Member/event holder photos: refuse quotas before final byte writes or consent changes."""
+"""Member/event holder photos: a quota refusal changes no row, count or consent.
+
+An event photo is refused before its bytes are written. A member photo is written with no space lock held (so storage
+never blocks the space), so a refused one is left claimed by the released-file sweep, which deletes it."""
 from unittest.mock import Mock
 
 import pytest
@@ -12,6 +15,8 @@ from apps.events.models import Event, EventRegistration
 from apps.events.models_id_cards import EventIdCard
 from apps.makerspaces import member_card_storage
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MemberCard
+from apps.makerspaces.models_purge_receipts import TenantPurgeObjectReceipt
+from apps.makerspaces.purge_object_receipts import DONE
 from tests.limits_0120.creator_races_cx7 import race_creators
 from tests.return_helpers import make_member, make_space
 
@@ -59,6 +64,11 @@ def attach(kind, actor, card, size, monkeypatch):
         object_key=f"member-cards/{card.makerspace_id}/p4a-{card.pk}", content_type="image/png", consent=True)
 
 
+def swept(key):
+    """Whether the released-file sweep still owns these bytes (no row kept them)."""
+    return TenantPurgeObjectReceipt.objects.filter(object_key=key).exclude(next_reconcile_at=DONE).exists()
+
+
 def snapshot(space, model):
     return (Makerspace.objects.get(pk=space.pk).storage_bytes_used,
             list(model.objects.order_by("pk").values()),
@@ -77,7 +87,11 @@ def test_holder_photo_max_next_has_no_final_write_metadata_or_consent_change(
         attach(kind, actor, cards[1], 11 if key == "upload_bytes" else 1, monkeypatch)
     assert (raised.value.status_code, str(raised.value.detail["code"])) == (status, code)
     assert snapshot(space, type(cards[0])) == before
-    put.assert_not_called()
+    if kind == "member" and key != "upload_bytes":
+        put.assert_called_once()
+        assert swept(put.call_args.args[0])
+    else:
+        put.assert_not_called()
     assert before[0] == 10
 
 
@@ -100,7 +114,10 @@ def test_holder_photo_creators_race_at_last_slot(kind, key, status, code, settin
     assert race_creators(create) == [(201, "created"), (status, code)]
     assert Makerspace.objects.get(pk=space.pk).storage_bytes_used == 10
     assert type(cards[0]).objects.exclude(photo_object_key="").count() == 1
-    assert put.call_count == 1
+    if kind == "member":  # both were written; only the refused one is left to the sweep
+        assert sorted(swept(call.args[0]) for call in put.call_args_list) == [False, True]
+    else:
+        assert put.call_count == 1
 
 
 @pytest.mark.parametrize("kind", ["member", "event"])

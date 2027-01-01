@@ -67,6 +67,17 @@ def error_codes(value):
     return value.code
 
 
+# The sign-in routes refuse a larger body before reading or counting it (apps/accounts/sign_in_target.py).
+SIGN_IN_LIMIT = 16 * 1024
+
+
+def assert_too_large(response, previous):
+    assert response.status_code == 413
+    assert json.loads(response.content)["code"] == "payload_too_large"
+    assert dict(response.cookies) == {}
+    assert_effects(previous, [])
+
+
 def send(operation, body):
     cache.clear()  # Independent throttle budgets, using the real throttle classes.
     return APIClient().generic(operation.method, operation.path, body,
@@ -98,7 +109,11 @@ def assert_effects(previous, expected_actions):
 def test_login_rejects_nonobjects_without_creating_people_or_sessions(operation, payload):
     label, value = payload
     previous = before()
-    response = send(operation, json.dumps(value, ensure_ascii=False).encode("utf-8"))
+    raw = json.dumps(value, ensure_ascii=False).encode("utf-8")
+    response = send(operation, raw)
+    if len(raw) > SIGN_IN_LIMIT:
+        assert_too_large(response, previous)
+        return
     assert response.status_code == 400
     assert error_codes(response.data) == {"non_field_errors": ["null" if label == "null" else "invalid"]}
     assert_effects(previous, ["auth.login_failed"])
@@ -120,8 +135,14 @@ def test_login_refuses_malformed_json_before_recording_an_auth_attempt(operation
                    reason="CENSUS-D09-1: default JSONParser does not type interpreter depth exhaustion")
 def test_login_deep_json_requires_credentials_without_creating_users_or_tokens(operation):
     previous = before()
-    response = send(operation, DEEP_JSON)
-    if not decoder_accepts(DEEP_JSON):
+    assert len(DEEP_JSON) > SIGN_IN_LIMIT
+    assert_too_large(send(operation, DEEP_JSON), previous)
+    # The deepest document a sign-in can still carry reaches the parser.
+    deep = b'{"child":' * 1500 + b'0' + b'}' * 1500
+    assert len(deep) <= SIGN_IN_LIMIT
+    previous = before()
+    response = send(operation, deep)
+    if not decoder_accepts(deep):
         assert (response.status_code, response.data["code"]) == (400, "parse_error")
         assert_effects(previous, [])
         return

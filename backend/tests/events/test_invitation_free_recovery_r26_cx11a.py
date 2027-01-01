@@ -10,6 +10,7 @@ from django.db import connection
 from django.utils import timezone, translation
 
 from apps.events.orders_attendees import prepare_invite, claim_url
+from apps.events.models import Event
 from apps.events.orders_claims import find_claim
 from apps.integrations.delivery_content import content
 from apps.integrations.mail_providers.budget import models, reserve, settle, reset_at
@@ -31,6 +32,9 @@ pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events,
 def test_free_drain_preserves_original_invitation_through_known_deferral(kind, reason, settings, monkeypatch):
     monkeypatch.setattr(EmailMultiAlternatives, "send", lambda *a, **k: 1)
     world = held_invitation(kind)
+    # A monthly deferral can be 31 days long, and a claim mail for an event that is over is rightly dropped.
+    later = timezone.now() + timedelta(days=60)
+    Event.objects.filter(pk=world.seat.event_id).update(starts_at=later, ends_at=later + timedelta(hours=2))
     before = frozen(world)
     cfg = PlatformEmailSettings.load()
     cfg.email_provider = "resend"

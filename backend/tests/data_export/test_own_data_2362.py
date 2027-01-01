@@ -91,7 +91,7 @@ def test_a_former_member_hears_that_their_file_is_ready(monkeypatch):
     job = "0b0f7b0e-0000-4000-8000-000000000001"
     ready = SimpleNamespace(filter=lambda **_: SimpleNamespace(values_list=lambda *_, **__: [job]))
     monkeypatch.setattr(notifications_l4, "_load_membership", lambda _envelope: membership)
-    monkeypatch.setattr(notifications_l4, "scoped", lambda *_: ready)
+    monkeypatch.setattr(notifications_l4, "scoped", lambda *_, **_more: ready)
     envelope = SimpleNamespace(event="data_export_ready", recipient_id=9, makerspace_id=4,
                                revision=notifications_l4.revision(7, job))
     assert notifications_l4._data_export_eligible(envelope)

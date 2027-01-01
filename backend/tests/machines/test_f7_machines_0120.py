@@ -37,7 +37,7 @@ def test_adult_instructor_passes(monkeypatch):
 @__import__("pytest").mark.skip(reason="Decision 319: certification gating retired (machine access grants replace it); see tests/parity_0120/machine_access.")
 def test_resubmit_reruns_intake_gates(monkeypatch):
     calls = []
-    monkeypatch.setattr("apps.machines.job_intake.require_member_job_gate", lambda *a: calls.append("gate"))
+    monkeypatch.setattr("apps.machines.job_intake.require_member_job_gate", lambda *a, **_more: calls.append("gate"))
     monkeypatch.setattr("apps.machines.certifications.require_certification_for_member",
                         lambda *a, **k: calls.append("cert"))
     machine_type = SimpleNamespace()

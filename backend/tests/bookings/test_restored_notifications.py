@@ -57,7 +57,7 @@ def cancelled(monkeypatch, status="confirmed"):
     # Keep the real outbox boundary; SMTP is the only transport replaced below.
     monkeypatch.setattr("apps.integrations.dispatch_outbox._enqueue", lambda pk: None)
     monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection",
-                        lambda makerspace: (None, "staff@example.test"))
+                        lambda makerspace, **_more: (None, "staff@example.test"))
     send = Mock(return_value=1)
     monkeypatch.setattr(EmailMultiAlternatives, "send", send)
     message = Mock(wraps=EmailMultiAlternatives)

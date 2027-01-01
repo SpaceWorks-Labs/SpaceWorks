@@ -48,7 +48,7 @@ def replay_env(settings, monkeypatch):
     monkeypatch.setattr("apps.evidence.services_upload.presigned_upload", presign)
     monkeypatch.setattr("apps.hardware_requests.replay_prepare.presigned_upload", presign)
     monkeypatch.setattr("apps.evidence.storage.delete_object", lambda key: None)
-    monkeypatch.setattr("apps.evidence.storage.copy_object", lambda src, dst: None)
+    monkeypatch.setattr("apps.evidence.storage.copy_object", lambda src, dst, **_more: None)
     monkeypatch.setattr("apps.hardware_requests.notifications.notify_request_issued", lambda row: None)
     monkeypatch.setattr("apps.hardware_requests.notifications.notify_request_returned", lambda row: None)
     return SimpleNamespace(space=space, user=user, station=station, credential=credential, lease=lease,

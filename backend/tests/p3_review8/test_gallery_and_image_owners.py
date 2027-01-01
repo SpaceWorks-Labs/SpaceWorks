@@ -45,7 +45,7 @@ def signed_image_store(image_store, settings, monkeypatch):
         assert Bucket == settings.PUBLIC_IMAGE_BUCKET
         return put(Bucket=Bucket, Key=Key, Body=Body, ContentType=ContentType, IfNoneMatch=IfNoneMatch)
 
-    def delete_versions(_client, *, bucket, key):
+    def delete_versions(_client, *, bucket, key, **_more):
         assert bucket == bucket_for(key)
         image_store.objects.pop(key, None)
         return SimpleNamespace(absence_confirmed=True)

@@ -47,7 +47,7 @@ def native(space, monkeypatch, settings, *, event_type="email.bounced", event_id
     settings.EMAIL_PROVIDER_WEBHOOKS_ENABLED = True
     from apps.integrations.mail_providers import selection
     config = SimpleNamespace(provider="resend", credentials={"webhook_secret": "whsec_" + base64.b64encode(KEY).decode()})
-    monkeypatch.setattr(selection, "stored_config", lambda makerspace, tenant: config)
+    monkeypatch.setattr(selection, "stored_config", lambda makerspace, tenant=False: config)
     raw = json.dumps({"type": event_type, "data": {"email_id": "opaque-id"}}).encode()
     stamp = str(int(time.time()))
     signature = base64.b64encode(hmac.new(KEY, event_id.encode() + b"." + stamp.encode() + b"." + raw,

@@ -23,9 +23,9 @@ def card(monkeypatch):
     monkeypatch.setattr(invites.IdProgrammeCard, "objects", cards)
     monkeypatch.setattr(invites, "lock_audited_rows", lambda rows, role: SimpleNamespace(first=lambda: row))
     monkeypatch.setattr(invites.transaction, "atomic", nullcontext)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space, **_more: True)
     monkeypatch.setattr("apps.card_designs.switches.programmes_on", lambda space: True)
-    monkeypatch.setattr("config.locale_resolution.override_for", lambda **kwargs: nullcontext())
+    monkeypatch.setattr("config.locale_resolution.override_for", lambda *_rest, **kwargs: nullcontext())
     row.mail = []
     monkeypatch.setattr(EmailLog, "objects", _Rows(row.mail))
     return row

@@ -124,7 +124,7 @@ def test_a_returning_walk_in_refused_a_pass_is_neutral_at_the_desk(monkeypatch):
 
     person = SimpleNamespace(pk=3, access_status="active", AccessStatus=SimpleNamespace(ACTIVE="active"))
 
-    def refuse(*_):
+    def refuse(*_, **_more):
         raise CommunityError("guardian_consent_expired", "Exact.", 403)
     monkeypatch.setattr(walk_in_matching, "matching_walk_ins", lambda *_: [person])
     monkeypatch.setattr(MakerspaceMembership.objects, "filter", lambda **_: SimpleNamespace(first=lambda: None))

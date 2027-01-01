@@ -51,7 +51,7 @@ def test_only_whole_space_staff_confirm_a_count(limits, monkeypatch):
 
 def test_an_open_drawer_hides_its_expected_total_from_limited_staff(limits, monkeypatch):
     from apps.shop.serializers_cash import ShopCashSessionSerializer
-    monkeypatch.setattr(services_cash, "expected_cash", lambda session: (Decimal("740.00"), 0, 0))
+    monkeypatch.setattr(services_cash, "expected_cash", lambda session, **_more: (Decimal("740.00"), 0, 0))
     session = ShopCashSession(pk=1, makerspace_id=7, status=ShopCashSession.Status.OPEN, currency="inr", opening_float=0)
     shown = lambda: ShopCashSessionSerializer(session, context={"request": NS(user=ACTOR)}).data  # noqa: E731
     assert shown()["expected_now"] == "740.00"

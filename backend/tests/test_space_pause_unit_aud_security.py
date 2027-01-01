@@ -119,7 +119,7 @@ def test_a_one_space_archive_never_stops_the_server(monkeypatch, modes, expected
         finally:
             steps.append("reopened")
 
-    def copy(*_args):
+    def copy(*_args, **_more):
         raise _Stop
 
     _modes(monkeypatch, modes)

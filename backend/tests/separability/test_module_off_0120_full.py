@@ -174,7 +174,7 @@ def test_guest_pass_sweep_skips_spaces_with_passes_off(monkeypatch):
     from apps.makerspaces import guest_pass_lifecycle, guest_pass_sweeps
 
     seen = []
-    monkeypatch.setattr(guest_pass_lifecycle, "expire_due_passes", lambda space, now: seen.append(space.pk) or 0)
+    monkeypatch.setattr(guest_pass_lifecycle, "expire_due_passes", lambda space, now, **_more: seen.append(space.pk) or 0)
     monkeypatch.setattr("apps.makerspaces.notifications_guest_passes.send_expiring_notices",
                         lambda now, makerspace=None: 0)
     monkeypatch.setattr("apps.hardware_requests.guest_liability.record_outstanding_at_pass_end",

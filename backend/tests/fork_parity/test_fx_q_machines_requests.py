@@ -502,10 +502,10 @@ def test_m02_membership_sweep_resumes_after_failed_expiry_and_runs_settlement(mo
     Payment.objects.filter(pk=paid.admission_payment_id).update(status=Payment.Status.PAID_ONLINE)
     real_close = admission_payments.close_admission
 
-    def close(actor, row, state):
+    def close(actor, row, state='canceled', **_more):
         if row.pk == older.pk:
             raise RuntimeError("temporary expiry failure")
-        return real_close(actor, row, state)
+        return real_close(actor, row, state, **_more)
 
     def sweep():
         # Past the 14 days to pay and the week after them (decision 2333); the settled row's expiry is still ahead.

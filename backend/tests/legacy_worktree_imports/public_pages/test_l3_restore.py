@@ -30,7 +30,7 @@ def test_producer_reference_reconstruction_never_disables_a_live_trigger():
 @pytest.mark.parametrize("entry", ["compound", "readable_main"])
 def test_semantic_failure_blocks_restore_verification_checkpoint(monkeypatch, entry):
     observed = []
-    def refuse_candidate(*, using):
+    def refuse_candidate(*, using='default'):
         observed.append(using)
         raise BackupBuildError("Invalid candidate page graph")
     monkeypatch.setattr("apps.backup.public_page_verification.verify_public_pages", refuse_candidate)

@@ -248,7 +248,7 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(space_restore_apply, "apply_space_restore",
                         lambda makerspace, archive, *, spare=None: steps.append("rows") or {})
     monkeypatch.setattr(loan_context_integrity, "validate_loan_context_import", lambda _pk: None)
-    monkeypatch.setattr(loan_context_generations, "rotate", lambda _space: None)
+    monkeypatch.setattr(loan_context_generations, "rotate", lambda _space, *_rest: None)
     monkeypatch.setattr(station_revocation, "revoke_station_credentials", lambda **_k: 0)
     monkeypatch.setattr(space_restore_payment_notice, "account_before", lambda _space: None)
     monkeypatch.setattr(space_restore_payment_notice, "tell_after_restore", lambda *_a: None)
@@ -256,8 +256,8 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(objects, "named_files", lambda _pk: (named, before))
     monkeypatch.setattr(objects, "referenced_keys", lambda _pk: named)
     monkeypatch.setattr(objects, "restore_objects",
-                        lambda *_a, allowed_keys: steps.append(("upload", allowed_keys)) or dict(done))
-    monkeypatch.setattr(leftovers, "delete_files_of_removed_rows", lambda op, uploaded: steps.append(
+                        lambda *_a, allowed_keys, **_more: steps.append(("upload", allowed_keys)) or dict(done))
+    monkeypatch.setattr(leftovers, "delete_files_of_removed_rows", lambda op, uploaded=None: steps.append(
         ("delete", op.files_to_delete, uploaded)) or {"objects_deleted": 1})
     op = SimpleNamespace(pk="op", makerspace=SimpleNamespace(pk=7), makerspace_id=7, archive=None, confirmed_by=None,
                          preview_fingerprint="same", snapshot_at=None, report={}, files_to_delete=[["private", "before"]])

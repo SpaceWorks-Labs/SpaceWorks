@@ -78,7 +78,7 @@ def test_reminder_import_does_not_retain_a_temporary_template_renderer(monkeypat
         # A lazily imported module must not capture another test's temporary
         # renderer and replace resource/time content in every later reminder.
         with monkeypatch.context() as patch:
-            patch.setattr("apps.integrations.email_templates.render", lambda *_: {
+            patch.setattr("apps.integrations.email_templates.render", lambda *_, **_more: {
                 "subject": "Update", "text_body": "Body", "html_body": "",
             })
             reload(reminder_envelopes)

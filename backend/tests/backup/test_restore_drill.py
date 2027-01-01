@@ -81,7 +81,7 @@ def test_a_failed_drill_is_reported_and_tells_the_superadmin(restore_keys, monke
     archive.refresh_from_db()
     sent = []
     monkeypatch.setattr("apps.backup.operator_notice.notify_superadmins",
-                        lambda subject, text, *, event: sent.append(event) or 1)
+                        lambda subject, text, *, event, **_more: sent.append(event) or 1)
     report = restore_drill.run_drill(archive)
     assert (report.outcome, report.error_code) == ("failed", "archive_digest_mismatch")
     assert sent == ["backup_drill_failed"]

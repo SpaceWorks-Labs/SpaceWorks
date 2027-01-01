@@ -54,7 +54,7 @@ def test_queued_job_rechecks_access_and_replay_does_not_duplicate_failure(subjec
         deletions.append(key)
         return True
 
-    def upload(key, path):
+    def upload(key, path, *_rest):
         pytest.fail("An export refused for lost access must never upload an archive.")
 
     monkeypatch.setattr(storage, "delete_object", delete)
@@ -108,7 +108,7 @@ def test_available_subject_export_survives_switch_off_and_is_readable_on_again(s
     settings.DATA_EXPORT_DOWNLOAD_TTL_SECONDS = 600
     uploads, signatures = [], []
 
-    def upload(key, path):
+    def upload(key, path, *_rest):
         uploads.append((key, path.stat().st_size))
 
     def sign(key, ttl):

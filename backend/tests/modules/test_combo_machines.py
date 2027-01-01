@@ -49,7 +49,7 @@ def test_receiving_a_printer_is_charged_to_the_machine_quota(monkeypatch):
     calls = []
     monkeypatch.setattr(
         machine_procurement.limits, "check_quota",
-        lambda makerspace, key, *, adding=1: calls.append((makerspace.pk, key, adding)),
+        lambda makerspace, key, *, adding=1, **_more: calls.append((makerspace.pk, key, adding)),
     )
 
     response = authenticated_client(actor).post(move_printing_url(item), PRINTER, format="json")

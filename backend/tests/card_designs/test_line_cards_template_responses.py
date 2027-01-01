@@ -14,7 +14,7 @@ def test_private_template_detail_and_export_disallow_caching(monkeypatch):
     row = SimpleNamespace(pk=7)
     request = SimpleNamespace(user=object())
     monkeypatch.setattr(views_templates, "row_for", lambda user, pk: (object(), row))
-    monkeypatch.setattr(views_templates.templates, "row_dict", lambda template, document: {"document": {}})
+    monkeypatch.setattr(views_templates.templates, "row_dict", lambda template, document=False: {"document": {}})
     monkeypatch.setattr(views_templates.templates_files, "export_file", lambda space, template: {"images": {}})
     for view in (views_templates.CardTemplateDetailView(), views_templates.CardTemplateExportView()):
         response = view.get(request, row.pk)

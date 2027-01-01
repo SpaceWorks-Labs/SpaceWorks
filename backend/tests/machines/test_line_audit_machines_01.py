@@ -134,7 +134,7 @@ def test_consumable_actual_replay_checks_attributes(monkeypatch):
     monkeypatch.setattr(consumable_usage.Usage.objects, "filter", lambda **_: [existing])
     monkeypatch.setattr(
         consumable_usage, "parse_entries",
-        lambda _, __, entries: [(definition, 1, {"material": entries[0]})],
+        lambda _, __, entries, **_more: [(definition, 1, {"material": entries[0]})],
     )
 
     assert consumable_usage.validate_actuals(request, ["PLA"], source="staff") == []
@@ -148,10 +148,10 @@ def test_completion_uses_quoted_currency_after_space_currency_changes(monkeypatc
     job = SimpleNamespace(prepay=False)
     quoted = SimpleNamespace(total=100, currency="INR")
     actual = SimpleNamespace(total=50, currency="USD")
-    monkeypatch.setattr(service_payments, "service_quote", lambda _: actual)
+    monkeypatch.setattr(service_payments, "service_quote", lambda _, **_more: actual)
     monkeypatch.setattr(job_charges, "frozen", lambda _: quoted)
     monkeypatch.setattr(job_charges, "_raise_frozen", lambda *args, **_: args[2])
-    monkeypatch.setattr(service_payments, "create_for_completed_request", lambda *_: actual)
+    monkeypatch.setattr(service_payments, "create_for_completed_request", lambda *_, **_more: actual)
 
     assert job_charges.charge_completed(job, None) is quoted
 
@@ -1003,7 +1003,7 @@ def test_member_job_list_handles_numeric_lookalikes_and_out_of_range_ids(monkeyp
 
     monkeypatch.setattr(views_jobs, "_require_owner_session", lambda request: request.user)
     monkeypatch.setattr(views_jobs, "_member_rows", lambda _: Rows([{"id": 1}]))
-    monkeypatch.setattr(views_jobs, "_render", lambda rows, _, many: rows)
+    monkeypatch.setattr(views_jobs, "_render", lambda rows, _, many=False: rows)
     for value, expected in (("²", [{"id": 1}]), ("9" * 6000, [])):
         request = SimpleNamespace(user=object(), query_params={"makerspace": value})
         response = views_jobs.MemberJobListView().get(request)
@@ -1085,7 +1085,7 @@ def test_session_payment_projection_rejects_a_cross_tenant_payment(monkeypatch):
         return Charges([SimpleNamespace(subject_id=1, makerspace_id=4), SimpleNamespace(subject_id=3, makerspace_id=4)])
 
     monkeypatch.setattr(Payment.objects, "filter", payment_rows)
-    monkeypatch.setattr(views, "MemberSessionSerializer", lambda *_, context, **__: SimpleNamespace(data=context))
+    monkeypatch.setattr(views, "MemberSessionSerializer", lambda *_, context=None, **__: SimpleNamespace(data=context))
     rows = [SimpleNamespace(pk=1, makerspace_id=2, billable=True, ended_at=True),
             SimpleNamespace(pk=3, makerspace_id=4, billable=True, ended_at=True)]
     assert set(views._render(rows, many=True)["payments"]) == {3}
@@ -1274,7 +1274,7 @@ def test_stock_picker_never_offers_archived_or_asset_tracked_products(monkeypatc
     monkeypatch.setattr(views.profiles, "space_and_type", lambda *_, **__: (space, kind))
     monkeypatch.setattr(views.profiles, "pools_for", lambda *_: SimpleNamespace(order_by=lambda *_: []))
     monkeypatch.setattr(views.rbac, "can", lambda *_: True)
-    monkeypatch.setattr(views.rbac, "scope_verified_tenant", lambda *_: SimpleNamespace(filter=stock_filter))
+    monkeypatch.setattr(views.rbac, "scope_verified_tenant", lambda *_, **_more: SimpleNamespace(filter=stock_filter))
     monkeypatch.setattr(InventoryProduct.objects, "all", lambda: None)
     request = SimpleNamespace(user=object(), query_params={"q": " sheet "})
     response = views.TypeConsumableStockOptionsView().get(request, 1, 2)

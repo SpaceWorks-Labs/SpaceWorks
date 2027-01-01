@@ -158,7 +158,7 @@ def test_a_new_pinned_notice_is_announced_once_through_the_broadcast_channel(wor
     space, _, client, member, _ = world
     sent = []
     monkeypatch.setattr("apps.makerspaces.notifications_p2_broadcasts.notify_broadcast",
-                        lambda broadcast, *, user_id, segment: sent.append((broadcast.pk, user_id)))
+                        lambda broadcast, *, user_id, segment, **_more: sent.append((broadcast.pk, user_id)))
     unpinned = post(client, space, pinned=False)
     assert sent == [] and unpinned.data["announced_at"] is None
     created = post(client, space, pinned=True, body="Read this")

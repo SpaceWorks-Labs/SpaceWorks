@@ -140,7 +140,7 @@ def storage(monkeypatch):
     monkeypatch.setattr(public_image_storage, "finalize_upload", lambda key: SimpleNamespace(status="ok"))
     monkeypatch.setattr(public_image_storage, "sniff_is_valid_image", lambda key: True)
     monkeypatch.setattr(public_image_storage, "delete_object", lambda key: None)
-    monkeypatch.setattr(public_image_storage, "release_public_image_on_commit", lambda space, key: None)
+    monkeypatch.setattr(public_image_storage, "release_public_image_on_commit", lambda space, key, *_rest: None)
 
 
 def key_for(space, name):

@@ -28,7 +28,7 @@ def email_delivery(contract, monkeypatch, settings):
     monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *_: None)
     monkeypatch.setattr("apps.integrations.dispatch_outbox._enqueue", lambda *_: None)
     connection = get_connection("django.core.mail.backends.locmem.EmailBackend")
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_: (connection, "sender@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_, **_more: (connection, "sender@example.test"))
     contract.space.enabled_modules = sorted(set(contract.space.enabled_modules) | {"email", "notifications"})
     contract.space.save(update_fields=["enabled_modules"])
     NotificationPreference.objects.create(makerspace=contract.space, user=contract.user,

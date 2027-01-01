@@ -46,7 +46,7 @@ def shown(monkeypatch):
 
     def rows(listed, own):
         monkeypatch.setattr(website_visibility, "listed_events", lambda space: Events(map(_event, listed)))
-        monkeypatch.setattr(public_catalog, "public_events_for", lambda organization: Events(map(_event, own)))
+        monkeypatch.setattr(public_catalog, "public_events_for", lambda organization, **_more: Events(map(_event, own)))
         return [(row["title"], row["organized"]) for row in payload._events(SPACE, object())]
     return rows
 

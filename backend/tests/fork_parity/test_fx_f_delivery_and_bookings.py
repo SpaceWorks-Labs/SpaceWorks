@@ -60,7 +60,7 @@ def test_booking_reactivation_is_audited_and_grants_no_access_to_other_tenants()
 def mail_space(settings, monkeypatch):
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
     settings.MANAGED_PLANS_ENABLED = False
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_: (None, "sender@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_, **_more: (None, "sender@example.test"))
     return tenant("fx-f-email")
 
 

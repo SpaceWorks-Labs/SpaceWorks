@@ -22,7 +22,7 @@ def test_a_repeated_part_is_recorded_once(monkeypatch, kind):
     monkeypatch.setattr(services_work.areas, "require", lambda *args: None)
     monkeypatch.setattr(services_work, "_product", lambda _issue, pk: SimpleNamespace(pk=pk, name="Bulb"))
     monkeypatch.setattr(services_work, "_to_buy", lambda *args: taken.append(1))
-    monkeypatch.setattr("apps.inventory.availability.consume_available", lambda *args: taken.append(1))
+    monkeypatch.setattr("apps.inventory.availability.consume_available", lambda *args, **_more: taken.append(1))
 
     def send(key, actor, quantity=1):
         return services_work.record_part.__wrapped__(actor, issue, kind=kind, quantity=quantity, product_id=5, idempotency_key=key)

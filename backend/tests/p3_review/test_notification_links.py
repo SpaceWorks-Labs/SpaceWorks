@@ -27,7 +27,7 @@ def test_staff_and_item_links_use_canonical_tenant_routes(settings, monkeypatch,
         assert staff_link(home, tab) == f"{local}/admin/{tab}"
         assert external_links(home, {"link": staff_link(home, tab)})["link"] == f"{base}/admin/{tab}"
     assert _staff_link(home, SimpleNamespace(pk=42)) == f"{local}/admin/events?event=42"
-    monkeypatch.setattr("apps.bookings.notifications.render", lambda *_: {"subject": "Update", "text_body": "Body"})
+    monkeypatch.setattr("apps.bookings.notifications.render", lambda *_, **_more: {"subject": "Update", "text_body": "Body"})
     booking = SimpleNamespace(space=SimpleNamespace(makerspace=home), space_id=8, pk=9, status="pending")
     assert staff_content(booking, "created", {})["link"] == f"{local}/admin/bookings?view=requests&status=pending"
     captured = []

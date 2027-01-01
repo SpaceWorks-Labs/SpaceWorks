@@ -97,7 +97,7 @@ def test_return_reminder_cron_sends_due_reminder_and_marks_request(monkeypatch):
     archived_request = make_overdue_request(archived_space, archived_product)
     monkeypatch.setattr(
         "apps.hardware_requests.notifications.notify_return_due",
-        lambda request: True,
+        lambda request, **_more: True,
     )
 
     response = APIClient().post(

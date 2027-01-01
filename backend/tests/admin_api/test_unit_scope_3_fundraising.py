@@ -58,7 +58,7 @@ def test_a_sponsor_is_read_by_limited_staff_and_changed_by_whole_space_staff(lim
     from apps.makerspaces import servability
     from apps.payments.donations import gates
     monkeypatch.setattr(gates.rbac, "scope_by_visibility_or_action", lambda *args, **kwargs: None)
-    monkeypatch.setattr(servability, "servable_queryset", lambda rows=None: NS(first=lambda: SPACE))
+    monkeypatch.setattr(servability, "servable_queryset", lambda rows=None, **_more: NS(first=lambda: SPACE))
     monkeypatch.setattr(gates, "require_feature", lambda *args: None)
     assert gates.staff_space(ACTOR, 7, gates.SPONSORS, record=True) is SPACE
     limits.narrow = {A.MANAGE_DONATIONS, A.VIEW_FINANCE, A.RECORD_PAYMENT}

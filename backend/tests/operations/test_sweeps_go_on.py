@@ -145,7 +145,7 @@ def test_report_reading_of_hosting_invoices(worked):
 def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, monkeypatch):
     from apps.tenant_migration import import_job_cleanup as cleanup
     seen = []
-    monkeypatch.setattr(cleanup, "_claim_named_cleanup_lease", lambda *args: True)
+    monkeypatch.setattr(cleanup, "_claim_named_cleanup_lease", lambda *args, **_more: True)
     monkeypatch.setattr(cleanup, "transaction", Row(atomic=nullcontext))
     monkeypatch.setattr(bounded, "page", lambda *args, **kwargs: [Row(pk=1), Row(pk=2)])  # not 3
 

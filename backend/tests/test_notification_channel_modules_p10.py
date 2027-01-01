@@ -75,7 +75,7 @@ def test_discord_payload_uses_content_not_text(monkeypatch):
 
     captured = {}
 
-    def fake_deliver(url, payload):
+    def fake_deliver(url, payload, *_rest):
         captured[url] = json.loads(payload.decode("utf-8"))
 
     monkeypatch.setattr(webhooks, "_deliver", fake_deliver)
@@ -100,7 +100,7 @@ def test_discord_messages_are_trimmed_to_the_provider_limit(monkeypatch):
     monkeypatch.setattr(
         webhooks,
         "_deliver",
-        lambda _url, payload: captured.update(json.loads(payload.decode("utf-8"))),
+        lambda _url, payload, *_rest: captured.update(json.loads(payload.decode("utf-8"))),
     )
     space = space_with_discord("p10-trim")
     webhooks.send_webhook(space, channel="discord", text="x" * 2500)

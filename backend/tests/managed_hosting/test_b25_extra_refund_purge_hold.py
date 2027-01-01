@@ -142,7 +142,7 @@ def mail(monkeypatch):
     monkeypatch.setattr(billing_notices, "_receipt", lambda _id: receipts[-1])
     monkeypatch.setattr(platform_mail_intents, "queue", lambda *a, **k: None)
     monkeypatch.setattr(delivery_content, "render", lambda log, **kwargs: sent.append(kwargs))
-    monkeypatch.setattr(locale_resolution, "override_for", lambda **_: nullcontext())
+    monkeypatch.setattr(locale_resolution, "override_for", lambda *_rest, **_: nullcontext())
     settings_row = MagicMock()
     settings_row.load.return_value.notice_templates = {}
     monkeypatch.setattr("apps.managed_hosting.models.PlatformHostingBillingSettings", settings_row)

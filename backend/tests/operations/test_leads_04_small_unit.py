@@ -33,7 +33,7 @@ def test_invalid_email_status_is_translated_without_changing_response_shape(monk
     monkeypatch.setattr(views_email_logs, "require_action", lambda *args: None)
     monkeypatch.setattr(views_email_logs, "get_object_or_404", lambda *args, **kwargs: SimpleNamespace(pk=1))
     monkeypatch.setattr(views_email_logs, "require_space_wide", lambda *args: None)
-    monkeypatch.setattr(views_email_logs.rbac, "scope_by_action", lambda *args: Mock())
+    monkeypatch.setattr(views_email_logs.rbac, "scope_by_action", lambda *args, **_more: Mock())
     translated = Mock(return_value="Translated refusal")
     monkeypatch.setattr(views_email_logs, "gettext", translated)
     request = SimpleNamespace(user=object(), query_params={"status": "unrecognized"})

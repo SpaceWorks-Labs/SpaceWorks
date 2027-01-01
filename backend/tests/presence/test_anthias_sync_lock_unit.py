@@ -73,7 +73,7 @@ def world(monkeypatch):
     monkeypatch.setattr(anthias_sync, "lock_makerspaces", lock)
     monkeypatch.setattr(anthias_sync.transaction, "atomic", nullcontext)
     monkeypatch.setattr(anthias_sync, "anthias_enabled", lambda _space: True)
-    monkeypatch.setattr(anthias_sync, "_claim_player_sync", lambda _player: True)
+    monkeypatch.setattr(anthias_sync, "_claim_player_sync", lambda _player, **_more: True)
     monkeypatch.setattr(anthias_sync, "display_url", lambda _row: URL)
     monkeypatch.setattr(anthias_sync, "AnthiasAssetLink", Link)
     monkeypatch.setattr(anthias_sync.AnthiasPlayer, "objects", Rows([player]))

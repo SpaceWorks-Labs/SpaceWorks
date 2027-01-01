@@ -66,7 +66,7 @@ def test_a_retained_subject_is_still_remapped():
 def test_the_import_refuses_when_the_kept_payment_points_at_a_live_record(monkeypatch, live, stored, refused):
     model = Mock()
     model._base_manager.filter.return_value.exists.return_value = live
-    monkeypatch.setattr(purged.apps, "get_model", lambda _label: model)
+    monkeypatch.setattr(purged.apps, "get_model", lambda _label, *_rest: model)
     pk_map, references = Mock(reserve_inert=Mock(return_value=501)), _references(marker(1))
     if refused:
         with pytest.raises(ImportVerificationError):

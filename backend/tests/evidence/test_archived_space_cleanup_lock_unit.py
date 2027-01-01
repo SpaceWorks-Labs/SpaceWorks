@@ -102,7 +102,7 @@ def test_opening_an_alert_survives_an_archived_space_with_staff(monkeypatch, arc
             raise NotFound()
         emitted.append(makerspace.pk)
 
-    def record(actor, action, *, makerspace, meta):
+    def record(actor, action, *, makerspace=None, meta=None, **_more):
         written.append(action)
         return SimpleNamespace(pk=len(written), makerspace=makerspace, makerspace_id=7, meta=meta, event_uuid="u")
 

@@ -192,7 +192,7 @@ def test_the_mail_says_how_to_stop_it(monkeypatch):
     owner = type("Owner", (), {"email": "owner@example.org", "preferred_language": ""})()
     monkeypatch.setattr("apps.integrations.email.email_enabled", lambda: True)
     monkeypatch.setattr("apps.integrations.email.platform_mail_connection", lambda: (None, "server@example.org"))
-    monkeypatch.setattr("config.locale_resolution.override_for", lambda **_: nullcontext())
+    monkeypatch.setattr("config.locale_resolution.override_for", lambda *_rest, **_: nullcontext())
     monkeypatch.setattr(operator_alerts, "recipients", lambda: [owner])
     monkeypatch.setattr(operator_alerts, "_start", lambda job: job())
     monkeypatch.setattr(operator_alerts, "_send", lambda messages, at: sent.extend(messages))

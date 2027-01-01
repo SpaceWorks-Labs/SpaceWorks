@@ -139,7 +139,7 @@ def test_send_return_reminders_ignores_the_retired_superadmin_access_flag(monkey
     calls = []
     monkeypatch.setattr(
         "apps.hardware_requests.services_return_reminders.notifications.notify_return_due",
-        lambda request: calls.append(request.pk) or True,
+        lambda request, **_more: calls.append(request.pk) or True,
     )
 
     result = run_return_reminders(now=now)
@@ -178,7 +178,7 @@ def test_frozen_tenant_does_not_stop_return_reminder_fanout(monkeypatch, caplog)
     delivered = []
     monkeypatch.setattr(
         "apps.hardware_requests.services_return_reminders.notifications.notify_return_due",
-        lambda request: delivered.append(request.pk) or True,
+        lambda request, **_more: delivered.append(request.pk) or True,
     )
     monkeypatch.setattr(
         "apps.hardware_requests.services_return_reminders.emit_notification",
@@ -223,7 +223,7 @@ def test_run_return_reminders_does_not_send_when_request_already_claimed(monkeyp
 
     monkeypatch.setattr(
         "apps.hardware_requests.services_return_reminders.notifications.notify_return_due",
-        lambda request: calls.append(request.pk) or True,
+        lambda request, **_more: calls.append(request.pk) or True,
     )
 
     result = run_return_reminders(now=now)
@@ -252,7 +252,7 @@ def test_a_send_that_raises_keeps_its_claim_free_and_the_next_loan_still_goes_ou
     )
     tried = []
 
-    def fail_send(request):
+    def fail_send(request, **_more):
         tried.append(request.pk)
         if request.pk == hardware_request.pk:
             raise RuntimeError("smtp down")

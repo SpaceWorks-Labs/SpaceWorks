@@ -61,7 +61,7 @@ def test_the_worker_stops_before_it_reads_or_stores_anything(closed, monkeypatch
     job = SimpleNamespace(pk="j", requested_by=object(), makerspace_id=7, object_key="k", fidelity="REDACTED")
     build, upload, fail = Mock(), Mock(), Mock()
     monkeypatch.setattr(services, "DataExportJob", Mock(FailureCode=DataExportJob.FailureCode))
-    monkeypatch.setattr(services, "_claim_job", lambda _id: job)
+    monkeypatch.setattr(services, "_claim_job", lambda _id, **_more: job)
     monkeypatch.setattr(services, "build_archive", build)
     monkeypatch.setattr(storage, "upload_archive", upload)
     monkeypatch.setattr(services, "_fail_job", fail)

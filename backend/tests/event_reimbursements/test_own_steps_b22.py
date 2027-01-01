@@ -78,8 +78,8 @@ def test_a_colleague_sees_the_steps_and_the_payee_sees_none(monkeypatch):
     payee = SimpleNamespace(state="current", verified_at=timezone.now(), purge_due_at=timezone.now() + timedelta(days=1))
     row = SimpleNamespace(pk=1, makerspace_id=1, owner_member_id=7, state="open", approved_minor=1000,
                           eligibility_status="eligible", hold_reason_code="", entries=SimpleNamespace(exists=lambda: True))
-    monkeypatch.setattr(payee_workflow, "current", lambda _row: payee)
-    monkeypatch.setattr(eligibility_workflow, "active_holds", lambda _row: SimpleNamespace(exists=lambda: False))
+    monkeypatch.setattr(payee_workflow, "current", lambda _row, **_more: payee)
+    monkeypatch.setattr(eligibility_workflow, "active_holds", lambda _row, **_more: SimpleNamespace(exists=lambda: False))
     monkeypatch.setattr(rbac, "can", lambda *_args: True)
     for person, expected in ({4}, False), ({4, 7}, True):  # 7 is an account merged into 4
         monkeypatch.setattr(authority, "actor_ids_for", lambda _user, person=person: person)

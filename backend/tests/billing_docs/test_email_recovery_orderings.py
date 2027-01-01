@@ -55,7 +55,7 @@ def test_document_email_history_ordering_table(
         email_on, toggles, worker, sweep, retry, reemit, optout):
     settings.SPACEWORKS_DEPLOYMENT_PROFILE = "full"
     settings.EMAIL_BACKEND = "django.core.mail.backends.locmem.EmailBackend"
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda space: (None, "billing@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda space, **_more: (None, "billing@example.test"))
     monkeypatch.setattr("apps.integrations.timing_dispatch.defer_log", lambda *args, **kwargs: False)
     smtp = Mock(wraps=smtp_send)
     monkeypatch.setattr("apps.integrations.mail_providers.delivery.send", smtp)

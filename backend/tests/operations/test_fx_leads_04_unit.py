@@ -148,7 +148,7 @@ def test_preferences_use_api_stream_for_mandatory_events(monkeypatch):
     monkeypatch.setattr(recipients, "category_available", lambda *args: True)
     monkeypatch.setattr(quiet_hours, "timing_policy", lambda *args: None)
     monkeypatch.setattr(preferences, "FEATURE_EVENTS", {"api_access": ["changed"]})
-    monkeypatch.setattr(preferences, "personal_enabled", lambda *args: True)
+    monkeypatch.setattr(preferences, "personal_enabled", lambda *args, **_more: True)
     monkeypatch.setattr(preferences, "channel_available", lambda *args: True)
     monkeypatch.setattr(preferences, "mandatory_email", lambda stream, event: stream == "api" and event == "changed")
 

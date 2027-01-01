@@ -12,7 +12,7 @@ def test_saved_organization_booking_keeps_its_held_minutes_after_a_grant(monkeyp
     resource = SimpleNamespace(kind="other")
     booking = SimpleNamespace(pk=3, status="confirmed")
     monkeypatch.setattr(organization_hours, "applies", lambda _: True)
-    monkeypatch.setattr(organization_hours, "bank", lambda *_: allowance)
+    monkeypatch.setattr(organization_hours, "bank", lambda *_, **_more: allowance)
     monkeypatch.setattr(organization_hours, "totals", lambda *_: (180, 60))
     monkeypatch.setattr(
         organization_hours, "live_consumption", lambda _: SimpleNamespace(minutes=-60, period_key="all")

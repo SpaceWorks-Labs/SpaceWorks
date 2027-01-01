@@ -42,8 +42,8 @@ def test_all_chooses_the_first_in_line_under_the_programme_lock(monkeypatch, act
     programme = SimpleNamespace(pk=1, makerspace_id=2, cards=Rows([3, 1], seen), validity_mode="days", validity_days=30)
     locked = SimpleNamespace(get=lambda pk: seen.append("locked") or programme)
     monkeypatch.setattr(IdProgramme, "objects", SimpleNamespace(select_for_update=lambda: locked))
-    monkeypatch.setattr(cards, "lock_makerspaces", lambda ids, role: seen.append("space"))
-    monkeypatch.setattr(cards, "decide", lambda actor, row, name, ids: ids)
+    monkeypatch.setattr(cards, "lock_makerspaces", lambda ids, role, **_more: seen.append("space"))
+    monkeypatch.setattr(cards, "decide", lambda actor, row, name, ids, *_rest: ids)
     assert cards.decide_all.__wrapped__(None, programme, action) == ([3, 1], 4)
     assert seen == ["space", "locked", order, order]
 

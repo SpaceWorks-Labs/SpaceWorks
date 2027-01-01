@@ -110,7 +110,7 @@ def test_the_audit_row_says_what_the_app_had_refunded(open_invoice, monkeypatch,
 
 def test_money_after_the_deletion_is_mailed_to_the_operators(monkeypatch):
     sent = []
-    monkeypatch.setattr(billing_notices, "notify", lambda invoice, kind, slot: sent.append((kind, slot)))
+    monkeypatch.setattr(billing_notices, "notify", lambda invoice, kind, slot=None: sent.append((kind, slot)))
     mismatch_notice.notify_superadmins(NS(pk=1, makerspace_id=None, makerspace_id_snapshot=7), "pay_2")
     assert sent == [("refund_failed", "after-delete:pay_2")]
 

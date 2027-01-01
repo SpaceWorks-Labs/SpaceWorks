@@ -94,7 +94,7 @@ class _Saved:
 
 
 def test_gallery_rows_slice_builtins_then_saved_templates_lazily(monkeypatch):
-    monkeypatch.setattr("apps.card_designs.templates.row_dict", lambda row: {"id": row})
+    monkeypatch.setattr("apps.card_designs.templates.row_dict", lambda row, **_more: {"id": row})
     saved = _Saved([1, 2, 3])
     rows = _GalleryRows([{"id": "builtin:a"}, {"id": "builtin:b"}], saved)
     assert len(rows) == 5

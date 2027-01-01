@@ -58,7 +58,7 @@ def test_shared_rooms_recheck_sources_and_current_staff(world, monkeypatch, kind
     monkeypatch.setattr("apps.integrations.recipients.feature_available", lambda *_, **__: True)
     monkeypatch.setattr("apps.hardware_requests.notifications_p2_rooms.is_notification_enabled", lambda *_: True)
     monkeypatch.setattr("apps.hardware_requests.notifications_p2_rooms.resolve_destinations", lambda *_: [None])
-    monkeypatch.setattr("apps.integrations.staff_notifications.staff_user_ids_for_feature", lambda *_: [world.staff.pk])
+    monkeypatch.setattr("apps.integrations.staff_notifications.staff_user_ids_for_feature", lambda *_, **_more: [world.staff.pk])
     allowed = [True]
     inspected = []
     def source(envelope):

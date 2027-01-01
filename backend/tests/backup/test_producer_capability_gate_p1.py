@@ -233,7 +233,7 @@ def test_non_compound_backup_succeeds_without_capability_marker(
     monkeypatch.setattr(archive_builder, "_require_binary", lambda _command: None)
     monkeypatch.setattr(archive_builder, "_storage_modes", lambda: {})
 
-    def snapshot(_archive, root, _modes, _selected):
+    def snapshot(_archive, root, _modes, _selected, **_more):
         (root / "database.dump").write_bytes(b"ordinary backup")
         return {"format": "spaceworks-phase5a-v3", "storage": {"objects": []}}
 

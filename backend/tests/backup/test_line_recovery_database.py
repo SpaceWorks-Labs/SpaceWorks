@@ -83,7 +83,7 @@ def test_requested_reencryption_attempts_healthy_archives_after_five_failures(mo
     settings = PlatformBackupSettings.load()
     PlatformBackupSettings.objects.filter(pk=settings.pk).update(reencrypt_requested_at=timezone.now())
     monkeypatch.setattr(archive_reencrypt, "stale_archives", lambda: rows)
-    monkeypatch.setattr(archive_reencrypt, "can_reencrypt", lambda _: True)
+    monkeypatch.setattr(archive_reencrypt, "can_reencrypt", lambda _, *_rest: True)
     reencrypt = Mock(side_effect=[OSError("unavailable")] * 5 + [rows[-1]])
     monkeypatch.setattr(archive_reencrypt, "reencrypt_archive", reencrypt)
 
@@ -303,7 +303,7 @@ def test_post_commit_object_failure_is_retryable_without_reapplying_rows(monkeyp
     monkeypatch.setattr("apps.backup.space_restore_preview.rows_after_restore_point", lambda *_: [])
     monkeypatch.setattr("apps.backup.station_revocation.revoke_station_credentials", lambda **_: 0)
     monkeypatch.setattr("apps.data_export.loan_context_integrity.validate_loan_context_import", lambda _: None)
-    monkeypatch.setattr("apps.makerspaces.loan_context_generations.rotate", lambda _: None)
+    monkeypatch.setattr("apps.makerspaces.loan_context_generations.rotate", lambda _, *_rest: None)
     monkeypatch.setattr("apps.backup.space_restore_notifications.notify_outcome", Mock())
     monkeypatch.setattr(space_restore_staging, "opened_space_archive", lambda *_: nullcontext(object()))
     monkeypatch.setattr(space_restore_objects, "referenced_keys", lambda _: {("private", "expected-key")})

@@ -74,7 +74,7 @@ def test_due_soon_and_overdue_are_once_per_occurrence_and_completion_rearms(monk
     schedule = services.create_schedule(machine, actor=actor, description="PM", interval_days=7,
                                         next_due=date(2026, 10, 19))
     notices = []
-    monkeypatch.setattr(reminders, "notify_maintenance_lifecycle", lambda row, event: notices.append((row.pk, event)))
+    monkeypatch.setattr(reminders, "notify_maintenance_lifecycle", lambda row, event, **_more: notices.append((row.pk, event)))
     run_reminder_sweep(now=now)
     run_reminder_sweep(now=now)
     assert notices == [(schedule.pk, "due_soon")]
@@ -110,7 +110,7 @@ def test_module_off_leaves_sweeper_inert(module, monkeypatch):
     services.create_schedule(machine, actor=actor, description="PM", interval_days=7, next_due=date(2026, 10, 1))
     disable_module(space, module)
     calls = []
-    monkeypatch.setattr(reminders, "notify_maintenance_lifecycle", lambda *a: calls.append(a))
+    monkeypatch.setattr(reminders, "notify_maintenance_lifecycle", lambda *a, **_more: calls.append(a))
     run_reminder_sweep(now=datetime(2026, 10, 11, tzinfo=utc.utc))
     assert calls == [] and not ReminderSchedule.objects.filter(makerspace=space).exists()
 

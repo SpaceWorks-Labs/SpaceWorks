@@ -80,7 +80,7 @@ def test_a_second_line_is_looked_for_in_every_container(monkeypatch, visible, wo
     counted = _Rows([SimpleNamespace(container_id=5)])
     monkeypatch.setattr(helpers, "StocktakeLine", SimpleNamespace(objects=counted))
     monkeypatch.setattr(helpers, "Box", SimpleNamespace(objects=_Rows()))
-    monkeypatch.setattr(helpers.rbac, "scope_by_action", lambda *_args: _Rows(visible))
+    monkeypatch.setattr(helpers.rbac, "scope_by_action", lambda *_args, **_more: _Rows(visible))
     with pytest.raises(ValidationError, match=words):
         helpers._reject_duplicate_line("actor", "count", "clamp", None, "available")
     assert counted.asked == {"stocktake": "count", "product": "clamp", "condition": "available"}

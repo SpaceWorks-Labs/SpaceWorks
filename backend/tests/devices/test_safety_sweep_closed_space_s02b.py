@@ -43,7 +43,7 @@ def sweep(monkeypatch):
         monkeypatch.setattr(gate_runtime, "boundary_tenant_write", _boundary)
         monkeypatch.setattr(gate_runtime, "assert_write_allowed", gate_runtime._assert_gate_state)
         monkeypatch.setattr("apps.tenant_rls.context.tenant_context", lambda *args, **kwargs: nullcontext())
-        monkeypatch.setattr("apps.devices.adapter_access.adapters_enabled", lambda space_id: True)
+        monkeypatch.setattr("apps.devices.adapter_access.adapters_enabled", lambda space_id, *_rest: True)
         monkeypatch.setattr(safety, "lock_tenant", lambda pk: seen.append(servability.servable_states()))
         monkeypatch.setattr(AdapterBinding, "objects", _Bindings(lab.binding))
         seen = []

@@ -70,7 +70,7 @@ def test_finalized_reuse_inside_domain_transaction_has_no_storage_io(replay_env,
     assert prepare(env, data).status_code == 200
     photo = EvidencePhoto.objects.get()
     storage.finalize_upload(photo, 1000)
-    def forbidden(*args):
+    def forbidden(*args, **_more):
         raise AssertionError("storage I/O under a domain lock")
     monkeypatch.setattr(storage, "delete_object", forbidden)
     monkeypatch.setattr(storage, "copy_object", forbidden)
@@ -135,7 +135,7 @@ def test_staging_promotion_happens_once_and_later_staging_bytes_cannot_replace_f
         if key not in objects:
             raise storage.EvidenceObjectValidationError("missing", "not uploaded")
         return storage.EvidenceValidationResult(size=objects[key], content_type="image/jpeg")
-    def copy(source, target):
+    def copy(source, target, **_more):
         copies.append((source, target))
         objects[target] = objects[source]
     monkeypatch.setattr(storage, "validate_evidence_object", validate)

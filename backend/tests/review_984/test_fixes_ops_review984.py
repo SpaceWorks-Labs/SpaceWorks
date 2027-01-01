@@ -71,7 +71,7 @@ def test_a_pinned_notice_scheduled_for_later_is_announced_once_when_it_goes_live
     space, client, member = board
     sent = []
     monkeypatch.setattr("apps.makerspaces.notifications_p2_broadcasts.notify_broadcast",
-                        lambda broadcast, *, user_id, segment: sent.append(user_id))
+                        lambda broadcast, *, user_id, segment, **_more: sent.append(user_id))
     later = (local_now(space) + timedelta(days=2)).strftime("%Y-%m-%dT%H:%M")
     created = client.post(_notices(space), {"title": "Open day", "pinned": True, "starts_local": later}, format="json")
     assert created.status_code == 201 and created.data["status"] == "scheduled" and created.data["announced_at"] is None

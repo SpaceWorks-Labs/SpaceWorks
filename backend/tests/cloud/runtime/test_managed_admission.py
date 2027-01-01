@@ -78,8 +78,8 @@ def release_environment(monkeypatch):
     database.__enter__.return_value = database
     cursor = database.cursor.return_value.__enter__.return_value
     cursor.fetchone.return_value = (True,)
-    monkeypatch.setattr(release, "release_specs", lambda: specs)
-    monkeypatch.setattr(release, "deployment_id", lambda: identity)
+    monkeypatch.setattr(release, "release_specs", lambda *_rest: specs)
+    monkeypatch.setattr(release, "deployment_id", lambda *_rest: identity)
     monkeypatch.setattr(release, "database_principal", lambda spec: spec.parameters["user"])
     monkeypatch.setattr(release, "connect_database", lambda *args: database)
     monkeypatch.setattr(release, "_existing", lambda *args, **kwargs: False)

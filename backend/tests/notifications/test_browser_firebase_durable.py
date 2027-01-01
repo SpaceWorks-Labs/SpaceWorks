@@ -72,7 +72,7 @@ def test_eager_recovery_advances_past_denied_and_wraps(monkeypatch, settings):
         makerspace=target, user=actor, project_id="test-project", fid_hmac=char * 64,
         fid_ciphertext="encrypted", active=True, wake_pending_seq=1) for char in ("c", "d")]
     seen = []
-    def attempt(pk):
+    def attempt(pk, **_more):
         seen.append(pk)
         if pk == rows[0].pk:
             raise PermissionDenied()

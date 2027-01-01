@@ -19,8 +19,8 @@ def sweep(monkeypatch):
 
     rows = [Row(pk=1, makerspace_id=5), Row(pk=2, makerspace_id=5)]
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", gate)
-    monkeypatch.setattr("apps.operations.cloud_jobs.bounded.page", lambda _rows, _label: iter(rows))
-    monkeypatch.setattr("apps.accounts.rbac.scope_for_scheduled_work", lambda found: found)
+    monkeypatch.setattr("apps.operations.cloud_jobs.bounded.page", lambda _rows, _label, **_more: iter(rows))
+    monkeypatch.setattr("apps.accounts.rbac.scope_for_scheduled_work", lambda found, **_more: found)
     monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda *_a: {5})
 
 
@@ -39,7 +39,7 @@ def test_an_offer_that_cannot_lapse_is_counted_unless_its_space_closed(monkeypat
     monkeypatch.setattr(waitlist, "transaction", Row(atomic=nullcontext))
     monkeypatch.setattr(waitlist, "_locked", locked)
     monkeypatch.setattr(waitlist, "feature_enabled", lambda *_a: True)
-    monkeypatch.setattr(waitlist, "_release", lambda entry, _status: released.append(entry.pk))
+    monkeypatch.setattr(waitlist, "_release", lambda entry, _status, **_more: released.append(entry.pk))
     monkeypatch.setattr(waitlist, "schedule_offers", lambda _product: None)
     with collect() as failures:
         assert waitlist.lapse_due_offers() == 1

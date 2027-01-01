@@ -35,7 +35,7 @@ def test_reminder_worker_off_preserves_schedule_and_restore_dispatches_once(feat
     if source == "maintenance.due":
         row = MaintenanceSchedule.objects.create(machine=w.machine, description="Retained machine inspection",
             interval_days=30, next_due=due, created_by=w.manager)
-        def hand_over(schedule, event):  # the real adapter answers None only when it failed
+        def hand_over(schedule, event, **_more):  # the real adapter answers None only when it failed
             sent.append((schedule.pk, event))
             return NotificationResult(True)
 

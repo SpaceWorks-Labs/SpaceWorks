@@ -48,7 +48,7 @@ def archive(tmp_path, monkeypatch):
     monkeypatch.setattr(decisions_check, "usable_accounts", lambda ids: {7})
     _accounts_here(monkeypatch, {7: "Meera@Example.test"})  # capitals make no difference
     monkeypatch.setattr(selfhost_move_import, "refuse_aborted_archive", lambda digest: None)
-    monkeypatch.setattr(selfhost_move_import, "refuse_second_copy", lambda digest: None)
+    monkeypatch.setattr(selfhost_move_import, "refuse_second_copy", lambda digest, **_more: None)
     return path
 
 

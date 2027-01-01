@@ -115,7 +115,7 @@ def test_materialization_failure_annotates_inner_failed_status(monkeypatch):
 
     monkeypatch.setattr(
         "apps.tenant_migration.import_staging.decrypted_archive",
-        lambda _path: nullcontext((None, ())),
+        lambda _path, **_more: nullcontext((None, ())),
     )
 
     def fail_after_inner_status_change(*_args, **_kwargs):

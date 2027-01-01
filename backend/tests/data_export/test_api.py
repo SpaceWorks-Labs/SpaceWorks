@@ -241,11 +241,11 @@ def test_create_checks_quota_inside_the_job_transaction(monkeypatch):
     calls = []
     original = limits.check_quota
 
-    def observe_quota(locked, key, *, adding=1):
+    def observe_quota(locked, key, *, adding=1, **_more):
         assert connection.in_atomic_block
         assert not DataExportJob.objects.filter(makerspace=makerspace).exists()
         calls.append((locked.pk, key, adding))
-        return original(locked, key, adding=adding)
+        return original(locked, key, adding=adding, **_more)
 
     monkeypatch.setattr(limits, "check_quota", observe_quota)
     monkeypatch.setattr("apps.data_export.views.run_data_export_task.delay", lambda _pk: None)

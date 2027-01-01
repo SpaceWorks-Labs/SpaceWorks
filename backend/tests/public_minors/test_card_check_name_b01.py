@@ -30,5 +30,5 @@ def test_card_check(monkeypatch, withheld, holder):
     monkeypatch.setattr(cards, "get_user_model", lambda: fake(
         objects=fake(filter=lambda **kw: fake(first=lambda: user))))
     monkeypatch.setattr(cards, "minor_without_consent", lambda u: withheld)
-    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space: True)
+    monkeypatch.setattr("apps.makerspaces.servability.is_servable", lambda space, **_more: True)
     assert cards.check("token")["holder"] == holder

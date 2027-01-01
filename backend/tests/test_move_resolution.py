@@ -70,7 +70,7 @@ def test_the_scheduled_tasks_command_imports_every_task_it_lists():
 def test_persisted_work_imports_its_task(monkeypatch):
     """`work_adapters.execute` imports by name on its own; run it with no rows so only the import happens."""
     monkeypatch.setattr(work_adapters, "candidates", lambda key: MagicMock())
-    monkeypatch.setattr(work_adapters.bounded, "page", lambda rows, label: [])
+    monkeypatch.setattr(work_adapters.bounded, "page", lambda rows, label, **_more: [])
     for work in WORK:
         assert work_adapters.execute(work.key, limit=1, fence=lambda: None) == {"failed": 0}, work.key
 

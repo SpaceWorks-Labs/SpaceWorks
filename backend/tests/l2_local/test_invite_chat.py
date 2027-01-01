@@ -63,7 +63,7 @@ def test_redeemed_revoked_or_expired_invites_stop_the_chat_message(monkeypatch):
             @staticmethod
             def filter(pk):
                 return SimpleNamespace(first=lambda: rows.get(pk))
-    monkeypatch.setattr("django.apps.apps.get_model", lambda label: Model)
+    monkeypatch.setattr("django.apps.apps.get_model", lambda label, *_rest: Model)
     envelope = SimpleNamespace(context={"invite_feature": "events"}, audience="member", source_id="open",
                                makerspace_id=1)
     assert invite_eligible(envelope)

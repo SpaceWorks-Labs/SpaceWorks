@@ -258,7 +258,7 @@ def test_redacted_sync_email_delivers_real_body_without_deferral_or_storage(monk
     space, user = world('quiet-private-body-wp3')
     monkeypatch.setattr(timezone, 'now', lambda: datetime(2026, 10, 11, 18, 30, tzinfo=utc.utc))
     MemberNotificationPreference.objects.create(makerspace=space, user=user, feature='bookings', channel='email', daily_digest=True)
-    monkeypatch.setattr('apps.integrations.email.makerspace_mail_connection', lambda space: (None, 'sender@example.test'))
+    monkeypatch.setattr('apps.integrations.email.makerspace_mail_connection', lambda space, **_more: (None, 'sender@example.test'))
     body = 'Private credential that must stay out of storage'
     log = dispatch_email(makerspace=space, recipient_id=user.pk, to_email=user.email,
                          subject='Private link', text_body=body, feature='bookings',

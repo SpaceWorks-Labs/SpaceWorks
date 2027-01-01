@@ -118,7 +118,7 @@ def _closed_space(monkeypatch, *, archived, paused):
     monkeypatch.setattr(space_restore_sealing, "lock_makerspace", lock)
     monkeypatch.setattr(space_restore_sealing, "next_version", lambda _space, latest: latest + 1)
     monkeypatch.setattr(space_restore_sealing.services, "_latest_version", lambda _space: len(stored))
-    monkeypatch.setattr(space_restore_sealing.services, "_audit", lambda *_args: None)
+    monkeypatch.setattr(space_restore_sealing.services, "_audit", lambda *_args, **_more: None)
     monkeypatch.setattr(space_restore_sealing.services, "configured_broker", lambda: SimpleNamespace(
         backend="local", create_dek=lambda _space, _version: SimpleNamespace(
             dek=DEK, wrapped_dek=b"wrapped", broker_key_id="k")))

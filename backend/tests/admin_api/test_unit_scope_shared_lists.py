@@ -111,7 +111,7 @@ def test_archive_requests_give_no_name_and_no_id_of_an_unknown_person(unit):
 def test_the_webhook_token_is_empty_for_limited_staff(limits, monkeypatch):  # noqa: F811
     monkeypatch.setattr(views_settings, "settings_space", lambda *a: SPACE)
     monkeypatch.setattr(views_settings, "settings_payload", lambda space: {"whatsapp_webhook_verify_token": "tok"})
-    monkeypatch.setattr(views_settings, "MessagingSettingsSerializer", lambda data: NS(data=data))
+    monkeypatch.setattr(views_settings, "MessagingSettingsSerializer", lambda data, **_more: NS(data=data))
 
     def token():
         return views_settings.MessagingSettingsView().get(NS(user=ACTOR), 7).data["whatsapp_webhook_verify_token"]

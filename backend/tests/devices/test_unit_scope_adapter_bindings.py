@@ -52,7 +52,7 @@ def test_changing_a_binding_or_revoking_a_working_adapter_needs_the_whole_space(
     monkeypatch.setattr(identity, "_device_makerspace_id", lambda _pk: SPACE.pk)
     monkeypatch.setattr(identity, "require_staff_device_management", lambda *_a: None)
     monkeypatch.setattr(identity.Device, "objects", NS(select_for_update=lambda: NS(get=lambda **_k: device)))
-    monkeypatch.setattr("apps.devices.adapter_access.scoped_binding", lambda _actor, pk: NS(pk=pk, makerspace_id=SPACE.pk))
+    monkeypatch.setattr("apps.devices.adapter_access.scoped_binding", lambda _actor, pk, **_more: NS(pk=pk, makerspace_id=SPACE.pk))
     limits.narrow = {DEVICES}
     assert refused(admin.unbind, ACTOR, NS(pk=1, makerspace_id=SPACE.pk))
     assert refused(admin.set_config, ACTOR, 1, {})

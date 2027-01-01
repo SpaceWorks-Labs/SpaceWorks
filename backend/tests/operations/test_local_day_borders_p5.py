@@ -59,7 +59,7 @@ def test_a_finished_machine_job_belongs_to_the_same_days_as_an_event(monkeypatch
     jobs = Jobs()
     monkeypatch.setattr(MachineServiceRequest, "objects", SimpleNamespace(filter=lambda **kw: jobs))
     monkeypatch.setattr(role_scope, "scoped_service_requests", lambda *args: jobs)
-    monkeypatch.setattr(schedule.rbac, "scope_by_makerspace", lambda actor, query: query)
+    monkeypatch.setattr(schedule.rbac, "scope_by_makerspace", lambda actor, query=None, *_rest, **_more: query)
     schedule._machine_jobs(object(), SimpleNamespace(pk=1, timezone=zone), low, high)
     hour = timedelta(hours=1)
     rows = {

@@ -233,7 +233,7 @@ def test_starting_or_ending_a_supervised_use_gives_no_id_of_an_unknown_instructo
     use = SupervisedUse(pk=1, user_id=8, instructor_id=FAR, started_at=NOW,
                         session=SupervisedSession(pk=2, makerspace_id=7, instructor_id=FAR))
     monkeypatch.setattr(views_supervised, "_session", lambda *a: use.session)
-    monkeypatch.setattr(views_supervised, "_user", lambda *a: None)
+    monkeypatch.setattr(views_supervised, "_user", lambda *a, **_more: None)
     monkeypatch.setattr(views_supervised.supervised, step, lambda *a, **k: use)
     monkeypatch.setattr(SupervisedUse, "objects", NS(select_related=lambda *a: NS(filter=lambda **k: NS(first=lambda: use))))
 

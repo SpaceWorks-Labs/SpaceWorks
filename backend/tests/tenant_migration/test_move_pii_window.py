@@ -31,7 +31,7 @@ def closed(monkeypatch):
     for module in ("apps.accounts.pii_presentation", "apps.tenant_migration.move_window"):
         monkeypatch.setattr(f"{module}.pii_visible", lambda *_a, **_k: False)
     monkeypatch.setattr(pii_window, "record_refusal",
-                        lambda actor, space, stage, target=None: refusals.append(stage))
+                        lambda actor, space, stage, target=None, **_more: refusals.append(stage))
     monkeypatch.setattr("apps.tenant_migration.move_window.http_boundary_tenant_write", lambda _id: nullcontext())
     return refusals
 
@@ -87,7 +87,7 @@ def test_a_window_that_closed_in_the_queue_stops_the_console_export_before_the_f
     monkeypatch.setattr(services_export_job.TenantMigrationExportJob, "objects", Mock())
     monkeypatch.setattr(services_export_job.DataExportJob, "objects", Mock())
     monkeypatch.setattr(services_export_job.transaction, "atomic", lambda: nullcontext())
-    monkeypatch.setattr(services_export_job.export_services, "_claim_job", lambda _pk: job)
+    monkeypatch.setattr(services_export_job.export_services, "_claim_job", lambda _pk, **_more: job)
     monkeypatch.setattr(services_export_job.export_services, "_fail_job", fail)
     monkeypatch.setattr(services_export_job, "build_tenant_migration_archive", build)
     monkeypatch.setattr(services_export_job, "release_failed_run", release)

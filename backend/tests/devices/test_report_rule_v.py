@@ -271,9 +271,9 @@ def test_uniqueness_recovery_validates_before_concealing_an_out_of_scope_receipt
     if entry in ("printer", "integration-terminal"):
         original = services_printer_reports.validate_measurements
 
-        def validate(request, machine, payload):
+        def validate(request, machine, payload=None, **_more):
             validations.append(True)
-            return original(request, machine, {**payload, "actual_grams": None} if len(validations) == 1 else payload)
+            return original(request, machine, {**payload, 'actual_grams': None} if len(validations) == 1 else payload, **_more)
 
         monkeypatch.setattr(services_printer_reports, "validate_measurements", validate)
     elif entry in ("label", "integration-start"):

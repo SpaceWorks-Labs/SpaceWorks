@@ -113,8 +113,8 @@ def test_an_invalid_copied_object_is_deleted_and_the_claim_released(monkeypatch)
     store = FakeStore(monkeypatch, {staged: 400})
     original_copy = store.copy
 
-    def copy_then_corrupt(source, target):
-        original_copy(source, target)
+    def copy_then_corrupt(source, target, **_more):
+        original_copy(source, target, **_more)
         store.objects[target] = "invalid"
 
     monkeypatch.setattr(storage, "copy_object", copy_then_corrupt)
@@ -130,7 +130,7 @@ def test_a_copy_that_leaves_no_final_object_is_a_storage_failure(monkeypatch):
     photo = _photo("fin-nocopy", "evidence/fin-nocopy")
     staged = storage.staging_key(photo.object_key)
     FakeStore(monkeypatch, {staged: 400})
-    monkeypatch.setattr(storage, "copy_object", lambda source, target: None)
+    monkeypatch.setattr(storage, "copy_object", lambda source, target, **_more: None)
     with pytest.raises(storage.StorageUnavailable):
         finalize_upload(photo, MAX)
     state = EvidenceUploadFinalization.objects.get(evidence=photo)

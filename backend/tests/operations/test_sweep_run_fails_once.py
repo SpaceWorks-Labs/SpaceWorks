@@ -142,7 +142,7 @@ def _context(checkpoint):
 
 
 def test_chunks_go_past_a_failed_row_and_only_the_last_one_fails(monkeypatch):
-    monkeypatch.setattr("django.db.transaction.on_commit", lambda run: run())
+    monkeypatch.setattr("django.db.transaction.on_commit", lambda run, **_more: run())
 
     def work():
         for pk in bounded.page([1, 2], "rows"):
@@ -185,7 +185,7 @@ def test_a_finished_pass_waits_for_its_next_turn(monkeypatch, result, soon):
     monkeypatch.setattr(tick_service, "chunk_for", lambda key: lambda context: result)
     monkeypatch.setattr(tick_service, "_fence", lambda *args: None)
     monkeypatch.setattr("apps.operations.cloud_jobs.deadline.total_deadline", nullcontext)
-    monkeypatch.setattr(tick_service.journal, "claim", lambda *args: (Row(checkpoint={}, token=1, generation=1), ""))
+    monkeypatch.setattr(tick_service.journal, "claim", lambda *args, **_more: (Row(checkpoint={}, token=1, generation=1), ""))
     monkeypatch.setattr(tick_service.journal, "finish", lambda *args, **kwargs: finished.update(kwargs))
     task = Row(key="example", free_policy="", idempotent=True)
     assert tick_service._attempt(task, time.monotonic() + 60) == ("failed", "domain_job_failed")

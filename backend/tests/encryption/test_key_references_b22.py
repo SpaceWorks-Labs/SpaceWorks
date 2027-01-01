@@ -31,7 +31,7 @@ class _Rows:
 
 def _models(monkeypatch, holds):
     monkeypatch.setattr(key_references.apps, "get_model",
-                        lambda _label: SimpleNamespace(_base_manager=_Rows(holds)))
+                        lambda _label, *_rest: SimpleNamespace(_base_manager=_Rows(holds)))
 
 
 def test_history_alone_keeps_the_version(monkeypatch):
@@ -50,7 +50,7 @@ def test_disabling_is_refused_for_any_mapped_value_and_says_which(monkeypatch):
 
 
 def test_a_model_that_cannot_be_checked_keeps_the_key(monkeypatch):
-    def missing(_label):
+    def missing(_label, *_rest):
         raise LookupError
 
     monkeypatch.setattr(key_references.apps, "get_model", missing)

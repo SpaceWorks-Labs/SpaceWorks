@@ -28,7 +28,7 @@ def test_domain_staff_picker_does_not_require_public_site(monkeypatch):
     maker = SimpleNamespace(public_site_enabled=False, public_inventory_enabled=False)
     event = SimpleNamespace(makerspace=maker, status="scheduled")
     monkeypatch.setattr(event_views, "get_object_or_404", lambda *_args, **_kwargs: event)
-    monkeypatch.setattr(event_views.event_authority, "can", lambda *_: True)
+    monkeypatch.setattr(event_views.event_authority, "can", lambda *_, **_more: True)
     monkeypatch.setattr(event_views, "require_module", lambda *_: None)
     monkeypatch.setattr(event_views, "kit_page", lambda _request, selected: selected)
     assert event_views.EventEquipmentKitsView().get(SimpleNamespace(user=object()), 1, 2) is maker

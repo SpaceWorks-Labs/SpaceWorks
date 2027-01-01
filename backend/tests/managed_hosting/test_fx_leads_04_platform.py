@@ -41,7 +41,7 @@ def test_invoice_sweep_continues_after_invalid_zone_and_uses_hosted_scope(monkey
     valid = SimpleNamespace(pk=12, makerspace_id=2, makerspace=SimpleNamespace(timezone="America/New_York"),
                             due_on=date(2026, 1, 2), created_at=created)
 
-    def page(rows, label):
+    def page(rows, label, **_more):
         sql, params = rows.query.sql_with_params()
         assert label == "hosting_invoice_notices"
         assert '"managed_hosting_spacehostingtype"."hosting_type" = %s' in sql

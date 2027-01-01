@@ -24,7 +24,7 @@ def test_overdue_notices_take_priority_in_small_discovery_batches(monkeypatch):
     overdue = services.create_schedule(machine, actor=actor, description="Overdue", interval_days=7,
                                        next_due=date(2026, 10, 1))
     seen = []
-    def hand_over(row, event):  # the real adapter answers None only when it failed
+    def hand_over(row, event, **_more):  # the real adapter answers None only when it failed
         seen.append((row.pk, event))
         return NotificationResult(True)
 

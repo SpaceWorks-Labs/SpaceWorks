@@ -12,8 +12,8 @@ from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
 def test_the_sweep_stops_instead_of_moving_to_the_next_space(monkeypatch, stop):
     spaces = MagicMock()
     spaces.filter.return_value.order_by.return_value = [MagicMock(pk=1), MagicMock(pk=2)]
-    monkeypatch.setattr("apps.makerspaces.servability.servable_queryset", lambda: spaces)
-    monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature: [1, 2])
+    monkeypatch.setattr("apps.makerspaces.servability.servable_queryset", lambda *_rest, **_more: spaces)
+    monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda feature, *_rest: [1, 2])
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write",
                         lambda pk, **kwargs: nullcontext(True))
     remind = MagicMock(side_effect=stop("stop"))

@@ -47,7 +47,7 @@ def run(monkeypatch):
             counts["skipped"] = counts.get("skipped", 0) + (space_id == READ_ONLY)
             yield space_id != READ_ONLY
 
-        def notify(row):
+        def notify(row, **_more):
             if row.pk in raising:
                 raise RuntimeError("the mail template is broken")
             sent.append(row.pk)

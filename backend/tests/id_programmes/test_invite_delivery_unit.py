@@ -84,7 +84,7 @@ def test_the_worker_leaves_an_unanswered_invite_alone(monkeypatch):
                               select_for_update=lambda: SimpleNamespace(filter=lambda **_kw: query))
     monkeypatch.setattr(tasks.EmailLog, "objects", manager)
     monkeypatch.setattr(tasks.transaction, "atomic", nullcontext)
-    monkeypatch.setattr("apps.integrations.dispatch_outbox.admit_held_email", lambda row: True)
+    monkeypatch.setattr("apps.integrations.dispatch_outbox.admit_held_email", lambda row, **_more: True)
     monkeypatch.setattr("apps.encryption.write_fence.assert_mapped_write_allowed", lambda pk: None)
     assert tasks._claim_log(5) is None
 

@@ -14,7 +14,7 @@ from apps.tenant_rls.context import current, tenant_context
 def test_the_question_is_asked_under_every_owned_space(monkeypatch):
     seen = []
 
-    def scoped(actor, action, queryset, field):
+    def scoped(actor, action, queryset, field='makerspace_id'):
         seen.append(current().scope)
         return SimpleNamespace(count=lambda: actor)
 

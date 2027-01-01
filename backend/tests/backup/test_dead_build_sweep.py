@@ -95,7 +95,7 @@ def test_a_worker_that_wakes_after_the_sweep_removes_its_upload(deleted, monkeyp
     for name in ("upload_staging", "stream_verify"):
         monkeypatch.setattr(services_archives.storage, name, lambda *args, **kwargs: None)
     monkeypatch.setattr(services_archives.storage, "create_final_from_staging",
-                        lambda *args: pytest.fail("a failed archive must not be promoted"))
+                        lambda *args, **_more: pytest.fail("a failed archive must not be promoted"))
 
     services_archives._run_archive_locked(archive.pk)
 

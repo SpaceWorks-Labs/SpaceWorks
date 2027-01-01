@@ -13,7 +13,7 @@ def admit(monkeypatch, price):
     monkeypatch.setattr(services_clone, "_locked_space", lambda space_id: source)
     monkeypatch.setattr(services_clone.booking_authority, "require_tenant", lambda actor, makerspace: None)
     monkeypatch.setattr(services_clone, "require_feature", lambda space, feature: None)
-    monkeypatch.setattr("apps.managed_hosting.extra_quotas.check_extra_quota", lambda makerspace, kind: None)
+    monkeypatch.setattr("apps.managed_hosting.extra_quotas.check_extra_quota", lambda makerspace, kind, **_more: None)
     return lambda: services_clone._admit(source.pk, ACTOR, False, None)
 
 

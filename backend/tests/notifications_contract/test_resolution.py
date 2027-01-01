@@ -108,7 +108,7 @@ def test_account_only_owner_has_no_universal_membership_requirement(contract):
 def test_staff_source_must_also_pass_live_staff_scope(contract, monkeypatch):
     c = contract
     choose(c, ["telegram"])
-    monkeypatch.setattr("apps.integrations.staff_notifications.staff_user_ids_for_feature", lambda *args: [])
+    monkeypatch.setattr("apps.integrations.staff_notifications.staff_user_ids_for_feature", lambda *args, **_more: [])
     assert channels(c.envelope(audience="staff")) == set()
 
 

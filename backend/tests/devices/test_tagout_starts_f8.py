@@ -234,7 +234,7 @@ def test_tagging_out_holds_the_adapters_in_the_same_transaction(monkeypatch):
     seen = []
     monkeypatch.setattr(registry, "runtime_active", lambda app: True)
     monkeypatch.setattr(tagout, "transaction", SimpleNamespace(atomic=nullcontext))
-    monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor: seen.append((machine, actor)) or {"x": 1})
+    monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor, **_more: seen.append((machine, actor)) or {"x": 1})
     assert tagout._hold_adapters("machine", "actor") == {"x": 1} and seen == [("machine", "actor")]
     monkeypatch.setattr(registry, "runtime_active", lambda app: False)
     assert tagout._hold_adapters("machine", "actor") is None
@@ -319,7 +319,7 @@ def test_a_failed_clean_up_never_loses_the_tag_out(monkeypatch):
     from apps.separability import registry
     written = []
     monkeypatch.setattr(registry, "runtime_active", lambda app: True)
-    monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor: 1 / 0)
+    monkeypatch.setattr(tagout_hold, "hold_machine", lambda machine, actor, **_more: 1 / 0)
     monkeypatch.setattr(tagout, "transaction", SimpleNamespace(atomic=nullcontext))
     monkeypatch.setattr(tagout, "record", lambda actor, action, **kw: written.append((action, kw["meta"])))
     machine = SimpleNamespace(pk=MACHINE, makerspace=None)

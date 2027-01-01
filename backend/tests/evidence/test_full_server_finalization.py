@@ -49,7 +49,7 @@ def test_no_cloud_post_upload_can_be_finalized_and_issued(settings, monkeypatch)
             raise storage.EvidenceObjectValidationError("missing", "not uploaded")
         return storage.EvidenceValidationResult(objects[key], "image/jpeg")
 
-    def copy(source, target):
+    def copy(source, target, **_more):
         copies.append((source, target))
         objects[target] = objects[source]
 

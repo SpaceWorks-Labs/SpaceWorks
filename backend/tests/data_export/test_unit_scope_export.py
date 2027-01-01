@@ -32,7 +32,7 @@ def test_the_worker_stops_when_the_requester_was_limited_meanwhile(limited, monk
     job = SimpleNamespace(pk="j", requested_by=limited, makerspace_id=7, object_key="k", fidelity="REDACTED")
     build, fail = Mock(side_effect=RuntimeError("not reached")), Mock()
     monkeypatch.setattr(services, "DataExportJob", Mock(FailureCode=DataExportJob.FailureCode))
-    monkeypatch.setattr(services, "_claim_job", lambda _id: job)
+    monkeypatch.setattr(services, "_claim_job", lambda _id, **_more: job)
     monkeypatch.setattr(services, "build_archive", build)
     monkeypatch.setattr(services, "_fail_job", fail)
     services.run_export_job("j")

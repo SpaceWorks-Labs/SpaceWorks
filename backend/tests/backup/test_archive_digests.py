@@ -78,7 +78,7 @@ def test_built_archive_manifest_contains_streamed_content_ledger(
         archive_builder.age_recipients, "selection_for", lambda _archive: selected
     )
 
-    def snapshot(_archive, root, _modes, selected_recipients):
+    def snapshot(_archive, root, _modes, selected_recipients, **_more):
         assert selected_recipients is selected
         (root / "database.dump").write_bytes(b"database bytes")
         objects = archive_builder._capture_objects(

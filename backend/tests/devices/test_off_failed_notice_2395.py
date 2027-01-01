@@ -83,7 +83,7 @@ def test_a_raising_power_off_step_tells_staff_and_stays_rolled_back(binding, sen
 @pytest.mark.parametrize("enabled", [True, False], ids=["on", "module-off"])
 def test_the_sweep_tells_staff_only_while_adapters_are_on(binding, sent, monkeypatch, enabled):
     _off(binding, Status.FAILED)
-    monkeypatch.setattr("apps.devices.adapter_access.adapters_enabled", lambda space_id: enabled)
+    monkeypatch.setattr("apps.devices.adapter_access.adapters_enabled", lambda space_id, *_rest: enabled)
     safety.sweep_safety()
     assert sent.called is enabled
 

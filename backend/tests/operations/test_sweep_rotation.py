@@ -292,7 +292,7 @@ def test_event_designs_that_stay_due_do_not_keep_card_jobs_out_of_a_free_chunk(m
     monkeypatch.setattr(staff_card_hooks, "retry_staff_card_revocations", lambda **_k: None)
     monkeypatch.setattr(job_runner, "run_chunk", run_chunk)
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", frozen)
-    monkeypatch.setattr(rotation, "take", lambda _rows, _label, limit: [7][:limit])
+    monkeypatch.setattr(rotation, "take", lambda _rows, _label, limit, **_more: [7][:limit])
     monkeypatch.setattr(rotation, "batch", lambda _rows, _label, limit: SimpleNamespace(
         values_list=lambda *_fields: [(pk, 5) for pk in range(1, 26)][:limit]))
     with bounded.scope(SimpleNamespace(limit=25, checkpoint={}, check=lambda: None)) as progress:

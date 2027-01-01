@@ -58,7 +58,7 @@ def test_scheduler_seals_all_provisioned_scopes_once_through_the_real_http_sink(
         def json(self):
             return self.value
 
-    def get(url, *, params, **kwargs):
+    def get(url, *, params=None, **kwargs):
         if params.get("entry_type") == "scope_head":
             seq, signer, root = collector.fetch_scope_head(params["deployment_id"], params["scope"])
             return Answer({"batch_seq": seq, "signer_fingerprint": signer, "merkle_root": root.hex()})
@@ -69,7 +69,7 @@ def test_scheduler_seals_all_provisioned_scopes_once_through_the_real_http_sink(
                                        params["signer_fingerprint"], params["batch_seq"])))
 
     monkeypatch.setattr(requests, "get", get)
-    monkeypatch.setattr(requests, "post", lambda url, *, json, **kwargs: Answer(collector.publish(json)))
+    monkeypatch.setattr(requests, "post", lambda url, *, json=None, **kwargs: Answer(collector.publish(json)))
     sink = HttpCollectorAnchorSink()
     scopes = list(AuditMacKey.objects.values_list("makerspace_id", flat=True))
     assert {first.pk, second.pk} <= set(scopes)

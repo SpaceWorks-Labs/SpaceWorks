@@ -14,7 +14,7 @@ def test_concurrent_font_cache_imports_use_independent_temp_files(monkeypatch, t
     monkeypatch.setattr(font_store, "bundled_path", lambda *args: None)
     monkeypatch.setattr(font_store, "cache_dir", lambda: tmp_path)
     monkeypatch.setattr(CardFont.objects, "filter", lambda **kwargs: SimpleNamespace(first=lambda: font))
-    monkeypatch.setattr("apps.card_designs.storage.read_optional", lambda key: data)
+    monkeypatch.setattr("apps.card_designs.storage.read_optional", lambda key, *_rest: data)
     replace = font_store.os.replace
 
     def overlapping_replace(source, target):

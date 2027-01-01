@@ -28,7 +28,7 @@ def test_every_converted_staff_notice_keeps_open_action_and_external_canonical_u
         "payments", "stocktake", "devices", "reports", "members", "api-access", "settings", "email-log",
     )]
     bodies.append({"link": _staff_link(home, SimpleNamespace(pk=42))})
-    monkeypatch.setattr("apps.bookings.notifications.render", lambda *_: {"subject": "Update", "text_body": "Body"})
+    monkeypatch.setattr("apps.bookings.notifications.render", lambda *_, **_more: {"subject": "Update", "text_body": "Body"})
     booking = SimpleNamespace(space=SimpleNamespace(makerspace=home), space_id=8, pk=9, status="pending")
     bodies.append(staff_content(booking, "created", {}))
     captured = []

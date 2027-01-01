@@ -187,7 +187,7 @@ def test_a_new_key_skips_a_number_that_stored_text_names(monkeypatch):
         def distinct(self):
             return ["1", "2", "hello", "4", "9" * 5000]
 
-    monkeypatch.setattr(key_references.apps, "get_model", lambda _label: SimpleNamespace(_base_manager=Rows()))
+    monkeypatch.setattr(key_references.apps, "get_model", lambda _label, *_rest: SimpleNamespace(_base_manager=Rows()))
     assert [key_references.next_version(5, latest) for latest in (0, 3, 6)] == [3, 5, 7]
 
 

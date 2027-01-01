@@ -60,7 +60,7 @@ def store(monkeypatch):
     from apps.card_designs import cutouts, photo_batch, photo_batch_apply, photo_batch_prepare, storage
     from apps.evidence import storage as evidence_storage
 
-    def delete_versions(client, *, bucket, key):
+    def delete_versions(client, *, bucket, key, **_more):
         assert bucket == evidence_storage.settings.AWS_STORAGE_BUCKET_NAME
         objects.pop(key, None)
         return SimpleNamespace(absence_confirmed=True)

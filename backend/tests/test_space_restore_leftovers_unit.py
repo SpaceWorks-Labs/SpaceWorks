@@ -18,7 +18,7 @@ def test_a_restore_that_fails_goes_last_and_the_next_one_is_done(monkeypatch):
         filter = lambda self, *_args, pk=None, **_kwargs: (  # noqa: E731
             self if pk is None else SimpleNamespace(update=lambda **values: last.append((pk, list(values)))))
 
-    def delete(op):
+    def delete(op, *_rest):
         if op.pk == 1:
             raise RuntimeError("a damaged list")
         done.append(op.pk)

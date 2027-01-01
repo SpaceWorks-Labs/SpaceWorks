@@ -55,7 +55,7 @@ def test_the_search_narrows_guest_passes_as_the_pass_list_does(limits, monkeypat
     monkeypatch.setattr(search, "feature_enabled", lambda *args: True)
     monkeypatch.setattr(area_queue, "owned_subject_types", lambda *args: [])
     monkeypatch.setattr(incidents, "incidents_on", lambda space: False)
-    monkeypatch.setattr(search.rbac, "scope_by_action", lambda actor, action, rows, **kwargs: rows)
+    monkeypatch.setattr(search.rbac, "scope_by_action", lambda actor, action, rows, *_rest, **kwargs: rows)
 
     def narrowed(rows, actor, space_id, lookup, action=None):
         assert (lookup, action) == ("holder_id", A.MANAGE_MEMBERS)

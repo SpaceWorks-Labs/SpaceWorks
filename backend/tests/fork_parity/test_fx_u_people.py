@@ -281,7 +281,7 @@ def test_blocked_outbox_work_keeps_its_intent_and_does_not_starve_another_space(
     transport = Mock()
     defer = Mock(wraps=notification_tasks._defer_failed_envelope)
 
-    def ensure(row):
+    def ensure(row, **_more):
         with transaction.atomic():
             lock_makerspaces((row.makerspace_id,), role="write", pii_tenants=())
             NotificationDelivery.objects.get_or_create(
@@ -304,8 +304,8 @@ def test_blocked_outbox_work_keeps_its_intent_and_does_not_starve_another_space(
     monkeypatch.setattr("apps.integrations.notification_delivery.fallback_if_exhausted", lambda _: None)
     monkeypatch.setattr("apps.integrations.notification_delivery.send", send)
     monkeypatch.setattr("apps.integrations.operation_failure_policy.sweep", lambda: None)
-    monkeypatch.setattr("apps.integrations.notification_ingress.recover", lambda: None)
-    monkeypatch.setattr("apps.integrations.notification_media.cleanup_grants", lambda: None)
+    monkeypatch.setattr("apps.integrations.notification_ingress.recover", lambda *_rest: None)
+    monkeypatch.setattr("apps.integrations.notification_media.cleanup_grants", lambda **_more: None)
     monkeypatch.setattr(notification_tasks, "_defer_failed_envelope", defer)
     monkeypatch.setattr(notification_tasks.deliver_envelope, "delay", notification_tasks.deliver_envelope.run)
     notification_tasks.deliver_envelope(blocked_rows[0].pk)

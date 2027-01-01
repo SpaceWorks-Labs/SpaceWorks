@@ -114,7 +114,7 @@ def _allow_dashboard(monkeypatch):
 
     monkeypatch.setattr(module, "module_enabled", lambda *_: True)
     monkeypatch.setattr(module.rbac, "can", lambda *_: True)
-    monkeypatch.setattr(module.rbac, "scope_by_action", lambda actor, action, rows, **_: rows)
+    monkeypatch.setattr(module.rbac, "scope_by_action", lambda actor, action, rows, *_rest, **_: rows)
     return module
 
 

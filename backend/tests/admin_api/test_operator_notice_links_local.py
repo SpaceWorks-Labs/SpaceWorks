@@ -11,7 +11,7 @@ from apps.backup import operator_notice
 def texts(monkeypatch, settings):
     settings.PUBLIC_APP_BASE_URL = "https://tools.example.org/"
     sent = []
-    monkeypatch.setattr(operator_notice.transaction, "on_commit", lambda job: job())
+    monkeypatch.setattr(operator_notice.transaction, "on_commit", lambda job, **_more: job())
     monkeypatch.setattr(operator_notice, "notify_superadmins", lambda _subject, text, **_more: sent.append(text) or 1)
     return sent
 

@@ -52,7 +52,7 @@ def test_an_import_has_no_grace_its_history_ends_with_the_term(monkeypatch):
                                                                          renewal_cancelled_at=None))
     rows, written = SimpleNamespace(filter=lambda **_: rows, exclude=lambda **_: rows, exists=lambda: False), []
     monkeypatch.setattr(history, "MembershipTerm", SimpleNamespace(objects=rows, Status=accept.MembershipTerm.Status))
-    monkeypatch.setattr(history, "record", lambda _term, status, *, effective_at: written.append((status, effective_at)))
+    monkeypatch.setattr(history, "record", lambda _term, status, *, effective_at, **_more: written.append((status, effective_at)))
     monkeypatch.setattr(membership_renewals, "feature_enabled", lambda *_: True)
     history.record_expiry(term)
     assert written == [("lapsed", ended)]

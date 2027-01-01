@@ -37,7 +37,7 @@ def test_undelivered_zero_step_keeps_legacy_marker_empty_and_stays_one_step(fail
     # Removing the policy must not turn an unsent ladder attempt into proof of
     # legacy delivery. The old reminder path can still send the duty-of-care mail.
     policy.delete()
-    monkeypatch.setattr(services_return_reminders.notifications, "notify_return_due", lambda row: True)
+    monkeypatch.setattr(services_return_reminders.notifications, "notify_return_due", lambda row, **_more: True)
     assert services_return_reminders.run_return_reminders(now=due)["sent"] == 1
 
 
@@ -66,7 +66,7 @@ def test_legacy_reminder_revalidates_after_discovery(change, monkeypatch):
 
     monkeypatch.setattr(services_return_reminders, "fanout_tenant_write", change_before_boundary)
     sent = []
-    monkeypatch.setattr(services_return_reminders.notifications, "notify_return_due", lambda row: sent.append(row.pk))
+    monkeypatch.setattr(services_return_reminders.notifications, "notify_return_due", lambda row, **_more: sent.append(row.pk))
     result = services_return_reminders.run_return_reminders(now=due)
     assert result["sent"] == 0 and result["skipped"] >= 1
     assert sent == []

@@ -75,7 +75,7 @@ class SchedulerTests(TestCase):
         context = contracts.ChunkContext(time.monotonic() + 15, Mock(), {}, None, 1, persist_checkpoint=cursor)
         sources = [SimpleNamespace(key=key) for key in ("bad", "good")]
 
-        def sweep(*, limit, source_keys):
+        def sweep(*, limit, source_keys, **_more):
             if source_keys == ("bad",):
                 raise RuntimeError("broken phase")
             return {"failed": 0}

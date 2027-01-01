@@ -37,7 +37,7 @@ def test_preview_uses_the_send_audience_and_does_not_queue_or_audit(monkeypatch)
     assert (malformed.status_code, malformed.data["plan_id"][0].code) == (400, "min_value")
     queued = []
     monkeypatch.setattr("apps.makerspaces.notifications_p2_broadcasts.notify_broadcast",
-                        lambda _, *, user_id, segment: queued.append(user_id))
+                        lambda _, *, user_id, segment, **_more: queued.append(user_id))
     sent = client.post(endpoint(space, "create"), {"title": "Hours", "body": "The annex is open."}, format="json")
     assert (sent.status_code, sent.data.get("code"), sent.data["recipients"]) == (201, None, preview.data["recipients"])
     assert queued == [member.pk]
@@ -84,7 +84,7 @@ def test_unit_staff_preview_and_send_only_to_members_in_scope(monkeypatch):
     MemberBroadcast.objects.create(makerspace=space, created_by=manager, title="Space wide", body="Private staff copy.")
     queued = []
     monkeypatch.setattr("apps.makerspaces.notifications_p2_broadcasts.notify_broadcast",
-                        lambda _, *, user_id, segment: queued.append(user_id))
+                        lambda _, *, user_id, segment, **_more: queued.append(user_id))
     client = authenticated_client(scoped)
     preview = client.get(endpoint(space, "recipient-preview"))
     assert (preview.status_code, preview.data) == (200, {"recipients": 1, "limit": 2000})

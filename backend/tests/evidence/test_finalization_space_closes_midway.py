@@ -50,7 +50,7 @@ def test_a_photo_promoted_while_the_space_closes_is_completed_later_and_charged_
     photo, store = _world(monkeypatch, how)
     space, copy = photo.makerspace, store.copy
 
-    def copy_then_shut(source, target):
+    def copy_then_shut(source, target, **_more):
         copy(source, target)
         _shut(space, how)
 
@@ -76,7 +76,7 @@ def test_a_photo_promoted_while_the_space_closes_is_completed_later_and_charged_
 def test_the_first_error_is_the_answer_when_the_claim_cannot_be_released(monkeypatch, how):
     photo, _store = _world(monkeypatch, how)
 
-    def store_fails(source, target):
+    def store_fails(source, target, **_more):
         _shut(photo.makerspace, how)
         raise storage.StorageUnavailable("the store is away")
 

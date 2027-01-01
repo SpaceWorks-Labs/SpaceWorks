@@ -46,7 +46,7 @@ def test_unroutable_reminder_leaves_room_for_untried_requests(monkeypatch):
     )
     attempted = []
 
-    def notify(request):
+    def notify(request, **_more):
         attempted.append(request.pk)
         return request.pk == later.pk or attempted.count(earlier.pk) == 2
 

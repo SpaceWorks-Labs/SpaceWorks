@@ -37,7 +37,7 @@ def _fake_evidence_store(monkeypatch, objects):
             size=len(data), content_type="image/png"
         )
 
-    def copy(source, destination):
+    def copy(source, destination, **_more):
         copied.append((source, destination))
         objects[destination] = objects[source]
 
@@ -115,7 +115,7 @@ def test_concurrent_post_finalization_promotes_exactly_once(monkeypatch, setting
             size=len(data), content_type="image/png"
         )
 
-    def copy(source, destination):
+    def copy(source, destination, **_more):
         assert connection.in_atomic_block is False
         copied.append((source, destination))
         copy_started.set()

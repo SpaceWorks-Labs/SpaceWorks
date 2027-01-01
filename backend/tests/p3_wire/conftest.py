@@ -25,7 +25,7 @@ def isolated_notifications(monkeypatch, settings):
     settings.PLATFORM_STAFF_ORIGINS = ["http://localhost:5000"]
     monkeypatch.setattr("apps.integrations.notification_outbox.enqueue", lambda *_: None)
     monkeypatch.setattr("apps.integrations.dispatch_outbox._enqueue", lambda *_: None)
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_: (
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda *_, **_more: (
         get_connection("django.core.mail.backends.locmem.EmailBackend"), "lab@example.test"))
     def refuse(*args, **kwargs):
         raise AssertionError("No real provider calls in p3_wire tests")

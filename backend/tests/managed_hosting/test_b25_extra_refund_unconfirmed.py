@@ -83,7 +83,7 @@ def world(monkeypatch):
     def answer(value):
         return Mock(json=lambda: value)
 
-    monkeypatch.setattr(requests, "post", lambda url, headers, **_: answer(
+    monkeypatch.setattr(requests, "post", lambda url, headers=None, **_: answer(
         provider.create(headers["X-Refund-Idempotency"])))
     monkeypatch.setattr(requests, "get", lambda url, **_: answer({"items": list(provider.refunds)}))
 

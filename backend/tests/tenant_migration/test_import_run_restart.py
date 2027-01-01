@@ -37,7 +37,7 @@ def test_sequential_restart_reuses_prepared_objects_and_completes(
             case.release_non_regenerable_identities()
             claim_import_job(actor=actor, job=case.job, target_identity={"slug": "restart-target"})
             monkeypatch.setattr("apps.tenant_migration.import_staging.decrypted_archive",
-                                lambda _path: nullcontext((case.root, case.carried)))
+                                lambda _path, **_more: nullcontext((case.root, case.carried)))
             real_prepare = materialization.prepare_import_objects
 
             def interrupt(archive, job):
@@ -88,7 +88,7 @@ def test_replacement_completes_and_stale_attempt_cannot_change_it(
             case.release_non_regenerable_identities()
             claim_import_job(actor=actor, job=case.job)
             monkeypatch.setattr("apps.tenant_migration.import_staging.decrypted_archive",
-                                lambda _path: nullcontext((case.root, case.carried)))
+                                lambda _path, **_more: nullcontext((case.root, case.carried)))
             rollback = Mock()
             monkeypatch.setattr(materialization_failure, "rollback_import_objects", rollback)
             monkeypatch.setattr(object_import, "rollback_import_objects", rollback)

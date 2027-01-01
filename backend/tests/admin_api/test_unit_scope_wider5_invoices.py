@@ -21,7 +21,7 @@ def test_only_whole_space_staff_read_the_ids_of_the_billing_contacts(monkeypatch
                          due_on=date(2027, 1, 1), status="paid", billing_contact_ids=[4, 9])
     row._prefetched_objects_cache = {"receipts": []}
     rows = NS(prefetch_related=lambda *a: rows, exclude=lambda **k: rows)
-    monkeypatch.setattr(views_space, "_space", lambda *a: NS(pk=7))
+    monkeypatch.setattr(views_space, "_space", lambda *a, **_more: NS(pk=7))
     monkeypatch.setattr(views_space, "HostingInvoice", NS(objects=NS(filter=lambda **k: rows)))
     monkeypatch.setattr(views_space, "reads_money", lambda *a: whole_space)
     view = views_space.SpaceInvoiceListView()

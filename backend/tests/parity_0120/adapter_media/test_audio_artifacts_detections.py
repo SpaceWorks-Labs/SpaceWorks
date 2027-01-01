@@ -34,7 +34,7 @@ def _storage(monkeypatch):
     monkeypatch.setattr("apps.machines.service_storage.finalize_upload", lambda key, max_bytes: 2048)
     monkeypatch.setattr("apps.machines.service_storage.cleanup_upload", lambda key: None)
     monkeypatch.setattr("apps.machines.service_storage.purge_upload", lambda key: None)
-    monkeypatch.setattr("apps.evidence.storage.presigned_get_url", lambda key: "https://s.test/get")
+    monkeypatch.setattr("apps.evidence.storage.presigned_get_url", lambda key, **_more: "https://s.test/get")
     monkeypatch.setattr("apps.machines.service_storage.presigned_download_url",
                         lambda key, ct, *, filename: "https://s.test/get")
 

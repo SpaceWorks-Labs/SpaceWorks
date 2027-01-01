@@ -83,7 +83,7 @@ def test_the_control_console_keeps_a_received_purchases_receipt(monkeypatch):
     from apps.procurement.admin import ToBuyReceiptAdmin
     from config.admin_access import SuperuserOnlyModelAdmin
     monkeypatch.setattr(SuperuserOnlyModelAdmin, "has_delete_permission", lambda self, request, obj=None: True)
-    monkeypatch.setattr("apps.procurement.services_bought.purchase_recorded", lambda item: False)
+    monkeypatch.setattr("apps.procurement.services_bought.purchase_recorded", lambda item, **_more: False)
     admin = ToBuyReceiptAdmin(ToBuyReceipt, site)
     kept = ToBuyReceipt(to_buy_item=ToBuyItem(status="cancelled", received_at=timezone.now()))
     assert not admin.has_delete_permission(None, kept)

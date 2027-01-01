@@ -9,7 +9,7 @@ from apps.tenant_migration.reference_state import EQUIPMENT_RETAINED_FIELD, Refe
 
 
 def test_reserved_mapping_and_coincident_tenant_row_without_insert_proof_is_unavailable(monkeypatch):
-    monkeypatch.setattr(subject.apps, "get_model", lambda _label: object())
+    monkeypatch.setattr(subject.apps, "get_model", lambda _label, *_rest: object())
     monkeypatch.setattr(subject, "every_row", lambda _model: SimpleNamespace(filter=lambda **_kwargs: SimpleNamespace(exists=lambda: True)))
     pk_map = SimpleNamespace(lookup=lambda _model, _source: 42)
     refs = SimpleNamespace(equipment_materialized=lambda *_args: False)
@@ -18,7 +18,7 @@ def test_reserved_mapping_and_coincident_tenant_row_without_insert_proof_is_unav
 
 
 def test_actual_recorded_source_target_pair_is_still_tenant_checked(monkeypatch):
-    monkeypatch.setattr(subject.apps, "get_model", lambda _label: object())
+    monkeypatch.setattr(subject.apps, "get_model", lambda _label, *_rest: object())
     monkeypatch.setattr(subject, "every_row", lambda _model: SimpleNamespace(filter=lambda **_kwargs: SimpleNamespace(exists=lambda: False)))
     refs = SimpleNamespace(equipment_materialized=lambda *_args: True)
     with pytest.raises(PrimaryKeyMapUnavailable):
@@ -36,7 +36,7 @@ def test_archive_cannot_forge_the_internal_materialized_marker(path):
 
 
 def test_missing_creator_mapping_is_cleared_before_generic_fk_remap(monkeypatch):
-    monkeypatch.setattr(subject.apps, "get_model", lambda _label: object())
+    monkeypatch.setattr(subject.apps, "get_model", lambda _label, *_rest: object())
     def missing(*_args):
         raise PrimaryKeyMapUnavailable("missing identity")
     row = {"creator_id": 7, "imported_nonreplayable": False}

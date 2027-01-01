@@ -53,7 +53,7 @@ def test_bulk_delete_locks_all_organizations_in_pk_order_before_first_change_lin
             locks.append((sql, params))
         return execute(sql, params, many, context)
 
-    def checked_change_link(actor, organization_id, makerspace_id):
+    def checked_change_link(actor, organization_id, makerspace_id, **_more):
         if not calls:
             # These evaluated, sorted bulk locks must precede the first service call.
             assert len(locks) == 2
@@ -68,7 +68,7 @@ def test_bulk_delete_locks_all_organizations_in_pk_order_before_first_change_lin
             assert 'ORDER BY "organizations_organization"."id" ASC' in org_sql
             assert set(org_params) == {row.organization_id for row in links}
         calls.append((organization_id, makerspace_id))
-        return original_change_link(actor, organization_id, makerspace_id)
+        return original_change_link(actor, organization_id, makerspace_id, **_more)
 
     monkeypatch.setattr(admin_links, "change_link", checked_change_link)
     selected = OrganizationMakerspace.objects.filter(pk__in=[row.pk for row in links])

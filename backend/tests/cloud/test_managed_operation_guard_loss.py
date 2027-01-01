@@ -42,7 +42,7 @@ def database(monkeypatch):
 
     monkeypatch.setattr(operation_lock, "connect_database", connect)
     monkeypatch.setattr(operation_lock, "database_spec", lambda *args, **kwargs: None)
-    monkeypatch.setattr("apps.backup.managed.admission.assert_binding", lambda *args: {})
+    monkeypatch.setattr("apps.backup.managed.admission.assert_binding", lambda *args, **_more: {})
     monkeypatch.setattr("apps.backup.managed.admission.deployment_id", lambda *args: "id")
     return found
 

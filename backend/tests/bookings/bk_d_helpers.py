@@ -56,5 +56,5 @@ def queued(resource, sender):
 def smtp(monkeypatch, **kwargs):
     send = Mock(return_value=1, **kwargs)
     monkeypatch.setattr("django.core.mail.EmailMultiAlternatives.send", lambda message: send(message))
-    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda tenant: (None, "staff@example.test"))
+    monkeypatch.setattr("apps.integrations.email.makerspace_mail_connection", lambda tenant, **_more: (None, "staff@example.test"))
     return send

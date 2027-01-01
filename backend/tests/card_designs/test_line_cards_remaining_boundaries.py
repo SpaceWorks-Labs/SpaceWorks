@@ -86,7 +86,7 @@ def reminders(monkeypatch):
         assert operation == "card_designs.photo_reminder"
         yield space_id != CLOSED_SPACE
 
-    def notify(pk, *, reminder):
+    def notify(pk, *, reminder=False):
         assert reminder is True
         seen.steps.append(f"notice {pk}")
         return seen.result
@@ -98,7 +98,7 @@ def reminders(monkeypatch):
     monkeypatch.setattr(photos, "lock_makerspace", lambda pk, **kw: seen.steps.append(f"space {pk}"))
     monkeypatch.setattr(photos, "fanout_tenant_write", gate)
     monkeypatch.setattr("apps.accounts.rbac.scope_for_scheduled_work",
-                        lambda found: SimpleNamespace(order_by=lambda *_a: list(seen.due)))
+                        lambda found, **_more: SimpleNamespace(order_by=lambda *_a: list(seen.due)))
     monkeypatch.setattr("apps.card_designs.switches.live_holder_q", lambda: object())
     monkeypatch.setattr("apps.card_designs.notifications.photo_requested", notify)
     return seen

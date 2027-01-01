@@ -84,7 +84,7 @@ def test_payload_ids_scope_and_event_time_survive_fanout_queue_delay_and_retry(
     } for log in logs)
     sent = []
 
-    def deliver(url, body, headers):
+    def deliver(url, body, headers=None):
         sent.append((body, headers))
         if len(sent) == 1:
             raise webhooks.WebhookDeliveryError("temporary failure")

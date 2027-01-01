@@ -24,7 +24,7 @@ def due(monkeypatch):
         counts["skipped"] = counts.get("skipped", 0) + (space_id == CLOSED)
         yield space_id != CLOSED
 
-    monkeypatch.setattr(bounded, "page", lambda found, _label: iter(rows[:found.query.high_mark]))
+    monkeypatch.setattr(bounded, "page", lambda found, _label, **_more: iter(rows[:found.query.high_mark]))
     monkeypatch.setattr("apps.tenant_migration.gate_runtime.fanout_tenant_write", gate)
     monkeypatch.setattr("apps.makerspaces.scheduled_scope.live_space_ids", lambda *_a, **_k: {OPEN})
     yield rows

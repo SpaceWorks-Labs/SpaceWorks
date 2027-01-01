@@ -157,7 +157,7 @@ def test_stale_runner_failure_neither_fails_winner_nor_rolls_back_objects(
     rollback = Mock()
     monkeypatch.setattr(object_import, "rollback_import_objects", rollback)
     monkeypatch.setattr("apps.tenant_migration.import_staging.decrypted_archive",
-                        lambda _path: nullcontext((portable_tree.root, ())))
+                        lambda _path, **_more: nullcontext((portable_tree.root, ())))
 
     def replaced(*_args, **kwargs):
         assert kwargs["run_attempt"] is not None

@@ -51,7 +51,7 @@ def test_required_photo_fits_presign_and_real_workflow_next_upload_has_typed_ref
             raise storage.EvidenceObjectValidationError("missing", "not uploaded")
         return storage.EvidenceValidationResult(objects[key], "image/png")
 
-    def copy(source, target):
+    def copy(source, target, **_more):
         objects[target] = objects[source]
 
     monkeypatch.setattr(storage, "validate_evidence_object", validate)

@@ -18,7 +18,7 @@ def test_an_announcement_that_fails_does_not_stop_the_next(monkeypatch):
             raise RuntimeError("no")
         return True
 
-    monkeypatch.setattr(announcements.rotation, "take", lambda rows, label, limit: [1, 2])
+    monkeypatch.setattr(announcements.rotation, "take", lambda rows, label, limit, **_more: [1, 2])
     monkeypatch.setattr(announcements, "_send_due_row", send)
     assert announcements.send_due_emails(NOW) == {"announcements": 1, "failed": 2}
     assert tried == [1, 2, 1, 2]

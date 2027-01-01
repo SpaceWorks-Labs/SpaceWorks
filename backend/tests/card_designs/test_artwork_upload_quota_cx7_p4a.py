@@ -130,7 +130,7 @@ def test_a_picture_refused_after_the_write_is_deleted_when_its_upload_expires(se
     put.assert_called_once()
     deleted = []
     monkeypatch.setattr(evidence_storage, "_client", Mock())
-    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda client, *, bucket, key: (
+    monkeypatch.setattr("apps.object_storage.delete_all_versions", lambda client, *, bucket, key, **_more: (
         deleted.append(key) or Mock(absence_confirmed=True)))
     StorageQuotaReservation.objects.update(expires_at=timezone.now())
     assert cleanup(StorageQuotaReservation.objects.get(object_key=item.object_key).pk)

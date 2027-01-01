@@ -16,7 +16,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 def environment(monkeypatch):
     # These tests isolate live exclusion/loss from the separately tested binding
     # checks. The isolated harness connects as its DB owner for termination tests.
-    monkeypatch.setattr("apps.backup.managed.admission.assert_binding", lambda *args: {})
+    monkeypatch.setattr("apps.backup.managed.admission.assert_binding", lambda *args, **_more: {})
     return {
         "DATABASE_URL": make_dsn(**django_database_spec().kwargs()),
         "DATABASE_CONNECTION_MODE": "direct", "SPACEWORKS_DEPLOYMENT_ID": str(uuid.uuid4()),

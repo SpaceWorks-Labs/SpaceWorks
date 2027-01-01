@@ -3,9 +3,10 @@
 Guest passes, reminder discovery, submission checks, upload receipts and stale mail: rows one microsecond before, at
 and after the limit, answered by the function's own query.
 """
+from contextlib import nullcontext
 from types import SimpleNamespace as NS
 
-from tests.census.round11_r40a_00_census_D04 import Rows, STEPS, case_of, row, table
+from tests.census.round11_r40a_00_census_D04 import Rows, STEPS, case_of, no_db, nothing, row, table
 from tests.census.scenarios_census_D04 import EDGE
 
 _M = "makerspaces.guest_pass_"
@@ -54,6 +55,12 @@ def enqueue(invoke, case, patch):
     from apps.events.models_r2_l2 import SubmissionIntegrityCheck
     from apps.events.submissions.models_projects import SubmissionSnapshot
     space = case.space()
+    # The write admission and the space lock have their own tests; here only the kickoff limit is answered.
+    from apps.encryption import events_admission
+    from apps.events.submissions import integrity_jobs
+    no_db(patch)
+    patch.setattr(events_admission, "strict_scope", lambda *a, **k: nullcontext())
+    patch.setattr(integrity_jobs, "lock_makerspace", nothing)
 
     def snapshot(pk, opens, starts):
         event = NS(makerspace=space, starts_at=starts,

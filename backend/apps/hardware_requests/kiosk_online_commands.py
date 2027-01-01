@@ -108,7 +108,7 @@ def _reviewed_return(makerspace, user, data):
         data["remark"], data["box_code"], data["resolutions"],
         capture_source=data.get("capture_source", ""),
         kit_checklist=data.get("kit_checklist", []),
-        operation_key=data.get("operation_key", ""),
+        operation_key=data.get("operation_key", ""), seen_outstanding=data.get("seen_outstanding"),
     )
     return AdminRequestSerializer(updated, context={"actor": user}).data, {
         "request_id": updated.pk, **_return_refs(updated, data),
@@ -143,6 +143,7 @@ def _direct_return(makerspace, user, data):
         data["notes"], data["resolutions"], qr_payload=data.get("qr_payload", ""),
         capture_source=data.get("capture_source", ""), allow_partial=data.get("allow_partial", False),
         kit_checklist=data.get("kit_checklist", []), operation_key=data.get("operation_key", ""),
+        seen_outstanding=data.get("seen_outstanding"),
     )
     return DirectLoanSerializer(returned, context={"actor": user}).data, {
         "loan_id": returned.pk, "request_id": returned.request_id, **_return_refs(returned, data),

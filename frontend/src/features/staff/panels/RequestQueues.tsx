@@ -24,6 +24,7 @@ import { issueErrorMessage } from "../issueErrors";
 import { isStaleLendingConflict } from "../lendingRefusals";
 import { type Makerspace } from "./shared";
 import { RequestList } from "./QueuesList";
+import { isOldReturnNumbers, reloadLoan } from "../returnNumbers";
 import { actionInvalidationScope, invalidateRequestQueues } from "./QueuesInvalidation";
 import {
   AssignIssueModal,
@@ -139,7 +140,11 @@ export function Queues({ makerspace, guestOnly, canViewAudit = false, recovery, 
     mutationFn: ({ path, body, headers }: { path: string; body?: object; headers?: Record<string, string> }) => staffRequest<HardwareRequest>(path, { method: "POST", headers, body: JSON.stringify(body ?? {}) }),
     onSuccess: (data, { path }) => invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path), data),
     // UI-EDIT-A: a stale view (the request already moved on) refreshes the queues so the row shows its real state.
-    onError: (error, { path }) => { if (isStaleLendingConflict(error) || outcomeUnknown(error)) invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path)); },
+    onError: (error, { path }) => {
+      if (isStaleLendingConflict(error) || outcomeUnknown(error) || isOldReturnNumbers(error)) invalidateRequestQueues(queryClient, makerspace.id, actionInvalidationScope(path));
+      // The open return form showed old numbers: give it the loan as it is now, keeping what was typed (decision 2434).
+      if (isOldReturnNumbers(error) && returnRow) void reloadLoan(makerspace.id, returnRow.id).then(fresh => { if (fresh) setReturnRow(fresh); });
+    },
   });
   useEffect(() => {
     setDefaultLoanDays(String(makerspace.default_loan_days ?? 7));

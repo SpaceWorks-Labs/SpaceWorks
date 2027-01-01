@@ -139,6 +139,7 @@ class ReturnRequestView(APIView):
             serializer.validated_data["resolutions"],
             capture_source=serializer.validated_data["capture_source"], operation_key=key,
             kit_checklist=serializer.validated_data["kit_checklist"],
+            seen_outstanding=serializer.validated_data.get("seen_outstanding"),
         )
         return Response(AdminRequestSerializer(updated, context={"request": request}).data)
 

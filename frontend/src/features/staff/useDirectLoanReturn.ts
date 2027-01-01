@@ -5,6 +5,7 @@ import { staffRequest } from "../../lib/api";
 import type { DirectLoan } from "./DirectLoanList";
 import type { DirectLoanResolution } from "./DirectLoanReturnModal";
 import { invalidateInventoryViews } from "./queryInvalidation";
+import { isOldReturnNumbers } from "./returnNumbers";
 import type { Makerspace } from "./StaffPanels";
 import type { ReturnLoanPayload } from "./DirectLoansTypes";
 import type { KitCount } from "../inventory/KitChecklist";
@@ -31,9 +32,9 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
     setReturnQrPayload("");
   }, [makerspace.id]);
   const returnLoan = useMutation({
-    mutationFn: ({ loanId, evidenceId, notes, qrPayload, captureSource, allowPartial, resolutions, kitChecklist, key }: ReturnLoanPayload & { key: string }) => {
+    mutationFn: ({ loanId, evidenceId, notes, qrPayload, captureSource, allowPartial, resolutions, kitChecklist, seenOutstanding, key }: ReturnLoanPayload & { key: string; seenOutstanding?: number }) => {
       const body = JSON.stringify({ evidence_id: evidenceId, notes, qr_payload: qrPayload.trim(), resolutions,
-        kit_checklist: kitChecklist ?? [], ...(qrPayload.trim() ? { capture_source: captureSource } : {}),
+        kit_checklist: kitChecklist ?? [], seen_outstanding: seenOutstanding, ...(qrPayload.trim() ? { capture_source: captureSource } : {}),
         ...(allowPartial ? { allow_partial: true } : {}) });
       return staffRequest<DirectLoan>(`/admin/direct-loans/${loanId}/return`, {
         method: "POST", body, headers: keyHeader(key),
@@ -47,7 +48,12 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
       resetReturnState();
     },
     // UI-EDIT-A: already returned at another desk, or the answer was lost: refresh the list; the modal keeps the photo and remark for review.
-    onError: error => { if (isStaleLendingConflict(error) || answerLost(error)) void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] }); },
+    onError: (error, { loanId }) => {
+      if (isStaleLendingConflict(error) || answerLost(error) || isOldReturnNumbers(error)) void queryClient.invalidateQueries({ queryKey: ["direct-loans", makerspace.id] });
+      // The form showed old numbers: reload this loan into it, keeping the photo and remark (decision 2434).
+      if (isOldReturnNumbers(error)) void staffRequest<{ results: DirectLoan[] }>(`/admin/makerspace/${makerspace.id}/direct-loans?id=${loanId}`)
+        .then(page => { const fresh = page.results[0]; if (fresh) setReturningLoan(current => current?.id === loanId ? fresh : current); });
+    },
   });
   const resetReturnState = () => {
     setReturningLoan(null);
@@ -81,6 +87,7 @@ export function useDirectLoanReturn(makerspace: Makerspace) {
       allowPartial,
       resolutions,
       kitChecklist,
+      seenOutstanding: returningLoan.return_items?.reduce((sum, item) => sum + item.remaining_quantity, 0),
     });
   };
   // Sends the same return again under its key: the server answers with what it recorded, or records it now (decision 2282).

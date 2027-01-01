@@ -56,6 +56,8 @@ class DirectLoanReturnSerializer(serializers.Serializer):
     capture_source = serializers.ChoiceField(
         choices=[ScanCaptureSource.MANUAL, ScanCaptureSource.CAMERA], required=False, default="")
     allow_partial = serializers.BooleanField(required=False, default=False)
+    # Decision 2434: the units the form showed as still out. Absent from an older client, which is not checked.
+    seen_outstanding = serializers.IntegerField(min_value=0, required=False)
     # A container-only direct loan carries no request items to resolve.
     resolutions = ReturnItemResolutionSerializer(many=True, required=False, default=list, max_length=500)
 

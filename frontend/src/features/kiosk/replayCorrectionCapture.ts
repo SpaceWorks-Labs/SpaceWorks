@@ -5,7 +5,7 @@ import { normalizeEvidence } from "./offlineEvidence";
 import { enqueueCommand, saveWorkPackage } from "./offlineQueueStore";
 import type { RecoveryReplay } from "./useKioskReplays";
 import type { ReplayEnvelope } from "./kioskReplayApi";
-import type { countedReturn } from "./kioskReturns";
+import { linesStillOut, shownOutstanding, type countedReturn } from "./kioskReturns";
 
 export async function loadCorrectiveWork(token: string, session: KioskBootstrap, row: RecoveryReplay) {
   if (session.makerspace.id !== row.makerspace_id || session.station.kind !== "handover") {
@@ -35,11 +35,12 @@ export async function captureCorrection(queue: Awaited<ReturnType<typeof loadCor
   const evidence = image ? { content_type: image.type, size_bytes: image.size,
     evidence_type: returning ? "return" as const : "issue" as const } : undefined;
   const resolutions = inputs.counted?.resolutions ?? [];
+  const shown = returning ? shownOutstanding(work, linesStillOut(work)) : {};
   const payload = row.operation_kind === "assign_box" ? { request_id: work.id, box_code: inputs.box.trim() }
     : row.operation_kind === "reviewed_issue" ? { request_id: work.id, remark: inputs.remark.trim(),
       asset_qr_payloads: inputs.assetQrs, rejects: [] }
-    : row.operation_kind === "reviewed_return" ? { request_id: work.id, box_code: inputs.box.trim(), remark: inputs.remark.trim(), resolutions }
-    : { loan_id: work.id, qr_payload: inputs.box.trim(), notes: inputs.remark.trim(), resolutions,
+    : row.operation_kind === "reviewed_return" ? { request_id: work.id, box_code: inputs.box.trim(), remark: inputs.remark.trim(), resolutions, ...shown }
+    : { loan_id: work.id, qr_payload: inputs.box.trim(), notes: inputs.remark.trim(), resolutions, ...shown,
       ...(inputs.counted && !inputs.counted.everything ? { allow_partial: true } : {}) };
   return enqueueCommand(queue.scope, loaded.id, { ...identity, kind: row.operation_kind,
     // The server refuses a handover with kit parts that were not counted.

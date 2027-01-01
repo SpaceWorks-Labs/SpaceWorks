@@ -96,6 +96,8 @@ export function kioskOperationError(error: unknown, fallback: string) {
   if (["box_mismatch", "box_validation_error", "box_unavailable"].includes(error.code ?? "")) {
     return t`Check that the box belongs to this request and is available.`;
   }
+  // The server's sentence says what was returned, by whom and when (decision 2434).
+  if (error.code === "return_numbers_changed") return error.message;
   if (error.code === "invalid_transition") return t`The request changed. Load it again before continuing.`;
   if (error.code === "space_read_only" || error.code === "space_suspended") return error.message;
   if (error.status === 403) return t`Lock the station and enter the PIN again. If the problem continues, ask a space manager to check your access.`;

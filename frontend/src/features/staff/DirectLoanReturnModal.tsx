@@ -89,7 +89,8 @@ export function DirectLoanReturnModal({
           ]),
       ),
     );
-  }, [loan]);
+    // Once per opened loan: a reload of its numbers keeps what was typed (decision 2434).
+  }, [loan?.id]);
 
   const scanRequired = Boolean(loan?.return_scan_required);
   const buildResolutions = (): DirectLoanResolution[] =>

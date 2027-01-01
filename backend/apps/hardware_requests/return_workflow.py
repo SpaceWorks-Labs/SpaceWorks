@@ -16,6 +16,7 @@ from apps.hardware_requests.models import (
     PublicToolLoan,
     ReturnEvent,
 )
+from apps.hardware_requests.return_stale import refuse_stale
 from apps.hardware_requests.return_helpers import (
     build_resolutions,
     finalize_return_status,
@@ -35,7 +36,7 @@ from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
 
 
 def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit_checklist=None, *, capture_source="",
-                 operation_key=""):
+                 operation_key="", seen_outstanding=None):
     remark = str(remark or "").strip()
     if not remark:
         raise ReturnValidationError(gettext("Return remark is required."))
@@ -64,6 +65,7 @@ def return_items(actor, request, evidence_id, remark, box_code, resolutions, kit
         locked = locked_request(request)
         if is_return_replay(locked, actor, operation):
             return locked
+        refuse_stale(actor, locked, seen_outstanding)
         _require_returnable(locked)
         # Lock the evidence row + reject a photo already consumed by a direct-loan
         # return. ReturnEvent.evidence (OneToOne) already blocks reviewed-request

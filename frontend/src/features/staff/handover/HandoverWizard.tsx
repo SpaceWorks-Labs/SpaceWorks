@@ -23,13 +23,17 @@ import { invalidateRequestQueues } from "../panels/QueuesInvalidation";
 import { isStaleLendingConflict } from "../lendingRefusals";
 import { scannedToolName, type QrResolveResponse } from "../DirectLoansTypes";
 import { answerLost, isOutOnLoan, keyHeader, lostAnswerCallout, lostAnswerLeaveText, requestReturnKey } from "./lostAnswer";
+import { isOldReturnNumbers, outstandingUnits, reloadLoan } from "../returnNumbers";
 import { DeclareLostDialog } from "../panels/DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
 const steps = () => [t`Scan container`, t`Check borrower card`, t`Check items`, t`Photo and confirmation`, t`Receipt`];
-export function HandoverWizard({ row, makerspace, mode, canScanCards = false, onClose }: {
+export function HandoverWizard({ row: opened, makerspace, mode, canScanCards = false, onClose }: {
   row: HardwareRequest; makerspace: Makerspace; mode: "issue" | "return"; canScanCards?: boolean; onClose: () => void;
 }) {
+  // Reloaded when the server says the numbers moved on (decision 2434); what was typed stays.
+  const [reloaded, setReloaded] = useState<HardwareRequest | null>(null);
+  const row = reloaded ?? opened;
   const client = useQueryClient();
   const stepLabels = steps();
   const [step, setStep] = useState(0);
@@ -68,7 +72,7 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
         setBoxAssigned(true);
         return staffRequest<AdminRequest>(`/admin/requests/${row.id}/issue`, { method: "POST", body: JSON.stringify({ evidence_id: evidence, remark: remark.trim(), asset_qr_payloads: assets, kit_checklist: kits.counts }) });
       } else {
-        await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", headers: keyHeader(requestReturnKey(row)), body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts }) });
+        await staffRequest(`/admin/requests/${row.id}/return`, { method: "POST", headers: keyHeader(requestReturnKey(row)), body: JSON.stringify({ evidence_id: evidence, box_code: boxCode, capture_source: captureSource, remark: remark.trim(), resolutions: finalResolutions, kit_checklist: kits.counts, seen_outstanding: outstandingUnits(row.items) }) });
       }
       return null;
     },
@@ -76,7 +80,10 @@ export function HandoverWizard({ row, makerspace, mode, canScanCards = false, on
       setReceiptAt(formatZonedDateTime(new Date(), makerspace.timezone)); setDue(issued?.return_due_at ?? row.return_due_at); setStep(4);
       invalidateRequestQueues(client, makerspace.id, { inventory: true, needsFix: true, ledger: true }, row);
     },
-    onError: () => { void client.invalidateQueries(); },
+    onError: (error) => {
+      void client.invalidateQueries();
+      if (isOldReturnNumbers(error)) void reloadLoan(makerspace.id, row.id).then(fresh => { if (fresh) setReloaded(fresh); });
+    },
   });
   async function scanAsset(payload: string) {
     const clean = payload.trim(); if (!clean) return;

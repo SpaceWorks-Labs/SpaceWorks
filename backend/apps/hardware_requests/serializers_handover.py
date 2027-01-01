@@ -114,6 +114,8 @@ class ReturnRequestSerializer(serializers.Serializer):
     capture_source = serializers.ChoiceField(choices=ScanCaptureSource.choices, required=False, default="")
     remark = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
     resolutions = ReturnItemResolutionSerializer(many=True, allow_empty=False, max_length=500)
+    # Decision 2434: the units the form showed as still out. Absent from an older client, which is not checked.
+    seen_outstanding = serializers.IntegerField(min_value=0, required=False)
 
     def validate(self, attrs):
         item_ids = [resolution["item_id"] for resolution in attrs["resolutions"]]

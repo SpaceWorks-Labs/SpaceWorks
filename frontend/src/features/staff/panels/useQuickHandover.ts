@@ -1,4 +1,5 @@
 import { t } from "@lingui/core/macro";
+import { outstandingUnits } from "../returnNumbers";
 import { useRef } from "react";
 
 import { StructuredApiError } from "../../../lib/api/errors";
@@ -22,7 +23,8 @@ export function useQuickHandover({ makerspaceId, send, setError, onIssued, onRet
     try {
       await send({ path: `/admin/requests/${row.id}/return`, headers: keyHeader(requestReturnKey(row)),
         body: { evidence_id: values.evidenceId, box_code: values.boxCode, capture_source: values.captureSource,
-          remark: values.remark, resolutions: values.resolutions, kit_checklist: values.kitChecklist ?? [] } });
+          remark: values.remark, resolutions: values.resolutions, kit_checklist: values.kitChecklist ?? [],
+          seen_outstanding: outstandingUnits(row.items) } });
       onReturned(row, values);
     } catch (error) {
       setError(answerLost(error) ? lostAnswerText(t`Submit return`) : issueErrorMessage(error, t`Action failed.`));

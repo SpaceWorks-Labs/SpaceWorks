@@ -94,7 +94,7 @@ class ReplayRecoverySerializer(serializers.ModelSerializer):
 
     @extend_schema_field(ReplayMeanwhileReturnSerializer(many=True))
     def get_recorded_meanwhile(self, obj):
-        return recorded_meanwhile(obj, self.context, self._staff)
+        return recorded_meanwhile(obj, self.context)
 
     def get_retained_until(self, obj) -> str:
         return (obj.completed_at + timedelta(seconds=settings.KIOSK_REPLAY_RETENTION_SECONDS)).isoformat()

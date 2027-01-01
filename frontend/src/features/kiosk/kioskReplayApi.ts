@@ -34,14 +34,14 @@ export type ReplayEnvelope = EnvelopeIdentity & (
     rejects?: { item_id: number; broken?: number; disposition?: "needs_fix" | "remove" }[];
   } }
   | { kind: "reviewed_return"; evidence: Photo & { evidence_type: "return" }; payload: {
-    request_id: number; remark: string; box_code: string; resolutions: Resolution[];
+    request_id: number; remark: string; box_code: string; resolutions: Resolution[]; seen_outstanding?: number;
   } }
   | { kind: "direct_handout"; evidence: Photo & { evidence_type: "issue" }; payload: {
     borrower_id: number; remark?: string; container_id?: number | null;
     qr_payloads?: string[]; items?: { product_id: number; quantity: number }[];
   } }
   | { kind: "direct_return"; evidence: Photo & { evidence_type: "return" }; payload: {
-    loan_id?: number; notes: string; qr_payload?: string; resolutions?: Resolution[]; allow_partial?: boolean;
+    loan_id?: number; notes: string; qr_payload?: string; resolutions?: Resolution[]; allow_partial?: boolean; seen_outstanding?: number;
   } }
 );
 

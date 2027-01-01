@@ -57,7 +57,8 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
       missing: 0,
     }));
     setAssetOutcomes(Object.fromEntries(row.items.filter((item) => item.requires_asset_qr).map((item) => [item.id, Object.fromEntries((item.issued_assets ?? []).map((asset) => [asset.asset_id, "returned"]))])));
-  }, [open, row]);
+    // Once per opened loan: a reload of its numbers keeps what was typed (decision 2434).
+  }, [open, row?.id]);
 
   useEffect(() => {
     if (!open || !row?.issue_evidence_id) {

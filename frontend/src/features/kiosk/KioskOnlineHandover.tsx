@@ -18,7 +18,8 @@ import { readTypedNumber } from "../../lib/typedNumber";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { KioskReturnLines } from "./KioskReturnLines";
 import { KioskToolLabels, toolLabelsReason } from "./KioskToolLabels";
-import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, type ReturnCounts } from "./kioskReturns";
+import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, shownOutstanding, type ReturnCounts } from "./kioskReturns";
+import { StructuredApiError } from "../../lib/api";
 
 type Sent = { kind: string; payload: object; done: string };
 type Props = { token: string; lease: KioskLease; makerspaceId: number;
@@ -108,6 +109,10 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
       // The form comes back without its photo step's state, so it asks for the photo again.
       if (unknown) { setUnknown(null); setEvidence(current => ({ session: current.session + 1, id: null })); }
       setError(kioskOperationError(failure, t`The handover was refused. Check the box, photo and remark.`));
+      // Old numbers: show the current ones and keep the photo, remark and counts (decision 2434).
+      if (failure instanceof StructuredApiError && failure.code === "return_numbers_changed") {
+        void loadWorkPackage(token, lease.lease_token, "reviewed_request", work.id).then(setWork).catch(() => undefined);
+      }
     } finally { setRunning(null); }
   }
 
@@ -165,7 +170,7 @@ export function KioskOnlineHandover({ token, lease, makerspaceId, onWorkLoaded, 
         event.preventDefault();
         if (blockedReason) return;
         if (canIssue) void run("reviewed_issue", { evidence_id: evidenceId, remark, asset_qr_payloads: toolLabels, rejects: [], kit_checklist: kits.counts }, t`Issued.`);
-        else if (counted) void run("reviewed_return", { evidence_id: evidenceId, remark, box_code: boxCode.trim(), resolutions: counted.resolutions, kit_checklist: kits.counts }, t`Returned.`);
+        else if (counted) void run("reviewed_return", { evidence_id: evidenceId, remark, box_code: boxCode.trim(), resolutions: counted.resolutions, kit_checklist: kits.counts, ...shownOutstanding(work, stillOut) }, t`Returned.`);
       }}>
         {labelsNeeded ? <KioskToolLabels required={labelsNeeded} labels={toolLabels} onChange={setToolLabels} disabled={loadingWork || Boolean(running)} /> : null}
         {canReturn ? <KioskReturnLines lines={stillOut} counts={counts} onChange={setCounts} disabled={loadingWork || Boolean(running)} /> : null}

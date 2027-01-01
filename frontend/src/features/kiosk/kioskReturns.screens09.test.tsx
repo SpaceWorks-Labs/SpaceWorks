@@ -103,7 +103,7 @@ describe("offline return (screens-09 F2)", () => {
     await waitFor(() => expect(enqueueCommand).toHaveBeenCalled());
     const [, , envelope, photo] = vi.mocked(enqueueCommand).mock.calls[0];
     expect(envelope.payload).toEqual({ request_id: 4, box_code: "BOX", remark: "two still out",
-      resolutions: [{ item_id: 5, returned: 3 }], kit_checklist: [] });
+      resolutions: [{ item_id: 5, returned: 3 }], seen_outstanding: 5, kit_checklist: [] });
     expect(photo).toBeTruthy();
   });
 

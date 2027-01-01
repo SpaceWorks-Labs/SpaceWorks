@@ -18,6 +18,10 @@ export function linesStillOut(work: KioskWorkPackage | undefined, queued: LocalC
     .filter(line => line.left > 0);
 }
 
+/** How many units the form shows as still out (decision 2434). Not said for a package that was cut short. */
+export const shownOutstanding = (work: KioskWorkPackage | undefined, lines: ReturnLine[]) =>
+  work && work.lines.length < 100 ? { seen_outstanding: lines.reduce((sum, line) => sum + line.left, 0) } : {};
+
 /** The counted quantities to send, or null until every line has a valid count and something came back.
  *  Individually tracked lines are an all-or-nothing tick, so an untouched one counts as "not returned". */
 export function countedReturn(lines: ReturnLine[], counts: ReturnCounts) {

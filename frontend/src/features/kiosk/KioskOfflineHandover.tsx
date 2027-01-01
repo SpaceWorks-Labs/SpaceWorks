@@ -15,7 +15,7 @@ import { LiveStatus } from "../../components/ui/LiveStatus";
 import { KioskReturnLines } from "./KioskReturnLines";
 import { KioskToolLabels } from "./KioskToolLabels";
 import { offlineBlankText, offlineRefusal } from "./offlineHandoverRules";
-import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, type ReturnCounts } from "./kioskReturns";
+import { countedReturn, kitForReturn, labelsNeededFor, linesStillOut, shownOutstanding, type ReturnCounts } from "./kioskReturns";
 
 export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
   queue: OfflineQueue; onChange: (queue: OfflineQueue) => void; retry: () => void; acknowledge: () => void;
@@ -66,8 +66,9 @@ export function KioskOfflineHandover({ queue, onChange, retry, acknowledge }: {
         : operation === "reviewed_issue" ? { request_id: work.id, remark: remark.trim(),
           asset_qr_payloads: toolLabels, rejects: [] }
         : operation === "reviewed_return" ? { request_id: work.id, box_code: box.trim(), remark: remark.trim(),
-          resolutions: counted?.resolutions ?? [] }
+          resolutions: counted?.resolutions ?? [], ...shownOutstanding(work, stillOut) }
         : { loan_id: work.id, notes: remark.trim(), qr_payload: box.trim(), resolutions: counted?.resolutions ?? [],
+          ...shownOutstanding(work, stillOut),
           // Without this flag the server refuses a direct return that leaves something out.
           ...(counted && !counted.everything ? { allow_partial: true } : {}) };
       const envelope = { ...identity, kind: operation,

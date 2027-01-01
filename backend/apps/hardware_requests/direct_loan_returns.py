@@ -18,6 +18,7 @@ from apps.hardware_requests.direct_loan_return_details import (
     apply_asset_outcomes, is_return_replay, release_resolved_holds, return_operation, should_record_return_scan,
 )
 from apps.hardware_requests.models import PublicToolLoan, ReturnEvent
+from apps.hardware_requests.return_stale import refuse_stale
 from apps.hardware_requests.return_helpers import (
     build_resolutions,
     finalize_return_status,
@@ -48,6 +49,7 @@ def return_direct_loan(
     capture_source="",
     allow_partial=False,
     operation_key="",
+    seen_outstanding=None,
 ):
     notes = str(notes or "").strip()
     if not notes:
@@ -83,6 +85,7 @@ def return_direct_loan(
         )
         if is_return_replay(locked, actor, operation):
             return locked
+        refuse_stale(actor, locked.request, seen_outstanding)
         if locked.status != PublicToolLoan.Status.CHECKED_OUT:
             raise InvalidTransition(gettext("Direct loan is not currently checked out."), replay_code="loan_state_changed")
         if not lock_evidence_for_attachment(evidence.pk):

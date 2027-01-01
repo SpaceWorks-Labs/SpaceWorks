@@ -171,7 +171,7 @@ class DirectLoanReturnView(APIView):
             allow_partial=serializer.validated_data["allow_partial"],
             operation_key=request.headers.get("Idempotency-Key", ""),
             kit_checklist=serializer.validated_data["kit_checklist"],
-        )
+            seen_outstanding=serializer.validated_data.get("seen_outstanding"))
         return Response(DirectLoanSerializer(returned, context={"request": request}).data)
 
 

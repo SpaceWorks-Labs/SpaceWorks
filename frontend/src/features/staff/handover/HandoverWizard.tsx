@@ -24,6 +24,7 @@ import { isStaleLendingConflict } from "../lendingRefusals";
 import { scannedToolName, type QrResolveResponse } from "../DirectLoansTypes";
 import { answerLost, isOutOnLoan, keyHeader, lostAnswerCallout, lostAnswerLeaveText, requestReturnKey } from "./lostAnswer";
 import { isOldReturnNumbers, outstandingUnits, reloadLoan } from "../returnNumbers";
+import { goneToolsNotice, withoutGoneTools } from "../goneTools";
 import { DeclareLostDialog } from "../panels/DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 
@@ -43,7 +44,9 @@ export function HandoverWizard({ row: opened, makerspace, mode, canScanCards = f
   const [borrowerChecked, setBorrowerChecked] = useState(false);
   const [evidence, setEvidence] = useState<number | null>(null);
   const [remark, setRemark] = useState("");
-  const [resolutions, setResolutions] = useState(() => initialResolutions(row));
+  const [typed, setResolutions] = useState(() => initialResolutions(row));
+  const resolutions = withoutGoneTools(row, typed);
+  const toolCount = (lines: typeof typed) => lines.reduce((sum, line) => sum + (line.assets?.length ?? 0), 0);
   const [assets, setAssets] = useState<string[]>([]);
   const [scanned, setScanned] = useState<Record<string, string>>({});
   const [scanner, setScanner] = useState(false);
@@ -138,6 +141,7 @@ export function HandoverWizard({ row: opened, makerspace, mode, canScanCards = f
       action: isStaleLendingConflict(mutation.error) ? { label: t`Close`, onClick: onClose }
         : { label: mode === "issue" ? t`Retry issue` : t`Retry return`, disabled: saving || !ready, onClick: send } } : undefined}
     work={<>{mode === "issue" && step < 4 ? <IssueReadiness requestId={row.id} /> : null}<button className="desk-button mb-4" type="button" disabled={saving} onClick={() => setCompact(!compact)}>{compact ? t`Guided view` : t`Compact view`}</button>
+    {step < 4 ? <LiveStatus className="mb-4 text-sm text-warn-ink">{goneToolsNotice(toolCount(typed) - toolCount(resolutions))}</LiveStatus> : null}
     <fieldset className="grid gap-3" disabled={saving || lost}><legend className="sr-only">{stepLabels[step]}</legend>
       {(compact || step === 0) ? <HandoverBoxScan code={boxCode} onCode={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspace.id} /> : null}
       {mode === "return" && (compact || step === 0) ? <p className="text-sm text-muted">{t`Tool not coming back?`} <button type="button" className="desk-button-ghost" onClick={() => setDeclaring(true)}>{t`Declare it lost`}</button></p> : null}

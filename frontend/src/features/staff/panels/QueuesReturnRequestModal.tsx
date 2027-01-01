@@ -14,6 +14,7 @@ import { DeclareLostDialog } from "./DeclareLostDialog";
 import { LiveStatus } from "../../../components/ui/LiveStatus";
 import { useUnsavedWork } from "../../../lib/unsavedWork";
 import { typedNumberOrNaN } from "../../../lib/typedNumber";
+import { goneToolsNotice, isStillOut } from "../goneTools";
 
 type PendingOutcome = AssetReturnOutcome | "pending";
 
@@ -32,6 +33,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
   const [issueError, setIssueError] = useState("");
   const [declaring, setDeclaring] = useState(false);
   const finalResolutions = buildResolutionLines().filter(hasCounts);
+  const goneTools = (row?.items ?? []).reduce((sum, item) => sum + Object.keys(assetOutcomes[item.id] ?? {}).filter((assetId) => !isStillOut(item, Number(assetId))).length, 0);
   const kits = useKitChecklist(`/admin/makerspace/${makerspaceId}/kit-checklist-preview`,
     { request_id: row?.id, phase: "return", resolutions: finalResolutions },
     open && Boolean(row?.has_kit_checklist) && finalResolutions.length > 0 && !overReturnError(row, finalResolutions));
@@ -103,6 +105,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
         {row?.assigned_box_label ? <p className="text-xs text-muted">{t`Box: `}<span className="font-medium text-ink">{row.assigned_box_label}</span></p> : null}
         <BoxCodeField value={boxCode} onChange={(code, source) => { setBoxCode(code); setCaptureSource(source); }} makerspaceId={makerspaceId} pending={pending} />
         <label className="grid gap-1 text-sm"><span className="font-medium text-ink">{t`Remark`}</span><textarea className="desk-input min-h-20 w-full resize-y" value={remark} disabled={pending} onChange={(event) => setRemark(event.target.value)} /></label>
+        <LiveStatus className="text-sm text-warn-ink">{goneToolsNotice(goneTools)}</LiveStatus>
         <ReturnItems row={row} resolutions={resolutions} assetOutcomes={assetOutcomes} pending={pending} onQuantityChange={updateResolution} onAssetOutcomeChange={updateAssetOutcome} />
         <ErrorText message={validationError || error} />
         <KitChecklistCapture checklist={kits} />
@@ -131,7 +134,7 @@ export function ReturnRequestModal({ row, open, pending, error, onClose, onSubmi
   function buildResolutionLines(): ReturnRequestValues["resolutions"] {
     return (row?.items ?? []).map((item) => {
       if (!item.requires_asset_qr) return resolutions.find((entry) => entry.item_id === item.id) ?? { item_id: item.id, returned: 0, damaged: 0, missing: 0 };
-      const assets = Object.entries(assetOutcomes[item.id] ?? {}).filter(([, outcome]) => outcome !== "pending").map(([assetId, outcome]) => ({ asset_id: Number(assetId), outcome: outcome as AssetReturnOutcome }));
+      const assets = Object.entries(assetOutcomes[item.id] ?? {}).filter(([assetId, outcome]) => outcome !== "pending" && isStillOut(item, Number(assetId))).map(([assetId, outcome]) => ({ asset_id: Number(assetId), outcome: outcome as AssetReturnOutcome }));
       const counts = countAssetOutcomes(assets);
       return { item_id: item.id, ...counts, assets };
     });

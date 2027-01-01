@@ -38,7 +38,8 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
     source = models.CharField(
         max_length=16, choices=Source.choices, default=Source.MANUAL
     )
-    note = models.CharField(max_length=255, blank=True)
+    # Text, like every protected column: an encrypted value is longer than what was typed. Forms still stop at 255.
+    note = models.TextField(max_length=255, blank=True)
     service_request = models.ForeignKey(
         "machines.MachineServiceRequest", null=True, blank=True,
         on_delete=models.PROTECT, related_name="usage_entries",

@@ -7,7 +7,7 @@ from django.urls import get_resolver
 
 from .gate_policy_http import HTTP_EXEMPTIONS
 from .http_tenant_registry import (
-    CAPTURE, MUTATING_READS, SAFE_METHODS, SELF_CONCEALING_READS, api_route_declarations, conceals_suspended_read,
+    CAPTURE, MUTATING_READS, SAFE_METHODS, SELF_CONCEALING_ROUTES, api_route_declarations, conceals_suspended_read,
     is_tenant_write, supports_notice,
 )
 from .http_tenant_write_authority import write_authority
@@ -30,7 +30,7 @@ def gate_errors(path, method):
         return {}
     route, name, declaration = target
     errors = {"503": "Tenant admission is unavailable (`tenant_migration_gate_unavailable`)."}
-    documented = MUTATING_READS | SELF_CONCEALING_READS  # these answer "not found" themselves
+    documented = MUTATING_READS | SELF_CONCEALING_ROUTES  # these answer "not found" themselves
     if method not in SAFE_METHODS or name in documented or conceals_suspended_read(declaration, name):
         errors["404"] = "The target is missing or its tenant cannot be disclosed (`not_found`)."
     authority = write_authority(name or route, method)

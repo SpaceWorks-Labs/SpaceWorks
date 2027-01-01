@@ -10,7 +10,7 @@ from django.utils.translation import gettext
 from apps.makerspaces.models import Makerspace
 
 from .gate_errors import SourceMigrationGateUnavailable
-from .http_tenant_registry import BODY_RESOLVERS
+from .http_tenant_registry import BODY_RESOLVERS, SELF_CONCEALING_ROUTES
 from .http_tenant_resolution import _integer
 
 
@@ -42,6 +42,8 @@ def _body_address_present(request, kind, keys):
 
 def tenant_target_absent(request, match, declaration, targets):
     """A missing address can share the refusal path. Optional selectors still reach the view."""
+    if match.url_name in SELF_CONCEALING_ROUTES:  # it hides by number, missing or not
+        return False
     kind, keys = declaration.resolver, declaration.selector
     try:
         if targets:

@@ -14,6 +14,7 @@ import pytest
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_mk_world_census_D04 import fill, mk_world, stamp
 from tests.census.round11_r5_world_census_D04 import freeze
+from tests.census.round11_r40a_00_census_D04 import table
 from tests.census.round11_r40c_01_census_D04 import probes
 from tests.census.scenarios_census_D04 import EDGE, key
 
@@ -152,7 +153,9 @@ def _session(case):
 
 def _supervision(patch, session, seen):
     from apps.machines import supervised_close as close
+    from apps.machines import tagout_sessions
     _no_transaction(patch)
+    table(patch, tagout_sessions.MachineDowntime)  # no tag-out: the session is billed to the end asked for
     patch.setattr(close, "supervised", NS(_locked=lambda row: row, supervised_on=lambda space: True))
     patch.setattr(close, "SupervisedUse", NS(objects=_Query([], seen)))
     patch.setattr(close, "SupervisedSession", NS(objects=_Query([session], seen)))

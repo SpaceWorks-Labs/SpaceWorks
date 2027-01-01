@@ -62,7 +62,7 @@ def held_machine(invoke, case, patch):
                 params={"on": True}, status=module.Status.QUEUED, device="d")
     table(patch, module.AdapterCommand, start)
     patch.setattr(commands, "_fail_delivery", lambda *a: failed.append(a[-1]))
-    patch.setattr(module, "_owed_stops", lambda machine, now: [("b", "control", "pause", {}, False)])
+    patch.setattr(module, "_owed_stops", lambda machine, now: [(NS(pk=1), "control", "pause", {}, False)])
     patch.setattr(module, "reachable", lambda *a: True)
     patch.setattr(module, "_held_jobs", lambda machine, now: failed.append(now) or [])
     patch.setattr(module, "_queue_stop", lambda *a: queued.append(a[2:4]) or True)

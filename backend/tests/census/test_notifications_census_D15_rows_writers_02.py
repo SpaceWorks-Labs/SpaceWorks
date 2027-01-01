@@ -45,7 +45,7 @@ WRITERS = (
     ('apps/backup/services_archives.py::_claim_archive', '79fd336702ec238be88badc3adae020a1195b0f0b8de1b0e87bfc2ddc603c497'),
     ('apps/backup/services_archives.py::_claim_promotion', 'ad87eb2f42fd05b528a9913d94114dc3f7d92b11822ffddb4a954f2656227800'),
     ('apps/backup/services_archives.py::_commit_archive_available', 'c3c75c9cca74d0ec4e58ba18cb9194552fad23399b73682a07b6eaf9b64d0403'),
-    ('apps/backup/services_archives.py::create_archive', '51ae55a7aef4017eba199081383618b38b575cef265874e50fcb2be0a6832f92'),
+    ('apps/backup/services_archives.py::create_archive', 'd1a38e696a925a35986916f5bfa33f1280fe2c812a19c1884b80fdb330eb9d0e'),
     ('apps/backup/services_offsite.py::probe_destination', 'ab466e117aebae1fa6fcb50371be86174c03f74cf78fbc87e4d589ada667751c'),
     ('apps/backup/services_offsite.py::retire_destination', 'bd98ebcb5bf74e071cf1399dc10eb0afbd5b913499fe209e2f5edeb986bb93fc'),
     ('apps/backup/services_runs.py::_fail_run', 'd3afd7982051a0fcf1a9753dbcb7b8e536ac61e5dd198cdaabaaaa6ea1d0d9d3'),

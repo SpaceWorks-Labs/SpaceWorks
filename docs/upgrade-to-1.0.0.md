@@ -118,7 +118,7 @@ deployment archive** and download it. Then
 have both. More in [A backup from 0.9.x](runbooks/restore.md#a-backup-from-09x).
 
 Do not run the `scripts/update.sh` that is on a 0.9.x server for this step. It would start the new release with the old
-server files around it. The installer brings the new files first. It works the same from 0.9.0, 0.9.1, 0.9.2 and 0.9.3.
+server files around it. The installer brings the new files first. The steps are the same for 0.9.0, 0.9.1, 0.9.2 and 0.9.3; the release gates rehearse the update from 0.9.2 and 0.9.3 only.
 
 **From 1.0.0 onwards** you can also use the installed updater, with an exact published release if you want one:
 

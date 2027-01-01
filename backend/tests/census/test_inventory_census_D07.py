@@ -18,7 +18,13 @@ from tests.census.inv_pins_D07 import public_gate_keys as inv_gate_keys, keys_of
 # Only executed HTTP adapters may populate this map. Discovery alone is not proof;
 # unbound scalar request inputs deliberately fail their own completeness guard.
 from tests.census.inv_lanes_D07 import merged as inv_lane_merged, merged_set as inv_lane_set  # D07 inventory lanes: shard-only registration
-SOURCE_INPUT_HTTP_CASES = inv_lane_merged("SOURCE_INPUT_HTTP_CASES")
+SOURCE_INPUT_HTTP_CASES = {
+    **inv_lane_merged("SOURCE_INPUT_HTTP_CASES"),
+    ("apps/events/submissions/gallery_views.py", 70, "snapshot_id"):
+        "tests/events/test_gallery_routes_cx11a_a2.py::test_a_team_reads_gallery_choices_of_its_own_snapshot_only",
+    ("apps/operations/views_ledger.py", 231, "makerspace_id"):
+        "tests/fork_parity/test_fx_m_platform.py::test_p2_12_aggregate_ledger_list_and_export_use_the_admitted_tenant[makerspace_id]",
+}
 OPERATION_EXEMPTIONS = inv_lane_merged("OPERATION_EXEMPTIONS")
 SOURCE_INPUT_EXEMPTIONS = {
     ("apps/event_reimbursements/views_member.py", 24, "creation_operation_id"):
@@ -29,6 +35,10 @@ SOURCE_INPUT_EXEMPTIONS = {
         "Command UUID must match Idempotency-Key; it is not a domain object selector.",
     ("apps/events/staged_forms/views_member.py", 68, "creation_operation_id"):
         "Client UUID identifies virtual creation context after event/owner checks, not an existing object's pk.",
+    ("apps/tenant_migration/http_tenant_absence.py", 76, "client_id"):
+        "Write-gate read of the OAuth authorize address: it only asks whether a text is there; selects no object.",
+    ("apps/tenant_migration/http_tenant_resolution.py", 192, "client_id"):
+        "Write-gate read: names the space whose move may pause the OAuth request; the OAuth view checks the client itself.",
 }
 SOURCE_INPUT_EXEMPTIONS.update(inv_lane_merged("SOURCE_INPUT_EXEMPTIONS"))
 

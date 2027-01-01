@@ -259,6 +259,8 @@ def test_p2_12_aggregate_ledger_list_and_export_use_the_admitted_tenant(selector
     for route in ("ledger-aggregate", "ledger-export-aggregate"):
         refused = client.get(reverse(route), {selector: other.pk}, **origin)
         assert (refused.status_code, refused.json()["code"]) == (403, "permission_denied")
+        missing = client.get(reverse(route), {selector: 2147483647}, **origin)
+        assert (missing.status_code, missing.json()) == (refused.status_code, refused.json())
         conflict = client.get(reverse(route), {"makerspace": home.pk, "makerspace_id": other.pk})
         assert (conflict.status_code, conflict.json()["code"]) == (400, "makerspace_filter_conflict")
 

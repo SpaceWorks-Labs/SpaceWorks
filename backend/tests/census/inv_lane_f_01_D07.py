@@ -149,7 +149,7 @@ SOURCE_ITEMS = {
     ("apps/events/views_equipment_window.py", 70, "product_ids"): "views_equipment_window.py:70:product_ids",
     ("apps/events/views_loan_context.py", 31, "intended_event_id"): "views_loan_context.py:26:intended_event_id",
     # decision 1098: a mapping UUID with no model is probed as "unknown value refused" (test_inv_lane_f_03_D07), not exempted
-    ("apps/events/mentoring/views_completion.py", 39, "practice_run_id"): "views_completion.py:39:practice_run_id",
+    ("apps/events/mentoring/views_completion.py", 40, "practice_run_id"): "views_completion.py:39:practice_run_id",
 }
 PINS_FILE = "inv_pins_lane_f_D07.json"
 SCALAR_KEY, SLOT_KEY = "lane_f_scalar", "lane_f_slots"

@@ -12,6 +12,8 @@ from tests.census.source_census_D07 import source_inventory
 
 
 CONSTRUCTOR_EXEMPTIONS = {
+    "apps.maintenance.repairs.serializers_issues._IssueStepSerializer":
+        "Abstract masking base of response-only rows; IssueEventSerializer and TechnicianDispatchSerializer supply Meta.model.",
     "apps.machines.serializers_machine_types._CustomMachineTypeConfigSerializer":
         "Abstract ModelSerializer validation mixin; concrete create/update subclasses declare Meta.model.",
     "apps.operations.views_stocktake_discipline.StrictModelSerializer":

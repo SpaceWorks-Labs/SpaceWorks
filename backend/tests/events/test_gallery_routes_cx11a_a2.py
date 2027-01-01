@@ -2,9 +2,10 @@
 from uuid import uuid4
 
 import pytest
+from django.urls import reverse
 from django.utils import timezone
 
-from tests.events.judging_world_cx11a_a2 import announced_result
+from tests.events.judging_world_cx11a_a2 import announced_result, extra_snapshot
 from tests.events.route_helpers_cx11a_a2 import (
     admission_alternative, audits, command, cycle, judging_switches, missing_event, model, participant, staff_world,
 )
@@ -137,3 +138,21 @@ def test_public_gallery_keeps_original_entry_url_and_published_award(operation, 
           outsider_inspect=public_outsider,
           switches=judging_switches("events.project_gallery", "events.hackathons", concealed=True),
           missing_kwargs={**kwargs, "public_token": uuid4()}, foreign_pair=(404, "not_found"))
+
+
+@pytest.mark.parametrize("native", [False, True])
+def test_a_team_reads_gallery_choices_of_its_own_snapshot_only(native):
+    """Another team's sealed snapshot answers like one that does not exist, and names nothing of it."""
+    space, _client, _foreign, rows = staff_world(native)
+    gallery(rows)
+    other = extra_snapshot(rows)
+    client = member_client(rows["membership"].user, native)
+    kwargs = {"makerspace_id": space.pk, "pk": rows["event"].pk, "team_id": rows["team"].pk}
+
+    def read(snapshot_id):
+        return client.get(reverse("events-programme-member-gallery-consent-detail", kwargs=kwargs), {"snapshot_id": snapshot_id})
+
+    own, foreign, missing = read(rows["snapshot"].pk), read(other.pk), read(2147483647)
+    assert response_pair(own) == (200, None), own.data
+    assert response_pair(foreign) == response_pair(missing) == (404, "not_found")
+    assert foreign.json() == missing.json()

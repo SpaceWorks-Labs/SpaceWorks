@@ -99,10 +99,10 @@ RUNTIME_RELATIONS = {
     ("apps.accounts.views_platform_native_apps.NativeAppSerializer", "makerspace"),
 }
 RELATED_DECLARATIONS = {
-    ("apps/operations/serializers_report_schedules.py", 97, "ConcealedPrimaryKeyRelatedField"),
-    ("apps/payments/donations/serializers_sponsors.py", 44, "ConcealedPrimaryKeyRelatedField"),
-    ("apps/payments/donations/serializers_sponsors.py", 45, "ConcealedPrimaryKeyRelatedField"),
+    ("apps/operations/serializers_report_schedules.py", 124, "ConcealedPrimaryKeyRelatedField"),
     ("apps/payments/donations/serializers_sponsors.py", 67, "ConcealedPrimaryKeyRelatedField"),
+    ("apps/payments/donations/serializers_sponsors.py", 68, "ConcealedPrimaryKeyRelatedField"),
+    ("apps/payments/donations/serializers_sponsors.py", 97, "ConcealedPrimaryKeyRelatedField"),
 }
 
 # ---- built-state slot probe (test_inv_lane_c_02_D07): own pins, written ONLY by `record` ----

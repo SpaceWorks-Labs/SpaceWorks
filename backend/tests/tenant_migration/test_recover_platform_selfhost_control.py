@@ -17,8 +17,10 @@ from apps.tenant_migration import selfhost_move as moves
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from tests.r2_superadmin_local.helpers import space
 from tests.r2_superadmin_local.rcp_control import post_action, super_client
+from tests.tenant_migration.source_ready import source_ready  # noqa: F401 (fixture)
 
-pytestmark = pytest.mark.django_db
+# These tests are about what a move may do in each state, on a server that is able to move.
+pytestmark = [pytest.mark.django_db, pytest.mark.usefixtures("source_ready")]
 S = SelfHostMoveRequest.Status
 ALL = [s.value for s in S]
 LABEL = "tenant_migration.selfhostmoverequest"

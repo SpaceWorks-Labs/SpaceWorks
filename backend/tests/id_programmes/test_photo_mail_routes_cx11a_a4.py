@@ -20,7 +20,8 @@ def test_programme_photo_presign_finalize_and_request_keep_photo_and_consent(nat
     final = {}
     monkeypatch.setattr(photos, "presign_staging", lambda k, t, cap: {"url": "https://storage.example/staging/" + k, "method": "PUT"})
     monkeypatch.setattr(photos, "take_staging", lambda k, cap: png())
-    monkeypatch.setattr(photos, "put_bytes", lambda k, data, kind: final.update({k: data}))
+    # The photo is written before the lock, by `stored_photo.store_new_photo`, which reads storage.
+    monkeypatch.setattr("apps.card_designs.storage.put_bytes", lambda k, data, kind: final.update({k: data}))
     kwargs = {"pk": card.pk}
     presign_body = {"content_type": "image/png"}
     presign = exact(send(client, "admin-id-programme-card-photo", kwargs, presign_body), 201)

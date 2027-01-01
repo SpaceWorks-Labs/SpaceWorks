@@ -1,3 +1,6 @@
+from datetime import datetime
+
+from django.utils.functional import cached_property
 from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
@@ -13,7 +16,7 @@ from apps.backup.models import (
     RestoreOperation,
 )
 from apps.backup.recovery import RESIDUAL_RISK
-from apps.backup.retention import DAILY_KEEP_DAYS, WEEKLY_KEEP_WEEKS
+from apps.backup.retention import DAILY_KEEP_DAYS, WEEKLY_KEEP_WEEKS, last_complete_archives, last_complete_until
 
 
 class BackupArchiveSerializer(serializers.ModelSerializer):
@@ -29,6 +32,8 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
         help_text="Whole-server backups: the command that gets the needed release, when this server runs another.")
     files_missing = serializers.SerializerMethodField(
         help_text="Files the storage no longer had when the backup was made, so it does not hold them. 0 for a complete one.")
+    last_complete_until = serializers.SerializerMethodField(
+        help_text="Set on the last complete backup while all later ones lack files: when it is deleted at the latest.")
 
     class Meta:
         model = BackupArchive
@@ -37,6 +42,7 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
             "age_encrypted", "failure_detail", "started_at", "completed_at",
             "expires_at", "created_at", "purge_warning", "trigger", "format", "restorable_in_app",
             "made_with_release", "restores_on_this_release", "release_command", "files_missing",
+            "last_complete_until",
         )
         read_only_fields = fields
 
@@ -45,6 +51,13 @@ class BackupArchiveSerializer(serializers.ModelSerializer):
 
     def get_files_missing(self, instance) -> int:
         return files_missing(instance.manifest)
+
+    @cached_property
+    def _last_complete(self):  # one query for a whole list: every row goes through the same child serializer
+        return set(last_complete_archives().values_list("pk", flat=True))
+
+    def get_last_complete_until(self, instance) -> datetime | None:
+        return last_complete_until(instance.expires_at) if instance.pk in self._last_complete else None
 
     def get_made_with_release(self, instance) -> str:
         return release_match.made_with(instance.manifest) if self._whole_server(instance) else ""

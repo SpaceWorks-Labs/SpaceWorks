@@ -14,6 +14,7 @@ from apps.backup.models import (
     RestoreOperation,
     RestoreRollbackObject,
 )
+from apps.backup.retention import last_complete_archives, last_complete_until, mark_last_complete
 from apps.backup.models_host_identity import DeploymentDatabaseIdentity
 from config.admin_access import SuperuserOnlyModelAdmin
 
@@ -31,7 +32,8 @@ class ReadOnlyBackupAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 @admin.register(BackupArchive)
 class BackupArchiveAdmin(ReadOnlyBackupAdmin):
-    list_display = ("id", "scope", "makerspace", "status", "files_missing", "size_bytes", "created_at")
+    list_display = ("id", "scope", "makerspace", "status", "files_missing", "last_complete_kept_until", "size_bytes",
+                    "created_at")
     list_filter = ("scope", "makerspace", "status", "created_at")
     search_fields = ("makerspace__name",)
     readonly_fields = tuple(field.name for field in BackupArchive._meta.fields)
@@ -39,6 +41,13 @@ class BackupArchiveAdmin(ReadOnlyBackupAdmin):
     @admin.display(description=gettext_lazy("Files missing"))
     def files_missing(self, archive):
         return files_missing(archive.manifest)
+
+    def get_queryset(self, request):
+        return mark_last_complete(super().get_queryset(request), last_complete_archives())
+
+    @admin.display(description=gettext_lazy("Last complete one, kept until"))
+    def last_complete_kept_until(self, archive):
+        return last_complete_until(archive.expires_at) if getattr(archive, "is_last_complete", False) else None
 
     def get_urls(self):
         from django.urls import path

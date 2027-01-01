@@ -6,7 +6,9 @@ window: the newest verified deployment copy, and the newest verified copy of eac
 tenant's run-produced archive, are never pruned from a destination. If backups stop
 running, retention must not quietly empty the only offsite copy left. A `suspect` copy
 (failed its last re-read) is pruned by the same rule and never counts as the newer copy.
-A copy of a backup with files missing never replaces a copy of a complete one (decision 2459).
+A copy of a backup with files missing does not replace a copy of a complete one (decision 2459),
+for `LAST_COMPLETE_DAYS` beyond its expiry at most (decision 2467). Copies of a deleted space are
+not protected: each ends with its retention, and that many days after the purge at the latest.
 """
 from apps.operations.cloud_jobs import bounded
 
@@ -19,25 +21,26 @@ from django.db.models import Exists, OuterRef, Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.audit.models import AuditLog
 from apps.backup import offsite_client
 from apps.backup.models import BackupArchive, BackupDestinationUpload
+from apps.backup.retention import LAST_COMPLETE_DAYS, last_complete_until
+from apps.makerspaces.models import Makerspace
 
 
 logger = logging.getLogger(__name__)
 HELD = (BackupDestinationUpload.State.BYTES_VERIFIED, BackupDestinationUpload.State.SUSPECT)
 
 
-def prune_offsite_copies(limit=100):
-    now = timezone.now()
-    verified = BackupDestinationUpload.objects.filter(state=BackupDestinationUpload.State.BYTES_VERIFIED)
-    held = BackupDestinationUpload.objects.filter(state__in=HELD)
-    retired = held.filter(destination__retired_at__isnull=False).order_by("pk")[:bounded.limit(limit)]
-    for row in bounded.page(retired, "offsite-orphans"):
-        held.filter(pk=row.pk).update(
-            state=BackupDestinationUpload.State.ABANDONED,
-            last_error_code="destination_retired", updated_at=now,
-        )
-    newer = verified.filter(
+def _space_deleted():
+    return Q(scope_snapshot=BackupArchive.Scope.MAKERSPACE) & ~Exists(
+        Makerspace.objects.filter(pk=OuterRef("makerspace_id_snapshot")))
+
+
+def newer_copies():
+    """The verified copies at the same destination that are newer than the outer one."""
+    return BackupDestinationUpload.objects.filter(
+        state=BackupDestinationUpload.State.BYTES_VERIFIED,
         destination_id=OuterRef("destination_id"), scope_snapshot=OuterRef("scope_snapshot"),
     ).filter(
         Q(makerspace_id_snapshot=OuterRef("makerspace_id_snapshot"))
@@ -46,10 +49,56 @@ def prune_offsite_copies(limit=100):
         Q(archive_completed_at_snapshot__gt=OuterRef("archive_completed_at_snapshot"))
         | Q(archive_completed_at_snapshot=OuterRef("archive_completed_at_snapshot"), pk__gt=OuterRef("pk"))
     )
+
+
+def newer_copies_of(copy):
+    return BackupDestinationUpload.objects.filter(
+        state=BackupDestinationUpload.State.BYTES_VERIFIED,
+        destination_id=copy.destination_id,
+        scope_snapshot=copy.scope_snapshot,
+        makerspace_id_snapshot=copy.makerspace_id_snapshot,
+    ).filter(
+        Q(archive_completed_at_snapshot__gt=copy.archive_completed_at_snapshot)
+        | Q(archive_completed_at_snapshot=copy.archive_completed_at_snapshot, pk__gt=copy.pk)
+    )
+
+
+def last_complete_copies():
+    """The newest complete copy per destination and platform/space whose later ones all lack files."""
+    newer = newer_copies()
+    return BackupDestinationUpload.objects.filter(
+        Exists(newer), ~Exists(newer.filter(files_missing_snapshot=0)),
+        state__in=HELD, files_missing_snapshot=0, destination__retired_at__isnull=True,
+    ).exclude(_space_deleted())
+
+
+def _limit_copies_of_deleted_spaces(now):
+    """A destination may keep copies for years; those of a deleted space end LAST_COMPLETE_DAYS after its purge."""
+    rows = BackupDestinationUpload.objects.filter(_space_deleted(), expires_at__gt=now).exclude(
+        state=BackupDestinationUpload.State.DELETED)
+    for space_id in list(rows.order_by().values_list("makerspace_id_snapshot", flat=True).distinct()):
+        purged_at = AuditLog.objects.filter(
+            action="makerspace.purged", meta__makerspace_id=space_id,
+        ).order_by("-created_at").values_list("created_at", flat=True).first()
+        end = last_complete_until(purged_at or now)  # no entry: counted from the first look
+        rows.filter(makerspace_id_snapshot=space_id, expires_at__gt=end).update(expires_at=end)
+
+
+def prune_offsite_copies(limit=100):
+    now = timezone.now()
+    _limit_copies_of_deleted_spaces(now)
+    held = BackupDestinationUpload.objects.filter(state__in=HELD)
+    retired = held.filter(destination__retired_at__isnull=False).order_by("pk")[:bounded.limit(limit)]
+    for row in bounded.page(retired, "offsite-orphans"):
+        held.filter(pk=row.pk).update(
+            state=BackupDestinationUpload.State.ABANDONED,
+            last_error_code="destination_retired", updated_at=now,
+        )
+    newer = newer_copies()
+    lacking_will_do = Q(files_missing_snapshot__gt=0) | Q(expires_at__lte=now - timedelta(days=LAST_COMPLETE_DAYS))
     rows = (
-        held.filter(Exists(newer.filter(files_missing_snapshot=0)) | (Q(files_missing_snapshot__gt=0) & Exists(newer)),
-                    expires_at__lte=now, next_attempt_at__lte=now,
-                        destination__retired_at__isnull=True)
+        held.filter(_space_deleted() | Exists(newer.filter(files_missing_snapshot=0)) | (lacking_will_do & Exists(newer)),
+                    expires_at__lte=now, next_attempt_at__lte=now, destination__retired_at__isnull=True)
         .select_related("destination").order_by("pk")[:bounded.limit(limit)]
     )
     pruned = 0
@@ -62,20 +111,14 @@ def prune_offsite_copies(limit=100):
 def _prune_if_redundant(candidate, now):
     # Hold a newer verified witness through deletion. Reverification locks the
     # same row before it can invalidate the proof that a newer copy exists.
-    verified = BackupDestinationUpload.objects.filter(state=BackupDestinationUpload.State.BYTES_VERIFIED)
-    siblings = verified.filter(
-        destination_id=candidate.destination_id,
-        scope_snapshot=candidate.scope_snapshot,
-        makerspace_id_snapshot=candidate.makerspace_id_snapshot,
-    ).filter(
-        Q(archive_completed_at_snapshot__gt=candidate.archive_completed_at_snapshot)
-        | Q(archive_completed_at_snapshot=candidate.archive_completed_at_snapshot, pk__gt=candidate.pk)
-    )
-    if not candidate.files_missing_snapshot:
+    siblings = newer_copies_of(candidate)
+    if not candidate.files_missing_snapshot and last_complete_until(candidate.expires_at) > now:
         siblings = siblings.filter(files_missing_snapshot=0)
     held = BackupDestinationUpload.objects.filter(state__in=HELD)
     locked = held.select_for_update(of=("self",), skip_locked=True)
-    if siblings.select_for_update(skip_locked=True).order_by("pk").first() is None:
+    space_deleted = (candidate.scope_snapshot == BackupArchive.Scope.MAKERSPACE
+                     and not Makerspace.objects.filter(pk=candidate.makerspace_id_snapshot).exists())
+    if not space_deleted and siblings.select_for_update(skip_locked=True).order_by("pk").first() is None:
         return False
     row = locked.select_related("destination").filter(
         pk=candidate.pk, expires_at__lte=now, next_attempt_at__lte=now,

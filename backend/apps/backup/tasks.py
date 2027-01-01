@@ -57,6 +57,12 @@ def purge_expired_backup_archives_task(self):
     from apps.backup.restore_diff import purge_stored_credential_samples
 
     purge_stored_credential_samples()
+    try:
+        from apps.backup.last_complete_notice import notify_ending
+        notify_ending()
+    except Exception as exc:  # the notice never holds up the clean-up; the next daily run tries again
+        from apps.operations.sweep_isolation import note_failure
+        note_failure("backup.last_complete_notice", exc)
     return purge_expired_archives()
 
 

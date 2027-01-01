@@ -376508,6 +376508,13 @@
                         "type": "integer",
                         "readOnly": true,
                         "description": "Files the storage no longer had when the backup was made, so it does not hold them. 0 for a complete one."
+                    },
+                    "last_complete_until": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Set on the last complete backup while all later ones lack files: when it is deleted at the latest."
                     }
                 },
                 "required": [
@@ -376519,6 +376526,7 @@
                     "files_missing",
                     "format",
                     "id",
+                    "last_complete_until",
                     "made_with_release",
                     "makerspace",
                     "manifest",
@@ -376804,6 +376812,18 @@
                     "last_error_code": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "files_missing": {
+                        "type": "integer",
+                        "readOnly": true,
+                        "description": "Files the copied backup does not hold. 0 for a complete one."
+                    },
+                    "last_complete_until": {
+                        "type": "string",
+                        "format": "date-time",
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "Set on the last complete copy at this destination while all later ones lack files: when it is deleted at the latest."
                     }
                 },
                 "required": [
@@ -376815,8 +376835,10 @@
                     "expected_sha256",
                     "expected_size_bytes",
                     "expires_at",
+                    "files_missing",
                     "id",
                     "integrity_source",
+                    "last_complete_until",
                     "last_error_code",
                     "makerspace_id_snapshot",
                     "next_attempt_at",

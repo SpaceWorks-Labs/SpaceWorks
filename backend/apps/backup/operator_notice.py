@@ -7,7 +7,8 @@
   download bearer. Spaces get no backup email.
 * A failed restore drill and a new self-host move request always notify.
 * A backup made without files the storage had lost (decision 2459) notifies once, and again only when
-  a later backup of the same scope lacks more files than the one before it.
+  a later backup of the same scope lacks more files than the one before it. ``last_complete_notice`` tells
+  before the last complete one ends.
 
 Platform mail goes through the platform connection on the governance stream; a delivery
 failure is logged and swallowed, never raised into the backup, drill or request flow.
@@ -148,6 +149,7 @@ def _manifest_before(archive):
 def _mail_files_missing(archive, missing):
     from apps.operations.operator_alerts import recipients
     from config.locale_resolution import override_for
+    from .retention import LAST_COMPLETE_DAYS
     sent = 0
     for user in recipients():
         with override_for(user=user):
@@ -159,7 +161,7 @@ def _mail_files_missing(archive, missing):
                         "so the backup does not hold them: {count}.").format(where=where, count=missing),
                 *([wrong_bucket_hint()] if bucket_emptied(archive.manifest) else []),
                 gettext("Everything else is in the backup. An older backup may still hold these files. "
-                        "The newest backup without missing files is kept."),
+                        "The newest backup without missing files is kept for at most {days} days beyond its normal end.").format(days=LAST_COMPLETE_DAYS),
                 gettext("Open the backups: {url}").format(url=archive_link(archive)),
                 gettext("You get this mail again only when a later backup lacks more files.")))
             sent += notify_superadmins(subject, text, event="backup_files_missing", emails=[user.email])

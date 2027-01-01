@@ -134,7 +134,7 @@ SHOWN = _table("""
     audit.AuditVerificationRun: action_filter filter_fingerprint target_id_filter target_type_filter
     axes.AccessAttempt: status()
     backup.BackupArchive: archive_sha256 download_token_digest failure_detail format manifest object_key
-    backup.BackupArchive: staging_object_key
+    backup.BackupArchive: files_missing() last_complete_kept_until() staging_object_key
     backup.BackupArtifactComponent: ciphertext_path ciphertext_sha256
     backup.BackupArtifactLedger: failure_code final_locator final_verified_sha256 format frozen_promotion_snapshot
     backup.BackupArtifactLedger: outer_manifest outer_manifest_sha256 outer_sha256 staging_locator
@@ -142,7 +142,7 @@ SHOWN = _table("""
     backup.BackupDestination: bucket endpoint_url last_error_code name new_access_key_id() new_secret_access_key()
     backup.BackupDestination: prefix region
     backup.BackupDestinationUpload: expected_sha256 format_snapshot last_error_code remote_locator scope_snapshot
-    backup.BackupDestinationUpload: verified_sha256
+    backup.BackupDestinationUpload: files_missing() last_complete_kept_until() verified_sha256
     backup.BackupKeyFingerprint: fingerprint
     backup.BackupLease: name
     backup.BackupRun: failure_detail flag_snapshot

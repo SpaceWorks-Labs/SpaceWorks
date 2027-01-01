@@ -5081,6 +5081,7 @@ export type BackupArchive = {
   "restores_on_this_release": boolean | null;
   "release_command": string;
   "files_missing": number;
+  "last_complete_until": string | null;
 };
 
 export type BackupArchiveScopeEnum = "deployment" | "makerspace";
@@ -5138,6 +5139,8 @@ export type BackupDestinationUpload = {
   "expires_at": string;
   "deleted_at": string | null;
   "last_error_code": string;
+  "files_missing": number;
+  "last_complete_until": string | null;
 };
 
 export type BackupDestinationUploadPage = {

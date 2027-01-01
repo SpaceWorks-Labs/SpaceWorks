@@ -1,10 +1,15 @@
+from datetime import datetime
+
 from django.db import transaction
+from django.utils.functional import cached_property
 from django.utils.translation import gettext, gettext_lazy
 from urllib.parse import urlsplit
 
 from rest_framework import serializers
 
 from apps.backup.models import BackupDestination, BackupDestinationUpload
+from apps.backup.offsite_retention import last_complete_copies
+from apps.backup.retention import last_complete_until
 
 
 _LOCATION_FIELDS = ("endpoint_url", "bucket", "region", "prefix", "addressing_style")
@@ -115,6 +120,10 @@ def audit_meta(validated_data):
 
 class BackupDestinationUploadSerializer(serializers.ModelSerializer):
     destination = serializers.SlugRelatedField(slug_field="name", read_only=True)
+    files_missing = serializers.IntegerField(
+        source="files_missing_snapshot", read_only=True, help_text="Files the copied backup does not hold. 0 for a complete one.")
+    last_complete_until = serializers.SerializerMethodField(
+        help_text="Set on the last complete copy at this destination while all later ones lack files: when it is deleted at the latest.")
 
     class Meta:
         model = BackupDestinationUpload
@@ -123,9 +132,16 @@ class BackupDestinationUploadSerializer(serializers.ModelSerializer):
             "makerspace_id_snapshot", "archive_completed_at_snapshot", "expected_size_bytes",
             "expected_sha256", "integrity_source", "remote_locator", "state", "attempts",
             "next_attempt_at", "uploaded_at", "verified_at", "expires_at", "deleted_at",
-            "last_error_code",
+            "last_error_code", "files_missing", "last_complete_until",
         )
         read_only_fields = fields
+
+    @cached_property
+    def _last_complete(self):  # one query for a whole list: every row goes through the same child serializer
+        return set(last_complete_copies().values_list("pk", flat=True))
+
+    def get_last_complete_until(self, copy) -> datetime | None:
+        return last_complete_until(copy.expires_at) if copy.pk in self._last_complete else None
 
 
 class RehydrateSerializer(serializers.Serializer):

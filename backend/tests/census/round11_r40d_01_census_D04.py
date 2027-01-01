@@ -96,6 +96,11 @@ def offsite_prune(case, patch):
         candidate = upload(1, now, now, now - DAY, missing=old)
         patch.setattr(model, "objects", Rows([candidate, upload(2, now + DAY, now, now - SECOND, missing=new)]))
         yield (candidate, now), {}, wanted, None
+    # The complete one outlives its expiry by 90 days, and then gives way to one that lacks files (2467).
+    for expires, wanted in ((now - 90 * DAY + EDGE, False), (now - 90 * DAY, True), (now - 90 * DAY - EDGE, True)):
+        candidate = upload(1, expires, now, now - DAY)
+        patch.setattr(model, "objects", Rows([candidate, upload(2, now + DAY, now, now - SECOND, missing=1)]))
+        yield (candidate, now), {}, wanted, None
 
 
 def whole_minutes(case, patch):
@@ -129,7 +134,7 @@ def usable_archive(case, patch):
     from apps.backup import retention
     from apps.backup.models import BackupArchive
     end = case.bounds[1]
-    patch.setattr(retention, "superseded_archives", lambda rows: Rows([1]))
+    patch.setattr(retention, "superseded_archives", lambda rows, now: Rows([1]))
     patch.setattr(BackupArchive, "objects", Rows([]))
     archive = NS(pk=1, status=BackupArchive.Status.AVAILABLE, expires_at=end)
     for now, wanted in zip(_around(case), (True, False, False)):

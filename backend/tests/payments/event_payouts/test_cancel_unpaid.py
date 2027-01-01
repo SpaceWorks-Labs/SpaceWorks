@@ -6,7 +6,7 @@ from uuid import uuid4
 import pytest
 from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import APIException, PermissionDenied
+from rest_framework.exceptions import APIException, NotFound, PermissionDenied
 from apps.accounts.models import User
 from apps.payments.event_payouts import obligation_workflow, coordination
 from apps.payments.event_payouts.command_models import EventPayoutCommandReceipt
@@ -84,7 +84,8 @@ def test_cancel_unpaid_authority_reauth_versions(finance_bundle):
     with pytest.raises(PayoutError):
         obligation_workflow.cancel_unpaid(request=request_for(b.actor, data), obligation_id=b.obligation.pk,
             data={**data, "expected_revision_sequence": 999})
-    with pytest.raises(PayoutError):
+    # The claimant is no staff of the space: the same "not found" as for a missing obligation (494, 733).
+    with pytest.raises(NotFound):
         obligation_workflow.cancel_unpaid(request=request_for(b.owner, data), obligation_id=b.obligation.pk, data=data)
     b.space.archived_at = timezone.now()
     b.space.save(update_fields=["archived_at"])

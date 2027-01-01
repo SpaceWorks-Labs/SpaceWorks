@@ -8,7 +8,7 @@ from django.utils.translation import gettext, ngettext
 from apps.accounts import rbac
 from apps.accounts.pii_presentation import MASK, pii_visible
 from apps.hardware_requests.display import requester_label
-from apps.hardware_requests.models import HardwareRequestItem, ReturnEvent
+from apps.hardware_requests.models import HardwareRequestItem, RequesterAccountability, ReturnEvent
 from apps.hardware_requests.return_helpers import remaining_quantity
 from apps.hardware_requests.workflow_errors import ReturnValidationError
 from apps.makerspaces.colleague_names import staff_name
@@ -23,6 +23,12 @@ def returner_name(viewer, event):
     return staff_name({"actor": viewer}, space_id, (rbac.Action.RETURN_REQUEST,), event.actor, name)
 
 
+def _declared_lost_since(request, event):
+    """"Declare it lost" records no return event; its rows cite the issue photo, so the last returner is not named."""
+    return request.issue_evidence_id is not None and RequesterAccountability.objects.filter(
+        request=request, evidence_photo_id=request.issue_evidence_id, created_at__gt=event.created_at).exists()
+
+
 def refuse_stale(actor, request, seen_outstanding):
     """Call under the request's row lock. A client that sends nothing is not checked."""
     if seen_outstanding is None:
@@ -34,12 +40,12 @@ def refuse_stale(actor, request, seen_outstanding):
     event = (ReturnEvent.objects.filter(request=request).select_related("actor", "request", "makerspace")
              .order_by("-created_at", "-pk").first())
     count = seen_outstanding - current
-    if event is not None and count > 0:
+    if event is not None and count > 0 and not _declared_lost_since(request, event):
         when = timezone.localtime(event.created_at, ZoneInfo(event.makerspace.timezone))
         detail = ngettext(
-            "Since you opened this, {count} item was returned, last recorded by {who} at {when}. "
+            "Since you opened this, {count} item was recorded, last by {who} at {when}. "
             "Check the numbers and enter the return again.",
-            "Since you opened this, {count} items were returned, last recorded by {who} at {when}. "
+            "Since you opened this, {count} items were recorded, last by {who} at {when}. "
             "Check the numbers and enter the return again.", count,
-        ).format(count=count, who=returner_name(actor, event), when=date_format(when, "SHORT_DATETIME_FORMAT"))
+        ).format(count=count, who=returner_name(actor, event), when=date_format(when, "Y-m-d H:i"))
     raise ReturnValidationError(detail, "return_numbers_changed", replay_code="return_recorded_meanwhile")

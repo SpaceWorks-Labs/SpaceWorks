@@ -35,8 +35,11 @@ def returns_meanwhile(command, request_id, *, everything=False):
     return rows.exclude(pk__in=_own_chain(command, "result_return_event_id")).order_by("created_at", "pk")
 
 
-def refuse_double(command, loan_id=None):
-    """Called after the domain effect, under its row locks; raising rolls all of it back."""
+def refuse_double(command, loan_id=None, *, numbers_checked=False):
+    """Called after the domain effect, under its row locks; raising rolls all of it back.
+
+    `numbers_checked`: the return said how many units it showed and `return_stale` agreed, so it includes every
+    earlier return and the time rule, which only guesses that for an older client, does not apply (offline-423 N1)."""
     if command.operation_kind == "direct_handout":
         made = PublicToolLoan.objects.get(pk=loan_id)
         if PublicToolLoan.objects.filter(
@@ -44,7 +47,7 @@ def refuse_double(command, loan_id=None):
             requester_id=made.requester_id, checked_out_at__gt=made_at(command),
         ).exclude(pk=made.pk).exclude(pk__in=_own_chain(command, "result_loan_id")).exists():
             raise ReplayFailure("handout_recorded_meanwhile")
-    elif command.result_return_event is not None:
+    elif command.result_return_event is not None and not numbers_checked:
         event = command.result_return_event
         if returns_meanwhile(command, event.request_id).exclude(pk=event.pk).exists():
             raise ReplayFailure("return_recorded_meanwhile")

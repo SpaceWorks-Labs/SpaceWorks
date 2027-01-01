@@ -40,6 +40,6 @@ def dispatch(command, station, user, envelope):
         command.result_return_event = ReturnEvent.objects.get(
             evidence_id=command.evidence_id, makerspace_id=station.makerspace_id,
         )
-    refuse_double(command, refs.get("loan_id"))
+    refuse_double(command, refs.get("loan_id"), numbers_checked="seen_outstanding" in payload)
     if command.operation_kind == "direct_return" and command.subject_loan_id is None:
         command.subject_loan_id = payload["loan_id"]

@@ -220,7 +220,7 @@ def prize_world(native, preparation):
 
 
 @pytest.mark.parametrize("native", [False, True])
-@pytest.mark.parametrize("name", ["prize-payouts", "prize-claims", "prize-pool", "prize-claim-reveal"])
+@pytest.mark.parametrize("name", ["prize-payouts", "prize-claims", "prize-pool", "prize-outcomes", "prize-claim-reveal"])
 @pytest.mark.parametrize("key", ["events", "events.prize_payouts"])
 def test_money_refusal_order_is_preserved_on_off_and_restored(name, key, native, encrypted_pii):
     space, client, foreign, rows = prize_world(native, encrypted_pii)
@@ -246,6 +246,8 @@ def test_money_refusal_order_is_preserved_on_off_and_restored(name, key, native,
                 (rows["paid_share"].pk, rows["paid_award"].pk, rows["paid_share"].member_id, "not_given")}
         elif name == "prize-pool":
             assert Decimal(str(response.data["paid_gross"])) == Decimal("10")
+        elif name == "prize-outcomes":
+            assert response.data["results"] == []  # a payout is no outcome: nothing was handed over, forfeited or came back
         else:
             assert response.data["share_id"] == rows["share"].pk
     http_cycle(space, client, key, "events-programme-admin-" + name, kwargs, method=method, body=body,

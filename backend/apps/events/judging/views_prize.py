@@ -50,8 +50,10 @@ class PrizeForfeit(PrivateView):
 
 class PrizeOutcomes(PrivateView):
     @schema(summary="List prize outcomes", response=OutcomeRead(many=True), page=True,
-            description="Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager).")
+            description="Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager). "
+                        "403 full_session_required outside an interactive browser session.")
     def get(self, request, pk):
+        require_full_session(request)  # 224(c): what was paid or is owed back, per person, session-only
         return paginated(request, prize_outcomes.listing(
             finance_event(request.user, pk), actor=request.user), OutcomeRead)
 

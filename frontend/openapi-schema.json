@@ -69392,7 +69392,7 @@
         "/api/v1/admin/events/{id}/prize-outcomes/": {
             "get": {
                 "operationId": "api_v1_admin_events_prize_outcomes_retrieve",
-                "description": "Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager).",
+                "description": "Fulfilments, sponsor payments, forfeits and recoveries (record_payment or the Event Manager). 403 full_session_required outside an interactive browser session.",
                 "summary": "List prize outcomes",
                 "parameters": [
                     {
@@ -243775,7 +243775,7 @@
         "/api/v1/admin/space-restores/{restore_id}/confirm": {
             "post": {
                 "operationId": "api_v1_admin_space_restores_confirm_create",
-                "description": "Requires recent re-authentication and the makerspace's slug. A safety backup of the live space is taken first; the restore refuses if it fails.",
+                "description": "Requires recent re-authentication and the makerspace's slug. A safety backup of the live space is taken first; the restore refuses if it fails. Where the preview counts files that would be missing, without_missing_files must be true.",
                 "summary": "Confirm a previewed makerspace restore",
                 "parameters": [
                     {
@@ -523797,6 +523797,11 @@
                         "type": "string",
                         "description": "The makerspace's slug, typed exactly.",
                         "maxLength": 100
+                    },
+                    "without_missing_files": {
+                        "type": "boolean",
+                        "default": false,
+                        "description": "Accepts restoring without the files the preview counts as damaged or missing."
                     }
                 },
                 "required": [

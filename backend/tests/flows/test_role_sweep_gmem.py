@@ -155,3 +155,23 @@ def test_a_foreign_space_id_answers_exactly_like_an_unknown_one(key):
     assert foreign.status_code == unknown.status_code, (key, foreign.status_code, unknown.status_code)
     assert getattr(foreign, "data", None) == getattr(unknown, "data", None), key
     assert foreign.status_code in (403, 404), (key, foreign.status_code)
+
+
+ORG_PAGE = sorted(k for k in STAFF if k[0].startswith("organization-public-page") and "<pk>" in ROUTES[k])
+
+
+@pytest.mark.parametrize("key", ORG_PAGE, ids=lambda k: f"{k[0]}-{k[1]}")
+def test_a_member_gets_the_same_page_builder_refusal_for_a_real_and_an_unknown_organization(key):
+    """Decision 2444: 403 for both, same body, so an organization id cannot be probed."""
+    from apps.organizations.models import Organization
+
+    plain = api(member(space("gmem-org-page"), "gmem-org-plain"))
+    org = Organization.objects.create(name="Gmem Org", slug="gmem-org")
+    answers = []
+    for pk in (org.pk, 10**9):
+        path = re.sub(r"<pk>", str(pk), route_enum.normalise(ROUTES[key]), count=1)
+        path = re.sub(r"<\w+>", "1", path).split("?")[0]
+        response = plain.generic(_verb(key), path, "{}", content_type="application/json")
+        answers.append((response.status_code, getattr(response, "data", None)))
+    assert answers[0] == answers[1], (key, answers)
+    assert answers[0][0] == 403, (key, answers)

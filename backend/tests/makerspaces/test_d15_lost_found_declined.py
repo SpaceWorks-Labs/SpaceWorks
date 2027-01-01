@@ -99,7 +99,7 @@ def test_declining_a_claim_queues_one_notice_for_the_claimant():
     from tests.makerspaces.test_membership_j1 import manager, member_role, space, user
 
     place = space("d15-lost")
-    features_on(place, "membership.lost_found")
+    features_on(place, "lost_found")
     staff, person = manager(place, "d15-lost-manager"), user("d15-lost-member")
     MakerspaceMembership.objects.create(makerspace=place, user=person, assigned_role=member_role(place), status="active")
     item = LostFoundItem.objects.create(makerspace=place, description="Umbrella", logged_by=staff,

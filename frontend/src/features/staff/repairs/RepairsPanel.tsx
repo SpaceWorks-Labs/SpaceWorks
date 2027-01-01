@@ -11,6 +11,7 @@ import { IssueDetail } from "./IssueDetail";
 import { IssueQueue } from "./IssueQueue";
 import { MaintenanceView } from "./MaintenanceView";
 import { MyWorkOrders } from "./MyWorkOrders";
+import { onlyAssignedOrders } from "./useAssignedRepairsTab";
 import { AreaOverview } from "../areaOverview/AreaOverview";
 
 const REPAIRS = ["machines.repairs", "inventory.repairs", "bookings.room_repairs"];
@@ -48,6 +49,8 @@ export function RepairsPanel({ makerspace, actions }: { makerspace: Makerspace; 
     if (value === null) next.delete(key); else next.set(key, value);
     return next;
   });
+  if (onlyAssignedOrders(makerspace, actions)) return <div className="grid gap-4"><h1 className="title-page">{t`My jobs`}</h1>
+    <MyWorkOrders makerspaceId={makerspace.id} /></div>;
   if (issueId) return <IssueDetail id={issueId} makerspaceId={makerspace.id} timeZone={makerspace.timezone} onBack={() => set("issue", null)} />;
   return <div className="grid gap-4">
     {views.length > 1 ? <SegmentedControl label={t`Repairs view`} value={view} options={views} onChange={value => set("rp_view", value)} /> : null}

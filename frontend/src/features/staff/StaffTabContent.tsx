@@ -52,6 +52,7 @@ export function StaffTabContent({
   canViewAudit,
   singleTenantLocked = false,
   lockedMakerspaceId,
+  assignedRepairs = false,
 }: {
   activeMakerspace?: Makerspace;
   activeTab: string;
@@ -81,6 +82,7 @@ export function StaffTabContent({
   // Machines needs this for links; targetless organization panels need it as a mount gate.
   singleTenantLocked?: boolean;
   lockedMakerspaceId?: number;
+  assignedRepairs?: boolean;
 }) {
   // Platform pages, organization pages, assigned resources and the no-space message (StaffSpacelessTabContent.tsx).
   const spaceless = spacelessTabContent({ activeTab, activeMakerspace, makerspaces, isSuperadmin, currentUser, onAuthRefresh, singleTenantLocked, lockedMakerspaceId });
@@ -89,7 +91,9 @@ export function StaffTabContent({
   // A platform superadmin has no membership row; inside a chosen space they hold every action (#115).
   const actorActions = isSuperadmin ? currentUser.superadmin_actions ?? []
     : currentUser.makerspaces.find((space) => space.id === makerspaceKey)?.actions ?? [];
-  const allowedTabs = filterTabsByEnabledModules(getStaffAccess(actorActions, isSuperadmin, singleTenantLocked, isMachineOnly, false, false, currentUser.has_organizations !== false).allowedTabs, activeMakerspace, isSuperadmin ? undefined : actorActions, isSuperadmin);
+  const switchedTabs = filterTabsByEnabledModules(getStaffAccess(actorActions, isSuperadmin, singleTenantLocked, isMachineOnly, false, false, currentUser.has_organizations !== false).allowedTabs, activeMakerspace, isSuperadmin ? undefined : actorActions, isSuperadmin);
+  // Decision 2441: the workspace opens Repairs for whoever has an assigned order.
+  const allowedTabs = assignedRepairs ? [...switchedTabs, "repairs"] : switchedTabs;
   const has = (action: string) => isSuperadmin || actorActions.includes(action);
   return (
     <StaffPanelErrorBoundary resetKey={`${makerspaceKey}:${activeTab}`}>

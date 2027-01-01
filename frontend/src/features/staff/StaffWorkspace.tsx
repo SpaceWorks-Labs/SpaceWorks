@@ -25,6 +25,7 @@ import {
   SUPERADMIN_GLOBAL_TABS,
   tabFromStaffPath,
 } from "./staffTabs";
+import { useAssignedRepairsTab } from "./repairs/useAssignedRepairsTab";
 import { isOrganizationDerived, MEMBERSHIP_ONLY_TABS, spaceRoleLabel, tabCarriesSpace, tabsForSpaceAuthority, withSpaceHint, workLandingTab } from "./spaceAuthority";
 import type { StaffAuthUser } from "../../lib/api";
 import { leaveThen } from "../../lib/unsavedWork";
@@ -102,11 +103,11 @@ export function StaffWorkspace({
   const unitListAsked = useUnitLimited(activeMakerspace?.id ?? 0, canManageMakerspace && !isSuperadmin
     && featureEnabled(activeMakerspace?.enabled_features ?? [], "membership.units"));
   const unitLimited = !isSuperadmin && (activeMakerspace?.staff_limited ?? unitListAsked);
-  const moduleAllowedTabs = tabsForSpaceAuthority(
-    filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions, isSuperadmin),
-    isSuperadmin ? undefined : activeMembership,
-  ).filter((tab) => !(unitLimited && tab === "email-logs"));
   const routeTab = tabFromStaffPath(location.pathname, guestOnly);
+  const areaTabs = filterTabsByEnabledModules(allowedTabs, activeMakerspace, isSuperadmin ? undefined : actions, isSuperadmin);
+  const switchedTabs = useAssignedRepairsTab(activeMakerspace, allowedTabs, areaTabs, (routeTab || readStoredStaffTab()) === "repairs");
+  const moduleAllowedTabs = tabsForSpaceAuthority(switchedTabs, isSuperadmin ? undefined : activeMembership)
+    .filter((tab) => !(unitLimited && tab === "email-logs"));
   const routeTabDenied =
     !!routeTab && STAFF_TAB_KEYS.includes(routeTab) && !moduleAllowedTabs.includes(routeTab);
   const requestedTab = routeTab || readStoredStaffTab();
@@ -206,6 +207,7 @@ export function StaffWorkspace({
             />
           ) : (
             <StaffTabContent
+              assignedRepairs={switchedTabs !== areaTabs}
               activeMakerspace={activeMakerspace}
               activeTab={activeTab}
               progress={activeMakerspace && canManageMakerspace && activeTab === "dashboard" ? <SetupChecklist key={`${user.username}:${activeMakerspace.id}`} makerspace={activeMakerspace} owner={user.username} allowedTabs={moduleAllowedTabs} guestOnly={guestOnly} singleTenantLocked={singleTenantLocked} /> : undefined}

@@ -7,6 +7,7 @@ import {
   STATUS_LABELS, statusTone, useMoveWorkOrder, useWorkOrders, type WorkOrder,
 } from "../panels/machine/workOrders/workOrdersApi";
 import { WorkOrderCloseDialog } from "../panels/machine/workOrders/WorkOrderCloseDialog";
+import { MY_WORK_ORDERS_QUERY } from "./useAssignedRepairsTab";
 
 /**
  * persona-fx-machines F11: the work orders assigned to me that no repair issue carries (an issue's
@@ -14,7 +15,7 @@ import { WorkOrderCloseDialog } from "../panels/machine/workOrders/WorkOrderClos
  * steps it accepts (`my_moves`); start, hold and close are the Machines console's route and dialog.
  */
 export function MyWorkOrders({ makerspaceId }: { makerspaceId: number }) {
-  const query = useWorkOrders(makerspaceId, "assignee=me&status=open,in_progress,on_hold");
+  const query = useWorkOrders(makerspaceId, MY_WORK_ORDERS_QUERY);
   const move = useMoveWorkOrder();
   const [closing, setClosing] = useState<WorkOrder | null>(null);
   const rows = query.data ?? [];

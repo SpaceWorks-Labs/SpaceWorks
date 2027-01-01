@@ -70,7 +70,7 @@ def test_a_moved_picture_is_kept_or_left_to_the_sweep(monkeypatch, undone):
     monkeypatch.setattr(org_default_home, "put_bytes", lambda key, data, kind: stored.append(key))
     monkeypatch.setattr(org_default_home, "delete_quietly", lambda key: None)
     with transaction.atomic():
-        lock_makerspaces((source.pk, target.pk), role="write", pii_tenants=())  # `rehome` holds both first
+        lock_makerspaces((source.pk, target.pk), role="write", serialize=True, pii_tenants=())  # as `rehome` does
         org_default_home._carry(asset, source, target, shared=False, purging=False)
         transaction.set_rollback(undone)
     asset.refresh_from_db()

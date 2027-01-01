@@ -236,7 +236,7 @@ Patch, the painted wolf, on 2027-01-01 (design system v2.8.0, decision DS-17). T
 | `something-broke` | "Site unavailable" for other errors; a whole-page crash on a public or member route |
 | `nothing-here` | "This space is paused"; real empty states: public inventory, events, machines, bookings and discovery, "Here now", member "Coming up", "nothing out", history, event history and wallet |
 | `welcome` | The choose-your-username dialog and member sign-up (while the Create account form is open) |
-| `no-access` | "Use this machine" when access, a test or membership is missing |
+| `no-access` | "Use this machine" when access, a test or membership is missing and the card shows no price |
 | `thinking` | The full-page loader under reduced motion |
 
 - **Walking:** `WokuMoment` (a still walk frame that moves once when first seen) stands on the

@@ -22,7 +22,8 @@ import { ReportProblem } from "../repairs/ReportProblem";
 import { LiveStatus } from "../../components/ui/LiveStatus";
 import { WokuPose } from "../../components/delight/WokuPose";
 
-/** Refusals that mean a role, an induction or access is missing: Woku's "no-access" moment. */
+/** Refusals that mean a role, an induction or access is missing: Woku's "no-access" moment,
+ * except on a card that shows a price (Woku stays off money screens). */
 const NEEDS_ACCESS = ["membership_required", "no_machine_access", "machine_access_expired", "machine_quiz_required"];
 
 /** The "Use this machine" sheet: what a session costs and its rules, then Start. */
@@ -44,7 +45,7 @@ function StartSheet({ memberHref, preview, onStart, starting, error, makerspaceI
     </dl>
     <p className="text-sm text-muted">{t`A session you forget to stop ends by itself at the longest length, when you check out or at closing time.`}{preview.billing ? t` The price shown is the price used; staff confirm any charge.` : ""}</p>
     <EventPurposePicker makerspaceId={makerspaceId} value={eventId} onChange={onEvent} disabled={starting} />
-    {!preview.can_start && NEEDS_ACCESS.includes(preview.refusal?.code ?? "") ? <WokuPose pose="no-access" size={96} /> : null}
+    {!preview.can_start && !(preview.billing && preview.rate) && NEEDS_ACCESS.includes(preview.refusal?.code ?? "") ? <WokuPose pose="no-access" size={96} /> : null}
     {preview.can_start ? null : <LiveStatus as="div"><Callout size="inline" tone="warn" lead={refusalText(preview.refusal)} /></LiveStatus>}
     {preview.refusal?.code === "machine_quiz_required" && preview.refusal.quiz_id ? <RouteLink className="desk-button min-h-11 justify-self-start" href={`${memberHref}?test=${preview.refusal.quiz_id}#tests`}>{t`Take the test`}</RouteLink> : null}
     {error ? <p role="alert" className="text-sm text-danger">{error}</p> : null}

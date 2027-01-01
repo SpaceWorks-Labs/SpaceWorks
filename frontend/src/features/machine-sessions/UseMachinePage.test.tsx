@@ -77,7 +77,7 @@ describe("Use this machine", () => {
   });
 
   it("explains a refusal in words and keeps Start disabled", async () => {
-    api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,
+    api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false, billing: false, rate: null,
       refusal: { code: "no_machine_access", detail: "x" } }));
     show();
     expect(await screen.findByText(/You have not been given access to this machine yet\. Ask the machine's manager/)).toBeVisible();
@@ -87,11 +87,18 @@ describe("Use this machine", () => {
 
   it.each([["machine_access_expired", ["no-access"]], ["membership_required", ["no-access"]], ["machine_booked", []], ["presence_required", []]] as const)(
     "a %s refusal shows Woku %j", async (code, poses) => {
-      api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false, refusal: { code, detail: "x" } }));
+      api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false, billing: false, rate: null, refusal: { code, detail: "x" } }));
       show();
       await screen.findByRole("button", { name: "Start session" });
       expect(wokus()).toEqual(poses);
     });
+
+  it("keeps Woku off a card that shows a price", async () => {
+    api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false, refusal: { code: "no_machine_access", detail: "x" } }));
+    show();
+    await screen.findByRole("button", { name: "Start session" });
+    expect(wokus()).toEqual([]);
+  });
 
   it("a required test comes with a link to it (persona-fx-workshop F2)", async () => {
     api.fetchSessionPreview.mockResolvedValue(preview({ can_start: false,

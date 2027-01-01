@@ -1,4 +1,5 @@
 """Reviewed erasure adapter and repeatable all-version object cleanup."""
+from contextlib import suppress
 from datetime import timedelta
 import logging
 
@@ -9,6 +10,7 @@ from apps.audit.services import record
 from apps.encryption.account_services import revoke_account_keys
 from apps.encryption.account_write_fence import AccountKeyChanged, account_write
 from apps.operations.cloud_jobs import bounded
+from apps.operations.sweep_isolation import keep_going
 
 from . import storage
 from .models import (
@@ -102,19 +104,18 @@ def expire_exports():
 
     pending = AccountSavedDetailsExportJob.objects.filter(expires_at__lte=timezone.now()).exclude(state="expired")
     for job in bounded.page(pending, "saved_details_expired_exports"):
-        try:
-            with account_write(job.user_id):
-                actor = User.objects.select_for_update().filter(pk=job.user_id).first()
-                current = AccountSavedDetailsExportJob.objects.select_for_update().exclude(state="expired").filter(pk=job.pk).first()
-                if actor is None or current is None:
-                    continue
-                keys = list(dict.fromkeys([current.object_key, *current.cleanup_keys]))
-                SavedDetailsObjectCleanup.objects.create(object_keys=keys, next_attempt_at=timezone.now())
-                current.state = "expired"
-                current.save(update_fields=["state"])
-                record(actor, "account.saved_details_export_expired", target=current)
-        except AccountKeyChanged:
-            continue  # Permanent erasure won the account fence and already collected the export.
+        # AccountKeyChanged: permanent erasure won the account fence and already collected the export.
+        with (keep_going("accounts.saved_details_export_expiry", export_id=str(job.pk)),
+              suppress(AccountKeyChanged), account_write(job.user_id)):
+            actor = User.objects.select_for_update().filter(pk=job.user_id).first()
+            current = AccountSavedDetailsExportJob.objects.select_for_update().exclude(state="expired").filter(pk=job.pk).first()
+            if actor is None or current is None:
+                continue
+            keys = list(dict.fromkeys([current.object_key, *current.cleanup_keys]))
+            SavedDetailsObjectCleanup.objects.create(object_keys=keys, next_attempt_at=timezone.now())
+            current.state = "expired"
+            current.save(update_fields=["state"])
+            record(actor, "account.saved_details_export_expired", target=current)
 
 
 def expire_intents_and_receipts():
@@ -124,19 +125,17 @@ def expire_intents_and_receipts():
     now = timezone.now()
     pending = SavedDetailUpdateIntent.objects.filter(state="pending", expires_at__lte=now)
     for candidate in bounded.page(pending, "saved_details_expired_intents"):
-        try:
-            with account_write(candidate.user_id):
-                actor = User.objects.select_for_update().filter(pk=candidate.user_id).first()
-                row = SavedDetailUpdateIntent.objects.select_for_update().filter(pk=candidate.pk, state="pending").first()
-                if actor is None or row is None:
-                    continue
-                row.state, row.failure_code = "failed", "save_intent_expired"
-                row.encrypted_payload, row.completed_at = "", now
-                row.field_status = {name: {"state": "failed", "code": row.failure_code} for name in row.chosen_fields}
-                row.save(update_fields=["state", "failure_code", "encrypted_payload", "completed_at", "field_status"])
-                record(actor, "account.saved_detail_intent_expired", target=row)
-        except AccountKeyChanged:
-            continue
+        with (keep_going("accounts.saved_details_intent_expiry", intent_id=str(candidate.pk)),
+              suppress(AccountKeyChanged), account_write(candidate.user_id)):
+            actor = User.objects.select_for_update().filter(pk=candidate.user_id).first()
+            row = SavedDetailUpdateIntent.objects.select_for_update().filter(pk=candidate.pk, state="pending").first()
+            if actor is None or row is None:
+                continue
+            row.state, row.failure_code = "failed", "save_intent_expired"
+            row.encrypted_payload, row.completed_at = "", now
+            row.field_status = {name: {"state": "failed", "code": row.failure_code} for name in row.chosen_fields}
+            row.save(update_fields=["state", "failure_code", "encrypted_payload", "completed_at", "field_status"])
+            record(actor, "account.saved_detail_intent_expired", target=row)
 
     cutoff = now - timedelta(days=30)
     stale_receipts = SavedDetailCommandReceipt.objects.filter(created_at__lt=cutoff)
@@ -145,9 +144,7 @@ def expire_intents_and_receipts():
         Q(pk__in=stale_receipts.values("user_id")) | Q(pk__in=stale_intents.values("user_id")),
     ).values_list("pk", flat=True)
     for user_id in bounded.page(owners, "saved_details_old_receipt_owners"):
-        try:
-            with account_write(user_id):
-                stale_receipts.filter(user_id=user_id).delete()
-                stale_intents.filter(user_id=user_id).delete()
-        except AccountKeyChanged:
-            continue
+        with (keep_going("accounts.saved_details_old_receipts", user_id=user_id),
+              suppress(AccountKeyChanged), account_write(user_id)):
+            stale_receipts.filter(user_id=user_id).delete()
+            stale_intents.filter(user_id=user_id).delete()

@@ -181,10 +181,10 @@ EXEMPTIONS = {
         '8078ae655d9eddaa2a95d51c3f89525c7c66d89822003e11d85a71adbd5fc695',
         "force_insert of a new intent with a pre-minted id inside the caller's atomic block, after the caller took the account/event fences (checked via locks.account_ids); not an update of any shared row"),
     'apps/accounts/saved_details/lifecycle.py::expire_exports::save#1': (
-        'eef9e026613822e17357055b4482c62a69e60fb6333ca7593a32900ebb52a47d',
+        '98ebbac758862c5690cdf32e07ff9e1f6d3a1962325fc0053fb953230b2ed9ed',
         'per job: account_write, User select_for_update and the job row select_for_update, state re-checked before the write'),
     'apps/accounts/saved_details/lifecycle.py::expire_intents_and_receipts::save#1': (
-        '26bdb9a31c3d12069fb875596d7fa99aaf17ea497f51f2c528ac943cc2d7eb41',
+        '20f692dc1330f0cf2bad0fcbddc7b3bf6cedeb28187e1edbe2115c15876b4ed1',
         'per intent: account_write, User and intent select_for_update, state re-checked; the receipt purge is a delete under account_write'),
     'apps/accounts/saved_details/lifecycle.py::run_object_cleanup::save#1': (
         '0ff6651e3a4ac537430121b2189aefc8824c31db11fc1533eb3c60b3cea39980',

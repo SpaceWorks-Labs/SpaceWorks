@@ -13,6 +13,8 @@ closes the rest the same way, so a window nobody reads again still gets its expi
 in the space's audit log. No mail is sent.
 """
 
+from contextlib import nullcontext
+
 from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 from django.db import transaction
@@ -188,7 +190,11 @@ def close_grant(actor, grant):
 
 
 def sweep_expired(*, actor=None, makerspace_id=None, now=None, limit=None, _prelocked_scopes=None):
-    """Close and audit lapsed windows (oldest expiry first); returns how many were closed."""
+    """Close and audit lapsed windows (oldest expiry first); returns how many were closed.
+
+    With a ``limit`` it is the periodic job: a window that cannot be closed is counted and the others still close.
+    """
+    from apps.operations.sweep_isolation import keep_going
     now = now or timezone.now()
     rows = PlatformPiiAccessGrant.objects.filter(closed_at__isnull=True, expires_at__lte=now)
     if actor is not None:
@@ -200,7 +206,8 @@ def sweep_expired(*, actor=None, makerspace_id=None, now=None, limit=None, _prel
     seeds = rows.order_by("expires_at", "pk").select_related("subject", "makerspace")
     closed = 0
     for seed in (seeds[:limit] if limit is not None else seeds):
-        with transaction.atomic():
+        alone = keep_going("accounts.pii_window_expiry", grant_id=seed.pk) if limit is not None else nullcontext()
+        with alone, transaction.atomic():
             spaces = _audit_spaces(seed) if _prelocked_scopes is None else _prelocked_scopes[seed.pk]
             lock_makerspaces(_space_ids(spaces), role="pii_write")
             grant = (PlatformPiiAccessGrant.objects.select_for_update().select_related("actor")

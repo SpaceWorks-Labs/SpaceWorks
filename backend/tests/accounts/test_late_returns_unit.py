@@ -93,6 +93,18 @@ def test_a_paused_space_waits_and_a_failing_one_does_not_stop_the_next(world, mo
     assert run()["failed"] == 1 and world.scrubbed == [8]
 
 
+def test_an_account_that_fails_does_not_hold_up_the_others_of_its_space(world, monkeypatch):
+    world.loans[:] = world.loans[:1]
+    world.erased[:] = [Row(pk=number, username=f"deleted-{number}") for number in (1, 2, 3)]
+
+    def broken(user, tenant):
+        if user.pk == 2:
+            raise RuntimeError("storage")
+        world.scrubbed.append(user.pk)
+    monkeypatch.setattr(late, "_clear", broken)
+    assert run()["failed"] == 1 and world.scrubbed == [1, 3]
+
+
 def test_a_second_run_finds_nothing(world):
     world.loans.clear()
     assert run()["failed"] == 0 and world.scrubbed == []

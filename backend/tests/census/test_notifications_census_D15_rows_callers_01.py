@@ -7,7 +7,7 @@ CALLERS = (
     ('apps/accounts/authority_summary_notices.py::enqueue', 'd44c4157c65aefac86ad722051676ad8dbb79d647b94dcb1d45dac0c38131540'),
     ('apps/accounts/login_code_flow.py::_send', '97d5dc81b59d68c35d8f250a49d0e84a80475b57a836912282ad343090c42c48'),
     ('apps/accounts/reauthentication_intents.py::complete_social', '4934bf292d6e1639e7565b5ddc6686c3af49ddd0f4493d3325b5399ecb4deade'),
-    ('apps/accounts/security_alert_delivery.py::recover', '0c8e8986c188abd52a473da8c257276cbc4df1354f5d0375b35e15f8ce31bb1a'),
+    ('apps/accounts/security_alert_delivery.py::recover', 'c1045a6777c6661e7de317eb07916e04dba33fb4d9ce3ada0cec1677bc3d92e3'),
     ('apps/accounts/security_alerts.py::account_locked', 'c1930be18c9bd8277928eb06f94c3360325e9fb1ed735404bc2c473b99f86ece'),
     ('apps/accounts/security_alerts.py::create', 'bff8ea00048b40fcdf1824835ca88c2032045705344ed27dc55ec7f3f653f7d6'),
     ('apps/accounts/security_alerts.py::deliver', '37cbd6dbef01e654d0b93624c6cbc262f9c6c42ba80d8c3c7df9ca9d4ef9c6dc'),

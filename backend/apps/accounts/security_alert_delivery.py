@@ -119,20 +119,23 @@ def deliver(alert_id):
 
 def recover(limit=100):
     from django.db.models import Q
-    from apps.operations.cloud_jobs import bounded
+    from apps.operations.cloud_jobs import bounded, rotation
+    from apps.operations.sweep_isolation import keep_going
     now = timezone.now()
-    ids = list(SecurityAlert.objects.filter(delivery_state__in=("queued", "retry", "sending"))
-        .filter(Q(delivery_retry_at__isnull=True) | Q(delivery_retry_at__lte=now))
-        .order_by("pk").values_list("pk", flat=True)[:limit])
+    due = (SecurityAlert.objects.filter(delivery_state__in=("queued", "retry", "sending"))
+           .filter(Q(delivery_retry_at__isnull=True) | Q(delivery_retry_at__lte=now)))
+    # In turn, each on its own: an alert that fails on every run stays due and must not hold back the others.
+    ids = rotation.take(due, "security-alerts", bounded.rows(limit))
     for pk in bounded.items(ids):
-        with transaction.atomic():
-            row = SecurityAlert.objects.select_for_update().filter(pk=pk).first()
-            if row is None:
-                continue
-            if row.delivery_state == "sending" and (row.delivery_retry_at is None or row.delivery_retry_at <= now):
-                log = _log(row)
-                _finish(row, "retry" if _never_left(log) else _outcome(log))
-        deliver(pk)
+        with keep_going("accounts.security_alert_recovery", alert_id=str(pk)):
+            with transaction.atomic():
+                row = SecurityAlert.objects.select_for_update().filter(pk=pk).first()
+                if row is None:
+                    continue
+                if row.delivery_state == "sending" and (row.delivery_retry_at is None or row.delivery_retry_at <= now):
+                    log = _log(row)
+                    _finish(row, "retry" if _never_left(log) else _outcome(log))
+            deliver(pk)
     return len(ids)
 
 

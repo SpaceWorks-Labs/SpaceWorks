@@ -5,6 +5,7 @@ the loan is finished nothing else visits it for that person again, so this step 
 """
 
 import logging
+from contextlib import contextmanager
 
 from django.db import transaction
 
@@ -18,6 +19,7 @@ from apps.audit import services as audit
 from apps.backup.capture_managers import every_row
 from apps.core.lock_order import lock_makerspace_rows
 from apps.encryption.write_fence import lock_shared_pii_fences
+from apps.operations.sweep_isolation import must_stop
 from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
 logger = logging.getLogger(__name__)
@@ -65,11 +67,21 @@ def clear_late_returns(counts):
     spaces = {pk for label, kind in _lent()
               for pk in _finished(label).order_by().values_list(f"{kind.space}_id", flat=True).distinct()}
     for tenant in sorted(spaces):
-        try:
-            with fanout_tenant_write(tenant, operation="account_purge", counts=counts) as allowed:
-                if allowed:
-                    for user in _erased_borrowers(tenant):
+        with (_alone(tenant, counts),
+              fanout_tenant_write(tenant, operation="account_purge", counts=counts) as allowed):
+            if allowed:
+                for user in _erased_borrowers(tenant):
+                    with _alone(tenant, counts):
                         _clear(user, tenant)
-        except Exception as exc:  # one space that fails must not keep the others from being cleared
-            counts["failed"] += 1
-            logger.warning("account_late_return_failed", extra={"makerspace_id": tenant, "error_type": type(exc).__name__})
+
+
+@contextmanager
+def _alone(tenant, counts):
+    """One space or one account that fails must not keep the others from being cleared."""
+    try:
+        yield
+    except Exception as exc:
+        if must_stop(exc):
+            raise
+        counts["failed"] += 1
+        logger.warning("account_late_return_failed", extra={"makerspace_id": tenant, "error_type": type(exc).__name__})

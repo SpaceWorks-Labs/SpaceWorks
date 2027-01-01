@@ -72878,6 +72878,9 @@ msgstr "These messages are e-mailed although the e-mail box is not ticked. A box
 msgid "These open the staff console, where your account may do them."
 msgstr "These open the staff console, where your account may do them."
 
+msgid "These people are not told automatically. Contact each one, and refund them where needed."
+msgstr "These people are not told automatically. Contact each one, and refund them where needed."
+
 msgid "These people came in without their address, so their staff roles did not come along. Give them again under Staff if they still need them."
 msgstr "These people came in without their address, so their staff roles did not come along. Give them again under Staff if they still need them."
 

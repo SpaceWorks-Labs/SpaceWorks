@@ -32,6 +32,7 @@ Accounts: {{ reattributed }} references re-attributed to the space's anonymous p
 {% endif %}
 {% if preview.payments_without_subject.count %}
 <p>{% blocktranslate trimmed with count=preview.payments_without_subject.count %}{{ count }} payment(s) stay but lose what they were for:{% endblocktranslate %}</p>
+<p><strong>{% translate "These people are not told automatically. Contact each one, and refund them where needed." %}</strong></p>
 <ul>{% for row in preview.payments_without_subject.rows %}<li>{{ row.kind }}: {{ row.name }}{% if row.person %}, {{ row.person }}{% endif %}, {{ row.amount }} {{ row.currency }} ({% if row.outcome == "removed" %}{% translate "removed by the restore" %}{% elif row.outcome == "refunded" %}{% translate "was refunded, or has a refund waiting, and comes back as paid" %}{% else %}{% translate "goes back to how it was before the payment" %}{% endif %})</li>{% endfor %}</ul>
 {% endif %}
 {% if preview.seats_reopened %}<p>{% blocktranslate trimmed with seats=preview.seats_reopened %}Paid event places without their registration, open to be filled again: {{ seats }}.{% endblocktranslate %}</p>{% endif %}

@@ -16,6 +16,8 @@ keywords: Sicherung, Wiederherstellung, Installationsarchiv, gesamte Plattform, 
 
 Zuerst wird eine Sicherheitssicherung des Space erstellt.
 
+Die Vorschau und die abgeschlossene Wiederherstellung listen unter Umständen **Zahlungen, die ihren Bezug verlieren**. Diese Personen werden nicht automatisch benachrichtigt. Melde dich bei jeder und erstatte das Geld, wo nötig.
+
 ## Die gesamte Plattform
 
 1. Klicke auf **Vollständiges Installationsarchiv erstellen**, um sofort zu sichern.

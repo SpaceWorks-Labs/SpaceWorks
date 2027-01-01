@@ -47,6 +47,7 @@ export function PaymentsWithoutSubject({ payments }: { payments?: Preview["payme
   return <>
     {payments?.count ? <details open><summary className="min-h-11 cursor-pointer py-2">{t`Payments that lose what they were for: ${ph({ paymentCount: payments.count })}`}</summary>
       <p className="text-muted">{t`The money records stay. Check each one after the restore.`}</p>
+      <p className="font-semibold">{t`These people are not told automatically. Contact each one, and refund them where needed.`}</p>
       <ul className="grid gap-1">{payments.rows.map((row, index) => <li key={index} className="break-words tabular-nums">
         {[row.kind, row.name, row.person].filter(Boolean).join(" · ")} · {formatMoney(row.amount, row.currency)} · {row.outcome === "removed"
           ? t`removed by the restore` : row.outcome === "refunded"

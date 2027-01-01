@@ -16,6 +16,8 @@ Open **Backup & restore**. Under **What to back up or restore**, choose **Whole 
 
 A safety backup of the space is taken first.
 
+The preview and the finished restore may list **Payments that lose what they were for**. These people are not told automatically. Contact each one, and refund them where needed.
+
 ## The whole platform
 
 1. Press **Create full deployment archive** for a backup now.

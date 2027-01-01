@@ -72878,6 +72878,9 @@ msgstr "Diese Nachrichten werden per E-Mail gesendet, obwohl das E-Mail-Kästche
 msgid "These open the staff console, where your account may do them."
 msgstr "Diese öffnen die Teamkonsole, wo dein Konto sie ausführen darf."
 
+msgid "These people are not told automatically. Contact each one, and refund them where needed."
+msgstr "Diese Personen werden nicht automatisch benachrichtigt. Melde dich bei jeder und erstatte das Geld, wo nötig."
+
 msgid "These people came in without their address, so their staff roles did not come along. Give them again under Staff if they still need them."
 msgstr "Diese Personen sind ohne ihre Adresse hereingekommen, daher sind ihre Teamrollen nicht mitgekommen. Vergib sie unter „Team“ erneut, falls sie noch gebraucht werden."
 

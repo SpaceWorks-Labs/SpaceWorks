@@ -5,7 +5,7 @@ import boto3
 from botocore.config import Config
 from django.conf import settings
 from apps.makerspaces.private_upload_transport import ObjectLocator, UploadDescriptor, UploadRequest, PrivateTransportError
-from apps.object_storage import delete_all_versions
+from apps.object_storage import delete_all_versions, is_missing
 from apps.storage_capabilities.direct_uploads import direct_upload
 
 
@@ -59,7 +59,9 @@ class FinanceStorage:
             if version:
                 args["VersionId"] = version
             return self.sdk.head_object(**args)
-        except Exception:
+        except Exception as exc:
+            if is_missing(exc):
+                raise PrivateTransportError("upload_missing", 410) from None
             raise PrivateTransportError("storage_unavailable", 503) from None
 
     def read(self, key, *, version=None, etag=None, maximum):

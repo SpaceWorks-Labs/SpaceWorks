@@ -12,6 +12,11 @@ UNSUPPORTED_LIST_OBJECT_VERSIONS_ERROR_CODES = frozenset({
 })
 
 
+def is_missing(exc):
+    """The store's definite answer that an object or multipart upload is not there."""
+    return getattr(exc, "response", {}).get("Error", {}).get("Code") in {"404", "NoSuchKey", "NoSuchUpload", "NotFound"}
+
+
 def deletion_contract(client, bucket):
     contract = capabilities_for(client, bucket)
     if contract is not None and contract.versioning == "never_versioned":

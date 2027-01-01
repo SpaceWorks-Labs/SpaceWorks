@@ -185,6 +185,8 @@ class AssetJob:
             return frozen
         # Reconcile a completed multipart after crash without reusing client proof.
         source = existing(self.storage, asset.staging_key)
+        if source is None and not asset.multipart_upload_id:
+            raise SubmissionError("upload_missing", 410)  # e.g. after a restore: upload again
         if source is None:
             source = self.storage.complete(asset)
         if source.size != asset.declared_bytes:

@@ -9,7 +9,7 @@ from django.conf import settings
 from django.utils import timezone
 
 from apps.makerspaces.private_upload_transport import ObjectLocator, UploadDescriptor
-from apps.object_storage import delete_all_versions
+from apps.object_storage import delete_all_versions, is_missing
 from apps.storage_capabilities.direct_uploads import direct_upload
 
 from .errors import SavedDetailsError, unavailable
@@ -87,6 +87,8 @@ def verify_resume(asset):
     except SavedDetailsError:
         raise
     except Exception as exc:
+        if is_missing(exc):  # e.g. after a restore: end as failed, so the person uploads again
+            raise SavedDetailsError("upload_missing", gettext("Restart this upload.")) from exc
         raise unavailable("storage_unavailable") from exc
 
 

@@ -12,6 +12,7 @@ import math
 from django.conf import settings
 
 from apps.maker_formats.range_reader import S3RangeReader
+from apps.object_storage import is_missing
 from apps.storage_capabilities.direct_uploads import direct_upload
 from .errors import SubmissionError
 
@@ -108,6 +109,8 @@ class EventAssetStorage:
         except SubmissionError:
             raise
         except Exception as exc:
+            if is_missing(exc):
+                raise SubmissionError("upload_missing", 410) from exc
             raise SubmissionError("storage_unavailable", 503) from exc
         expected = math.ceil(asset.declared_bytes / asset.part_size)
         if len(parts) != expected:

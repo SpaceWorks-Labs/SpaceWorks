@@ -41,7 +41,7 @@ describe("Woku's moments", () => {
       expect(wokus()).toEqual(expected);
     });
 
-  it.each([[[], ["nothing-here"]], [["accepted", "accepted"], ["your-tool"]], [["issued"], []]] as const)(
+  it.each([[[], ["nothing-here"]], [["accepted", "accepted"], []], [["issued"], []]] as const)(
     "history with requests %j shows %j", (statuses, expected) => {
       wrap(<MemberHistory loans={[]} requests={statuses.map(request)} />);
       expect(wokus()).toEqual(expected);

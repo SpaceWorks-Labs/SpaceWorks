@@ -20,7 +20,6 @@ export const WOKU_POSES = {
   "something-broke": pair("something-broke"), // an error that is our fault
   "nothing-here": pair("nothing-here"), // a real empty state
   "no-access": pair("no-access"), // a role or an induction is needed first
-  "your-tool": pair("your-tool"), // a loan ready to collect
   "thinking": pair("thinking"), // a long wait, when motion is reduced
 } as const;
 export type WokuPoseName = keyof typeof WOKU_POSES;

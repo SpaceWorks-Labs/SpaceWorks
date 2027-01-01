@@ -236,7 +236,6 @@ Patch, the painted wolf, on 2027-01-01 (design system v2.8.0, decision DS-17). T
 | `something-broke` | "Site unavailable" for other errors; a whole-page crash on a public or member route |
 | `nothing-here` | "This space is paused"; real empty states: public inventory, events, machines, bookings and discovery, "Here now", member "Coming up", "nothing out", history, event history and wallet |
 | `welcome` | The choose-your-username dialog and member sign-up (`?mode=signup`) |
-| `your-tool` | Loan history with an accepted request, ready to collect |
 | `no-access` | "Use this machine" when access, a test or membership is missing |
 | `thinking` | The full-page loader under reduced motion |
 
@@ -251,6 +250,7 @@ Patch, the painted wolf, on 2027-01-01 (design system v2.8.0, decision DS-17). T
   Screens shown before a space's settings are known follow `UI_DELIGHT_ENABLED` only
   (`spaceDelight.ts`).
 - `overdue` is not used: the pose reads as scolding to the person who is late (decision 2449).
+- `your-tool` waits for a screen that says in words the tool can be collected; "Accepted" does not.
 - Not yet: `returned` (no borrower-side screen completes a return; self-checkout is a checkout
   screen), `new-stock`, `scan` and `this-way`. The offline member page has no Woku.
 

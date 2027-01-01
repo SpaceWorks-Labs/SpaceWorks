@@ -107,7 +107,6 @@ export function MemberHistory({
 }) {
   if (!loans?.length && !requests?.length) return <EmptyState mascot={<WokuPose pose="nothing-here" />} message={t`No returned items yet. Your borrowing history will appear here.`} />;
   return <section className="grid gap-4"><h2 className="title-panel">{t`Your history`}</h2>
-    {requests?.some(row => row.status === "accepted") ? <WokuPose pose="your-tool" size={96} /> : null}
     {requests?.length ? <><h3 className="title-section">{t`Requests`}</h3>{requests.map((row, index) => <ListRow key={`${row.created_at}-${index}`} title={plural(ph({ itemCount: row.item_count }), { one: "# item requested", other: "# items requested" })} identity={{ kind: "date", date: row.created_at }}
       meta={<>{t`${ph({ returnedQuantity: row.returned_quantity })} returned`}{row.damaged_quantity || row.missing_quantity ? <span className="block text-danger">{t`${ph({ damagedQuantity: row.damaged_quantity })} damaged, ${ph({ missingQuantity: row.missing_quantity })} missing`}</span> : null}</>}
       right={<div className="grid justify-items-start gap-2"><StatusPill label={requestStatusLabel(row.status)} tone={statusToneMap[row.status]} />

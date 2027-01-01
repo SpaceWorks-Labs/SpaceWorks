@@ -35224,3 +35224,9 @@ msgstr ""
 #, python-format
 msgid "It works once and expires in %(hours)s hours. Never share it."
 msgstr ""
+
+msgid "Name not carried over by the move"
+msgstr "Name not carried over by the move"
+
+msgid "Actor"
+msgstr "Actor"

@@ -40655,6 +40655,9 @@ msgstr "Meinen Namen unter den Unterstützenden dieser Kampagne nennen (sonst bl
 msgid "Name no longer on this device"
 msgstr "Name nicht mehr auf diesem Gerät"
 
+msgid "Name not carried over by the move"
+msgstr "Name beim Umzug nicht übernommen"
+
 msgid "Name of a limit"
 msgstr "Name eines Limits"
 
@@ -44615,11 +44618,11 @@ msgid "Not configured"
 msgstr "Nicht konfiguriert"
 
 #. js-lingui-explicit-id
-msgid "delivery.not_confirmed"
+msgid "staff.repairs.send.unconfirmed"
 msgstr "Nicht bestätigt"
 
 #. js-lingui-explicit-id
-msgid "staff.repairs.send.unconfirmed"
+msgid "delivery.not_confirmed"
 msgstr "Nicht bestätigt"
 
 msgid "Not connected"

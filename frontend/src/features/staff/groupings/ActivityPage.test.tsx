@@ -37,3 +37,16 @@ it("filters by a person found by name, as the one who acted or the one it is abo
   // screens-04-r2 F2: staff who are no members act too, so "Done by" asks the feed for its people, not the member roster.
   expect(request).toHaveBeenCalledWith("/admin/makerspace/3/activity/people?q=rav");
 });
+
+it("says when a move did not carry the name over, and keeps the system for its own entries (2445)", async () => {
+  const rows = [
+    { ...entry, id: 2, actor_display: null, actor_not_carried: true },
+    { ...entry, id: 3, actor_display: null, actor_not_carried: false },
+    entry,
+  ];
+  request.mockImplementation(async () => ({ count: 3, results: rows }) as never);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+    <MemoryRouter><ActivityPage makerspaceId={4} /></MemoryRouter></QueryClientProvider>);
+  expect(await screen.findByText("Name not carried over by the move")).toBeVisible();
+  expect(screen.getAllByText("The system")).toHaveLength(1);
+});

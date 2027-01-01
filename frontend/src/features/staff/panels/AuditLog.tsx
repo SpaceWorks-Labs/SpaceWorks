@@ -14,7 +14,7 @@ import { useStaffGet } from "./shared";
 import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
 
 type AuditLogEntry = {
-  id: number; action: string; action_label: string; actor_display: string | null;
+  id: number; action: string; action_label: string; actor_display: string | null; actor_not_carried?: boolean;
   target_type: string; target_id: string | number | null;
   meta: Record<string, unknown>; meta_redacted: boolean; created_at: string;
 };
@@ -64,7 +64,7 @@ export function AuditLog({ makerspaceId, platform = false, actions }: { makerspa
     body={{ kind: "table", table: <DataTable data={logs.data?.results ?? []} listState={list}
       ordering={list.values.ordering} onOrderingChange={ordering => list.update({ ordering })}
       columns={[
-        { key: "action", header: t`Activity`, sortable: true, render: log => <div><span className="font-semibold">{log.actor_display ?? t`System`}</span><p>{log.action_label}</p></div> },
+        { key: "action", header: t`Activity`, sortable: true, render: log => <div><span className="font-semibold">{log.actor_display ?? (log.actor_not_carried ? t`Name not carried over by the move` : t`System`)}</span><p>{log.action_label}</p></div> },
         { key: "target_type", header: t`Target`, render: log => <span className="break-all">{log.target_type}:{log.target_id}</span> },
         { key: "created_at", header: t`When`, sortable: true, render: log => <div><p className="tabular-nums">{formatDateTime(log.created_at)}</p><p className="text-muted"><RelativeTime date={log.created_at} /></p></div> },
         { key: "details", header: t`Details`, render: log => <AuditLogDetails action={log.action} actionLabel={log.action_label} meta={log.meta} redacted={log.meta_redacted} /> },

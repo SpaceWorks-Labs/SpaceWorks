@@ -40655,6 +40655,9 @@ msgstr "Name me among this campaign's supporters (otherwise my gift stays anonym
 msgid "Name no longer on this device"
 msgstr "Name no longer on this device"
 
+msgid "Name not carried over by the move"
+msgstr "Name not carried over by the move"
+
 msgid "Name of a limit"
 msgstr "Name of a limit"
 
@@ -44615,11 +44618,11 @@ msgid "Not configured"
 msgstr "Not configured"
 
 #. js-lingui-explicit-id
-msgid "delivery.not_confirmed"
+msgid "staff.repairs.send.unconfirmed"
 msgstr "Not confirmed"
 
 #. js-lingui-explicit-id
-msgid "staff.repairs.send.unconfirmed"
+msgid "delivery.not_confirmed"
 msgstr "Not confirmed"
 
 msgid "Not connected"

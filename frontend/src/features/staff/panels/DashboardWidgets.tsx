@@ -16,7 +16,7 @@ import { isRetryable } from "../../../lib/api/errors";
 const UNRECOGNIZED_AUDIT_LABEL = "Unrecognized audit action";
 
 type Routing = { makerspace: Makerspace; guestOnly: boolean; singleTenantLocked: boolean };
-type AuditEntry = { id: number; actor_display: string | null; action_label: string; created_at: string; target_link: AuditTargetLink | null };
+type AuditEntry = { id: number; actor_display: string | null; actor_not_carried?: boolean; action_label: string; created_at: string; target_link: AuditTargetLink | null };
 
 // Callbacks fill layout slots while mounting each privileged query only after its gate passes.
 export function DashboardActivity({ makerspace, guestOnly, singleTenantLocked, children }: Routing & {
@@ -36,7 +36,7 @@ export function DashboardActivity({ makerspace, guestOnly, singleTenantLocked, c
       : <LogoLoader label={t`Loading recent activity`} size={48} className="min-h-24 py-3" />,
   }]);
   return children({ title: t`Recent activity`, seeAll: all,
-    items: readable.slice(0, 8).map(row => ({ key: String(row.id), actor: row.actor_display || "Space Works",
+    items: readable.slice(0, 8).map(row => ({ key: String(row.id), actor: row.actor_display || (row.actor_not_carried ? t`Name not carried over by the move` : "Space Works"),
       date: row.created_at, children: row.target_link?.path.startsWith("/") && !row.target_link.path.startsWith("//")
         ? <RouteLink className="inline-flex min-h-11 items-center underline focus-visible:outline-2 focus-visible:outline-focus" href={row.target_link.path}>{row.action_label}</RouteLink>
         : row.action_label })),

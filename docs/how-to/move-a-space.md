@@ -233,6 +233,8 @@ A linked person signs in with the password of the account that is here.
 
 > **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source: **Move a space**, last step, **Reopen**, or on the self-host move's page in `/control/`. Without the console, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.
 
+The activity history moves, but not the names of the people who did each thing. The new server does not write an old account into its history as if that person had acted there, so those entries read **Name not carried over by the move**. Entries that the system wrote itself still read as the system. The archive file still holds the names, so keep it if you may need to look one up. A space moved with an earlier version shows **The system** for both.
+
 ## How long the space is paused
 
 The export first pauses changes in the space and waits until every upload address that a browser already holds has ended: about 15 minutes with the standard settings. After that it copies the data. Tell your staff beforehand.

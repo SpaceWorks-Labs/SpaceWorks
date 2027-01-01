@@ -17,6 +17,7 @@ from dataclasses import dataclass
 
 from config.locale_resolution import display
 
+from . import imported
 from .presentation_catalog import (
     LINK_RESOLVERS,
     PRESENTATION_CATALOG,
@@ -68,6 +69,8 @@ def _leaf_count(value):
 def project_meta(action, meta):
     """Return ``(projected_meta, redacted)`` for one action and its stored metadata."""
     stored = meta if isinstance(meta, dict) else {}
+    # The move's own marker is said by `actor_not_carried`, so it is no hidden detail.
+    stored = {key: value for key, value in stored.items() if key != imported.KEY}
     entry = PRESENTATION_CATALOG.get(action)
     if entry is None or is_denied(action):
         return {}, bool(stored) or entry is None

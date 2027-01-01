@@ -86,7 +86,7 @@ export function ActivityPage({ makerspaceId, membershipId }: { makerspaceId: num
           <time dateTime={row.created_at} className="text-muted">{formatDateTime(row.created_at)}</time>
         </div>
         <div className="mt-1 flex flex-wrap gap-x-4 text-muted">
-          <span>{row.actor_display ?? t`The system`}</span>
+          <span>{row.actor_display ?? (row.actor_not_carried ? t`Name not carried over by the move` : t`The system`)}</span>
           {row.member_user_id && !membershipId ? <Link className="underline" to={memberHref(row.member_user_id)}>{t`Open member`}</Link> : null}
           {row.target_link ? <Link className="underline" to={row.target_link.path}>{row.target_link.label}</Link> : null}
         </div>

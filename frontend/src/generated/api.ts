@@ -3153,6 +3153,7 @@ export type Activity = {
   "action_label": string;
   "actor_display": string | null;
   "meta_redacted": boolean;
+  "actor_not_carried": boolean;
   "target_link": AuditTargetLink | null;
   "member_id": number | null;
   "member_user_id": number | null;
@@ -4872,6 +4873,7 @@ export type AuditLog = {
   "action_label": string;
   "actor_display": string | null;
   "meta_redacted": boolean;
+  "actor_not_carried": boolean;
   "target_link": AuditTargetLink | null;
 };
 
@@ -41333,6 +41335,7 @@ export type TimelineEvent = {
   "kind": string;
   "at": string;
   "actor": TimelineActor | null;
+  "actor_not_carried"?: boolean;
   "detail": {
   [key: string]: unknown;
 };
@@ -42766,6 +42769,7 @@ export type WorkOrder = {
   "updated_at": string;
   "started_at": string | null;
   "closed_at": string | null;
+  "my_moves": Array<string> | null;
 };
 
 export type WorkOrderAssign = {

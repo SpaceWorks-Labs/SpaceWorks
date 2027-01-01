@@ -12,6 +12,7 @@ type TimelineEvent = {
   kind: string;
   at: string;
   actor: Actor | null;
+  actor_not_carried?: boolean;
   detail: Record<string, unknown>;
   evidence_id: number | null;
   // `null` means only "no retention-state row" -- never proof the photo bytes exist.
@@ -107,7 +108,7 @@ function EventList({ events, truncated }: { events: TimelineEvent[]; truncated: 
   return (
     <ActivityRail title={t`History`}>
       {events.map((event, index) => (
-        <ActivityItem exact key={`${event.kind}-${String(event.detail.id ?? index)}-${event.at}`} actor={event.actor ? formatActor(event.actor) : t`Space Works`} date={event.at}>
+        <ActivityItem exact key={`${event.kind}-${String(event.detail.id ?? index)}-${event.at}`} actor={event.actor ? formatActor(event.actor) : event.actor_not_carried ? t`Name not carried over by the move` : t`Space Works`} date={event.at}>
           {/* Audit meta can carry long IDs, keys and URLs; let them break instead of widening the drawer. */}
           <span className="font-medium text-ink [overflow-wrap:anywhere]">
             {event.kind === "audit" ? String(event.detail.action_label ?? t`Audit entry`) : humanize(event.kind)}

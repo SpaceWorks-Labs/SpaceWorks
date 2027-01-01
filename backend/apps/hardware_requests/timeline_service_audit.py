@@ -9,6 +9,7 @@ request's PK. Arbitrary JSON keys are never scanned, and the HTTP correlation id
 
 from django.db.models import Q
 
+from apps.audit.imported import actor_not_carried
 from apps.audit.models import AuditLog
 from apps.audit.presentation import project, request_reference_paths
 from apps.audit.presentation_catalog import PRESENTATION_CATALOG
@@ -44,8 +45,7 @@ def audit_events(hardware_request, make_event, actor=None, *, limit=None):
     events = []
     for row in request_audit_rows(hardware_request, actor)[:limit]:
         projection = project(row)
-        events.append(
-            make_event(
+        event = make_event(
                 "audit",
                 row.created_at,
                 row.actor,
@@ -58,8 +58,8 @@ def audit_events(hardware_request, make_event, actor=None, *, limit=None):
                     "meta_redacted": projection.meta_redacted,
                     "target_link": projection.target_link,
                 },
-            )
         )
+        events.append({**event, "actor_not_carried": actor_not_carried(row)})
     return events
 
 

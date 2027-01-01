@@ -367928,6 +367928,11 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "actor_not_carried": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "True when the entry came with a space move: a person acted, and their name was not carried over."
+                    },
                     "target_link": {
                         "allOf": [
                             {
@@ -367954,6 +367959,7 @@
                     "action_label",
                     "actor",
                     "actor_display",
+                    "actor_not_carried",
                     "created_at",
                     "id",
                     "makerspace",
@@ -375581,6 +375587,11 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "actor_not_carried": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "True when the entry came with a space move: a person acted, and their name was not carried over."
+                    },
                     "target_link": {
                         "allOf": [
                             {
@@ -375596,6 +375607,7 @@
                     "action_label",
                     "actor",
                     "actor_display",
+                    "actor_not_carried",
                     "created_at",
                     "id",
                     "makerspace",
@@ -537042,6 +537054,10 @@
                         ],
                         "nullable": true
                     },
+                    "actor_not_carried": {
+                        "type": "boolean",
+                        "description": "An `audit` event that came with a space move: a person acted, and their name was not carried over."
+                    },
                     "detail": {
                         "type": "object",
                         "additionalProperties": {}
@@ -542870,6 +542886,15 @@
                         "format": "date-time",
                         "readOnly": true,
                         "nullable": true
+                    },
+                    "my_moves": {
+                        "type": "array",
+                        "items": {
+                            "type": "string"
+                        },
+                        "nullable": true,
+                        "readOnly": true,
+                        "description": "With `assignee=me`: the statuses the caller may move this order to. Otherwise null."
                     }
                 },
                 "required": [
@@ -542880,6 +542905,7 @@
                     "due_on",
                     "id",
                     "log_id",
+                    "my_moves",
                     "priority",
                     "resolution",
                     "schedule_id",

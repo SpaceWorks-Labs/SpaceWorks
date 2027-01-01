@@ -39337,3 +39337,9 @@ msgstr "Anmelden"
 msgid "It works once and expires in %(hours)s hours. Never share it."
 msgstr ""
 "Er funktioniert einmal und läuft in %(hours)s Stunden ab. Gib ihn nie weiter."
+
+msgid "Name not carried over by the move"
+msgstr "Name beim Umzug nicht übernommen"
+
+msgid "Actor"
+msgstr "Ausgeführt von"

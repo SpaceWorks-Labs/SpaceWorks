@@ -21,6 +21,9 @@ class TimelineEventSerializer(serializers.Serializer):
     )
     at = serializers.DateTimeField()
     actor = TimelineActorSerializer(allow_null=True)
+    actor_not_carried = serializers.BooleanField(
+        required=False, help_text="An `audit` event that came with a space move: a person acted, and their name "
+        "was not carried over.")
     detail = serializers.DictField()
     evidence_id = serializers.IntegerField(allow_null=True)
     evidence_retention = EvidenceRetentionSerializer(allow_null=True, required=False)

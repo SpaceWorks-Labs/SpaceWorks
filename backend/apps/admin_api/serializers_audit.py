@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.audit.areas import AREAS
+from apps.audit.imported import actor_not_carried
 from apps.audit.member_scope import known_actors
 from apps.audit.presentation import project
 
@@ -41,6 +42,8 @@ class AuditLogSerializer(serializers.Serializer):
     action_label = serializers.SerializerMethodField()
     actor_display = serializers.SerializerMethodField()
     meta_redacted = serializers.SerializerMethodField()
+    actor_not_carried = serializers.SerializerMethodField(
+        help_text="True when the entry came with a space move: a person acted, and their name was not carried over.")
     target_link = serializers.SerializerMethodField()
 
     def _projection(self, row):
@@ -63,6 +66,9 @@ class AuditLogSerializer(serializers.Serializer):
         if not self._names_actor(row):
             return gettext("A colleague")
         return actor.get_full_name() or actor.get_username()
+
+    def get_actor_not_carried(self, row) -> bool:
+        return actor_not_carried(row)
 
     def _names_actor(self, row):
         """A row of no space is the platform's own, which only the superadmin reads."""

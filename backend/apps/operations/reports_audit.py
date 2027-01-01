@@ -11,6 +11,7 @@ import json
 from django.utils import timezone
 
 from apps.audit.area_scope import scope_audit_rows
+from apps.audit.imported import NOT_CARRIED, actor_not_carried
 from apps.audit.models import AuditLog
 from apps.audit.presentation import project
 from apps.operations.report_types import ReportResult
@@ -57,7 +58,8 @@ def _audit_records(rows):
         actor_obj = row.actor
         yield {
             "created_at": row.created_at,
-            "actor": (actor_obj.get_full_name() or actor_obj.get_username()) if actor_obj else "",
+            "actor": (actor_obj.get_full_name() or actor_obj.get_username()) if actor_obj
+            else str(NOT_CARRIED) if actor_not_carried(row) else "",
             "action": row.action,
             "action_label": projection.action_label,
             "target_type": row.target_type,

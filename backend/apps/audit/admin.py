@@ -1,10 +1,12 @@
 import json
 
 from django.contrib import admin
+from django.utils.translation import gettext_lazy
 from unfold.admin import ModelAdmin
 
 from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.audit.admin_people import details_visible
+from apps.audit.imported import NOT_CARRIED, actor_not_carried
 from apps.audit.models import (
     AuditBatch,
     AuditBatchLeaf,
@@ -29,9 +31,13 @@ class AuditLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
         # Without a window: the details the staff console shows, never what somebody typed about a person.
         return admin.display(description=self._label(field))(lambda obj: json.dumps(project(obj).meta, indent=2))
 
+    @admin.display(description=gettext_lazy("Actor"), ordering="actor")
+    def actor_name(self, obj):
+        return NOT_CARRIED if actor_not_carried(obj) else obj.actor
+
     list_display = (
         "created_at",
-        "actor",
+        "actor_name",
         "action",
         "makerspace",
         "target_type",
@@ -49,7 +55,7 @@ class AuditLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     )
     readonly_fields = (
         "event_uuid",
-        "actor",
+        "actor_name",
         "action",
         "target_type",
         "target_id",
@@ -58,6 +64,7 @@ class AuditLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
         "row_mac",
         "created_at",
     )
+    fields = readonly_fields  # the name column above stands for the raw `actor` field
 
     def has_add_permission(self, request):
         return False

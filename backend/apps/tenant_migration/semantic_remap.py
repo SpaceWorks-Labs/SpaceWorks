@@ -17,6 +17,8 @@ from .references import (
     PAYMENT_SUBJECT_REFERENCES,
     normalize_audit_target_type,
 )
+from apps.audit.imported import KEY as ACTOR_NOT_CARRIED
+
 from .soft_references import map_reference, mapper, named, optional_reference, remap_plain
 
 
@@ -70,6 +72,8 @@ def remap_semantic_references(label, source, row, pk_map, references):
         gone = left_out_target(row, references)
         old_id, row["target_id"] = row["target_id"], "" if gone else row["target_id"]
         references.unresolved_audit_meta_ids += _remap_audit(row, pk_map)
+        if source.get("actor_id") and isinstance(row["meta"], dict):
+            row["meta"] = {**row["meta"], ACTOR_NOT_CARRIED: True}  # `apps.audit.imported`
         if gone:
             _keep_target_provenance(row, gone, str(old_id))
         elif not row["target_id"] and "id" in source:

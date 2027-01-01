@@ -12,6 +12,8 @@ from django.apps import apps
 from django.db import models, transaction
 from django.utils import timezone
 
+from apps.data_export.references import RAW_USER_REFERENCE_FIELDS
+
 from tests.tenant_migration.made_up_shapes import SHAPES
 
 ATTEMPTS = 40
@@ -79,6 +81,9 @@ def _values(model, made, rng, columns):
             # A pointer is filled as often as possible: an empty one proves nothing about the import.
             empty = field.null and field.related_model._meta.label != ORGANIZATION and rng.random() < 0.25
             values[field.attname] = None if row is None or empty else row.pk
+        elif (model._meta.label, field.attname) in RAW_USER_REFERENCE_FIELDS:
+            # A person kept as a plain number: the app only ever writes an account that exists.
+            values[field.attname] = made["accounts.User"].pk
         elif field.null and rng.random() < 0.4:
             values[field.attname] = None
         elif field.blank and not field.null and isinstance(field, (models.CharField, models.TextField)) \

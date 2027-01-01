@@ -136,7 +136,7 @@ OPERATIONS = {
     'apps/devices/tagout_hold.py::_queue_stop': 'ed0f83b6857944022e5542b4e37ce058530b9df692b2ff35b5cda1927f27fef9',
     'apps/devices/tagout_hold.py::hold_machine': '418b0db40cb4f34dcb74efcc54a8c47e20858dce98a6467bd4cf44429c9103e5',
     'apps/devices/tagout_hold.py::offline_access_until': 'efc935a3370c28c0ebca17537be1cd2136cbf65a51d083a3d7595137c8886c4d',
-    'apps/devices/tagout_hold.py::retry_failed_holds': 'dc8002edc2241247599052164e1f21056c2a9a22fed547f3adf200e68c312cc9',
+    'apps/devices/tagout_hold.py::retry_failed_holds': '775db7ed562e634ea5796177210dcd0ebc1467226406356f4fbfd3742bf7f5d2',
     'apps/encryption/services.py::_publish_rotation': 'c07966ad93c8c4f36b81c1f43cb55f38606d2ca1d73228d688d16d6e59f77fe0',
     'apps/event_reimbursements/programme_workflow.py::_resume_award_clock': '9d1bb643b8434a3fe452d7fff4d6c872275250f128b648c678b17d2e031e4ea3',
     'apps/event_reimbursements/reminders.py::discover_awards': 'dd6262041a311636ba16fcd0bfe00c3500c60814c0b00628632ecab1604830fd',

@@ -72,7 +72,7 @@ def test_invoice_recipients_keep_current_contacts_and_skip_retired_or_merged_she
     staff_rows = Mock()
     staff_rows.filter.return_value.values_list.return_value = [80]
     monkeypatch.setattr(billing_notices.User.objects, "filter", Mock(side_effect=[
-        [live, retired, merged, no_finance], operators,
+        operators, [live, retired, merged, no_finance],
     ]))
     monkeypatch.setattr(billing_notices.rbac, "scope_notification_policy", Mock(return_value=staff_rows))
     monkeypatch.setattr(billing_notices.rbac, "can", lambda actor, action, space_id: (

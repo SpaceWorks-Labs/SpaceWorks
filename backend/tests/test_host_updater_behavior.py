@@ -79,7 +79,7 @@ fi
 [[ "$*" != *record-config* || "${TEST_FAILURE:-}" != config ]] || exit 1
 if [[ "$1" == inspect && "$*" == *"{{.Image}}"* ]]; then printf "sha256:%064d\\n" 0; exit 0; fi
 if [[ "$1" == inspect && "$*" == *Health* ]]; then echo "running|healthy"; exit 0; fi
-if [[ "$1" == inspect && "$*" == *org.opencontainers.image.revision* ]]; then
+if [[ ( "$1" == inspect || "$1" == image ) && "$*" == *org.opencontainers.image.revision* ]]; then
   printf '%s%028d\\n' "${TEST_RELEASE##*.}" 0; exit 0
 fi
 if [[ "$1" == wait ]]; then echo 0; exit 0; fi

@@ -718,6 +718,7 @@ class InstallerShellTests(unittest.TestCase):
         self.stub("scripts/installer/update-backup.sh", """
             require_applied_settings() { :; }
             create_update_backup() { backup_name=pre-update-fixture.dump; }
+            remove_stale_snapshot_files() { :; }
             prepare_update_runtime() { :; }
             start_update_runtime() { echo deploy >> "$ROOT/actions"; }
             verify_running_release() { echo verified >> "$ROOT/actions"; }

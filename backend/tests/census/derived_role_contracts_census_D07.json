@@ -2391,28 +2391,6 @@
    ]
   ]
  },
- "apps.admin_api.views_memberships.MembershipListCreateView": {
-  "GET": [
-   [
-    "all",
-    [
-     "manage_members"
-    ]
-   ],
-   [
-    "all",
-    [
-     "scan_member_cards"
-    ]
-   ],
-   [
-    "filter",
-    [
-     "view_finance"
-    ]
-   ]
-  ]
- },
  "apps.admin_api.views_memberships.MembershipRoleAssignView": {
   "PATCH": [
    [

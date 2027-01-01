@@ -63,6 +63,10 @@ ROWS = (
     (_AD + "views_loan_policy", "ReturnPolicyView", "PATCH",
      (("any", ("manage_makerspace", "edit_inventory")), ("settings_authority", ("inventory", "default_loan_days")))),
     (_AD + "views_makerspaces", "MakerspaceListCreateView", "GET", (("any_except", _names(ROLE_GRANTABLE_ACTIONS)),)),
+    # The plain list asks manage_members; only `?has_active_card` also asks scan_member_cards (`_filter_by_card` returns first
+    # without it), which the deriver cannot tell apart. tests/admin_api/test_member_list_card_filter_role.py proves that refusal.
+    (_AD + "views_memberships", "MembershipListCreateView", "GET",
+     (("all", ("manage_members",)), ("filter", ("view_finance",)))),
     (_AD + "views_memberships", "MembershipListCreateView", "POST", (("all", ("manage_makerspace",)),)),
     (_AD + "views_recipient_rules", "NotificationRecipientRulesView", "GET PUT", (("delegated_machine", ("manage_makerspace",)),)),
     (_AD + "views_users", "AuditLogListView", "GET", _AUDIT),

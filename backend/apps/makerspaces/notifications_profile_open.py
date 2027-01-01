@@ -11,7 +11,7 @@ written row ends that offer.
 """
 import logging
 
-from django.db import connection
+from django.db import connection, transaction
 from django.utils.translation import gettext
 
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
@@ -74,7 +74,13 @@ def rollback_on_offer():
 
 
 def send_open_notices():
-    """Backfill missing profiles, then deliver pending notices. Returns the number sent."""
+    """Backfill missing profiles, then deliver pending notices. Returns the number sent.
+
+    Each account stands alone: one that fails leaves nothing half done and waits for its next turn. Both lists are
+    taken in turns, so accounts that fail on every run do not keep the ones behind them from being reached.
+    """
+    from apps.accounts.models import User
+    from apps.operations.cloud_jobs import rotation
     from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_runtime import fanout_tenant_write
 
@@ -84,28 +90,27 @@ def send_open_notices():
 
     if rollback_on_offer():
         return 0
-    for user in accounts_without_profile()[:BATCH]:
-        account_profile_for(user)
-    counts, sent, last_pk = {"skipped": 0}, 0, 0
-    pending = AccountProfile.objects.filter(open_notice_pending=True, is_visible=True).select_related("user")
-    # Rows that cannot progress (no home space, a failing adapter) stay pending, so walk past them in
-    # pk-ordered pages instead of re-reading the same first BATCH rows every run.
-    for _ in range(MAX_PAGES):
-        page = list(pending.filter(pk__gt=last_pk).order_by("pk")[:BATCH])
-        for profile in page:
+    for user_id in rotation.take(accounts_without_profile(), "profile-open-missing", BATCH):
+        with keep_going("profile_open_missing", user_id=user_id):
+            user = User.objects.filter(pk=user_id).first()
+            if user is not None:
+                account_profile_for(user)  # in its own transaction
+    counts, sent = {"skipped": 0}, 0
+    pending = AccountProfile.objects.filter(open_notice_pending=True, is_visible=True)
+    due = rotation.batch(pending, "profile-open-notices", MAX_PAGES * BATCH).select_related("user")
+    for profile in due:
+        with keep_going("profile_open_notice", profile_id=profile.pk):
             space = home_space(profile.user)
             if space is None:
                 continue
-            with (keep_going("profile_open_notice", profile_id=profile.pk),
-                  fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go):
+            with fanout_tenant_write(space.pk, operation="profile_open_notice", counts=counts) as go:
                 if not go:
                     continue
-                if notify_opened(profile, space) is None:
-                    logger.warning("profile_open_notice_retry", extra={"profile_id": profile.pk, "makerspace_id": space.pk})
-                    continue
-                AccountProfile.objects.filter(pk=profile.pk).update(open_notice_pending=False)
-                sent += 1
-        if len(page) < BATCH:
-            break
-        last_pk = page[-1].pk
+                with transaction.atomic():  # the notice and its "sent" mark are kept together or not at all
+                    if notify_opened(profile, space) is None:
+                        logger.warning("profile_open_notice_retry",
+                                       extra={"profile_id": profile.pk, "makerspace_id": space.pk})
+                        continue
+                    AccountProfile.objects.filter(pk=profile.pk).update(open_notice_pending=False)
+            sent += 1
     return sent

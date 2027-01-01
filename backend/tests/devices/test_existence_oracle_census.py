@@ -350,6 +350,8 @@ def test_inaccessible_signed_targets_are_wire_identical_to_unknown(route, monkey
     for index, payload in probes:
         missing = _send(client, home, route, unknown, payload)
         for kind, ident in inaccessible.items():
+            if kind == "archived-pending":
+                continue  # the caller's own open label: gone, not unknown (its own test below)
             # The status contract echoes the caller's binding ID in each result.
             expected = _unknown_status(ident, now) if route.name == "adapter-status" and missing[0] == 200 else missing
             assert _send(client, home, route, ident, payload) == expected, (route.id, kind, index)
@@ -517,11 +519,15 @@ def test_head_adapter_dispatch_owner_gets_conflict_before_a_lease_exists():
 
 
 @pytest.mark.parametrize("kind", [Device.Kind.LABEL_PRINTER, Device.Kind.ADAPTER])
-def test_archived_pending_label_result_is_unknown_without_writes(kind):
+def test_archived_pending_label_result_is_gone_once_and_only_for_its_own_device(kind):
     space = _space("oracle-label-archive")
-    signer = _signer(space, kind)
+    signer, sibling = _signer(space, kind), _signer(space, kind)
+    foreign = _signer(_space("oracle-label-archive-other"), kind)
     route = Route("label-command-result", "label", credential=kind)
     archived = _label(signer.device, route, archived=True, pending=True)
+    if kind == Device.Kind.ADAPTER:
+        _binding(sibling.device, route)
+        _binding(foreign.device, route)
     labels = LabelPrintCommand.objects.filter(pk=archived)
     commands = DeviceCommand.objects.filter(pk=labels.get().command_id)
     audits = AuditLog.objects.filter(makerspace=space)
@@ -530,9 +536,17 @@ def test_archived_pending_label_result_is_unknown_without_writes(kind):
     client = APIClient()
 
     assert _send(client, signer, route, uuid4(), payload) == NOT_FOUND
-    assert _send(client, signer, route, archived, payload) == NOT_FOUND
+    for other in (sibling, foreign):
+        assert _send(client, other, route, archived, payload) == NOT_FOUND
+    malformed = {**payload, "outcome": "unheard-of"}
+    assert _send(client, signer, route, archived, malformed) == _send(client, signer, route, uuid4(), malformed)
     assert (labels.values().get(), commands.values().get(), audits.count()) == before
+
+    # Released label printers read 410 and stop: the open command is cancelled and no result is kept.
+    assert _send(client, signer, route, archived, payload)[:2] == (410, "label_gone")
+    assert (labels.get().result, commands.get().status) == ("failed", DeviceCommand.Status.CANCELLED)
     assert not LabelPrintResult.objects.filter(label_command_id=archived).exists()
+    assert _send(client, signer, route, archived, payload) == NOT_FOUND
 
 
 @pytest.mark.parametrize("method", ["GET", "POST"])

@@ -125,7 +125,7 @@ def _safety_backup(op):
 
 def _lacking(safety):
     """How many files the safety backup does not hold because the store no longer had them."""
-    return files_missing(safety.manifest) + len(safety.manifest.get("storage", {}).get("missing_pictures", ()))
+    return files_missing(safety.manifest)  # lost pictures a record still names are counted there
 
 
 def _apply_and_restore_objects(op):

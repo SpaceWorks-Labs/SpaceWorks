@@ -2,7 +2,7 @@
 
 import hmac
 
-from apps.backup.lost_files import never_uploaded
+from apps.backup.lost_files import expects_no_file
 from apps.makerspaces.storage_key_collectors import (
     collect_private_object_keys,
     collect_public_image_keys,
@@ -53,8 +53,8 @@ def verify_import_object_ownership(job, *, rows=None):
     owned -= expired_private
     journal = {(row.bucket_kind, row.target_key) for row in rows}
     unowned = journal - owned
-    # A record whose upload was never finished moved without a file.
-    missing = {item for item in owned - journal if not never_uploaded(*item)}
+    # A record that expects no file (cancelled upload, removed file) moved without one.
+    missing = {item for item in owned - journal if not expects_no_file(*item)}
     if unowned:
         raise ImportVerificationError(
             f"Promoted object has no committed owner row: {sorted(unowned)[0][1]!r}."

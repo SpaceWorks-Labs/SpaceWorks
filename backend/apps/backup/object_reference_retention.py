@@ -40,7 +40,7 @@ def evidence_projection(row, capture_at):
 
 def event_asset_projection(row, capture_at):
     state, expired_at = row["state"], row["expired_at"]
-    if state in {"expiring", "deleting", "copying", "promoting", "validating"}:
+    if state in {"expiring", "deleting", "copying", "promoting"}:
         raise BackupBuildError("Event asset cleanup or promotion is in progress; retry archive capture later.")
     if state == "expired":
         if expired_at is None or type(row["expired_size_bytes"]) is not int or row["expired_size_bytes"] < 0:
@@ -56,7 +56,7 @@ def event_asset_projection(row, capture_at):
         if not isinstance(row["sha256"], str) or not re.fullmatch(r"[a-f0-9]{64}", row["sha256"]):
             raise BackupBuildError("Ready event asset lacks canonical hash.")
         return RetentionProjection(expected_size_bytes=row["actual_bytes"], expected_sha256=row["sha256"])
-    if state in {"reserved", "uploading", "uploaded", "rejected", "quarantined", "aborted"}:
+    if state in {"reserved", "uploading", "uploaded", "validating", "rejected", "quarantined", "aborted"}:
         return RetentionProjection(capture=False)
     raise BackupBuildError("Event asset has an unknown retention state.")
 

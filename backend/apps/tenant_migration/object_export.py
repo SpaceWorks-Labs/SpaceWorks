@@ -8,7 +8,7 @@ from django.conf import settings
 
 from apps.backup import storage
 from apps.backup.archive_pictures import copy_pictures
-from apps.backup.lost_files import never_uploaded
+from apps.backup.lost_files import expects_no_file
 from apps.makerspaces.storage_key_collectors import (
     collect_private_object_keys,
     collect_public_image_keys,
@@ -99,9 +99,9 @@ def capture_tenant_objects(root, makerspace, storage_modes):
                 records.append(_copy(root, bucket_kind, bucket, source_key, storage_modes))
             except SourceMigrationObjectError as exc:
                 gone = isinstance(exc.__cause__, storage.BackupObjectMissing)
-                if not (gone and never_uploaded(bucket_kind, source_key)):
+                if not (gone and expects_no_file(bucket_kind, source_key)):
                     raise
-                # A cancelled upload: the record moves, there never was a file.
+                # A cancelled upload or a removed file: the record moves alone, and the import names it.
                 records.append({"bucket_kind": bucket_kind, "source_key": source_key, "size": 0, "sha256": "",
                                 "version_id": None, "content_type": "", "retention_state": "never_uploaded",
                                 "object_expired_at": "", "expired_size_bytes": None})

@@ -6,7 +6,7 @@ backup counts as complete with files missing. A store that cannot be reached, a 
 or an unreadable file still fails the backup, and so does a loss too large to be a real one.
 
 A record whose upload was never finished has lost nothing: it is listed as ``storage.never_uploaded``,
-not counted and not warned about. So is nothing at all when no record names the file any more.
+not counted and not warned about. A file that no record expects any more is listed as ``storage.not_expected``.
 
 Read the numbers with ``files_missing`` and ``files_total``; nothing else should know the manifest's shape.
 """
@@ -18,7 +18,7 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.translation import gettext_noop
 
-from apps.backup import storage
+from apps.backup import pending_uploads, storage
 from apps.backup.build_errors import BackupBuildError
 
 logger = logging.getLogger(__name__)
@@ -28,17 +28,26 @@ LIMIT_FROM = 10
 MOSTLY_GONE = gettext_noop(
     "The backup found that all or most files are not in the storage. This usually means a wrong bucket or "
     "wrong storage credentials. Check the storage settings and try again. Nothing was changed.")
-#: Upload-first records: the row exists before its file, and this says the upload never finished.
+#: Upload-first records: the row exists before its file, and this says it never arrived. Only states before
+#: arrival belong here (F66): an uploaded, unprocessed or refused file is a file, and losing it is a loss.
 UNFINISHED = {
     "evidence.EvidencePhoto": Q(consumption_state="unconsumed"),
     "machines.ServiceRequestFile": Q(attached_at__isnull=True),
-    "events.StageFormAsset": Q(state__in=("initiated", "uploaded", "validating", "failed", "expired")),
-    "payments.FinanceAttachment": Q(state__in=("initiated", "uploaded", "validating", "failed", "expired")),
-    "events.SubmissionAsset": Q(ready_at__isnull=True),
-    "events.HackathonParticipantAsset": Q(ready_at__isnull=True),
-    "accounts.MemberSavedAsset": Q(state__in=("uploading", "validating", "failed")),
+    "events.StageFormAsset": Q(state="initiated"),
+    "payments.FinanceAttachment": Q(state="initiated"),
+    "events.SubmissionAsset": Q(state__in=("reserved", "uploading")),
+    "events.HackathonParticipantAsset": Q(state__in=("reserved", "uploading")),
+    "accounts.MemberSavedAsset": Q(state="uploading"),
     "card_designs.CardDesignAsset": Q(ready=False),
     "data_export.DataExportJob": ~Q(status="available"),
+}
+#: The record itself says its file was removed on purpose. Such a record moves without one.
+REMOVED = {
+    "events.StageFormAsset": Q(state__in=("expired", "deleted")),
+    "payments.FinanceAttachment": Q(state__in=("expired", "deleted")),
+    "events.SubmissionAsset": Q(state__in=("aborted", "deleted")) | Q(deleted_at__isnull=False),
+    "events.HackathonParticipantAsset": Q(state__in=("aborted", "deleted")) | Q(deleted_at__isnull=False),
+    "accounts.MemberSavedAsset": Q(state="deleted"),
 }
 
 
@@ -70,18 +79,24 @@ def account(archive, manifest, absent, missing_pictures=()):
     Call outside the snapshot's transaction: a file its owner or retention removed during the run is no loss.
     Raises ``BackupBuildError`` when a bucket lost too much for it to be real.
     """
-    lost, never = [], []
+    lost, never, unexpected = [], [], []
     for item in absent:
         state = _what_names(item["bucket_kind"], item["key"])
         if state == "finished":
             lost.append(item)
         elif state == "unfinished":
             never.append({**item, "reason": "never uploaded"})
+        else:
+            unexpected.append({**item, "reason": "no record expects it"})
+    gone = [*lost, *missing_pictures]
+    # A picture a record still names is lost like any other file (a changed one is named by nobody by now).
+    # An older project row keeps naming a picture its owner removed; the account's row decides.
+    lost += [item for item in missing_pictures
+             if _what_names(item["bucket_kind"], item["key"], but=("makerspaces.MemberProject",)) == "finished"]
     held = {}
     for item in manifest:
         if item.get("retention_state") != "expired":
             held[item["bucket_kind"]] = held.get(item["bucket_kind"], 0) + 1
-    gone = [*lost, *missing_pictures]
     _refuse_if_mostly_gone(held, gone)
     if gone:
         logger.warning("backup_files_not_in_store", extra={"total": len(gone)})
@@ -90,6 +105,11 @@ def account(archive, manifest, absent, missing_pictures=()):
         facts[NOT_CAPTURED] = lost
     if never:
         facts["never_uploaded"] = never
+    if unexpected:
+        facts["not_expected"] = unexpected
+    space = archive.makerspace_id if archive.scope == "makerspace" else None
+    if waiting := pending_uploads.count(space):
+        facts["uploads_still_checked"] = waiting  # not in the backup, and not a loss (decision 2468)
     all_gone = sorted({item["bucket_kind"] for item in lost} - set(held))
     before = _held_before(archive)
     if all_gone := [kind for kind in all_gone if before.get(kind)]:
@@ -108,30 +128,52 @@ def _refuse_if_mostly_gone(held, gone):
             raise BackupBuildError(MOSTLY_GONE)
 
 
-def never_uploaded(kind, key):
-    """Only records whose upload was never finished name this file, so there is no file to lose."""
-    return _what_names(kind, key) == "unfinished"
+def expects_no_file(kind, key):
+    """Every record naming this file says it never arrived or was removed. In doubt: a file is expected."""
+    named = False
+    for model, rows in _naming(kind, key):
+        label = model._meta.label
+        for row in rows.values("pk"):
+            named = True
+            quiet = [rules[label] for rules in (UNFINISHED, REMOVED) if label in rules]
+            if not any(rows.filter(condition, pk=row["pk"]).exists() for condition in quiet):
+                return False
+    return named
 
 
-def _what_names(kind, key):
-    """``"finished"``, ``"unfinished"`` or ``""`` (no record expects this file any more)."""
-    from apps.backup.build_errors import BackupBuildError as Refused
+def _naming(kind, key):
+    """``(model, rows naming the file)`` for every column that can name one."""
     from apps.backup.object_ownership_registry import FIELD_OBJECT_RULES, ReferencePolicy
-    from apps.backup.object_reference_retention import adapter_for
 
-    answer, now = "", timezone.now()
     for rule in FIELD_OBJECT_RULES:
-        if rule.policy == ReferencePolicy.COORDINATION_ONLY:
-            continue
-        if rule.bucket.value not in (kind, "from_row"):
+        if rule.policy == ReferencePolicy.COORDINATION_ONLY or rule.bucket.value not in (kind, "from_row"):
             continue
         model = apps.get_model(rule.model_label)
         rows = model._base_manager.filter(**{rule.field_name: key})
         if rule.bucket.value == "from_row":
             rows = rows.filter(**rule.bucket_filter(kind))
-        adapter = adapter_for(rule) if rule.retention_aware else None
-        unfinished = UNFINISHED.get(rule.model_label)
+        yield model, rows
+
+
+def _what_names(kind, key, *, but=()):
+    """``"finished"``, ``"unfinished"`` or ``""`` (no record expects this file any more)."""
+    from apps.backup.build_errors import BackupBuildError as Refused
+    from apps.backup.object_ownership_registry import FIELD_OBJECT_RULES
+    from apps.backup.object_reference_retention import adapter_for
+
+    answer, now = "", timezone.now()
+    rules = {rule.model_label: rule for rule in FIELD_OBJECT_RULES if rule.retention_aware}
+    for model, rows in _naming(kind, key):
+        label = model._meta.label
+        if label in but:
+            continue
+        rule = rules.get(label)
+        adapter = adapter_for(rule) if rule else None
+        unfinished = UNFINISHED.get(label)
         for row in rows.values("pk", *(adapter.query_fields if adapter else ())):
+            if unfinished is not None and rows.filter(unfinished, pk=row["pk"]).exists():
+                answer = "unfinished"
+                continue
             if adapter:
                 try:
                     facts = adapter.project(row, now)
@@ -139,9 +181,7 @@ def _what_names(kind, key):
                     continue  # being cleaned up
                 if not facts.capture or facts.retention_state == "expired":
                     continue
-            if unfinished is None or not rows.filter(unfinished, pk=row["pk"]).exists():
-                return "finished"
-            answer = "unfinished"
+            return "finished"
     return answer
 
 
@@ -151,5 +191,5 @@ def _held_before(archive):
 
     previous = BackupArchive.objects.filter(
         scope=archive.scope, makerspace_id=archive.makerspace_id, status=BackupArchive.Status.AVAILABLE,
-    ).exclude(pk=archive.pk).order_by("-completed_at").first()
+    ).exclude(pk=archive.pk).exclude(trigger=BackupArchive.Trigger.EXTRACTED).order_by("-completed_at").first()
     return (previous.manifest.get("storage", {}).get("held_by_bucket", {})) if previous else {}

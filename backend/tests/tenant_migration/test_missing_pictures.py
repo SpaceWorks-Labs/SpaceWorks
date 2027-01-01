@@ -81,6 +81,6 @@ def test_a_complete_export_names_nothing(monkeypatch, space):
 @pytest.mark.parametrize("absent,error", [(LOGO, storage.BackupObjectMissing), (GONE, storage.BackupStorageError)])
 def test_any_other_missing_or_unreadable_file_still_stops_the_export(monkeypatch, space, absent, error):
     _storage(monkeypatch, absent, error)
-    monkeypatch.setattr(object_export, "never_uploaded", lambda *_file: False)  # a finished upload
+    monkeypatch.setattr(object_export, "expects_no_file", lambda *_file: False)  # a finished upload
     with pytest.raises(object_export.SourceMigrationObjectError, match=absent):
         object_export.capture_tenant_objects(space.root, space, MODES)

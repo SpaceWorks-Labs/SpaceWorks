@@ -80,13 +80,15 @@ def _account(monkeypatch, held, gone, pictures=(), before=None, answering=("priv
         if kind not in answering:
             raise storage.BackupStorageError("no answer")
 
-    monkeypatch.setattr(lost_files, "_what_names", lambda *_file: "finished")
+    monkeypatch.setattr(lost_files, "_what_names", lambda *_file, **_but: "finished")
+    monkeypatch.setattr(lost_files.pending_uploads, "count", lambda _space=None: 0)
     monkeypatch.setattr(lost_files, "_held_before", lambda _archive: before or {})
     monkeypatch.setattr(storage, "require_bucket", require_bucket)
     manifest = [{"bucket_kind": kind, "key": f"{kind}{number}"} for kind, count in held.items() for number in range(count)]
     absent = [{"bucket_kind": kind, "key": f"gone-{kind}{number}"} for kind, count in gone.items()
               for number in range(count)]
-    facts = lost_files.account(None, manifest, absent, [{"bucket_kind": "public_image"}] * len(pictures))
+    facts = lost_files.account(SimpleNamespace(scope="platform", makerspace_id=None), manifest, absent, [{"bucket_kind": "public_image", "key": f"picture{number}"}
+                                                    for number in range(len(pictures))])
     return facts, asked
 
 
@@ -109,6 +111,22 @@ def test_the_limit_is_per_bucket(monkeypatch, held, gone, fails):
 def test_pictures_that_are_gone_count_toward_their_bucket(monkeypatch):
     with pytest.raises(BackupBuildError):
         _account(monkeypatch, {"private": 100}, {}, pictures=range(30))
+
+
+def test_a_picture_a_record_still_names_is_counted_as_lost(monkeypatch):
+    facts, _asked = _account(monkeypatch, {"private": 3}, {}, pictures=range(1))
+    assert lost_files.files_missing({"storage": facts}) == 1
+
+
+def test_a_removed_project_picture_the_old_row_still_names_is_no_loss(monkeypatch):
+    class Rows:
+        def values(self, *_fields):
+            return [{"pk": 1}]
+
+    old_row = SimpleNamespace(_meta=SimpleNamespace(label="makerspaces.MemberProject"))
+    monkeypatch.setattr(lost_files, "_naming", lambda *_file: [(old_row, Rows())])
+    assert lost_files._what_names("public_image", "a.jpg", but=("makerspaces.MemberProject",)) == ""
+    assert lost_files._what_names("public_image", "a.jpg") == "finished"
 
 
 def test_a_small_loss_is_believed_only_if_the_bucket_answers(monkeypatch):

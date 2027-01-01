@@ -33,6 +33,7 @@ def test_ownerless_space_is_listed_and_editable_by_its_staff_and_superadmin():
     assert not OrganizationMakerspace.objects.exists() and not Organization.objects.exists()
 
 
+@pytest.mark.allow_lock_inversion(reason="seed_e2e builds one demo space in a single transaction on a DEBUG database nobody else uses")
 def test_seed_e2e_may_create_an_ownerless_space(settings, tmp_path, monkeypatch):
     settings.DEBUG = True
     settings.EVENT_STATION_PIN_PEPPER = "test-only-independent-station-pepper"

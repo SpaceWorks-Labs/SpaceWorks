@@ -8,9 +8,11 @@ import shutil
 import subprocess
 
 import pytest
+from django.utils import timezone
 
 from apps.accounts import pii_access
 from apps.audit.models import AuditLog
+from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import selfhost_move as moves
 from apps.tenant_migration.models_selfhost_move import SelfHostMoveRequest
 from tests.fixed_roles.helpers import staff_account
@@ -156,3 +158,16 @@ def test_a_member_and_a_foreign_manager_cannot_request_a_move():
     refused = foreign.post(f"/api/v1/admin/makerspace/{theirs.pk}/selfhost-move-request", {}, format="json")
     assert (refused.status_code, refused.json()["code"]) == (404, "not_found")  # no standing in that space (733/1204)
     assert not SelfHostMoveRequest.objects.filter(makerspace=theirs).exists()
+
+
+def test_an_archived_space_is_refused_when_its_export_is_claimed(monkeypatch):
+    dispatched = []
+    monkeypatch.setattr(moves, "_dispatch", lambda *args: dispatched.append(args))
+    monkeypatch.setattr(moves, "canonical_one_shot_recipient", lambda raw: ("age1target", "f" * 64))
+    move = _move(S.APPROVED, slug="mv-archived")
+    root = _with_window(move)
+    Makerspace.objects.filter(pk=move.makerspace_id).update(archived_at=timezone.now())
+    response = api(root).post(f"{PLATFORM}/{move.pk}/export", {"recipient": "age1target"}, format="json")
+    move.refresh_from_db()
+    assert response.status_code == 404 and move.status == S.APPROVED
+    assert _audit(move, "export_started") == 0 and not dispatched

@@ -43,7 +43,8 @@ def test_a_check_in_list_names_the_rule_only_to_a_member_manager(manages_members
     registration = register(event, make_member(space))
     staff = make_staff(space)
     row = checkin_lists.EventCheckInList.objects.create(makerspace=space, event=event, name="Lunch")
-    with mock.patch.object(checkin_lists, "require_feature"), mock.patch(MINORS, side_effect=_refuse), \
+    with mock.patch.object(checkin_lists, "require_feature"), mock.patch("apps.events.feature_gates.require_feature"), \
+            mock.patch(MINORS, side_effect=_refuse), \
             mock.patch(READS, return_value=manages_members), pytest.raises(refusal):
         checkin_lists.scan(event, actor=staff, list_id=row.pk, registration_id=registration.pk, operation_id=uuid4())
     assert not checkin_lists.EventCheckInListScan.objects.exists()

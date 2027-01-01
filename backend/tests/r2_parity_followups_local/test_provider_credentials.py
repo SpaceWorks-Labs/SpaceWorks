@@ -115,3 +115,16 @@ def test_login_methods_change_only_the_writable_switches(root):
     assert client.patch(A + "login-methods", {"mfa_enabled": False}, format="json").status_code == 200
     assert PlatformLoginMethods.objects.get(pk=1).mfa_enabled == PlatformLoginMethods().mfa_enabled
     assert AuditLog.objects.filter(action="platform.login_methods_updated", meta__via="console").count() == 2
+
+
+@pytest.mark.parametrize("provider,body", [("sms", {"account_sid": "AC9"}), ("whatsapp", {"app_id": "123"})])
+def test_a_sender_save_takes_the_messaging_fence_before_the_settings_row(root, monkeypatch, provider, body):
+    from apps.integrations import views_platform_credentials as views
+    from apps.integrations.messaging import locks
+
+    taken = []
+    fence, row = locks.advisory_lock, views.locked_row
+    monkeypatch.setattr(locks, "advisory_lock", lambda key: (taken.append(key), fence(key))[1])
+    monkeypatch.setattr(views, "locked_row", lambda spec: (taken.append("row"), row(spec))[1])
+    api(root).patch(A + provider + "-settings", body, format="json")
+    assert taken[:2] == ["messaging-settings", "row"]

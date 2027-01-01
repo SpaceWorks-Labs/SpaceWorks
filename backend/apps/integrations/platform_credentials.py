@@ -9,8 +9,10 @@ Secrets are write-only. The payload says only whether each one is set, and when 
 whom it last changed (read from the audit rows, which name changed FIELDS, never values).
 """
 
+from contextlib import contextmanager
 from dataclasses import dataclass, field
 
+from django.db import transaction
 from django.forms.models import model_to_dict
 
 from apps.audit import services as audit
@@ -105,6 +107,23 @@ def record_save(actor, key, row, created, changed_fields):
 def current_row(spec):
     """The singleton, or an unsaved default -- a read never creates the row."""
     return spec.model.objects.filter(pk=1).first() or spec.model()
+
+
+@contextmanager
+def save_transaction(spec):
+    """One save, its locks in the order a sender save takes them: cutover, each opted-in space, the messaging
+    fence, and only then the settings row (``locked_row``). The row first would deadlock against /control/."""
+    if spec.key not in ("sms", "whatsapp"):
+        with transaction.atomic():
+            yield
+        return
+    from .messaging.locks import advisory_lock
+    from .notification_cutover import boundary
+    from .notification_platform_rotation import lock_tenants
+    with boundary(), transaction.atomic():
+        lock_tenants(spec.key)
+        advisory_lock("messaging-settings")
+        yield
 
 
 def locked_row(spec):

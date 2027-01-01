@@ -6,7 +6,6 @@ and one audit row per save naming the changed fields only -- the same action /co
 writes, marked ``via: console``. Secrets are never returned.
 """
 
-from django.db import transaction
 from drf_spectacular.utils import extend_schema, extend_schema_view, inline_serializer
 from rest_framework import serializers
 from rest_framework.response import Response
@@ -18,7 +17,7 @@ from apps.audit import services as audit
 from apps.openapi_errors import errors
 
 from . import platform_credential_checks as checks
-from .platform_credentials import SPECS, current_row, form_data, locked_row, payload, record_save
+from .platform_credentials import SPECS, current_row, form_data, locked_row, payload, record_save, save_transaction
 from .serializers_platform_credentials import (
     AttestationCredentialsUpdate, LoginMethodsUpdate, PlatformCredentialsSerializer, PushCredentialsUpdate, SmsCredentialsUpdate,
     SmsTestSerializer, WhatsAppCredentialsUpdate,
@@ -43,7 +42,7 @@ class _CredentialsView(RecentReauthenticationMixin, APIView):
         spec = SPECS[self.provider]
         body = self.update_serializer(data=request.data, partial=True)
         body.is_valid(raise_exception=True)
-        with transaction.atomic():
+        with save_transaction(spec):
             # The form is built on the row as it is NOW, under the lock: a stale copy would write today's values
             # of every other column back over a concurrent save.
             row = locked_row(spec)

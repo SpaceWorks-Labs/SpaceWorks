@@ -19364,6 +19364,7 @@ export type Makerspace = {
   "creation_invitation": CreationInviteDelivery | null;
   "install_profile_id"?: number;
   "staff_limited": boolean;
+  "member_email": MemberEmail;
   "id": number;
   "name": string;
   "public_code"?: string;
@@ -19657,6 +19658,7 @@ export type MakerspaceSwitcher = {
   "enabled_features": unknown;
   "unavailable_apps": Array<string>;
   "staff_limited": boolean;
+  "member_email": MemberEmail;
   "public_site_enabled": boolean;
 };
 
@@ -20188,6 +20190,12 @@ export type MemberDues = {
   "outstanding_by_currency": {
   [key: string]: string;
 } | null;
+};
+
+export type MemberEmail = {
+  "members": string | null;
+  "events": string | null;
+  "can_change": boolean;
 };
 
 export type MemberEventEquipment = {
@@ -26377,6 +26385,7 @@ export type PatchedMakerspace = {
   "creation_invitation"?: CreationInviteDelivery | null;
   "install_profile_id"?: number;
   "staff_limited"?: boolean;
+  "member_email"?: MemberEmail;
   "id"?: number;
   "name"?: string;
   "public_code"?: string;
@@ -42770,6 +42779,7 @@ export type WorkOrder = {
   "started_at": string | null;
   "closed_at": string | null;
   "my_moves": Array<string> | null;
+  "space_currency": string;
 };
 
 export type WorkOrderAssign = {

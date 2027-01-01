@@ -1,5 +1,6 @@
 from rest_framework import serializers
 
+from apps.admin_api.serializers_member_email import MemberEmailField
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.platform import available_modules
 from apps.separability.tombstones import unavailable_apps
@@ -38,6 +39,7 @@ class MakerspaceSwitcherSerializer(serializers.ModelSerializer):
     enabled_modules = serializers.SerializerMethodField()
     unavailable_apps = serializers.SerializerMethodField()
     staff_limited = StaffLimitedField()
+    member_email = MemberEmailField()
 
     def get_enabled_modules(self, obj) -> list[str]:
         # The console turns these keys straight into tabs, so it must be told what
@@ -65,7 +67,7 @@ class MakerspaceSwitcherSerializer(serializers.ModelSerializer):
             # switcher-slim role such as machine_manager / print_manager.
             "enabled_modules",
             "enabled_features",
-            "unavailable_apps", "staff_limited",
+            "unavailable_apps", "staff_limited", "member_email",
             # Public: the bootstrap already serves it. Area consoles gate their #205 public-stats
             # editors on it, and area managers without VIEW_INVENTORY receive only this slim row.
             "public_site_enabled",

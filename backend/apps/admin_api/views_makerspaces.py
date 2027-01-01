@@ -12,6 +12,7 @@ from apps.integrations import outbound_names
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, gate_local_action
 from apps.admin_api import settings_audit
 from apps.admin_api.serializers_theme import MAKERSPACE_WRITE_ERRORS
+from apps.admin_api.serializers_member_email import preload
 from apps.admin_api.serializers_makerspaces import (
     MakerspaceSerializer,
     MakerspaceSwitcherSerializer,
@@ -121,6 +122,9 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
         )
         settings_scope = rbac.makerspaces_for_action(request.user, rbac.Action.MANAGE_MAKERSPACE)
         context = self.get_serializer_context()
+        spaces = list(self.filter_queryset(self.get_queryset()))
+        preload(context, spaces)
+        context["member_email_editors"] = settings_scope
 
         def serialize(makerspace):
             can_view = view_scope is rbac.ALL or makerspace.id in view_scope
@@ -130,7 +134,7 @@ class MakerspaceListCreateView(generics.ListCreateAPIView):
             include_settings = settings_scope is rbac.ALL or makerspace.pk in settings_scope
             return space_payload(serializer(makerspace, context=context), include_settings)
 
-        return Response([serialize(item) for item in self.filter_queryset(self.get_queryset())])
+        return Response([serialize(item) for item in spaces])
 
     @transaction.atomic
     def perform_create(self, serializer):

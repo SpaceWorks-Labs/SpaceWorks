@@ -70354,7 +70354,7 @@
         "/api/v1/admin/events/{id}/prize-pool/": {
             "get": {
                 "operationId": "api_v1_admin_events_prize_pool_retrieve",
-                "description": "G8: announced cash, sponsorship earmarked to the pool, paid, tax recorded, owed and recovered.",
+                "description": "G8: announced cash, sponsorship earmarked to the pool, paid, tax recorded, owed and recovered. 403 full_session_required outside an interactive browser session.",
                 "summary": "Read the event prize pool",
                 "parameters": [
                     {
@@ -440540,6 +440540,14 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "member_email": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MemberEmail"
+                            }
+                        ],
+                        "readOnly": true
+                    },
                     "id": {
                         "type": "integer",
                         "readOnly": true
@@ -441249,6 +441257,7 @@
                     "logo_key",
                     "logo_url",
                     "mattermost_webhook_url_set",
+                    "member_email",
                     "name",
                     "opening_hours",
                     "passkey_only_accounts",
@@ -442071,6 +442080,14 @@
                         "type": "boolean",
                         "readOnly": true
                     },
+                    "member_email": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MemberEmail"
+                            }
+                        ],
+                        "readOnly": true
+                    },
                     "public_site_enabled": {
                         "type": "boolean",
                         "readOnly": true
@@ -442080,6 +442097,7 @@
                     "enabled_features",
                     "enabled_modules",
                     "id",
+                    "member_email",
                     "name",
                     "public_code",
                     "public_site_enabled",
@@ -444298,6 +444316,29 @@
                     "dues_amount",
                     "dues_currency",
                     "outstanding_by_currency"
+                ]
+            },
+            "MemberEmail": {
+                "type": "object",
+                "properties": {
+                    "members": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Settings section that switches it on; null when on."
+                    },
+                    "events": {
+                        "type": "string",
+                        "nullable": true,
+                        "description": "Settings section that switches it on; null when on."
+                    },
+                    "can_change": {
+                        "type": "boolean"
+                    }
+                },
+                "required": [
+                    "can_change",
+                    "events",
+                    "members"
                 ]
             },
             "MemberEventEquipment": {
@@ -472533,6 +472574,14 @@
                     },
                     "staff_limited": {
                         "type": "boolean",
+                        "readOnly": true
+                    },
+                    "member_email": {
+                        "allOf": [
+                            {
+                                "$ref": "#/components/schemas/MemberEmail"
+                            }
+                        ],
                         "readOnly": true
                     },
                     "id": {
@@ -542895,6 +542944,11 @@
                         "nullable": true,
                         "readOnly": true,
                         "description": "With `assignee=me`: the statuses the caller may move this order to. Otherwise null."
+                    },
+                    "space_currency": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "The currency a cost entered on closing is in."
                     }
                 },
                 "required": [
@@ -542909,6 +542963,7 @@
                     "priority",
                     "resolution",
                     "schedule_id",
+                    "space_currency",
                     "started_at",
                     "status",
                     "subject_id",

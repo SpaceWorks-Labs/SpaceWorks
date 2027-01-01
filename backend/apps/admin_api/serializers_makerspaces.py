@@ -15,14 +15,10 @@ from config.locale_registry import django_languages
 from apps.admin_api.serializers_makerspace_aux import (
     MakerspaceSwitcherSerializer,
     ReturnPolicySerializer,
-    StaffLimitedField,
+    StaffLimitedField, MemberEmailField,
 )
-from apps.admin_api.serializers_makerspace_mutations import (
-    MakerspaceMutationMixin,
-)
-from apps.admin_api.serializers_makerspace_validation import (
-    MakerspaceValidationMixin,
-)
+from apps.admin_api.serializers_makerspace_mutations import MakerspaceMutationMixin
+from apps.admin_api.serializers_makerspace_validation import MakerspaceValidationMixin
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.opening_hours_schema import OpeningHoursField
 from apps.makerspaces.reminder_policy import validate_reminder_lead_hours
@@ -166,6 +162,7 @@ class MakerspaceSerializer(
         help_text="Wording key for the UI: makerspace or organization (follows kind).")
     unavailable_apps = serializers.SerializerMethodField()
     staff_limited = StaffLimitedField()
+    member_email = MemberEmailField()
 
     def get_space_noun(self, obj) -> str:
         from apps.makerspaces.space_kind import space_noun
@@ -180,7 +177,7 @@ class MakerspaceSerializer(
         fields = [
             "organization_id", "organization_name", "kind", "space_noun",
             "creation_setup", "creation_invitation",
-            "install_profile_id", "staff_limited",
+            "install_profile_id", "staff_limited", "member_email",
             "id",
             "name",
             "public_code",

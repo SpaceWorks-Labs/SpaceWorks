@@ -9,6 +9,7 @@ from functools import wraps
 
 from django.db import transaction
 
+from .constants import ENVELOPE_DELIVERY_MAX_ATTEMPTS
 from .delivery_lease import LeaseLost, lease_save
 from .models import EmailLog
 from .smtp_validation import sanitize_email_error
@@ -16,13 +17,31 @@ from .smtp_validation import sanitize_email_error
 logger = logging.getLogger(__name__)
 
 
-def _tell(log):
-    """The operator's attention entry and the source's own record of the outcome."""
+def _tell(log, *, operator=True):
+    """The source's own record of the outcome and, once the row is not tried again, the operator."""
     from .delivery_sources import finished
     from .operation_failure_hooks import email as observe_email
 
-    observe_email(log)
+    if operator:
+        observe_email(log)
     finished(log)
+
+
+def _fail(row, exc):
+    """Failed, with the ordinary backoff; after the last attempt nothing takes the row again by itself."""
+    from .mail_providers.budget_config import free_profile
+    from .mail_providers.outbox import failed_delivery
+
+    row.status, row.error = EmailLog.Status.FAILED, sanitize_email_error(exc)
+    fields = ["status", "error", "attempts", "updated_at", "email_retryable", "email_retry_at"]
+    if free_profile():  # the drain takes a retryable row at once unless it is told when
+        failed_delivery(row, exc)
+    row.attempts += 1
+    ended = row.attempts >= ENVELOPE_DELIVERY_MAX_ATTEMPTS
+    if ended:
+        row.email_retryable, row.email_retry_at = False, None
+    lease_save(row, fields)
+    return ended
 
 
 def _close_claim(log):
@@ -54,16 +73,14 @@ def reported(deliver):
                 row = _close_claim(log)
                 if not row:
                     raise exc
-                row.status, row.error = EmailLog.Status.FAILED, sanitize_email_error(exc)
-                row.attempts += 1
-                lease_save(row, ["status", "error", "attempts", "updated_at"])
+                ended = _fail(row, exc)
             except Exception as again:
                 if again is not exc:
                     logger.error("email_delivery_unexpected_not_recorded", exc_info=True,
                                  extra={"email_log_id": log.pk, "error_class": type(again).__name__})
                 raise exc
             try:
-                _tell(row)
+                _tell(row, operator=ended)
             except Exception as again:  # the row already says failed; the notice is best effort
                 logger.error("email_delivery_unexpected_not_told", exc_info=True,
                              extra={"email_log_id": log.pk, "error_class": type(again).__name__})

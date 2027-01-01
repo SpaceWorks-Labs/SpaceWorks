@@ -167,7 +167,9 @@ def test_platform_family_route_is_superadmin_only_and_names_its_object(op, role_
         if op.bare_name in QUIESCED_ROUTES:  # the deployment is quiesced here: a tenant cannot even authenticate
             with no_domain_writes(route_name=op.bare_name):
                 shut = send(world.clients[role.slug], op, body=prepared.body, query=prepared.query, bindings=prepared.bindings)
-            assert answer(shut) == (401, "deployment_quiesced"), (op.key, role.slug, answer(shut), shut.data)
+            # A member never passes the staff surface, which is judged before the quiesce check.
+            expected = REFUSAL if role.slug == "member" else (401, "deployment_quiesced")
+            assert answer(shut) == expected, (op.key, role.slug, answer(shut), shut.data)
         with rollback_block():
             if op.bare_name in QUIESCED_ROUTES:  # and the route itself still refuses them once they can sign in
                 reopen_deployment()

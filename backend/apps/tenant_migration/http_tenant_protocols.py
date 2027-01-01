@@ -79,6 +79,8 @@ MEMBERSHIP_REQUIRED_ROUTES = frozenset({
 
 # The same, for member pages whose own refusal carries the general wording.
 PERMISSION_DENIED_ROUTES = frozenset({"member-machines", "member-machine-access", "member-machine-type-guide"})
+#: Staff pages addressed by an object alone: a missing object answers "permission denied", so a paused one must.
+STAFF_OBJECT_ROUTES = frozenset({"request-timeline", "admin-inventory-chain-of-custody"})
 
 
 # Member pages whose paused-space answer to a stranger is a membership refusal. The space's own people are told it
@@ -86,7 +88,7 @@ PERMISSION_DENIED_ROUTES = frozenset({"member-machines", "member-machine-access"
 PAUSED_MEMBER_READS = MEMBERSHIP_REQUIRED_ROUTES | PERMISSION_DENIED_ROUTES | {
     "member-event-calendar", "member-event-calendar-feed", "member-refund-suggestion", "events-programme-member-my-prizes",
     "to-buy-counts",
-}
+} | STAFF_OBJECT_ROUTES
 
 
 #: The same pages that only take a write.
@@ -111,7 +113,7 @@ def missing_protocol_response(view, name):
         return view.handle_exception(MemberPresenceRequired())
     if name == "events-programme-admin-prize-claim-reveal" and request.method == "POST":
         view.require_reveal_session(request)
-    if name in PERMISSION_DENIED_ROUTES:
+    if name in PERMISSION_DENIED_ROUTES | STAFF_OBJECT_ROUTES:
         raise PermissionDenied()
     if name in {"member-event-calendar", "member-event-calendar-feed"} and request.method in {"GET", "HEAD"}:
         raise PermissionDenied(gettext("Active membership is required."))  # the feed's writes answer "not found"

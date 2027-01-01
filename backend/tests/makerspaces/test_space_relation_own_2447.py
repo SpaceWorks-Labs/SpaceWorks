@@ -4,13 +4,14 @@ import re
 import pytest
 from django.utils import timezone
 
+from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
-from apps.tenant_migration.http_tenant_protocols import PAUSED_MEMBER_READS, PAUSED_MEMBER_WRITES
+from apps.tenant_migration.http_tenant_protocols import PAUSED_MEMBER_READS, PAUSED_MEMBER_WRITES, STAFF_OBJECT_ROUTES
 from tests.events.checkin_helpers import make_event
 from tests.makerspaces.test_membership_j1 import user
 from tests.makerspaces.test_space_relation_routes_r2 import _space
 from tests.makerspaces.test_stranger_walk_2447 import _routes
-from tests.return_helpers import authenticated_client, make_user
+from tests.return_helpers import authenticated_client, make_product, make_user
 from tests.stage4.helpers import bearer_client
 
 pytestmark = pytest.mark.django_db
@@ -51,7 +52,7 @@ def test_a_member_of_a_paused_space_is_told_it_is_paused_and_a_stranger_is_not()
         assert getattr(stranger, method)(url).status_code != 423, name
         walked.add(name)
     assert not wrong, wrong
-    assert walked == PAUSED_MEMBER_READS | PAUSED_MEMBER_WRITES, walked
+    assert walked == (PAUSED_MEMBER_READS - STAFF_OBJECT_ROUTES) | PAUSED_MEMBER_WRITES, walked
 
 
 def test_the_platform_operator_is_not_refused_in_a_paused_space():
@@ -84,3 +85,21 @@ def test_a_member_of_an_archived_space_keeps_their_prizes_and_volunteer_lists():
         answer = member.get(url)
         assert answer.status_code == 200, (url, answer.content)
         assert answer.json()["count"] == 0
+
+
+def test_a_paused_object_looks_missing_to_a_stranger_and_paused_to_the_spaces_own_staff():
+    space = _space("own-object")
+    staff = make_user("own-object-manager", role="space_manager", access_status="active")
+    MakerspaceMembership.objects.create(makerspace=space, user=staff, status="active",
+                                        role=MakerspaceMembership.Role.SPACE_MANAGER)
+    loan = HardwareRequest.objects.create(makerspace=space, requester=staff, requester_username=staff.username,
+                                          status="issued")
+    product = make_product(space)
+    stranger, own = authenticated_client(user("own-object-stranger")), authenticated_client(staff)
+    _paused(space)
+    for url, pk in (("/api/v1/admin/requests/{}/timeline", loan.pk),
+                    ("/api/v1/admin/inventory/{}/chain-of-custody", product.pk)):
+        missing, real = stranger.get(url.format(2147483647)), stranger.get(url.format(pk))
+        assert (real.status_code, real.content) == (missing.status_code, missing.content), url
+        answer = own.get(url.format(pk))
+        assert (answer.status_code, answer.json()["code"]) == (423, "space_suspended"), (url, answer.content)

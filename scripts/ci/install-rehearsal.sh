@@ -83,6 +83,13 @@ prepare_host() {
   mkdir -p "$LOGS"
   logged apt bash -c 'apt-get update && apt-get install -y --no-install-recommends ca-certificates curl git \
     python3 openssl docker.io docker-buildx docker-compose-v2 iproute2 tar gzip util-linux'
+  # Docker inside a container: processes left in the root cgroup make it "threaded", and then a container
+  # with a memory limit cannot start. The same steps as Docker's own dind entrypoint.
+  if [[ -f /sys/fs/cgroup/cgroup.controllers ]]; then
+    mkdir -p /sys/fs/cgroup/init
+    xargs -rn1 < /sys/fs/cgroup/cgroup.procs > /sys/fs/cgroup/init/cgroup.procs 2>/dev/null || :
+    sed -e 's/ / +/g' -e 's/^/+/' < /sys/fs/cgroup/cgroup.controllers > /sys/fs/cgroup/cgroup.subtree_control
+  fi
   dockerd > "$LOGS/dockerd.log" 2>&1 &
   for _ in $(seq 1 30); do docker info >/dev/null 2>&1 && break; sleep 2; done
   docker info >/dev/null 2>&1 || { tail -n 30 "$LOGS/dockerd.log"; echo 'dockerd did not start (is the container privileged?).'; exit 1; }

@@ -270,10 +270,15 @@ def test_a_password_set_by_the_superadmin_revokes_audits_and_alerts(monkeypatch,
     monkeypatch.setattr(control_password.security_alerts, "password_changed", lambda user: steps.append(("alert", user.pk)))
     monkeypatch.setattr(control_password.device_memory, "lookup", lambda _request, user: f"device-{user.pk}")
     monkeypatch.setattr(control_password.device_memory, "restore", lambda device: steps.append(("device", device)))
-    request = SimpleNamespace(user=root, session={"credential_generation": 7})
+    class Session(dict):
+        def cycle_key(self):
+            steps.append(("new session key",))
+
+    request = SimpleNamespace(user=root, session=Session(credential_generation=7))
     control_password.password_was_set(request, target)
     assert steps == [("revoked", target.pk, "account.password_changed", 1),
                      ("audit", "user.password_changed", target.pk, {"via": "control"}),
-                     ("device", "device-1" if own else None), ("alert", target.pk)]
+                     ("device", "device-1" if own else None), ("alert", target.pk),
+                     *([("new session key",)] if own else [])]
     # Only the superadmin's own browser moves along with their own new password.
     assert request.session["credential_generation"] == (8 if own else 7)

@@ -243,7 +243,7 @@ def report_exports():
     (photo_batches, 1), (key_jobs, 1), (escalations, 1), (media_grants, 1),
     (import_payloads, 1), (trials, 1), (announcements, 2),
     (card_jobs, 3), (card_results, 3), (contributor_notices, 2), (follow_ups, 1),
-    (loan_charges, 3), (session_charges, 1), (report_exports, 2),
+    (loan_charges, 3), (session_charges, 1), (report_exports, 3),
 ], ids=lambda value: getattr(value, "__name__", ""))
 def test_each_sweep_continues_after_the_last_run(monkeypatch, sweep, passes):
     """The due list starts behind the row where the previous run stopped."""

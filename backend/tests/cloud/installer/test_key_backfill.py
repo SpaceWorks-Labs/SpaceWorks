@@ -23,6 +23,10 @@ def run(root, proof="1|1", steps="plan_key_backfill\napply_key_backfill\n", **su
 die() { echo "$*" >&2; exit 1; }
 compose() { printf '%s\n' "$PROOF"; }
 COMPOSE=(compose)
+# The app's container, when there is one: CONTAINER holds its settings.
+docker() {
+  if [[ "$1" == ps ]]; then [[ -z "${CONTAINER:-}" ]] || echo app-id; else printf '%s\n' "${CONTAINER:-}"; fi
+}
 source "$REPO/scripts/compose-deployment.sh"
 source "$REPO/scripts/setup-question-input.sh"
 source "$REPO/scripts/setup-write-environment.sh"
@@ -423,10 +427,10 @@ def test_a_settings_file_that_is_a_link_or_of_the_free_profile_is_refused_with_t
 
 def test_the_settings_that_choose_a_backup_or_kms_key_reach_no_started_program(tmp_path):
     """The wrapper of an older release, which an update still uses at first, passes them on (review F7)."""
-    (tmp_path / ".env").write_text("SECRET_KEY=existing\n")
     names = {"BACKUP_AGE_RECIPIENT": "age1other", "TENANT_MIGRATION_AGE_RECIPIENT": "age1other", "PII_KEY_BROKER": "aws_kms",
              "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY": "other", "BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY": "other",
              "PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_AWS_KMS_KEY_ID": "other", "ACCOUNT_PII_KEY_BROKER": "local"}
+    (tmp_path / ".env").write_text("".join(f"{name}={value}\n" for name, value in names.items()))
     seen = f"env | grep -E '^({'|'.join(names)})=' || true\n"
     result = run(tmp_path, steps="check_given_keys\n" + seen + 'echo "kept $ACCOUNT_PII_KEY_BROKER"\n', **names)
     assert (result.returncode, result.stdout) == (0, "kept local\n"), result.stderr

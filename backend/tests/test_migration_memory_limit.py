@@ -29,8 +29,8 @@ def test_every_place_names_the_same_default():
     assert found == {name: ["2048m"] for name in found}
     # A 2 GB server gets through the setup only with swap: nothing may forbid it.
     assert not [name for name in FILES if "memswap_limit" in read(name)]
-    assert "SPACEWORKS_MIGRATION_MEM_LIMIT=3072m" in read("scripts/compose-deployment.sh")
-    assert "It may use ${limit:-2048m}" in read("scripts/compose-deployment.sh")
+    assert "SPACEWORKS_MIGRATION_MEM_LIMIT=3072m" in read("scripts/cleanup-run-once.sh")
+    assert "It may use ${limit:-2048m}" in read("scripts/cleanup-run-once.sh")
 
 
 @needs_repo
@@ -47,6 +47,7 @@ def shell(tmp_path, body, *, state="137 true", settings=""):
     program = f"""set -euo pipefail
 ROOT=$PWD
 source "$REPO/scripts/compose-deployment.sh"
+source "$REPO/scripts/cleanup-run-once.sh"
 source "$REPO/scripts/installer/update-backup.sh"
 COMPOSE=(compose)
 say() {{ :; }}

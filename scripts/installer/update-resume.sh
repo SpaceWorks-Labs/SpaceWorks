@@ -234,6 +234,7 @@ record_previous_release() (
 # Go forward without a running app, with the recorded release, backup and first copy of the old files.
 continue_interrupted_update() {
   check_only_stored_keys "$ROOT/.env"  # the interrupted run has saved every key that it was given
+  check_container_names
   say "The update to $version was interrupted after the app was stopped. Finishing it now."
   [[ -z "$REQUESTED_VERSION" || "$REQUESTED_VERSION" == "$version" ]] \
     || say "Afterwards run the same command again to go on to $REQUESTED_VERSION."

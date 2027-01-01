@@ -204,10 +204,10 @@ write_continuity_keys() {
 backfill_absent_continuity_keys() {
   local name broker value added=()
   check_supplied_continuity_keys "$ROOT/.env" || return
-  broker="$(deployment_value ACCOUNT_PII_KEY_BROKER)"
+  broker="$(account_key_broker)" || return
   for name in "${CONTINUITY_KEY_NAMES[@]}"; do
     env_file_has "$name" "$ROOT/.env" && continue
-    [[ -n "${!name:-}" || "$name" != ACCOUNT_PII_MASTER_KEY || "${broker:-local}" == local ]] || continue
+    [[ -n "${!name:-}" || "$name" != ACCOUNT_PII_MASTER_KEY || "$broker" == local ]] || continue
     # MESSAGING_RECIPIENT_HASH_KEY is its own random secret, never a copy of SECRET_KEY: suppressions
     # stored under SECRET_KEY (or SECRET_KEY_FALLBACKS) still match through protections._keys().
     value="$(given_or_new "$name" continuity_key_value "$name")" || return

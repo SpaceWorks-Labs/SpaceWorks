@@ -63,6 +63,7 @@ say_how_to_continue() {
 # A failed start can leave the app stopped with nothing to finish. The update needs it running.
 start_installed_release() {
   local installed
+  check_container_names
   installed="$(tr -d '[:space:]' < "$VERSION_FILE" 2>/dev/null)"
   [[ -n "$installed" ]] && ! "${COMPOSE[@]}" exec -T "$APP_SERVICE" true >/dev/null 2>&1 || return 0
   say "The app is not running; starting release $installed first."

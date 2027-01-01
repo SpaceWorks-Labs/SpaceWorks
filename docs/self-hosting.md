@@ -1051,6 +1051,12 @@ Name every key you have. Do not write `| sudo sh`: `sudo` drops exported keys. T
 where it needs it, and passes the keys on. Setup prints the names of the keys it took, never a value; if one of
 yours is missing from that list, the server made a new key instead. Do not use that server: start again on a clean one.
 
+Backup and AWS KMS settings are not taken this way. Setup and updates stop when the shell has `BACKUP_AGE_RECIPIENT`,
+`TENANT_MIGRATION_AGE_RECIPIENT`, a `BACKUP_ARCHIVE_..._KEY`, `PII_KEY_BROKER` or `PII_AWS_KMS_KEY_ID` and the settings file does
+not hold the same value. On a new server, install without them, put them into `.env` before you add the first space, and run
+`bash scripts/apply-settings.sh`. Only `ACCOUNT_PII_KEY_BROKER` and `ACCOUNT_PII_AWS_KMS_KEY_ID` are saved by setup when the
+file has none. See [a setting that only the app has](update-recovery.md#a-setting-that-only-the-app-has).
+
 Restore order is database first, then object files. Stop the stack, restore the Postgres dump into the
 `db` service, unpack the MinIO archive into the `minio_data` volume, then start the stack and check
 `/api/v1/health/readiness/`.

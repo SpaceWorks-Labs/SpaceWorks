@@ -82,8 +82,8 @@ def test_the_python_reader_agrees_with_the_shell_reader():
     module = url_helper()
     assert {raw: module.unquote(raw.strip()) for raw in READ} == READ
     for raw in REFUSED:
-        with pytest.raises(RuntimeError):
-            module.unquote(raw)
+        with pytest.raises(RuntimeError, match="^POSTGRES_APP_PASSWORD "):
+            module.unquote(raw, "POSTGRES_APP_PASSWORD")
 
 
 @pytest.mark.parametrize("raw", REFUSED)

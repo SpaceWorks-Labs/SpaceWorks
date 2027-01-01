@@ -41,6 +41,7 @@ STORAGE=$([[ "$TEST_STORAGE" == external ]] && echo 2 || echo 1)
 BUILD_FROM_SOURCE=0
 COMPOSE=(compose)
 source "$REPO/scripts/compose-deployment.sh"
+source "$REPO/scripts/cleanup-run-once.sh"
 source "$REPO/scripts/setup-write-environment.sh"
 source "$REPO/scripts/setup-proxy-config.sh"
 die() { echo "$*" >&2; exit 1; }

@@ -90,7 +90,8 @@ PII_SEARCH_HASH_KEY=<contents of protected pii_search_hash_key>
 
 `PII_AWS_KMS_REGION` and `PII_AWS_KMS_ENDPOINT_URL` are optional (the latter is
 normally only for an approved KMS-compatible endpoint). `PII_MASTER_KEY` and
-`PII_MASTER_KEY_PREVIOUS` are unused by the KMS broker. Do not enable a mixed
+`PII_MASTER_KEY_PREVIOUS` are unused by the KMS broker. Write these settings into the settings file: a value that is only
+in the shell or in a service file [stops setup and updates](update-recovery.md#a-setting-that-only-the-app-has). Do not enable a mixed
 old/new fleet.
 
 ## Preflight and initial binding

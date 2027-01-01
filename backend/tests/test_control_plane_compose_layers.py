@@ -7,14 +7,12 @@ import subprocess
 
 import pytest
 
-from tests.cloud.installer.clean_environment import KEYS
+from tests.cloud.installer.clean_environment import FILE_ONLY as NAMES, KEYS
 from tests.update_harness import posix
 
 SAVED_KEYS = KEYS
 # Which key opens or signs a backup, or wraps a space key: a value from work on another server must not get in (F7).
-FILE_ONLY = ["BACKUP_AGE_RECIPIENT", "TENANT_MIGRATION_AGE_RECIPIENT", "BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY",
-             "BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY", "PII_KEY_BROKER", "PII_AWS_KMS_KEY_ID", "ACCOUNT_PII_KEY_BROKER",
-             "ACCOUNT_PII_AWS_KMS_KEY_ID"]
+FILE_ONLY = [*NAMES]
 ROOT = Path(__file__).resolve().parents[2]
 BASH = shutil.which("bash")
 pytestmark = pytest.mark.skipif(not BASH, reason="requires bash")
@@ -193,13 +191,35 @@ def test_wrapper_never_hands_unvalidated_shell_overrides_to_compose(deployment):
 def test_wrapper_takes_keys_from_the_settings_file_only(deployment, topology, value):
     root, env = deployment
     (root / ".env").write_text("SECRET_KEY='stored'\n", newline="\n")
-    result = subprocess.run([BASH, "scripts/spaceworks-compose.sh", topology, "up", "-d"], cwd=root, timeout=20,
+    # A command that starts nothing goes on; one that makes containers refuses these names (the next test).
+    command = ("ps",) if topology == "bundled" and value else ("up", "-d")
+    result = subprocess.run([BASH, "scripts/spaceworks-compose.sh", topology, *command], cwd=root, timeout=20,
                             env={**env, "SPACEWORKS_STATIC_ENV_FILE": posix(root / ".env"), **dict.fromkeys(SAVED_KEYS + FILE_ONLY, value)},
                             capture_output=True, text=True)
     assert result.returncode == 0, result.stderr
     reached = {line.partition("=")[0] for line in (root / "compose.args.env").read_text().splitlines()}
     # The cloud topology is not made by setup: there a secret store may fill the shell on purpose.
     assert reached == (set() if topology == "bundled" else set(SAVED_KEYS + FILE_ONLY))
+
+
+@pytest.mark.parametrize("name", FILE_ONLY)
+@pytest.mark.parametrize("command", [("up", "-d"), ("--profile", "up", "run", "--rm", "backend"), ("create",)], ids=["up", "run", "create"])
+def test_wrapper_starts_nothing_with_a_backup_or_kms_setting_that_only_the_shell_has(deployment, name, command):
+    root, env = deployment
+    def start(settings, **keys):
+        (root / ".env").write_text(settings, newline="\n")
+        (root / "compose.args").unlink(missing_ok=True)
+        return subprocess.run([BASH, "scripts/spaceworks-compose.sh", "bundled", *command], cwd=root, timeout=20,
+                              env={**env, "SPACEWORKS_STATIC_ENV_FILE": posix(root / ".env"), name: "aws_kms", **keys},
+                              capture_output=True, text=True)
+    for settings in ("A=1\n", f"{name}=\n", f"{name}=stored-value\n"):
+        result = start(settings)
+        assert result.returncode == 64 and f": {name}. Only that file counts" in result.stderr, result.stderr
+        assert "aws_kms" not in result.stderr and "stored-value" not in result.stderr
+        assert not (root / "compose.args").exists() and not (root / "docker.log").exists()
+    same = start(f"{name}='aws_kms'\n", **dict.fromkeys(SAVED_KEYS, "key-from-the-shell"))
+    assert same.returncode == 0 and (root / "compose.args").exists(), same.stderr
+    assert (root / "compose.args.env").read_text() == ""  # and no key of the shell reaches Compose
 
 
 def test_the_scripts_know_every_key_that_saved_data_depends_on():

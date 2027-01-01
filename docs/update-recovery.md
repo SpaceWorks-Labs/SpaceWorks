@@ -79,6 +79,40 @@ command.
 With HTTPS by Caddy, a server that restarts while the update changes files can leave Caddy stopped, because the
 new Caddy settings are already there. Run the installer again; it finishes the update and Caddy starts.
 
+## A setting that only the app has
+
+The settings file (`.env`) is the only place for the settings that choose a key: `PII_KEY_BROKER`,
+`PII_AWS_KMS_KEY_ID`, the same two with `ACCOUNT_` in front, `BACKUP_AGE_RECIPIENT`,
+`TENANT_MIGRATION_AGE_RECIPIENT` and the two `BACKUP_ARCHIVE_..._KEY` settings. An older release also took them from the
+shell or from a service file. Without them the app would go on with another key: it could not read personal data that
+AWS KMS protects, or it would make backups that your private key does not open.
+
+So setup, updates, `restore.sh`, `import-backup.sh`, `move-space.sh`, `apply-settings.sh` and `switch-services.sh` stop
+before they start anything when the shell has one of them and the file does not, or has another value. A direct
+`spaceworks-compose.sh` call stops only when it makes containers (`up`, `run`, `create`); `ps`, `logs` or `stop` go on and
+ignore the value. Setup and updates also stop when only the app's container has the value. The message shows names, never
+a value.
+
+If this server does not use the value, remove it from the shell (`unset NAME`) and run the command again. If it does, copy
+it into the file. This takes it from the container, running or stopped, and does not show it. Do it in the install folder,
+as the owner of the file, once for each name:
+
+```bash
+name=PII_KEY_BROKER
+app=$(docker ps -a -q --filter label=com.docker.compose.service=backend --filter "label=com.docker.compose.project.working_dir=$PWD" | head -n 1)
+line=$(docker inspect --format '{{range .Config.Env}}{{println .}}{{end}}' "$app" | sed -n "s/^$name=\(..*\)$/$name='\1'/p")
+if [ -n "$line" ]; then cp -p .env .env.before-copy && sed -i "/^$name=/d" .env && printf '\n%s\n' "$line" >> .env; else echo "The app has no $name."; fi
+unset line
+```
+
+Then run `bash scripts/apply-settings.sh`, and the command that stopped. Delete `.env.before-copy` when the app works: it
+holds every key. The same commands help when a message says that a saved setting contains a `$` that Compose replaces: they
+save the value that the app really uses. Only a value with a `'` in it needs your own hand: write each `'` as `\'`.
+
+A message that this server protects data with AWS KMS, while the file does not say so, means that the database holds keys
+that only AWS KMS opens. Put back `PII_KEY_BROKER=aws_kms` and the key id from your own notes or from the AWS console; no
+local key can replace it.
+
 ## Verify a hosted frontend
 
 The updater checks the running backend's complete revision and private readiness before

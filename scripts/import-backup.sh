@@ -42,8 +42,10 @@ source "$RESTORE_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
 source "$RESTORE_SCRIPT_DIR/compose-deployment.sh"
 deployment_services
-# The keys come from the archive, never from the shell; restore.sh at the end sees none either.
-unset "${SAVED_KEY_NAMES[@]}"
+# The keys come from the archive, never from the shell; restore.sh at the end sees none either. A backup or KMS setting
+# is in no archive, so one that only the shell has is refused.
+check_file_only_names "$ROOT/.env" || exit $?
+unset "${SAVED_KEY_NAMES[@]}" "${FILE_ONLY_NAMES[@]}"
 source "$RESTORE_SCRIPT_DIR/installer/import-environment.sh"
 OPS_WORK_DIR="$OPS_DIR/work"
 IDENTITY_FILE="${BACKUP_AGE_IDENTITY_FILE:-$OPS_WORK_DIR/age-identity.txt}"

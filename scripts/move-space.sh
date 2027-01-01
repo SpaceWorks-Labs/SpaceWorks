@@ -41,6 +41,7 @@ source "$ROOT/scripts/install-owner.sh"
 require_install_owner "$ROOT/scripts/move-space.sh" "$@"
 action="$1"; shift
 source "$ROOT/scripts/compose-deployment.sh"
+check_file_only_names "$ROOT/.env" || exit $?
 
 app() { bash "$ROOT/scripts/spaceworks-compose.sh" bundled run --rm --no-deps -T "$@"; }
 # Prints MOVE-ADMIN=<number>, or MOVE-ADMINS=<usernames> when a name is needed.

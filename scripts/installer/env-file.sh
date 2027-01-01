@@ -16,7 +16,7 @@
 env_file_refuse() {
   # Compose changes this value, so quotes around what is written there would give the app another one, even another key.
   if [[ "${3:-}" == changed ]]; then
-    printf 'The saved setting %s %s The app does not use it as it is written. Write the value that the app uses now in single quotes: %s='\''value in use'\''\n' "$1" "$2" "$1" >&2
+    printf 'The saved setting %s %s The app does not use it as it is written. Write the value that the app uses now in single quotes: %s='\''value in use'\''\ndocs/update-recovery.md, "A setting that only the app has", shows how to do that without showing the value.\n' "$1" "$2" "$1" >&2
     return 65
   fi
   printf 'The saved setting %s %s Write it in single quotes: %s='\''value'\''\n' "$1" "$2" "$1" >&2

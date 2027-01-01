@@ -78,6 +78,20 @@ with os.fdopen(os.open(original, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "
 PY
   STATIC_ENV="$recovery_env/.env"
 fi
+# These commands make containers from the settings, so a value that only the shell has is refused. Every other one
+# (logs, ps, stop, exec) starts nothing with it and goes on; Compose never sees the value.
+if [[ "$TOPOLOGY" == bundled ]]; then
+  option=''
+  for argument in "$@"; do
+    [[ -z "$option" ]] || { option=''; continue; }
+    case "$argument" in
+      --profile|--progress|--parallel|--ansi|-p|--project-name) option=1 ;;
+      -*) ;;
+      up|run|create|scale|watch) check_file_only_names "$STATIC_ENV" || exit 64; break ;;
+      *) break ;;
+    esac
+  done
+fi
 source "$WRAPPER_SCRIPT_DIR/installer/host-paths.sh"
 resolve_host_paths || exit $?
 POINTER="$OPS_DIR/database-pointer.env"

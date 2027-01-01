@@ -540,6 +540,7 @@ validate_host_bundle() { test -f "$1/docker-compose.prod.yml"; }
 provision_update_recovery() {
   validate_host_bundle "$1/runtime" && printf 'recovery|%s\n' "$version" >> "$ROOT/trace"
 }
+check_container_names() { :; }
 plan_key_backfill() { :; }
 apply_key_backfill() { :; }
 backfill_absent_continuity_keys() { :; }

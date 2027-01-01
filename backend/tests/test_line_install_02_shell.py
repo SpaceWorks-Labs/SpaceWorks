@@ -187,7 +187,7 @@ class InstallerShellTests(unittest.TestCase):
         # Python helper needs O_NOFOLLOW, which the Windows harness lacks; it has unit tests).
         real = (ROOT / "scripts/installer/host-paths.sh").read_text(encoding="utf-8")
         self.stub("scripts/installer/host-paths.sh", real + WORK_PATH_STUB)
-        self.stub("scripts/compose-deployment.sh", "deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }; check_only_stored_keys() { :; }; SAVED_KEY_NAMES=(SECRET_KEY)")
+        self.stub("scripts/compose-deployment.sh", "deployment_services() { APP_SERVICE=backend; WORKER_SERVICES=(worker); }; check_only_stored_keys() { :; }; check_file_only_names() { :; }; SAVED_KEY_NAMES=(SECRET_KEY); FILE_ONLY_NAMES=(PII_KEY_BROKER)")
         self.stub("bin/uname", "echo Linux")
         self.stub("bin/id", "echo 1000")
         self.stub("bin/stat", """case "$2" in %u) echo 0;; %a) echo 755;; %h) echo 1;; *) exit 90;; esac""")

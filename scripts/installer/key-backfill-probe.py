@@ -9,9 +9,16 @@ def main():
     import django
     django.setup()
     from apps.encryption.models import MakerspaceEncryptionKey, SearchKeyGeneration
-    master_unused = not MakerspaceEncryptionKey.objects.exclude(broker_backend="aws_kms").exists()
+    try:
+        from apps.encryption.account_models import AccountPiiKey
+    except ImportError:  # a release from before Saved details, run by its updater
+        AccountPiiKey = None
+    keys = MakerspaceEncryptionKey.objects
+    # 0: a local master key is in use, 2: only AWS KMS is, 1: no space has a key.
+    master_use = 0 if keys.exclude(broker_backend="aws_kms").exists() else 2 if keys.exists() else 1
     search_unused = not SearchKeyGeneration.objects.exists()
-    print(f"{int(master_unused)}|{int(search_unused)}")
+    account_off_kms = AccountPiiKey is None or not AccountPiiKey.objects.filter(broker_backend="aws_kms").exists()
+    print(f"{master_use}|{int(search_unused)}|{int(account_off_kms)}")
 
 
 if __name__ == "__main__":

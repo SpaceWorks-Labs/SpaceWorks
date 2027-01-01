@@ -74,9 +74,23 @@ check_key_form() {
   env_quote "$1" "$2" || die "$1 cannot be written to the settings file. Nothing was changed."
 }
 
+# What wraps the keys of Saved details: the stored word, else the given one, which forward_installer_environment saves.
+account_key_broker() {
+  local broker
+  if env_file_has ACCOUNT_PII_KEY_BROKER "$ROOT/.env"; then broker="$(deployment_value ACCOUNT_PII_KEY_BROKER)" || return
+  else broker="${ACCOUNT_PII_KEY_BROKER:-}"; fi
+  printf '%s' "${broker:-local}"
+}
+
 # Without FILE: a new server, which takes every key in the right form. FILE is never given another key.
 check_recovered_keys() {
-  local file="${1:-}" name stored
+  local file="${1:-}" name stored saved=saved
+  if [[ -z "$file" ]]; then
+    [[ "${SPACEWORKS_DEPLOYMENT_PROFILE:-full}" != free ]] || saved=''
+    check_file_only_names "$ROOT/.env" "$saved" \
+      || die "A new server has no settings file yet. Run the command again without these settings; afterwards put them into \
+$ROOT/.env and run bash scripts/apply-settings.sh."
+  fi
   for name in "${RECOVERED_KEY_NAMES[@]}"; do
     [[ -n "${!name:-}" ]] || continue
     if [[ -n "$file" ]]; then
@@ -101,14 +115,21 @@ check_recovered_keys() {
     || die 'PII_MASTER_KEY and PII_SEARCH_HASH_KEY must be two different keys. Nothing was changed.'
 }
 
+# NAME is read from FILE only because of the keys in GIVEN.
+read_beside() {
+  env_file_value "$1" "$2" || { echo "$1 was read only because you gave $3. Nothing was changed. You can also run the command \
+again without $3; the server goes on with the settings that it has." >&2; return 65; }
+}
+
 # The version says which key of EVENT_REGISTRATION_CREDENTIAL_KEYS is in use, so both must fit together.
 check_key_ring_version() {
   local file="$1" ring="${EVENT_REGISTRATION_CREDENTIAL_KEYS:-}" name=EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION
-  local given="${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-}" stored version
+  local given="${EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION:-}" stored version why
   [[ -n "$ring$given" ]] || return 0
-  stored="$(env_file_value "$name" "$file")" || return
+  why="${ring:+EVENT_REGISTRATION_CREDENTIAL_KEYS}"; why="${why:-$name}"
+  stored="$(read_beside "$name" "$file" "$why")" || return
   [[ -z "$given" ]] || ! env_file_has "$name" "$file" || check_stored_key "$name" "$file" || return
-  [[ -n "$ring" ]] || ring="$(env_file_value EVENT_REGISTRATION_CREDENTIAL_KEYS "$file")" || return
+  [[ -n "$ring" ]] || ring="$(read_beside EVENT_REGISTRATION_CREDENTIAL_KEYS "$file" "$name")" || return
   version="${given:-${stored:-1}}"
   [[ -n "$ring" || "$version" != 1 ]] || return 0
   [[ "$version" =~ ^[1-9][0-9]*$ && "$ring" =~ \"$version\"[[:space:]]*: ]] || die "$name must be the number of a key \
@@ -120,15 +141,15 @@ in EVENT_REGISTRATION_CREDENTIAL_KEYS. Give both values from the same saved sett
 # was given is compared, and no other one is read: a server that runs today may hold one that only Compose can read.
 check_account_key_is_its_own() {
   local file="$1" name account other stored names=(PII_MASTER_KEY PII_SEARCH_HASH_KEY AUDIT_MAC_MASTER_KEY PUSH_TOKEN_HMAC_KEY SECRET_KEY)
-  local given="${ACCOUNT_PII_MASTER_KEY:-}"
-  for name in "${names[@]}"; do given+="${!name:-}"; done
+  local given=''
+  for name in ACCOUNT_PII_MASTER_KEY "${names[@]}"; do [[ -z "${!name:-}" ]] || given+="${given:+, }$name"; done
   [[ -n "$given" ]] || return 0
-  stored="$(env_file_value ACCOUNT_PII_MASTER_KEY "$file")" || return
+  stored="$(read_beside ACCOUNT_PII_MASTER_KEY "$file" "$given")" || return
   account="${stored:-${ACCOUNT_PII_MASTER_KEY:-}}"
   [[ -n "$account" ]] || return 0
   for name in "${names[@]}"; do
     [[ -z "$stored" || -n "${!name:-}" ]] || continue
-    other="$(env_file_value "$name" "$file")" || return
+    other="$(read_beside "$name" "$file" "$given")" || return
     [[ -z "$stored" || -z "$other" ]] || continue
     ! same_key ACCOUNT_PII_MASTER_KEY "$account" "${other:-${!name:-}}" \
       || die "ACCOUNT_PII_MASTER_KEY and $name must be two different keys. Nothing was changed."
@@ -154,7 +175,7 @@ preserve_installer_environment() {
     [[ -v "$name" ]] || continue
     export "$name"
     result+="${result:+,}$name"
-  done < <(installer_environment_names; printf '%s\n' PUSH_TOKEN_HMAC_KEY MESSAGING_RECIPIENT_HASH_KEY "${RECOVERED_KEY_NAMES[@]}")
+  done < <(installer_environment_names; printf '%s\n' "${FILE_ONLY_NAMES[@]:0:6}" PUSH_TOKEN_HMAC_KEY MESSAGING_RECIPIENT_HASH_KEY "${RECOVERED_KEY_NAMES[@]}")
   INSTALLER_PRESERVED_NAMES="$result"
 }
 

@@ -93,6 +93,61 @@ def test_a_new_key_is_saved_and_no_started_program_gets_one_from_the_shell(serve
     assert again.returncode != 0 and "HMAC_SECRET" in again.stderr and server.compose_log() == log
 
 
+@pytest.mark.parametrize("options", [("--no-module-changes",), ("--rollback",), ("--modules-only", "--all-modules")],
+                         ids=["update", "rollback", "modules"])
+def test_a_kms_or_backup_setting_that_only_the_shell_has_is_refused_before_anything_starts(server, options):
+    """It was dropped without a word, and the server went on with a new local key (review F8)."""
+    before = server.settings.read_bytes()
+    given = {"PII_KEY_BROKER": "aws_kms", "PII_AWS_KMS_KEY_ID": "alias/only-in-the-shell", "BACKUP_AGE_RECIPIENT": "age1only-in-the-shell"}
+    result = server.bash(posix(server.stage / "scripts/update.sh"), *options, SPACEWORKS_SELECTED_BUNDLE_VERSION=NEW, **given)
+    refused(server, result, "BACKUP_AGE_RECIPIENT, PII_KEY_BROKER, PII_AWS_KMS_KEY_ID", "only-in-the-shell")
+    assert server.settings.read_bytes() == before
+
+
+def container(server, **values):
+    """The app's container, as `docker inspect` shows it whether it runs or not."""
+    lines = "".join(f"    echo '{name}={value}'\n" for name, value in values.items())
+    docker = server.root / "bin/docker"
+    docker.write_text(docker.read_text(encoding="utf-8").replace("\n", f"""
+case "$*" in
+  "ps -a -q "*service=backend*) echo app-container; exit 0 ;;
+  "inspect --format {{{{range .Config.Env}}}}"*app-container)
+    echo PATH=/usr/bin
+{lines}    exit 0 ;;
+esac
+""", 1), encoding="utf-8", newline="\n")
+
+
+@pytest.mark.parametrize("running", [True, False], ids=["running", "stopped"])
+@pytest.mark.parametrize("stored", ["", "PII_KEY_BROKER=local\nBACKUP_AGE_RECIPIENT=age1other\n"], ids=["absent", "different"])
+def test_a_value_that_only_the_container_has_stops_the_update(server, running, stored):
+    """A service file gave it to the old app. The updater does not see it in its own shell."""
+    container(server, PII_KEY_BROKER="aws_kms", BACKUP_AGE_RECIPIENT="age1from-a-service-file", ACCOUNT_PII_KEY_BROKER="local",
+              TENANT_MIGRATION_AGE_RECIPIENT="")
+    with server.settings.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write(stored)
+    server.record_settings()
+    if running:
+        (server.root / "protected-recovery/writers-stopped").unlink()
+    (server.root / "compose.log").unlink(missing_ok=True)
+    before = server.settings.read_bytes()
+    result = server.update()
+    assert result.returncode != 0, result.stdout
+    assert "PII_KEY_BROKER, BACKUP_AGE_RECIPIENT. It came from" in result.stderr and "app-container" in result.stderr, result.stderr
+    assert "aws_kms" not in result.stdout + result.stderr and "service-file" not in result.stdout + result.stderr
+    assert " up " not in server.compose_log() and server.version() == OLD
+    assert server.settings.read_bytes() == before
+
+
+def test_a_container_that_agrees_with_the_settings_file_does_not_stop_the_update(server):
+    container(server, PII_KEY_BROKER="local", ACCOUNT_PII_KEY_BROKER="local", PII_AWS_KMS_KEY_ID="", BACKUP_AGE_RECIPIENT="age1stored")
+    with server.settings.open("a", encoding="utf-8", newline="\n") as handle:
+        handle.write("BACKUP_AGE_RECIPIENT='age1stored'\n")
+    server.record_settings()
+    result = server.update()
+    assert result.returncode == 0 and server.version() == NEW, result.stdout + result.stderr
+
+
 def position(name, text):
     script = (ROOT / name).read_text(encoding="utf-8")
     assert script.count(text) >= 1, (name, text)
@@ -105,7 +160,7 @@ def position(name, text):
     ("scripts/apply-settings.sh", "\nacquire_update_lock\n", "\ncheck_only_stored_keys ", "\nif [[ -n \"$CP_MODE\""),
     ("scripts/switch-services.sh", "  acquire_update_lock\n  refuse", "\n  check_only_stored_keys ", "\nundo_switch() {"),
     ("scripts/restore.sh", "\nflock -n 9 ", "\ncheck_only_stored_keys ", "\nprove_restore_database\n"),
-    ("scripts/import-backup.sh", "\ndeployment_services\n", "\nunset \"${SAVED_KEY_NAMES[@]}\"\n", "\n\"${COMPOSE[@]}\" "),
+    ("scripts/import-backup.sh", "\ndeployment_services\n", "\ncheck_file_only_names ", "\n\"${COMPOSE[@]}\" "),
 ])
 def test_every_script_that_starts_the_app_looks_at_the_given_keys_first(name, lock, check, first_use):
     assert position(name, lock) < position(name, check) < position(name, first_use)

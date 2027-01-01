@@ -8,7 +8,7 @@ SAVED_KEY_NAMES=(SECRET_KEY API_CLIENT_ENC_KEY PII_MASTER_KEY PII_MASTER_KEY_PRE
   ACCOUNT_PII_MASTER_KEY_PREVIOUS EVENT_REGISTRATION_CREDENTIAL_DIGEST_KEY EVENT_REGISTRATION_CREDENTIAL_KEYS
   TRUSTED_EDGE_INGRESS_SECRET MESSAGING_RECIPIENT_HASH_KEY SECRET_KEY_FALLBACKS MESSAGING_RECIPIENT_HASH_KEY_PREVIOUS
   EVENT_REGISTRATION_CREDENTIAL_KEY_VERSION)
-# These decide which key opens or signs a backup or wraps a space key. They are never given: only the settings file counts.
+# These decide which key opens or signs a backup or wraps a space key: only the settings file counts (check_file_only_names).
 FILE_ONLY_NAMES=(BACKUP_AGE_RECIPIENT TENANT_MIGRATION_AGE_RECIPIENT BACKUP_ARCHIVE_SIGNING_PRIVATE_KEY
   BACKUP_ARCHIVE_VERIFY_PUBLIC_KEY PII_KEY_BROKER PII_AWS_KMS_KEY_ID ACCOUNT_PII_KEY_BROKER ACCOUNT_PII_AWS_KMS_KEY_ID)
 
@@ -45,9 +45,28 @@ check_stored_key() {
   refuse_other_stored_key "$1" "$2"
 }
 
+# One of FILE_ONLY_NAMES in the shell must be in FILE already: dropped without a word, the server would go on with another
+# key. With "saved" as the second word, setup and update may add the two ACCOUNT_ ones to a FILE that has none.
+check_file_only_names() {
+  local name stored wrong=''
+  for name in "${FILE_ONLY_NAMES[@]}"; do
+    [[ -n "${!name:-}" ]] || continue
+    stored=''
+    if [[ -f "$1" ]] && env_file_has "$name" "$1"; then stored="$(stored_key "$name" "$1")" || return
+    elif [[ "${2:-}" == saved && "$name" == ACCOUNT_* ]]; then continue; fi
+    [[ "$name" != *_KEY_BROKER ]] || stored="${stored:-local}"
+    [[ "$stored" == "${!name}" ]] || wrong+="${wrong:+, }$name"
+  done
+  [[ -n "$wrong" ]] || return 0
+  echo "Set in this shell, but not the same in $1: $wrong. Only that file counts for these settings. If this server uses \
+the value from the shell, put it into the file; otherwise run the command again without it. Nothing was changed." >&2
+  return 64
+}
+
 # FILE belongs to a server that is given no key here: each one in the shell must be the stored one.
 check_only_stored_keys() {
   local name
+  check_file_only_names "$1" || die 'The settings are unchanged.'
   for name in "${SAVED_KEY_NAMES[@]}"; do
     [[ -z "${!name:-}" ]] || check_stored_key "$name" "$1" || return
   done
@@ -217,24 +236,6 @@ deployment_services() {
     ROLLBACK_SERVICES+=(frontend)
   fi
   [[ "$(deployment_value SPACEWORKS_STORAGE)" == external ]] || RUN_ONCE_SERVICES+=(createbuckets)
-}
-
-# Called after a failed start. Docker stops a container that needs more memory than it may use with code 137;
-# by itself Compose only shows that number.
-explain_migration_memory() {
-  local container state limit
-  container="$("${COMPOSE[@]}" ps -a -q migrate 2>/dev/null)" && [[ -n "$container" ]] || return 0
-  state="$(docker inspect --format '{{.State.ExitCode}} {{.State.OOMKilled}}' "$container" 2>/dev/null)" || return 0
-  [[ "$state" == '137 '* || "$state" == *' true' ]] || return 0
-  limit="$(deployment_value SPACEWORKS_MIGRATION_MEM_LIMIT)" || limit=''
-  cat >&2 <<EOF
-
-The database setup was stopped, most likely because it ran out of memory (exit code ${state%% *}).
-It may use ${limit:-2048m}. To give it more, set a higher value in $ROOT/.env, for example:
-  SPACEWORKS_MIGRATION_MEM_LIMIT=3072m
-On a server with less than 4 GB of memory, also add 2 GB of swap space.
-Then run the same command again.
-EOF
 }
 
 # Settings can be applied while the app is stopped: the installed release is then the recorded one.

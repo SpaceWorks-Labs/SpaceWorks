@@ -114,6 +114,7 @@ transition_pre_h1() {
     || die 'Legacy DB is not its bundled bootstrap database; supervised recovery is required.'
   local previous_compose=("${COMPOSE[@]}")
   COMPOSE=("${legacy[@]}")
+  check_container_names
   plan_key_backfill
   COMPOSE=("${previous_compose[@]}")
   [[ ! -L "$ROOT/backups" ]] || die 'The legacy backup directory cannot be a symlink.'

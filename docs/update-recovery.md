@@ -115,7 +115,7 @@ save the value that the app really uses. Only a value with a `'` in it needs you
 `sudo` before `bash` and `env` if you installed with it:
 
 ```sh
-env MAKERSPACE_IMAGE_TAG="$(cat .spaceworks-version)" bash scripts/init-host-orchestration.sh
+env MAKERSPACE_BACKEND_IMAGE=ghcr.io/spaceworks-labs/spaceworks-backend MAKERSPACE_IMAGE_TAG="$(cat .spaceworks-version)" bash scripts/init-host-orchestration.sh
 bash scripts/spaceworks-compose.sh bundled up -d
 ```
 

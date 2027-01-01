@@ -88,7 +88,8 @@ def test_presign_binds_mime_and_only_allows_the_staging_key(photo_card, monkeypa
         assert response.data["headers"] == {"Content-Type": "image/jpeg", "Content-Length": "123"}
 
 
-def test_finalize_requires_consent_promotes_once_and_delete_releases_quota(photo_card, objects, monkeypatch):
+def test_finalize_requires_consent_promotes_once_and_delete_releases_quota(
+        photo_card, objects, monkeypatch, django_capture_on_commit_callbacks):
     _, card = photo_card
     client = authenticated_client(card.membership.user)
     final = f"member-cards/{card.makerspace_id}/uploaded"
@@ -103,7 +104,10 @@ def test_finalize_requires_consent_promotes_once_and_delete_releases_quota(photo
     assert objects == {storage.staging_key(final): upload}
     assert not AuditLog.objects.filter(action="member_card.photo_updated").exists()
     body["consent"] = True
-    assert client.put(url, body, format="json").status_code == 200
+    # The staged upload is dropped only after the row commits, so a failed commit keeps it for a retry.
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client.put(url, body, format="json").status_code == 200
+        assert storage.staging_key(final) in objects
     card.refresh_from_db()
     stored = objects[final]
     assert list(objects) == [final] and stored.startswith(b"\x89PNG")  # re-encoded by the server (decision 345(a))
@@ -112,7 +116,10 @@ def test_finalize_requires_consent_promotes_once_and_delete_releases_quota(photo
     assert added == [len(stored)]
     assert client.put(url, body, format="json").status_code == 400
     assert AuditLog.objects.filter(action="member_card.photo_updated", actor=card.membership.user).count() == 1
-    assert client.delete(url).status_code == 200
+    # The bytes go after the blanked row commits (S4 locks); the quota goes with the row.
+    with django_capture_on_commit_callbacks(execute=True):
+        assert client.delete(url).status_code == 200
+        assert final in objects
     card.refresh_from_db()
     assert not objects and freed == [len(stored)]
     assert (card.photo_object_key, card.photo_consent_at, card.photo_size_bytes) == ("", None, None)
@@ -166,7 +173,8 @@ def test_revoking_a_photo_card_releases_storage_and_preview_is_watermarked(photo
     assert freed == [1234]
 
 
-def test_finalize_strips_exif_and_gps_and_applies_the_camera_orientation(photo_card, objects, monkeypatch):
+def test_finalize_strips_exif_and_gps_and_applies_the_camera_orientation(
+        photo_card, objects, monkeypatch, django_capture_on_commit_callbacks):
     """Decision 345(a): the stored photo is the server's re-encode, never the camera file with its metadata."""
     from io import BytesIO
     from PIL import Image
@@ -174,7 +182,9 @@ def test_finalize_strips_exif_and_gps_and_applies_the_camera_orientation(photo_c
     monkeypatch.setattr(member_card_storage, "add_storage", lambda ms, size: None)
     final = f"member-cards/{card.makerspace_id}/exif"
     objects[storage.staging_key(final)] = jpeg_with_exif((1600, 1000))
-    member_card_storage.finalize_photo(card.membership.user, card, object_key=final, content_type="image/jpeg", consent=True)
+    with django_capture_on_commit_callbacks(execute=True):
+        member_card_storage.finalize_photo(card.membership.user, card, object_key=final, content_type="image/jpeg",
+                                           consent=True)
     image = Image.open(BytesIO(objects[final]))
     assert image.format == "PNG" and not dict(image.getexif()) and "exif" not in image.info
     assert b"PhoneMaker" not in objects[final]

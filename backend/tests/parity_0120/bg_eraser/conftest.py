@@ -57,7 +57,7 @@ def store(monkeypatch):
     """In-memory private storage for every module that touches card objects."""
     objects = {}
     from types import SimpleNamespace
-    from apps.card_designs import cutouts, photo_batch, photo_batch_apply, storage
+    from apps.card_designs import cutouts, photo_batch, photo_batch_apply, photo_batch_prepare, storage
     from apps.evidence import storage as evidence_storage
 
     def delete_versions(client, *, bucket, key):
@@ -72,11 +72,12 @@ def store(monkeypatch):
         objects[key] = data
         return len(data)
 
-    for module in (cutouts, photo_batch, storage):
+    for module in (cutouts, photo_batch, photo_batch_prepare, storage):
         monkeypatch.setattr(module, "put_bytes", put, raising=False)
     for module in (cutouts, photo_batch, photo_batch_apply, storage):
         monkeypatch.setattr(module, "delete_quietly", lambda key: objects.pop(key, None), raising=False)
-    monkeypatch.setattr(photo_batch_apply, "get_bytes", lambda key, limit=0: objects.get(key), raising=False)
+    # The batch job reads the staged photos before its lock (photo_batch_prepare).
+    monkeypatch.setattr(photo_batch_prepare, "get_bytes", lambda key, limit=0: objects.get(key))
     monkeypatch.setattr(cutouts, "signed_url", lambda key, **_: f"https://files.test/{key}", raising=False)
     monkeypatch.setattr(photo_batch, "signed_url", lambda key, **_: f"https://files.test/{key}", raising=False)
     monkeypatch.setattr("apps.card_designs.storage.read_optional", lambda key, limit=0: objects.get(key))

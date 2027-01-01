@@ -70,8 +70,9 @@ def open_work(invoke, case, patch):
     for step, live in zip(STEPS, (0, 1, 1)):
         table(patch, Booking, row(1, space=NS(makerspace_id=8), member=NS(), ends_at=case.now + step,
                                   status=Booking.Status.CONFIRMED))
-        table(patch, EventRegistration, row(1, event=NS(makerspace_id=8, ends_at=case.now + step, status="published"),
-                                            status=EventRegistration.Status.REGISTERED))
+        places = [row(pk, event=NS(makerspace_id=8, ends_at=case.now + step, status="published"), is_crew=crew,
+                      status=EventRegistration.Status.REGISTERED) for pk, crew in ((1, False), (2, True))]
+        table(patch, EventRegistration, *places)  # a crew place is never counted
         counts = invoke(8)
         assert (counts["bookings"], counts["event_places"]) == (live, live), (case.name, step, counts)
 

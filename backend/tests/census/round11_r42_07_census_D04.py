@@ -54,11 +54,11 @@ def resumed(invoke, case, patch):
 
 def changed_account_mail(invoke, case, patch):
     from apps.payments import account_change_mail as module
-    patch.setattr(module, "_who", lambda receipt: "Somebody")
+    patch.setattr(module, "_who", lambda *args: "Somebody")
     for zone in ("Asia/Kolkata", "America/New_York"):
         space = NS(name="Lab", timezone=zone)
         at = case.now.astimezone(ZoneInfo(zone))
-        _, body = invoke(space, NS(created_at=case.now, meta={"provider": "stripe"}))
+        _, body = invoke(space, NS(created_at=case.now, meta={"provider": "stripe"}), None)
         assert f"{formats.date_format(at, 'DATETIME_FORMAT')} {at.tzname()}" in body, (case.name, zone, body)
 
 

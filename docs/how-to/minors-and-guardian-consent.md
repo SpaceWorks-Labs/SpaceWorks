@@ -38,6 +38,8 @@ When minors are admitted, a person under the adult age needs a guardian's signed
 
 The same page holds **Volunteer credit** (approved volunteer minutes turn into a discount or free days on the next membership charge; 0 minutes turns it off) and **Join follow-up** (one opt-in invitation to non-member event attendees after the event). Each appears only when its own switch is on.
 
+The invitation is sent by e-mail only while **Notification settings** allows e-mail for **Members**, which is off until the space switches it on. The follow-up setting says so and links there for those who may change it. The same note appears where staff switch on or send other mails to members and about events.
+
 > **Note** Turning minors off hides the surface and keeps the data. A purge by the superadmin deletes minor records, consents and consent texts, and cannot be undone.
 
 ## Verify

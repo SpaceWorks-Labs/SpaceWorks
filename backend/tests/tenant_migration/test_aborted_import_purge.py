@@ -80,12 +80,13 @@ def test_a_person_changed_on_this_server_stays(memory_objects, change):
 
 
 def test_money_the_old_server_settles_is_shown_and_kept_in_the_audit(memory_objects):
-    from apps.payments.models import Payment
+    from apps.payments.models import Donation, Payment
     from apps.space_controls.health import card
     with _case("owed", memory_objects) as case:
         actor = superadmin("owed")
         space, _person = _import(case, actor)
-        Payment.objects.create(makerspace=space, subject_type="donation", subject_id=1, amount="12.50",
+        gift = Donation.objects.create(makerspace=space, created_by=actor, amount="12.50", currency="usd")
+        Payment.objects.create(makerspace=space, subject_type="donation", subject_id=gift.pk, amount="12.50",
                                currency="usd", created_by=actor, provider="unclaimed")
         assert card(space)["import_purge"] == {"people_recorded": True, "unsettled": {
             "pending_payments": {"usd": "12.50"}, "open_event_payouts_minor": {}}}

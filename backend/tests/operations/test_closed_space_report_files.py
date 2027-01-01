@@ -89,6 +89,30 @@ def test_a_freeze_still_renewed_and_an_open_space_are_left_alone(removed):
     assert removed == [] and _left(waiting) == (2, 2, 0) and _left(open_) == (2, 2, 0)
 
 
+def _reopened(space):
+    SourceMigrationGate.objects.filter(makerspace=space).update(state=State.OPEN)
+
+
+def _freeze_renewed(space):
+    SourceMigrationGate.objects.filter(makerspace=space).update(
+        state=State.QUIESCED, lease_expires_at=timezone.now() + timedelta(minutes=5))
+
+
+def _link_extended(space):
+    ReportDelivery.objects.filter(schedule__makerspace=space).update(expires_at=timezone.now() + timedelta(hours=1))
+
+
+@pytest.mark.parametrize("change", [_reopened, _freeze_renewed, _link_extended])
+def test_a_change_after_the_file_was_chosen_keeps_it(change, removed):
+    space = _space(f"files{change.__name__}", gate=State.DRAINING)
+    keys = _files(space)
+    change(space)
+    # The orphan has no delivery whose life could be extended.
+    for key in keys[:2] if change is _link_extended else keys:
+        report_file_closed.retire_closed_file(space.pk, key)
+    assert removed == [] and _left(space) == (2, 2, 0)
+
+
 def test_the_file_of_an_export_job_stays_with_the_export(removed):
     space = _space("files-export", gate=State.MIGRATED_OUT)
     now = timezone.now()

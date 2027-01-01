@@ -5,6 +5,7 @@ audit entry. A freeze that is still renewed waits for its switch-over first. Exp
 """
 from django.db import transaction
 from django.db.models import Q
+from django.utils import timezone
 
 from apps.audit.services import record
 from apps.core.lock_order import lock_makerspace
@@ -17,7 +18,7 @@ from .models_report_exports import ReportExportJob
 from .models_report_schedules import ReportDelivery, ReportFileCleanup
 from .report_delivery_mail import WAIT_LIMIT
 from .report_delivery_storage import delete_report_object
-from .report_export_closed import CLOSED
+from .report_export_closed import CLOSED, still_closed
 from .sweep_isolation import keep_going
 
 
@@ -45,20 +46,30 @@ def sweep_closed_report_files(now):
     page = rotation.turn(unqueued, "closed-report-deliveries", 100)
     for delivery in bounded.page(page, "closed-report-deliveries"):
         with keep_going("report_delivery_retention", delivery_id=delivery.pk):
-            retire_closed_file(delivery.schedule.makerspace_id, delivery.object_key, delivery)
+            retire_closed_file(delivery.schedule.makerspace_id, delivery.object_key)
 
 
-def retire_closed_file(space_id, object_key, delivery=None):
-    """A file the storage kept keeps its rows, and the run says it failed."""
-    if delete_report_object(object_key) is False:
-        raise StorageUnavailable("The expired report file was not deleted.")
+def retire_closed_file(space_id, object_key):
+    """Look again under the locks, then delete. A file the storage kept keeps its rows, and the run says it failed."""
     with tenant_context(space_id, label="report_delivery_retention"), transaction.atomic():
         space = lock_makerspace(space_id, role="lock_only", no_key=True)
-        blanked = ReportDelivery.objects.filter(
-            schedule__makerspace=space, object_key=object_key).update(object_key="")
+        if not still_closed(space_id):
+            return
+        now = timezone.now()
+        # Delivery rows before the locator, the order schedule deletion takes them in.
+        deliveries = ReportDelivery.objects.filter(schedule__makerspace=space, object_key=object_key)
+        rows = list(deliveries.select_for_update(of=("self",)).order_by("pk"))
         receipt = ReportFileCleanup.objects.select_for_update().filter(object_key=object_key).first()
-        if receipt is None and not blanked:
+        if receipt is None and not rows:
             return  # another run retired it
-        record(None, "report_schedule.file_removed", makerspace=space, target=receipt or delivery)
+        if receipt is not None and receipt.next_attempt_at > now:
+            return
+        if deliveries.filter(Q(expires_at__gt=now) | Q(
+                status=ReportDelivery.Status.WAITING, created_at__gt=now - WAIT_LIMIT)).exists():
+            return  # a link to it was extended, or a mail still waits
+        if delete_report_object(object_key) is False:
+            raise StorageUnavailable("The expired report file was not deleted.")
+        deliveries.update(object_key="")
+        record(None, "report_schedule.file_removed", makerspace=space, target=receipt or rows[0])
         if receipt is not None:
             receipt.delete()

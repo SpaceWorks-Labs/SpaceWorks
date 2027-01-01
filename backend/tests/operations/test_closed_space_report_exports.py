@@ -62,6 +62,22 @@ def test_a_file_the_storage_kept_keeps_its_row_and_the_next_run_retires_it(monke
     assert _left(space, job) == (False, False, 1)
 
 
+@pytest.mark.parametrize("change", ["reopened", "renewed", "extended"])
+def test_a_change_after_the_export_was_chosen_keeps_it(change, monkeypatch):
+    monkeypatch.setattr(report_export_closed, "delete_report_object",
+                        lambda key: pytest.fail("a file was deleted on an old reading"))
+    space, job = _expired_export(f"report-{change}", gate=State.DRAINING)
+    later = timezone.now() + timedelta(minutes=5)
+    if change == "reopened":
+        SourceMigrationGate.objects.filter(makerspace=space).update(state=State.OPEN)
+    elif change == "renewed":
+        SourceMigrationGate.objects.filter(makerspace=space).update(state=State.QUIESCED, lease_expires_at=later)
+    else:
+        ReportExportJob.objects.filter(pk=job.pk).update(expires_at=later)
+    report_export_closed.retire_closed_export(job)
+    assert _left(space, job) == (True, True, 0)
+
+
 def test_a_freeze_still_renewed_keeps_the_export(monkeypatch):
     monkeypatch.setattr(report_export_closed, "delete_report_object",
                         lambda key: pytest.fail("a waiting freeze lost a file"))

@@ -18,7 +18,7 @@ from apps.tenant_migration.models import MigratedOutHandoff
 from tests.events.orders_helpers import place, settings_for, ticketed_event, verified
 from tests.events.collab_helpers import client_for as event_client
 from tests.hosting_requests.conftest import managed  # noqa: F401  (fixture)
-from tests.hosting_requests.helpers import public_row
+from tests.hosting_requests.helpers import anonymous, public_row
 from tests.inventory.test_mod1b_watch_routes import world as watch_world
 from tests.makerspaces.test_guest_invites_2290 import World, _on, make_space as invite_space
 from tests.makerspaces.test_membership_j1 import space as verification_space
@@ -127,7 +127,7 @@ def test_a_hosting_link_is_renewed_only_for_its_holder_and_every_answer_is_alike
     row, raw = public_row(status=HostingRequest.Status.PENDING_VERIFICATION,
                           verification_expires_at=timezone.now() - timedelta(hours=1))
     url = reverse("public-hosting-request-resend-confirmation")
-    send = lambda token: APIClient().post(url, {"token": token}, format="json")  # noqa: E731
+    send = lambda token: anonymous().post(url, {"token": token}, format="json")  # noqa: E731
     before = _audits()
     unknown, short = send("x" * 43), send("not-a-link")
     assert unknown.status_code == short.status_code == 202 and unknown.data == short.data

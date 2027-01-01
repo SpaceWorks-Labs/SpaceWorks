@@ -45,7 +45,7 @@ export function WorkOrdersScreen({ makerspaceId, machines, onBack }: { makerspac
   const rows = orders.data?.results ?? [];
   const counts = orders.data?.status_counts;
   const tabCount = (statuses: readonly string[]) => counts ? statuses.reduce((sum, key) => sum + (counts[key as keyof typeof counts] ?? 0), 0) : undefined;
-  if (selectedId) return <WorkOrderDetail makerspaceId={makerspaceId} order={rows.find(row => row.id === selectedId)} state={opsQueryState(orders, "work order")}
+  if (selectedId) return <WorkOrderDetail order={rows.find(row => row.id === selectedId)} state={opsQueryState(orders, "work order")}
     onBack={() => setParam("work_order", null)} />;
   return <>
     <ListLayout header={{ title: t`Work orders`, subtitle: t`Repairs and jobs on your machines, from report to fix.`,

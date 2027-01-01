@@ -39,6 +39,6 @@ export function MyWorkOrders({ makerspaceId }: { makerspaceId: number }) {
         {order.my_moves?.includes("done") ? <button type="button" className="desk-button-ghost min-h-11" disabled={move.isPending}
           onClick={() => setClosing(order)}>{t`Close work order`}</button> : null}
       </span>} /></li>)}</ul>
-    {closing ? <WorkOrderCloseDialog makerspaceId={makerspaceId} order={closing} onClose={() => setClosing(null)} /> : null}
+    {closing ? <WorkOrderCloseDialog order={closing} onClose={() => setClosing(null)} /> : null}
   </section>;
 }

@@ -49,15 +49,17 @@ it("puts an order on hold, and says why when the server refuses", async () => {
 
 it("closes an order through the Machines screen's dialog, with what was done and the parts", async () => {
   api.staffRequest.mockImplementation(async (path: string) =>
-    path.includes("work-orders?") ? page([order(1, "Replace belt", "in_progress", ["done"])]) : { currency: "INR" });
+    path.includes("work-orders?") ? page([{ ...order(1, "Replace belt", "in_progress", ["done"]), space_currency: "kwd" }]) : {});
   show();
   fireEvent.click(await screen.findByRole("button", { name: "Close work order" }));
   const dialog = within(await screen.findByRole("dialog", { name: "Close work order" }));
   fireEvent.change(dialog.getByLabelText("What was done"), { target: { value: " New belt " } });
   fireEvent.change(dialog.getByLabelText("Parts and notes (optional)"), { target: { value: "1 belt" } });
+  fireEvent.change(dialog.getByLabelText(/^Cost/), { target: { value: "5.125" } });
   fireEvent.click(dialog.getByRole("button", { name: "Close work order" }));
   await waitFor(() => expect(posts()).toHaveLength(1));
+  expect(api.staffRequest.mock.calls.some(([path]) => String(path).includes("/profile"))).toBe(false);
   expect(posts()[0][0]).toBe("/admin/work-orders/1/status");
-  expect(JSON.parse(String(posts()[0][1].body))).toMatchObject({ status: "done", resolution: "New belt", parts_note: "1 belt" });
+  expect(JSON.parse(String(posts()[0][1].body))).toMatchObject({ status: "done", resolution: "New belt", parts_note: "1 belt", cost: "5.125" });
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });

@@ -4,16 +4,16 @@ import { useState } from "react";
 import { BoxArt } from "../../../../../components/BoxSpinner";
 import { Modal } from "../../../../../components/ui";
 import { useUnsavedWork } from "../../../../../lib/unsavedWork";
-import { useSpaceCurrency } from "../../../../../lib/useSpaceCurrency";
 import { costBody, EMPTY_COST, MaintenanceCostInput, type CostValue } from "../MaintenanceCostInput";
 import { useMoveWorkOrder, type WorkOrder } from "./workOrdersApi";
 
 /** "What was done", cost and parts: closing logs the maintenance. The detail screen and My jobs share it. */
-export function WorkOrderCloseDialog({ makerspaceId, order, onClose }: { makerspaceId?: number; order: WorkOrder; onClose: () => void }) {
+export function WorkOrderCloseDialog({ order, onClose }: { order: WorkOrder; onClose: () => void }) {
   const move = useMoveWorkOrder();
   const [resolution, setResolution] = useState("");
   const [cost, setCost] = useState<CostValue>(EMPTY_COST);
-  const currency = useSpaceCurrency(makerspaceId ?? 0, Boolean(makerspaceId && cost.cost)).currency;
+  // From the order: the space profile route is closed to most of the people who close one.
+  const currency = order.space_currency?.toUpperCase();
   const [parts, setParts] = useState("");
   useUnsavedWork([resolution, parts].some(Boolean));
   return <Modal open title={t`Close work order`} onClose={onClose}>

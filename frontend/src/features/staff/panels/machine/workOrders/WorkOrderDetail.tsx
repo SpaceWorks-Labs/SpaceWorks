@@ -14,7 +14,7 @@ import {
 const date = (iso: string | null) => iso ? formatDateTime(iso) : t`Not yet`;
 
 /** One work order: what it is, who has it, and the next step (start, hold, close or cancel). */
-export function WorkOrderDetail({ makerspaceId, order, state, onBack }: { makerspaceId?: number; order: WorkOrder | undefined; state: QueryState; onBack: () => void }) {
+export function WorkOrderDetail({ order, state, onBack }: { order: WorkOrder | undefined; state: QueryState; onBack: () => void }) {
   const move = useMoveWorkOrder();
   const [closing, setClosing] = useState(false);
   const open = order ? OPEN_STATUSES.includes(order.status) : false;
@@ -43,6 +43,6 @@ export function WorkOrderDetail({ makerspaceId, order, state, onBack }: { makers
         ...(order.resolution ? [{ label: t`Resolution`, value: order.resolution }] : []),
         ...(order.log_id ? [{ label: t`Maintenance log`, value: t`Logged as entry #${ph({ entry: order.log_id })}` }] : []),
       ]} />
-      {closing ? <WorkOrderCloseDialog makerspaceId={makerspaceId} order={order} onClose={() => setClosing(false)} /> : null}
+      {closing ? <WorkOrderCloseDialog order={order} onClose={() => setClosing(false)} /> : null}
     </div> : null} />;
 }

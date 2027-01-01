@@ -64,8 +64,6 @@ KNOWN = {
     "apps/hardware_requests/after_commit_refusal.py": (1, "not about a source file of this repository: Django's own files in a traceback"),
     "apps/operations/printable_fonts.py": (1, "not about a source file of this repository: a font file name"),
     "apps/tenant_migration/audit_reference_calls.py": (1, "not about a source file of this repository: an imported alias called services"),
-    "apps/tenant_migration/source_gate_guards.py": (2, "source gate: which files are checked; test_move_resolution pins the routed view files"),
-    "apps/tenant_migration/source_gate_http_guards.py": (4, "source gate: which files are checked; test_move_resolution pins the routed view files"),
     "apps/tenant_migration/source_gate_object_guards.py": (3, "source gate: a lost view, admin or tasks file leaves its calls unguarded and the guard raises"),
     "scripts/check_i18n_literals.py": (1, "skips admin files; the move rewrites it to the flat name, so the same files are skipped"),
     "tests/admin_api/staff_name_walk.py": (2, "skips admin files by flat name; the move rewrites it"),

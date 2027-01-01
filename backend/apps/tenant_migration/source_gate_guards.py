@@ -133,8 +133,6 @@ def validate_webhook_coverage(apps_dir=APPS_DIR):
 def discover_anonymous_http_mutations(apps_dir=APPS_DIR):
     entries = []
     for path, module, tree in _trees(apps_dir):
-        if "views" not in path.stem and path.stem != "api_views":
-            continue
         for klass in (node for node in tree.body if isinstance(node, ast.ClassDef)):
             if not _class_allows_anonymous(klass):
                 continue
@@ -178,6 +176,9 @@ def validate_http_coverage(
             f"anonymous HTTP mutations bypass source-gate participation: {sorted(missing)}"
         )
     if Path(apps_dir).resolve() == APPS_DIR:
+        # The scan above reads source; this reads what the URL configuration actually serves.
+        from .source_gate_route_guards import validate_routed_views
+        validate_routed_views(SourceGateCoverageError)
         stale_routes = set(HTTP_EXEMPTIONS) - set(_url_names(apps_dir))
         if stale_routes:
             raise SourceGateCoverageError(

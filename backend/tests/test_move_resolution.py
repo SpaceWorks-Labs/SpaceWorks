@@ -1,13 +1,12 @@
 """Names that stay while files move must still lead to code, and the source gate must still read every view.
 
-A periodic task keeps its Celery name, and several schedulers import the module from that name. The two
-source gate guards choose files by their file name. Both break only at run time, or not at all, unless a
+A periodic task keeps its Celery name, and several schedulers import the module from that name. The source
+gate must find every routed view wherever it lives. Both break only at run time, or not at all, unless a
 test asks. Needs no database.
 """
 import inspect
-import json
 from importlib import import_module
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from unittest.mock import MagicMock
 
 from django.conf import settings
@@ -17,17 +16,10 @@ from apps.operations.cloud_jobs import work_adapters
 from apps.operations.cloud_jobs.catalog import PeriodicTask, all_declarations, legacy_schedule
 from apps.operations.cloud_jobs.work import WORK
 from apps.operations.management.commands import run_scheduled_tasks
-from apps.tenant_migration import source_gate_guards, source_gate_http_guards
+from apps.tenant_migration import source_gate_route_guards
 from config import settings_beat
 
-try:  # after the file layout move, a file is listed under the name it had before it
-    from tests.layout_files import flat_path
-except ImportError:
-    flat_path = PurePosixPath
-
 APPS = Path(settings.BASE_DIR).resolve() / "apps"
-# Routed views a guard does not read today (their file name has no "views"), by guard. Neither list may grow.
-UNREAD = json.loads((Path(__file__).with_name("source_gate_unread_views.json")).read_text(encoding="utf-8"))
 
 
 def _wrong(named, resolve):
@@ -97,56 +89,17 @@ def _routed_views():
     return found
 
 
-def _label(path, name):
-    return f"{flat_path(path.relative_to(APPS).as_posix()).as_posix()}::{name}"
-
-
 def _module(path):
     return ".".join(["apps", *path.relative_to(APPS).with_suffix("").parts]).removesuffix(".__init__")
 
 
-def missed_by_the_boundary_guard(monkeypatch):
+def test_the_source_gate_reads_every_routed_view_whatever_its_file_is_called(monkeypatch):
+    """The guard walks the URL configuration, so a view written or built anywhere is read."""
     read = set()
-    for check in ("_validate_view_class", "_validate_function_view"):
-        monkeypatch.setattr(source_gate_http_guards, check, lambda node, module, error: read.add((module, node.name)))
-    monkeypatch.setattr(source_gate_http_guards, "_uses_device_authenticator", lambda apps_dir: False)
-    source_gate_http_guards.validate_authenticated_http_boundary(source_gate_guards.APPS_DIR, RuntimeError)
+    monkeypatch.setattr(source_gate_route_guards, "check_view",
+                        lambda view, actions, error: read.add((view.__module__, view.__name__)))
+    source_gate_route_guards.validate_routed_views(RuntimeError)
     routed = _routed_views()
     assert len(routed) > 500
-    return {_label(path, name) for path, name in routed if (_module(path), name) not in read}
-
-
-def missed_by_the_anonymous_guard(monkeypatch):
-    read, trees = set(), source_gate_guards._trees
-
-    def tagged(apps_dir):
-        for path, module, tree in trees(apps_dir):
-            for node in tree.body:
-                node.source_file = Path(path).resolve()
-            yield path, module, tree
-
-    monkeypatch.setattr(source_gate_guards, "_trees", tagged)
-    monkeypatch.setattr(source_gate_guards, "_class_allows_anonymous",
-                        lambda klass: read.add((klass.source_file, klass.name)))
-    source_gate_guards.discover_anonymous_http_mutations(source_gate_guards.APPS_DIR)
-    return {_label(path, name) for path, name in _routed_views()
-            if (path, name) not in read and inspect.isclass(getattr(import_module(_module(path)), name))}
-
-
-def _newly_missed(found, guard):
-    return "\n".join(sorted(found - {_flat(entry) for entry in UNREAD[guard]}))
-
-
-def _flat(entry):
-    path, _, name = entry.partition("::")
-    return f"{flat_path(path).as_posix()}::{name}"
-
-
-def test_the_authenticated_boundary_guard_reads_every_routed_view(monkeypatch):
-    new = _newly_missed(missed_by_the_boundary_guard(monkeypatch), "boundary")
-    assert not new, "routed views the authenticated boundary guard does not read:\n" + new
-
-
-def test_the_anonymous_mutation_guard_reads_every_routed_view_class(monkeypatch):
-    new = _newly_missed(missed_by_the_anonymous_guard(monkeypatch), "anonymous")
-    assert not new, "routed view classes the anonymous mutation guard does not read:\n" + new
+    missed = {f"{path.name}::{name}" for path, name in routed if (_module(path), name) not in read}
+    assert not missed, "routed views the source gate does not read:\n" + "\n".join(sorted(missed))

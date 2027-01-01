@@ -16,8 +16,6 @@ EVENT_STATION_SESSION = "apps.events.views_checkin_station.EventStationSessionVi
 
 def validate_authenticated_http_boundary(apps_dir, error_class):
     for path, module, tree in trees(apps_dir):
-        if "views" not in path.stem and path.stem != "api_views":
-            continue
         for node in tree.body:
             if isinstance(node, ast.ClassDef):
                 _validate_view_class(node, module, error_class)
@@ -98,8 +96,6 @@ def _validate_function_view(function, module, error_class):
 
 def _uses_device_authenticator(apps_dir):
     for path, _module, tree in trees(apps_dir):
-        if "views" not in path.stem and path.stem != "api_views":
-            continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Name) and node.id == DEVICE_AUTHENTICATOR:
                 return True

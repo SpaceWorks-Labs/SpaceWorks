@@ -76,7 +76,7 @@ export function BulkCertificates({ eventId }: { eventId: number }) {
             onClick={() => issue.mutate({ plan, publish }, { onSuccess: (value) => { showBatch(value.id); reset(); } })}>{t`Issue certificates`}</button>
         </> : null}
       </div> : null}
-      {issue.data?.notice ? <p role="status" className="text-sm text-ink">{issue.data.notice}</p> : null}
+      {issue.data?.notice ? <LiveStatus className="text-sm text-ink">{issue.data.notice}</LiveStatus> : null}
       <div ref={result} className="grid gap-4 empty:hidden">{batch.data ? <LiveStatus className="text-sm text-ink">{batch.data.state === "completed"
         ? batch.data.failed ? t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failed })} need review.` : t`Done: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`
         : batch.data.failed ? t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued, ${ph({ failuresCount: batch.data.failed })} need review.` : t`Issuing: ${ph({ completed: batch.data.completed })} of ${ph({ total: batch.data.total })} issued.`}

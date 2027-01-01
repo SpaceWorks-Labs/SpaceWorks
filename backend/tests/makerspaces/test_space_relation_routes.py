@@ -75,10 +75,12 @@ def test_unknown_archived_and_unrelated_spaces_answer_a_stranger_alike(name, met
     off, _ = space_with_manager("rel-off")
     archived, _ = _ready("rel-archived")
     type(archived).objects.filter(pk=archived.pk).update(archived_at=timezone.now())
+    paused, _ = _ready("rel-paused")
+    type(paused).objects.filter(pk=paused.pk).update(lifecycle_state="suspended")
     client = authenticated_client(user("rel-stranger"))
     unknown = _answer(client, name, method, MISSING, numbers, body)
     assert unknown[0] == 404
-    for space in (on, off, archived):
+    for space in (on, off, archived, paused):
         assert _answer(client, name, method, space.pk, numbers, body) == unknown
 
 

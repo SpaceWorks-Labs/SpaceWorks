@@ -43,10 +43,18 @@ SUSPENDED_LEDGER_READS = frozenset({
     "member-payment-history", "member-payment-documents", "member-payment-document-url",
     "payment-document-download",
 })
+# Member pages that answer a stranger by one rule (`makerspaces.space_relation`) and look the space up through
+# `servable_queryset`, so a paused space is already "not found" there. Refusing them before the handler would answer
+# faster than for a space that does not exist, which tells a stranger the paused one is there.
+SELF_CONCEALING_READS = frozenset({
+    "member-my-usage", "member-guest-passes", "member-guest-invitations", "member-sponsored-guests",
+    "member-sponsored-invites", "member-guardian-consents", "member-own-guardian-consent",
+    "member-volunteer-hours", "member-volunteer-credits", "member-join-prefill",
+})
 
 
 def conceals_suspended_read(declaration, name):
-    if name in SUSPENDED_LEDGER_READS:
+    if name in SUSPENDED_LEDGER_READS | SELF_CONCEALING_READS:
         return False
     # A collection filter is optional. Its own visibility filter supplies the
     # empty collection for a missing selector, not a detail endpoint's 404.

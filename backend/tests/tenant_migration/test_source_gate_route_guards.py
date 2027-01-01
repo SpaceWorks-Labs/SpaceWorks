@@ -78,3 +78,12 @@ def test_a_routed_declaration_for_a_handler_that_is_gone_is_refused(monkeypatch,
     monkeypatch.setitem(getattr(guard, name), "apps.gone.GoneView.post", "stale")
     with pytest.raises(SourceGateCoverageError, match="stale routed"):
         guard.validate_routed_views(SourceGateCoverageError)
+
+
+def test_a_view_from_outside_our_apps_is_read_too():
+    def foreign(request):
+        return None
+
+    foreign.__module__, foreign.__qualname__ = "somelibrary.views", "foreign"
+    assert [view for view, _ in guard.routed_views([path("api/probe", foreign)])] == [foreign]
+    _refused(foreign)

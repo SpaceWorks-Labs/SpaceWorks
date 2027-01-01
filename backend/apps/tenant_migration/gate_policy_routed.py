@@ -19,6 +19,12 @@ ROUTED_ANONYMOUS_PARTICIPANTS = {
     "apps.events.views_station_badges.EventStationBadgeReceiptsView.post": "record_receipts is an event_write.",
 }
 
+# Routed only when OpenID Connect has a signing key, so never reported stale.
+OPTIONAL_PLAIN_VIEWS = {
+    "oauth2_provider.views.oidc.ConnectDiscoveryInfoView": "Read-only OpenID discovery document.",
+    "oauth2_provider.views.oidc.JwksInfoView": "Read-only public signing keys.",
+}
+
 # Plain Django views have no DRF authentication, so no late gate: each says why it needs none.
 HTTP_PLAIN_VIEWS = {
     "apps.accounts.control_mfa.control_mfa": "The platform operator's own second factor and session.",
@@ -26,6 +32,7 @@ HTTP_PLAIN_VIEWS = {
     "apps.accounts.control_password.password_change": "The account's own password, sessions and devices; no tenant row.",
     "apps.operations.control_storage.control_storage": "Read-only (require_safe).",
     "apps.tenant_rls.control.control_rls": "Read-only (require_safe).",
+    "config.urls.docs_root": "Redirects to the API documentation; writes nothing.",
     "apps.apiclients.urls_tokens._protocol_view.<locals>.throttled": (
         "The OAuth protocol views (token, revoke, introspect, userinfo): global token rows only, no tenant row."
     ),

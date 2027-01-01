@@ -13,7 +13,9 @@ from django.urls import URLPattern, URLResolver, get_resolver
 from rest_framework.views import APIView
 
 from .gate_policy import HTTP_ANONYMOUS_EXEMPTIONS, HTTP_ANONYMOUS_PARTICIPANTS
-from .gate_policy_routed import HTTP_PLAIN_VIEWS, ROUTED_ANONYMOUS_EXEMPTIONS, ROUTED_ANONYMOUS_PARTICIPANTS
+from .gate_policy_routed import (
+    HTTP_PLAIN_VIEWS, OPTIONAL_PLAIN_VIEWS, ROUTED_ANONYMOUS_EXEMPTIONS, ROUTED_ANONYMOUS_PARTICIPANTS,
+)
 from .source_gate_ast import calls_gate
 from .source_gate_http_guards import DEVICE_AUTHENTICATOR, MUTATING_METHODS
 
@@ -27,7 +29,7 @@ TENANT_ARGUMENTS = frozenset({"makerspace_id", "makerspace_slug", "public_code"}
 
 
 def routed_views(patterns=None, prefix=""):
-    """(view class or function, mutating methods a router maps to actions) for every routed view of apps/."""
+    """(view class or function, mutating methods a router maps to actions) for every routed view, ours or not."""
     for pattern in get_resolver().url_patterns if patterns is None else patterns:
         if isinstance(pattern, URLResolver):
             yield from routed_views(pattern.url_patterns, prefix + str(pattern.pattern))
@@ -35,11 +37,11 @@ def routed_views(patterns=None, prefix=""):
             callback = pattern.callback
             view = getattr(callback, "cls", None) or getattr(callback, "view_class", None) or callback
             view = inspect.unwrap(view)
-            # Under /control/ a dotted plain name is an admin method, which the admin source gate and the
-            # /control/ page guard cover. Anywhere else a closure is a view like any other.
-            admin_method = (prefix + str(pattern.pattern)).startswith("control/") \
-                and not inspect.isclass(view) and "." in view.__qualname__
-            if view.__module__.startswith("apps.") and not admin_method:
+            # Under /control/, Django's views and our admin methods (dotted plain names) belong to the admin
+            # source gate and the /control/ page guard. Anywhere else every view is read or must be declared.
+            admins = (prefix + str(pattern.pattern)).startswith("control/") and (
+                not view.__module__.startswith("apps.") or not inspect.isclass(view) and "." in view.__qualname__)
+            if not admins:
                 yield view, getattr(callback, "actions", None) or {}
 
 
@@ -68,7 +70,7 @@ def check_view(view, actions, error_class):
     declared_anywhere |= set(ROUTED_ANONYMOUS_EXEMPTIONS) | set(ROUTED_ANONYMOUS_PARTICIPANTS)
     if not (inspect.isclass(view) and issubclass(view, APIView)):
         # A plain Django view signs in by session, which asserts no gate.
-        if _target(view) not in HTTP_PLAIN_VIEWS:
+        if _target(view) not in HTTP_PLAIN_VIEWS and _target(view) not in OPTIONAL_PLAIN_VIEWS:
             raise error_class(f"plain Django view without a source-gate declaration: {_target(view)}")
         return
     handlers = _handlers(view, actions)

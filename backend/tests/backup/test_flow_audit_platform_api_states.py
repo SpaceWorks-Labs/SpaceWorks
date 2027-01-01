@@ -47,11 +47,12 @@ def test_a_download_url_is_issued_only_for_an_available_unexpired_archive(status
 def test_an_expired_archive_keeps_its_download_url_only_while_no_newer_one_replaces_it():
     """Decision 2202: the newest good archive stays downloadable whatever its expiry."""
     archive = _archive(A.AVAILABLE, expires=False)
-    BackupArchive.objects.filter(pk=archive.pk).update(completed_at=timezone.now() - timedelta(days=2))
+    BackupArchive.objects.filter(pk=archive.pk).update(completed_at=timezone.now() - timedelta(days=2),
+                                                   object_key="backup-archives/older")
     client = api(superadmin())
     assert client.post(f"{ADMIN}/backups/{archive.pk}/download-url").status_code == 200
     newer = _archive(A.AVAILABLE)
-    BackupArchive.objects.filter(pk=newer.pk).update(completed_at=timezone.now(), object_key="backup-archives/newer")
+    BackupArchive.objects.filter(pk=newer.pk).update(completed_at=timezone.now())
     assert client.post(f"{ADMIN}/backups/{archive.pk}/download-url").status_code == 400
     assert _audited("backup.download_url_issued") == 1
 

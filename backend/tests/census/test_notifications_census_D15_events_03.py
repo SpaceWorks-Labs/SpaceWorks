@@ -29,4 +29,12 @@ EVENTS = (
     ('operator', 'platform.space_backup_failed'),
     ('payments', 'checkout_unverifiable'),
     ('payments', 'refund_needs_check'),
+    # Added after the reading of 1 January; their joins are in `_joins_producers_04`.
+    ('events', 'reimbursement.deadline_failed'),
+    ('members', 'guardian_consent_ended'),
+    ('members', 'lost_found_claim_declined'),
+    ('members', 'member_capability_changed'),
+    ('payments', 'price_drop_settled'),
+    ('platform', 'platform.hosting_invoice_payment_failed'),
+    ('platform', 'platform.hosting_invoice_refund_made'),
 )

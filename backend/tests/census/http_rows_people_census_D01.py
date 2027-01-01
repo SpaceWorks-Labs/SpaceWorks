@@ -23,9 +23,11 @@ PEOPLE = [
     Row("admin-minor-guardian-link", "POST", {"record_version": text(80)},
         _GUARDIAN + "test_staff_send_the_link_again_and_the_old_one_ends", args={"mails": Use("guardian_mails")},
         audit="membership.minor_guardian_link_resent"),
+    # Without a working link a stranger is answered 404 before the body is read, so the bodies are refused on the
+    # repeat call of the connected guardian (the third request), which writes no second audit row.
     Row("member-guardian-consents", "POST", {"token": text(512, req=True)},
-        _GUARDIAN + "test_the_link_connects_the_right_account_once_and_the_guardian_signs", hit=2,
-        args={"mails": Use("guardian_mails")}, audit="membership.minor_guardian_linked"),
+        _GUARDIAN + "test_the_link_connects_the_right_account_once_and_the_guardian_signs", hit=3,
+        args={"mails": Use("guardian_mails")}, audit="membership.minor_guardian_linked", audits=0),
     Row("auth-email-change", "POST", {"email": text(254, req=True, kind="email")}, _EMAIL,
         audit="auth.email_change_requested"),
     Row("auth-email-change-confirm", "POST", {"token": text(1024, req=True)}, _EMAIL, audit="auth.email_changed"),

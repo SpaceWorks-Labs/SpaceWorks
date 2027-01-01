@@ -103,6 +103,11 @@ class IssueReport(ScopedPiiModelMixin, models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
+    @property
+    def live_payout_id(self):
+        """The ledger entry that pays this repair; a voided one no longer does, so the payout can be recorded again."""
+        return self.payout_entry_id if self.payout_entry_id and self.payout_entry.voided_at is None else None
+
     class Meta:
         ordering = ["-created_at", "-id"]
         indexes = [models.Index(fields=["makerspace", "state", "-created_at"], name="issue_report_scope_idx")]

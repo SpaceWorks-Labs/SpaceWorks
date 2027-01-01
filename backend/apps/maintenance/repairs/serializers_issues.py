@@ -144,6 +144,7 @@ class IssueReportListSerializer(PiiMaskingSerializerMixin, serializers.ModelSeri
 
 class IssueReportDetailSerializer(IssueReportListSerializer):
     reporter_email = serializers.SerializerMethodField()
+    payout_entry_id = serializers.IntegerField(source="live_payout_id", read_only=True, allow_null=True)
     events = IssueEventSerializer(many=True, read_only=True)
     photos = IssuePhotoSerializer(many=True, read_only=True)
     dispatches = TechnicianDispatchSerializer(many=True, read_only=True)

@@ -23,6 +23,7 @@ class LoanRepairIssueSerializer(serializers.ModelSerializer):
     work_order = WorkOrderSerializer(read_only=True, allow_null=True)
     parts = RepairPartSerializer(many=True, read_only=True)
     to_buy_items = serializers.SerializerMethodField()
+    payout_entry_id = serializers.IntegerField(source="live_payout_id", read_only=True, allow_null=True)
     payout_amount = serializers.SerializerMethodField()
     payout_currency = serializers.SerializerMethodField()
 
@@ -42,7 +43,7 @@ class LoanRepairIssueSerializer(serializers.ModelSerializer):
 
     def _payout(self, row):
         events = [event for event in row.events.all() if event.kind == "payout"]
-        return events[-1] if events else None
+        return events[-1] if events and row.live_payout_id else None
 
     def get_payout_amount(self, row) -> str | None:
         event = self._payout(row)

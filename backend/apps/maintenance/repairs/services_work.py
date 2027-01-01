@@ -178,7 +178,7 @@ def record_payout(actor, issue, *, amount, currency, method, reference="", recei
         areas.require(issue.makerspace, areas.REPAIRS[issue.area])
         if issue.quote_state != issue.QuoteState.APPROVED:
             raise errors.quote_not_approved()
-        if issue.payout_entry_id:
+        if issue.live_payout_id:
             raise errors.bad_state("This repair's payout is already recorded.", "payout_recorded")
         amount = _amount(amount)
         if amount <= 0:

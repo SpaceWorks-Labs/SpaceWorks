@@ -10,6 +10,7 @@ import pytest
 
 from apps.maintenance.models import IssueAssignment, IssueEvent, IssueReport, WorkOrder
 from apps.maintenance.repairs import services_issues as svc, services_work as work
+from apps.payments import ledger_api
 from tests.maintenance.l16_helpers import external, world
 from tests.maintenance.route_support_cx11b_g3 import send
 from tests.modules.switch_matrix_object_helpers import client_for, response_pair
@@ -87,6 +88,21 @@ def test_an_approved_quote_is_still_decided_and_paid_after_the_issue_is_closed_a
     again = send(client, "admin-issue-payout", [row.pk], "post", {"amount": "12.50", "method": "cash", "reference": "GM3"})
     assert response_pair(again) == (409, "payout_recorded")
     assert IssueReport.objects.get(pk=row.pk).state == "closed"
+
+
+def test_a_voided_payout_can_be_recorded_again():
+    """Voiding the ledger entry is how a repair payout is undone, so the repair counts as unpaid afterwards."""
+    w = world("gmach3-issue-repaid")
+    row = work.quote(w.manager, _open(w), amount="12.50", currency="inr", contact_id=external(w).pk)
+    row = work.decide_quote(w.manager, row, approve=True)
+    client = client_for(w.manager, w.space, False)
+    body = {"amount": "12.50", "method": "cash"}
+    first = send(client, "admin-issue-payout", [row.pk], "post", body).data["payout_entry_id"]
+    ledger_api.void(first, w.manager, "Wrong amount")
+    assert send(client, "admin-issue-detail", [row.pk], "get", None).data["payout_entry_id"] is None
+    second = send(client, "admin-issue-payout", [row.pk], "post", {**body, "amount": "11.00"})
+    assert second.status_code == 200 and second.data["payout_entry_id"] not in (None, first)
+    assert response_pair(send(client, "admin-issue-payout", [row.pk], "post", body)) == (409, "payout_recorded")
 
 
 def test_approve_and_payout_on_a_closed_issue_with_no_quote_are_the_typed_409s():

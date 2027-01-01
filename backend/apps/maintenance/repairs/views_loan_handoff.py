@@ -29,7 +29,7 @@ from .views_common import ERRORS, TAGS, space_for
 def _issues(lines):
     from apps.maintenance.models import IssueEvent, IssueReport, RepairPart
     return {row.return_line_id: row for row in IssueReport.objects.filter(return_line__in=lines)
-            .select_related("work_order__machine", "work_order__product", "work_order__asset", "work_order__space")
+            .select_related("payout_entry", "work_order__machine", "work_order__product", "work_order__asset", "work_order__space")
             .prefetch_related(Prefetch("parts", queryset=RepairPart.objects.order_by("created_at", "id")),
                               Prefetch("events", queryset=IssueEvent.objects.filter(kind="payout")))}
 

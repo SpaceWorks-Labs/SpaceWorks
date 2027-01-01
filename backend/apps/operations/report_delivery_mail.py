@@ -72,7 +72,7 @@ def prepare(log):
     now = timezone.now()
     ends = now + timedelta(seconds=settings.REPORT_DELIVERY_URL_TTL_SECONDS)
     # The file must live as long as the newest link to it.
-    ReportDelivery.objects.filter(pk=delivery.pk, expires_at__lt=ends).update(expires_at=ends)
+    _keep_file_until(delivery.pk, log.makerspace_id, ends)
     with override_for(makerspace=schedule.makerspace):
         text = gettext("Scheduled report '{title}' for {name} ({format}) is ready. "
                        "Download (link valid about {hours}h): {url}").format(
@@ -81,6 +81,13 @@ def prepare(log):
             url=signed_download_url(delivery.object_key, to_local(schedule.makerspace, delivery.created_at).date()))
     render(log, subject=log.subject, text_body=text)
     return True
+
+
+@transaction.atomic
+def _keep_file_until(pk, space_id, ends):
+    """A space that takes no writes now refuses here, before any link is made: the mail stays in the outbox."""
+    lock_makerspaces((space_id,), role="write", serialize=True, pii_tenants=())
+    ReportDelivery.objects.filter(pk=pk, expires_at__lt=ends).update(expires_at=ends)
 
 
 def lock_delivery(pk, space_id):

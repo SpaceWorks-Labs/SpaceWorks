@@ -11,6 +11,7 @@ from django.utils.translation import gettext
 from apps.accounts.account_kind_guards import require_member_account
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspaces
+from apps.presence.models import PresenceSession
 
 from .models_account_profile import ACTIVITY_TOGGLES, SECTION_TOGGLES, AccountProfile
 
@@ -47,23 +48,33 @@ def lock_profile_spaces(user, *, makerspace=None):
     open_ids = set()
     if not AccountProfile.objects.filter(user=user).exists():
         open_ids = _open_spaces(user)
-    lock_makerspaces(open_ids | {makerspace.pk if makerspace else None}, role="write")
+    # A new profile also turns the presence display's generation where its owner is checked in.
+    present = set() if AccountProfile.objects.filter(user=user).exists() else writable_space_ids(
+        PresenceSession.objects.filter(account=user, ended_at=None).values("makerspace_id"))
+    lock_makerspaces(open_ids | present | {makerspace.pk if makerspace else None}, role="write")
     return open_ids
 
 
 def _open_spaces(user):
+    from .models import MakerspaceMembership
+    from .models_profiles import MemberProfile
+
+    member_of = MakerspaceMembership.all_tracks.filter(user=user, status="active", track="community").exclude(
+        pk__in=MemberProfile.objects.filter(membership__user=user).values("membership_id"))
+    return writable_space_ids(member_of.values("makerspace_id"))
+
+
+def writable_space_ids(space_ids):
+    """Those of `space_ids` that take writes now; a moving, paused, read-only or archived space is left out."""
     from rest_framework.exceptions import NotFound
 
     from apps.core.makerspace_admission import assert_gates, require_servable
     from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
-    from .models import Makerspace, MakerspaceMembership
-    from .models_profiles import MemberProfile
+    from .models import Makerspace
 
-    member_of = MakerspaceMembership.all_tracks.filter(user=user, status="active", track="community").exclude(
-        pk__in=MemberProfile.objects.filter(membership__user=user).values("membership_id"))
     found = set()
-    for space in Makerspace.objects.filter(pk__in=member_of.values("makerspace_id")).order_by("pk"):
+    for space in Makerspace.objects.filter(pk__in=space_ids).order_by("pk"):
         try:
             assert_gates([space.pk])
             require_servable({space.pk: space}, [space.pk])

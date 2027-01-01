@@ -15,8 +15,6 @@ def changed(sender, instance, **kwargs):
         ids = PresenceSession.objects.filter(project_id=instance.pk, ended_at=None).values_list("makerspace_id", flat=True)
     elif label == "makerspaces.AccountProject":
         ids = PresenceSession.objects.filter(account_project_id=instance.pk, ended_at=None).values_list("makerspace_id", flat=True)
-    elif label == "makerspaces.AccountProfile":
-        ids = PresenceSession.objects.filter(account_id=instance.user_id, ended_at=None).values_list("makerspace_id", flat=True)
     elif label == "makerspaces.MemberProfile":
         ids = PresenceSession.objects.filter(project__profile=instance, ended_at=None).values_list("makerspace_id", flat=True)
     elif label == "events.Event":
@@ -25,8 +23,13 @@ def changed(sender, instance, **kwargs):
         ids = PresenceSession.objects.filter(event_registration=instance, ended_at=None).values_list("makerspace_id", flat=True)
     elif label == "makerspaces.MakerspaceMembership":
         ids = [instance.makerspace_id]
-    elif label == "accounts.User":
-        ids = PresenceSession.objects.filter(account=instance, ended_at=None).values_list("makerspace_id", flat=True)
+    elif label in {"accounts.User", "makerspaces.AccountProfile"}:
+        from apps.makerspaces.account_profile import writable_space_ids
+        # The account is not a space's: account-wide jobs save it and its profile too. A frozen space keeps
+        # its generation, and its display catches up when the short cache entry expires.
+        account_id = instance.pk if label == "accounts.User" else instance.user_id
+        ids = writable_space_ids(PresenceSession.objects.filter(account_id=account_id, ended_at=None)
+                                 .values("makerspace_id"))
     else:
         return
     for makerspace_id in set(ids):

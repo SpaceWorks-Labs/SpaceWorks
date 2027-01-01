@@ -105,3 +105,69 @@ def test_a_purge_falls_back_to_an_archived_owned_space_rather_than_deleting_the_
 
     design.refresh_from_db()
     assert design.makerspace_id == closed.pk
+
+
+def _stuck_card(slug, monkeypatch):
+    """The card and its picture on a space that has moved to another server; a second owned space is in use."""
+    from django.utils import timezone
+
+    from apps.accounts.models import User
+    from apps.card_designs import org_default_home
+    from apps.card_designs.default_templates import default_document
+    from apps.organizations.models import Organization, OrganizationMakerspace
+    from apps.tenant_migration.models import SourceMigrationGate
+    from tests.l3_local.helpers import card_space
+
+    files = {"card-assets/old": b"png"}
+    monkeypatch.setattr(org_default_home, "get_bytes", files.get)
+    monkeypatch.setattr(org_default_home, "put_bytes", lambda key, data, _type: files.__setitem__(key, data))
+    gone, open_space = card_space(f"{slug}-gone"), card_space(f"{slug}-open")
+    organization = Organization.objects.create(name="Guild", slug=f"{slug}-guild")
+    for space in (gone, open_space):
+        OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="owner")
+    picture = CardDesignAsset.objects.create(
+        asset_id=uuid.uuid4(), makerspace=gone, kind="background", object_key="card-assets/old",
+        content_type="image/png", size_bytes=3, sha256="0" * 64, width_px=1, height_px=1, ready=True)
+    document = default_document("member_cards")
+    document["front"]["background"] = {"kind": "image", "asset_id": str(picture.asset_id)}
+    design = CardDesign.objects.create(
+        makerspace=gone, domain="member_cards", organization=organization, document=document)
+    Makerspace.objects.filter(pk=gone.pk).update(archived_at=timezone.now(), storage_bytes_used=3)
+    SourceMigrationGate.objects.create(
+        makerspace=gone, state=SourceMigrationGate.State.MIGRATED_OUT, owner_id=uuid.uuid4(),
+        heartbeat_at=timezone.now(), lease_expires_at=timezone.now())
+    root = User.objects.create_superuser(f"{slug}-root", email=f"{slug}@example.test", password="pw-long-1")
+    return organization, gone, open_space, design, picture, root
+
+
+@pytest.mark.django_db
+def test_a_card_stuck_on_a_space_that_moved_away_leaves_it_without_writing_its_pictures(monkeypatch):
+    from apps.card_designs import org_default_home
+
+    organization, gone, open_space, design, picture, root = _stuck_card("b17-stuck", monkeypatch)
+
+    org_default_home.rehome(root, organization.pk)
+
+    design.refresh_from_db()
+    picture.refresh_from_db()
+    gone.refresh_from_db()
+    assert design.makerspace_id == open_space.pk
+    assert (picture.makerspace_id, picture.object_key, gone.storage_bytes_used) == (gone.pk, "card-assets/old", 3)
+    copy = CardDesignAsset.objects.get(makerspace=open_space)
+    assert design.document["front"]["background"]["asset_id"] == str(copy.asset_id)
+
+
+@pytest.mark.django_db
+def test_a_purge_of_a_space_that_moved_away_carries_the_pictures_and_leaves_its_count(monkeypatch):
+    from apps.card_designs import org_default_home
+
+    _organization, gone, open_space, design, picture, root = _stuck_card("b17-carry", monkeypatch)
+
+    org_default_home.rehome_before_purge(root, gone.pk)
+
+    design.refresh_from_db()
+    picture.refresh_from_db()
+    gone.refresh_from_db()
+    assert (design.makerspace_id, picture.makerspace_id) == (open_space.pk, open_space.pk)
+    assert gone.storage_bytes_used == 3
+

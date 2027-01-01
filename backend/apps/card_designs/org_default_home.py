@@ -44,7 +44,7 @@ def _count(space, delta):
     Makerspace.objects.filter(pk=space.pk).update(storage_bytes_used=Greatest(F("storage_bytes_used") + delta, Value(0)))
 
 
-def _carry(asset, source, target, *, shared):
+def _carry(asset, source, target, *, shared, count_source=True):
     """Give the target the picture. An unshared one moves with its id, so saved versions still resolve; a picture
     the old space also uses is copied under a new id. -> the new id when it changed."""
     data = get_bytes(asset.object_key)
@@ -65,7 +65,8 @@ def _carry(asset, source, target, *, shared):
     old_key, size = asset.object_key, asset.size_bytes
     asset.makerspace, asset.object_key = target, key
     asset.save(update_fields=["makerspace", "object_key"])
-    _count(source, -size)
+    if count_source:
+        _count(source, -size)
     transaction.on_commit(lambda: delete_quietly(old_key), robust=True)
     return None
 
@@ -135,7 +136,8 @@ def rehome(actor, organization_id, *, leaving=None):
                     raise StorageUnavailable("The pictures take too long to move.")
                 old_id = str(asset.asset_id)
                 shared = not purging and (not writes_source or bool(_documents_mentioning(source, asset.asset_id)))
-                new_id = _carry(asset, source, target, shared=shared)
+                # The count of a space about to be purged is left as it is: it goes with the space.
+                new_id = _carry(asset, source, target, shared=shared, count_source=not purging)
                 pictures += 1
                 if new_id:
                     renamed[old_id] = new_id

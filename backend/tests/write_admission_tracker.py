@@ -201,6 +201,14 @@ PRODUCTION_ALLOWLIST = {
              "Spending a download link changes the archive row only, never the space."),
             ("backup/services_access.py", "_claim_download", "INSERT", AUDIT_TABLE,
              "A download of a space archive is recorded whatever state the space is in."),
+            # Decisions 2285 and 2302: the organisation's card leaves a closed or migrated-out space, which has
+            # no writer to admit (its gate stays shut), and a purge may have only a closed space to leave it in.
+            ("card_designs/org_default_home.py", "rehome", "UPDATE", "card_designs_carddesign",
+             "Only the card's own row leaves a closed space; its pictures and counts there are not written."),
+            ("card_designs/org_default_home.py", "rehome", "UPDATE", "card_designs_carddesignasset",
+             "A purge carries the card's pictures out of the space before that space is deleted."),
+            ("card_designs/org_default_home.py", "rehome", "INSERT", AUDIT_TABLE,
+             "A purge whose only other owned space is closed records the move there."),
             ("data_export/subject_services.py", "record_failure", "INSERT", AUDIT_TABLE,
              "A person's own export works in a paused space (decision 2365), so its failure is recorded there."),
         )
@@ -214,6 +222,8 @@ PRODUCTION_ALLOWLIST = {
             ("encryption/rotation.py", "start_dek_rotation", "INSERT", "encryption_makerspaceencryptionkey"),
             ("encryption/rotation.py", "start_dek_rotation", "INSERT", "encryption_keyrotationjob"),
             ("encryption/rotation.py", "start_dek_rotation", "INSERT", AUDIT_TABLE),
+            # The same rotation's key receipt: its call chain is longer than the recorded frames, so it is named here.
+            ("encryption/services.py", "_publish_rotation", "INSERT", AUDIT_TABLE),
             ("encryption/rotation.py", "start_search_key_rotation", "INSERT", "encryption_makerspacesearchkey"),
             ("encryption/rotation.py", "start_search_key_rotation", "INSERT", "encryption_keyrotationjob"),
             ("encryption/rotation.py", "start_search_key_rotation", "INSERT", AUDIT_TABLE),

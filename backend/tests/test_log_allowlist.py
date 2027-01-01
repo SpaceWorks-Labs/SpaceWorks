@@ -102,7 +102,7 @@ def test_every_extra_field_in_the_code_is_allowed_or_dropped_on_purpose():
     numeric = {"accountability", "ambiguous", "amount", "applied", "archive_bearers_cleared", "attempt",
                "attempts", "attested", "boundaries", "bytes", "candidate_count", "checked", "configured",
                "cooldown_seconds", "counter", "data_export_bearers_cleared", "deleted", "dry_run",
-               "duration_ms", "elapsed_seconds", "expired_size_bytes", "failure_count", "generation",
+               "duration_ms", "elapsed_seconds", "expired_size_bytes", "failure_count", "found", "generation",
                "granted", "has_callback", "hmac_credentials_present", "http_status", "invalid_token",
                "keys", "open_streams", "origin_present", "page_bytes", "presign_leases", "removed",
                "retryable", "size", "tenant_dump_bearers_cleared", "trusted_proxy_count", "version",

@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from django.db import transaction
 from django.db.models import Q
-from django.utils import formats, timezone
+from django.utils import timezone
 from django.utils.translation import gettext, gettext_noop
 
 from apps.accounts import rbac
@@ -18,6 +18,7 @@ from apps.accounts.models import User
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.makerspaces.colleague_names import namer
+from apps.makerspaces.local_time import clock_text
 from apps.makerspaces.models import Makerspace, MakerspaceMembership
 from apps.makerspaces.servability import public_availability_queryset
 
@@ -124,9 +125,6 @@ def _who(receipt, space, reader):
 
 
 def _text(space, receipt, reader):
-    from apps.makerspaces.local_time import to_local
-
-    at = to_local(space, receipt.created_at)
     kind = receipt.meta["provider"]
     check = gettext(
         "If you do not know about this change: sign in, open the space settings and check the payment details, "
@@ -139,7 +137,7 @@ def _text(space, receipt, reader):
             check = gettext("If you did not expect this change, ask the platform operator. "
                             "There is nothing to change in your own account.")
     body = body.format(who=_who(receipt, space, reader), provider=PROVIDERS.get(kind), what=gettext(DETAILS.get(kind, "")),
-                       space=space.name, when=f"{formats.date_format(at, 'DATETIME_FORMAT')} {at.tzname()}")
+                       space=space.name, when=clock_text(space.timezone, receipt.created_at))
     return gettext("Where payments go has changed"), f"{body}\n\n{check}"
 
 

@@ -15,7 +15,7 @@ capability cause change channel charge check_key cleanup code command credential
 error_code error_codes error_type evidence_type event event_type exception_class exception_type failed failure_code
 failure_type failure_types family fault feature field final_outcome fn hook item job key kind method mode model needed_by notice
 object_key operation origin outcome owner_kind panel participant_asset pass path phase platform_setting
-previous_status primary_error_code provider reason released_hold receiver report_key request role run_attempt scope secret_field setting source stage
+previous_status primary_error_code provider reason released_hold receiver report_key request role route run_attempt scope secret_field setting source stage
 staging_outcome status status_code status_counts step stream strict subject_type sweep table task_key task_name
 telemetry_kind total trace unsaved view_name work_kind
 """.split())

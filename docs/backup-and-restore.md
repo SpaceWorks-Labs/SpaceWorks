@@ -79,17 +79,27 @@ flowchart LR
 A backup, of one space or of the whole server, nightly, by hand or before a restore, does not fail because
 single files are gone.
 
-- Only a file the storage says it does not have is left out. The backup lists it and counts as complete with
-  files missing.
+- Only a file the storage itself reports as not existing is left out. The backup lists it and is shown as
+  "Complete, N files missing". The superadmins get one email about it, and another only when a later backup
+  lacks more files. The newest backup without missing files is never deleted by retention, on the server or at
+  an offsite destination.
+- An upload that was started and never finished is not a lost file. It is listed as never uploaded, is not
+  counted and causes no warning and no tick. The same holds when a space moves to another server: the record
+  moves without a file.
 - The backup still fails when the storage cannot be reached, refuses the login, or returns a file that is wrong
-  or unreadable. It also fails when all files are gone, or more than half of them and at least 10: that
-  usually means a wrong bucket or wrong credentials.
+  or unreadable.
+- It also fails when, in one of the two buckets (private files, public images), more than half of the files are
+  gone and at least 10 of them. Below 10 files in a bucket this limit does not apply, as long as the storage
+  answers for the bucket.
+- When the last backup had files in a bucket and now all of them are gone, the warning says so: check the
+  bucket name (`AWS_STORAGE_BUCKET_NAME` or `PUBLIC_IMAGE_BUCKET`) first.
 - Restoring from such a backup asks for the same tick as a damaged file (below).
 - A restore drill reports the number of missing files.
 - A whole-platform restore and a one-space extraction bring back everything the backup holds; the listed files
   stay missing.
-- Moving a space to another server stays strict: a missing file fails the move. Only people's own pictures that
-  were changed or removed during the copy are left out. Restore the file or remove the record first.
+- Moving a space to another server stays strict for finished uploads: a missing file fails the move. Only
+  people's own pictures that were changed or removed during the copy are left out. Restore the file or remove
+  the record first.
 
 ## Restore
 

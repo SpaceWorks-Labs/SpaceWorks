@@ -159,7 +159,7 @@ def _files(monkeypatch, *lost):
 def test_a_picture_changed_during_the_copy_is_named_and_left_empty(monkeypatch, tmp_path):
     keys = _tenant(tmp_path)
     _files(monkeypatch, "account/1/old.png")
-    manifest, gone = capture_space_objects(tmp_path, keys, VERSIONED, capture_objects)
+    manifest, gone = capture_space_objects(tmp_path, keys, VERSIONED, capture_objects, [])
     assert gone == [{"bucket_kind": "public_image", "key": "account/1/old.png", "reason": "picture no longer there"}]
     assert {item["key"] for item in manifest} == {"evidence/photo.jpg", "account/2/kept.png", "inventory/1/drill.png"}
     rows = json.loads((tmp_path / "tenant" / "makerspaces_memberprofile.json").read_text(encoding="utf-8"))
@@ -175,17 +175,19 @@ def test_a_project_picture_the_account_took_over_is_left_empty_too(monkeypatch, 
     path.write_text(json.dumps([{"model": "makerspaces.memberproject", "pk": 4, "fields": {
         "title": "Lamp", "image_key": "member/1/lamp.png"}}]), encoding="utf-8")
     _files(monkeypatch, "member/1/lamp.png")
-    _manifest, gone = capture_space_objects(tmp_path, keys, VERSIONED, capture_objects)
+    _manifest, gone = capture_space_objects(tmp_path, keys, VERSIONED, capture_objects, [])
     assert [fact["key"] for fact in gone] == ["member/1/lamp.png"]
     assert json.loads(path.read_text(encoding="utf-8"))[0]["fields"] == {"title": "Lamp", "image_key": ""}
 
 
 @pytest.mark.parametrize("lost", ["evidence/photo.jpg", "inventory/1/drill.png"])
-def test_any_other_missing_file_still_fails_the_copy(monkeypatch, tmp_path, lost):
+def test_any_other_missing_file_is_listed_not_blanked(monkeypatch, tmp_path, lost):
     keys = _tenant(tmp_path)
     _files(monkeypatch, lost)
-    with pytest.raises(storage.BackupObjectMissing):
-        capture_space_objects(tmp_path, keys, VERSIONED, capture_objects)
+    absent = []
+    _manifest, gone = capture_space_objects(tmp_path, keys, VERSIONED, capture_objects, absent)
+    # Not a person's picture: no row is emptied, the backup lists it as missing (decision 2459).
+    assert gone == [] and [item["key"] for item in absent] == [lost]
 
 
 def test_a_picture_that_cannot_be_read_still_fails_the_copy(monkeypatch, tmp_path):
@@ -196,7 +198,7 @@ def test_a_picture_that_cannot_be_read_still_fails_the_copy(monkeypatch, tmp_pat
 
     monkeypatch.setattr(storage, "download_object", broken)
     with pytest.raises(storage.BackupStorageError):
-        capture_space_objects(tmp_path, keys, VERSIONED, capture_objects)
+        capture_space_objects(tmp_path, keys, VERSIONED, capture_objects, [])
 
 
 class _Gate(SimpleNamespace):

@@ -21,7 +21,7 @@ from apps.backup.archive_objects import (
     object_closure as _object_closure,
 )
 from apps.backup.archive_pictures import capture_space_objects
-from apps.backup.lost_files import capture_what_is_there, refuse_if_mostly_gone
+from apps.backup.lost_files import account, capture_what_is_there
 from apps.backup.object_ownership import MAIN_COMPONENT, build_object_ownership_plan
 from apps.backup.postgres_client import client_binary
 from apps.backup.models import ARCHIVE_PURGE_WARNING, BackupArchive
@@ -71,7 +71,6 @@ def _snapshot_payload(archive, root, modes, selected_recipients, *, compound_cap
         if archive.scope == BackupArchive.Scope.DEPLOYMENT:
             object_manifest = capture_what_is_there(
                 root / "objects", object_keys, modes, _capture_objects, not_captured)
-            refuse_if_mostly_gone(object_manifest, not_captured)
         else:
             object_manifest, missing_pictures = capture_space_objects(
                 root, object_keys, modes, _capture_objects, not_captured)
@@ -81,6 +80,7 @@ def _snapshot_payload(archive, root, modes, selected_recipients, *, compound_cap
                 lost={(item["bucket_kind"], item["key"]) for item in not_captured},
             )
             compound_capture.capture_from_snapshot(object_plan=object_plan)
+    about_missing = account(archive, object_manifest, not_captured, missing_pictures)
     return {
         "format": "spaceworks-phase5a-v3",
         "archive_id": str(archive.pk),
@@ -107,7 +107,7 @@ def _snapshot_payload(archive, root, modes, selected_recipients, *, compound_cap
         "settings": _settings_manifest(),
         "storage": {"consistency": modes, "objects": object_manifest,
                     **({"missing_pictures": missing_pictures} if missing_pictures else {}),
-                    **({"not_captured": not_captured} if not_captured else {})},
+                    **about_missing},
         "age_encrypted": True,
         "purge_warning": ARCHIVE_PURGE_WARNING,
     }

@@ -73,7 +73,7 @@ def _archive(root, monkeypatch, store):
     store["public_image", "account/2/kept.png"] = b"bob"
     manifest, missing = capture_space_objects(
         root, {"private": {}, "public_image": {row["fields"]["avatar_key"]: facts for row in rows}}, VERSIONED,
-        capture_objects)
+        capture_objects, [])
     (root / "manifest.json").write_text(json.dumps({
         "scope": "makerspace", "makerspace_id": 1, "storage": {"objects": manifest, "missing_pictures": missing},
     }), encoding="utf-8")
@@ -243,6 +243,8 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
                         SimpleNamespace(load=lambda: state, Mode=SimpleNamespace(NORMAL="normal")))
     monkeypatch.setattr(runner, "lock_makerspace", create_autospec(runner.lock_makerspace, side_effect=lambda *_a, **_k: SimpleNamespace(pk=7)))
     monkeypatch.setattr(runner, "_progress", lambda *_a, **fields: saved.append(fields) or True)
+    monkeypatch.setattr(runner, "_files_to_go_without", lambda op, archive: ((), 0))  # no files are damaged
+    monkeypatch.setattr(runner, "require_still_there", lambda archive, tolerated: None)
     monkeypatch.setattr(space_restore_preview, "live_fingerprint", lambda _space: "same")
     monkeypatch.setattr(space_restore_preview, "rows_after_restore_point", lambda *_a: [])
     monkeypatch.setattr(space_restore_apply, "apply_space_restore",
@@ -260,7 +262,7 @@ def test_the_runner_sets_the_rows_right_before_it_uploads_and_deletes_last(monke
     monkeypatch.setattr(leftovers, "delete_files_of_removed_rows", lambda op, uploaded=None: steps.append(
         ("delete", op.files_to_delete, uploaded)) or {"objects_deleted": 1})
     op = SimpleNamespace(pk="op", makerspace=SimpleNamespace(pk=7), makerspace_id=7, archive=None, confirmed_by=None,
-                         preview_fingerprint="same", snapshot_at=None, report={}, files_to_delete=[["private", "before"]])
+                         preview_fingerprint="same", snapshot_at=None, report={}, files_to_delete=[["private", "before"]], safety_archive=SimpleNamespace(manifest={}))
     if retry:
         assert runner._retry_object_copy(op) == {"objects_restored": 1, "objects_deleted": 1}
         assert steps == ["pictures", ("upload", named), ("delete", [["private", "before"]], named)]

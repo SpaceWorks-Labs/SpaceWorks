@@ -12,7 +12,7 @@ import json
 import logging
 
 from apps.backup import storage
-from apps.backup.lost_files import capture_what_is_there, refuse_if_mostly_gone
+from apps.backup.lost_files import capture_what_is_there
 
 logger = logging.getLogger(__name__)
 #: The columns of a space that name a picture of a person's account. A move uses them too.
@@ -53,7 +53,6 @@ def capture_space_objects(root, object_keys, modes, capture, lost):
         pictures, lambda key: manifest.extend(capture(root / "objects", {_KIND: {key: files[key]}}, modes)))
     gone = {fact["key"] for fact in missing}
     manifest += capture_what_is_there(root / "objects", others, modes, capture, lost)
-    refuse_if_mostly_gone(manifest, lost)
     for path, column, rows in tables:
         hit = [row["fields"] for row in rows if row["fields"].get(column) in gone]
         for fields in hit:

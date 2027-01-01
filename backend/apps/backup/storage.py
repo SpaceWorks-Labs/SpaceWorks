@@ -171,14 +171,25 @@ def download_object(bucket, key, destination, *, versioned):
                 return {**captured, "key": key}
             except BackupObjectMissing:
                 pass  # Preserve the legacy public staging drain until it is empty.
-        staged = _download_object(
-            bucket, f"{STAGING_PREFIX}{key}", destination, versioned=versioned
-        )
+        try:
+            staged = _download_object(bucket, f"{STAGING_PREFIX}{key}", destination, versioned=versioned)
+        except BackupObjectMissing:
+            # Promoted between the two looks (nothing pauses uploads on versioned storage): ask again.
+            return _download_object(bucket, key, destination, versioned=versioned)
         logger.warning(
             "backup_captured_staged_object",
             extra={"bucket": bucket, "key": key},
         )
         return {**staged, "key": key}
+
+
+def require_bucket(kind):
+    """The store answers for this bucket with our login, so "no such object" from it can be believed."""
+    bucket = settings.AWS_STORAGE_BUCKET_NAME if kind == "private" else settings.PUBLIC_IMAGE_BUCKET
+    try:
+        client().list_objects_v2(Bucket=bucket, MaxKeys=1)
+    except (ClientError, BotoCoreError, OSError) as exc:
+        raise BackupStorageError("The storage bucket could not be listed.") from exc
 
 
 def assert_object_absent(bucket, key):
@@ -252,7 +263,8 @@ def _download_object(bucket, key, destination, *, versioned):
     except BackupStorageError:
         raise
     except ClientError as exc:
-        if "VersionId" not in params and exc.response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}:
+        # Only the store's own word counts: a proxy's 404 has no such code and fails the capture.
+        if "VersionId" not in params and exc.response.get("Error", {}).get("Code") == "NoSuchKey":
             raise BackupObjectMissing("Storage object was not found.") from exc
         raise BackupStorageError("Could not capture storage object.") from exc
     except (ResponseParserError, BotoCoreError, OSError, CapabilityError) as exc:

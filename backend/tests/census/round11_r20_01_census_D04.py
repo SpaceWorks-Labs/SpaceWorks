@@ -6,14 +6,17 @@ calendar boundary to probe in it (any time work is done by a callee, which is it
 * value / config gates  ``financial_year.start_month`` (month number), ``SpaceControlState.has_schedule`` (stored instants only tested for presence), ``MembershipPlan.effective_grace_days`` (day COUNT sum),
   ``HostingPlanAssignmentSerializer.get_trial_expired`` (stored stamp presence), ``reminder_policy.validate_reminder_lead_hours`` (hour COUNTS 1..8760), the evidence retention setting checks,
   ``managed_hosting.enforcement.monthly_refusal`` (usage + adding > limit, the month window lives in ``monthly_used``), the membership dues readers
-* stored-instant equality re-checks  the loan notification ``eligible`` / ``eligible_renewal`` / ``_row`` and the event-payout reminder ``resolve`` compare a STORED instant (``return_due_at``, ``created_at``)
+* stored-instant equality re-checks  the loan notification ``eligible`` / ``eligible_renewal`` / ``_row`` compare a STORED instant (``return_due_at``, ``created_at``)
   with the value the envelope / schedule carried - never with ``now`` (the clock lives in the discover/dispatch rows)
+* the event-payout reminder ``resolve`` does read ``now`` since decision 2398: it has its own boundary case below
 * ``due_deliveries`` accepts ``now`` and ignores it (executed below: the filter text has no time term), ``meter_due`` compares usage METERS, ``Payment.save`` pins the stored ``due_at``
 """
+from datetime import timedelta
 from types import SimpleNamespace as NS
 
 import pytest
 
+from tests.census.scenarios_census_D04 import EDGE, key
 from tests.census.round11_r20_world_census_D04 import premise_entry, probes, resolve
 
 
@@ -64,6 +67,28 @@ def due_deliveries(case, patch):
     assert len(texts) == 1, "due_deliveries must give the same query whatever `now` is"
 
 
+def payout_reminder_step(case, patch):
+    """Decision 2398: a step is sent until the next one is due, and from that instant only the newest one."""
+    from apps.integrations import notification_money_timing
+    from apps.payments.event_payouts import reminders as module
+    first, later = 86400, 7 * 86400
+    patch.setattr(notification_money_timing, "offsets", lambda space, event: (first, later))
+    patch.setattr(module, "needs_details", lambda row: True)
+    patch.setattr(module, "identity", lambda row: "obligation:12345678-1234-5678-1234-567812345678:version:1")
+    for now in (case.now - EDGE, case.now, case.now + EDGE):  # case.now is when the later step falls due
+        row = NS(created_at=case.now - timedelta(seconds=later))
+        patch.setattr(module.EventPayoutObligation, "objects", NS(
+            select_related=lambda *a: NS(filter=lambda **k: NS(first=lambda: row))))
+        due = now >= case.now
+        for offset in (first, later):
+            schedule = NS(subject=module.identity(row), due_at=row.created_at, offset_seconds=offset,
+                          kind=f"details:{offset}")
+            expected = None if offset == first and due else row
+            assert module.resolve(NS(), schedule, now) is expected, (case.name, now, offset)
+        schedule.due_at = row.created_at + EDGE  # another obligation instant: the stored one must match
+        assert module.resolve(NS(), schedule, now) is None, case.name
+
+
 _P = premise_entry
 CASES = dict((
     _P("makerspaces.financial_year", "start_month", start_month),
@@ -81,7 +106,7 @@ CASES = dict((
     _P("hardware_requests.notifications_p2_requests", "eligible"),
     _P("hardware_requests.notification_outcome_contact", "_row"),
     _P("hardware_requests.notification_outcomes", "eligible"),
-    _P("payments.event_payouts.reminders", "resolve"),
+    (key("payments.event_payouts.reminders", "resolve"), payout_reminder_step),
     _P("payments.pricing.adapters", "_membership_defaults"),
     _P("payments.pricing.build_other", "membership_lines"),
     _P("makerspaces.membership_payments", "create_for_active_membership"),

@@ -23,12 +23,26 @@ def _one(task_key, module, attr, census_key, *, args=(), returns=None, expect=No
 
 
 _RUNNER = "apps.backup.space_restore_runner"
+_BUILD = composite(
+    _B + "tasks.py::run_backup_archive_task",
+    (("apps.backup.tasks", "run_archive", None), ("apps.backup.operator_notice", "notify_archive_ready", None),
+     ("apps.backup.tasks", "dispatch_offsite_push", None)),
+    args=(1,), returns=NS(status="available", scope="deployment"), expect=lambda result: result is True)
+
+
+def _build_waiting_archive(scenario, patch):
+    """The task announces only an archive that was still waiting when it began."""
+    from apps.backup.models import BackupArchive
+
+    def waiting(**wanted):
+        assert wanted == {"pk": 1, "status": BackupArchive.Status.PENDING}, wanted
+        return NS(exists=lambda: True)
+    patch.setattr(BackupArchive, "objects", NS(filter=waiting))
+    _BUILD(scenario, patch)
+
+
 CASES = {
-    _B + "tasks.py::run_backup_archive_task": composite(
-        _B + "tasks.py::run_backup_archive_task",
-        (("apps.backup.tasks", "run_archive", None), ("apps.backup.operator_notice", "notify_archive_ready", None),
-         ("apps.backup.tasks", "dispatch_offsite_push", None)),
-        args=(1,), returns=NS(status="available", scope="deployment"), expect=lambda result: result is True),
+    _B + "tasks.py::run_backup_archive_task": _build_waiting_archive,
     _B + "tasks.py::scheduled_space_backups_task": _one(
         _B + "tasks.py::scheduled_space_backups_task", "apps.backup.space_backup_schedule", "run_due_space_backups",
         None),

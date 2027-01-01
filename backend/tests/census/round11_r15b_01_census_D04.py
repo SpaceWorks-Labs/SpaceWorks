@@ -26,8 +26,12 @@ CASES = {
         expect=lambda result: result == 3),
     _T: composite(
         _T,
-        (("apps.tenant_migration.tasks", "resume_expired_finalizing_import_jobs", _JC + "::resume_expired_finalizing_import_jobs"),
+        (("apps.tenant_migration.selfhost_move_recovery", "fail_interrupted_selfhost_move_exports",
+          "apps/tenant_migration/selfhost_move_recovery.py::fail_interrupted_selfhost_move_exports"),
+         ("apps.tenant_migration.source_gate_sweep", "release_interrupted_freezes",
+          "apps/tenant_migration/source_gate_sweep.py::release_interrupted_freezes"),
+         ("apps.tenant_migration.tasks", "resume_expired_finalizing_import_jobs", _JC + "::resume_expired_finalizing_import_jobs"),
          ("apps.tenant_migration.tasks", "resume_stale_pending_import_jobs", _JC + "::resume_stale_pending_import_jobs"),
          ("apps.tenant_migration.tasks", "resume_stalled_materializations", _JC + "::resume_stalled_materializations")),
-        expect=lambda result: result == 6),
+        expect=lambda result: result == 12),  # the two clean-up steps run first and are not counted
 }

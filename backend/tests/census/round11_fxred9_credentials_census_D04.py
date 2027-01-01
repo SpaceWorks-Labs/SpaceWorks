@@ -88,7 +88,7 @@ def export_running(invoke, case, patch):
         invoke(NS(status="available"))
 
 
-def download_validation(error, *, fidelity=None):
+def download_validation(error, *, fidelity=None, supersedable=False):
     def exercise(invoke, case, patch):
         from apps.backup import retention
         end = case.bounds[1]
@@ -98,8 +98,15 @@ def download_validation(error, *, fidelity=None):
         kept = NS(status="available", fidelity=fidelity, expires_at=end, download_token_digest="digest",
                   download_token_expires_at=end + timedelta(days=1), download_token_consumed_at=None, pk=1)
         superseded[0] = False
-        for at in (end - EDGE, end, end + EDGE):
-            assert invoke(kept, "digest", at) is None, at
+        if supersedable:
+            for at in (end - EDGE, end, end + EDGE):
+                assert invoke(kept, "digest", at) is None, at
+        else:  # an export has no "newest good one": it ends at expires_at whatever else exists
+            assert invoke(kept, "digest", end - EDGE) is None
+            for at in (end, end + EDGE):
+                with pytest.raises(error()) as refused:
+                    invoke(kept, "digest", at)
+                assert "invalid, expired, or already used" in str(refused.value)
         superseded[0] = True
         for archive, token in ((end, end + EDGE), (end + EDGE, end)):
             row = NS(pk=1, status="available", fidelity=fidelity, expires_at=archive, download_token_digest="digest",
@@ -135,7 +142,7 @@ CASES = {
         ("data_export.storage", "job_deadline", export_deadline),
         ("data_export.storage", "require_running", export_running),
         ("data_export.services", "_validate_download", download_validation(export_token_error, fidelity="REDACTED")),
-        ("backup.services_access", "_validate_token", download_validation(backup_token_error)),
+        ("backup.services_access", "_validate_token", download_validation(backup_token_error, supersedable=True)),
     )
 }
 DATABASE_CASES = {key("accounts.services_staff_invitations", "issue"), key("apiclients.views_tokens", "AccessTokenListCreateView.get")}

@@ -25,7 +25,7 @@ vi.mock("../../components/layouts", () => ({
   </>,
   CenteredCardLayout: ({ content, footer }: CenteredCardLayoutProps) => <>{content}{footer}</>,
 }));
-vi.mock("../members/MemberPortalTabs", () => ({ MemberPortalTabs: ({ children }: { children: ReactNode }) => children }));
+vi.mock("../members/MemberPortalTabs", () => ({ MemberPortalTabs: ({ children }: { children: ReactNode }) => children, useHeldWhileLendingOff: () => false }));
 vi.mock("../organizationLeave/OwnOrganizations", () => ({ OwnOrganizations: () => null }));
 vi.mock("../members/MemberAuthPanel", () => ({ MemberAuthPanel: () => <p>Member sign in</p> }));
 vi.mock("../organizations/OrganizationSelfCreation", () => ({

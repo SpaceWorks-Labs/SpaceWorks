@@ -59,7 +59,9 @@ tests/test_compose_passes_settings.py
 tests/test_cors_staff_firewall.py
 tests/test_env_surface_drift.py
 tests/test_environment_reference_drift.py
+tests/test_file_name_decisions.py
 tests/test_lock_order_guard.py
+tests/test_move_resolution.py
 tests/test_openapi_operation_ids_stable.py
 tests/test_path_pins_exist.py
 tests/test_phase9_code_quality.py

@@ -78,6 +78,7 @@ AREAS = {
     "api_contract": Area(("tests/api_r2/**", "tests/adapter_conformance/**", "tests/completeness/**", "tests/modules/**",
                           "tests/parity_0120/**", "tests/test_*openapi*.py", "tests/test_*contract*.py",
                           "tests/test_phase9_code_quality.py", "tests/test_areas*.py",
+                          "tests/test_file_name_decisions.py",
                           "tests/l1_local/test_generate_openapi.py", "tests/test_route_names_unique.py",
                           "tests/census/test_callers_census_D03.py", "tests/census/test_choices_census_D03.py",
                           "tests/census/test_closure_census_D03.py", "tests/census/test_fingerprint_census_D03.py",

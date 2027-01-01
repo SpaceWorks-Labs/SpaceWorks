@@ -134,6 +134,16 @@ def custom_form_add(ctx, url, form):
     assert state(ctx.model) == before, (ctx.label, url, "a refused service form wrote")
 
 
+def open_names_window(ctx, space_id):
+    """A room's chat id is personal data: a platform admin adds one only through an open window on its space."""
+    from apps.accounts import pii_access
+    from apps.accounts.models import User
+    from apps.makerspaces.models import Makerspace
+
+    root = User.objects.get(pk=ctx.root.session["_auth_user_id"])
+    pii_access.open_grant(root, Makerspace.objects.get(pk=space_id), "Adding a notification destination")
+
+
 def valid_add(ctx, url):
     page = ctx.root.get(url)
     if (page.status_code == 200 and page.context is not None and "adminform" not in page.context
@@ -150,6 +160,8 @@ def valid_add(ctx, url):
     from tests.census.control_admin_builders_census import ADD_PAYLOAD
     for key, value in ADD_PAYLOAD.get(ctx.label, {}).items():
         add_data[key] = value() if callable(value) else value
+    if ctx.label == "integrations.NotificationDestination":
+        open_names_window(ctx, add_data["makerspace"])
     refused_invalid(ctx, url, invalid_change(ctx.model, form, add_data))
     before_rows, _logs = state(ctx.model)
     audit = audit_before(ctx)

@@ -188,12 +188,6 @@ def add(ctx):
         return
     gates(ctx, url, "POST")
     reauth_gate(ctx, url, {})
-    if ctx.label == "integrations.NotificationDestination":
-        # Its chat id is personal data: a platform admin adds one only through an open window on the space.
-        from apps.accounts import pii_access
-        from apps.accounts.models import User
-        root = User.objects.get(pk=ctx.root.session["_auth_user_id"])
-        pii_access.open_grant(root, ctx.sample.makerspace, "Adding a notification destination")
     ctx.stamp()
     writes.valid_add(ctx, url)
 
@@ -211,6 +205,8 @@ def change(ctx):
         return
     gates(ctx, url, "POST")
     reauth_gate(ctx, url, {})
+    if ctx.label == "integrations.NotificationDestination":
+        writes.open_names_window(ctx, obj.makerspace_id)
     ctx.stamp()
     writes.valid_change(ctx, url, obj)
 

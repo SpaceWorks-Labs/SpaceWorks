@@ -27,7 +27,7 @@ def _requestable_items(_world, body, _kwargs):
     from apps.inventory.models import InventoryProduct
 
     InventoryProduct.objects.filter(pk__in=[item["product_id"] for item in body["items"]]).update(
-        is_public=True, available_quantity=10, total_quantity=20)
+        is_public=True, is_archived=False, is_consumable=False, available_quantity=10, total_quantity=20)
     return body
 
 
@@ -49,7 +49,7 @@ def _renewal_due(world, body, _kwargs):
 def _own_membership(world, body, _kwargs):
     from apps.makerspaces.models import MakerspaceMembership
 
-    own = MakerspaceMembership.objects.filter(makerspace=world.space, user=world.actor).values_list("pk", flat=True)
+    own = MakerspaceMembership.staff_tracks.filter(makerspace=world.space, user=world.actor).values_list("pk", flat=True)
     return {**body, "membership_ids": list(own[:1])}
 
 
@@ -105,18 +105,32 @@ def _failed_job(_world, body, kwargs):
     from apps.machines.models import MachineServiceRequest
     from apps.machines.service_workflow_failure import STAFF_DECIDE
 
-    MachineServiceRequest.objects.filter(pk=kwargs["pk"]).update(
+    MachineServiceRequest._base_manager.filter(pk=kwargs["pk"]).update(  # the model's manager refuses `status`
         status=MachineServiceRequest.Status.FAILED, failure_outcome=STAFF_DECIDE)
     return body
 
 
+def _published_design(world, body, kwargs):
+    from apps.card_designs import designs
+    from apps.card_designs.models import CardDesign
+
+    designs.publish(world.actor, CardDesign.objects.get(pk=kwargs["pk"]))  # a CSV run prints the published version
+    return {**body, "dry_run": False}
+
+
+def _confirmed_activation(_world, body, _kwargs):
+    return {**body, "preview": False, "confirmed": True, "due_at": (timezone.now() + timedelta(days=1)).isoformat()}
+
+
 # The request reaches a tenant domain the test client's host is not; only the host check is doubled.
 ANY_HOST = {("admin-makerspace-payment-connect-onboard", "POST"), ("admin-makerspace-subdomain-request", "POST")}
+# A move needs encryption, brokers and versioned storage; only that check of the server is doubled.
+ANY_SERVER = {("admin-makerspace-selfhost-move-request", "POST")}
 
 BODY_OVERRIDES = {
     ("admin-machine-service-request-close-failed", "POST"): _failed_job,
-    ("admin-card-design-csv-merge", "POST"): _set(dry_run=False),
-    ("admin-event-stage-form-activate", "POST"): _set(preview=False),
+    ("admin-card-design-csv-merge", "POST"): _published_design,
+    ("admin-event-stage-form-activate", "POST"): _confirmed_activation,
     ("event-equipment-plan", "POST"): _set(dry_run=False),
     ("admin-event-card-settings", "PUT"): _set(extras_visible_to_organizers=True),
     ("admin-membership-summary", "PUT"): _set(opted_out=True),

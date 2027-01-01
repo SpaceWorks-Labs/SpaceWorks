@@ -59,6 +59,10 @@ def request_example(info):
     return None
 
 
+# The command prepares the tenant's data key before its transaction, which a rollback-isolated case cannot give it.
+PREPARES_KEYS = {"event-equipment-plan"}
+
+
 @lru_cache(maxsize=1)
 def generated_cases():
     from tests.census.inv_lane_c_05_D07 import NATIVE_ONLY
@@ -85,7 +89,8 @@ def generated_cases():
         elif flow_key in machine_cases():
             cases[key] = GeneratedCase(op, "member machine flow", family, False)
         elif op.key in ROLE_MATRIX_CASES:
-            cases[key] = GeneratedCase(op, "D07 role matrix", family, needs_committed_matrix(op))
+            cases[key] = GeneratedCase(op, "D07 role matrix", family,
+                                       needs_committed_matrix(op) or op.bare_name in PREPARES_KEYS)
         elif (op.key in built_slots and op.bare_name not in NATIVE_ONLY and not needs_committed_matrix(op)
               and not early(op) and not platform_only(op) and scope.resolver not in {"path_token", "bootstrap"}):
             cases[key] = GeneratedCase(op, "D07 object fixture", family, False)

@@ -15,7 +15,7 @@ from tests.census.inventory_census_D07 import send
 from tests.flows.route_enum import normalise
 from tests.stage4.helpers import bearer_client
 from tests.write_admission_census import known
-from tests.write_admission_census.body_overrides import ANY_HOST, BODY_OVERRIDES
+from tests.write_admission_census.body_overrides import ANY_HOST, ANY_SERVER, BODY_OVERRIDES
 from tests.write_admission_census.family_builders import PAYMENT_RAIL_CASES, payment_rail_request
 from tests.write_admission_census.race import AdmissionRequest
 from tests.write_admission_census.station_builders import KIOSK_CASES, kiosk_request
@@ -66,6 +66,8 @@ def generated_request(case, role_world, settings, monkeypatch):
     op = case.operation
     if (op.bare_name, op.method) in ANY_HOST:
         monkeypatch.setattr("apps.makerspaces.hosting.host_is_allowed", lambda _host: True)
+    if (op.bare_name, op.method) in ANY_SERVER:
+        monkeypatch.setattr("apps.tenant_migration.selfhost_move.check_server_can_move", lambda _space: None)
     home = role_world.home
     world = from_objects(home, role_world.actors["space_manager"], role_world.base.rows[home.pk], role_world.base.clients)
 

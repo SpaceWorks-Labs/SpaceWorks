@@ -27,6 +27,8 @@ STATES = [("open", None), ("read_only", "space_read_only"), ("quiesced", "tenant
 READ_ONLY_EXPORTS = {"data-export-list-create", "data-export-download-url", "finance-event-payout-export"}
 # The platform superadmin prepares a person's own copy in a read-only space too (decision 195).
 READ_ONLY_PLATFORM = {"platform-member-subject-export-list", "platform-member-subject-export-download"}
+# A person's requests about their own data stay open in a read-only space (decision 2362).
+READ_ONLY_OWN_DATA = {"member-erasure-request-withdraw", "member-subject-export-list"}
 # Staff-role writers answer their own code for a closed space (accounts/staff_account_policy.staff_write).
 STAFF_WRITERS = {
     "admin-membership-revoke", "admin-staff-invitation-resend", "admin-staff-invitation-revoke",
@@ -43,7 +45,7 @@ def permitted_in_read_only(name, body):
         return is_stop(body.get("capability"), body.get("command"), body.get("params") or {})
     if name == "admin-shelf-clear":
         return True
-    return name in READ_ONLY_EXPORTS | READ_ONLY_PLATFORM or name in personal_rights.ROUTES
+    return name in READ_ONLY_EXPORTS | READ_ONLY_PLATFORM | READ_ONLY_OWN_DATA or name in personal_rights.ROUTES
 
 
 @dataclass(frozen=True)

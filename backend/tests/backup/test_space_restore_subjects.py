@@ -144,7 +144,7 @@ def test_a_ticket_order_paid_since_the_backup(tmp_path, known):
         else:
             assert not EventOrder.objects.filter(pk=order.pk).exists()
             (row,) = listed["rows"]
-            assert (row["name"], row["amount"], row["outcome"]) == ("Later", "20.000", "removed")
+            assert (row["name"], row["amount"], row["outcome"]) == ("Later", "20.00", "removed")
             assert row["person"]
 
 

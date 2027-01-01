@@ -14,6 +14,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from apps.core.lock_order import lock_makerspaces
 from apps.accounts.platform_authority import is_platform_superadmin
 from apps.audit import services as audit
+from apps.space_controls.write_policy import SUSPENDED, permitted
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 
 from .models import BackupArchive, MakerspaceRestoreOperation as Op
@@ -28,6 +29,7 @@ def _require_superadmin(actor):
         raise PermissionDenied(gettext("Only the platform superadmin restores a makerspace."))
 
 
+@permitted({SUSPENDED})  # restoring is how the superadmin repairs a paused space; a move freeze still refuses
 def request_restore(actor, makerspace, archive):
     _require_superadmin(actor)
     try:
@@ -68,6 +70,7 @@ def transition(op_id, expected, stage, **fields):
     return op
 
 
+@permitted({SUSPENDED})
 def confirm_restore(actor, op, typed_slug, without_missing_files=False):
     _require_superadmin(actor)
     if typed_slug != op.makerspace.slug:
@@ -95,6 +98,7 @@ def confirm_restore(actor, op, typed_slug, without_missing_files=False):
     return moved
 
 
+@permitted({SUSPENDED})
 def abort_restore(actor, op):
     _require_superadmin(actor)
     previous = op.stage

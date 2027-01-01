@@ -22,12 +22,14 @@ from .space_restore_sealing import spare_key
 from apps.core.lock_order import lock_makerspace
 from apps.encryption.crypto import PiiError
 from apps.audit import services as audit
+from apps.space_controls.write_policy import SUSPENDED, permitted
 
 from .space_restore_services import fail, transition
 
 logger = logging.getLogger(__name__)
 
 
+@permitted({SUSPENDED})
 def run_preview(op_id):
     op = transition(op_id, (Op.Stage.REQUESTED,), Op.Stage.STAGING, progress={"step": "preview", "percent": 10})
     if op is None:
@@ -53,6 +55,7 @@ def run_preview(op_id):
     return op
 
 
+@permitted({SUSPENDED})
 def run_apply(op_id):
     op = Op.objects.select_related("makerspace", "archive").get(pk=op_id)
     claimed = Op.objects.filter(pk=op_id, stage=Op.Stage.APPLYING, applied_at__isnull=True).update(
@@ -204,6 +207,7 @@ def objects_incomplete():
     ))
 
 
+@permitted({SUSPENDED})
 def retry_space_objects(op_id):
     op = Op.objects.select_related("archive", "makerspace").get(pk=op_id)
     if not op.applied_at or op.stage != Op.Stage.FAILED or op.error_code != "objects_incomplete":

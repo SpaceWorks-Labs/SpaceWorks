@@ -20,6 +20,7 @@ from apps.tenant_migration.materialization import materialize_tenant
 from apps.tenant_migration.object_export import capture_tenant_objects
 from tests.data_export.portable_helpers import make_space, make_user
 from tests.encryption.conftest import enabled_encryption
+from tests.tenant_migration.made_up_reference_shapes import point_pages_at_drafts
 from tests.tenant_migration.made_up_rows import make_rows
 from tests.tenant_migration.materialization_helpers import portable_import_case
 from tests.tenant_migration.object_helpers import memory_objects  # noqa: F401 - fixture
@@ -81,6 +82,7 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
         # Both ways a command holds the keys of the space: tax and payout details take only the second.
         with prepare_tenants((space.pk,)), tenant_key_context(prepare_tenant_key(space.pk)):
             refused.update(make_rows([label for label in _labels() if label not in without], made, organization))
+            point_pages_at_drafts(made)
         if linked:  # an audit row always travels, so one names the programme that gets no row
             record(user, "id_programme.created", makerspace=space, target=made[_PROGRAMME],
                    meta={"programme_id": made[_PROGRAMME].pk})

@@ -13,11 +13,15 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from apps.data_export.references import RAW_USER_REFERENCE_FIELDS
+from apps.tenant_migration.pii_events_programme import ANSWER_FIELDS
+from apps.tenant_migration.pii_reimbursements import DOCUMENTS
 
-from tests.tenant_migration.made_up_shapes import SHAPES
+from tests.tenant_migration.made_up_reference_shapes import SHAPES
 
 ATTEMPTS = 40
 ORGANIZATION = "organizations.Organization"  # not exported: a row links to it only when a test gives one
+# Sealed texts the import opens and reads as JSON: any other word is a row the app cannot write.
+SEALED_JSON = ANSWER_FIELDS | DOCUMENTS
 
 
 def _choices(field):
@@ -40,7 +44,8 @@ def _text(field, rng):
 def _scalar(field, rng):
     if choices := _choices(field):
         return rng.choice(choices)
-    if field.has_default() and rng.random() < 0.7:
+    # A list stays a list and an object an object: the import reads the ids inside by their place.
+    if field.has_default() and (isinstance(field, models.JSONField) or rng.random() < 0.7):
         return field.get_default()
     if isinstance(field, models.BooleanField):
         return rng.random() < 0.5
@@ -81,6 +86,8 @@ def _values(model, made, rng, columns):
             # A pointer is filled as often as possible: an empty one proves nothing about the import.
             empty = field.null and field.related_model._meta.label != ORGANIZATION and rng.random() < 0.25
             values[field.attname] = None if row is None or empty else row.pk
+        elif (model._meta.label, field.name) in SEALED_JSON:
+            values[field.attname] = "{}"
         elif (model._meta.label, field.attname) in RAW_USER_REFERENCE_FIELDS:
             # A person kept as a plain number: the app only ever writes an account that exists.
             values[field.attname] = made["accounts.User"].pk
@@ -111,29 +118,37 @@ def _save(label, made, rng, **columns):
     return row
 
 
+def _try_row(label, made, organization, refused):
+    rng = random.Random(label)
+    for attempt in range(ATTEMPTS):
+        made.pop(ORGANIZATION, None)
+        if organization is not None and attempt < ATTEMPTS // 2:
+            made[ORGANIZATION] = organization
+        try:
+            with transaction.atomic():
+                row = _save(label, made, rng)
+        except Exception as exc:  # whatever a model raises: the walk goes on and names the reason
+            refused[label] = f"{type(exc).__name__}: {(str(exc).splitlines() or [''])[0][:160]}"
+        else:
+            made[label] = row
+            refused.pop(label, None)
+            return
+
+
 def make_rows(labels, made, organization=None):
     """Add a row to `made` for each label in order; answer {label: last refusal} for the rest.
 
     With an `organization`, every link to one is filled. A kind the database refuses with it (one owner only:
     a handle, card rules) is made without it in the second half of the attempts.
     """
-    refused = {}
-    for label in labels:
-        if label in made:
-            continue
-        rng = random.Random(label)
-        for attempt in range(ATTEMPTS):
-            made.pop(ORGANIZATION, None)
-            if organization is not None and attempt < ATTEMPTS // 2:
-                made[ORGANIZATION] = organization
-            try:
-                with transaction.atomic():
-                    row = _save(label, made, rng)
-            except Exception as exc:  # whatever a model raises: the walk goes on and names the reason
-                refused[label] = f"{type(exc).__name__}: {(str(exc).splitlines() or [''])[0][:160]}"
-            else:
-                made[label] = row
-                refused.pop(label, None)
-                break
+    refused, waiting = {}, [label for label in labels if label not in made]
+    # A row that names another by number may come before it: go round again while a round still adds one.
+    while waiting:
+        for label in waiting:
+            _try_row(label, made, organization, refused)
+        left = [label for label in waiting if label not in made]
+        if len(left) == len(waiting):
+            break
+        waiting = left
     made.pop(ORGANIZATION, None)
     return refused

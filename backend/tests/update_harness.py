@@ -102,6 +102,7 @@ case "$*" in
   "inspect --format {{.State.StartedAt}} "*) echo "${TEST_APP_STARTED:-2020-01-01T00:00:00Z}"; exit 0 ;;
   "run "*" -s") cat >/dev/null; printf 'age1%058d\n' 0; exit 0 ;;
   "pull "*) [[ "${TEST_PULL_FAILS:-0}" != 1 ]] || exit 1 ;;
+  "image inspect --format {{index .Config.Labels "*) printf '%s%028d\n' "${TEST_RELEASE##*.}" 0; exit 0 ;;
   "image inspect "*) [[ " ${TEST_MISSING_IMAGES:-} " != *" ${!#} "* ]] || exit 1; printf 'sha256:%064d\n' 0; exit 0 ;;
 esac
 exec base-docker "$@"

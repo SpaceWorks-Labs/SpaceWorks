@@ -107,7 +107,8 @@ def test_the_pre_update_snapshot_runs_in_the_selected_image():
 set -euo pipefail
 source scripts/installer/update-backup.sh
 MAKERSPACE_BACKEND_IMAGE=registry/backend version=new current=old
-docker() { echo "docker $*"; }
+release_revision() { echo commit; }
+docker() { if [[ "$1" == image ]]; then echo commit; else echo "docker $*" >&2; fi; }
 create_rollback_snapshot() { echo "snapshot tag=$MAKERSPACE_IMAGE_TAG check=$HOST_CONFIG_IMAGE $*"; }
 pull_target_backend
 snapshot_with_target_image name oid uuid
@@ -115,8 +116,8 @@ echo "after=${MAKERSPACE_IMAGE_TAG:-unset}"
 """
     env = {key: value for key, value in os.environ.items() if key != "MAKERSPACE_IMAGE_TAG"}
     done = subprocess.run([bash, "-c", program], cwd=ROOT, env=env, capture_output=True, text=True, check=True)
+    assert done.stderr.splitlines() == ["docker pull registry/backend:new"]
     assert done.stdout.splitlines() == [
-        "docker pull registry/backend:new",
         "snapshot tag=new check=registry/backend:old name oid uuid",
         "after=unset",
     ]
@@ -124,6 +125,25 @@ echo "after=${MAKERSPACE_IMAGE_TAG:-unset}"
     body = backup[backup.index("create_update_backup() {"):]
     assert body.count("snapshot_with_target_image") == 2 and "create_rollback_snapshot" not in body.split(
         "# Complete migrations")[0]
+
+
+@pytest.mark.parametrize("label, accepted", [("a" * 40, True), ("b" * 40, False), ("", False)])
+def test_the_pulled_image_must_carry_the_release_commit(label, accepted):
+    bash = shutil.which("bash")
+    if not bash:
+        pytest.skip("Requires bash.")
+    program = f"""
+set -euo pipefail
+source scripts/installer/update-backup.sh
+MAKERSPACE_BACKEND_IMAGE=registry/backend version=new current=old
+die() {{ echo "refused: $*"; exit 3; }}
+release_revision() {{ printf '%s\\n' {"a" * 40}; }}
+docker() {{ [[ "$1" != image ]] || printf '%s\\n' '{label}'; }}
+pull_target_backend
+echo accepted
+"""
+    done = subprocess.run([bash, "-c", program], cwd=ROOT, capture_output=True, text=True)
+    assert (done.returncode == 0) is accepted, done.stdout + done.stderr
 
 
 def test_a_refusal_names_the_step_and_the_exception_class_only():

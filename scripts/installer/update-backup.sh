@@ -120,8 +120,15 @@ seal_update_backups() {
 # The snapshot helper is the selected release's code and runs in the selected release's image:
 # an installed image has only its own packages (0.9.x has no config.cloud_database).
 pull_target_backend() {
-  docker pull "$MAKERSPACE_BACKEND_IMAGE:$version" \
+  local image="$MAKERSPACE_BACKEND_IMAGE:$version" expected actual
+  docker pull "$image" \
     || die "Could not download release $version. Nothing was changed: ${current:-the installed release} still runs. Check the internet connection and free disk space, then run the same command again."
+  # Catches a wrong image before it gets the database owner password. It is no signature check.
+  expected="$(release_revision "$version")" \
+    || die "The files of release $version do not name its commit. Nothing was changed."
+  actual="$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")" \
+    && [[ "${actual%$'\r'}" == "$expected" ]] \
+    || die "The downloaded image of release $version was not built from the commit of that release. Nothing was changed: ${current:-the installed release} still runs."
 }
 
 # The installed Compose files and their record are still checked by the installed image.

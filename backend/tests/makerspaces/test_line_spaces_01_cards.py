@@ -123,18 +123,26 @@ def test_uploaded_photo_key_cannot_be_attached_twice(photo_card, objects):
     assert objects[key] == final
 
 
-def test_pending_photo_available_only_to_review_and_failed_delete_keeps_charge(monkeypatch):
+@pytest.mark.django_db
+def test_pending_photo_available_only_to_review_and_failed_delete_keeps_charge(monkeypatch,
+                                                                              django_capture_on_commit_callbacks):
     card = SimpleNamespace(photo_object_key="private/card", photo_review_state="pending")
     sign = Mock(return_value="https://storage.test/photo")
     release = Mock()
     monkeypatch.setattr(storage, "presigned_get_url", sign)
-    monkeypatch.setattr(storage, "delete_object", Mock(return_value=False))
+    delete = Mock(return_value=False)
+    monkeypatch.setattr(storage, "delete_object", delete)
     monkeypatch.setattr(member_card_storage, "free_storage", release)
     assert member_card_storage.photo_url(card) is None
     sign.assert_not_called()
     assert member_card_storage.photo_url(card, allow_pending=True) == "https://storage.test/photo"
-    member_card_storage._release(None, card.photo_object_key, 10)
-    release.assert_not_called()
+    # The quota is returned with the row change (S4 locks); the bytes go after the commit, and the
+    # released-file receipt lets the sweep retry a delete that failed.
+    with django_capture_on_commit_callbacks(execute=True):
+        member_card_storage._release(None, card.photo_object_key, 10)
+        release.assert_called_once_with(None, 10)
+        delete.assert_not_called()
+    delete.assert_called_once_with(card.photo_object_key)
 
 
 @pytest.mark.django_db

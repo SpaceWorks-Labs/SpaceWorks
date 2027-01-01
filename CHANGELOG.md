@@ -158,6 +158,15 @@ longer built or published. A single-box install must move to standard containers
 - **Installer and mail settings** — setup and updates stop when a key setting is only in the shell or the app, and say
   what to do; `EMAIL_USE_SSL` applies to a mail server on port 465 or 2465
   ([upgrade](docs/upgrade-to-1.0.0.md#review-changed-behavior-and-settings)).
+- **Woku** — a new mascot, Woku the workshop goblin, replaces Patch. He appears on empty screens, on the 404 page,
+  while a new member signs up and on slow starts; there is at most one per screen, never on the kiosk or the console
+  for the platform owner, and the delight switches turn him off ([brand](docs/brand/README.md#woku-the-mascot)).
+- **Assigned work orders** — whoever a work order is assigned to can always open and work it under **Repairs**,
+  **My jobs**, also when their areas would not show that tab.
+- **E-mail that is off says so** — where staff switch a member mail on or send one, the screen says that e-mail for
+  members or events is off in the space and links to the setting for those who may change it.
+- **Moved spaces** — an activity entry that came with a move without the person's name says that the name was not
+  carried over, instead of showing it as the system's own action.
 - **Thanks** — to GitHub user TinkeringDao for pull requests 40, 41 and 42.
 - **Dependency updates** — vite, parse5, htmlparser2 and pypdf were updated past published advisories. One Pillow
   advisory has no fixed release; it is in a feature SpaceWorks does not use and is accepted until 31 January 2027.

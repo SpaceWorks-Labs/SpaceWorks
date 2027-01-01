@@ -20,8 +20,10 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.backup import space_pause
+from apps.backup.moved_spaces import leaving_ids
 from apps.backup.models import BackupArchive, PlatformBackupSettings
 from apps.makerspaces.servability import servable_queryset
+from apps.operations.sweep_isolation import keep_going
 
 NIGHTLY_INTERVAL = timedelta(hours=20)
 SPACES_PER_TICK = 2
@@ -53,7 +55,7 @@ def due_spaces(now=None, limit=SPACES_PER_TICK):
     nightly = Q(backup_archives__trigger=BackupArchive.Trigger.NIGHTLY,
                 backup_archives__scope=BackupArchive.Scope.MAKERSPACE)
     return list(
-        servable_queryset().exclude(pk__in=recent)
+        servable_queryset().exclude(pk__in=recent).exclude(pk__in=leaving_ids())
         .annotate(last_attempt=Max("backup_archives__created_at", filter=nightly))
         .order_by(F("last_attempt").asc(nulls_first=True), "pk")[:limit]
     )
@@ -70,7 +72,13 @@ def run_due_space_backups(limit=None):
     if not due_spaces(limit=1):
         return 0
     waits = settings.SPACEWORKS_DEPLOYMENT_MODE != "managed" and bool(space_pause.needed())
-    archives = [_nightly_archive(space) for space in due_spaces(limit=limit or spaces_per_tick(waits))]
+    limit = limit or spaces_per_tick(waits)
+    archives = []
+    for space in due_spaces(limit=None):  # one that cannot be started gives its place to the next
+        with keep_going("backup.nightly_space", makerspace_id=space.pk):
+            archives.append(_nightly_archive(space))
+        if len(archives) >= limit:
+            break
     try:
         with archives_together(archives) if waits else nullcontext():
             return _run_nightlies(archives)
@@ -93,22 +101,35 @@ def _nightly_archive(space):
 
 
 def _run_nightlies(archives):
+    from apps.backup.build_errors import BackupBuildError
+    from apps.backup.operation_lock import OperationLockUnavailable
+
+    completed, blocked = 0, None
+    for archive in archives:
+        with keep_going("backup.nightly_space", makerspace_id=archive.makerspace_id):
+            try:
+                completed += _run_nightly(archive)
+            except (OperationLockUnavailable, BackupBuildError) as exc:
+                blocked = exc  # the whole run waits for the next tick, which is no fault of this space
+        if blocked:
+            raise blocked
+    return completed
+
+
+def _run_nightly(archive):
     from apps.backup.services import run_archive
 
-    completed = 0
-    for archive in archives:
-        space = archive.makerspace
-        result = run_archive(archive.pk)
-        completed += bool(result and result.status == BackupArchive.Status.AVAILABLE)
-        if result and result.status == BackupArchive.Status.FAILED:
-            recent_statuses = list(BackupArchive.objects.filter(
-                makerspace=space, scope=BackupArchive.Scope.MAKERSPACE,
-                trigger=BackupArchive.Trigger.NIGHTLY,
-            ).order_by("-created_at", "pk").values_list("status", flat=True)[:FAILURE_ALERT_THRESHOLD])
-            if recent_statuses == [BackupArchive.Status.FAILED] * FAILURE_ALERT_THRESHOLD:
-                audit.record(None, "backup.nightly_repeated_failure", makerspace=space, target=result,
-                             meta={"consecutive_failures_at_least": FAILURE_ALERT_THRESHOLD})
-    return completed
+    space = archive.makerspace
+    result = run_archive(archive.pk)
+    if result and result.status == BackupArchive.Status.FAILED:
+        recent_statuses = list(BackupArchive.objects.filter(
+            makerspace=space, scope=BackupArchive.Scope.MAKERSPACE,
+            trigger=BackupArchive.Trigger.NIGHTLY,
+        ).order_by("-created_at", "pk").values_list("status", flat=True)[:FAILURE_ALERT_THRESHOLD])
+        if recent_statuses == [BackupArchive.Status.FAILED] * FAILURE_ALERT_THRESHOLD:
+            audit.record(None, "backup.nightly_repeated_failure", makerspace=space, target=result,
+                         meta={"consecutive_failures_at_least": FAILURE_ALERT_THRESHOLD})
+    return bool(result and result.status == BackupArchive.Status.AVAILABLE)
 
 
 def _pause_seconds():

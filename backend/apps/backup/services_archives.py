@@ -22,6 +22,7 @@ from apps.backup.models import (
     PlatformBackupSettings,
 )
 from apps.backup.operation_lock import deployment_operation_lock
+from apps.backup.moved_spaces import backed_up_here
 from apps.backup.operator_notice import notify_files_missing
 from apps.backup.retention import archive_expires_at
 from apps.backup.runs import BackupRunHolderMismatchError
@@ -60,7 +61,7 @@ def create_archive(
     with transaction.atomic():
         locked_run = _lock_archive_run(backup_run)
         if makerspace is not None:
-            makerspace = lock_makerspace(makerspace.pk, role="lock_only")
+            makerspace = backed_up_here(lock_makerspace(makerspace.pk, role="lock_only"))
             if (
                 locked_run is not None
                 and str(makerspace.pk) not in locked_run.flag_snapshot

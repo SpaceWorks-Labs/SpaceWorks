@@ -6,6 +6,7 @@ for a write, so there is nothing to forge. The old per-space routes subclass the
 `profile_legacy_aliases` and only add the membership check.
 """
 
+from django.db import transaction
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import serializers
 from rest_framework.permissions import IsAuthenticated
@@ -14,12 +15,14 @@ from rest_framework.views import APIView
 
 from apps.accounts.account_kind_guards import require_member_account
 from apps.accounts.authentication import SpaceWorksJWTAuthentication
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 from . import account_profile
 from .account_profile_access import resolve_by_account
 from .account_profile_read import build_payload
 from .account_profile_serializers import AccountProfileSerializer, AccountProfileWriteSerializer
+from .models_profiles import PublicHandle
 from .public_profile_handles import claim_handle, release_handle
 from .throttles import PROFILE_LOOKUP_THROTTLES
 
@@ -93,8 +96,17 @@ class AccountHandleView(AccountOwnerView):
     @extend_schema(tags=["Member profile"], summary="Release the profile handle", request=None,
                    responses={204: None, **ERRORS})
     def delete(self, request, **kwargs):
-        release_handle(self.actor(request, **kwargs))
+        _release_in_open_spaces(self.actor(request, **kwargs))
         return Response(status=204)
+
+
+def _release_in_open_spaces(user):
+    """The release writes the redirect and the profile of the handle's space, so a frozen or read-only one refuses.
+    The space is locked first: spaces stand above accounts in the lock order."""
+    with transaction.atomic():
+        held = PublicHandle.objects.filter(user_id=user.pk).values_list("profile__membership__makerspace_id", flat=True)
+        lock_makerspaces(set(held), role="write")
+        release_handle(user)
 
 
 class ProfileByAccountView(APIView):

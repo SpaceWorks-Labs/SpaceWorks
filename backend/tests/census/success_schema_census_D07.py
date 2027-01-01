@@ -191,7 +191,9 @@ def selected_success(op, declared):
     if (name, op.method) == ("events-programme-member-application-detail", "PATCH") and 201 in declared:
         return {status: schema for status, schema in declared.items() if status != 200}
     # views_uploads.py AssetCommandView: `202 if self.action == "complete" else 200`, one class mounted per action.
-    action = getattr(getattr(op, "callback", None), "view_initkwargs", {}).get("action")
+    callback = getattr(op, "callback", None)
+    # The "complete" mounts take the class default, so it is not among the initkwargs.
+    action = getattr(callback, "view_initkwargs", {}).get("action", getattr(getattr(callback, "cls", None), "action", None))
     if action in {"complete", "abort"} and 200 in declared and 202 in declared:
         return {status: schema for status, schema in declared.items() if status == (202 if action == "complete" else 200)}
     key = {

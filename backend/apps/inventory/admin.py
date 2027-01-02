@@ -105,7 +105,9 @@ class InventoryProductAdmin(InventoryProductAdminGuards, CapacityAdminMixin, Pub
         ] + super().get_urls()
 
     def bulk_import_admin_view(self, request):
-        return bulk_import_view(self, request)
+        if request.method != "POST":
+            return bulk_import_view(self, request)
+        return self.repair_write(request, lambda: bulk_import_view(self, request))
 
     @admin.action(description=gettext_lazy("Generate QR assets for selected inventory"))
     def generate_qr_assets(self, request, queryset):

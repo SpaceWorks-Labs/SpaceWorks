@@ -20,7 +20,8 @@ from apps.accounts.reauthentication import require_recent_reauth
 from apps.accounts.services_staff_invitations import issue
 from apps.accounts.staff_account_policy import require_authority
 from apps.accounts.staff_invitation_delivery import deliver
-from django.utils.translation import gettext_lazy
+from apps.tenant_migration.models import SourceMigrationGate
+from django.utils.translation import gettext, gettext_lazy
 
 
 class CreateStaffAccountForm(forms.Form):
@@ -40,6 +41,15 @@ class CreateStaffAccountForm(forms.Form):
         self.fields["machine_ids"].choices = list(assignable_machines(space).values_list("pk", "name"))
 
 
+def _refusal(space, exc):
+    """The service's refusal as its sentence, not as the dictionary it travels in."""
+    if not isinstance(exc.detail, dict):
+        return str(exc.detail)
+    if SourceMigrationGate.objects.filter(makerspace=space, state=SourceMigrationGate.State.MIGRATED_OUT).exists():
+        return gettext("This space is closed for changes, so nothing was saved.")
+    return str(exc.detail.get("detail", exc.detail))
+
+
 class MakerspaceStaffAccountAdminMixin:
     def get_urls(self):
         return [path("<int:object_id>/staff-account/create/", self.admin_site.admin_view(self.create_staff_account_view),
@@ -56,6 +66,11 @@ class MakerspaceStaffAccountAdminMixin:
         space = self.get_object(request, str(object_id))
         if space is None or not self.has_change_permission(request, space):
             raise PermissionDenied()
+        if request.method != "POST":
+            return self._invite_staff(request, space)
+        return self.repair_write(request, lambda: self._invite_staff(request, space))
+
+    def _invite_staff(self, request, space):
         try:
             require_authority(request.user, space)
         except APIException as exc:
@@ -71,7 +86,7 @@ class MakerspaceStaffAccountAdminMixin:
                 try:
                     row, raw = issue(request.user, space.pk, **form.cleaned_data)
                 except APIException as exc:
-                    form.add_error(None, str(exc.detail))
+                    form.add_error(None, _refusal(space, exc))
                 else:
                     deliver(row, raw)
                     self.message_user(request, "Invitation sent. The person accepts it while signed in to "

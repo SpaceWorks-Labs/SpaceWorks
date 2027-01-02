@@ -49,7 +49,7 @@ CALLERS = (
     ('apps/maintenance/repairs/machine_outage_notices.py::staff_notice', '5e6e564af5709bf9a56360249055c8046ecc88853c5889fe4d6884ba826397b6'),
     ('apps/maintenance/repairs/room_outage_notices.py::booker_notice', '75e50f7d0cd6d32e6ebc04f91b44c0e74fc53c347bde5b152d4a5994138638b3'),
     ('apps/maintenance/repairs/room_outage_notices.py::staff_notice', '6693f1e3fa09e97bd0cc691233ff725007b36ec001a032d093f3793336ec9f47'),
-    ('apps/makerspaces/admin_staff_accounts.py::MakerspaceStaffAccountAdminMixin.create_staff_account_view', 'd683aec885b90106b7a6ce5fb1f615d48fda997f9ec14170ac05381c5ee57d4c'),
+    ('apps/makerspaces/admin_staff_accounts.py::MakerspaceStaffAccountAdminMixin._invite_staff', '56dfdb19de5c7e2cbd11ad102e3e9014683e83d0701ffdeb2b22ea2deb92dfab'),
     ('apps/makerspaces/archive_request_notifications.py::schedule_created', '1504e79d57cc6a028186fb0061c1edc21d147ccf0fa59343b33d55061a8a5e3b'),
     ('apps/makerspaces/archive_request_notifications.py::schedule_resolved', 'e5b76e4c2a0e46b651e1a5824ad72bb937bc25be0443098b52f84942558d73e6'),
     ('apps/makerspaces/creation_setup.py::configure_creation', 'd20b973fcbd536f0ec3dd840cdcf9d383d8a016481b6b287b19838ffad824370'),

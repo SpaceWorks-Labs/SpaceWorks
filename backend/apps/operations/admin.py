@@ -91,6 +91,11 @@ class StockTransferAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     def add_transfer_view(self, request):
         if not self.has_add_permission(request):
             raise PermissionDenied
+        if request.method != "POST":
+            return self._add_transfer(request)
+        return self.repair_write(request, lambda: self._add_transfer(request))
+
+    def _add_transfer(self, request):
         form = StockTransferAdminForm(request.POST or None)
         if request.method == "POST" and form.is_valid():
             makerspace = form.cleaned_data["source_makerspace"]

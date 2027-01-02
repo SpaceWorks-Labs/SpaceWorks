@@ -55,8 +55,9 @@ def _routes(patterns=None, prefix="", namespace=""):
             while hasattr(view, "__wrapped__"):
                 view = view.__wrapped__
             view = getattr(view, "__func__", view)
-            if view.__module__.startswith(("apps.", "config.")) and pattern.name:
-                yield namespace + pattern.name
+            if view.__module__.startswith(("apps.", "config.")):
+                # A route without a name cannot be declared below, so it is reported under its address.
+                yield namespace + pattern.name if pattern.name else f"unnamed route {prefix}{pattern.pattern}"
 
 
 def _usual():

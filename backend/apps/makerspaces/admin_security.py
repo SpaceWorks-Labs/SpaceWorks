@@ -125,6 +125,8 @@ class MakerspaceSecurityAdminMixin:
             try:
                 self._apply_security_action(request, space, form.cleaned_data)
             except (ValidationError, APIException) as exc:
+                if hasattr(exc, "admission_tenant_id"):
+                    raise  # a space closed for changes: the repair path says so in its own sentence
                 self.message_user(request, _error_message(exc), messages.ERROR)
             else:
                 self.message_user(request, "Saved.", messages.SUCCESS)

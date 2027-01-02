@@ -28,6 +28,8 @@ SERVABILITY_CALLS = {
 
 # These operations deliberately need rows that normal traffic must not serve.
 EXEMPTIONS = {
+    # Finds exactly the archived and moved spaces, and only to replace a refusal with the missing answer (F44, F45).
+    ("tenant_migration/hidden_space_answers.py", "conceal_hidden_refusal"),
     # The policy implementation necessarily contains the raw fields it centralizes.
     ("makerspaces/servability.py", "is_servable"),
     ("makerspaces/servability.py", "archived_or_inactive_makerspace_ids"),

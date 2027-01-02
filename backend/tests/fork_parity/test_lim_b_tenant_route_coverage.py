@@ -27,7 +27,7 @@ from rest_framework.viewsets import ViewSet
 from apps.accounts.models import User
 from apps.apiclients import scope_registry
 from apps.makerspaces.origin_scope_routes import MODEL_LOOKUPS
-from apps.tenant_migration import locked_request, middleware
+from apps.tenant_migration import locked_request, locked_targets, middleware
 from apps.tenant_migration.http_tenant_authority_types import WriteAuthority
 from apps.tenant_migration.http_tenant_checks import check_tenant_write_authority
 from apps.tenant_migration.http_tenant_coverage import tenant_write_coverage, tenant_write_operations
@@ -261,7 +261,7 @@ def test_tenant_writes_conceal_before_dispatch(operation, locked_tenant, setting
     monkeypatch.setattr(view_class, "check_permissions", APIView.check_permissions)
     monkeypatch.setattr(view_class, "handle_exception", APIView.handle_exception)
     monkeypatch.setattr(view_class, "finalize_response", APIView.finalize_response)
-    monkeypatch.setattr(locked_request, "refuse_missing_target", Mock(side_effect=NotFound()))
+    monkeypatch.setattr(locked_targets, "refuse_missing_target", Mock(side_effect=NotFound()))
     monkeypatch.setattr(locked_request, "admits_station_pin", create_autospec(locked_request.admits_station_pin, return_value=False))
     if match.url_name in {"kiosk-replay-prepare", "kiosk-replay-execute"}:
         monkeypatch.setattr(view_class, "locked_admission_actor", lambda view, targets: view.request.user)

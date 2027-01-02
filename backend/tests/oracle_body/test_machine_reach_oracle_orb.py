@@ -115,7 +115,7 @@ def test_the_stock_lookup_is_the_stubbed_twin_that_tells_an_out_of_reach_row_fro
     if call in {"revoke", "payment"}:
         model = MachineAccessGrant if call == "revoke" else Payment
         lookup = Mock(side_effect=lambda view, _name: get_object_or_404(model, pk=view.kwargs["pk"]))
-        monkeypatch.setattr("apps.tenant_migration.locked_request.refuse_missing_target", lookup)
+        monkeypatch.setattr("apps.tenant_migration.locked_targets.refuse_missing_target", lookup)
     else:
         monkeypatch.setattr(importlib.import_module(module), "get_or_bare_404", get_object_or_404)
     # decision 1236: the handler now rewrites the stock text too; switch that layer off so the twin still proves the lookup swap

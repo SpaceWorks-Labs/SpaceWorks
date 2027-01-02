@@ -26,7 +26,9 @@ from apps.audit.models import AuditLog
 from apps.integrations import notification_cutover
 from apps.shop.models_orders import ShopOrder
 from apps.shop.views_member import MemberShopOrderCancelView
-from apps.tenant_migration import http_tenant_registry, locked_request, middleware
+from apps.tenant_migration import (
+    hidden_space_answers, http_tenant_registry, locked_request, locked_targets, middleware,
+)
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.gate_policy_http import HTTP_EXEMPTIONS
 from apps.tenant_migration.http_tenant_authority import ACTION_CHECKS
@@ -154,14 +156,13 @@ def test_tenant_route_dispatch_uses_early_gate(route, name, method, declaration,
     monkeypatch.setattr(locked_request, "servable_queryset", lambda: SimpleNamespace(
         filter=lambda **_kwargs: SimpleNamespace(count=lambda: 1),
     ))
-    monkeypatch.setattr(locked_request, "_probe_binding", lambda *_args: None)
     monkeypatch.setattr(locked_request, "admits_station_pin", create_autospec(locked_request.admits_station_pin, return_value=False))
     monkeypatch.setattr(locked_request, "missing_target", lambda _request, route, _original: (route, Empty))
 
     def absent_refusal(_view, _name):
         raise NotFound()
 
-    monkeypatch.setattr(locked_request, "refuse_missing_target", absent_refusal)
+    monkeypatch.setattr(locked_targets, "refuse_missing_target", absent_refusal)
 
     def targets(request, resolved_match, resolved_declaration):
         assert resolved_match is match
@@ -175,6 +176,11 @@ def test_tenant_route_dispatch_uses_early_gate(route, name, method, declaration,
         yield
 
     monkeypatch.setattr(middleware, "resolve_tenant_targets", targets)
+    # A 404 is asked once more whose space it names (a hidden space's refusals look missing).
+    monkeypatch.setattr(hidden_space_answers, "resolve_tenant_targets", targets)
+    monkeypatch.setattr(hidden_space_answers, "Makerspace", SimpleNamespace(  # paused or frozen, never archived
+        objects=SimpleNamespace(filter=lambda *_args, **_kwargs: SimpleNamespace(exists=lambda: False)),
+    ))
     monkeypatch.setattr(middleware, "boundary_tenant_write", frozen)
     monkeypatch.setattr(middleware, "refusal_detail", lambda exc, _view: str(exc))  # decision 2365 reads the imprint
 

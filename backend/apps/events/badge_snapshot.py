@@ -96,6 +96,8 @@ def answer_values(event, registration, tags, form=None, forms=None):
     if not wanted:
         return {}
     allowed, has_form = form if form is not None else allowed_keys(event)
+    if has_form and not wanted & allowed:
+        return {}  # nothing may be printed, so the answers and the form's history are not read
     if not has_form and _is_snapshot(registration.custom_answers or {}):
         return {}  # the form is gone, so nothing shows which answers may be printed
     if forms is None:

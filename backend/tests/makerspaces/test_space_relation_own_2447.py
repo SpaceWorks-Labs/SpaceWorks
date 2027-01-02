@@ -5,12 +5,14 @@ import pytest
 from django.utils import timezone
 
 from apps.accounts import rbac
+from apps.accounts.rbac_actions import ORGANIZATION_GRANTABLE_ACTIONS
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, MakerspaceMembership, MakerspaceRole
 from apps.organizations.models import Organization, OrganizationMakerspace, OrganizationMembership
 from apps.tenant_migration.http_tenant_protocols import PAUSED_MEMBER_READS, PAUSED_MEMBER_WRITES, STAFF_OBJECT_ROUTES
 from tests.api_r2.test_person_credentials import _manager
 from tests.events.checkin_helpers import make_event
+from tests.fixed_roles.helpers import assign_builtin_roles
 from tests.makerspaces.test_membership_j1 import user
 from tests.makerspaces.test_space_relation_routes_r2 import _space
 from tests.makerspaces.test_stranger_walk_2447 import _routes
@@ -129,31 +131,29 @@ def test_staff_through_the_owning_organization_are_told_it_is_paused_while_it_ho
     assert real.status_code != 423
 
 
-def _own_staff_holding(space, right):
-    if right == rbac.Action.MANAGE_MAKERSPACE:
-        return _manager(space)
-    person = make_user("own-right-staff", access_status="active", account_kind="staff", staff_makerspace=space)
-    role = MakerspaceRole.objects.create(makerspace=space, name="Only", slug="only", granted_actions=[right])
-    MakerspaceMembership.track_manager("staff").create(makerspace=space, user=person, track="staff", role="custom",
-                                                       status="active", assigned_role=role)
-    return person
-
-
-@pytest.mark.parametrize("right", [rbac.Action.MANAGE_MAKERSPACE, rbac.Action.ACCEPT_REQUEST])
-def test_a_right_through_the_organization_counts_in_a_paused_space_as_the_spaces_own_does(right):
+@pytest.mark.parametrize("slug", ["space_manager", "inventory_manager"])
+def test_a_right_through_the_organization_counts_in_a_paused_space_as_the_spaces_own_does(slug):
     space = _space("org-right")
+    own = make_user("own-right-staff", access_status="active", account_kind="staff", staff_makerspace=space)
+    assign_builtin_roles(own, space, slug)
+    role = MakerspaceRole.objects.get(makerspace=space, slug=slug)
+    # "Manage space" alone, or everything of the inventory manager's that an organization may hold.
+    rights = [rbac.Action.MANAGE_MAKERSPACE] if slug == "space_manager" else sorted(
+        set(role.granted_actions) & ORGANIZATION_GRANTABLE_ACTIONS)
     organization = Organization.objects.create(name="Right org", slug="right-org")
     OrganizationMakerspace.objects.create(organization=organization, makerspace=space, relationship="owner")
     through_org = user("org-right-staff")
-    OrganizationMembership.objects.create(organization=organization, user=through_org, granted_actions=[right])
+    OrganizationMembership.objects.create(organization=organization, user=through_org, granted_actions=rights)
     loan = HardwareRequest.objects.create(makerspace=space, requester=user("org-right-borrower"),
                                           requester_username="b", status="pending_approval")
-    clients = [bearer_client(person) for person in (through_org, _own_staff_holding(space, right))]
+    clients = [bearer_client(person) for person in (through_org, own)]
+    url = f"/api/v1/admin/requests/{loan.pk}/"
+    # Both really hold something. "Manage space" alone does not read a request, even while the space is open.
+    seen = [client.get(url + "timeline").status_code for client in clients]
+    assert seen == ([403, 200] if slug == "space_manager" else [200, 200])
     _paused(space)
-    base = "/api/v1/admin/requests/{}/{}"
     for method, tail in (("get", "timeline"), ("post", "accept")):
-        org, own = (getattr(client, method)(base.format(loan.pk, tail)) for client in clients)
-        assert (org.status_code, org.content) == (own.status_code, own.content), (right, tail)
-    if right == rbac.Action.MANAGE_MAKERSPACE:  # a manager is told; the other right reads as its own staff does
-        answer = clients[0].get(base.format(loan.pk, "timeline"))
-        assert (answer.status_code, answer.json()["code"]) == (423, "space_suspended"), answer.content
+        org, theirs = (getattr(client, method)(url + tail) for client in clients)
+        assert (org.status_code, org.content) == (theirs.status_code, theirs.content), (slug, tail)
+    answer = clients[0].get(url + "timeline")
+    assert (answer.status_code, answer.json()["code"]) == (423, "space_suspended"), answer.content

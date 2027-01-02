@@ -5,6 +5,7 @@ from tests.census.r14_support_census_D13 import ok_or, raised
 from tests.census.r15_support_census_D13 import (
     D, actor, feat, fresh, gated, http_gated, request_of, seed_event, space_case,
 )
+from tests.census.r18_support_census_D13 import seed_member
 
 
 def _slack(space, key):
@@ -238,7 +239,7 @@ CASES = {
                                         features=('finance.donations', 'finance.recurring_donations')),
     'subject_makerspace': space_case(APPS + 'data_export/subject_views.py', 'SubjectExportBaseView.makerspace',
                                      ('membership', 'feature:membership.self_export'),
-                                     _subject_makerspace, modules=('membership', 'member_accounts'),
+                                     _subject_makerspace, modules=('membership', 'member_accounts'), seed=seed_member,
                                      features=('membership.self_export',)),
     # fb1d07de0 (persona-fx-setup F7): create, run and download share require_subject_access, which reads both switches.
     'subject_create': space_case(APPS + 'data_export/subject_services.py', 'require_subject_access',

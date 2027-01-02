@@ -59,8 +59,9 @@ def _renewal(space, key):
     from apps.hardware_requests.renewal_workflow import MakerspaceLoanPolicy, check_renewal
     policy = MakerspaceLoanPolicy.for_makerspace(fresh(space))
     policy.loan_renewal_mode = MakerspaceLoanPolicy.RenewalMode.AUTO
-    loan = ns(status=ACTIVE_LOAN_STATUSES[0], return_due_at=timezone.now(), requester=space._d13_person,
-              requester_id=space._d13_person.pk, makerspace=fresh(space), makerspace_id=space.pk, pk=0, renewal_count=0)
+    from apps.hardware_requests.models import HardwareRequest
+    loan = HardwareRequest(pk=0, status=ACTIVE_LOAN_STATUSES[0], return_due_at=timezone.now(), requester=space._d13_person,
+                           makerspace=fresh(space), renewal_count=0)
     try:
         check_renewal(loan, policy, actor=actor(), staff=True)
     except Exception as exc:  # noqa: BLE001 - the refusal code is the observation

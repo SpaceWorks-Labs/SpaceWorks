@@ -7,6 +7,7 @@ at the reader's own imported name and reports which one ran. Django is imported 
 """
 from tests.census.r18_support_census_D13 import APPS, actor, fresh, gated, http_gated, ns, space_case, value_case
 from tests.census.r15_support_census_D13 import expected_answer
+from tests.census.r15_support_census_D13 import CaseStop
 
 HR = APPS + 'hardware_requests/'
 
@@ -46,9 +47,11 @@ def _charge(space, key):
     from django.db import transaction
     from apps.hardware_requests.loan_charges_damage import charge_accountability
     from apps.payments.pricing.errors import PricingDisabled
+    from apps.hardware_requests.models import RequesterAccountability
     from tests.return_helpers import make_issued_request, make_product
     request = make_issued_request(space, actor(), [(make_product(space, 'D13 r25 charge'), 1)])
-    row = ns(makerspace_id=space.pk, request_id=request.pk, issue_type='none', pk=0)
+    row = RequesterAccountability(pk=0, makerspace=space, request=request,
+                                  issue_type=RequesterAccountability.IssueType.DAMAGED)
     try:
         with transaction.atomic():
             charge_accountability(row, actor(), amount=1)
@@ -109,12 +112,14 @@ def _submit_branch(space, key):
 
 
 def _submit_locked(space, key):
+    from unittest import mock
     from django.db import transaction
     from apps.hardware_requests.request_submission_locked import submit_locked
     borrower = _person(space, 'd13-r25-locked')
 
     def run():
-        with transaction.atomic():
+        with transaction.atomic(), mock.patch('apps.hardware_requests.pickup_windows.validate_window',
+                                              side_effect=CaseStop('stop before the request row')):
             submit_locked(fresh(space), [], '', requester_principal=borrower, contact_snapshot=None, audit_actor=borrower,
                           account_less_marker=None, contact_key=None, pickup_from=None, pickup_until=None, waitlist_entry_id=None)
     return gated(run, key)

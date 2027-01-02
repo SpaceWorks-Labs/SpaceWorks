@@ -69,10 +69,15 @@ def _crew_pool(space, key):
 def _resolve(space, key):
     from unittest import mock
     from django.utils import timezone
-    from apps.event_reimbursements.reminders import resolve
+    from apps.event_reimbursements.award_models import GrantAward
+    from apps.event_reimbursements.reminders import award_identity, resolve
     from apps.operations.models_reminders import ReminderSchedule
     schedule = ReminderSchedule.objects.get(pk=space._d13_r25e_schedule.pk)
     with overridden(space), mock.patch('apps.notifications.inbox.eligible_owner', return_value=True):
+        # Events off and on again pauses and resumes the programme, which re-issues the offer's deadline revision.
+        # Discovery would schedule the current one, so the reminder asks about that (in memory only).
+        award = GrantAward.objects.get(pk=int(schedule.subject.split(':')[1]))
+        schedule.subject, schedule.due_at = award_identity(award), award.accept_by
         row = resolve(fresh(space), schedule, timezone.now(), award=True)
     return 'reached' if row is not None else 'refused'
 

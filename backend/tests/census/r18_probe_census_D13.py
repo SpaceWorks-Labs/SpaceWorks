@@ -60,7 +60,7 @@ def _venue(space, key):
 def _room_step(space, key):
     from apps.events.venue_step import run_room_step
     try:
-        result = run_room_step(actor(), fresh(space), event_row(space), {'mode': 'link'})
+        result = run_room_step(actor(), fresh(space), event_row(space), {'mode': 'link', 'booking_id': 0})
     except Exception as exc:  # noqa: BLE001 - the on-phase link step failed past the switch
         expected_answer(exc)
         return 'reached'

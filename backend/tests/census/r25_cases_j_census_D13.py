@@ -65,7 +65,10 @@ def _job_settings(space, key):
     from apps.admin_api.views_machine_job_board import JobSettingsView
 
     def resolve():
-        with transaction.atomic():
+        # The shared visibility helper refuses first while the module is off; it is stood in for here so that the
+        # locked check inside `resolve` has to refuse on its own.
+        with transaction.atomic(), mock.patch('apps.admin_api.views_machine_job_board._visible_makerspace',
+                                              side_effect=lambda actor, space_id, action=None: fresh(space)):
             JobSettingsView().resolve(ns(user=actor()), space.pk, space._d13_type.pk, write=True)
     return gated(resolve, key)
 

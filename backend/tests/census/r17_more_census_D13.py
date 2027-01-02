@@ -3,6 +3,8 @@ from tests.census.r17_support_census_D13 import (
     APPS, actor, empty_list, fresh, gated, made_event, made_room, ns, quiet, sentinel, space_case, value_case,
 )
 from tests.census.r15_support_census_D13 import expected_answer
+from tests.census.r15_support_census_D13 import machine_row, seed_machine
+from tests.census.r18_support_census_D13 import queried
 
 TERM = 'd13zz'
 
@@ -24,21 +26,29 @@ def _functional_links(space, key):
 
 
 def _warranty_status(space, key):
-    from apps.machines.serializers_machines import STATUS_UNKNOWN, MachineSerializer
-    return sentinel(lambda: MachineSerializer().get_warranty_status(ns(makerspace=fresh(space))), STATUS_UNKNOWN)
+    from apps.warranty.models import Warranty
+    from apps.machines.serializers_machines import MachineSerializer
+    machine = machine_row(space)
+    return queried(lambda: MachineSerializer().get_warranty_status(machine), Warranty._meta.db_table)
 
 
 def _claims(flag):
     def call(space, key):
+        from apps.event_reimbursements.config_models import ReimbursementProgramme
         from apps.event_reimbursements.eligibility import validate_request
-        programme = ns(event=ns(makerspace=fresh(space)))
-        return coded(lambda: validate_request(programme, {}, {flag: True}), flag + '_claims_disabled')
+        from apps.events.models import Event
+        programme = ReimbursementProgramme(event=Event(makerspace=fresh(space)))
+        return coded(lambda: validate_request(programme, {'estimates': []}, {flag: True}), flag + '_claims_disabled')
     return call
 
 
 def _event_return_due(space, key):
+    from django.utils import timezone
+    from apps.events.models_loan_context import EventLoanContext
+    from apps.hardware_requests.models import HardwareRequest
     from apps.separability.equipment_context_bridge import event_return_due
-    return sentinel(lambda: event_return_due(ns(makerspace=fresh(space)), None), None)
+    loan = HardwareRequest(pk=0, makerspace=fresh(space))
+    return queried(lambda: event_return_due(loan, timezone.now()), EventLoanContext._meta.db_table)
 
 
 def _loan_event(space, key):
@@ -48,13 +58,20 @@ def _loan_event(space, key):
 
 
 def _venue_exempt(space, key):
+    from apps.accounts.models import User
     from apps.bookings.included_hours import event_venue_exempt
-    return sentinel(lambda: event_venue_exempt(ns(makerspace=fresh(space)), ns(pk=1), ns(pk=2), object()), False)
+    from apps.bookings.models import BookableSpace, Booking
+    from apps.events.models import EventBookingDecision
+    room = BookableSpace(makerspace=fresh(space))
+    return queried(lambda: event_venue_exempt(room, User(pk=0), actor(), Booking(pk=0)),
+                   EventBookingDecision._meta.db_table)
 
 
 def _record_issue(space, key):
     from apps.hardware_requests.kit_checklists import record_issue
-    return empty_list(lambda: record_issue(actor(), ns(makerspace=fresh(space)), None, []))
+    from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
+    loan = HardwareRequest(pk=0, makerspace=fresh(space))
+    return queried(lambda: record_issue(actor(), loan, None, []), HardwareRequestItem._meta.db_table)
 
 
 def _room(space):
@@ -87,20 +104,28 @@ def _photo_batch(space, key):
 
 
 def _publish_for(space, key):
+    from django.db import transaction
+    from apps.card_designs.models import CardNumberScheme
+    from apps.card_designs.models_designs import CardDesign
     from apps.card_designs.numbering_publish import publish_for
-    design = ns(domain='member_cards', plan_id=None, organization_id=None, makerspace=fresh(space),
-                makerspace_id=space.pk, title_id=None)
-    return sentinel(lambda: publish_for(actor(), design), None)
+    design = CardDesign(domain='member_cards', makerspace=fresh(space))
+
+    def run():
+        with transaction.atomic():
+            publish_for(actor(), design)
+    return queried(run, CardNumberScheme._meta.db_table)
 
 
 def _borrower_caps(space, key):
     from apps.inventory.availability_loan_limits import _borrower_caps
-    return quiet(lambda: _borrower_caps(fresh(space), object()))
+    from apps.makerspaces.models import MembershipTerm
+    return queried(lambda: _borrower_caps(fresh(space), actor()), MembershipTerm._meta.db_table)
 
 
 def _borrow_limits(space, key):
+    from apps.hardware_requests.models import HardwareRequest
     from apps.inventory.availability_loan_limits import enforce_borrow_limits
-    return sentinel(lambda: enforce_borrow_limits(fresh(space), object(), 1), None)
+    return queried(lambda: enforce_borrow_limits(fresh(space), actor(), 1), HardwareRequest._meta.db_table)
 
 
 def seed_search(space):
@@ -145,7 +170,8 @@ CASES = {
     'r17_functional_links': value_case(APPS + 'makerspaces/public_page_projection.py', 'functional_links',
                                        ('feature:loans.enabled',), _functional_links, modules=('public_inventory',)),
     'r17_warranty_status': space_case(APPS + 'machines/serializers_machines.py', 'MachineSerializer.get_warranty_status',
-                                      ('feature:machines.warranty',), _warranty_status, modules=('machines',)),
+                                      ('feature:machines.warranty',), _warranty_status, modules=('machines',),
+        seed=seed_machine),
     'r17_staff_claims': space_case(APPS + 'event_reimbursements/eligibility.py', 'validate_request',
                                    ('feature:events.staff_claims',), _claims('staff'),
                                    modules=('events', 'event_reimbursements')),

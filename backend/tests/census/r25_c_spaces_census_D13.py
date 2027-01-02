@@ -171,8 +171,12 @@ def _notice_enqueue(space, function):
 
 
 def _queue_enqueue(space, function):
+    from apps.event_reimbursements.config_models import ReimbursementProgramme
+    from apps.events.models import Event
     from apps.makerspaces.models import MakerspaceMembership
-    programme = ns(event=ns(makerspace=fresh(space), series_id=None, pk=0), event_id=0)
+    event = Event.objects.select_related('makerspace').get(pk=space._d13_event.pk)
+    event.makerspace = fresh(space)
+    programme = ReimbursementProgramme(pk=0, event=event)
     return queried(lambda: function(programme, operation_id='r25c', kind='queue'), MakerspaceMembership._meta.db_table)
 
 
@@ -209,7 +213,7 @@ CASES = {
                                     modules=REIMBURSEMENTS),
     'r25c_reimb_queue': space_case(APPS + 'event_reimbursements/queue_notices.py', 'enqueue_locked', EVENTS,
                                    _called('apps.event_reimbursements.queue_notices', 'enqueue_locked', _queue_enqueue),
-                                   modules=REIMBURSEMENTS),
+                                   modules=REIMBURSEMENTS, seed=seed_event_world),
 }
 
 SHADOW_PAIRS = (

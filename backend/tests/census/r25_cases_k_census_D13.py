@@ -73,8 +73,14 @@ def seed_public_catalogue(space):
 
 
 def _lends_in_public(space, key):
+    from unittest import mock
     from apps.hardware_requests.public_lending import lends_in_public
-    return lends_in_public(fresh(space))
+    if key != 'feature:loans.enabled':
+        return lends_in_public(fresh(space))
+    # With lending off both modules already answer off, so the feature read on the next line is never reached through
+    # them. They are held on here, so that the feature check has to refuse on its own.
+    with mock.patch('apps.makerspaces.platform.module_enabled', side_effect=lambda makerspace, module_key: True):
+        return lends_in_public(fresh(space))
 
 
 def _gives_in_public(space, key):
@@ -131,13 +137,15 @@ def _installation(space, key):
 
 
 def _sender_notice(space, key):
+    from django.test import TestCase
     from apps.integrations.sender_change_notice import tell_spaces
     from apps.makerspaces.models import Makerspace
     from apps.notifications.models import Notification
     rows = Notification.objects.filter(makerspace=space, event='platform.sender_changed')
     before = rows.count()
-    tell_spaces('organization_email', None, spaces=Makerspace.objects.filter(pk=space.pk),
-                message=lambda: ('d13 sender', 'd13 sender changed'))
+    with TestCase.captureOnCommitCallbacks(execute=True):  # the notice is written after the commit
+        tell_spaces('organization_email', None, spaces=Makerspace.objects.filter(pk=space.pk),
+                    message=lambda: ('d13 sender', 'd13 sender changed'))
     return rows.count() - before
 
 
@@ -214,14 +222,18 @@ def _reminder_source(space, key):
 
 
 def _bulk_labels(space, key):
+    from django.db import transaction
     from django.urls import reverse
     from apps.operations.models import QrPrintBatch
     from tests.return_helpers import make_product
     number = _next(space)
     product = make_product(space, 'd13 r25k label %s' % number, is_consumable=False)
     batch = QrPrintBatch.objects.create(makerspace=space, title='d13 r25k %s' % number)
-    response = space._d13_settings_client.post(reverse('qr-print-batch-items-bulk', args=[batch.pk]),
-                                               {'product_ids': [product.pk]}, format='json')
+    # Rolled back: QR management is core, and its case asserts that no audit entry is kept.
+    with transaction.atomic():
+        response = space._d13_settings_client.post(reverse('qr-print-batch-items-bulk', args=[batch.pk]),
+                                                   {'product_ids': [product.pk]}, format='json')
+        transaction.set_rollback(True)
     return (response.status_code, response.data.get('added'))
 
 
@@ -257,7 +269,7 @@ CASES = {
                            ('notifications',), _installation, reached_or_refused, modules=('mattermost',)),
     'r25k_sender_notice': D((APPS + 'integrations/sender_change_notice.py', 'tell_spaces'),
                             ('feature:events.organization_sender',), _sender_notice, lambda key, on: int(on),
-                            modules=('events', 'email'), features=('events.organization_sender',)),
+                            modules=('events', 'email', 'notifications'), features=('events.organization_sender',)),
     'r25k_stats_key': D((APPS + 'inventory/public_stats_cache.py', '_key'), ('events',), _stats_key, truthy,
                         seed=seed_stats_event),
     'r25k_quiz_offer': D((APPS + 'machines/access_grants.py', 'quiz_offer'), ('membership', QUIZ), _quiz_offer,
@@ -273,7 +285,7 @@ CASES = {
                                 modules=('membership',)),
     'r25k_reminder_source': D((APPS + 'operations/reminder_sweeper.py', '_source_enabled'),
                               ('feature:safety.incidents',), _reminder_source, truthy,
-                              features=('safety.incidents',)),
+                              modules=('notifications',), features=('safety.incidents',)),
     'r25k_bulk_labels': D((APPS + 'operations/views_qr_batch_bulk.py', 'QrPrintBatchBulkItemsView.post'),
                           ('qr_management',), _bulk_labels, lambda key, on: (201, 1), modules=('qr_print_batches',)),
     'r25k_busy_machine': D((APPS + 'presence/public_feed.py', '_busy_ids'), ('feature:machines.time_booking',),

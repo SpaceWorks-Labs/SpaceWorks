@@ -3,7 +3,8 @@ from tests.census.r17_support_census_D13 import (
     APPS, actor, empty_list, fresh, gated, made_event, made_room, ns, quiet, request_of, sentinel, space_case,
     value_case,
 )
-from tests.census.r15_support_census_D13 import expected_answer
+from tests.census.r15_support_census_D13 import expected_answer, machine_row, seed_machine
+from tests.census.r18_support_census_D13 import queried
 
 
 def _live_event(space, key):
@@ -11,26 +12,40 @@ def _live_event(space, key):
     return live_event(space._d13_event.pk) is not None
 
 
+def _room_of(space):
+    from apps.bookings.models import BookableSpace
+    room = BookableSpace.objects.get(pk=space._d13_room.pk)
+    room.makerspace = fresh(space)
+    return room
+
+
 def _tentative(space, key):
     from datetime import datetime, timezone
     from apps.bookings.event_holds import tentative_booking_ids
     moment = datetime(2026, 1, 1, tzinfo=timezone.utc)
-    return empty_list(lambda: tentative_booking_ids(ns(makerspace=fresh(space)), moment, moment))
+    return queried(lambda: tentative_booking_ids(_room_of(space), moment, moment), 'bookings_booking')
 
 
 def _event_labels(space, key):
     from apps.bookings.event_labels import event_labels
-    return sentinel(lambda: event_labels(actor(), fresh(space), [object()]), {})
+    from apps.bookings.models import Booking
+    return queried(lambda: event_labels(actor(), fresh(space), [1]), Booking._meta.db_table)
 
 
 def _events_section(space, key):
     from apps.inventory.public_stats_events import events_section
-    return sentinel(lambda: events_section(fresh(space), object()), None)
+    from apps.inventory.public_stats_period import period_window
+    return sentinel(lambda: events_section(fresh(space), period_window(fresh(space), 'all')), None)
 
 
 def _scope_badges(space, key):
+    from apps.events.models import EventRegistration
+    from apps.makerspaces.models import AccountProfile, MakerspaceMembership
+    from apps.makerspaces.profile_activity_public import SpaceScope
     from apps.makerspaces.profile_history_public import _scope_badges
-    return quiet(lambda: _scope_badges(ns(membership=ns(makerspace=fresh(space))), {}))
+    account = AccountProfile(pk=0, user=actor(), show_events=True)
+    scope = SpaceScope(account, MakerspaceMembership(makerspace=fresh(space), user=account.user))
+    return queried(lambda: _scope_badges(scope, {}), EventRegistration._meta.db_table)
 
 
 def _included_hours(space, key):
@@ -39,39 +54,57 @@ def _included_hours(space, key):
 
 
 def _presence_booking(space, key):
+    from django.utils import timezone
+    from apps.bookings.models import Booking
+    from apps.presence.models import PresenceSession
     from apps.presence.related import _booking
-    return sentinel(lambda: _booking(actor(), fresh(space), ns(), None), None)
+    now = timezone.now()
+    session = PresenceSession(makerspace=fresh(space), account=actor(), started_at=now)
+    return queried(lambda: _booking(actor(), fresh(space), session, now), Booking._meta.db_table)
 
 
 def _presence_event(space, key):
+    from apps.events.models import Event, EventRegistration
+    from apps.presence.models import PresenceSession
     from apps.presence.related import _event
-    return sentinel(lambda: _event(actor(), fresh(space), ns(event_registration=ns())), None)
+    event = Event.objects.select_related('makerspace').get(pk=space._d13_event.pk)
+    session = PresenceSession(makerspace=fresh(space), account=actor(),
+                              event_registration=EventRegistration(event=event))
+    return sentinel(lambda: _event(actor(), fresh(space), session), None)
 
 
 def _event_cards(space, key):
+    from apps.events.models import Event
     from apps.makerspaces.public_page_derived import event_cards
-    return sentinel(lambda: event_cards('makerspace', fresh(space), page=None), ([], 0))
+    return queried(lambda: event_cards('makerspace', fresh(space), page=1), Event._meta.db_table)
 
 
 def _check_out(space, key):
+    from django.utils import timezone
+    from apps.machines.models import MachineSession
     from apps.machines.sessions_sweep import _check_out
-    return sentinel(lambda: _check_out(ns(makerspace=fresh(space)), None), None)
+    from apps.presence.models import PresenceSession
+    now = timezone.now()
+    session = MachineSession(makerspace=fresh(space), member=actor(), started_at=now)
+    return queried(lambda: _check_out(session, now), PresenceSession._meta.db_table)
 
 
 def _maintenance_link(space, key):
     from apps.bookings.admission_readiness import _maintenance_link
     checks = [{'code': 'machine_repair', 'state': 'd13-blocked'}]
-    return sentinel(lambda: _maintenance_link(actor(), ns(makerspace=fresh(space), pk=1, is_active=True), checks), None)
+    return sentinel(lambda: _maintenance_link(actor(), machine_row(space), checks), None)
 
 
 def _loan_due(space, key):
     from apps.events.calendar_feed_combined import _loan_due_components
-    return empty_list(lambda: _loan_due_components(fresh(space), object()))
+    from apps.hardware_requests.models import HardwareRequest
+    return queried(lambda: _loan_due_components(fresh(space), actor()), HardwareRequest._meta.db_table)
 
 
 def _term_end(space, key):
     from apps.events.calendar_feed_combined import _term_end_components
-    return empty_list(lambda: _term_end_components(fresh(space), object()))
+    from apps.makerspaces.models import MembershipTerm
+    return queried(lambda: _term_end_components(fresh(space), actor()), MembershipTerm._meta.db_table)
 
 
 def _calendar_maintenance(space, key):
@@ -156,7 +189,8 @@ def _require_inside(space, key):
 CASES = {
     'r17_live_event': value_case(APPS + 'accounts/services_event_grants.py', 'live_event', ('events',), _live_event,
                                  seed=made_event),
-    'r17_tentative_ids': space_case(APPS + 'bookings/event_holds.py', 'tentative_booking_ids', ('events',), _tentative),
+    'r17_tentative_ids': space_case(APPS + 'bookings/event_holds.py', 'tentative_booking_ids', ('events',), _tentative,
+                                    seed=made_room),
     'r17_event_labels': space_case(APPS + 'bookings/event_labels.py', 'event_labels', ('events',), _event_labels),
     'r17_events_section': space_case(APPS + 'inventory/public_stats_events.py', 'events_section', ('events',),
                                      _events_section),
@@ -165,12 +199,13 @@ CASES = {
     'r17_included_hours': space_case(APPS + 'makerspaces/member_allowances.py', '_included_hours', ('bookings',),
                                      _included_hours),
     'r17_presence_booking': space_case(APPS + 'presence/related.py', '_booking', ('bookings',), _presence_booking),
-    'r17_presence_event': space_case(APPS + 'presence/related.py', '_event', ('events',), _presence_event),
+    'r17_presence_event': space_case(APPS + 'presence/related.py', '_event', ('events',), _presence_event,
+                                     seed=made_event),
     'r17_event_cards': space_case(APPS + 'makerspaces/public_page_derived.py', 'event_cards', ('events',), _event_cards),
     'r17_check_out': space_case(APPS + 'machines/sessions_sweep.py', '_check_out', ('presence',), _check_out),
     'r17_maintenance_link': space_case(APPS + 'bookings/admission_readiness.py', '_maintenance_link',
                                        ('feature:machines.maintenance',), _maintenance_link, modules=('machines',),
-                                       features=('machines.maintenance',)),
+                                       features=('machines.maintenance',), seed=seed_machine),
     'r17_loan_due': space_case(APPS + 'events/calendar_feed_combined.py', '_loan_due_components', ('request_workflow',),
                                _loan_due),
     'r17_term_end': space_case(APPS + 'events/calendar_feed_combined.py', '_term_end_components', ('membership',),

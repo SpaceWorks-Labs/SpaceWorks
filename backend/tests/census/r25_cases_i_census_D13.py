@@ -51,8 +51,9 @@ def seed_machine_use(space):
     bucket = ServiceBucket.objects.create(machine=row, name='d13 activity')
     MachineServiceRequest.objects.create(makerspace=space, bucket=bucket, requester=member, member=member,
                                          assigned_machine=row, title='d13 activity job')
+    # Finished: a space cannot turn sessions or machines off while one is still running.
     MachineSession.objects.create(makerspace=space, machine=row, machine_type=row.machine_type, member=member,
-                                  source='staff', started_at=timezone.now())
+                                  source='staff', started_at=timezone.now(), ended_at=timezone.now())
 
 
 def seed_people(space):

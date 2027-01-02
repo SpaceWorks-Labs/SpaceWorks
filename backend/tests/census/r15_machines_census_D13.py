@@ -107,14 +107,25 @@ def _open_access(space, key):
                       {'open_to_all_members': True})
 
 
+def _create_machine_type(space, key):
+    """The route reads the module twice: before validating, and again under the space lock. Each must refuse alone."""
+    from unittest import mock
+    call = _http('post', 'admin-machine-types', _pk,
+                 {'name': 'D13 type', 'slug': 'd13-type',
+                  'capability_config': {'metering_unit': 'minutes', 'requires_booking': False}})
+    first = call(space, key)
+    with mock.patch('apps.admin_api.views_machine_types.require_module', side_effect=lambda *args: None):
+        locked = call(space, key)
+    return first if first == locked else 'the two reads disagree'
+
+
 CASES = {
     'machines_list': space_case(ADMIN + 'views_machines.py', 'MachineListCreateView.get', MACHINES,
                                 _http('get', 'admin-machines', _pk)),
     'machine_types_list': space_case(ADMIN + 'views_machine_types.py', 'MachineTypeListCreateView.get', MACHINES,
                                      _types_list, seed=seed_outsider),
     'machine_types_create': space_case(ADMIN + 'views_machine_types.py', 'MachineTypeListCreateView.post', MACHINES,
-                                       _http('post', 'admin-machine-types', _pk,
-                                             {'name': 'D13 type', 'slug': 'd13-type'})),
+                                       _create_machine_type),
     'machine_type_patch': space_case(ADMIN + 'views_machine_types.py', 'MachineTypeDetailView.patch', MACHINES,
                                      _http('patch', 'admin-machine-type-detail', lambda s: (s.pk, 1))),
     'operator_candidates': space_case(ADMIN + 'views_machine_candidates.py', 'MachineOperatorCandidatesView.get',

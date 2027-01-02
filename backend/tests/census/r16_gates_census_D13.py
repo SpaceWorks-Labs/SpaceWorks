@@ -6,6 +6,8 @@ from tests.census.r16_support_census_D13 import (
     actor, empty_list, feat, fresh, gated, gated_any, http_gated, invalid, not_found, request_of, seed_event, space_case,
     stand_in,
 )
+from tests.census.r15_support_census_D13 import CaseStop
+from tests.census.r18_support_census_D13 import queried
 
 APPS = 'apps/'
 
@@ -29,18 +31,23 @@ def _admission_space(space, key):
     return gated(lambda: AdminMembershipAdmissionView()._space(request_of(), space.pk), key)
 
 
-def _perform_create(view_class):
+def _perform_create(view_class, serializer=None):
     def call(space, key):
         view = view_class()
         view.kwargs = {'makerspace_id': space.pk}
         view.request = request_of()
-        return gated(lambda: view.perform_create(None), key)
+        return gated(lambda: view.perform_create(serializer), key)
     return call
 
 
 def _product_create(space, key):
+    from unittest import mock
+    from apps.admin_api.serializers_inventory import InventoryProductAdminCreateSerializer
     from apps.admin_api.views_inventory_products import InventoryListCreateView
-    return _perform_create(InventoryListCreateView)(space, key)
+    serializer = InventoryProductAdminCreateSerializer()
+    serializer._validated_data, serializer._errors = {}, {}
+    with mock.patch.object(serializer, 'save', side_effect=CaseStop('stop before the row')):
+        return _perform_create(InventoryListCreateView, serializer)(space, key)
 
 
 def _invitation_authority(space, key):
@@ -132,7 +139,9 @@ def _event_default(space, key):
 
 def _issue_expectations(space, key):
     from apps.hardware_requests.kit_checklists import issue_expectations
-    return empty_list(lambda: issue_expectations(stand_in(space)))
+    from apps.hardware_requests.models import HardwareRequest, HardwareRequestItem
+    loan = HardwareRequest(pk=0, makerspace=fresh(space))
+    return queried(lambda: issue_expectations(loan), HardwareRequestItem._meta.db_table)
 
 
 def _subject_makerspace(space, key):

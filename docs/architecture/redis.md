@@ -119,6 +119,11 @@ For an outside Redis: use `noeviction` or `volatile-lru` on the instance that ho
 `allkeys-*`. To give the cache its own eviction policy, point `CACHE_URL` at a second instance with
 `allkeys-lru`. Turn on AOF or RDB persistence for the broker.
 
+A second cache instance needs persistence too if it restarts every day: `backup:nightly-due-since`
+(`backup/space_backup_schedule.py`, 7 days, renewed by every tick) holds since when a space has been due for its
+nightly backup. Losing it every night would silence the "no automatic backup for a whole night" alert. The
+backup schedule page reads the database, so it still counts those spaces.
+
 ## Security
 
 - The bundled Redis listens only on the private Compose network and is never published on a host port.

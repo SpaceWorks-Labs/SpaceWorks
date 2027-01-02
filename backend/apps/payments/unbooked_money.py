@@ -18,8 +18,7 @@ from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_makerspace
-from apps.makerspaces.models import Makerspace
-from apps.payments.models import Payment, ProcessedStripeEvent
+from apps.payments.models import MakerspacePaymentSettings, Payment, ProcessedStripeEvent
 from apps.payments.money import minor_unit_exponent
 from apps.payments.provider_values import provider_value as _value
 from apps.payments.unbooked_money_facts import razorpay_money, stripe_money  # noqa: F401  (callers import here)
@@ -47,12 +46,19 @@ def _everywhere():
 
 
 def names_another_space(makerspace, money):
-    """A shared provider account sends each space the other's money: that space is told, not this one."""
+    """Spaces that share a provider account are each sent the other's money: the named one is told, not this one.
+
+    The number alone proves nothing: after a move it can be another space's on this server. A connected
+    account (``money.account``) belongs to one space, so nothing it sends is another's.
+    """
     named = _digits(money.metadata, "makerspace_id")
-    if makerspace is None or named is None or named == makerspace.pk:
+    if makerspace is None or money.account or named is None or named == makerspace.pk:
         return False
+    field = "razorpay_key_id" if money.provider == Payment.Provider.RAZORPAY else "stripe_publishable_key"
     with _everywhere():
-        return Makerspace.objects.filter(pk=named).exists()  # an id from another server names nobody here
+        rows = MakerspacePaymentSettings.objects
+        key = rows.filter(makerspace_id=makerspace.pk).values_list(field, flat=True).first()
+        return bool(key) and rows.filter(makerspace_id=named, **{field: key}).exists()
 
 
 def _known(money):

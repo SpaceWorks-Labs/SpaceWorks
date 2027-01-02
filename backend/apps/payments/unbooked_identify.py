@@ -10,6 +10,7 @@ from dataclasses import replace
 from django.db import transaction
 from django.db.models import Q
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces.models import Makerspace
 from apps.payments.models import MakerspacePaymentSettings, Payment
 from apps.payments.models_settings import PlatformStripeConnectSettings
@@ -17,7 +18,7 @@ from apps.payments.provider_time import locked_provider_time
 from apps.payments.provider_values import provider_value as _value
 from apps.payments.resolution import PaymentSource, stripe_keys_retained
 from apps.payments.stripe_client import retrieve_payment_intent
-from apps.payments.unbooked_money import leave_trace, names_another_space, ours, report_moved, tell
+from apps.payments.unbooked_money import leave_trace, names_another_space, ours, tell
 from apps.payments.unbooked_money_facts import Money
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 
@@ -26,7 +27,12 @@ FACTS = ("kind", "event_id", "reference", "amount_minor", "currency", "once", "i
 
 
 def ask(makerspace, money):
-    """Queue the question once the webhook's own work is committed."""
+    """Queue the question once the webhook's own work is committed.
+
+    While the space is paused for a move this raises, so the event is refused and the provider sends it again.
+    """
+    with transaction.atomic():
+        lock_makerspace(makerspace.pk, role="write")
     facts = {name: getattr(money, name) for name in FACTS}
 
     def send():
@@ -55,8 +61,8 @@ def identify(makerspace_id, facts, *, read=True):
     try:
         tell(makerspace, money)
     except SourceMigrationGateClosed:
-        report_moved(makerspace, money)
-        leave_trace(money)
+        # Paused since the webhook was answered, so the provider will not send it again: the operator hears it.
+        tell(None, money)
 
 
 def _intent_metadata(makerspace, money):

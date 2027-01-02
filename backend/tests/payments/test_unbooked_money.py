@@ -8,7 +8,7 @@ from apps.audit.models import AuditLog
 from apps.notifications.models import Notification
 from apps.payments.models import Payment
 from tests.payments.test_webhook_during_a_move import (
-    _closed_gate, _connect_debt, _debt, _post_stripe, _razorpay_debt, _session, _stripe_event)
+    _closed_gate, _connect_debt, _debt, _open, _post_stripe, _razorpay_debt, _session, _stripe_event)
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -178,6 +178,8 @@ def test_an_event_that_names_another_space_here_is_left_to_that_space(caplog):
 
     space, _payment, _deliver = _debt("donation", "shared-two")
     other = make_space("shared-other")
+    _keys(space, "pk_one_account")
+    _keys(other, "pk_one_account")
     notes = {"payment_id": "999999", "makerspace_id": str(other.pk)}
     event = _stripe_event("evt_theirs", "charge.refunded", {
         "id": "ch_t", "payment_intent": "pi_theirs", "amount_refunded": 100, "currency": "inr", "metadata": notes})
@@ -221,3 +223,58 @@ def test_a_moved_spaces_connect_money_that_matches_nothing_is_told_to_the_operat
         response = _post_stripe(reverse("stripe-connect-webhook"), event, "whsec_connect")
         assert not 200 <= response.status_code < 300
     assert _entries("payment.money_for_moved_space").count() == 1
+
+
+def _keys(space, publishable):
+    from apps.payments.models import MakerspacePaymentSettings
+
+    MakerspacePaymentSettings.objects.update_or_create(
+        makerspace=space, defaults={"stripe_publishable_key": publishable})
+
+
+def test_a_space_number_that_is_another_space_with_another_account_here_is_told():
+    from tests.audit_mac_helpers import make_space
+
+    space, _payment, _deliver = _debt("donation", "moved-number")
+    other = make_space("number-taken")
+    _keys(space, "pk_mine")
+    _keys(other, "pk_theirs")
+    event = _stripe_event("evt_old_number", "charge.refunded", {
+        "id": "ch_n", "payment_intent": "pi_before_move", "amount_refunded": 100, "currency": "inr",
+        "metadata": {"payment_id": "999999", "makerspace_id": str(other.pk)}})
+    assert _post_stripe(reverse("stripe-webhook", args=[space.public_code]), event).status_code == 200
+    assert _entries().get().makerspace_id == space.pk
+
+
+def _frozen_dispute(slug):
+    """A Connect dispute of an unknown payment, for a space paused for a move."""
+    from apps.payments.models import MakerspacePaymentSettings
+
+    space, _payment, _deliver = _connect_debt(slug)
+    account = "acct_" + slug.replace("-", "")
+    MakerspacePaymentSettings.objects.update_or_create(makerspace=space, defaults={"connect_account_id": account})
+    event = _stripe_event("evt_" + slug, "charge.dispute.created", {
+        "id": "du_f", "payment_intent": "pi_frozen", "amount": 100, "currency": "usd", "metadata": {}},
+        account=account)
+    return space, _closed_gate(space), lambda: _post_stripe(
+        reverse("stripe-connect-webhook"), event, "whsec_connect")
+
+
+def test_a_dispute_during_the_pause_is_refused_and_told_when_it_comes_again():
+    space, gate, deliver = _frozen_dispute("frozen-dispute")
+    with mock.patch("apps.payments.unbooked_identify.retrieve_payment_intent", side_effect=TimeoutError()) as read:
+        assert not 200 <= deliver().status_code < 300
+        assert not read.called and not _entries().exists()
+        _open(gate)
+        assert deliver().status_code == 200
+    assert _entries().get().makerspace_id == space.pk
+
+
+def test_a_pause_that_begins_after_the_answer_still_reaches_the_operator():
+    from apps.payments.unbooked_identify import identify
+
+    space, _gate, _deliver = _frozen_dispute("frozen-later")
+    facts = {"kind": "disputed", "event_id": "evt_later", "reference": "pi_later", "amount_minor": 100,
+             "currency": "usd", "once": "evt_later", "intent": "pi_later", "account": ""}
+    identify(space.pk, facts, read=False)
+    assert _entries().get().makerspace_id is None

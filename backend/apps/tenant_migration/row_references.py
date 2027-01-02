@@ -11,6 +11,7 @@ from .closure_references import (
     MissingReferenceDisposition,
 )
 from .insertion_errors import PrimaryKeyMapUnavailable
+from .soft_references import stays_behind
 from .target_projection import FK_POLICIES, ReferenceDisposition
 
 
@@ -64,6 +65,10 @@ def _remap_foreign_keys(model, source, row, job, pk_map, target, references):
                     model._meta.label, field.name, source, references
                 ):
                     row[field.column] = None
+                elif field.null and stays_behind(field.related_model._meta.label, source_value, references):
+                    row[field.column] = None
+                    references.absent_references.add(
+                        (model._meta.label, field.related_model._meta.label, str(source_value)))
                 else:
                     raise
     return True

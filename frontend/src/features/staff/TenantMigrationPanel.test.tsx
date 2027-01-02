@@ -339,7 +339,8 @@ describe("TenantMigrationPanel cutover", () => {
     const report = screen.getByRole("region", { name: "Import verification report" });
     if (shown) {
       expect(report).toHaveTextContent("5 references named records that were not in the archive, so they lead nowhere here.");
-      expect(report).not.toHaveTextContent(/hid(e|den)|deleted/i);
+      expect(within(report).getByText("boxes.QrCode → makerspaces.MemberCard").nextSibling).toHaveTextContent("2");
+      expect(within(report).getByText(/^5 references named records/)).not.toHaveTextContent(/hid(e|den)|deleted/i);
     } else expect(report).not.toHaveTextContent("not in the archive");
   });
 

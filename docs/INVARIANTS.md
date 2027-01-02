@@ -605,6 +605,9 @@ space answers a person without standing there with the same status, code and bod
   Mattermost, Discord and signed-webhook rooms get no row at the target, nor do their scopes; their history keeps the old
   number as text. The import report, a dump's manifest (`left_behind.alert_rooms`), the command and the dump's page in
   `/control/` name them by channel and label, never by address. Telegram rooms travel switched off.
+- **A link never stops a move because of a record that stays behind (`tenant_migration/soft_references.py:stays_behind`).** An
+  open application or an unfinished upload never travels. A link to one that may be empty arrives empty; a row that needs it
+  stays behind too. The report counts both by kind. Any other missing record still stops the import.
 - **History never stops a move because of a record that stays behind (`tenant_migration/semantic_remap.py:audit_target`).** An
   entry about a record the archive does not hold, or that the import left out, keeps the old number as text. The import drops a
   row only through `row_dispositions.leave_out`, which remembers it, and inserts history last. A record that is there, was not

@@ -216,7 +216,8 @@ function StopForGood({ tenantName, retired = false, pending, disabled = false, c
 
 function VerificationReportView({ report, loading, error }: { report?: VerificationReport; loading: boolean; error: unknown }) {
   // Deleted there, or a kind that never travels: the archive cannot say which.
-  const notInArchive = (report?.deleted_record_references ?? []).reduce((sum, row) => sum + row.count, 0);
+  const missing = report?.deleted_record_references ?? [];
+  const notInArchive = missing.reduce((sum, row) => sum + row.count, 0);
   return (
     <section className="mt-3 rounded-md border border-line bg-accent-soft p-3" aria-label={t`Import verification report`}>
       <h4 className="title-section">{t`Verification report`}</h4>
@@ -227,10 +228,10 @@ function VerificationReportView({ report, loading, error }: { report?: Verificat
         <div className="mt-2 grid gap-2 @2xl:grid-cols-3">
           {(["imported", "resolved", "dropped"] as const).map((key) => <div className="rounded border border-line bg-bg p-2" key={key}><p className="eyebrow">{{ imported: t`imported`, resolved: t`resolved`, dropped: t`dropped` }[key]}</p><ReportCounts counts={report[key]} /></div>)}
         </div>
-        {notInArchive ? <p className="mt-2 text-sm text-muted">{plural(ph({ notInArchive }), {
+        {notInArchive ? <><p className="mt-2 text-sm text-muted">{plural(ph({ notInArchive }), {
           one: "# reference named a record that was not in the archive, so it leads nowhere here.",
           other: "# references named records that were not in the archive, so they lead nowhere here.",
-        })}</p> : null}
+        })}</p><ReportCounts counts={Object.fromEntries(missing.map(row => [`${row.record} → ${row.deleted_record}`, row.count]))} /></> : null}
         <MoveLeftOutNotes report={report} />
         <StaffRolesLeftOut report={report} />
       </> : null}

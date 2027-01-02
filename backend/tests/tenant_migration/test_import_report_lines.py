@@ -14,9 +14,11 @@ DELETED = {"record": "boxes.QrCode", "deleted_record": "makerspaces.MemberCard",
     ({}, []),
     ({"deleted_record_references": [], "unresolved_audit_meta_ids": 0}, []),
     ({"deleted_record_references": [DELETED]},
-     ["1 reference named records that were not in the archive, so it leads nowhere here."]),
+     ["1 reference named records that were not in the archive, so it leads nowhere here.",
+      "- 1 from boxes.QrCode to makerspaces.MemberCard."]),
     ({"deleted_record_references": [DELETED, {**DELETED, "count": 2}], "unresolved_audit_meta_ids": 4},
      ["3 references named records that were not in the archive, so they lead nowhere here.",
+      "- 1 from boxes.QrCode to makerspaces.MemberCard.", "- 2 from boxes.QrCode to makerspaces.MemberCard.",
       "4 ids inside the audit history could not be matched to a record, so they are kept as the old server's number."]),
 ])
 def test_one_line_for_each_count_above_zero(report, said):
@@ -34,6 +36,7 @@ def test_the_command_prints_them_after_the_import(tmp_path, monkeypatch):
     monkeypatch.setattr("apps.tenant_migration.selfhost_move_import.import_selfhost_move", lambda *_a, **_k: job)
     call_command("import_portable_tenant_dump", "--archive", str(archive), "--sha256", "0" * 64, "--actor-id", "1",
                  stdout=out)
-    imported, counted = out.getvalue().splitlines()
+    imported, counted, kind = out.getvalue().splitlines()
     assert "Imported Moved as /moved" in imported
     assert counted == "1 reference named records that were not in the archive, so it leads nowhere here."
+    assert kind == "- 1 from boxes.QrCode to makerspaces.MemberCard."

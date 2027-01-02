@@ -14,6 +14,7 @@ from .closure_references import (
     MissingReferenceDisposition,
 )
 from .row_conditions import condition_matches
+from .soft_references import needs_one_that_stays_behind
 from .target_projection import ROW_POLICIES, RowDisposition, SEEDED_RESOLUTIONS
 from apps.backup.capture_managers import every_row
 
@@ -149,7 +150,7 @@ def preallocate_model(
                 leave_out(label, source_pk(model, row), references, accounting)
                 continue
         disposition = row_disposition(label, row, references)
-        if disposition == "drop":
+        if disposition == "drop" or needs_one_that_stays_behind(model, row, references):
             leave_out(label, source_pk(model, row), references, accounting)
             continue
         required_identities.add_row(model, row)

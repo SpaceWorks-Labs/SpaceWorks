@@ -37,6 +37,8 @@ def report_lines(report):
     if missing:
         yield (f"{missing} reference{'s' if missing > 1 else ''} named records that were not in the archive, "
                f"so {'they lead' if missing > 1 else 'it leads'} nowhere here.")
+        for row in report["deleted_record_references"]:
+            yield f"- {row['count']} from {row['record']} to {row['deleted_record']}."
     if unmatched:
         yield (f"{unmatched} id{'s' if unmatched > 1 else ''} inside the audit history could not be matched to a record, "
                f"so {'they are' if unmatched > 1 else 'it is'} kept as the old server's number.")

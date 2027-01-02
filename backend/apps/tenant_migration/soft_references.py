@@ -14,6 +14,7 @@ from contextlib import contextmanager
 from django.apps import apps
 
 from .insertion_errors import PrimaryKeyMapUnavailable
+from .target_projection import FK_POLICIES, ROW_POLICIES, ReferenceDisposition, RowDisposition
 
 # Nullable columns that hold one record's number and need nothing else done to the row.
 PLAIN_REFERENCES = {
@@ -79,6 +80,38 @@ def optional_reference(source_label, target_label, value, pk_map, references):
 def is_absent(target_label, value, references):
     archived = getattr(references, "archived", None)  # a caller without an archive cannot tell: stay strict
     return archived is not None and not archived(target_label, value)
+
+
+def stays_behind(target_label, value, references):
+    """A record that exists on the old server and gets no row here, on purpose.
+
+    Either the import left it out, or it is of a kind that only partly travels (an open application, an upload
+    that was never finished) and the export left it out already. Any other missing record is a fault.
+    """
+    if str(value) in getattr(references, "left_out", {}).get(target_label, ()):
+        return True
+    policy = ROW_POLICIES.get(target_label)
+    return bool(policy and policy.disposition is RowDisposition.DROP and is_absent(target_label, value, references))
+
+
+def needs_one_that_stays_behind(model, row, references):
+    """Whether a row cannot stand here, because a link it must have names such a record. The report counts it.
+
+    A membership is not asked about: whoever is moved without one is checked before the import starts, and a row
+    that still needs it must stop the move (`identity_decision_validation`).
+    """
+    for field in model._meta.local_concrete_fields:
+        if not field.is_relation or field.null or not row.get(field.attname):
+            continue
+        target = field.related_model._meta.label
+        policy = FK_POLICIES.get((model._meta.label, field.name))
+        if target == "makerspaces.MakerspaceMembership" or (
+                policy and policy.disposition is not ReferenceDisposition.REMAP_RESOLVED):
+            continue
+        if stays_behind(target, row[field.attname], references):
+            references.absent_references.add((model._meta.label, target, str(row[field.attname])))
+            return True
+    return False
 
 
 def inert_id(target_label, value, pk_map, references):

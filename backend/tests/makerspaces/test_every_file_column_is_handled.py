@@ -128,11 +128,14 @@ def test_a_capture_filter_on_a_state_is_known_to_the_row_rules(space):
 
 def test_a_purge_names_the_upload_copy_of_a_face_or_a_repair_photo_too(space, django_user_model):
     """No database rule forbids a photo whose upload copy was never cleaned up, so both are deleted."""
+    from apps.bookings.models import BookableSpace
     from apps.maintenance.models import IssuePhoto, IssueReport
     from apps.makerspaces.models import MemberCard
     from apps.makerspaces.module_purge_collectors_membership import membership_private_keys
 
-    issue = IssueReport.objects.create(makerspace=space, area="machines", subject_type="machine", title="Broken belt")
+    room = BookableSpace.objects.create(makerspace=space, name="Room")
+    issue = IssueReport.objects.create(makerspace=space, area="rooms", subject_type="bookable_space", room=room,
+                                       title="Broken lamp")
     IssuePhoto.objects.create(issue=issue, stage="reported", object_key="repairs/1/a.png", content_type="image/png",
                               size_bytes=9)
     MemberCard.objects.create(makerspace=space, card_number=1, photo_object_key="member-cards/1/a.png",

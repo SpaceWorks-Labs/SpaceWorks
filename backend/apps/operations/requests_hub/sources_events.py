@@ -13,6 +13,7 @@ from django.db.models.functions import Coalesce
 from apps.accounts import rbac
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.makerspaces.platform import module_enabled
+from apps.payments.payout_session import own_payout_session
 
 from .registry import Source, hub_row
 
@@ -126,12 +127,14 @@ REIMBURSEMENT_REQUEST = Source(
     key="reimbursement_request", area="events", statuses=("requested", "waitlisted"), status_field="state",
     available=_reimbursements_on, queryset=_grant_requests, project=_travel(lambda: REIMBURSEMENT_REQUEST, "requests"),
     created="hub_created_at", requester="member", search=("event__title",),
+    session=own_payout_session,
 )
 
 REIMBURSEMENT_CLAIM = Source(
     key="reimbursement_claim", area="events", statuses=("submitted", "under_review"), status_field="state",
     available=_reimbursements_on, queryset=_claims, project=_travel(lambda: REIMBURSEMENT_CLAIM, "claims"),
     created="hub_created_at", requester="member", search=("event__title",),
+    session=own_payout_session,
 )
 
 SOURCES = (EVENT_REGISTRATION, EVENT_COLLABORATION, REIMBURSEMENT_REQUEST, REIMBURSEMENT_CLAIM)

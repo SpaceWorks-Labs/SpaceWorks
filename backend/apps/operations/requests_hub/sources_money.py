@@ -9,6 +9,7 @@ checker scope with its member-unit narrowing for settlements, and VIEW_FINANCE f
 
 from apps.accounts import rbac
 from apps.makerspaces.platform import feature_enabled, module_enabled
+from apps.payments.payout_session import full_session
 
 from .registry import Source, hub_row
 
@@ -106,7 +107,7 @@ def _payouts(actor, space, now):
 EVENT_PAYOUT = Source(
     key="event_payout", area="money", statuses=("open",), status_field="state",
     available=lambda actor, space: rbac.can(actor, A.VIEW_FINANCE, space.pk), queryset=_payouts,
-    requester="owner_member", search=("event_title_snapshot",),
+    requester="owner_member", search=("event_title_snapshot",), session=full_session,
     project=lambda row, now: hub_row(EVENT_PAYOUT, row, title=row.event_title_snapshot, status=row.state,
                                      created_at=row.created_at,
                                      requester=row.owner_member, now=now, tab="payments", filters={}),

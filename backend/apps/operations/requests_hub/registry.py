@@ -51,6 +51,8 @@ class Source:
     member_requester: bool = False
     # Optional `(queryset, mode, actor) -> queryset` for an assignment that is not a single FK (repairs).
     assign_filter: Callable | None = None
+    # Decisions 2472, 2474: the sessions that may read this type, as the type's own page asks; None means every session.
+    session: Callable | None = None
     # The requester displayed when the primary relation is unset.
     requester_fallback: str | None = None
 

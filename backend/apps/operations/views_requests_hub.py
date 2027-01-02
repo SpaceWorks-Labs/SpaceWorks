@@ -15,7 +15,7 @@ from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.servability import servable_queryset
-from apps.operations.requests_hub import SOURCES, available_sources
+from apps.operations.requests_hub import SOURCES, sources_for
 from apps.operations.requests_hub.listing import ASSIGNED, MAX_PAGE, ORDERINGS, build_hub
 from apps.operations.serializers_requests_hub import RequestsHubSerializer
 
@@ -46,7 +46,8 @@ class RequestsHubView(APIView):
         description=("One paginated list over the types the caller's own actions cover (loan requests, membership "
                      "applications, bookings, event registrations, machine jobs, repairs, refunds and more). Each "
                      "type is gated by its module/capability and its rbac action, and its rows are narrowed through "
-                     "the Auth module. `types` gives per-type `pending` (unfiltered) and `matching` (filtered) "
+                     "the Auth module. Event payouts are listed in a browser session only, and travel support never for "
+                     "an access token or a connected app. `types` gives per-type `pending` (unfiltered) and `matching` (filtered) "
                      "counts; `total` is the badge. Rows link to their domain page and name the inline "
                      "`quick_actions` the type's bulk-decision route accepts."),
         parameters=PARAMETERS,
@@ -58,7 +59,7 @@ class RequestsHubView(APIView):
                                   pk=makerspace_id)
         if not rbac.effective_actions(request.user, space.pk):
             raise Http404  # members and people with no staff action here: the hub does not exist for them
-        body = build_hub(request.user, space, available_sources(request.user, space), request.query_params)
+        body = build_hub(request.user, space, sources_for(request, space), request.query_params)
         body["next"] = self._page_url(request, body["page"] + 1) if body["page"] * body["page_size"] < body["count"] \
             and body["page"] < MAX_PAGE else None
         body["previous"] = self._page_url(request, body["page"] - 1) if body["page"] > 1 else None

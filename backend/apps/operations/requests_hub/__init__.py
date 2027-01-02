@@ -19,4 +19,10 @@ def available_sources(actor, space):
     return [source for source in SOURCES if source.available(actor, space)]
 
 
-__all__ = ["SOURCES", "available_sources"]
+def sources_for(request, space):
+    """The same for one request: a type that only another session reads is neither listed nor counted."""
+    return [source for source in available_sources(request.user, space)
+            if source.session is None or source.session(request)]
+
+
+__all__ = ["SOURCES", "available_sources", "sources_for"]

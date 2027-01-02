@@ -182,9 +182,9 @@ def missing_adapter_attempts(operations, world, *, probe=None, domains=None, iso
     unexpected exceptions remain distinct exact-key failures. The input census
     uses a fresh tenant for event workflows that prepare credentials before locks.
     """
-    from django.db import transaction
     from tests.census.adapters.d09_event_mounts import owns_event_mount
     from tests.census.adapters.d09_worlds import DomainWorlds, new_programme_world, programme_operation
+    from tests.census.assertions_census_D07 import rollback_block
     from tests.census.generated_inventory_census_D09 import ordered
 
     missing, built = {}, {}
@@ -245,7 +245,9 @@ def missing_adapter_attempts(operations, world, *, probe=None, domains=None, iso
                     if selected is None:
                         selected = worlds.for_operation(operation)
                     saved_objects = dict(selected.objects)
-                    with transaction.atomic():
+                    # The builders make many separate application calls. The block around them belongs to the harness,
+                    # so the lock recorder judges each call's own transaction, as if it had been committed.
+                    with rollback_block():
                         outcomes[transport] = constructed(operation, selected, transport, probe)
                         transaction.set_rollback(True)
             except (Exception, pytest.fail.Exception) as error:

@@ -6,6 +6,8 @@ routes need a reader of the whole space (``member_scope.reads_whole_space``). Ev
 archived spaces excluded, so an out-of-scope space is a 404, never a hint that it exists.
 """
 
+from collections.abc import Mapping
+
 from django.http import Http404
 from django.utils.translation import gettext
 from drf_spectacular.utils import (
@@ -122,12 +124,13 @@ class AuditVerificationListCreateView(APIView):
         },
     )
     def post(self, request, makerspace_id):
+        if isinstance(request.data, Mapping) and any(request.data.get(name) not in (None, "") for name in ("actor", "target_id")):
+            # Decision 2474: the number of checked rows would tell who did what the audit list does not name here.
+            # Asked before the makerspace is looked up (2478).
+            require_full_session(request, gettext("The entries of one person or one target can only be checked in the browser."))
         makerspace = _scoped_makerspace(request.user, makerspace_id)
         filters = VerificationRequestSerializer(data=request.data)
         filters.is_valid(raise_exception=True)
-        if any(filters.validated_data.get(name) not in (None, "") for name in ("actor", "target_id")):
-            # Decision 2474: the number of checked rows would tell who did what the audit list does not name here.
-            require_full_session(request, gettext("The entries of one person or one target can only be checked in the browser."))
         try:
             run, deduplicated = runs.request_run(
                 request.user, makerspace.pk, filters.validated_data

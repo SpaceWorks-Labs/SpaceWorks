@@ -4,7 +4,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
 from apps.payments.payout_session import own_payout_session
-from .authority import authorize
+from .authority import authorize, require_payout_session
 from .errors import require, PayoutError
 from .obligation_models import EventPayoutObligation
 from .unit_scope import require_owners
@@ -20,7 +20,16 @@ from django.db import IntegrityError
 from apps.constants import PRIVATE_NO_STORE
 
 
-class PrivateView(APIView):
+class PayoutSessionMixin:
+    """Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing
+    record give a phone or a token the same answer."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        require_payout_session(request)
+
+
+class PrivateView(PayoutSessionMixin, APIView):
     permission_classes = [IsAuthenticated]
 
     def handle_exception(self, exc):

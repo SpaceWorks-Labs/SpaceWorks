@@ -9,6 +9,7 @@ from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.events import event_authority, unit_scope
 from apps.events.models import Event
 from apps.payments.event_payouts.errors import require
+from apps.payments.event_payouts.http import PayoutSessionMixin
 from .http import PrivateView, authorized_body, paginated, staff_event
 from . import serializers as s
 from . import serializers_results as result
@@ -160,7 +161,7 @@ class StageResponseDetailView(PrivateView):
         return Response(s.StageResponseDetailSerializer(projection).data)
 
 
-class StageResponseFinanceDetailView(PrivateView):
+class StageResponseFinanceDetailView(PayoutSessionMixin, PrivateView):
     @extend_schema(summary="Get a stage form response for finance", tags=["Event stage forms"], parameters=[OpenApiParameter("revision", int)],
                    responses={200: s.StageResponseFinanceDetailSerializer, **s.ERRORS})
     def get(self, request, pk, response_id):

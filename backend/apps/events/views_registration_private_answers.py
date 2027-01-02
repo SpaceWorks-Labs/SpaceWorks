@@ -12,6 +12,7 @@ from apps.forms_schema.serializers import PrivateAnswerSerializer
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.member_unit_scope import require_user_in_scope
 from apps.payments.event_payouts.authority import authorize
+from apps.payments.event_payouts.http import PayoutSessionMixin
 from apps.tenant_migration.gate_runtime import assert_write_allowed
 
 from .answer_disclosure import sensitive_answers
@@ -26,7 +27,7 @@ class RegistrationPrivateAnswersSerializer(serializers.Serializer):
     answers = PrivateAnswerSerializer(many=True)
 
 
-class EventRegistrationPrivateAnswersView(PrivateView):
+class EventRegistrationPrivateAnswersView(PayoutSessionMixin, PrivateView):
     @extend_schema(tags=["Admin events"], summary="Read the sensitive answers of one registration",
                    description="Needs view_finance in the event's space and the person inside the caller's unit scope. "
                                "Every read is audited as event.registration.private_answers_viewed.",

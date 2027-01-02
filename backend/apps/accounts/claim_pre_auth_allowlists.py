@@ -207,8 +207,9 @@ LIFECYCLE_OVERRIDE_ALLOWLIST = {
     # ``handle_exception`` maps domain errors to typed API errors; ``finalize_response``
     # adds no-store/nosniff headers.
     "apps.payments.event_payouts.http.PrivateView": {"handle_exception", "finalize_response"},
+    "apps.payments.event_payouts.http.PayoutSessionMixin": {"initial"},
     "apps.events.staged_forms.http.PrivateView": {"initial", "handle_exception", "finalize_response"},
-    "apps.event_reimbursements.http.PrivateView": {"handle_exception"},
+    "apps.event_reimbursements.http.PrivateView": {"initial", "handle_exception"},
     # #196: the token and app-connection routes. ``initial`` calls ``super().initial()``
     # first, then demands a recent re-authentication for every unsafe method.
     "apps.accounts.reauthentication_permissions.RecentReauthenticationMixin": {"initial"},

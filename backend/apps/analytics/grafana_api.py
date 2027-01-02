@@ -15,7 +15,7 @@ from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
 
 from . import access, grafana_live, grafana_services
-from .api import _Scoped, _error, _private, require_dashboard_session
+from .api import _DashboardView, _Scoped, _error, _private
 from .grafana_serializers import (
     GrafanaBundleSerializer, GrafanaConnectionSerializer, GrafanaConnectionUpdateSerializer, GrafanaEmbedSerializer,
     GrafanaSummarySerializer, GrafanaTestSerializer, GrafanaTokenSerializer,
@@ -118,13 +118,12 @@ class GrafanaBundleView(_Scoped):
         return _private(response)
 
 
-class GrafanaEmbedView(_Scoped):
+class GrafanaEmbedView(_DashboardView):
     @extend_schema(tags=TAGS, summary="The public (shared) dashboard URL of one listed Grafana dashboard",
                    description="view_analytics, in a browser session only.",
                    request=None, responses={200: GrafanaEmbedSerializer, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, uid, **kwargs):
         scope = self.opener(request, kwargs)
-        require_dashboard_session(request)
         try:
             body = grafana_live.embed(scope, request.user, uid)
         except AnalyticsError as exc:
@@ -132,7 +131,7 @@ class GrafanaEmbedView(_Scoped):
         return _private(Response(GrafanaEmbedSerializer(body).data))
 
 
-class GrafanaRenderView(_Scoped):
+class GrafanaRenderView(_DashboardView):
     @extend_schema(tags=TAGS, summary="A PNG of one listed Grafana dashboard, rendered with the saved token",
                    description="view_analytics, in a browser session only.",
                    request=None, parameters=[
@@ -141,7 +140,6 @@ class GrafanaRenderView(_Scoped):
                    responses={(200, "image/png"): OpenApiTypes.BINARY, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, uid, **kwargs):
         scope = self.opener(request, kwargs)
-        require_dashboard_session(request)
         width = _bounded(request.query_params.get("width"), 1600, 320, 3840)
         height = _bounded(request.query_params.get("height"), 900, 240, 4320)
         theme = "dark" if request.query_params.get("theme") == "dark" else "light"

@@ -5383,6 +5383,18 @@ refuses (`staffAccess.ts`), but the server is the authority.
   workflow's own session, and no filter by person or target finds them (`audit/guarded_entries.py`): every new reader of
   `AuditLog` that shows names or targets asks an `EntrySession`, and a new action in a guarded workflow is covered by its
   prefix or named in `tests/audit/test_guarded_entries_2474.py`.
+- **A guarded page asks for the session before it looks anything up (2478).** The check sits in `initial`, in one shared
+  class per area (`PayoutSessionMixin`, the analytics `_DashboardView` and `_LoginView`), so a phone or a token gets one
+  answer for its own, a foreign and a missing record. A page that guards only some of its records or columns (ledger
+  entries, report schedules, registration answers) decides by the record, and there a foreign and a missing one answer
+  alike. `tests/api_r2/test_session_before_lookup_2478.py` works the routes out from the code. Creating or rotating an
+  analytics database login needs the full session as well, the identity confirmation on top: that login reads the
+  finance views. Revoking one stays open.
+- **A staff edit never deletes a stored answer it did not show (2479).** `forms_schema/kept_answers.py` keeps the row of a
+  question or option that left the form, of a question whose type no longer takes the answer, and of one that a later
+  condition hides, unchanged and with its label. `shared`/`sensitive` on the kept row say who reads it, because its
+  question may be gone for good. Event registrations and bookings use it; retention, the deletion of the person's data
+  and the member's own edit still remove such an answer. An answer that staff hide by their own change is cleared, as before.
 - **Handout-only roles get a counter-only API (224d).** When `rbac.is_handout_only`, the report
   catalogue, every inventory-wide report and export are refused (`operations/views_report_helpers.py`);
   item lookup, availability and the role's own issue/return lists remain.

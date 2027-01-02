@@ -21,6 +21,11 @@ from .transactions import authorize, check_origin
 
 
 class PrivateView(BasePrivateView):
+    def initial(self, request, *args, **kwargs):
+        """Decision 2478: no token learns here whether a record exists; a person's own phone goes on (2458)."""
+        super().initial(request, *args, **kwargs)
+        require(own_payout_session(request), "full_session_required", status=403)
+
     def handle_exception(self, exc):
         from apps.payments.event_payouts.validation import PayoutValidationError
         from apps.payments.event_payouts.errors import PayoutError

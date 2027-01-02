@@ -60,6 +60,24 @@ class _Scoped(APIView):
             request.user, kwargs["makerspace_id"])
 
 
+class _DashboardView(_Scoped):
+    """Decision 2474: a dashboard may chart the ledger or prizes, and its id does not tell, so each one asks for a browser."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        require_full_session(request, gettext("Dashboards open in the browser only."))
+
+
+class _LoginView(_Scoped):
+    """Decision 2478: a database login reads the finance views, so its password is handed out in a browser session only.
+    The mixin in front of this class then asks for the identity again. Revoking a login stays open everywhere."""
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        if request.method == "POST":
+            require_full_session(request, gettext("A database login is handed out in the browser only."))
+
+
 class AnalyticsSummaryView(_Scoped):
     @extend_schema(tags=TAGS, summary="Analytics dashboards available to the viewer", request=None,
                    description="view_analytics in the space (or the superadmin for the platform). 404 when the "
@@ -101,9 +119,10 @@ class LoginCreateSerializer(serializers.Serializer):
         return values
 
 
-class AnalyticsLoginView(RecentReauthenticationMixin, _Scoped):
+class AnalyticsLoginView(RecentReauthenticationMixin, _LoginView):
     @extend_schema(tags=TAGS, summary="Create the read-only database login (password shown once)", request=LoginCreateSerializer,
-                   description="Send confirm=true to provision a database role. Authority and input are checked before DDL.",
+                   description="Send confirm=true to provision a database role, in a browser session only (403 "
+                               "`full_session_required`). Authority and input are checked before DDL.",
                    responses={201: MetabaseCredentialsSerializer, 409: _CONFLICT, 503: _FAILED,
                               **errors(400, 401, 403, 404)})
     def post(self, request, **kwargs):
@@ -129,8 +148,9 @@ class AnalyticsLoginView(RecentReauthenticationMixin, _Scoped):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class AnalyticsLoginRotateView(RecentReauthenticationMixin, _Scoped):
+class AnalyticsLoginRotateView(RecentReauthenticationMixin, _LoginView):
     @extend_schema(tags=TAGS, summary="Rotate the login's password (new password shown once)", request=None,
+                   description="In a browser session only: 403 `full_session_required`.",
                    responses={200: MetabaseCredentialsSerializer, 409: _CONFLICT, 503: _FAILED,
                               **errors(401, 403, 404)})
     def post(self, request, **kwargs):
@@ -142,19 +162,13 @@ class AnalyticsLoginRotateView(RecentReauthenticationMixin, _Scoped):
         return _private(Response(MetabaseCredentialsSerializer(body).data))
 
 
-def require_dashboard_session(request):
-    """Decision 2474: a dashboard may chart the ledger or prizes, and its id does not tell, so each one asks for a browser."""
-    require_full_session(request, gettext("Dashboards open in the browser only."))
-
-
-class AnalyticsEmbedView(_Scoped):
+class AnalyticsEmbedView(_DashboardView):
     @extend_schema(tags=TAGS, summary="A signed, short-lived embed URL for one listed dashboard", request=None,
                    description="view_analytics, in a browser session only. The URL expires after ten minutes; the "
                                "embedding secret never leaves the server. Audited.",
                    responses={200: MetabaseEmbedSerializer, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, dashboard_id, **kwargs):
         scope = self.opener(request, kwargs)
-        require_dashboard_session(request)
         try:
             body = services.embed(scope, request.user, dashboard_id)
         except services.AnalyticsError as exc:

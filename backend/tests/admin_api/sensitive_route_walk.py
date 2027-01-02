@@ -131,8 +131,9 @@ def reached_by(parts):
     return own | {f"{module}.{name}" for module, name in seen}
 
 
-# Handlers that return a person's plain `name` in a way the words cannot show.
+# Handlers whose kind the words cannot show: a person's plain `name`, or a link that opens the data elsewhere.
 BY_HAND = {
+    "analytics.api.AnalyticsEmbedView.get": "money",  # the dashboard behind the link may chart the ledger
     "events.judging.views_prize.PrizeClaimReveal.post": "person",  # the payee details of one winner
     "events.id_cards_views.EventCardScanView.post": "person",
     "events.views_checkin_station_admin.EventStationRevealView.post": "person",

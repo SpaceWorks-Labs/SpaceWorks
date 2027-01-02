@@ -2473,9 +2473,9 @@ authenticator code or the e-mailed codes.
 | GET | `/admin/makerspaces/{makerspace_id}/metabase/connection` | `api_v1_admin_makerspaces_metabase_connection_retrieve` | ok | H |
 | PATCH | `/admin/makerspaces/{makerspace_id}/metabase/connection` | `api_v1_admin_makerspaces_metabase_connection_partial_update` | ok | H S |
 | GET | `/admin/makerspaces/{makerspace_id}/metabase/dashboards/{dashboard_id}/embed` | `api_v1_admin_makerspaces_metabase_dashboards_embed_retrieve` | web-only | 403 `full_session_required`: browser only |
-| POST | `/admin/makerspaces/{makerspace_id}/metabase/login` | `api_v1_admin_makerspaces_metabase_login_create` | ok | H S |
+| POST | `/admin/makerspaces/{makerspace_id}/metabase/login` | `api_v1_admin_makerspaces_metabase_login_create` | web-only | 403 `full_session_required`: browser only |
 | DELETE | `/admin/makerspaces/{makerspace_id}/metabase/login` | `api_v1_admin_makerspaces_metabase_login_destroy` | ok | H S |
-| POST | `/admin/makerspaces/{makerspace_id}/metabase/login/rotate` | `api_v1_admin_makerspaces_metabase_login_rotate_create` | ok | H S |
+| POST | `/admin/makerspaces/{makerspace_id}/metabase/login/rotate` | `api_v1_admin_makerspaces_metabase_login_rotate_create` | web-only | 403 `full_session_required`: browser only |
 | GET | `/admin/makerspaces/{makerspace_id}/minors` | `api_v1_admin_makerspaces_minors_list` | ok | H |
 | POST | `/admin/makerspaces/{makerspace_id}/minors` | `api_v1_admin_makerspaces_minors_create` | ok | H |
 | POST | `/admin/makerspaces/{makerspace_id}/minors/{profile_id}/clear` | `api_v1_admin_makerspaces_minors_clear_create` | ok | H |

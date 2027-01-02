@@ -24,7 +24,7 @@ WRITERS = (
     ('apps/payments/terminal_rail_poll.py::record_confirmed_closure', '9a4c7caebb0165c377efe348d80ea30b22c0ef176752b97028d4d3bcfe152b7a'),
     ('apps/payments/terminal_rail_poll.py::report_unverifiable', 'd543055652fa7686d4007a36a9339c9ec50902a976f07ef7be027af6b66824ad'),
     ('apps/payments/unplaced_checkout.py::_forget', '907dabcb55bd3bc4b26c009e4f9f75c5f9a3f00292a6c6cb776072530a7fefdf'),
-    ('apps/payments_rail/views_connect.py::_revoke_previous', '5c8a1113ac9f3de707fa554774dff2f4378ac689ba27a1ba7c71722af80a3855'),
+    ('apps/payments_rail/views_connect.py::_revoke_previous', '7f39f2f74587ff4de38dbfcc7ebeec1bb900b7b48052f0e858563744e7d88dcd'),
     ('apps/procurement/auto_drafts.py::_failed', '539906885707a5719b671372459881721cf1863c20572050ea09f45fc0abf01e'),
     ('apps/shop/services_pos.py::_record_sale', '870a604e3064bc459cb98a42548117ecf8d22f27ce7b1c172a975496aeb6c5f1'),
     ('apps/shop/tasks.py::remind', 'c3d4a0d73875efeb09031ca33f1add4a62bdc493fad5d4372ae8fda0ce69ec2f'),

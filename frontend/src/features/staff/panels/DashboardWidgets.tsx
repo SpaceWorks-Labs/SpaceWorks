@@ -7,7 +7,7 @@ import { usePaginatedQuery, type Paginated } from "../../../lib/usePaginatedQuer
 import { staffTabPath } from "../staffTabs";
 import { useStaffGet, type Makerspace } from "./shared";
 import type { HardwareRequest } from "./Queues";
-import type { AuditTargetLink } from "../../../generated/api";
+import type { AuditLog, AuditTargetLink } from "../../../generated/api";
 import { RouteLink } from "../../../components/ui/RouteLink";
 import { LogoLoader } from "../../../components/LogoLoader";
 import { isRetryable } from "../../../lib/api/errors";
@@ -16,7 +16,7 @@ import { isRetryable } from "../../../lib/api/errors";
 const UNRECOGNIZED_AUDIT_LABEL = "Unrecognized audit action";
 
 type Routing = { makerspace: Makerspace; guestOnly: boolean; singleTenantLocked: boolean };
-type AuditEntry = { id: number; actor_display: string | null; actor_not_carried?: boolean; action_label: string; created_at: string; target_link: AuditTargetLink | null };
+type AuditEntry = { id: number; actor_display: string | null; action_label: string; created_at: string; target_link: AuditTargetLink | null } & Pick<AuditLog, "actor_not_carried">;
 
 // Callbacks fill layout slots while mounting each privileged query only after its gate passes.
 export function DashboardActivity({ makerspace, guestOnly, singleTenantLocked, children }: Routing & {

@@ -6,18 +6,18 @@ import { useState } from "react";
 import { useStaffGet } from "./shared";
 import { useUnitLimited } from "../units/unitLimit";
 import { ActivityItem, ActivityRail, EmptyState, ErrorBlock, StatusPill } from "../../../components/ui";
+import type { TimelineEvent as ApiTimelineEvent } from "../../../generated/api";
 
 type Actor = { username: string; role: string };
 type TimelineEvent = {
   kind: string;
   at: string;
   actor: Actor | null;
-  actor_not_carried?: boolean;
   detail: Record<string, unknown>;
   evidence_id: number | null;
   // `null` means only "no retention-state row" -- never proof the photo bytes exist.
   evidence_retention?: { state: "expiring" | "expired" | "unusable"; object_expired_at: string | null } | null;
-};
+} & Pick<ApiTimelineEvent, "actor_not_carried">;
 type RequestTimelineResponse = { request_id: number; limit: number; truncated: boolean; events: TimelineEvent[] };
 type AssetGroup = { asset_id: number | null; asset_tag: string; serial_number: string; status: string; events: TimelineEvent[] };
 type QuantitySummary = {

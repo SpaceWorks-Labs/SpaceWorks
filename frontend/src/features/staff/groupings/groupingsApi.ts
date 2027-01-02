@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { plural } from "@lingui/core/macro";
 
 import { memberRequest, staffRequest, StructuredApiError } from "../../../lib/api";
+import type { AuditLog } from "../../../generated/api";
 
 // Hand-written mirrors of the decision-960 staff routes (`apps/groupings/views_*.py`, `apps/audit/views_activity.py`).
 // Swap for `src/generated/api.ts` types once the integrator regenerates the schema. Every groupings route answers a
@@ -22,8 +23,8 @@ export type SmartGroup = { id: number; name: string; description: string; defini
 export type SmartQuestion = { id: string; label: string; options: { value: string; label: string }[] };
 /** A value the signed-in member holds in a dimension the space asks on the join form (read-only). */
 export type MyGrouping = { dimension_id: number; dimension: string; value_id: number; value: string };
-export type ActivityRow = { id: number; actor: number | null; actor_display: string | null; actor_not_carried?: boolean; action: string; action_label: string;
-  created_at: string; member_id: number | null; member_user_id: number | null; target_link: { label: string; path: string } | null; meta: Record<string, unknown> };
+export type ActivityRow = { id: number; actor: number | null; actor_display: string | null; action: string; action_label: string;
+  created_at: string; member_id: number | null; member_user_id: number | null; target_link: { label: string; path: string } | null; meta: Record<string, unknown> } & Pick<AuditLog, "actor_not_carried">;
 export type ActivityPage = { count: number; next: string | null; previous: string | null; results: ActivityRow[] };
 export type ActivityFilters = { actor: string; area: string; member: string; start: string; end: string };
 

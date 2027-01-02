@@ -12,12 +12,13 @@ import { auditAreaLabel, auditAreasFor } from "./auditAreas";
 import { AuditVerificationStatus } from "./AuditVerificationStatus";
 import { useStaffGet } from "./shared";
 import { isRetryable, StructuredApiError } from "../../../lib/api/errors";
+import type { AuditLog as ApiAuditLog } from "../../../generated/api";
 
 type AuditLogEntry = {
-  id: number; action: string; action_label: string; actor_display: string | null; actor_not_carried?: boolean;
+  id: number; action: string; action_label: string; actor_display: string | null;
   target_type: string; target_id: string | number | null;
   meta: Record<string, unknown>; meta_redacted: boolean; created_at: string;
-};
+} & Pick<ApiAuditLog, "actor_not_carried">;
 type AuditLogResponse = { count: number; next: string | null; previous: string | null; results: AuditLogEntry[] };
 
 /** One space's trail, or with `platform` (#190) every space plus the platform's own rows, for the superadmin.

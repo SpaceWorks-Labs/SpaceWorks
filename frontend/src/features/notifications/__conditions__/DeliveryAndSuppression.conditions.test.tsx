@@ -25,7 +25,7 @@ const base = "/integrations/makerspace/7";
 const suppression = base + "/email-suppressions";
 const retryPath = base + "/delivery-logs/email/9/retry";
 const failed = { id: 9, kind: "email", channel: "email", feature: "members", event: "joined", destination_label: "Member",
-  status: "failed", attempts: 2, retry_generation: 7, error: "SMTP unavailable", created_at: "2026-10-10T00:00:00Z" };
+  status: "failed", attempts: 2, retry_generation: 7, error: "SMTP unavailable", created_at: "2026-10-10T00:00:00Z", can_retry: true };
 const row = { id: 3, reason: "bounce", address_hash: "private-hash", created_at: "2026-10-10T00:00:00Z" };
 const page = (results: unknown[]) => ({ count: results.length, next: null, previous: null, results });
 const writes = () => staffRequest.mock.calls.filter(([, init]) => init?.method);
@@ -45,7 +45,7 @@ it("guards delivery retry while queued and refreshes the delivery log", async ()
   fireEvent.click(retry);
   expect(writes()).toEqual([[retryPath, { method: "POST", body: '{"generation":7}' }]]);
   // Queued just now: the worker has it, so no second send is offered.
-  rows = [{ ...failed, status: "pending", error: "", created_at: new Date().toISOString() }];
+  rows = [{ ...failed, status: "pending", error: "", created_at: new Date().toISOString(), can_retry: false }];
   complete(rows[0]);
   await waitFor(() => expect(retry).not.toBeInTheDocument());
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["notification-deliveries", 7] });
@@ -111,6 +111,13 @@ it("places a suppression validation message on email and keeps the entered addre
   expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   expect(invalidate).not.toHaveBeenCalled();
   expect(writes()).toEqual([[suppression, { method: "POST", body: '{"address":"bounce@example.test","reason":"bounce"}' }]]);
+});
+
+it("offers no Retry on a failed delivery the server says cannot be sent again", async () => {
+  staffRequest.mockImplementation(async path => path.endsWith("/notification-destinations") ? [] : page([{ ...failed, can_retry: false }]));
+  mount(<MemoryRouter><DeliveryLogScreen makerspaceId={7} /></MemoryRouter>);
+  expect(await screen.findByText(/SMTP unavailable/)).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Retry failed delivery" })).not.toBeInTheDocument();
 });
 
 it.each([

@@ -69,6 +69,8 @@ operations/cloud_quotas/receipt_storage.py::delete_receipt_keys
 operations/report_delivery_retention.py::_delete_one
 operations/report_delivery_retention.py::_delete_scheduled_files
 operations/report_delivery_retention.py::sweep_report_files
+operations/report_export_closed.py::retire_closed_export
+operations/report_file_closed.py::retire_closed_file
 operations/report_schedule_services.py::run_report_schedules
 payments/event_payouts/cleanup.py::delete_one
 procurement/signals.py::delete_to_buy_receipt_object.delete_after_commit

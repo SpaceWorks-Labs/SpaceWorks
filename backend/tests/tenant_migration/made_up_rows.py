@@ -9,7 +9,7 @@ from decimal import Decimal
 from uuid import uuid4
 
 from django.apps import apps
-from django.db import models, transaction
+from django.db import connection, models, transaction
 from django.utils import timezone
 
 from apps.data_export.references import RAW_USER_REFERENCE_FIELDS
@@ -114,6 +114,8 @@ def _save(label, made, rng, **columns):
     row = model(**values)
     for name, value in marks.items():
         setattr(row, name, value)
+    if connection.vendor == "sqlite":  # may have been set up without the checks that PostgreSQL has
+        row.validate_constraints()
     row.save(force_insert=True)
     return row
 

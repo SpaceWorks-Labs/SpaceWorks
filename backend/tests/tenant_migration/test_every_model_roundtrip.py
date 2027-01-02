@@ -1,7 +1,8 @@
 """Every exported model travels: one made-up row each, exported and imported once (B08-r2 F5).
 
 The two faults this lane found (a pointer the insert guard refuses, a label of a deleted card) each stopped
-the whole import, and each had passed because no test held a row of that model. Needs PostgreSQL 16.
+the whole import, and each had passed because no test held a row of that model. The walk goes on after a refusal
+and tells all of them at once (`collecting_import`). It runs without PostgreSQL too, where triggers prove nothing.
 """
 import hashlib
 import json
@@ -14,12 +15,13 @@ from apps.audit.services import record
 from apps.data_export.models import EXPORTED_MODELS
 from apps.encryption.preparation import prepare_tenants
 from apps.encryption.tenant_preparation import prepare_tenant_key, tenant_key_context
+from apps.tenant_migration.admission import export_row_policy
 from apps.tenant_migration.archive_envelope import FORMAT_VERSION
 from apps.tenant_migration.dependency_order import exported_models_in_dependency_order
-from apps.tenant_migration.materialization import materialize_tenant
 from apps.tenant_migration.object_export import capture_tenant_objects
 from tests.data_export.portable_helpers import make_space, make_user
 from tests.encryption.conftest import enabled_encryption
+from tests.tenant_migration.collecting_import import collect_refusals, import_everything, stand_in
 from tests.tenant_migration.made_up_reference_shapes import point_pages_at_drafts
 from tests.tenant_migration.made_up_rows import make_rows
 from tests.tenant_migration.materialization_helpers import portable_import_case
@@ -62,8 +64,8 @@ _PROGRAMME = "id_programmes.IdProgramme"
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("linked", [False, True], ids=["no-organization", "organization-linked"])
-def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_source_file, linked):  # noqa: F811
-    made, refused = {}, {}
+def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_source_file, monkeypatch, linked):  # noqa: F811
+    made, refused, kept_back = {}, {}, set()
     without = {} if linked else WITHOUT_A_MADE_UP_ROW
 
     def prepare(space, user, request):
@@ -83,11 +85,12 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
         with prepare_tenants((space.pk,)), tenant_key_context(prepare_tenant_key(space.pk)):
             refused.update(make_rows([label for label in _labels() if label not in without], made, organization))
             point_pages_at_drafts(made)
+        kept_back.update(label for label, row in made.items() if not export_row_policy(label, row)[0])
         if linked:  # an audit row always travels, so one names the programme that gets no row
             record(user, "id_programme.created", makerspace=space, target=made[_PROGRAMME],
                    meta={"programme_id": made[_PROGRAMME].pk})
 
-    with enabled_encryption():
+    with enabled_encryption(), stand_in(monkeypatch):
         user, source = make_user("every-model"), make_space("every-model")
         with portable_import_case(source, user, prepare_source=prepare) as case:
             # Said before the import, so one run tells both what got no row and what did not travel.
@@ -99,10 +102,11 @@ def test_a_row_of_every_exported_model_survives_a_move(memory_objects, any_sourc
             case.decide_walk_in(user)
             capture_tenant_objects(case.root, source, {"private": "versioned", "public_image": "versioned"})
             case.release_non_regenerable_identities()
-            result = materialize_tenant(case.root, case.job, case.carried, batch_size=2,
-                                        target_identity={"name": "Moved", "slug": "moved-every-model"})
+            result = import_everything(collect_refusals(monkeypatch), case.root, case.job, case.carried, batch_size=2,
+                                       target_identity={"name": "Moved", "slug": "moved-every-model"})
     accounted = set(result.imported) | set(result.resolved) | set(result.dropped)
-    assert sorted(set(made) - accounted - {"accounts.User"}) == []  # people are decided one by one
+    # Kinds that the exporter leaves out by a written rule never reach the archive; people are decided one by one.
+    assert sorted(set(made) - accounted - kept_back - {"accounts.User"}) == []
     assert apps.get_model("makerspaces.Makerspace").objects.filter(pk=result.target_makerspace_id).exists()
     assert refused == {}, f"Models without a made-up row:\n{missing}"
     if linked:

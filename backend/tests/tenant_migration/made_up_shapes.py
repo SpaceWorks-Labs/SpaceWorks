@@ -31,6 +31,22 @@ def _one_of(made, type_field, targets):
     return {**values, type_field: kind, f"{field}_id": made[label].pk}
 
 
+@shape("events.HackathonConfig")
+def _hackathon(_made, _another):
+    return _none("storage_budget_bytes")  # the app refuses a limit below what the files already use
+
+
+@shape("payments.EventPayoutObligationRevision")
+def _payout_decision(_made, _another):
+    return {"sequence": 1, **_none("previous_revision_id")}  # the first decision follows no other
+
+
+@shape("makerspaces.PublicHandle")
+def _handle(made, _another):
+    return {"makerspace_id": made["makerspaces.Makerspace"].pk, "handle": "made-up-space",
+            **_none("user_id", "profile_id", "organization_id")}
+
+
 @shape("card_designs.CardDesign")
 def _card_design(made, _another):
     return {"domain": "event_card", "event_id": made["events.Event"].pk, "document": {"version": 1},

@@ -75,13 +75,15 @@ def test_the_history_of_such_a_room_keeps_its_old_number_as_text():
     def lookup(model, source_pk):
         raise AssertionError(f"looked up {model._meta.label} {source_pk}, which gets no row here")
 
-    references = SimpleNamespace(left_out={ROOM: {"1"}}, get=lambda *_args: None, unresolved_audit_meta_ids=0)
+    references = SimpleNamespace(left_out={ROOM: {"1"}}, get=lambda *_args: None, unresolved_audit_meta_ids=0,
+                                 absent_references=set())
     source = {"id": "30", "actor_id": "2", "action": "notification.destination_created", "meta": {},
               "target_type": ROOM.lower(), "target_id": "1"}
     row = dict(source, meta={})
     remap_semantic_references("audit.AuditLog", source, row, SimpleNamespace(lookup=lookup), references)
     assert row["target_id"] == ""
     assert row["meta"]["source_target_provenance"]["id"].endswith("1")
+    assert references.absent_references == {("audit.AuditLog", ROOM, "1")}
 
 
 @pytest.mark.django_db(transaction=True)

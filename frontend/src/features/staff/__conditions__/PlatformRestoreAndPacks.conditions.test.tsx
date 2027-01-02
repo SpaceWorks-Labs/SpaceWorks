@@ -58,7 +58,7 @@ describe("space restore by stage", () => {
     const { spy } = flow();
     fireEvent.change(await slugBox(), { target: { value: "north-lab" } });
     fireEvent.click(screen.getByRole("button", { name: "Restore this space" }));
-    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith("r1", "north-lab"));
+    await waitFor(() => expect(api.confirm).toHaveBeenCalledWith("r1", "north-lab", false));
     await waitFor(() => expect(spy).toHaveBeenCalledWith({ queryKey: ["space-restores", 7] }));
     expect(await screen.findByText(/taking a safety backup/, { ignore: IGNORE_ANNOUNCER })).toBeVisible();
   });

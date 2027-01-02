@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from apps.encryption.models import PiiMakerspaceWriteFence
 
 from .raw_repository import RawImportRepository
+from .row_dispositions import leave_out
 from .row_planning import (
     final_row,
     protect_carried_unique_values,
@@ -61,6 +62,11 @@ def _receipt_last(ordered):
     return [model for model in ordered if model not in receipts] + receipts
 
 
+def _history_last(ordered):
+    """History may name any record, so it goes in once every record has its row or was left out."""
+    return sorted(ordered, key=lambda model: model._meta.label == "audit.AuditLog")
+
+
 def _insert_models(
     ordered, archive, job, pk_map, references, target, deks,
     accounting, batch_size, object_key_map,
@@ -68,7 +74,7 @@ def _insert_models(
     repository = RawImportRepository()
     regenerated = set()
     from .import_pointers import PointerDeferral
-    ordered = _receipt_last(ordered)
+    ordered = _history_last(_receipt_last(ordered))
     pointers = PointerDeferral.begin(ordered)
     from .reference_state import EQUIPMENT_INTENT_LABELS
     for model in ordered:
@@ -95,7 +101,7 @@ def _insert_models(
             if row is None:
                 if label == "makerspaces.PublicHandle":
                     pk_map.discard_unmaterialized(model, source[model._meta.pk.attname])
-                    accounting.increment("dropped", label)
+                    leave_out(label, source[model._meta.pk.attname], references, accounting)
                 continue
             pointers.defer(model, row)
             for field_name, outcome in protect_carried_unique_values(

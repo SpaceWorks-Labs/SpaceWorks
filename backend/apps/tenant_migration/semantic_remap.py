@@ -19,7 +19,7 @@ from .references import (
 )
 from apps.audit.imported import KEY as ACTOR_NOT_CARRIED
 
-from .soft_references import map_reference, mapper, named, optional_reference, remap_plain
+from .soft_references import is_absent, map_reference, mapper, named, optional_reference, remap_plain
 
 
 def remap_semantic_references(label, source, row, pk_map, references):
@@ -69,14 +69,10 @@ def remap_semantic_references(label, source, row, pk_map, references):
         from .semantic_finance import remap_refund_snapshot
         row["policy_snapshot"] = remap_refund_snapshot(row["policy_snapshot"], pk_map)
     elif label == "audit.AuditLog":
-        gone = left_out_target(row, references)
-        old_id, row["target_id"] = row["target_id"], "" if gone else row["target_id"]
-        references.unresolved_audit_meta_ids += _remap_audit(row, pk_map)
+        references.unresolved_audit_meta_ids += _remap_audit(row, pk_map, references)
         if source.get("actor_id") and isinstance(row["meta"], dict):
             row["meta"] = {**row["meta"], ACTOR_NOT_CARRIED: True}  # `apps.audit.imported`
-        if gone:
-            _keep_target_provenance(row, gone, str(old_id))
-        elif not row["target_id"] and "id" in source:
+        if not row["target_id"] and "id" in source:
             _preserve_deleted_audit_target(row, references.get(label, source["id"], "target_type+target_id"))
     elif label == "forms_quiz.FormVersion":
         row["form_key"] = remap_quiz_form_key(row["form_key"], pk_map)
@@ -106,26 +102,34 @@ def _remap_list(label, values, map_id):
     return [map_id(label, value) for value in (values or [])]
 
 
-def left_out_target(row, references):
-    """The model of an audit row's target when that target gets no row here (decision 2374), else None."""
+def audit_target(row, pk_map, references):
+    """``(None, its number here)`` for an audit row's target, or ``(its model, "")`` when it gets no row here.
+
+    History travels whole, also about records that stay behind: an open application, an API client, whatever
+    the next one is. So no list of them is kept: what counts is that the archive does not hold the record, or
+    that the import left it out. Held, not left out and without a number is a fault of the import: it stops.
+    """
+    target_id = row["target_id"]
     disposition = AUDIT_TARGET_DISPOSITIONS.get(normalize_audit_target_type(row["target_type"]))
-    label = disposition.target_model_label if disposition else None
-    gone = getattr(references, "left_out", {}).get(label, ())
-    return label if str(row["target_id"]) in gone else None
+    if not target_id or not disposition or disposition.disposition is not AuditReferenceDisposition.REMAP:
+        return None, target_id
+    label = disposition.target_model_label
+    if str(target_id) in getattr(references, "left_out", {}).get(label, ()):
+        return label, ""
+    try:
+        return None, str(pk_map.lookup(apps.get_model(label), target_id))
+    except PrimaryKeyMapUnavailable:
+        if not is_absent(label, target_id, references):
+            raise
+    return label, ""
 
 
-def _remap_audit(row, pk_map):
+def _remap_audit(row, pk_map, references=None):
     # Importing source actor IDs as live target actors would forge immutable audit
     # attribution. The source username column remains archive evidence only.
     row["actor_id"] = None
-    disposition = AUDIT_TARGET_DISPOSITIONS.get(
-        normalize_audit_target_type(row["target_type"])
-    )
-    if row["target_id"] and disposition and (
-        disposition.disposition is AuditReferenceDisposition.REMAP
-    ):
-        model = apps.get_model(disposition.target_model_label)
-        row["target_id"] = str(pk_map.lookup(model, row["target_id"]))
+    old_id = row["target_id"]
+    gone, row["target_id"] = audit_target(row, pk_map, references)
     unresolved = 0
 
     def count_unresolved():
@@ -133,6 +137,8 @@ def _remap_audit(row, pk_map):
         unresolved += 1
 
     row["meta"] = _remap_audit_dict(row["action"], row["meta"], pk_map, "", count_unresolved)
+    if gone:
+        _keep_target_provenance(row, gone, str(old_id))
     return unresolved
 
 

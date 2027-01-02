@@ -6,7 +6,8 @@ travels, so its number becomes one that no record has or will ever have. That is
 too, and it is the rule for payments of purged subjects (decision 2214). Without it the import would
 stop, or the number would point at an unrelated record of the new server.
 
-A record that IS in the archive and has no mapping is a fault of the import itself, and still stops it.
+The same holds for a record the import left out on purpose (`row_dispositions.leave_out`). Any other record that IS
+in the archive and has no mapping is a fault of the import itself, and still stops it.
 """
 from contextlib import contextmanager
 

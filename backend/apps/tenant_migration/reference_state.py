@@ -49,7 +49,7 @@ class ReferenceState:
             pk = apps.get_model(label)._meta.pk.attname
             rows = self.archive.raw_rows(label) if label in PORTABLE_DATASETS else ()  # never travels
             self._archived[label] = frozenset(row[pk] for row in rows)
-        # A row left out for its organization counts as one that is not there.
+        # A row the import left out (`row_dispositions.leave_out`) counts as one that is not there.
         return str(source_pk) in self._archived[label] and str(source_pk) not in self.left_out.get(label, ())
 
     def _load(self, archive):

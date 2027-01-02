@@ -3,10 +3,8 @@ import json
 from django.apps import apps
 from .insertion_errors import ImportVerificationError
 from .purged_payment_subjects import is_purged, verify_inert
-from .references import (AUDIT_TARGET_DISPOSITIONS, SOURCE_LOCAL_SNAPSHOT_FIELDS,
-                         DISCRIMINATOR_REFERENCES, PAYMENT_SUBJECT_REFERENCES, normalize_audit_target_type)
-from .audit_references import AuditReferenceDisposition
-from .semantic_remap import _remap_notification_url, left_out_target, remap_quiz_form_key
+from .references import DISCRIMINATOR_REFERENCES, PAYMENT_SUBJECT_REFERENCES, SOURCE_LOCAL_SNAPSHOT_FIELDS
+from .semantic_remap import _remap_notification_url, audit_target, remap_quiz_form_key
 from .soft_references import mapper
 
 
@@ -71,19 +69,12 @@ def _verify_semantic_row(label, source, actual, pk_map, references):
         expected = map_id("accounts.User", source["owner_user_id"])
         if actual["owner_user_id"] != expected:
             raise ImportVerificationError("A raw user reference is unresolved.")
-    elif label == "audit.AuditLog" and source["target_id"] and left_out_target(source, references):
-        if actual["target_id"]:
-            raise ImportVerificationError("An audit row names a record that was left out.")
     elif label == "audit.AuditLog" and source["target_id"]:
-        disposition = AUDIT_TARGET_DISPOSITIONS.get(
-            normalize_audit_target_type(source["target_type"])
-        )
-        if disposition and disposition.disposition is AuditReferenceDisposition.REMAP:
-            expected = pk_map.lookup(
-                apps.get_model(disposition.target_model_label), source["target_id"]
-            )
-            if str(actual["target_id"]) != str(expected):
-                raise ImportVerificationError("An audit target reference is invalid.")
+        gone, expected = audit_target(source, pk_map, references)
+        if gone and actual["target_id"]:
+            raise ImportVerificationError("An audit row names a record that was left out.")
+        if str(actual["target_id"]) != str(expected):
+            raise ImportVerificationError("An audit target reference is invalid.")
     elif label == "forms_quiz.FormVersion":
         if actual["form_key"] != remap_quiz_form_key(source["form_key"], pk_map):
             raise ImportVerificationError("A quiz version key was not remapped.")

@@ -121,6 +121,12 @@ def row_disposition(model_label, row, references):
     return "insert"
 
 
+def leave_out(label, source_id, references, accounting):
+    """The one way to drop an archived row: counted, and remembered, so that nothing asks for its number here."""
+    references.left_out.setdefault(label, set()).add(str(source_id))
+    accounting.increment("dropped", label)
+
+
 def preallocate_model(
     model, archive, pk_map, references, target, accounting, job, required_identities
 ):
@@ -140,11 +146,11 @@ def preallocate_model(
 
             decision = decision_for_source_user(job, row["user_id"])
             if decision.membership_disposition == decision.MembershipDisposition.NO_MEMBERSHIP:
-                accounting.increment("dropped", label)
+                leave_out(label, source_pk(model, row), references, accounting)
                 continue
         disposition = row_disposition(label, row, references)
         if disposition == "drop":
-            accounting.increment("dropped", label)
+            leave_out(label, source_pk(model, row), references, accounting)
             continue
         required_identities.add_row(model, row)
         collect_document_people(required_identities, model, row)
@@ -153,7 +159,7 @@ def preallocate_model(
             pk_map.add_many(model, [(source_pk(model, row), resolved_pk)])
             accounting.increment("resolved", label)
         elif disposition == "resolve":
-            accounting.increment("dropped", label)
+            leave_out(label, source_pk(model, row), references, accounting)
         else:
             source_ids.append(source_pk(model, row))
             if len(source_ids) == 1_000:

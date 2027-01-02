@@ -35,7 +35,7 @@ function mount(node: ReactNode) {
 const emailPath = "/admin/makerspace/7/email-logs";
 const failed = { id: 3, to_email: "member@example.org", subject: "Request accepted", stream: "hardware",
   event: "accepted", audience: "members", status: "failed", error: "SMTP was unavailable.", attempts: 1,
-  created_at: "2026-11-01T00:00:00Z", sent_at: null };
+  created_at: "2026-11-01T00:00:00Z", sent_at: null, can_retry: true };
 const emailList = (log = failed) => ({ count: 1, next: null, previous: null, results: [log] });
 
 beforeEach(() => { request.mockReset(); download.mockReset(); });
@@ -43,7 +43,7 @@ beforeEach(() => { request.mockReset(); download.mockReset(); });
 it("retries the chosen email delivery once and reloads the scoped log", async () => {
   let complete = () => {};
   let delivered = false;
-  const sent = { ...failed, status: "sent", error: "" };
+  const sent = { ...failed, status: "sent", error: "", can_retry: false };
   request.mockImplementation(async (path, init) => {
     if (path === `${emailPath}/3/retry` && init?.method === "POST") {
       await new Promise<void>(resolve => { complete = resolve; });
@@ -63,6 +63,13 @@ it("retries the chosen email delivery once and reloads the scoped log", async ()
   await waitFor(() => expect(screen.queryByRole("button", { name: "Retry" })).toBeNull());
   expect(invalidate).toHaveBeenCalledWith({ queryKey: ["email-logs", 7] });
   expect(request.mock.calls.filter(([path]) => path === `${emailPath}?page=1`)).toHaveLength(2);
+});
+
+it("offers no Retry on a failed row the server says cannot be sent again", async () => {
+  request.mockResolvedValue(emailList({ ...failed, can_retry: false }));
+  mount(<EmailLogPanel makerspace={space} />);
+  expect(await screen.findByText(failed.to_email, { exact: false })).toBeVisible();
+  expect(screen.queryByRole("button", { name: "Retry" })).toBeNull();
 });
 
 it("shows a concealed email retry refusal without retrying the mutation", async () => {

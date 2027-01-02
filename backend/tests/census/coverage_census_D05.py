@@ -45,6 +45,7 @@ PROOFS = {
     "payments/services_refunds.py:_open_refund": G,
     "payments/services_refunds.py:_minor": A,
     "payments/tax_preview.py:preview": "test_tax_census_D05.py::test_no_tax_preview_still_obeys_the_currency_grid",
+    "payments/unbooked_money.py:_sentence": "test_arithmetic_census_D05.py::test_unbooked_money_is_named_in_the_units_of_its_currency",
     "payments/donations/services.py:clean_amount": "test_domain_math_census_D05.py::test_donation_amount_requires_positive_currency_precision",
     "payments/price_drop/shares.py:capped": F,
     "payments/pricing/build_loans.py:rental_lines": C,

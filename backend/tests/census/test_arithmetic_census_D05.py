@@ -6,7 +6,7 @@ import pytest
 
 from apps.events import orders_codes, orders_refunds, programme_charges
 from apps.machines import sessions_billing
-from apps.payments import capture_flags, checkout_coordination, services_mobile, services_refunds
+from apps.payments import capture_flags, checkout_coordination, services_mobile, services_refunds, unbooked_money
 from apps.payments.checkout_provider import _application_fee_amount
 from apps.payments.exceptions_refunds import RefundCaseConflict, RefundNotAllowed
 from apps.payments.money import AmountNotCapturable, quantize_money, to_minor_units, to_provider_minor_units
@@ -129,3 +129,11 @@ def test_capture_amount_never_uses_a_different_currency(currency, minor):
     assert capture_flags.captured_amount(minor, other, payment) is None
     assert capture_flags.differs(payment, minor, other) is True
     assert capture_flags.captured_amount(0, currency, payment) is None
+
+
+@pytest.mark.parametrize("currency,minor,shown", [
+    ("usd", 124, "1.24 USD"), ("kwd", 1240, "1.240 KWD"), ("jpy", 1, "1 JPY"), ("usd", 0, "0.00 USD")])
+@pytest.mark.parametrize("kind,word", [("paid", "a payment"), ("refunded", "a refund"), ("disputed", "a dispute")])
+def test_unbooked_money_is_named_in_the_units_of_its_currency(currency, minor, shown, kind, word):
+    money = NS(kind=kind, amount_minor=minor, currency=currency, provider="stripe", reference="re_1")
+    assert f"reports {word} of {shown} (reference re_1)" in unbooked_money._sentence(money)

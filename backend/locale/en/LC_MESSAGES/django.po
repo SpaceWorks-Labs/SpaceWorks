@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 06:20+0530\n"
+"POT-Creation-Date: 2027-01-02 07:29+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2658,6 +2658,9 @@ msgstr ""
 msgid "The platform analytics connection is superadmin-only."
 msgstr ""
 
+msgid "Dashboards open in the browser only."
+msgstr ""
+
 msgid ""
 "Create the read-only database login in SpaceWorks first; the user name above "
 "is that login."
@@ -2929,6 +2932,9 @@ msgid "Actor"
 msgstr "Actor"
 
 msgid "That Idempotency-Key was used for a different change."
+msgstr ""
+
+msgid "Shown in the browser only"
 msgstr ""
 
 msgid "Name not carried over by the move"
@@ -8767,6 +8773,10 @@ msgid ""
 "of it."
 msgstr ""
 
+msgid ""
+"The entries of one person or one target can only be checked in the browser."
+msgstr ""
+
 msgid "Files missing"
 msgstr ""
 
@@ -12728,6 +12738,9 @@ msgstr ""
 
 #, python-format
 msgid "Series #%(id)s"
+msgstr ""
+
+msgid "A private answer can only be changed in the browser."
 msgstr ""
 
 msgid "Event timezone unavailable."
@@ -21815,6 +21828,11 @@ msgstr ""
 msgid ""
 "The nightly backup did not start: its record could not be created. The "
 "server log says why."
+msgstr ""
+
+msgid ""
+"Some spaces had no automatic backup for a whole night. The backup schedule "
+"shows which, and when each was last backed up."
 msgstr ""
 
 msgid ""

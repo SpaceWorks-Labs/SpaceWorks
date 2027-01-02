@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 06:20+0530\n"
+"POT-Creation-Date: 2027-01-02 07:29+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -3116,6 +3116,9 @@ msgstr ""
 msgid "The platform analytics connection is superadmin-only."
 msgstr "Die Analyse-Verbindung der Plattform ist nur für Superadmins."
 
+msgid "Dashboards open in the browser only."
+msgstr "Dashboards öffnen sich nur im Browser."
+
 msgid ""
 "Create the read-only database login in SpaceWorks first; the user name above "
 "is that login."
@@ -3422,6 +3425,9 @@ msgstr "Ausgeführt von"
 
 msgid "That Idempotency-Key was used for a different change."
 msgstr "Dieser Idempotency-Key wurde für eine andere Änderung verwendet."
+
+msgid "Shown in the browser only"
+msgstr "Nur im Browser sichtbar"
 
 msgid "Name not carried over by the move"
 msgstr "Name beim Umzug nicht übernommen"
@@ -9301,6 +9307,10 @@ msgstr ""
 "Die Prüfung des Audit-Protokolls umfasst den ganzen Space. Deine Rolle liest "
 "nur einen Teil davon."
 
+msgid ""
+"The entries of one person or one target can only be checked in the browser."
+msgstr "Einträge einer einzelnen Person oder eines einzelnen Ziels kannst du nur im Browser prüfen."
+
 msgid "Files missing"
 msgstr "Fehlende Dateien"
 
@@ -9628,7 +9638,10 @@ msgstr ""
 msgid ""
 "A move of this space stopped and it is still paused, so it is not backed up "
 "here. Finish the move, or reopen the space on its Move a space page."
-msgstr "Ein Umzug dieses Makerspaces wurde nicht zu Ende geführt und er ist noch pausiert, deshalb wird er hier nicht gesichert. Schließe den Umzug ab oder öffne den Makerspace auf seiner Seite „Einen Space verschieben“ wieder."
+msgstr ""
+"Ein Umzug dieses Makerspaces wurde nicht zu Ende geführt und er ist noch "
+"pausiert, deshalb wird er hier nicht gesichert. Schließe den Umzug ab oder "
+"öffne den Makerspace auf seiner Seite „Einen Space verschieben“ wieder."
 
 msgid "Only an available, unexpired archive can be rehydrated."
 msgstr ""
@@ -13896,6 +13909,9 @@ msgstr "Veranstaltung"
 #, python-format
 msgid "Series #%(id)s"
 msgstr "Serie Nr. %(id)s"
+
+msgid "A private answer can only be changed in the browser."
+msgstr "Eine private Antwort kannst du nur im Browser ändern."
 
 msgid "Event timezone unavailable."
 msgstr "Zeitzone der Veranstaltung nicht verfügbar."
@@ -24376,6 +24392,11 @@ msgid ""
 msgstr ""
 "Die nächtliche Sicherung wurde nicht gestartet: Ihr Eintrag konnte nicht "
 "angelegt werden. Das Serverprotokoll nennt den Grund."
+
+msgid ""
+"Some spaces had no automatic backup for a whole night. The backup schedule "
+"shows which, and when each was last backed up."
+msgstr "Einige Makerspaces wurden eine ganze Nacht lang nicht automatisch gesichert. Der Sicherungsplan zeigt, welche es sind und wann jeder zuletzt gesichert wurde."
 
 msgid ""
 "An email may or may not have arrived: something failed after the mail "

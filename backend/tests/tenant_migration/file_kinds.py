@@ -10,6 +10,7 @@ from apps.events.certificates.library_models import (
     EventCertificateLibraryArtwork, EventCertificateLibraryRevision, EventCertificateLibraryTemplate,
 )
 from apps.events.models import EventIdCard
+from apps.machines.models import Machine, MachineType
 from apps.maintenance.models import IssuePhoto, IssueReport
 from apps.makerspaces.models import MakerspaceMembership, MemberCard
 from apps.shop.models import ShopProduct
@@ -45,7 +46,10 @@ def seed(space, user, registration):
     for kind, key in keys.values():
         put(kind, key)
     with prepare_tenants((space.pk,)):
-        issue = IssueReport.objects.create(makerspace=space, area="machines", subject_type="machine", title="Broken belt")
+        machine = Machine.objects.create(makerspace=space, name="Cutter", machine_type=MachineType.objects.create(
+            makerspace=space, slug="file-kinds-laser", name="Laser"))
+        issue = IssueReport.objects.create(makerspace=space, area="machines", subject_type="machine", machine=machine,
+                                           title="Broken belt")
         MemberCard.objects.create(
             makerspace=space, membership=MakerspaceMembership.objects.get(makerspace=space, user=user), card_number=1,
             printed_name="Face", **_photo(keys["makerspaces.MemberCard"][1]))

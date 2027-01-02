@@ -53,6 +53,7 @@ class EventRegistrationAnswersView(APIView):
 
     @extend_schema(tags=["Admin events"], summary="Edit validated custom registration answers",
                    description="For a version 2 form only the answers sent change; an answer sent as null is cleared. "
+                               "An answer the current form no longer takes stays stored. "
                                "A birth date staff do not see is refused with `owner_consent_required`, right or wrong. "
                                "A change that touches a private answer needs a browser session: 403 `full_session_required`.",
                    request=RegistrationAnswersSerializer,
@@ -62,7 +63,7 @@ class EventRegistrationAnswersView(APIView):
         require_pii_access(request.user, registration.event.makerspace_id)
         serializer = RegistrationAnswersSerializer(data=request.data, context={"event": registration.event})
         serializer.is_valid(raise_exception=True)
-        require_answer_session(request, registration, serializer.validated_data.get("form_payload"))
+        require_answer_session(request, registration, serializer.validated_data)
         edited = edit_registration_answers(registration, actor=request.user, **serializer.validated_data)
         # No payment summary; a private answer is named in the reply, never quoted (decision 2329).
         return Response(EventRegistrationAdminSerializer(edited, context={"reads_private_answers": rbac.can(

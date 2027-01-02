@@ -91,3 +91,28 @@ def test_an_answer_that_decides_over_a_private_one_changes_in_the_browser_only(d
     dropped = client_for(staff).patch(url, _body({"track": {"option_id": "sw"}, "board": None}), format="json")
     assert dropped.status_code == 200, dropped.data
     assert "allergy" not in _values(row)
+
+
+def test_a_deciding_answer_staff_do_not_read_is_not_changed_outside_the_browser(desk):
+    """`board` shows the private question and is itself named to staff as stored only: clearing it would drop both."""
+    space, event, row, staff, url = desk
+    shown = {"field_id": "board", "op": "is_set", "value": True}
+    changes = {"allergy": {"show_if": shown},
+               "board": {"required": False, "disclosure": {"organizer": False, "reviewer": False, "judge": False}}}
+    reform(event, lambda question: {**question, **changes.get(question["id"], {})})
+    phone = phone_client(staff, space)
+    assert pair(phone.patch(url, _body({"board": None}), format="json")) == REFUSED
+    assert _values(row)["allergy"]["value"] == "Nuts" and "board" in _values(row)
+    assert phone.patch(url, _body({"team": "River otters"}), format="json").status_code == 200
+
+
+def test_a_question_that_was_private_keeps_asking_in_a_version_one_form(desk):
+    space, event, row, staff, url = desk
+    EventFormRevision.objects.get_or_create(event=event, form_key="registration", revision=FORM["revision"], defaults={
+        "schema": event.custom_form, "created_by": staff})
+    Event.objects.filter(pk=event.pk).update(custom_form=[
+        {"id": key, "label": key, "type": "short_text", "options": [], "required": False} for key in ("team", "allergy")])
+    phone = phone_client(staff, space)
+    assert pair(phone.patch(url, {"custom_answers": {"team": "New", "allergy": "Milk"}}, format="json")) == REFUSED
+    assert phone.patch(url, {"custom_answers": {"team": "New"}}, format="json").status_code == 200
+    assert _values(row)["allergy"]["value"] == "Nuts" and _values(row)["team"]["value"] == "New"

@@ -27,10 +27,11 @@ def test_a_reinstated_project_is_corrected_through_a_new_round(world, monkeypatc
     url = reverse("events-programme-admin-results-correct", args=[world.event.pk])
 
     def correct(round):
-        return client.post(url, command(
+        body = command(
             award.result.version, round_ids=[round.pk], integrity_reviewed=True, reason="Reinstated",
-            awards=[{"prize_id": award.prize_id, "snapshot_id": award.submission_snapshot_id, "rank": 1}]),
-            format="json")
+            awards=[{"prize_id": award.prize_id, "snapshot_id": award.submission_snapshot_id, "rank": 1}])
+        # The results screen repeats the command's operation id in this header.
+        return client.post(url, body, format="json", HTTP_IDEMPOTENCY_KEY=str(body["operation_id"]))
 
     refused = correct(old)
     assert refused.data["code"] == "incomplete_coverage", refused.data

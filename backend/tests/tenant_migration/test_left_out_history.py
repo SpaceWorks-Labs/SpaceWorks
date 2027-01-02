@@ -1,6 +1,6 @@
 """History that names a record which stays behind never stops a move: the entry keeps the old number as text.
 
-The first half needs no database and covers every model history can name. The moves need PostgreSQL 16.
+The first half needs no database and covers every model history can name. The moves run without PostgreSQL too.
 """
 import re
 from pathlib import Path
@@ -12,7 +12,7 @@ from django.utils import timezone
 
 from apps.apiclients.scope_registry import PUBLIC_READ
 from apps.audit.services import record
-from apps.tenant_migration import identity_resolution, materialization_rows, row_dispositions
+from apps.tenant_migration import identity_resolution, materialization_rows, row_dispositions, soft_references
 from apps.tenant_migration.audit_references import AuditReferenceDisposition
 from apps.tenant_migration.insertion_errors import ImportVerificationError, PrimaryKeyMapUnavailable
 from apps.tenant_migration.materialization import materialize_tenant
@@ -22,6 +22,7 @@ from apps.tenant_migration.semantic_remap import remap_semantic_references
 from apps.tenant_migration.verification_semantic import _verify_semantic_row
 from tests.data_export.portable_helpers import make_space, make_user
 from tests.encryption.conftest import enabled_encryption
+from tests.tenant_migration.collecting_import import stand_in
 from tests.tenant_migration.materialization_helpers import portable_import_case
 from tests.tenant_migration.object_helpers import memory_objects  # noqa: F401 - fixture
 from tests.tenant_migration.test_soft_references import PkMap, _references
@@ -49,6 +50,7 @@ def _arrives(label, references, pk_map):
 
 def _kept_as_text(label, references):
     row = _arrives(label, references, PkMap({}))
+    assert soft_references.report(references) == [{"record": AUDIT, "deleted_record": label, "count": 1}]
     return row["target_id"] == "" and row["meta"] == {
         "source_target_provenance": {"id": "source:70", "model": label}}
 
@@ -126,7 +128,7 @@ CASES = {"report_schedule.created": _schedule, "api_client.created": _api_client
 
 @pytest.mark.django_db(transaction=True)
 @pytest.mark.parametrize("action", sorted(CASES))
-def test_a_space_moves_with_history_about_a_record_that_stays_behind(memory_objects, action):  # noqa: F811
+def test_a_space_moves_with_history_about_a_record_that_stays_behind(memory_objects, monkeypatch, action):  # noqa: F811
     named = []
 
     def prepare(space, user, _request):
@@ -134,7 +136,7 @@ def test_a_space_moves_with_history_about_a_record_that_stays_behind(memory_obje
         record(user, action, makerspace=space, target=named[0], meta={})
 
     slug = action.replace(".", "-").replace("_", "-")
-    with enabled_encryption():
+    with enabled_encryption(), stand_in(monkeypatch):
         user, source = make_user(slug), make_space(slug)
         with portable_import_case(source, user, prepare_source=prepare) as case:
             case.decide_walk_in(user)

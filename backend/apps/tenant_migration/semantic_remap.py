@@ -114,13 +114,13 @@ def audit_target(row, pk_map, references):
     if not target_id or not disposition or disposition.disposition is not AuditReferenceDisposition.REMAP:
         return None, target_id
     label = disposition.target_model_label
-    if str(target_id) in getattr(references, "left_out", {}).get(label, ()):
-        return label, ""
-    try:
-        return None, str(pk_map.lookup(apps.get_model(label), target_id))
-    except PrimaryKeyMapUnavailable:
-        if not is_absent(label, target_id, references):
-            raise
+    if str(target_id) not in getattr(references, "left_out", {}).get(label, ()):
+        try:
+            return None, str(pk_map.lookup(apps.get_model(label), target_id))
+        except PrimaryKeyMapUnavailable:
+            if not is_absent(label, target_id, references):
+                raise
+    references.absent_references.add(("audit.AuditLog", label, str(target_id)))  # the report counts it
     return label, ""
 
 

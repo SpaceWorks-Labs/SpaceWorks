@@ -88,14 +88,18 @@ def status_url(run):
     return reverse("admin-audit-verification-detail", args=[run.makerspace_id, run.pk])
 
 
-def run_payload(run, event, *, superuser):
+def run_payload(run, event, *, superuser, names=True):
+    """``names``: may this session read whose entries, or the entries of which target, the run was narrowed to?"""
+    filters = VerificationFiltersSerializer(run).data
+    if not names:
+        filters = {**filters, "actor": None, "target_id": ""}
     payload = {
         "id": run.pk,
         "makerspace": run.makerspace_id,
         "state": event.state,
         "terminal": event.state in AuditVerificationRunEvent.TERMINAL_STATES,
         "snapshot_max_id": run.snapshot_max_id,
-        "filters": VerificationFiltersSerializer(run).data,
+        "filters": filters,
         "coverage": {
             "attempt": event.attempt,
             "chain_status": event.chain_status,

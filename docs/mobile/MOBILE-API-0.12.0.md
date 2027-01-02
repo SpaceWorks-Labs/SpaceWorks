@@ -38,6 +38,10 @@ keeps them true (see "How the tables are kept true").
   `full_session_required` (the rows say so): offer to open that page in the browser. Asking for an export and its status
   stay open to the app. A member's own prizes, claims and reimbursements do work on the phone
   (decision 2458).
+- The same answer stands on the embedded dashboards, on a staff change of a registration answer that touches a private
+  question, and on an audit check narrowed to one person or target (decision 2474). Ordinary answers stay editable on the
+  phone. Audit entries about guarded money are listed and counted there too, but name nobody: show the text that stands
+  in `actor_display`.
 
 ## Fixes made in this pass
 
@@ -1169,7 +1173,7 @@ authenticator code or the e-mailed codes.
 | PATCH | `/admin/event-pass-types/{id}/` | `api_v1_admin_event_pass_types_partial_update` | ok | H |
 | POST | `/admin/event-promos/{id}/revoke/` | `api_v1_admin_event_promos_revoke_create` | ok | H |
 | GET | `/admin/event-registrations/{id}/answers/` | `api_v1_admin_event_registrations_answers_retrieve` | ok | H |
-| PATCH | `/admin/event-registrations/{id}/answers/` | `api_v1_admin_event_registrations_answers_partial_update` | ok | H |
+| PATCH | `/admin/event-registrations/{id}/answers/` | `api_v1_admin_event_registrations_answers_partial_update` | ok | H P |
 | POST | `/admin/event-registrations/{id}/approve/` | `api_v1_admin_event_registrations_approve_create` | ok | H |
 | POST | `/admin/event-registrations/{id}/cancel/` | `api_v1_admin_event_registrations_cancel_create` | ok | H |
 | GET | `/admin/event-registrations/{id}/collect-payment/` | `api_v1_admin_event_registrations_collect_payment_retrieve` | ok | H |
@@ -1820,9 +1824,9 @@ authenticator code or the e-mailed codes.
 | POST | `/admin/makerspace/{makerspace_id}/archive-requests` | `api_v1_admin_makerspace_archive_requests_create` | ok | H |
 | POST | `/admin/makerspace/{makerspace_id}/archive-requests/{id}/withdraw` | `api_v1_admin_makerspace_archive_requests_withdraw_create` | ok | H |
 | GET | `/admin/makerspace/{makerspace_id}/area-overview/{section}` | `api_v1_admin_makerspace_area_overview_retrieve` | ok | H P |
-| GET | `/admin/makerspace/{makerspace_id}/audit-verifications` | `api_v1_admin_makerspace_audit_verifications_list` | ok | H |
-| POST | `/admin/makerspace/{makerspace_id}/audit-verifications` | `api_v1_admin_makerspace_audit_verifications_create` | ok | H |
-| GET | `/admin/makerspace/{makerspace_id}/audit-verifications/{run_id}` | `api_v1_admin_makerspace_audit_verifications_retrieve` | ok | H |
+| GET | `/admin/makerspace/{makerspace_id}/audit-verifications` | `api_v1_admin_makerspace_audit_verifications_list` | ok | H P |
+| POST | `/admin/makerspace/{makerspace_id}/audit-verifications` | `api_v1_admin_makerspace_audit_verifications_create` | ok | H P |
+| GET | `/admin/makerspace/{makerspace_id}/audit-verifications/{run_id}` | `api_v1_admin_makerspace_audit_verifications_retrieve` | ok | H P |
 | GET | `/admin/makerspace/{makerspace_id}/backup-status` | `api_v1_admin_makerspace_backup_status_retrieve` | ok | H |
 | GET | `/admin/makerspace/{makerspace_id}/billing-settings` | `api_v1_admin_makerspace_billing_settings_retrieve` | ok | H |
 | PATCH | `/admin/makerspace/{makerspace_id}/billing-settings` | `api_v1_admin_makerspace_billing_settings_partial_update` | ok | H |
@@ -2300,8 +2304,8 @@ authenticator code or the e-mailed codes.
 | GET | `/admin/makerspaces/{makerspace_id}/grafana/bundle` | `api_v1_admin_makerspaces_grafana_bundle_retrieve` | ok | H |
 | GET | `/admin/makerspaces/{makerspace_id}/grafana/connection` | `api_v1_admin_makerspaces_grafana_connection_retrieve` | ok | H |
 | PATCH | `/admin/makerspaces/{makerspace_id}/grafana/connection` | `api_v1_admin_makerspaces_grafana_connection_partial_update` | ok | H S |
-| GET | `/admin/makerspaces/{makerspace_id}/grafana/dashboards/{uid}/embed` | `api_v1_admin_makerspaces_grafana_dashboards_embed_retrieve` | ok | H |
-| GET | `/admin/makerspaces/{makerspace_id}/grafana/dashboards/{uid}/render` | `api_v1_admin_makerspaces_grafana_dashboards_render_retrieve` | ok | H |
+| GET | `/admin/makerspaces/{makerspace_id}/grafana/dashboards/{uid}/embed` | `api_v1_admin_makerspaces_grafana_dashboards_embed_retrieve` | web-only | 403 `full_session_required`: browser only |
+| GET | `/admin/makerspaces/{makerspace_id}/grafana/dashboards/{uid}/render` | `api_v1_admin_makerspaces_grafana_dashboards_render_retrieve` | web-only | 403 `full_session_required`: browser only |
 | POST | `/admin/makerspaces/{makerspace_id}/grafana/test` | `api_v1_admin_makerspaces_grafana_test_create` | ok | H S |
 | POST | `/admin/makerspaces/{makerspace_id}/grafana/token` | `api_v1_admin_makerspaces_grafana_token_create` | ok | H S |
 | DELETE | `/admin/makerspaces/{makerspace_id}/grafana/token` | `api_v1_admin_makerspaces_grafana_token_destroy` | ok | H S |
@@ -2468,7 +2472,7 @@ authenticator code or the e-mailed codes.
 | GET | `/admin/makerspaces/{makerspace_id}/metabase` | `api_v1_admin_makerspaces_metabase_retrieve` | ok | H |
 | GET | `/admin/makerspaces/{makerspace_id}/metabase/connection` | `api_v1_admin_makerspaces_metabase_connection_retrieve` | ok | H |
 | PATCH | `/admin/makerspaces/{makerspace_id}/metabase/connection` | `api_v1_admin_makerspaces_metabase_connection_partial_update` | ok | H S |
-| GET | `/admin/makerspaces/{makerspace_id}/metabase/dashboards/{dashboard_id}/embed` | `api_v1_admin_makerspaces_metabase_dashboards_embed_retrieve` | ok | H |
+| GET | `/admin/makerspaces/{makerspace_id}/metabase/dashboards/{dashboard_id}/embed` | `api_v1_admin_makerspaces_metabase_dashboards_embed_retrieve` | web-only | 403 `full_session_required`: browser only |
 | POST | `/admin/makerspaces/{makerspace_id}/metabase/login` | `api_v1_admin_makerspaces_metabase_login_create` | ok | H S |
 | DELETE | `/admin/makerspaces/{makerspace_id}/metabase/login` | `api_v1_admin_makerspaces_metabase_login_destroy` | ok | H S |
 | POST | `/admin/makerspaces/{makerspace_id}/metabase/login/rotate` | `api_v1_admin_makerspaces_metabase_login_rotate_create` | ok | H S |

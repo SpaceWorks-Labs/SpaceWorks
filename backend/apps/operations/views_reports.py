@@ -6,6 +6,7 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin, require_action
+from apps.audit.guarded_entries import EntrySession
 from apps.makerspaces.guards import require_feature, require_module
 from apps.operations import accountability, reports
 from apps.operations.report_registry import (
@@ -104,7 +105,7 @@ class AnalyticsView(APIView):
         # organization runs; only subject adapters take pre-resolved instants.
         response = Response(reports.report_data(
             report_key, makerspace.id,
-            actor=request.user,
+            actor=request.user, session=EntrySession(request),
             limit=_limit_param(request), date_range=_date_range(request, makerspace if request.query_params.get("subject_kind") or definition.subject_kind or report_key in MACHINE_REPORT_KEYS else None),
             report_filters=_report_filters(request, report_key), grain=_grain_param(request, definition),
         ))

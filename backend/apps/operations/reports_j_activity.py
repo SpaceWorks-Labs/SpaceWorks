@@ -11,6 +11,7 @@ from rest_framework.exceptions import PermissionDenied
 
 from apps.accounts import rbac
 from apps.audit.area_scope import can_read_audit, scope_audit_rows
+from apps.audit.guarded_entries import EntrySession
 from apps.audit.models import AuditLog
 from apps.makerspaces.member_unit_scope import narrow_user_queryset
 from apps.operations.report_types import ReportNotFound
@@ -105,14 +106,16 @@ def build_presence_top_visitors(makerspace_id, *, actor=None, limit=None, date_r
     return result(PERSON_FIELDS, sorted(groups.values(), key=lambda r: (-r["count"], r["person_id"])), makerspace_id, limit)
 
 
-def build_audit_top_actors(makerspace_id, *, actor=None, limit=None, date_range=None):
+def build_audit_top_actors(makerspace_id, *, actor=None, limit=None, date_range=None, session=None):
     # #219(e-1): any audit reader, counted over their own areas' rows only (below).
     _tenant(makerspace_id)
     if not can_read_audit(actor, makerspace_id):
         raise PermissionDenied(gettext("Person rankings require domain authority and audit access."))
     spaces = area_spaces(makerspace_id)
     date_range = calendar_range(date_range, spaces[0]) if spaces else date_range
-    qs = apply_range(_audit_rows(actor, makerspace_id=makerspace_id, actor__isnull=False), "created_at", date_range)
+    # Decision 2474: a count by person tells who did what the audit list does not name in this session.
+    named = (session or EntrySession()).readable(_audit_rows(actor, makerspace_id=makerspace_id, actor__isnull=False))
+    qs = apply_range(named, "created_at", date_range)
     rows = qs.order_by().values("actor_id").annotate(count=Count("pk")).order_by("-count", "actor_id")
     return result(PERSON_FIELDS, [{"person_id": r["actor_id"], "count": r["count"], "declared_presence_seconds": None} for r in rows], makerspace_id, limit)
 

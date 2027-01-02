@@ -16,6 +16,7 @@ from apps.admin_api.serializers_audit import (
     apply_audit_filters,
 )
 from apps.audit.area_scope import area_q, scope_audit_rows, scope_audit_tenants
+from apps.audit.guarded_entries import EntrySession
 from apps.audit.member_scope import known_actor_q, scope_audit_members
 from apps.audit.person_filter import filter_person
 from apps.admin_api.serializers_users import (
@@ -128,7 +129,9 @@ class AuditLogPagination(PageNumberPagination):
         "presentation-catalogue projection, never the raw stored metadata; unknown or "
         "dynamically built actions expose `{}`. `start` is inclusive, `end` exclusive, and "
         "a start/end range may span at most 366 days. A valid but out-of-scope makerspace "
-        "yields an empty page."
+        "yields an empty page. Entries about prize money, event payouts, travel support and the ledger entries behind "
+        "them always count, but only a browser session reads who did them, their target and their details: elsewhere "
+        "they carry `browser_only`, and no filter by `actor`, `person` or `target_id` finds them."
     ),
     parameters=[AuditLogNameFilterSerializer, OpenApiParameter("ordering", str, enum=["created_at", "-created_at", "action", "-action", "target_type", "-target_type"]),
                 OpenApiParameter("platform_only", bool, description="Only platform-level rows (no makerspace). Superadmin scope only.")],
@@ -161,5 +164,6 @@ class AuditLogListView(generics.ListAPIView):
             # #190: the platform's own rows (announcements, plans, platform settings) carry
             # no makerspace; only the superadmin's scope contains any.
             queryset = queryset.filter(makerspace__isnull=True)
+        queryset = EntrySession(self.request).searchable(queryset, filters.validated_data)
         queryset = filter_person(self.request.user, queryset, filters.validated_data.get("person"))
         return apply_audit_filters(queryset, filters.validated_data, lambda: known_actor_q(self.request.user))

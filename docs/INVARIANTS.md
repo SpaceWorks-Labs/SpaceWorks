@@ -5375,6 +5375,14 @@ refuses (`staffAccess.ts`), but the server is the authority.
   creating the export and its status stay open. A new export download must ask first as well.
   A personal notice that states such an amount belongs in `PAYOUT_NOTICES`
   (`notifications/serializers_inbox.py`), which empties its text for a token.
+- **Pages that gather other areas ask as those areas do (2474).** Embedded dashboards need the full session, because what a
+  dashboard shows cannot be told from here. A requests hub type names its session (`requests_hub/registry.Source.session`)
+  and is neither listed nor counted elsewhere. A staff change of a sensitive registration answer is refused from the FORM
+  (`events/answer_change_session.py`), so the refusal reads the same whether an answer is stored or not. Audit entries of
+  guarded money are always listed and counted, but who did them, their target and their details open only in the
+  workflow's own session, and no filter by person or target finds them (`audit/guarded_entries.py`): every new reader of
+  `AuditLog` that shows names or targets asks an `EntrySession`, and a new action in a guarded workflow is covered by its
+  prefix or named in `tests/audit/test_guarded_entries_2474.py`.
 - **Handout-only roles get a counter-only API (224d).** When `rbac.is_handout_only`, the report
   catalogue, every inventory-wide report and export are refused (`operations/views_report_helpers.py`);
   item lookup, availability and the role's own issue/return lists remain.

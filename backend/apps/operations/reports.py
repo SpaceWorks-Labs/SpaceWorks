@@ -17,6 +17,7 @@ from apps.operations.reports_inventory import (
 )
 from apps.operations.reports_typed import typed_report_rows, typed_result_rows
 from apps.operations.report_output import iter_export_rows, project_report_output
+from apps.operations.report_definitions_audit import AUDIT_SESSION_REPORT_KEYS
 from apps.operations.report_request_contract import validate_report_window
 from apps.operations.reports_j_common import space_window
 from apps.operations.report_unit_scope import require_report_unit_scope
@@ -29,7 +30,7 @@ MAX_REPORT_LIMIT = 500
 
 def report_data(
     report_key="summary", makerspace_id=None, *, limit=None, date_range=None,
-    report_filters=None, grain="day", actor=None, platform_context=None,
+    report_filters=None, grain="day", actor=None, platform_context=None, session=None,
 ):
     definition = report_definition(report_key, platform_context=platform_context)
     if makerspace_id is None and not definition.deployment_aggregate:
@@ -46,6 +47,8 @@ def report_data(
         kwargs["actor"] = actor
     if definition.passes_viewer:
         kwargs["viewer"] = actor
+    if report_key in AUDIT_SESSION_REPORT_KEYS:
+        kwargs["session"] = session
     if definition.summary and makerspace_id is None:
         kwargs["limit"] = None  # Totals must include every eligible tenant.
     if definition.grains:
@@ -90,6 +93,7 @@ def report_data(
 def report_rows(
     report_key, makerspace_id=None, *, limit=None, date_range=None,
     report_filters=None, grain="day", actor=None, platform_context=None, stream=False,
+    session=None,
 ):
     definition = report_definition(report_key, for_export=True, platform_context=platform_context)
     if makerspace_id is None and not definition.deployment_aggregate:
@@ -102,6 +106,8 @@ def report_rows(
         kwargs["actor"] = actor
     if definition.passes_viewer:
         kwargs["viewer"] = actor
+    if report_key in AUDIT_SESSION_REPORT_KEYS:
+        kwargs["session"] = session
     if report_key == "audit-trail" and stream:
         kwargs["stream"] = True
     if definition.grains:

@@ -32,6 +32,7 @@ from apps.audit.serializers_verification import (
     status_url,
 )
 from apps.makerspaces.models import Makerspace
+from apps.payments.payout_session import full_session, require_full_session
 
 ERROR_BODY = inline_serializer(
     "AuditVerificationError", {"code": serializers.CharField(), "detail": serializers.CharField()}
@@ -76,7 +77,7 @@ def _scoped_makerspace(user, makerspace_id):
 
 def _payload(request, run):
     event = runs.latest_event(run)
-    return run_payload(run, event, superuser=bool(request.user.is_superuser))
+    return run_payload(run, event, superuser=bool(request.user.is_superuser), names=full_session(request))
 
 
 class AuditVerificationListCreateView(APIView):
@@ -109,7 +110,8 @@ class AuditVerificationListCreateView(APIView):
             "Always asynchronous: 202 with the new or deduplicated run (`deduplicated`), "
             "then poll `status_url`. One active run per makerspace (409 "
             "`audit_verification_busy`); at most 10,000 selected rows and bounded expanded "
-            "work (400); throttled per user (429)."
+            "work (400); throttled per user (429). Filters by `actor` or `target_id` need a "
+            "browser session."
         ),
         request=VerificationRequestSerializer,
         responses={
@@ -123,6 +125,9 @@ class AuditVerificationListCreateView(APIView):
         makerspace = _scoped_makerspace(request.user, makerspace_id)
         filters = VerificationRequestSerializer(data=request.data)
         filters.is_valid(raise_exception=True)
+        if any(filters.validated_data.get(name) not in (None, "") for name in ("actor", "target_id")):
+            # Decision 2474: the number of checked rows would tell who did what the audit list does not name here.
+            require_full_session(request, gettext("The entries of one person or one target can only be checked in the browser."))
         try:
             run, deduplicated = runs.request_run(
                 request.user, makerspace.pk, filters.validated_data

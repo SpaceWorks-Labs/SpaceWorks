@@ -3,6 +3,7 @@ from django.utils import translation
 from django.utils.translation import gettext
 from contextlib import nullcontext
 
+from apps.audit.guarded_entries import EntrySession
 from apps.core.lock_order import lock_makerspaces
 from apps.operations import reports
 from apps.tenant_migration.gate_runtime import tenant_write
@@ -50,7 +51,7 @@ def _export_response(request, definition, makerspace_id, *, platform_context=Non
         definition.key, makerspace_id, date_range=date_range,
         actor=request.user,
         report_filters=report_filters, grain=grain,
-        platform_context=platform_context,
+        platform_context=platform_context, session=EntrySession(request),
         # The whole audit trail, row by row like the background job: the listed cap would cut it silently.
         stream=definition.key == "audit-trail",
     )

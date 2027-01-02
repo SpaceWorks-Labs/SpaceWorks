@@ -15,6 +15,7 @@ from rest_framework.exceptions import APIException, PermissionDenied
 
 from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import active_user
+from apps.audit.guarded_entries import EntrySession
 from apps.audit.services import record
 from apps.core.lock_order import lock_makerspace_rows, lock_makerspaces
 from apps.evidence.storage import StorageUnavailable
@@ -79,7 +80,7 @@ def estimate_rows(request, definition, space=None, *, platform_context=None):
     fmt, filters, grain, dates = export_context(request, definition, space)
     rows = reports.report_rows(definition.key, space.pk if space else None, actor=request.user, grain=grain,
                                report_filters=filters, date_range=dates, limit=ESTIMATE_LIMIT + 1,
-                               platform_context=platform_context, stream=True)
+                               platform_context=platform_context, stream=True, session=EntrySession(request))
     try:
         next(rows, None)  # header
         count = sum(1 for _ in islice(rows, ESTIMATE_LIMIT + 1))
@@ -169,7 +170,8 @@ def _checked_rows(rows):
 def _write_export(job, space, definition, fmt, filters, grain, dates, platform_context):
     actor = job.requested_by
     rows = reports.report_rows(job.report_key, job.makerspace_id, date_range=dates, report_filters=filters,
-                               grain=grain, actor=actor, platform_context=platform_context, stream=True)
+                               grain=grain, actor=actor, platform_context=platform_context, stream=True,
+                               session=EntrySession.browser())  # `require_job_session` asked when it was ordered
     provenance = build_provenance(job.report_key, version=definition.version, makerspace_id=job.makerspace_id,
                                   generated_by=actor_label(actor), timezone_name=space.timezone if space else None,
                                   filters=export_filters(

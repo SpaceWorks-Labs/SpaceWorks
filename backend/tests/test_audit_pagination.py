@@ -78,7 +78,7 @@ def test_raw_meta_never_leaves_the_list():
 
     issued, unknown = rows["request.issued"], rows["never.heard_of"]
     assert set(issued) == LEGACY_FIELDS | {
-        "action_label", "actor_display", "meta_redacted", "target_link",
+        "action_label", "actor_display", "actor_not_carried", "browser_only", "meta_redacted", "target_link",
     }
     assert issued["meta"] == {"box_id": 4, "evidence_id": 7}
     assert issued["meta_redacted"] is True

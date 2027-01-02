@@ -11,6 +11,7 @@ import json
 from django.utils import timezone
 
 from apps.audit.area_scope import scope_audit_rows
+from apps.audit.guarded_entries import EntrySession, hidden_actor
 from apps.audit.imported import NOT_CARRIED, actor_not_carried
 from apps.audit.models import AuditLog
 from apps.audit.presentation import project
@@ -22,14 +23,17 @@ FIELDS = ("created_at", "actor", "action", "action_label", "target_type", "targe
 
 def build_audit_trail(
     makerspace_id, *, limit=None, date_range=None, action=None, target_type=None,
-    target_id=None, actor=None, viewer=None, stream=False,
+    target_id=None, actor=None, viewer=None, stream=False, session=None,
 ):
+    """``session`` is the reader's ``EntrySession``; without one the file is written for the narrowest."""
     if not makerspace_id:
         raise ValueError("The audit-trail report is tenant-only.")
     rows = AuditLog.objects.filter(makerspace_id=makerspace_id).select_related("actor")
     if viewer is not None:
         # #219e: the file holds the same rows the reader's audit list does.
         rows = scope_audit_rows(viewer, rows)
+    session = session or EntrySession()
+    rows = session.searchable(rows, {"actor": actor, "target_id": target_id})
     if date_range:
         start, end = date_range
         if start:
@@ -48,21 +52,22 @@ def build_audit_trail(
         rows = rows.filter(created_at__lte=timezone.now())
         if limit is not None:
             rows = rows[:limit]
-        return ReportResult(FIELDS, _audit_records(rows.iterator(chunk_size=1000)))
-    return ReportResult(FIELDS, list(_audit_records(rows[:MAX_AUDIT_EXPORT_ROWS])), {"row_cap": MAX_AUDIT_EXPORT_ROWS})
+        return ReportResult(FIELDS, _audit_records(rows.iterator(chunk_size=1000), session))
+    return ReportResult(FIELDS, list(_audit_records(rows[:MAX_AUDIT_EXPORT_ROWS], session)), {"row_cap": MAX_AUDIT_EXPORT_ROWS})
 
 
-def _audit_records(rows):
+def _audit_records(rows, session):
     for row in rows:
+        hidden = session.hides(row)
         projection = project(row)
         actor_obj = row.actor
         yield {
             "created_at": row.created_at,
-            "actor": (actor_obj.get_full_name() or actor_obj.get_username()) if actor_obj
+            "actor": hidden_actor() if hidden else (actor_obj.get_full_name() or actor_obj.get_username()) if actor_obj
             else str(NOT_CARRIED) if actor_not_carried(row) else "",
             "action": row.action,
             "action_label": projection.action_label,
             "target_type": row.target_type,
-            "target_id": row.target_id,
-            "meta": json.dumps(projection.meta, sort_keys=True, separators=(",", ":")),
+            "target_id": "" if hidden else row.target_id,
+            "meta": json.dumps({} if hidden else projection.meta, sort_keys=True, separators=(",", ":")),
         }

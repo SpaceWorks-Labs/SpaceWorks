@@ -13,6 +13,7 @@ from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
 from apps.audit.areas import AREAS
+from apps.audit.guarded_entries import EntrySession, hidden_actor
 from apps.audit.imported import actor_not_carried
 from apps.audit.member_scope import known_actors
 from apps.audit.presentation import project
@@ -45,6 +46,14 @@ class AuditLogSerializer(serializers.Serializer):
     actor_not_carried = serializers.SerializerMethodField(
         help_text="True when the entry came with a space move: a person acted, and their name was not carried over.")
     target_link = serializers.SerializerMethodField()
+    browser_only = serializers.SerializerMethodField(
+        help_text="True when only a full browser session reads what this entry is about: who did it, the target and the "
+                  "details are then left out (decision 2474).")
+
+    def get_browser_only(self, row) -> bool:
+        if "_entry_session" not in self.context:
+            self.context["_entry_session"] = EntrySession(self.context.get("request"))
+        return self.context["_entry_session"].hides(row)
 
     def _projection(self, row):
         cache = self.context.setdefault("_audit_projections", {})
@@ -76,9 +85,16 @@ class AuditLogSerializer(serializers.Serializer):
 
     def to_representation(self, row):
         data = super().to_representation(row)
+        if data["browser_only"]:
+            return {**data, **self.hidden_fields()}
         if not self._names_actor(row):
             data["actor"] = None
         return data
+
+    def hidden_fields(self):
+        """What stands in an entry that this session may not open."""
+        return {"actor": None, "actor_display": hidden_actor(), "actor_not_carried": False, "target_id": "",
+                "target_link": None, "meta": {}, "meta_redacted": True}
 
     def get_meta_redacted(self, row) -> bool:
         return self._projection(row).meta_redacted

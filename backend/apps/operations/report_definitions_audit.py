@@ -13,6 +13,9 @@ from apps.operations.report_charts_remaining import AUDIT_CHART
 AUDIT_READER_ACTIONS = READER_ACTIONS
 AUDIT_VIEWER_REPORT_KEYS = frozenset({"audit-trail", "audit-activity", "audit-activity-hours"})
 
+# Reports that name who acted: each builder takes the reader's `EntrySession` (decision 2474).
+AUDIT_SESSION_REPORT_KEYS = frozenset({"audit-trail", "audit-top-actors"})
+
 AUDIT_REPORT_DEFINITIONS = (
     ReportDefinition(
         "audit-trail",

@@ -171,7 +171,7 @@ test_suite() {
   docker run -d --name "$RUN-db" --network "$RUN" --network-alias db \
     --label "spaceworks.test=$RUN" --tmpfs /var/lib/postgresql/data \
     -e POSTGRES_USER=makerspace -e POSTGRES_PASSWORD=makerspace \
-    -e POSTGRES_DB=makerspace_manager postgres:16 >/dev/null
+    -e POSTGRES_DB=makerspace_manager postgres:16 -c max_wal_size=256MB >/dev/null  # the data lives in memory: bound the WAL
   docker run -d --network "$RUN" --network-alias redis \
     --label "spaceworks.test=$RUN" redis:7.4.11-alpine >/dev/null
   docker run -d --network "$RUN" --network-alias minio \

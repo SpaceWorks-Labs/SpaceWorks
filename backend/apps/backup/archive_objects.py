@@ -5,7 +5,7 @@ from django.conf import settings
 
 from apps.backup import storage
 from apps.data_export.datasets import DATASET_SPECS
-from .archive_object_keys import EXTRA_NON_OBJECT_KEY_FIELDS
+from .archive_object_keys import EXTRA_NON_OBJECT_KEY_FIELDS, PROMOTED_ONLY
 from .capture_managers import every_row
 
 
@@ -154,7 +154,7 @@ def collect_model_objects(queryset, model, result, fixed_makerspace_id=None):
 
     buckets = {(rule.model_label, rule.field_name): rule.bucket.value for rule in FIELD_OBJECT_RULES}
     rules = {(rule.model_label, rule.field_name): rule for rule in FIELD_OBJECT_RULES}
-    if model._meta.label in {"events.EventCertificateArtwork", "events.EventCertificateLibraryArtwork"}:
+    if model._meta.label in PROMOTED_ONLY:
         queryset = queryset.filter(promoted_at__isnull=False)
     spec = DATASET_SPECS.get(model._meta.label)
     ownership_paths = spec[1].any_paths if spec else ()

@@ -5,6 +5,7 @@ from django.utils import timezone
 
 from .object_reference_retention import RetentionProjection, adapter_for
 
+from apps.backup.archive_object_keys import PROMOTED_ONLY
 from apps.backup.archive_objects import module_for_model
 from apps.backup.main_projection_registry import RowDisposition, table_rules
 from apps.backup.object_ownership import (
@@ -45,7 +46,7 @@ def build_object_ownership_plan():
             query_fields.extend(adapter.query_fields)
         query_fields = list(dict.fromkeys(query_fields))
         rows = model._base_manager.exclude(**{rule.field_name: ""}).values(*query_fields)
-        if rule.model_label in {"events.EventCertificateArtwork", "events.EventCertificateLibraryArtwork"}:
+        if rule.model_label in PROMOTED_ONLY:
             rows = rows.filter(promoted_at__isnull=False)
         for row in rows.iterator(chunk_size=500):
             # A NULL key column survives the exclude() above -- Django keeps NULL rows

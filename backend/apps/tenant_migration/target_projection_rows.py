@@ -1,5 +1,7 @@
 """Explicit target row dispositions, including source-local coordination."""
 
+from apps.backup.archive_object_keys import PROMOTED_ONLY
+
 from .target_projection_types import RowDisposition, RowPolicy
 from .projection_wp4 import ROW_POLICIES as WP4_ROW_POLICIES
 from .catalog_p2_presence import DROP_MODELS as PRESENCE_DROPS
@@ -7,11 +9,11 @@ from .catalog_p2_presence import DROP_MODELS as PRESENCE_DROPS
 
 ROW_POLICIES = {
     **{label: RowPolicy(RowDisposition.DROP, reason) for label, reason in PRESENCE_DROPS.items()},
-    "events.EventCertificateArtwork": RowPolicy(
+    **{label: RowPolicy(
         RowDisposition.DROP,
         "Unpromoted upload reservations have no durable artwork or portable authority.",
         condition=("promoted_at", None),
-    ),
+    ) for label in sorted(PROMOTED_ONLY)},
     "makerspaces.MembershipAdditionalRole": RowPolicy(RowDisposition.DROP, "Imported memberships are reduced to Member; additional authority is dropped.", condition=("_staff_account", False)),
     "machines.MembershipMachineScope": RowPolicy(RowDisposition.DROP, "Imported memberships carry no machine-management authority.", condition=("_staff_account", False)),
     "machines.MembershipMachineTypeScope": RowPolicy(RowDisposition.DROP, "Imported memberships carry no machine-management authority.", condition=("_staff_account", False)),

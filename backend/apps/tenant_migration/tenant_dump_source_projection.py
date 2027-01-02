@@ -11,6 +11,7 @@ from django.apps import apps
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connections
 
+from apps.backup.archive_object_keys import PROMOTED_ONLY
 from apps.backup.raw_projection import no_decrypt_guard, raw_records
 from apps.data_export.datasets import DATASET_SPECS
 from apps.data_export.references import USER_EDGES
@@ -118,7 +119,7 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
 
 
 def _source_row_allowed(label, row, makerspace_id, cross_tenant):
-    if label == "events.EventCertificateArtwork":
+    if label in PROMOTED_ONLY:
         return row["promoted_at"] is not None
     if label == "makerspaces.MembershipRequest":
         return row["state"] not in {"requested", "invited", "awaiting_vouches", "changes_requested",

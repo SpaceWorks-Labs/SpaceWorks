@@ -476,7 +476,7 @@
     },
     "apps/backup/object_reference_capture.py::build_object_ownership_plan": {
       "previous": "73fd4b2d3d56daae8887588d9a16d5fa971184293ba0a3aac91d2a0024b66f0a",
-      "fingerprint": "82b1657d07212d20554d8aa13f1bc651f420878c45ceeceb664300078880d2ff",
+      "fingerprint": "aae8521d44b9beb810380829b57c68f1604a44d09673baa4872674dff4a6e271",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/backup/object_restore.py::_journal": {

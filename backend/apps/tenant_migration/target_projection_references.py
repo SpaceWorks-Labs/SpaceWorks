@@ -23,6 +23,10 @@ FK_POLICIES = {
         ReferenceDisposition.REMAP_RESOLVED,
         "Revisions only reference promoted artwork; remap its retained identity.",
     ),
+    ("events.EventCertificateLibraryRevision", "artwork"): ForeignKeyPolicy(
+        ReferenceDisposition.REMAP_RESOLVED,
+        "Library revisions only reference promoted artwork (library.require_artworks); remap its retained identity.",
+    ),
     ("makerspaces.MembershipAdditionalRole", "role"): ForeignKeyPolicy(ReferenceDisposition.DROP_ROW, "Source roles never become target authority."),
     ("machines.MembershipMachineTypeScope", "machine_type"): ForeignKeyPolicy(ReferenceDisposition.DROP_ROW, "A resolved type must not revive source authority."),
     ("inventory.InventoryProduct", "category"): ForeignKeyPolicy(ReferenceDisposition.REMAP_RESOLVED, "Use the category slug resolution map."),

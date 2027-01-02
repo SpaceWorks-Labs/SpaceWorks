@@ -28,3 +28,6 @@ EXTRA_NON_OBJECT_KEY_FIELDS = frozenset({
     # Fingerprint of an invited address and its space, so the same person is found again. No stored object.
     ("makerspaces.GuestPassInvite", "invite_key"),
 })
+
+# A reserved upload of these has no file before `promoted_at` is set: no capture takes one, and its row does not move.
+PROMOTED_ONLY = frozenset({"events.EventCertificateArtwork", "events.EventCertificateLibraryArtwork"})

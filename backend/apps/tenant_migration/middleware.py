@@ -16,6 +16,7 @@ from apps.tenant_migration.gate_policy_http import SELF_LOCKING_HTTP_ROUTES
 from apps.tenant_migration.hidden_space_answers import conceal_hidden_refusal
 from apps.tenant_migration.gate_runtime import has_tenant_lock_key
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write as boundary_tenant_write
+from apps.tenant_migration import late_write_gate
 from apps.tenant_migration.http_tenant_absence import tenant_target_absent
 from apps.tenant_migration.http_tenant_registry import (
     MUTATING_READS, SAFE_METHODS, api_route, conceals_suspended_read, is_tenant_write,
@@ -113,7 +114,9 @@ class SourceMigrationGateMiddleware:
                 mark_dispatched()
                 return self.get_response(request)
             with download_permit(match), ExitStack() as locks:
-                if makerspace_ids:
+                if makerspace_ids and late_write_gate.takes_late(match, request.method):
+                    late_write_gate.defer(request, makerspace_ids)  # the handler enters it
+                elif makerspace_ids:
                     lock = shared_boundary if refusal_exempt else boundary_tenant_write
                     for makerspace_id in makerspace_ids:
                         locks.enter_context(lock(makerspace_id))

@@ -26,17 +26,22 @@ from apps.makerspaces.serializers_community import (
 )
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.space_relation import hide_from_strangers
+from apps.tenant_migration import late_write_gate
 
 TAG = "Member community"
 
 
-def _space(user, makerspace_id, feature=None, *, link=None):
+def _space(user, makerspace_id, feature=None, *, link=None, write=None):
     # The holder of an e-mailed guardian link for this space has business here before they are connected.
     if not guardian_link.names(link, makerspace_id):
         hide_from_strangers(user, makerspace_id)
+    if write is not None:
+        late_write_gate.enter_for_a_tied_platform_account(write, makerspace_id)
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
         raise PermissionDenied()
+    if write is not None:
+        late_write_gate.enter(write)
     space = get_object_or_404(servable_queryset(), pk=makerspace_id)
     return require_membership_feature(space, feature) if feature else space
 
@@ -72,7 +77,7 @@ class GuardianConsentPageView(APIView):
                    request=GuardianLinkInputSerializer, responses={200: GuardianConsentPageSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         link = request.data.get("token") if isinstance(request.data, dict) else None
-        space = _space(request.user, makerspace_id, "minors", link=link)
+        space = _space(request.user, makerspace_id, "minors", link=link, write=request)
         data = GuardianLinkInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         guardian_link.claim(request.user, space, data.validated_data["token"])
@@ -156,7 +161,7 @@ class MemberVolunteerHoursView(APIView):
                    description="Waits for staff approval; you must hold an active membership. Audited.",
                    request=VolunteerLogInputSerializer, responses={201: VolunteerEntrySerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id, "volunteer_credit")
+        space = _space(request.user, makerspace_id, "volunteer_credit", write=request)
         data = VolunteerLogInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         values = dict(data.validated_data)

@@ -18,6 +18,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.platform import module_enabled
 from apps.makerspaces.space_relation_rows import hide_unless_offered
+from apps.tenant_migration import late_write_gate
 
 from .models import Event, EventOrder, EventSeries
 from .serializers_admin import EmptyActionSerializer
@@ -62,8 +63,11 @@ class MemberOrderView(APIView):
     def shop(self, makerspace_id):
         user = self.request.user
         public_sale = has_public_sale(makerspace_id)  # before the space is looked at, so that a missing one asks it too
-        hide_unless_offered(user, makerspace_id, lambda space: sells_in_public(space, public_sale),
+        # A paused space offers a stranger nothing to price: they get the relation question a missing one gets.
+        open_here = not late_write_gate.pending(self.request) or late_write_gate.takes_writes(makerspace_id)
+        hide_unless_offered(user, makerspace_id, lambda space: open_here and sells_in_public(space, public_sale),
                             EventOrder.objects.filter(makerspace_id=makerspace_id, buyer=user))
+        late_write_gate.enter(self.request)
         return self.space(makerspace_id)
 
     def event(self, makerspace_id, event_id):

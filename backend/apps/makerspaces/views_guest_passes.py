@@ -37,6 +37,7 @@ from apps.makerspaces.servability import servable_queryset
 from apps.makerspaces.space_relation import hide_from_strangers
 from apps.makerspaces.throttles import SponsorGuestInviteThrottle
 from apps.payments.money import minor_unit_exponent
+from apps.tenant_migration import late_write_gate
 
 MEMBER_TAG, PUBLIC_TAG = "Member guest passes", "Public guest passes"
 _GENERIC = gettext_lazy("If that e-mail belongs to an account, the guest has been given a pass for today.")
@@ -49,16 +50,20 @@ class _MemberListPagination(PageNumberPagination):
     page_size = 24
 
 
-def _space(user, makerspace_id, feature="guest_passes"):
+def _space(user, makerspace_id, feature="guest_passes", *, write=None):
     space = servable_queryset().filter(pk=makerspace_id).first()
     # A space that sells day passes says so on its public page, so buying one there hides nothing.
     offered = feature == "day_passes" and space is not None and (
         membership_feature_on(space, "guest_passes") and membership_feature_on(space, "day_passes"))
     if not offered:
         hide_from_strangers(user, makerspace_id)
+    if write is not None:
+        late_write_gate.enter_for_a_tied_platform_account(write, makerspace_id)
     require_member_account(user)
     if not user.is_active or user.access_status != "active":
         raise PermissionDenied()
+    if write is not None:
+        late_write_gate.enter(write)
     if space is None:
         raise NotFound()
     return require_membership_feature(space, feature)
@@ -151,7 +156,7 @@ class SponsoredGuestsView(APIView):
                        409: OpenApiResponse(response=AccountFailureSerializer,
                            description="operation_id_reused: the operation ID names different issuing details.")})
     def post(self, request, makerspace_id):
-        space = _space(request.user, makerspace_id)
+        space = _space(request.user, makerspace_id, write=request)
         data = SponsorInputSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         guest_pass_sponsoring.invite_guest(request.user, space, data.validated_data["email"],

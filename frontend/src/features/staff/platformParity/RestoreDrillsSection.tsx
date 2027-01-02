@@ -65,7 +65,7 @@ function Reports() {
       : !rows.length ? <EmptyState message={t`No drills have run yet.`} />
       : <div className="grid gap-3">{rows.map(report => <ListRow key={report.id}
         title={report.makerspace_name ?? t`Space #${ph({ makerspaceId: report.makerspace_id })} (deleted)`}
-        meta={<><DrillTimes report={report} />{checksText(report)}{report.checks.files_missing
+        meta={<><DrillTimes report={report} />{checksText(report)}{typeof report.checks.files_missing === "number" && report.checks.files_missing > 0
           ? <> <StatusPill tone="warn" label={lackingLabel(report.checks.files_missing)} /></> : null}</>}
         right={<StatusPill label={report.outcome === "passed" ? t`Passed` : t`Failed`} tone={report.outcome === "passed" ? "success" : "danger"} />} />)}
       </div>}

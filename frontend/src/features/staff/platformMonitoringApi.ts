@@ -9,6 +9,7 @@ export type TenantUsage = { makerspace_id: number; managed: boolean; resources: 
 export type Problem = { key: string; status: CheckStatus; message: string; fix_url: string; makerspace_id: number | null };
 export type Problems = { checked_at: string; status: CheckStatus; results: Problem[] };
 import type { DeploymentSummary } from "../deployment/types";
+import type { PlatformBackupHealth } from "../../generated/api";
 
 export type PlatformDashboard = {
   deployment?: DeploymentSummary;
@@ -16,7 +17,7 @@ export type PlatformDashboard = {
   tenants_by_state: Record<string, number>;
   usage_totals: Record<string, number>;
   tenants: { id: number; name: string; slug: string; reports_enabled: boolean; usage: TenantUsage }[];
-  backup: { status: string; status_label?: string; automatic_enabled: boolean; last_success_at: string | null; files_missing?: number };
+  backup: { status: string; status_label?: string; automatic_enabled: boolean; last_success_at: string | null } & Pick<PlatformBackupHealth, "files_missing">;
   offsite: { name: string; state: string; verified_at: string | null; has_error: boolean }[];
   scheduler: { name: string; cadence_minutes: number; last_run_at: string | null; status: CheckStatus }[];
   failed_deliveries: { email: number; notifications: number };

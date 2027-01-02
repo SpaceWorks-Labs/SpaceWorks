@@ -7,7 +7,7 @@ export type DrillOverview = { configured: boolean; key_rotation: string; setting
 export type DrillReport = {
   id: number; makerspace_id: number; makerspace_name: string | null; started_at: string; finished_at: string | null;
   outcome: "passed" | "failed"; error_code: string;
-  checks: { row_total?: number; objects_verified?: number; files_missing?: number; [check: string]: unknown };
+  checks: { row_total?: number; objects_verified?: number; [check: string]: unknown };
 };
 export type DrillQueued = { makerspace_id: number; archive_id: string; status: "queued" };
 

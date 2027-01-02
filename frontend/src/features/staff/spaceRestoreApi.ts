@@ -1,4 +1,4 @@
-import type { SpaceRestore as ApiSpaceRestore, SpaceRestoreStageEnum } from "../../generated/api";
+import type { BackupScheduleSpace, SpaceRestore as ApiSpaceRestore, SpaceRestoreStageEnum } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import type { Refine } from "../../lib/wireTypes";
 import type { BackupArchive } from "./backupApi";
@@ -85,7 +85,7 @@ export type BackupSchedule = {
   move_pause_minutes?: number;
   /** Spaces the last night did not reach. */
   spaces_missed?: number;
-  spaces: Array<{ makerspace_id: number; slug: string; name: string; last_nightly_at: string | null; last_backup_at: string | null; not_backed_up_here?: boolean; move_stopped?: boolean }>;
+  spaces: Array<{ makerspace_id: number; slug: string; name: string; last_nightly_at: string | null; last_backup_at: string | null } & Pick<BackupScheduleSpace, "not_backed_up_here" | "move_stopped">>;
 };
 
 export const ACTIVE_RESTORE_STAGES: SpaceRestoreStage[] = ["requested", "staging", "preview_ready", "applying"];

@@ -1,4 +1,5 @@
 import { staffRequest } from "../../lib/api";
+import type { BackupArchive as ApiBackupArchive } from "../../generated/api";
 
 export type BackupArchive = {
   id: string;
@@ -21,15 +22,9 @@ export type BackupArchive = {
   made_with_release?: string;
   /** Whether this server runs that release; null when it can't be told. */
   restores_on_this_release?: boolean | null;
-  /** Files the storage had lost when it was made, so the backup does not hold them. */
-  files_missing?: number;
-  /** Uploads still being checked when it was made: not in it, and not lost. */
-  uploads_still_checked?: number;
-  /** Set on the last complete backup while all later ones lack files: when it is deleted at the latest. */
-  last_complete_until?: string | null;
   /** The command that gets the needed release, when this server runs another one. */
   release_command?: string;
-};
+} & Pick<ApiBackupArchive, "files_missing" | "uploads_still_checked" | "last_complete_until">;
 
 export type RestoreOperation = {
   id: string;

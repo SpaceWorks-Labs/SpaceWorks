@@ -643,6 +643,18 @@ _LATER_ROUTES = {
 }
 for _triple, _routes in _LATER_ROUTES.items():
     REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+# 2027-01-02: gates the first full crawl since they were added found. WhatsApp templates close with their module
+# (d7b72dd26); setting a credential is behind the access switch (2cc763d56), its empty probe is refused as invalid.
+_GATES_2027_01 = {
+    (200, None, None): (
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates',
+        'GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/catalog',
+    ),
+    (400, None, None): ('POST /api/v1/admin/makerspace/<int:makerspace_id>/adapter-credentials',),
+}
+for _triple, _routes in _GATES_2027_01.items():
+    REVIEWED_ON_GROUPS[_triple] = tuple(REVIEWED_ON_GROUPS.get(_triple, ())) + _routes
+
 REVIEWED_ON = {route: triple for triple, routes in REVIEWED_ON_GROUPS.items() for route in routes}
 MISSING_OBJECT_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] == 404)
 VALIDATION_ON = frozenset(route for route, value in REVIEWED_ON.items() if value[0] in (400, 415))

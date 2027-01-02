@@ -4,6 +4,7 @@ The rows that account for hardware stay as they are: loans, evidence, audit. A r
 the words about the person, in the form the app itself leaves when an account is erased (`card_designs.erasure`).
 """
 
+from copy import deepcopy
 from types import MappingProxyType
 
 ROWS_LEFT_OUT = {
@@ -44,6 +45,19 @@ def leave_out_stub_content(rows, stubs, stub_memberships):
     for label, ids in blanked.items():
         if ids:
             rows[label] = tuple(_without(row, BLANKED[label]) if row["id"] in ids else row for row in rows[label])
+    if "events.EventPage" in rows:
+        profiles = {row["id"] for row in rows.get("makerspaces.MemberProfile", ())}
+        rows["events.EventPage"] = tuple(_without_people(row, profiles) for row in rows["events.EventPage"])
+
+
+def _without_people(page, profiles):
+    """The team sections of a page name only the profiles that travel; an import leaves the others out as well."""
+    document = deepcopy(page["editorial_document"])
+    for section in (document or {}).get("sections", ()):
+        if section["type"] == "team":
+            section["payload"]["entries"] = [entry for entry in section["payload"]["entries"]
+                                             if entry["kind"] != "member" or entry["profile_id"] in profiles]
+    return MappingProxyType({**page, "editorial_document": document})
 
 
 def _without(row, blank):

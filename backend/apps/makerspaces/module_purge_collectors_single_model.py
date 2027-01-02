@@ -75,10 +75,11 @@ def bookings_delete(makerspace, cursor):
     from apps.bookings.models_staff_grants import BookingSpaceStaffGrant, BookingSpaceStaffGrantInvite
     from apps.bookings.models_broadcasts import BookingBroadcast
     from apps.integrations.models import EmailLog
+    from .purge_row_locks import PURGED_MAIL
     # Summaries can reference other domains: remove booking entries, then let
     # shared digest delivery rebuild the survivors; do not delete foreign mail.
     _delete(rbac.scope_notification_policy(EmailLog.objects.all(), makerspace_id=makerspace.pk).filter(
-        source_kind__in=["booking_broadcast", "bookings.booking", "bookings.owner_mailbox", "bookings.guest_mailbox"]))
+        source_kind__in=PURGED_MAIL["bookings"]))
     campaigns, campaign_labels = _delete(BookingBroadcast.objects.filter(makerspace=makerspace))
     grants, grant_labels = _delete(BookingSpaceStaffGrant.objects.filter(makerspace=makerspace))
     invites, invite_labels = _delete(BookingSpaceStaffGrantInvite.objects.filter(makerspace=makerspace))

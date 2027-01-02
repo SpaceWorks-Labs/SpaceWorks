@@ -22,14 +22,14 @@ in joined locking queries. Source admission, cutover and ingress replay are oute
 Purge or uninstall entry point | Order
 ------------------------------ | -----
 makerspaces.module_install.uninstall_module (console, CLI and API) | 2 before switch guards, domain pause updates and audit; precheck only reads
-makerspaces.module_purge.purge_module (all plans) | 0 -> 2 -> applicable 3 -> 4 -> plan children and dependents
+makerspaces.module_purge.purge_module (all plans) | 0 -> 2 -> applicable 3 (`purge_row_locks.lock_purge_parents`) -> 4 -> 5 (`lock_purge_children`) -> plan children and dependents; tests/makerspaces/test_purge_delete_order.py reads the order of every plan
 makerspaces.module_purge_collectors_events.events_delete | Caller holds 0 -> 2 -> 3 (series/events) -> 4 before the event graph, registrations and EmailLog cleanup
 makerspaces.module_purge_collectors_reimbursements.reimbursement_delete | Caller holds 0 -> 2 -> 3 (series/events) -> 4 before reimbursement graph
 makerspaces.module_purge_collectors.notifications_delete | Caller holds 0 -> 2 -> 4 before inbox, notice and broadcast cleanup
-makerspaces.capability_purge.purge_capability | 0 -> 2 -> 4 before the selected capability graph
+makerspaces.capability_purge.purge_capability | 0 -> 2 -> 3 (card designs, when the capability owns them) -> 4 -> 5 (purchases or warranties) -> the selected capability graph
 events.profile_photos.purge_scope.presentation_purge_scope (membership, account and tenant purge) | 0 -> 2 across source and host tenants -> 3 (series/events); caller clears selections at 5 after admission
 integrations.messaging.purge.purge_channel | 2 -> 3 -> 5 (envelopes then deliveries) -> 6; module callers prelock 3 before 4
-makerspaces.lifecycle_purge.purge (admin bulk, admin delete and console), space_controls.services_schedule.run_purge | Admit affected tenants before 0 -> 2 -> 3 (event, booking, notification and template parents) -> 4 (the acting superadmin, asked again) -> 5 (bookings, machines, warranties, purchases, machine jobs, service queues) and the tenant graph, then the receipt advisory lock of purge_object_receipts
+makerspaces.lifecycle_purge.purge (admin bulk, admin delete and console), space_controls.services_schedule.run_purge | Admit affected tenants before 0 -> 2 -> 3 (event, booking, notification and template parents, card designs) -> 4 (the acting superadmin, asked again) -> 5 (bookings, machines and operators, warranties, purchases, machine jobs, service queues, space notices, mail reservations, registrations) and the tenant graph, then the receipt advisory lock of purge_object_receipts
 card_designs.org_default_locks (archive, pause, move, link change, purge, creating again) | 2 by PK for the changed space, the holder and the new home, before the first of them changes -> organization -> 3 (card design) -> pictures; `org_default_home.rehome` counts storage in both spaces
 space_controls.tasks._record_schedule_failure | 2 -> control state -> audit for a failed purge attempt
 accounts.account_deletion._attempt | 0 -> 2 -> organization authority -> 4 -> 5 -> 6

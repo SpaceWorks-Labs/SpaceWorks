@@ -21,6 +21,7 @@ from .module_purge_collectors import (
     maintenance_private_keys,
 )
 from .module_purge_collectors_single_model import _counts, _delete
+from .purge_row_locks import lock_rows
 from apps.makerspaces.constants import MACHINES_MAINTENANCE, MACHINE_SESSIONS_FEATURE
 
 
@@ -86,6 +87,7 @@ def _tobuy_receipts(space, kind):
 
 def _tobuy(kind):
     def delete(space, cursor):
+        lock_rows(_tobuy_items(space, kind))  # before their receipts, as `core.lock_order` asks
         receipts, receipt_labels = _delete(_tobuy_receipts(space, kind))
         items, item_labels = _delete(_tobuy_items(space, kind))
         return _counts(model_labels=receipt_labels | item_labels, receipts=receipts, to_buy_items=items)
@@ -113,6 +115,7 @@ def _warranty_documents(space, host):
 
 def _warranty(host):
     def delete(space, cursor):
+        lock_rows(_warranties(space, host))  # before their documents
         documents, document_labels = _delete(_warranty_documents(space, host))
         warranties, warranty_labels = _delete(_warranties(space, host))
         return _counts(model_labels=document_labels | warranty_labels,

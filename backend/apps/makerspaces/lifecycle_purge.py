@@ -126,9 +126,11 @@ def _purge_admitted(locked, actor, clear_presentations):
     source_id = locked.pk
     audit.record(actor, "makerspace.purge_started", makerspace=None, target=None, meta=meta)
     # The graph removes document intents through payments and machine jobs. Lock
-    # its registrations first, including other hosts' rows whose waiver FK is cleared.
+    # its registrations first, including other hosts' rows whose links to this space are cleared.
     from apps.events.models import EventRegistration
-    registrations = EventRegistration.objects.filter(Q(event__makerspace=locked) | Q(host_waiver__makerspace=locked))
+    registrations = EventRegistration.objects.filter(
+        Q(event__makerspace=locked) | Q(host_waiver__makerspace=locked)
+        | Q(registered_via_makerspace=locked) | Q(payment_via_makerspace=locked))
     list(registrations.order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
     purge_selfhost_move_artifacts(locked, actor)
     _delete_object_graph(locked)

@@ -38,6 +38,7 @@ from .module_aliases import canonical_module_keys
 from .module_purge_operations import count_deletions, delete_rows, previewing
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
 from .lifecycle_authority import require_current_platform_superadmin
+from .purge_row_locks import lock_purge_children, lock_purge_parents
 from apps.makerspaces.module_purge_storage import (
     _collect_private_key_sizes,
     _collect_private_keys,
@@ -96,19 +97,9 @@ def _purge_module(makerspace, plan, actor):
     with sources as clear_presentations, finance_keys, transaction.atomic():
         lock_shared_pii_fences((makerspace.pk,))
         locked = lock_makerspace_rows((makerspace.pk,), role="write", archived_cleanup=(makerspace.pk,)).get()
-        if plan.key in {"sms", "whatsapp"}:
-            from apps.integrations.notification_privacy import lock_channel_purge_settings
-            lock_channel_purge_settings(locked, plan.key)
-        if plan.key in {"events", "event_reimbursements"}:
-            from .purge_events_programme import lock_event_parents
-            lock_event_parents(locked)
-        if plan.key == "bookings":
-            from .module_purge_collectors_single_model import lock_booking_parents
-            lock_booking_parents(locked)
+        lock_purge_parents(locked, plan.key)
         actor = require_current_platform_superadmin(actor, lock=True)
-        if plan.key == "bookings":
-            from .module_purge_collectors_single_model import lock_booking_rows
-            lock_booking_rows(locked)
+        lock_purge_children(locked, plan.key)
         # Re-check under the lock: an install could have committed since `_resolve`.
         if plan.key in canonical_module_keys(locked.enabled_modules or []):
             raise ValidationError(

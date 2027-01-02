@@ -32,6 +32,7 @@ from .module_purge import (
     _free_private_storage,
     purge_delete_context,
 )
+from .purge_row_locks import lock_purge_parents
 
 
 def purgeable_capabilities(makerspace):
@@ -94,6 +95,7 @@ def purge_capability(makerspace, key, actor):
     with tenant_write(makerspace.pk):
         lock_shared_pii_fences((makerspace.pk,))
         locked = lock_makerspace_rows((makerspace.pk,), role="write", archived_cleanup=(makerspace.pk,)).get()
+        lock_purge_parents(locked, plan.key)
         actor = require_current_platform_superadmin(actor, lock=True)
         # Re-check under the lock: a switch-on could have committed since `_resolve`.
         if plan.key in (locked.enabled_features or []):

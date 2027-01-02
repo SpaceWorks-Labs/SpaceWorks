@@ -124,7 +124,7 @@ WRITERS = (
     ('apps/makerspaces/guest_pass_staff_invites.py::accept', 'c75dd0af2039b272a9ab08ab50751b1f9a56e7910f51cb56ae949136b9dcbd3b'),
     ('apps/makerspaces/guest_pass_staff_invites.py::invite', 'd773a1dfb9bd44af0d0165d765526186bf07675c8cc3c065900223d66689e817'),
     ('apps/makerspaces/guest_pass_staff_invites.py::withdraw', 'f5250450e5ccba39f49d2c7fb23d50683ebe58b77df8c8f04f17eb9004877f8d'),
-    ('apps/makerspaces/lifecycle_purge.py::_purge_admitted', 'cd80f875107e800f5616b0d66090904c51db881e4d4c19835bb4e58bcd9c758e'),
+    ('apps/makerspaces/lifecycle_purge.py::_purge_admitted', 'bf3e5da5d8ed47171d79db1561dc6ea91be9e372614386e6a996a4a79b7d35ea'),
     ('apps/makerspaces/management/commands/reconcile_selfhost_domains.py::Command.handle', '2e69f2793a6e60a6597fbba6da4bf91ca448a3867b1cae56f9819b4cc44686f7'),
     ('apps/makerspaces/member_card_storage.py::_attach_upload', 'e1a489a5335a2573cc52c3bb060724d444680478576d6a4cf4ba1ea23a12f28c'),
     ('apps/makerspaces/member_register_bulk.py::_record_summary', '1ba678ebed69a3c8fbebb94acbfab9e5025a57381b4f7b539d5c1fa549656c44'),

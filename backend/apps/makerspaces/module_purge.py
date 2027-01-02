@@ -46,6 +46,7 @@ from apps.makerspaces.module_purge_storage import (
     _delete_private_keys,
     _delete_public_images_and_free_storage,
     _free_private_storage,
+    _record_file_receipts,
 )
 
 
@@ -124,6 +125,7 @@ def _purge_module(makerspace, plan, actor):
         audit.record(actor, "makerspace.module_purge_started", makerspace=None, target=None, meta=meta)
         with purge_delete_context() as cursor:
             counts = _purge(locked, plan, cursor, actor=actor)
+        _record_file_receipts(private_keys, public_keys)
         audit.record(actor, "makerspace.module_purged", makerspace=None, target=None, meta={**meta, "counts": counts})
     # Both accounting paths run after commit and release quota only for objects the
     # bucket confirmed are gone -- a failed delete must free nothing, or the makerspace

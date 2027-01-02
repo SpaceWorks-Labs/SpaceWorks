@@ -616,6 +616,10 @@ space answers a person without standing there with the same status, code and bod
   "free", because a deleted file does not come back. That list is the object ownership
   registry plus import journals; deletion journals do not count, or nothing would ever be deleted. A new import never
   takes a key another import's journal names, also after its rollback (`object_storage._occupied`).
+- **The purge of one module or capability** records such a receipt for each of its files in its own transaction, so the
+  hourly run finishes what a request that was cut off did not delete. It asks `held_objects` once per 100 files and
+  gives bytes back only for what it deleted itself. The file list of a finished import, and a rolled back entry, hold no
+  file: nothing ever clears them, and the rows of the space name what it uses.
 - **The last row that names a person's picture leaves a receipt.** The code that takes it (profile pictures, the face
   photo, card photos, cut-outs) calls `purge_object_receipts.record_released_files` in the same transaction, then deletes
   the file after the commit. If storage refuses, the hourly sweep tries again. Such a receipt has the space number 0 and

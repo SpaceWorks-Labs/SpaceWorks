@@ -11,6 +11,7 @@ from django.conf import settings
 from apps.object_storage import delete_all_versions
 
 logger = logging.getLogger("apps.makerspaces.module_purge")
+ASKED_AT_ONCE = 100  # files per question whether another row names them; few, so that the answer is fresh at the delete
 
 
 def _collect_private_keys(makerspace, plan):
@@ -48,11 +49,21 @@ def _collect_public_keys(makerspace, plan):
     return [key for key in dict.fromkeys(keys) if key]
 
 
+def _record_file_receipts(private_keys, public_keys):
+    """In the transaction of the purge: the hourly clean-up finishes whatever the deletes after the commit do not reach.
+    It asks about other spaces too, and leaves a file to the last row that names it."""
+    from .purge_object_receipts import record_released_files
+
+    record_released_files(*(key for key in private_keys  # an adapter artifact has a receipt of its own already
+                            if not key.startswith(("adapter-artifacts/", "staging/adapter-artifacts/"))))
+    record_released_files(*public_keys, public=True)
+
+
 def _delete_private_keys(keys):
     """Best-effort delete of private objects; returns the keys the bucket confirmed gone.
 
-    Right before each delete the rows of every space are asked. A file that one of them still names stays, and so do its
-    bytes: whoever lets go of it last deletes it. Without an answer nothing is deleted either.
+    Right before the files of a batch go, the rows of every space are asked. A file that one of them still names stays,
+    and so do its bytes: whoever lets go of it last deletes it. Without an answer nothing of the batch is deleted either.
 
     The return value is what lets the caller release storage quota for those keys only.
     A client that cannot even be constructed confirms nothing, so nothing is freed.
@@ -70,7 +81,16 @@ def _delete_private_keys(keys):
     from .models_storage_reservations import StorageQuotaReservation
     from .purge_object_references import held_objects
     from .storage_reservation_cleanup import cleanup
-    for key in keys:
+    keys = list(keys)
+    held = set()  # one question per batch: it reads up to 30 tables, some without an index
+    for place, key in enumerate(keys):
+        if place % ASKED_AT_ONCE == 0:
+            batch = {(settings.AWS_STORAGE_BUCKET_NAME, name) for name in keys[place:place + ASKED_AT_ONCE]}
+            try:
+                held = held_objects(batch)
+            except Exception:
+                logger.exception("module_purge_private_use_unknown", extra={"keys": len(batch)})
+                held = batch
         try:
             if key.startswith(("adapter-artifacts/", "staging/adapter-artifacts/")):
                 # The durable artifact receipt settles only after BOTH keys are
@@ -80,7 +100,7 @@ def _delete_private_keys(keys):
                     if receipt is not None and cleanup(receipt.pk):
                         deleted.update((key, receipt.staging_key))
                 continue
-            if held_objects({(settings.AWS_STORAGE_BUCKET_NAME, key)}):
+            if (settings.AWS_STORAGE_BUCKET_NAME, key) in held:
                 continue
             delete_all_versions(
                 client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=key
@@ -147,12 +167,16 @@ def _delete_public_images_and_free_storage(makerspace, keys):
 
     # Freeing first when a best-effort delete silently failed makes the counter
     # permanently wrong in the direction that grants free storage.
-    for key in keys:
-        try:
-            if held_objects({(settings.PUBLIC_IMAGE_BUCKET, key)}):
-                continue  # as in `_delete_private_keys`
-        except Exception:
-            logger.exception("module_purge_public_use_unknown: %s", key)
+    held = set()
+    for place, key in enumerate(keys):
+        if place % ASKED_AT_ONCE == 0:  # as in `_delete_private_keys`
+            batch = {(settings.PUBLIC_IMAGE_BUCKET, name) for name in keys[place:place + ASKED_AT_ONCE]}
+            try:
+                held = held_objects(batch)
+            except Exception:
+                logger.exception("module_purge_public_use_unknown", extra={"keys": len(batch)})
+                held = batch
+        if (settings.PUBLIC_IMAGE_BUCKET, key) in held:
             continue
         public_image_storage.release_public_image(makerspace, key)
         from apps.backup.models import RestoreRollbackObject

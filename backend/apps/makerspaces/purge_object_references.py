@@ -38,6 +38,13 @@ def _fields():
     yield "tenant_migration.TenantImportObject", "staging_key", FROM_ROW
 
 
+def _open_imports(rows):
+    """Once an import is finished the rows of its space name what it uses, and a rolled back file is gone. Nothing ever
+    clears those lists, so they would keep a file for good. A job that cannot be seen still holds its files."""
+    finished = every_row(apps.get_model("tenant_migration.TenantImportJob")).filter(status="completed")
+    return rows.exclude(state="rolled_back").exclude(job__in=finished.order_by().values("pk"))
+
+
 def named_query(kind, keys):
     """One query over all those fields: the keys of ``keys`` that a row names in this bucket."""
     parts = []
@@ -49,6 +56,8 @@ def named_query(kind, keys):
         except LookupError:
             continue  # the app is left out of this deployment
         rows = every_row(model).filter(**{f"{field}__in": keys})
+        if bucket == FROM_ROW:
+            rows = _open_imports(rows)
         if field != "staging_key" and bucket == FROM_ROW:
             rows = rows.filter(bucket_kind=kind)
         elif field == "staging_key" and kind != PRIVATE:

@@ -30,6 +30,7 @@ from .module_purge import (
     _delete_external_references,
     _delete_private_keys,
     _free_private_storage,
+    _record_file_receipts,
     purge_delete_context,
 )
 from .purge_row_locks import lock_purge_parents
@@ -109,6 +110,7 @@ def purge_capability(makerspace, key, actor):
         external = _delete_external_references(locked, outcome.model_labels)
         if external:
             counts["external_tenant_references"] = external
+        _record_file_receipts(private_keys, ())
         audit.record(actor, "makerspace.capability_purged", makerspace=locked, target=locked,
                      meta={"capability": plan.key, "counts": counts})
     transaction.on_commit(lambda: _free_private_storage(

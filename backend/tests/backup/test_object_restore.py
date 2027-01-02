@@ -3,10 +3,12 @@ import json
 
 import pytest
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.accounts.models import User
 from apps.backup import object_restore
 from apps.backup.models import BackupArchive, RestoreOperation, RestoreRollbackObject
+from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 
 
@@ -34,9 +36,11 @@ def restore_fixture():
 
 @pytest.mark.parametrize("closed", [
     {}, {"lifecycle_state": "suspended"}, {"archived_at": timezone.now()}, {"lifecycle_state": "importing"},
-], ids=["open", "paused", "archived", "importing"])
-def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatch, tmp_path, closed):
-    """One space that is not open must not stop the restore of the whole server."""
+    {"resource_limit_overrides": {"storage": 50}, "storage_bytes_used": 42},
+], ids=["open", "paused", "archived", "importing", "more than half full"])
+def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatch, tmp_path, settings, closed):
+    """One space that is not open, or has no room for a copy of its files, must not stop the whole restore."""
+    settings.PLATFORM_DOMAIN_SUFFIX = ".space-works.test"
     restore, makerspace = restore_fixture()
     Makerspace.objects.filter(pk=makerspace.pk).update(**closed)
     events = []
@@ -77,8 +81,12 @@ def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatc
     assert events[1][0] == "copy"
     assert row.copy_key.startswith(f"rollback/{restore.pk}/")
     assert row.size_bytes == 42
+    before = closed.get("storage_bytes_used", 0)
     makerspace.refresh_from_db()
-    assert makerspace.storage_bytes_used == 42
+    assert makerspace.storage_bytes_used == before + 42
+    if before:
+        with pytest.raises(ValidationError):  # the space's own uploads still meet the limit
+            limits.add_storage(makerspace, 1)
 
 
 def test_copy_failure_aborts_without_leaving_an_undo_claim(monkeypatch, tmp_path):

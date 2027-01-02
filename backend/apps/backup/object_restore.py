@@ -135,10 +135,10 @@ def _prepare_rollback(restore, item, journal):
 
 @transaction.atomic
 def _count_copy(makerspace_id, size):
-    """The whole server is being restored: one paused, archived or unfinished space must not stop it."""
+    """The whole server is being restored: neither a closed space nor a full one may stop it."""
     space = lock_makerspace_rows((makerspace_id,), role="lock_only", no_key=True).first()
     if space is not None:
-        limits.charge_storage_locked(space, size)
+        limits.charge_storage_locked(space, size, limited=False)
 
 
 def _upload_replacement(item, source):

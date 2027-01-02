@@ -196,10 +196,11 @@ def add_storage(makerspace, size_bytes) -> None:
         charge_storage_locked(lock_makerspace(makerspace.pk, role="write", no_key=True), size_bytes)
 
 
-def charge_storage_locked(makerspace, size_bytes):
+def charge_storage_locked(makerspace, size_bytes, *, limited=True):
     """The same count and limit for a caller that holds the row lock. ``makerspace`` is the row that lock read.
 
     It admits nobody: a caller that locked with ``lock_only`` answers itself for writing into a closed space.
+    ``limited=False`` is only for bytes the platform adds for a while, such as the safety copies of a restore.
     """
     from apps.makerspaces import limits
     from django.db.models import F
@@ -210,7 +211,7 @@ def charge_storage_locked(makerspace, size_bytes):
         raise transaction.TransactionManagementError("A storage charge requires the locked makerspace.")
     if not size_bytes:
         return
-    limit = limits.resource_limit(makerspace, "storage")
+    limit = limits.resource_limit(makerspace, "storage") if limited else None
     if limit is not None and _storage(makerspace) + size_bytes > limit:
         message = gettext("You've reached the free storage limit for this space — ask the operator to raise it or self-host.")
         raise serializers.ValidationError(

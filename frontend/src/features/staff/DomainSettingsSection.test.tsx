@@ -7,7 +7,7 @@ import { FEATURE_DEFINITIONS } from "../../lib/features";
 import { DomainSettingsSection } from "./DomainSettingsSection";
 import type { DomainSettings } from "./domainSettingsApi";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 
 const events: DomainSettings = {
   domain: "events",

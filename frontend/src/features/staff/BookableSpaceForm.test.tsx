@@ -10,7 +10,7 @@ import versioned from "../../../../backend/tests/answer_contracts/fixtures/event
 import type { VersionedCustomFormSchema } from "../forms/customFormTypes";
 import { type BookableSpace, type BookableSpacePayload, useUpdateBookableSpace } from "./bookingsApi";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 vi.mock("../forms/CustomFormBuilder", () => ({ CustomFormBuilder: () => null }));
 vi.mock("./BookingSpaceImage", () => ({ BookingSpaceImage: () => null }));
 vi.mock("./eligibility/ItemEligibility", () => ({ ItemEligibility: () => null }));

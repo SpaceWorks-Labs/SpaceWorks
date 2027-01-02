@@ -5,7 +5,7 @@ import { MachineIntakeForm } from "./MachineIntakeForm";
 import { tenantPublicRequest } from "../../lib/api";
 import { MemoryRouter } from "react-router-dom";
 
-vi.mock("../../lib/api", () => ({ tenantPublicRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), tenantPublicRequest: vi.fn() }));
 // The live price preview posts its own quote; these tests script the intake requests in order.
 vi.mock("../payments/PricePreview", () => ({ PricePreview: () => null }));
 const request = vi.mocked(tenantPublicRequest);

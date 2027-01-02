@@ -7,7 +7,7 @@ import { ConsumablesPanel } from "./ConsumablesPanel";
 import type { Makerspace } from "./shared";
 
 const mock = vi.hoisted(() => ({ request: vi.fn(), owner: "1", listener: undefined as undefined | ((c: string) => void) }));
-vi.mock("../../../lib/api", () => ({ staffRequest: mock.request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: mock.request }));
 vi.mock("../../../lib/api/sessionContext", () => ({ onSessionCleared: (fn: (c: string) => void) => { mock.listener = fn; return () => {}; } }));
 vi.mock("../../../lib/api/sessionTokens", () => ({ getSessionOwner: () => mock.owner }));
 vi.mock("../../inventory/useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: mock.owner }) }));

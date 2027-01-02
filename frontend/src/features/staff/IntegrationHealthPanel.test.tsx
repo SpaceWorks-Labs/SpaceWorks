@@ -8,7 +8,7 @@ import { IntegrationHealthPanel } from "./IntegrationHealthPanel";
 import type { Makerspace } from "./StaffPanels";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const recent = new Date(Date.now() - 5 * 60_000).toISOString();
 

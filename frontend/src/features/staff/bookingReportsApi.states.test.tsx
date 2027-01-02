@@ -6,7 +6,7 @@ import { useBookingResourceReports } from "./bookingReportsApi";
 import { BookingResourceAnalytics } from "./BookingResourceAnalytics";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 
 beforeEach(() => { request.mockReset(); request.mockResolvedValue({ rows: [["Room", 2]] }); });
 function wrapper({ children }: { children: ReactNode }) {

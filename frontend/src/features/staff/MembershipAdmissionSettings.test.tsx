@@ -6,7 +6,7 @@ import type { AdmissionSettings } from "../members/membershipAdmissionApi";
 import { admissionRecipeDraft, MembershipAdmissionSettings } from "./MembershipAdmissionSettings";
 import { expectNoA11yViolations } from "../../test/axe";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 const settings: AdmissionSettings = {
   join_mode: "approval", vouches_required: 1, voucher_min_tenure_days: 30, voucher_pending_limit: 3,
   vouch_expiry_days: 30, vouch_replaces_approval: false, payment_timing: "after_activation", application_schema: null,

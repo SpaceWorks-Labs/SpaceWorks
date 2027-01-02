@@ -12,7 +12,7 @@ import { getStaffAccess } from "./staffAccess";
 import { expandActions } from "../../test/rbacActionFamilies";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: request, memberRequest: vi.fn(), getAccessToken: () => null }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request, memberRequest: vi.fn(), getAccessToken: () => null }));
 
 // Decision 1093: settings are found from the staff-wide Ctrl/Cmd-K search, per role, from the one catalog.
 const SPACE = { enabled_modules: ["notifications", "membership", "events", "bookings", "machines"],

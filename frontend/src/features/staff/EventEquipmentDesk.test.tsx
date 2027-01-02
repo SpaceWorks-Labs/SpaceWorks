@@ -6,7 +6,7 @@ import { EventEquipmentDesk } from "./EventEquipmentDesk";
 import { StaffListContext } from "./StaffListContext";
 
 const api = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => api);
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), ...api }));
 vi.mock("./handover/HandoverWizard", () => ({
   HandoverWizard: ({ row, mode }: { row: { id: number }; mode: string }) => <div role="dialog">{`${mode} #${row.id}`}</div>,
 }));

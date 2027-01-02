@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { MachinesPanel } from "./MachinesPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 it("preserves owned type and shared-pool drafts while inactive settings DOM is removed", async () => {
   staffRequest.mockImplementation(async (path: string) => {

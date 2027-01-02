@@ -7,7 +7,7 @@ import { generateMessageId } from "@lingui/message-utils/generateMessageId";
 import { PersonalInbox } from "./PersonalInbox";
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest, staffRequest: vi.fn(), getAccessToken: () => null }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest, staffRequest: vi.fn(), getAccessToken: () => null }));
 
 describe("member inbox", () => {
   it("uses the member API, shows unread state and refreshes after acknowledging a row", async () => {

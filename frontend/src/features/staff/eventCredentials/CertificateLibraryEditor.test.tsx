@@ -5,7 +5,7 @@ import type { LayerDocument } from "./layout";
 import { CertificateLibraryEditor } from "./CertificateLibraryEditor";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 const base = "/admin/makerspaces/1/event-certificate-library/5/";
 const document = { version: 2, page_width_mm: 297, page_height_mm: 210, layers: [] } as LayerDocument;
 const fetchMock = vi.fn();

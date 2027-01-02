@@ -5,7 +5,7 @@ import { BulkImport } from "./BulkImport";
 import { StructuredApiError } from "../../../lib/api/errors";
 import type { Makerspace } from "./shared";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 function setup(errors = 0) {
  request.mockResolvedValue({ summary: { create: 1, update: 0, errors, warnings: 0, total: 1 }, rows: [{ row: 1, action: "create", data: { name: "Drill" } }] });
  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BulkImport makerspace={{ id: 7, slug: "forge" } as Makerspace} /></QueryClientProvider>);

@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { EventPromosPanel } from "./EventPromosPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 beforeEach(() => { staffRequest.mockReset(); });
 it("creates a fixed discount with a named code and hides the one-time result", async () => {
   staffRequest.mockImplementation((_path, options) => Promise.resolve(options?.method === "POST" ? { id: 1, code: "WELCOME2026" } : { count: 0, next: null, previous: null, results: [] }));

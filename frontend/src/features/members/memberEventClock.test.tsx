@@ -9,7 +9,7 @@ import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";
 import { MemberComingUp } from "./MemberComingUp";
 
 const { staffRequestBlob } = vi.hoisted(() => ({ staffRequestBlob: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn(), staffRequest: vi.fn(() => new Promise(() => {})), staffRequestBlob }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(), staffRequest: vi.fn(() => new Promise(() => {})), staffRequestBlob }));
 
 // screens-01a-r4 F1: the reader is in Berlin (21:30 on the 15th), the event in Kolkata (2:00 on the 16th).
 const EVENT_TIME = /Jan 16, 2027.*2:00.*GMT\+5:30/;

@@ -7,7 +7,7 @@ import { expectNoA11yViolations } from "../../../test/axe";
 import { isUsable } from "../../../test/controls";
 
 const { request, resolveCard, staffGet } = vi.hoisted(() => ({ request: vi.fn(), resolveCard: vi.fn(), staffGet: vi.fn((_: unknown, path: string) => ({ data: { results: path.includes("direct-loan-members") ? [{ user_id: 3, membership_id: 8, display_name: "Ada", username: "ada" }, { user_id: 4, membership_id: null, display_name: "Grace", username: "grace", is_guest_pass: true, pass_valid_until: "2026-11-12T18:00:00Z" }] : path.includes("/containers") ? [{ id: 2, label: "Shelf A", code: "BOX-2" }] : [{ id: 2, name: "Drill", available_quantity: 4, tracking_mode: "bulk", is_archived: false }] } })) }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: () => <p>Camera scanner</p> }));
 vi.mock("../panels/EvidenceUpload", () => ({ EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) => <button onClick={() => onUploaded(9)}>Upload photo</button> }));
 vi.mock("../panels/memberCards/api", () => ({ useResolveCard: () => ({ mutateAsync: resolveCard, isPending: false }) }));

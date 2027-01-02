@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { staffRequest } from "../../../lib/api";
 import { SeedPicker } from "./SeedPicker";
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn(), memberRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn(), staffRequestBlob: vi.fn(), memberRequest: vi.fn() }));
 afterEach(() => vi.clearAllMocks());
 it("installs event-owned artwork before handing a seed to the editor", async () => {
   const document = { version: 2, page_width_mm: 85.6, page_height_mm: 53.98, layers: [] };

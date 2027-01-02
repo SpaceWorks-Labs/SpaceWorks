@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getAccessToken, memberRequest } from "../../lib/api";
 import { locationPermission, readLocation } from "../presence/location";
 import { hasClaimSession, MemberClaimSession } from "./MemberClaimSession";
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn(), getAccessToken: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(), getAccessToken: vi.fn() }));
 vi.mock("../presence/location", async (original) => ({ ...await original<typeof import("../presence/location")>(), locationPermission: vi.fn(), readLocation: vi.fn() }));
 function show(modules = ["public_inventory"], geofenceEnabled = false) { render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MemoryRouter><MemberClaimSession slug="workshop" makerspaceId={3} modules={modules} geofenceEnabled={geofenceEnabled} name="Workshop" /></MemoryRouter></QueryClientProvider>); }
 const reading = { latitude: 12.97, longitude: 77.59, accuracy: 12 };

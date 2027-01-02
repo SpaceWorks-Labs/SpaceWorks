@@ -17,7 +17,7 @@ const { beginGithubBrowser, beginOidcBrowser, completeOidcBrowserCallback, mount
   publicV1Request: vi.fn(),
 }));
 
-vi.mock("../../lib/api", () => ({ publicV1Request }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request }));
 vi.mock("./socialSdk", async () => {
   const actual = await vi.importActual<typeof import("./socialSdk")>("./socialSdk");
   return { ...actual, beginGithubBrowser, beginOidcBrowser, completeOidcBrowserCallback, mountGoogleButton };

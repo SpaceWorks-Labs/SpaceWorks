@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { RequestList } from "./QueuesList";
 
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 
 // A fixed morning clock: "in 2 days" is counted in calendar days, so a due time computed from the real clock
 // flips to "in 3 days" late in the evening.

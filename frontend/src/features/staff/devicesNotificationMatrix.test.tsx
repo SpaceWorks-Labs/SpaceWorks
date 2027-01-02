@@ -4,7 +4,7 @@ import { expect, it, vi } from "vitest";
 import { NotificationChannelPreferences } from "./NotificationChannelPreferences";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 it("renders devices default-off and saves an explicit opt-in", async () => {
   const rules = { catalog: [], mutes: [], channels: [{ key: "email", label: "Email" }],

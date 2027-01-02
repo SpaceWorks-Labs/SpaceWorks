@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 
 const { publicV1Request, staffRequest } = vi.hoisted(() => ({ publicV1Request: vi.fn(), staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken: vi.fn(), API_V1_URL: "/api/v1" }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request, staffRequest, setAccessToken: vi.fn(), API_V1_URL: "/api/v1" }));
 vi.mock("../auth/SocialSignInButtons", () => ({ SocialSignInButtons: () => null }));
 
 let taken: string[] = [];

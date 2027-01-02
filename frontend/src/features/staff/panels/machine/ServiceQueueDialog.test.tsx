@@ -10,7 +10,7 @@ import { PrinterServiceConsole } from "./PrinterServiceConsole";
 import { blankServiceDraft } from "./serviceDrafts";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const laser: MachineType = { id: 7, slug: "laser", name: "Laser cutters", icon: "", is_builtin: false, managing_action: "manage_machines", makerspace: 1,
   capability_config: { metering_unit: "length", requires_booking: false } };

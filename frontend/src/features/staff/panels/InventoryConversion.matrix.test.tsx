@@ -17,7 +17,7 @@ import { emptyAdjust, emptyForm, formFromProduct, payloadFromForm, type AdminPro
 import type { Makerspace } from "./shared";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request, downloadStaffFile: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request, downloadStaffFile: vi.fn() }));
 const space = { id: 7, slug: "forge", name: "Forge", enabled_features: [], enabled_modules: ["staff_admin", "asset_units"] } as unknown as Makerspace;
 const product = { id: 27, name: "Drill", description: "", tracking_mode: "quantity", category: null, total_quantity: 20, available_quantity: 20,
   issued_quantity: 0, damaged_quantity: 0, lost_quantity: 0, reserved_quantity: 0, needs_fix_quantity: 0, storage_location: "", is_public: true,

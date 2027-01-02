@@ -13,7 +13,7 @@ import type { Makerspace } from "./panels/shared";
 
 const { staffRequest, memberRequest } = vi.hoisted(() => ({ staffRequest: vi.fn(), memberRequest: vi.fn() }));
 // EventsPanel now also asks isSurfaceOff (module-off 404s); nothing here errors.
-vi.mock("../../lib/api", () => ({ staffRequest, memberRequest, getAccessToken: () => null, StructuredApiError: class extends Error {}, isSurfaceOff: () => false }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, memberRequest, getAccessToken: () => null, StructuredApiError: class extends Error {}, isSurfaceOff: () => false }));
 vi.mock("./DomainSettingsSection", () => ({ DomainSettingsSection: ({ domain }: { domain: string }) => <p>{domain} switches</p> }));
 vi.mock("./eventsApi", () => ({
   useEvents: () => ({ data: { count: 0, previous: null, next: null, results: [] }, isLoading: false, error: null, refetch: vi.fn() }),

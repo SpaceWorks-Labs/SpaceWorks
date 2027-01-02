@@ -11,7 +11,7 @@ import type { ConsumableRow } from "./consumablesApi";
 import type { Makerspace } from "./shared";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 // Ordinary use is fenced to the signed-in staff session, so render as actor 1 in session "1".
 vi.mock("../../../lib/api/sessionTokens", () => ({ getSessionOwner: () => "1" }));
 vi.mock("../../inventory/useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: "1" }) }));

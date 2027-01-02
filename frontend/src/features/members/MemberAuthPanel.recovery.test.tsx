@@ -8,7 +8,7 @@ import { MemberAuthPanel } from "./MemberAuthPanel";
 // UIUX-AUDIT-1.0.0 (UX-A): there was no way from sign-in to password recovery, and pressing Enter in
 // the Email field on a space without password sign-in sent an empty password to /auth/login.
 const { publicV1Request, staffRequest } = vi.hoisted(() => ({ publicV1Request: vi.fn(), staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken: vi.fn(), API_V1_URL: "/api/v1" }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request, staffRequest, setAccessToken: vi.fn(), API_V1_URL: "/api/v1" }));
 vi.mock("../auth/SocialSignInButtons", () => ({ SocialSignInButtons: () => null }));
 
 const mount = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

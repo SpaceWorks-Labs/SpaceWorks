@@ -7,7 +7,7 @@ import { ExpectedBack, formatExpectedBack } from "./ExpectedBack";
 import { WaitlistJoin } from "./WaitlistJoin";
 
 const { member, token } = vi.hoisted(() => ({ member: vi.fn(), token: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest: member, staffRequest: vi.fn(), getAccessToken: token }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: member, staffRequest: vi.fn(), getAccessToken: token }));
 
 const out: Product = { id: 4, name: "Drill", description: "", availability: { mode: "status_only", label: "Unavailable" }, expected_back_on: "2026-11-14" };
 

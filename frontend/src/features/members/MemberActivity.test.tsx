@@ -7,7 +7,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";
 
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn(), staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(), staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
 vi.mock("./MemberCalendarActions", () => ({ MemberCalendarActions: () => <p>Calendar controls</p> }));
 vi.mock("./MemberEventFeedback", () => ({ MemberEventFeedback: () => <p>Feedback controls</p> }));
 

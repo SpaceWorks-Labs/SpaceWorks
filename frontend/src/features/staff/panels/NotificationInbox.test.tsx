@@ -8,7 +8,7 @@ import { NotificationInbox } from "./NotificationInbox";
 import type { Makerspace } from "./shared";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest, getAccessToken: () => null }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, getAccessToken: () => null }));
 
 const makerspace = { id: 7, name: "Forge" } as Makerspace;
 const notification = {

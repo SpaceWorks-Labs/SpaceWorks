@@ -8,7 +8,7 @@ import { PaymentReconcileActions } from "./PaymentReconcileActions";
 import type { Makerspace } from "./StaffPanels";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 function wrapper(client = new QueryClient()) {
   return ({ children }: { children: React.ReactNode }) => (

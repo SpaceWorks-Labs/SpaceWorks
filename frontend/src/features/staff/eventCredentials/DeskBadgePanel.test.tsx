@@ -5,7 +5,7 @@ import fixture from "../../../../../backend/tests/events/programme/contracts/fix
 import { DeskBadgePanel } from "./DeskBadgePanel";
 
 const mocks = vi.hoisted(() => ({ request: vi.fn(), blob: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: mocks.request, staffRequestBlob: mocks.blob }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: mocks.request, staffRequestBlob: mocks.blob }));
 beforeEach(() => {
   mocks.request.mockReset(); mocks.blob.mockReset();
   mocks.request.mockImplementation((path: string) => {

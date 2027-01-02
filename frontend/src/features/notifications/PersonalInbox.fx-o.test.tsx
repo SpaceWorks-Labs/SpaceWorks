@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 import { PersonalInbox } from "./PersonalInbox";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest: request, staffRequest: vi.fn(), getAccessToken: () => null }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: request, staffRequest: vi.fn(), getAccessToken: () => null }));
 
 it("names the family being marked as read when the inbox is filtered", async () => {
   request.mockImplementation(async (path: string) => path.endsWith("/unread-count") ? { count: 1 }

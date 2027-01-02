@@ -8,7 +8,7 @@ import { priceOverrideKey, type PriceOverrideCard as Card } from "./priceOverrid
 import { PriceOverrideCard } from "./PriceOverrideCard";
 import { EventPriceNote, PlanPriceNote } from "./PricingNote";
 
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 
 const card = (overrides: Partial<Card> = {}): Card => ({
   target_type: "inventory_product", target_id: 7, label: "Drill", domain: "loans", currency: "inr", editable: true, enabled: true,

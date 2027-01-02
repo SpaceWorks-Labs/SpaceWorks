@@ -12,7 +12,7 @@ import type { OwnBorrowing } from "./borrowingHistoryApi";
 import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";
 import { MemberComingUp } from "./MemberComingUp";
 
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn(), staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(), staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
 vi.mock("./MemberCalendarActions", () => ({ MemberCalendarActions: () => null }));
 
 const zone = "Pacific/Chatham";

@@ -7,7 +7,7 @@ import { staffRequest } from "../../../lib/api";
 import { StructuredApiError } from "../../../lib/api/errors";
 import { PriceDropOpenItems } from "./PriceDropOpenItems";
 
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 afterEach(cleanup);
 
 const item = { registration_id: 9, payment_id: 4, label: "Soldering class", amount: "25.00", currency: "usd",

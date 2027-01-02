@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { SelfHostMoveCard } from "./SelfHostMoveCard";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const PATH = "/admin/makerspace/7/selfhost-move-request";
 const REQUEST = {

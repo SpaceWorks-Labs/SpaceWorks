@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 const { printNodes, writeBarcode, staffRequest } = vi.hoisted(() => ({ printNodes: vi.fn(async () => "printed"), writeBarcode: vi.fn(), staffRequest: vi.fn() }));
 vi.mock("zxing-wasm/writer", () => ({ setZXingModuleOverrides: vi.fn(), writeBarcode }));
 vi.mock("../../../components/card-print", async original => ({ ...await original<object>(), printNodes }));
-vi.mock("../../../lib/api", () => ({ staffRequest, staffRequestBlob: vi.fn(async () => new Blob()) }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, staffRequestBlob: vi.fn(async () => new Blob()) }));
 import { BadgeCanvas } from "./BadgeCanvas";
 import { BulkBadgesPanel } from "./BulkBadgesPanel";
 import { DeskPrintSheet } from "./DeskPrintSheet";

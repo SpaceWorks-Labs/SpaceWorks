@@ -5,7 +5,7 @@ import { StructuredApiError } from "../../../lib/api/errors";
 import { ScannerPanel } from "./ScannerPanel";
 import type { Makerspace } from "./shared";
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 vi.mock("../../../components/ui/QrScanner", () => ({ default: ({ onScan }: { onScan: (value: string) => void }) => <button onClick={() => onScan("opaque-possession-token")}>Simulate scan</button> }));
 const notFound = () => { throw new StructuredApiError(404, { detail: "Not found." }); };
 const linked = { qr: { id: 9, payload: "x", status: "active", makerspace_id: 7, source: "external" }, target: { id: 4, type: "product", name: "Drill" }, created: true };

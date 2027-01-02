@@ -7,7 +7,7 @@ import type { MemberBooking } from "./MyBookings";
 // UIUX-AUDIT-1.0.0 (UX-A, decision 627): My bookings lists times in the booking's zone, so the new
 // time is entered and sent on that same clock, and the label names it.
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest }));
 
 it("reads the new time on the space's clock", async () => {
   memberRequest.mockResolvedValue({});

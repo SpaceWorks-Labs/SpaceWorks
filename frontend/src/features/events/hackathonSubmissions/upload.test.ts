@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest } from "../../../lib/api";
 import { uploadProjectFile, clearUploadSessions } from "./upload";
 
-vi.mock("../../../lib/api", () => ({ memberRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn() }));
 const scope = { accountId: 18, makerspaceId: 9, eventId: 42, teamId: 7 };
 const response = { asset_id: 301, event_id: 42, version: 1, generation: 1, state: "uploading",
   upload: { method: "MULTIPART", part_size: 16 * 1024 ** 2, part_count: 1 } };

@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { staffRequest } from '../../../lib/api'
 import { DecisionBatchPanel } from './DecisionBatchPanel'
-vi.mock('../../../lib/api', () => ({ memberRequest: vi.fn(), staffRequest: vi.fn() }))
+vi.mock('../../../lib/api', async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(), staffRequest: vi.fn() }))
 
 afterEach(() => vi.clearAllMocks())
 describe('private batch release', () => {

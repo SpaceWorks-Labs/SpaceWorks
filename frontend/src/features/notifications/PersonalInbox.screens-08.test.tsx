@@ -6,7 +6,7 @@ import { StructuredApiError } from "../../lib/api/errors";
 import { PersonalInbox } from "./PersonalInbox";
 
 const { memberRequest } = vi.hoisted(() => ({ memberRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest, staffRequest: vi.fn(), getAccessToken: () => null }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest, staffRequest: vi.fn(), getAccessToken: () => null }));
 
 it("shows the messages when only the counts or families failed (screens-08 F13)", async () => {
   memberRequest.mockImplementation(async (path: string) => {

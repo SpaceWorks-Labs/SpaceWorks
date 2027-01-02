@@ -11,7 +11,7 @@ import { TeamChargesPanel } from './TeamChargesPanel';
 import type { PrizePayableAwardRead } from '../../../generated/api';
 
 const request = vi.fn();
-vi.mock('../../../lib/api', () => ({ staffRequest: (...args: unknown[]) => request(...args) }));
+vi.mock('../../../lib/api', async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: (...args: unknown[]) => request(...args) }));
 
 const scope = { makerspaceId: 1, eventId: 2, actorId: 3, context: 'person' };
 const wrap = (node: ReactNode) => render(<QueryClientProvider client={new QueryClient()}>{node}</QueryClientProvider>);

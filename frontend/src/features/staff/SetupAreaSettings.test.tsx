@@ -6,7 +6,7 @@ import { EventDefaultsSettings } from "./EventDefaultsSettings";
 import { NotificationTimingSettings } from "./NotificationTimingSettings";
 import { BorrowRequestAccessSettings } from "./BorrowRequestAccessSettings";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 
 it("changes the new-event audience and refreshes event creation defaults", async () => {

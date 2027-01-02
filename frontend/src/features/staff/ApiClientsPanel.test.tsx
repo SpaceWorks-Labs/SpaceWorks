@@ -12,7 +12,7 @@ const { query, staffRequest } = vi.hoisted(() => ({
   staffRequest: vi.fn(),
 }));
 
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("./StaffPanels", async () => {
   const actual = await vi.importActual<typeof import("./StaffPanels")>("./StaffPanels");
   return { ...actual, useStaffGet: query };

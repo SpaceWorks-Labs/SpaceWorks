@@ -6,7 +6,7 @@ import { BookableSpaceForm, valuesForSpace } from "./BookableSpaceForm";
 import type { BookableSpace } from "./bookingsApi";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("../forms/CustomFormBuilder", () => ({ CustomFormBuilder: () => null }));
 
 describe("machine time booking", () => {

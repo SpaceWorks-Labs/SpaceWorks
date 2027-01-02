@@ -8,7 +8,7 @@ import { SpaceRestoreFlow } from "./SpaceRestoreFlow";
 import { BackupRestorePanel } from "./BackupRestorePanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("../deployment/DeploymentNotices", () => ({ DeploymentNotices: () => <p>Managed</p> }));
 
 const SCHEDULE = {

@@ -6,7 +6,7 @@ import { MakerspaceMembershipSettings } from "./MakerspaceMembershipSettings";
 import type { Makerspace } from "./StaffPanels";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const makerspace: Makerspace = {
   id: 7, name: "Test lab", public_code: "TEST", slug: "test-lab",

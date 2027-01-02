@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { memberRequest } from "../../lib/api";
 import { MemberAdmission, MemberVouch } from "./MemberAdmission";
 
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn() }));
 function show(child: React.ReactNode) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   client.setQueryData(["member", "memberships"], {});

@@ -10,7 +10,7 @@ import { CrewSignupPage } from "./CrewSignupPage";
 // The common pattern in this repo: lib/api is mocked WITHOUT importActual. The screens read isRetryable from
 // lib/api/errors, so the gate keeps working under such a mock.
 const { member } = vi.hoisted(() => ({ member: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ memberRequest: member }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: member }));
 
 function show(path: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });

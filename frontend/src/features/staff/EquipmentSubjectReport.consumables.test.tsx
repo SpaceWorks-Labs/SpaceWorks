@@ -6,7 +6,7 @@ import { EquipmentSubjectReport } from "./EquipmentSubjectReport";
 import { StaffListContext } from "./StaffListContext";
 
 const api = vi.hoisted(() => ({ staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
-vi.mock("../../lib/api", () => api);
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), ...api }));
 
 const actions = ["view_inventory", "view_audit"];
 const modules = ["reports", "events", "bookings"];

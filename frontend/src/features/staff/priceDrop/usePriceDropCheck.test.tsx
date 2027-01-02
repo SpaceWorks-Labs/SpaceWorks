@@ -7,7 +7,7 @@ import { staffRequest } from "../../../lib/api";
 import type { PriceDropReport } from "./priceDropApi";
 import { usePriceDropCheck } from "./usePriceDropCheck";
 
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 
 const ON = [{ id: 3, enabled_modules: [], enabled_features: ["charges.price_drop_refunds"] }];
 const OFF = [{ id: 3, enabled_modules: [], enabled_features: [] }];

@@ -8,7 +8,7 @@ import { SettingsHub } from "./SettingsHub";
 import { searchHub, hubEntries, setupChecklist } from "./settingsHubCatalog";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest, memberRequest: vi.fn(), getAccessToken: () => null }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, memberRequest: vi.fn(), getAccessToken: () => null }));
 
 const SECTIONS = ["start", "general", "branding", "features", "lending", "membership", "money", "notifications", "channels", "integrations", "privacy"];
 const space = (overrides: Partial<Makerspace> = {}) => ({ id: 4, name: "Lab", slug: "lab", public_code: "LAB", telegram_group_chat_id: "",

@@ -5,7 +5,7 @@ import { StructuredApiError } from "../../lib/api/errors";
 import { MyBookings, type MemberBooking } from "./MyBookings";
 
 const { memberRequest, getAccessToken } = vi.hoisted(() => ({ memberRequest: vi.fn(), getAccessToken: vi.fn((): string | null => null) }));
-vi.mock("../../lib/api", () => ({ memberRequest, getAccessToken }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest, getAccessToken }));
 
 const booking: MemberBooking = { public_token: "my-token", space_name: "Laser room", timezone: "UTC", starts_at: "2030-01-15T10:00:00Z",
   ends_at: "2030-01-15T11:00:00Z", status: "confirmed", cancellation_cutoff_at: "2030-01-14T10:00:00Z", can_cancel: true };

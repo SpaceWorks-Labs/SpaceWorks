@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MyBookings, type MemberBooking } from "./MyBookings";
 
 const { memberRequest, getAccessToken } = vi.hoisted(() => ({ memberRequest: vi.fn(), getAccessToken: vi.fn((): string | null => null) }));
-vi.mock("../../lib/api", () => ({ memberRequest, getAccessToken }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest, getAccessToken }));
 
 const booking: MemberBooking = {
   public_token: "my-token", space_name: "Laser room", timezone: "Asia/Kolkata",

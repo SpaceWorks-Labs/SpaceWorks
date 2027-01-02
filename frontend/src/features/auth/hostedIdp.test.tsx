@@ -23,7 +23,7 @@ const { publicV1Request, staffRequest, setAccessToken, firebaseAuth } = vi.hoist
   },
 }));
 
-vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request, staffRequest, setAccessToken }));
 vi.mock("./socialSdk", async () => {
   const actual = await vi.importActual<typeof import("./socialSdk")>("./socialSdk");
   return { ...actual, completeOidcBrowserCallback: vi.fn().mockResolvedValue(null) };

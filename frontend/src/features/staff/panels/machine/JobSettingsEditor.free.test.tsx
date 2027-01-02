@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { JobSettingsEditor } from "./JobSettingsEditor";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 const settings = { accepts_job_requests: true, quote_mode: "auto", quote_above_amount: null, payment_timing: "completion",
   member_fault_charge: "none", max_open_jobs: null, max_job_minutes: null, runs_unattended: null, file_groups: [] };
 

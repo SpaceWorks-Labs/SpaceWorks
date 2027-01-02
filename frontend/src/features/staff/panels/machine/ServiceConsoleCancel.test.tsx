@@ -10,7 +10,7 @@ import { PrinterServiceConsole } from "./PrinterServiceConsole";
 import { blankServiceDraft, type ServiceDraft } from "./serviceDrafts";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const eta = { calculated_at: "2026-10-18T10:00:00Z", estimated_start_at: "2026-10-18T10:50:00Z",
   estimated_finish_at: "2026-10-18T11:05:00Z", start_in_minutes: 50, finish_in_minutes: 65, confidence: "estimated",

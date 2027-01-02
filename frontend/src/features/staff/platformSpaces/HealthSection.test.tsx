@@ -5,7 +5,7 @@ import { HealthSection } from "./HealthSection";
 import type { HealthCard } from "./spacesApi";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest, publicV1Request: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, publicV1Request: vi.fn() }));
 
 function healthCard(overrides: Partial<HealthCard> = {}): HealthCard {
   return {

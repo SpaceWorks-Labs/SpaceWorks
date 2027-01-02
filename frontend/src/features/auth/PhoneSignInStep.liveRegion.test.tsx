@@ -9,7 +9,7 @@ import { PHONE_RESEND_SECONDS } from "./phoneAuthApi";
 import { PhoneSignInStep } from "./PhoneSignInStep";
 
 const { publicV1Request } = vi.hoisted(() => ({ publicV1Request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ publicV1Request }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request }));
 afterEach(() => { vi.useRealTimers(); publicV1Request.mockReset(); });
 
 const NOTICE = "If that number is registered, a code is on its way.";

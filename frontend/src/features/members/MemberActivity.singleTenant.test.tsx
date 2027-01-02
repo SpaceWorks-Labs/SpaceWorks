@@ -10,7 +10,7 @@ vi.mock("../../lib/tenant", async () => {
   return { ...actual, useTenant: () => ({ mode: "single", slug: "lab", loading: false }),
     useTenantPath: (slug: string) => (subpath = "") => actual.tenantPath("single", slug, subpath) };
 });
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn(() => Promise.resolve([])), staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(() => Promise.resolve([])), staffRequest: vi.fn(), staffRequestBlob: vi.fn() }));
 vi.mock("./MemberCalendarActions", () => ({ MemberCalendarActions: () => null }));
 
 import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";

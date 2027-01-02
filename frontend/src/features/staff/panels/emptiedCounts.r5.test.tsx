@@ -12,7 +12,7 @@ import type { HardwareRequest } from "./Queues";
 // line-web-04b r5 F1, and the tests 4a4950112 (r4 F4) came without: an emptied count is refused on every line and
 // is never sent as 0 or dropped with the rest of its line.
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 vi.mock("./EvidenceUpload", () => ({
   EvidenceUpload: ({ onUploaded }: { onUploaded: (id: number) => void }) => <button type="button" onClick={() => onUploaded(71)}>Upload test photo</button>,
 }));

@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { beforeEach, expect, it, vi } from "vitest";
 
 const inventory = vi.hoisted(() => vi.fn());
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn().mockResolvedValue({ results: [] }), staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn().mockResolvedValue({ results: [] }), staffRequest: vi.fn() }));
 vi.mock("../../lib/api/sessionTokens", () => ({ hasSessionIdentity: () => false, getSessionOwner: () => "" }));
 vi.mock("./useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: "" }) }));
 vi.mock("../../components/layouts/useLayoutMedia", () => ({ useLayoutMedia: () => false }));

@@ -9,7 +9,7 @@ import { ownStatus } from "../../../../test/announcer";
 // Decision 2178: the always-mounted announcer region repeats status text; these queries read the screen's own node.
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const type = { id: 7, slug: "laser", name: "Laser cutters", icon: "", is_builtin: false, managing_action: "manage_machines", makerspace: 1,
   capability_config: { metering_unit: "minutes", requires_booking: false } } as MachineType;

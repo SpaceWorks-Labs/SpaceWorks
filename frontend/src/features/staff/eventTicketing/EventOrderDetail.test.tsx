@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }))
-vi.mock('../../../lib/api', () => ({ staffRequest: request }))
+vi.mock('../../../lib/api', async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }))
 
 import { EventOrderDetail } from './EventOrderDetail'
 import { EventOrdersList } from './EventOrdersList'

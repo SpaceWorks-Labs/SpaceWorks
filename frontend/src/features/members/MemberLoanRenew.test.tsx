@@ -8,7 +8,7 @@ import { MemberLoanRenew } from "./MemberLoanRenew";
 import { MemberActivityPanel, type MemberActivity } from "./MemberActivity";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest: request, staffRequestBlob: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: request, staffRequestBlob: vi.fn() }));
 vi.mock("./MemberEventFeedback", () => ({ MemberEventFeedback: () => null }));
 vi.mock("./MemberEventCancel", () => ({ MemberEventCancel: () => null }));
 vi.mock("./MemberCalendarActions", () => ({ MemberCalendarActions: () => null }));

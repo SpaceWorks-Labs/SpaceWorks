@@ -6,7 +6,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { MemberEventEquipment } from "./MemberEventEquipment";
 
 const api = vi.hoisted(() => ({ memberRequest: vi.fn() }));
-vi.mock("../../lib/api", () => api);
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), ...api }));
 
 function view() {
   return render(<MemoryRouter><QueryClientProvider client={new QueryClient()}>

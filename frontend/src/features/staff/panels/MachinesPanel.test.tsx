@@ -27,7 +27,7 @@ it("enables public print intake for the selected space and refreshes both public
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
-vi.mock("../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("./MachineTypesPanel", () => ({ MachineTypesPanel: () => null }));
 vi.mock("./machine/MachineDrawer", () => ({ MachineDrawer: () => null }));
 

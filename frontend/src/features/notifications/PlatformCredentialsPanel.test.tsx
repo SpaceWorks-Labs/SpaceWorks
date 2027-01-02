@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { PlatformCredentialsPanel } from "./PlatformCredentialsPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest, memberRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, memberRequest: vi.fn() }));
 
 const PLAN = {
   plan: null, trial_ends_at: null, read_only_reason: null, resources: [], warnings: [], hosted: false,

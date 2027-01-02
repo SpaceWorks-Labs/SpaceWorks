@@ -10,7 +10,7 @@ import { blankServiceDraft } from "./serviceDrafts";
 
 // space-clock-r7 L1: a start year such as 20266 answered "Invalid time value" when hours were logged from a service console.
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 const type = { id: 7, slug: "laser", name: "Laser", icon: "", is_builtin: false, managing_action: "manage_machines", makerspace: 1,
   capability_config: { metering_unit: "length", requires_booking: false } } as MachineType;
 const machine = { id: 12, name: "Laser A", machine_type: type } as Machine;

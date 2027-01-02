@@ -14,7 +14,7 @@ import { filterTabsByEnabledModules } from "./staffTabs";
 import { dashboardDestination } from "./panels/dashboardLinks";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("./panels/MachineTypesPanel", () => ({ MachineTypesPanel: () => null }));
 vi.mock("./panels/machine/MachineDrawer", () => ({ MachineDrawer: () => null }));
 

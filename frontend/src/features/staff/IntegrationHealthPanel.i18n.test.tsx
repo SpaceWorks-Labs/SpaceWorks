@@ -8,7 +8,7 @@ import { IntegrationHealthPanel } from "./IntegrationHealthPanel";
 import type { Makerspace } from "./StaffPanels";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 const at = new Date(Date.now() - 5 * 60_000).toISOString();
 
 it("P7-F3: health states, room failure counts and the push failure line are translated messages", async () => {

@@ -8,7 +8,7 @@ import { notifySessionCleared } from "../../lib/api/sessionContext";
 const mock = vi.hoisted(() => ({ owner: "1", member: vi.fn(), contexts: vi.fn(), submit: vi.fn(), tenant: null as null | { mode: "single" } }));
 vi.mock("./useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: mock.owner }) }));
 vi.mock("../../lib/api/sessionTokens", () => ({ hasSessionIdentity: () => true, getSessionOwner: () => mock.owner }));
-vi.mock("../../lib/api", () => ({ memberRequest: mock.member }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: mock.member }));
 vi.mock("./api", () => ({ submitPublicRequest: mock.submit }));
 vi.mock("./ContextualRequest", () => ({ ContextualRequest: ({ scope, onSuccess }: { scope: string; onSuccess: (result: unknown, scope: string) => void }) => { mock.contexts(); return <div>Context intake<button onClick={() => onSuccess({ kind: "consumable_plan", plan_id: 1, replayed: false }, scope)}>Complete plan</button></div>; } }));
 vi.mock("./BorrowRequestCard", () => ({ BorrowRequestCard: ({ canSubmit, onSubmit, extraFields }: { canSubmit: boolean; onSubmit: () => void; extraFields?: ReactNode }) => <>{extraFields}<button disabled={!canSubmit} onClick={onSubmit}>Ordinary submit</button></> }));

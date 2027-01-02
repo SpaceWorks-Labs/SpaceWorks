@@ -6,7 +6,7 @@ import { EmailTemplatesPanel } from "./EmailTemplatesPanel";
 import type { Makerspace } from "./shared";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 vi.mock("./EmailTemplateEditor", () => ({ EmailTemplateEditor: ({ onBack }: { onBack: () => void }) =>
   <div><h1>Template editor</h1><button onClick={onBack}>All templates</button></div> }));
 function Location() { return <output data-testid="location">{useLocation().search}</output>; }

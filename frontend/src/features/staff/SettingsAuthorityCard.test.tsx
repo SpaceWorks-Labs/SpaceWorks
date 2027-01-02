@@ -6,7 +6,7 @@ import { staffRequest } from "../../lib/api";
 import { SettingsAuthorityCard } from "./SettingsAuthorityCard";
 import type { GrantsResponse } from "./settingsAuthorityApi";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 
 const data: GrantsResponse = {
   grants: [{ id: 3, module: "events", grantee: 11, grantee_name: "Esha Events", grantee_email: "e@x.test",

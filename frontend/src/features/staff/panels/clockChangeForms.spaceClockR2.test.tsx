@@ -11,7 +11,7 @@ import { ReturnDueModal } from "./QueuesModals";
 import { localDateTimeValue } from "./requestQueueDates";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const zone = "Europe/Berlin";
 const second = "2026-10-25T01:30:00Z";

@@ -9,7 +9,7 @@ import { AppRoutes } from "../../AppRoutes";
 const { publicV1Request, tenant, staffApp } = vi.hoisted(() => ({
   publicV1Request: vi.fn(), staffApp: vi.fn(), tenant: { mode: "central", slug: "" },
 }));
-vi.mock("../../lib/api", () => ({ publicV1Request }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request }));
 vi.mock("../../lib/tenant", () => ({ useTenant: () => tenant }));
 vi.mock("../staff/StaffApp", () => ({ StaffApp: () => { staffApp(); return <div>Staff shell</div>; } }));
 vi.mock("../staff/PlatformApps", () => ({ SuperadminPage: () => null }));

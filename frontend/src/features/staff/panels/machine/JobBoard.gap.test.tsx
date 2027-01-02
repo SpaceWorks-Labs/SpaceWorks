@@ -8,7 +8,7 @@ import { JobBoard } from "./JobBoard";
 import type { JobBoard as Board, StaffJob } from "./machineJobsApi";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const type = { id: 7, slug: "laser", name: "Laser cutters", icon: "", is_builtin: false, managing_action: "manage_machines", makerspace: 1,
   capability_config: { metering_unit: "minutes", requires_booking: false } } as MachineType;

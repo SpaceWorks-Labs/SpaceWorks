@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { staffRequest } from '../../../lib/api'
 import { ReviewWorkbench } from './ReviewWorkbench'
-vi.mock('../../../lib/api', () => ({ memberRequest: vi.fn(), staffRequest: vi.fn() }))
+vi.mock('../../../lib/api', async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn(), staffRequest: vi.fn() }))
 afterEach(() => vi.clearAllMocks())
 
 const assignment = { id: 81, event_id: 42, version: 1, state: 'assigned', round: 1,

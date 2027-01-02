@@ -10,7 +10,7 @@ import { OverviewTab } from "./OverviewTab";
 // UI-EDIT-A 1.0.0: FLOW-MACH decisions 1124/1131 in the machine overview. A retired machine is read-only with the reason
 // (PATCH answers 409 machine_retired); retiring a machine with live work explains what still needs it.
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("../../ImageUploader", () => ({ ImageUploader: () => <p>photo uploader</p> }));
 vi.mock("../MachinePublicSettings", () => ({ MachinePublicSettings: () => null }));
 

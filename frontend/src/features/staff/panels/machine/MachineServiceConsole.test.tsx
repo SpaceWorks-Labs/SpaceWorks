@@ -10,7 +10,7 @@ import { answers } from "../../../../test/lostAnswers";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 /** The standard staff page envelope the two service lists return (decision 2096). */
 const page = (results: object[], count = results.length, next: string | null = null) => ({ count, next, previous: null, results });

@@ -10,7 +10,7 @@ import { staffTabPath } from "./staffTabs";
 import type { Makerspace } from "./panels/shared";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const space = { id: 7, name: "Forge", slug: "forge" } as Makerspace;
 const usage = { makerspace_id: 7, managed: true, resources: [

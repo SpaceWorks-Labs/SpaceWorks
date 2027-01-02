@@ -8,7 +8,7 @@ import { blankServiceDraft } from "./serviceDrafts";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 beforeEach(() => {
   staffRequest.mockReset();

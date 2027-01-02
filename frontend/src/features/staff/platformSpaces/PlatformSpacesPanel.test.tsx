@@ -5,7 +5,7 @@ import { PlatformSpacesPanel } from "./PlatformSpacesPanel";
 import type { BillingSettings, HostingInvoice, HostingPlan } from "./plansApi";
 
 const { staffRequest, publicV1Request } = vi.hoisted(() => ({ staffRequest: vi.fn(), publicV1Request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest, publicV1Request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest, publicV1Request }));
 
 const PLAN: HostingPlan = { id: 2, key: "starter", name: "Starter", description: "", is_active: true, trial_days: 14, price_minor: 2500,
   currency: "USD", billing_period: "monthly", limits: { members: 100, storage: 1024 * 1024 * 512 }, allowed_modules: [], space_count: 3,

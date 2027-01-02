@@ -16,7 +16,7 @@ const api = vi.hoisted(() => ({
   refreshAccessToken: vi.fn(), fetchMe: vi.fn(), clearAccessToken: vi.fn(), setAccessToken: vi.fn(),
   addAuthExpiredListener: vi.fn(() => () => undefined), logout: vi.fn(), staffRequest: vi.fn(),
 }));
-vi.mock("../../lib/api", () => api);
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), ...api }));
 vi.mock("../../lib/tenant", () => ({ useTenant: () => ({ mode: "central", makerspaceId: null }) }));
 vi.mock("../../lib/useLiveUpdates", () => ({ useLiveUpdates: () => undefined }));
 vi.mock("./eventCheckInOfflineStore", () => ({ wipeOfflineScopes: () => Promise.resolve() }));

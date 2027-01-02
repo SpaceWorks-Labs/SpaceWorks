@@ -4,7 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MfaAccountPage } from "./MfaAccountPage";
 const { request, clear, copy, refresh } = vi.hoisted(() => ({ request: vi.fn(), clear: vi.fn(), copy: vi.fn(), refresh: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: request, clearAccessToken: clear, setAccessToken: vi.fn(), refreshAccessToken: refresh, getAccessToken: () => null }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request, clearAccessToken: clear, setAccessToken: vi.fn(), refreshAccessToken: refresh, getAccessToken: () => null }));
 // S-D: the page also lists passkeys and remembered devices; give those routes their real shapes.
 const respond = (status: object) => (url: string) => Promise.resolve(url === "/auth/mfa" ? status
   : url === "/auth/passkeys" ? { passkeys: [], passkeys_allowed: true, rp_id: "localhost" } : url === "/auth/devices" || url === "/auth/social/providers" ? [] : { recovery_codes: ["ABCD-EFGH", "IJKL-MNOP"] });

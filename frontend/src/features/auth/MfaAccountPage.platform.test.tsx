@@ -4,7 +4,8 @@ import { MemoryRouter } from "react-router-dom";
 import { expect, it, vi } from "vitest";
 import { MfaAccountPage } from "./MfaAccountPage";
 
-vi.mock("../../lib/api", () => ({
+vi.mock("../../lib/api", async importOriginal => ({
+  ...(await importOriginal<object>()),
   staffRequest: vi.fn(() => Promise.resolve({ enabled: true, required: false })),
   clearAccessToken: vi.fn(), setAccessToken: vi.fn(),
   refreshAccessToken: () => Promise.resolve(true), getAccessToken: () => null,

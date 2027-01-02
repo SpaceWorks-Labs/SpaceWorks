@@ -7,7 +7,7 @@ import { MemberAuthPanel } from "./MemberAuthPanel";
 const { publicV1Request, staffRequest, setAccessToken, captureProvider } = vi.hoisted(() => ({
   publicV1Request: vi.fn(), staffRequest: vi.fn(), setAccessToken: vi.fn(), captureProvider: vi.fn(),
 }));
-vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request, staffRequest, setAccessToken }));
 vi.mock("../auth/SocialSignInButtons", () => ({
   SocialSignInButtons: ({ captureIntent }: { captureIntent?: () => () => boolean }) => {
     captureProvider(captureIntent);

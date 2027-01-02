@@ -6,7 +6,7 @@ import { staffRequest } from "../../lib/api";
 import { KioskStationSettings } from "./KioskStationSettings";
 import type { Makerspace } from "./StaffPanels";
 
-vi.mock("../../lib/api", () => ({ staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn() }));
 
 describe("KioskStationSettings", () => {
   beforeEach(() => vi.clearAllMocks());

@@ -7,7 +7,7 @@ import { DomainSettingsSection } from "../DomainSettingsSection";
 import { domainSettingsKey, type DomainSettings } from "../domainSettingsApi";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn<(path: string, init?: RequestInit) => Promise<unknown>>() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 
 const path = "/admin/makerspace/7/domain-settings/events";
 const eventWebsite = { key: "events.website", label: "Event websites", description: "", parent_module: "events",

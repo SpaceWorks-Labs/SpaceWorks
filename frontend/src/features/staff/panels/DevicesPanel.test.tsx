@@ -7,7 +7,7 @@ import { expectNoA11yViolations } from "../../../test/axe";
 import { DevicesPanel } from "./DevicesPanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 const device = {
   id: "00000000-0000-0000-0000-000000000001", makerspace: 7, name: "Bench printer", kind: "printer",
   status: "active", key_fingerprint: "abcdef0123456789", key_version: 1,

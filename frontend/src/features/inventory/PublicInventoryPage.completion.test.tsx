@@ -6,7 +6,7 @@ import { PublicActionCard } from "../../components/layouts/PublicActionCard";
 import { PublicInventoryPage } from "./PublicInventoryPage";
 
 const mock = vi.hoisted(() => ({ member: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest: mock.member, staffRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: mock.member, staffRequest: vi.fn() }));
 vi.mock("../../lib/api/sessionTokens", () => ({ hasSessionIdentity: () => true, getSessionOwner: () => "1" }));
 vi.mock("./useIntakeScope", () => ({ useIntakeScope: () => ({ context: "person", owner: "1" }) }));
 vi.mock("../../components/layouts/useLayoutMedia", () => ({ useLayoutMedia: () => false }));

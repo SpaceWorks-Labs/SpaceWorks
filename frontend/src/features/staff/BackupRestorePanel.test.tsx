@@ -7,7 +7,7 @@ import { BackupRestorePanel } from "./BackupRestorePanel";
 import { RecoveryQuarantinePanel } from "./RecoveryQuarantinePanel";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("../../components/SpaceWorksLogo", async () => ({
   ...await vi.importActual<typeof import("../../components/SpaceWorksLogo")>("../../components/SpaceWorksLogo"),
   SpaceWorksBadge: () => <span />,

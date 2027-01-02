@@ -6,7 +6,7 @@ import { PrinterServiceConsole } from "./PrinterServiceConsole";
 import { blankServiceDraft } from "./serviceDrafts";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 it("reuses the same reprint key after a lost response", async () => {
   const keys: (string | null)[] = [];

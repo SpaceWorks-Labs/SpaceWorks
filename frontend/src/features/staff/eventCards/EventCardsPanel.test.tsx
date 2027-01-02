@@ -3,7 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { beforeEach, expect, it, vi } from 'vitest'
 
 const { request, blob } = vi.hoisted(() => ({ request: vi.fn(), blob: vi.fn() }))
-vi.mock('../../../lib/api', () => ({ staffRequest: request, staffRequestBlob: blob }))
+vi.mock('../../../lib/api', async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request, staffRequestBlob: blob }))
 vi.mock('./EventCardApproval', () => ({ EventCardApproval: () => null }))
 vi.mock('./EventCardExtras', () => ({ EventCardExtras: () => null }))
 vi.mock('../../../components/card-designer/CardDesigner', async () => {

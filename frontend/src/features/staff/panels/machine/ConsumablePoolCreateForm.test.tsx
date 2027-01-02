@@ -8,7 +8,7 @@ import { ConsumablePoolCreateForm } from "./ConsumablePoolCreateForm";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const printerType: MachineType = {
   id: 2,

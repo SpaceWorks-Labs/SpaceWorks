@@ -9,7 +9,7 @@ import { activatePseudoLocale } from "../../../../test/pseudoLocale";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
 
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 function pool(id: number, material: string, remaining: string, threshold: string | null, isPublic = true): PrinterPool {
   return {

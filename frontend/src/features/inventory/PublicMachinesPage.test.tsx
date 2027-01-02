@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { PublicMachinesPage } from "./PublicMachinesPage";
 import { tenantPublicRequest } from "../../lib/api";
 
-vi.mock("../../lib/api", () => ({ tenantPublicRequest: vi.fn(), StructuredApiError: class extends Error {} }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), tenantPublicRequest: vi.fn(), StructuredApiError: class extends Error {} }));
 const flags = vi.hoisted(() => ({ modules: ["machines"], features: ["machines.public_detail"] }));
 vi.mock("../../lib/tenant", () => ({
   useTenant: () => ({ mode: "single", slug: "lab", bootstrap: {

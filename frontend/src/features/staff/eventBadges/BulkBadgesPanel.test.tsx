@@ -5,7 +5,7 @@ import { expect, it, vi } from "vitest";
 const staffRequest = vi.fn();
 const { printNodes } = vi.hoisted(() => ({ printNodes: vi.fn(async () => "printed") }));
 vi.mock("../../../components/card-print", async original => ({ ...await original<object>(), printNodes }));
-vi.mock("../../../lib/api", () => ({ staffRequest: (...args: unknown[]) => staffRequest(...args), staffRequestBlob: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: (...args: unknown[]) => staffRequest(...args), staffRequestBlob: vi.fn() }));
 vi.mock("./DeskBadgeFace", () => ({ deskSize: (design: { document: { front: { page_width_mm: number; page_height_mm: number } } }) =>
   ({ widthMm: design.document.front.page_width_mm, heightMm: design.document.front.page_height_mm }),
   DeskBadgeFace: () => <div /> }));

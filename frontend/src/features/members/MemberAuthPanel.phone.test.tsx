@@ -4,7 +4,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { MemberAuthPanel } from "./MemberAuthPanel";
 
 const { publicV1Request, staffRequest } = vi.hoisted(() => ({ publicV1Request: vi.fn(), staffRequest: vi.fn() }));
-vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request, staffRequest, setAccessToken: vi.fn() }));
 vi.mock("../auth/SocialSignInButtons", () => ({ SocialSignInButtons: () => null }));
 
 const mount = () => render(<QueryClientProvider client={new QueryClient()}><MemberAuthPanel onAuthenticated={vi.fn()} /></QueryClientProvider>);

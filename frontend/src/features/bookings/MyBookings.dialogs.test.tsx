@@ -6,7 +6,7 @@ import { MyBookings, type MemberBooking } from "./MyBookings";
 
 const { memberRequest, getAccessToken, availability } = vi.hoisted(() => ({
   memberRequest: vi.fn(), getAccessToken: vi.fn((): string | null => null), availability: vi.fn() }));
-vi.mock("../../lib/api", () => ({ memberRequest, getAccessToken }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest, getAccessToken }));
 vi.mock("./AvailabilityCalendar", () => ({ AvailabilityCalendar: (props: object) => { availability(props); return <p>Taken times</p>; } }));
 
 const booking: MemberBooking = { public_token: "my-token", space_token: "room-token", space_name: "Laser room", timezone: "UTC",

@@ -6,7 +6,7 @@ import { StructuredApiError } from "../../lib/api/errors";
 import { PhoneSignInStep } from "./PhoneSignInStep";
 
 const { publicV1Request } = vi.hoisted(() => ({ publicV1Request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ publicV1Request }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request }));
 
 function mount(props: Partial<ComponentProps<typeof PhoneSignInStep>> = {}) {
   const handlers = { onSignedIn: vi.fn(), onMfaChallenge: vi.fn(), onBack: vi.fn() };

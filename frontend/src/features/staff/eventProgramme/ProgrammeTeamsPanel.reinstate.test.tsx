@@ -6,7 +6,7 @@ import { hasUnsavedWork } from "../../../lib/unsavedWork";
 import { ProgrammeTeamsPanel } from "./ProgrammeTeamsPanel";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest: request, memberRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request, memberRequest: vi.fn() }));
 vi.mock("./sessionScope", () => ({ sessionScope: () => ["actor-17"] }));
 
 // leave-guard-r4 F1: the card kept "ineligible" after a reinstate, so the next saved review disqualified the project again.

@@ -16,7 +16,7 @@ vi.mock("./eventCredentials/api", () => ({ useDesign: () => stable.design }));
 vi.mock("./eventCredentials/certificateStudioApi", () => ({ studioDocumentOf: () => stable.doc }));
 vi.mock("./eventCredentials/certificateLayout", () => ({ certificateStudioValues: () => stable.values, compileCertificateV2: (doc: unknown) => doc, LEGACY_ARTWORK: "legacy" }));
 vi.mock("./eventsCertificateDesignerApi", () => ({ certificateArtworkByResource: async () => new Blob(["a"]), useUploadCertificateArtwork: () => stable.upload }));
-vi.mock("../../lib/api", () => ({ staffRequestBlob: async () => new Blob(["b"]) }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequestBlob: async () => new Blob(["b"]) }));
 vi.mock("./eventCredentials/CertificateStudio", () => ({ CertificateStudio: (props: { assets: StudioAssets; onChange: (doc: unknown) => void }) => {
   seen.assets = props.assets; seen.studioChange = props.onChange; return null; } }));
 vi.mock("./eventCredentials/CertificateLibrary", () => ({ CertificateLibrary: () => null }));

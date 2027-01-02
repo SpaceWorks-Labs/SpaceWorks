@@ -6,7 +6,7 @@ import type { LayerDocument } from "./layout";
 import { CertificateLibrary } from "./CertificateLibrary";
 
 const request = vi.hoisted(() => vi.fn());
-vi.mock("../../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 beforeEach(() => { request.mockReset(); request.mockResolvedValue({ results: [] }); });
 
 it("copies an immutable event revision rather than sending foreign resource IDs as library-owned images", async () => {

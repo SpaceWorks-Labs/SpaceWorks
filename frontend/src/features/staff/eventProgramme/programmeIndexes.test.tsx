@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ProgrammeTeamsPanel } from "./ProgrammeTeamsPanel";
 import { staffRequest } from "../../../lib/api";
-vi.mock("../../../lib/api", () => ({ staffRequest: vi.fn(), memberRequest: vi.fn() }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: vi.fn(), memberRequest: vi.fn() }));
 vi.mock("./sessionScope", () => ({ sessionScope: () => ["actor-17"] }));
 afterEach(() => vi.clearAllMocks());
 it("loads scoped teams/projects and sends versioned review to its actual route", async () => {

@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { useStaffCreateBooking } from "./staffBookingApi";
 
 const { request } = vi.hoisted(() => ({ request: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: request }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: request }));
 
 const payload = { member_id: 5, starts_at: "2030-01-01T10:00:00Z", ends_at: "2030-01-01T11:00:00Z", note: "" };
 beforeEach(() => { request.mockReset(); });

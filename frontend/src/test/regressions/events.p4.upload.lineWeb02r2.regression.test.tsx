@@ -7,7 +7,7 @@ import { memberRequest } from "../../lib/api";
 import { clearUploadSessions, uploadProjectFile } from "../../features/events/hackathonSubmissions/upload";
 import type { SubmissionScope, UploadSpec } from "../../features/events/hackathonSubmissions/types";
 
-vi.mock("../../lib/api", () => ({ memberRequest: vi.fn() }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), memberRequest: vi.fn() }));
 
 const scope: SubmissionScope = { accountId: 18, makerspaceId: 9, eventId: 42, teamId: 7 };
 const spec: UploadSpec = { group: "fab-3dprint", subtype: "auto" };

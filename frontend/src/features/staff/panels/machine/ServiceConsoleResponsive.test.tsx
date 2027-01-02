@@ -7,7 +7,7 @@ import { MachineServiceConsole } from "./MachineServiceConsole";
 import { blankServiceDraft } from "./serviceDrafts";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 
 const machineType: MachineType = {
   id: 7, slug: "laser", name: "Laser cutters", icon: "", is_builtin: false, managing_action: "manage_machines",

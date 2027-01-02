@@ -10,7 +10,7 @@ import { ChangeEmail } from "./ChangeEmail";
 import { ConfirmEmailPage } from "./ConfirmEmailPage";
 
 const api = vi.hoisted(() => ({ staff: vi.fn(), member: vi.fn(), refresh: vi.fn(), clear: vi.fn() }));
-vi.mock("../../lib/api", () => ({ staffRequest: api.staff, memberRequest: api.member, refreshAccessToken: api.refresh, clearAccessToken: api.clear }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest: api.staff, memberRequest: api.member, refreshAccessToken: api.refresh, clearAccessToken: api.clear }));
 
 const show = (ui: ReactNode) => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
   <MemoryRouter>{ui}</MemoryRouter></QueryClientProvider>);

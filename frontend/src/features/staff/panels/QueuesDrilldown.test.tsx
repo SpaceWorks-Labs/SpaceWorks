@@ -5,7 +5,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 import { StaffListContext } from "../StaffListContext";
 import { Queues } from "./Queues";
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("./QueuesModals", () => ({ AssignIssueModal: () => null, RejectRequestModal: () => null, ReturnDueModal: () => null, ReturnRequestModal: () => null }));
 vi.mock("./QueuesAcceptModal", () => ({ AcceptRequestModal: () => null }));
 beforeEach(() => { staffRequest.mockReset(); staffRequest.mockResolvedValue({ count: 0, results: [] }); });

@@ -7,7 +7,7 @@ import { StaffListContext } from "../StaffListContext";
 import { Queues } from "./Queues";
 
 const { staffRequest } = vi.hoisted(() => ({ staffRequest: vi.fn() }));
-vi.mock("../../../lib/api", () => ({ staffRequest }));
+vi.mock("../../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), staffRequest }));
 vi.mock("./QueuesAcceptModal", () => ({
   AcceptRequestModal: ({ open, onSubmit }: { open: boolean; onSubmit: (rows: unknown[]) => void }) =>
     open ? <button onClick={() => onSubmit([{ item_id: 5, quantity: 2 }])}>Submit accept</button> : null,

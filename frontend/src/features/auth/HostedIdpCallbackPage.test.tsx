@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const { publicV1Request, staffRequest, setAccessToken } = vi.hoisted(() => ({
   publicV1Request: vi.fn(), staffRequest: vi.fn(), setAccessToken: vi.fn(),
 }));
-vi.mock("../../lib/api", () => ({ publicV1Request, staffRequest, setAccessToken }));
+vi.mock("../../lib/api", async importOriginal => ({ ...(await importOriginal<object>()), publicV1Request, staffRequest, setAccessToken }));
 vi.mock("../../components/layouts", () => ({
   CenteredCardLayout: ({ title, body, primary }: { title: string; body: ReactNode; primary?: { label: string } }) => <main><h1>{title}</h1>{body}<p>{primary?.label}</p></main>,
 }));

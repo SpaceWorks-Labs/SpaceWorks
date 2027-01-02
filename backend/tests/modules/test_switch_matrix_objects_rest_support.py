@@ -89,6 +89,12 @@ def switch(space, key, *, original=None):
     return original
 
 
+def command_audits():
+    """Without the sampled row-level security capability row: PostgreSQL writes it once per process, whichever test
+    comes first, and no route under test writes it (the same exclusion as in switch_matrix_object_helpers)."""
+    return AuditLog.objects.exclude(action="rls.capability_used")
+
+
 def domain_rows():
     """Include children, money, evidence and append-only audit rows, including timestamps."""
     labels = {"bookings", "machines", "event_reimbursements", "events", "payments", "audit", "maintenance",
@@ -99,7 +105,8 @@ def domain_rows():
             continue
         statements.append(f"SELECT '{model._meta.label}', count(*), "
             f"md5(COALESCE(string_agg(to_jsonb(t)::text, '' ORDER BY t.{quote(model._meta.pk.column)}), '')) "
-            f"FROM {quote(model._meta.db_table)} t")
+            f"FROM {quote(model._meta.db_table)} t"
+            + (" WHERE t.action <> 'rls.capability_used'" if model is AuditLog else ""))
     with connection.cursor() as cursor:
         for start in range(0, len(statements), 128):
             cursor.execute(" UNION ALL ".join(statements[start:start + 128]))
@@ -222,7 +229,7 @@ def successful(client, operation, url, body, objects, *, silenced=False):
         else:
             from tests.modules.test_switch_matrix_objects_rest_booking_results import booking_result as result
         expected = result(operation, body, objects, response)
-    rows = AuditLog.objects.exclude(pk__in=before).order_by("pk")
+    rows = command_audits().exclude(pk__in=before).order_by("pk")
     if prefix:
         rows = rows.filter(action__startswith=prefix)
     actions = list(rows.values_list("action", flat=True))
@@ -257,7 +264,7 @@ def prove(case, prepared, operation=None):
     if separate_on_case():
         successful(client, operation, url, body, objects)
         return
-    before, rows, audits = retained(objects), domain_rows(), AuditLog.objects.count()
+    before, rows, audits = retained(objects), domain_rows(), command_audits().count()
     if not connection.get_autocommit():
         with rolled_back():
             successful(client, operation, url, body, objects)
@@ -290,7 +297,7 @@ def prove(case, prepared, operation=None):
         assert response.data["module"] == key
     assert retained(objects) == before
     assert domain_rows() == rows
-    assert AuditLog.objects.count() == audits
+    assert command_audits().count() == audits
     switch(space, key, original=original)
     assert retained(objects) == before
     response = successful(client, operation, url, body, objects)

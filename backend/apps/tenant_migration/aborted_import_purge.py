@@ -69,13 +69,18 @@ def notice_lines(space):
     return lines
 
 
-def lock_imported_people(space):
-    """Accounts the import created. An account it only linked existed before and is never in this list."""
+def lock_imported_people(space, actor):
+    """Accounts the import created. An account it only linked existed before and is never in this list.
+
+    The acting account is locked in the same pass, so all account rows are taken in one PK order.
+    """
     created = ImportIdentityDecision.objects.filter(
         job__target_makerspace=space, target_user__isnull=False,
-        identity_resolution=ImportIdentityDecision.IdentityResolution.CREATE_WALK_IN)
-    return tuple(User._base_manager.select_for_update().filter(
-        pk__in=created.values("target_user_id")).order_by("pk").values_list("pk", flat=True))
+        identity_resolution=ImportIdentityDecision.IdentityResolution.CREATE_WALK_IN).values("target_user_id")
+    locked = list(User._base_manager.select_for_update().filter(
+        Q(pk__in=created) | Q(pk=actor.pk)).order_by("pk").values_list("pk", flat=True))
+    people = set(created.values_list("target_user_id", flat=True))
+    return tuple(pk for pk in locked if pk in people)
 
 
 def delete_imported_people(ids, makerspace_id):

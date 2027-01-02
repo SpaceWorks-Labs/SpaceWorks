@@ -28,12 +28,13 @@ def _lock_parents(makerspace, app_label, model):
 
 
 def lock_tenant_child_rows(makerspace):
-    """Level 5: machines, warranties, purchase rows, jobs, queues, notices and mail budget rows, before what hangs on them."""
+    """Level 5: machines, warranties, purchase rows, jobs, queues, notices, mail budget and messaging rows, before what hangs on them."""
     for app_label, model, tenant in (
         ("machines", "Machine", "makerspace"), ("warranty", "Warranty", "makerspace"),
         ("procurement", "ToBuyItem", "makerspace"), ("machines", "MachineServiceRequest", "makerspace"),
         ("machines", "ServiceQueue", "makerspace"), ("machines", "MachineOperator", "machine__makerspace"),
         ("notifications", "SpaceNotice", "makerspace"), ("operations", "CloudEmailReservation", "log__makerspace"),
+        ("integrations", "MessagingDelivery", "makerspace"),
     ):
         if not apps.is_installed(f"apps.{app_label}"):
             continue

@@ -99,12 +99,17 @@ def _purge_admitted(locked, actor, clear_presentations):
     from .purge_events_programme import lock_event_parents
     from .module_purge_collectors_single_model import lock_booking_parents, lock_booking_rows
     from apps.integrations.notification_privacy import lock_channel_purge_settings
+    from apps.integrations.notification_enums import NotificationChannel
     from .purge_row_locks import lock_template_parents, lock_tenant_child_rows
     lock_event_parents(locked)
     lock_booking_parents(locked)
-    lock_channel_purge_settings(locked, "sms", "whatsapp")
+    lock_channel_purge_settings(locked, *NotificationChannel.values)
     lock_template_parents(locked)
     # Accounts come after those parents. Nothing is deleted yet, so a superadmin demoted meanwhile is still refused.
+    imported_people = ()
+    if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
+        from apps.tenant_migration.aborted_import_purge import lock_imported_people
+        imported_people = lock_imported_people(locked, actor)
     actor = require_current_platform_superadmin(actor, lock=True)
     lock_booking_rows(locked)
     lock_tenant_child_rows(locked)
@@ -117,12 +122,9 @@ def _purge_admitted(locked, actor, clear_presentations):
     from .public_page_lifecycle import enqueue_tenant_pages
     enqueue_tenant_pages(locked)
     public_image_keys = _collect_public_image_keys(locked)
-    imported_people = ()
     if locked.lifecycle_state == Makerspace.LifecycleState.ABORTED:
-        from apps.tenant_migration.aborted_import_purge import lock_imported_people
         from .lifecycle_purge_money import unsettled_money
         meta["unsettled_money"] = unsettled_money(locked)
-        imported_people = lock_imported_people(locked)
     source_id = locked.pk
     audit.record(actor, "makerspace.purge_started", makerspace=None, target=None, meta=meta)
     # The graph removes document intents through payments and machine jobs. Lock

@@ -146,8 +146,9 @@ def close_recovery_row(*, event, payout, actor):
 
 def on_team_reinstated_locked(*, event, project, actor):
     """Inside the reinstating transaction. Money the winner still owed back is theirs again, so that recovery
-    closes; a winner whose money came back is owed it again, so their claim window starts again."""
-    from .prize_lineage import recovery_of
+    closes, unless a correction gave the prize to another team since. The project counts as eligible only after this
+    step, so it asks `won_now` and not `entitled`. A winner whose money came back is owed it again, so their claim window starts again."""
+    from .prize_lineage import recovery_of, won_now
     from .prize_outcomes import project_payouts
     latest = {}
     for payout in project_payouts(event, project).order_by("pk"):  # an earlier payout was replaced by the next one
@@ -155,7 +156,8 @@ def on_team_reinstated_locked(*, event, project, actor):
     for payout in latest.values():
         recovery = recovery_of(payout)
         if recovery == "open":  # a People's choice payout (#181) is recovered, so it is settled here too
-            close_recovery_row(event=event, payout=payout, actor=actor)
+            if won_now(event, payout) is not None:
+                close_recovery_row(event=event, payout=payout, actor=actor)
             continue
         if payout.award_id is None or not (
                 recovery == "repaid" or HackathonPrizePayout.objects.filter(reverses=payout).exists()):

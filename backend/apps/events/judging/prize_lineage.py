@@ -110,12 +110,20 @@ def awarded_now(event, payout):
                                         submission_snapshot__submission__team_id=_team(payout.award)).first()
 
 
+def won_now(event, payout):
+    """The current award of the prize to the paid team, or its winning People's choice standing; None when it is
+    somebody else's now. Whether the team is in the event at all is `entitled`."""
+    if payout.award_id:
+        return awarded_now(event, payout)
+    standing_row = payout.peoples_choice_standing
+    return standing_row if standing_row.winner else None
+
+
 def entitled(event, payout):
-    """Whether the paid team may have this prize now; for People's choice, whether the winner still may."""
+    """Whether the paid team may have this prize now: it is theirs, and their project is eligible."""
     from .provider_values import snapshot_is_eligible
-    source = awarded_now(event, payout) if payout.award_id else payout.peoples_choice_standing
-    return bool(source and (payout.award_id or source.winner)
-                and snapshot_is_eligible(event.pk, source.submission_snapshot_id))
+    source = won_now(event, payout)
+    return source is not None and snapshot_is_eligible(event.pk, source.submission_snapshot_id)
 
 
 def owes_back(event, payout):

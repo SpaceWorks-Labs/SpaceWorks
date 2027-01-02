@@ -39,7 +39,7 @@ WRITERS = (
     ('apps/events/series_invites.py::add', '63c98e1755a018df0652c6a5f14904ba79b0d6343a642b26ae5a274ce3a2ec46'),
     ('apps/events/series_invites.py::revoke', '8a71a1733e7b5814930669c78fdcf69cb94c4b3db0ad1095e7b2295ccbdf852b'),
     ('apps/events/services_attendance_correction.py::correct_attendance', 'c41b318a2fa04077bad7b1508959b06b5d1126f795010b5331c32aa2a838a4d9'),
-    ('apps/events/services_badges.py::prepare_badges', 'f355ea829fc0a0e490c39f6da227a906a37057f2332adc431625fb47af6c9b96'),
+    ('apps/events/services_badges.py::prepare_badges', '18dea02fe03069f4181b91835cf4283fe1da65a5efd665efeaf424d87ef94a77'),
     ('apps/events/services_badges.py::save_badge_template', '4032466bb8a8eade597206a4e556af4e68f1a64d8edbc619a2915d7e93300471'),
     ('apps/events/services_broadcasts.py::cancel_locked', '68e3d5b9a5ad5cb5f4a35077d03b4e24813b5a979aac0b61a05abf22aa3e11af'),
     ('apps/events/services_broadcasts.py::change_admitted', '98e3c48a4d642951d57e020b529d16490d4aa45966fa1b35521d43312f4cbe8c'),

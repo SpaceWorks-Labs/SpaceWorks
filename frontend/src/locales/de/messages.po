@@ -7,12 +7,6 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
-msgid "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
-msgstr "Ein Umzug dieses Makerspaces wurde nicht zu Ende geführt und er ist noch pausiert, deshalb wird er hier nicht gesichert. Schließe den Umzug ab oder öffne den Makerspace auf seiner Seite „Einen Space verschieben“ wieder."
-
-msgid "Not backed up here: it is being moved or has moved."
-msgstr "Wird hier nicht gesichert: Der Makerspace wird umgezogen oder ist umgezogen."
-
 msgid "Search table"
 msgstr "Tabelle durchsuchen"
 
@@ -1100,11 +1094,11 @@ msgstr "{convertedName} wird jetzt als einzelne Stücke geführt."
 msgid "{cooldownLeft, plural, one {Send a new code in # second} other {Send a new code in # seconds}}"
 msgstr "{cooldownLeft, plural, one {Neuen Code in # Sekunde senden} other {Neuen Code in # Sekunden senden}}"
 
-msgid "{copies, plural, one {# copy} other {# copies}}"
-msgstr "{copies, plural, one {# Kopie} other {# Kopien}}"
-
 msgid "{copies, plural, one {# copy lies at a destination that is no longer connected: {destination}. The app cannot delete it. It holds the data until you delete it there.} other {# copies lie at a destination that is no longer connected: {destination}. The app cannot delete them. They hold the data until you delete them there.}}"
 msgstr "{copies, plural, one {# Kopie liegt an einem Ziel, das nicht mehr verbunden ist: {destination}. Die App kann sie nicht löschen. Sie enthält die Daten, bis du sie dort löschst.} other {# Kopien liegen an einem Ziel, das nicht mehr verbunden ist: {destination}. Die App kann sie nicht löschen. Sie enthalten die Daten, bis du sie dort löschst.}}"
+
+msgid "{copies, plural, one {# copy} other {# copies}}"
+msgstr "{copies, plural, one {# Kopie} other {# Kopien}}"
 
 msgid "{copies} copies"
 msgstr "{copies} Kopien"
@@ -1162,13 +1156,6 @@ msgstr "{count, plural, one {# fehlgeschlagene Zustellung} other {# fehlgeschlag
 
 msgid "{count, plural, one {# failure} other {# failures}}"
 msgstr "{count, plural, one {# Fehler} other {# Fehler}}"
-
-msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
-msgstr "{count, plural, one {Vollständig, # Datei fehlt} other {Vollständig, # Dateien fehlen}}"
-
-#: src/features/staff/backupLabels.ts
-msgid "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
-msgstr "{count, plural, one {# Upload wurde noch geprüft und ist nicht enthalten.} other {# Uploads wurden noch geprüft und sind nicht enthalten.}}"
 
 msgid "{count, plural, one {# file attached} other {# files attached}}"
 msgstr "{count, plural, one {# Datei angehängt} other {# Dateien angehängt}}"
@@ -1305,6 +1292,9 @@ msgstr "{count, plural, one {Bisher # Unterstützer:in.} other {Bisher # Unterst
 msgid "{count, plural, one {# test passed} other {# tests passed}}"
 msgstr "{count, plural, one {# Test bestanden} other {# Tests bestanden}}"
 
+msgid "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
+msgstr "{count, plural, one {# Upload wurde noch geprüft und ist nicht enthalten.} other {# Uploads wurden noch geprüft und sind nicht enthalten.}}"
+
 msgid "{count, plural, one {# use of {hex}} other {# uses of {hex}}}"
 msgstr "{count, plural, one {# Verwendung von {hex}} other {# Verwendungen von {hex}}}"
 
@@ -1328,6 +1318,9 @@ msgstr "{count, plural, one {# Space zuweisen} other {# Spaces zuweisen}}"
 
 msgid "{count, plural, one {Attended # verified event} other {Attended # verified events}}"
 msgstr "{count, plural, one {# verifizierte Veranstaltung besucht} other {# verifizierte Veranstaltungen besucht}}"
+
+msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
+msgstr "{count, plural, one {Vollständig, # Datei fehlt} other {Vollständig, # Dateien fehlen}}"
 
 msgid "{count, plural, one {Decline # refund? The member sees your reason.} other {Decline up to # refunds? Each member sees your reason.}}"
 msgstr "{count, plural, one {# Erstattung ablehnen? Das Mitglied sieht deinen Grund.} other {Bis zu # Erstattungen ablehnen? Jedes Mitglied sieht deinen Grund.}}"
@@ -1841,11 +1834,11 @@ msgstr "{fileName} ist größer als die {maxMegabytes} MB, die diese Maschine an
 msgid "{fileName} is too large."
 msgstr "{fileName} ist zu groß."
 
-msgid "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
-msgstr "{files, plural, one {Im Backup fehlt # Datei} other {Im Backup fehlen # Dateien}}"
-
 msgid "{files, plural, one {# file verified} other {# files verified}}"
 msgstr "{files, plural, one {# Datei geprüft} other {# Dateien geprüft}}"
+
+msgid "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
+msgstr "{files, plural, one {Im Backup fehlt # Datei} other {Im Backup fehlen # Dateien}}"
 
 msgid "{filled, plural, one {Filled # answer. Check it before sending.} other {Filled # answers. Check them before sending.}}"
 msgstr "{filled, plural, one {# Antwort ausgefüllt. Prüfe sie vor dem Absenden.} other {# Antworten ausgefüllt. Prüfe sie vor dem Absenden.}}"
@@ -5293,6 +5286,9 @@ msgstr "Ein Mentor Desk mit Hilfewarteschlange und Sprechstunden während Verans
 
 msgid "a minute"
 msgstr "eine Minute"
+
+msgid "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
+msgstr "Ein Umzug dieses Makerspaces wurde nicht zu Ende geführt und er ist noch pausiert, deshalb wird er hier nicht gesichert. Schließe den Umzug ab oder öffne den Makerspace auf seiner Seite „Einen Space verschieben“ wieder."
 
 msgid "A name or short description."
 msgstr "Ein Name oder eine Kurzbeschreibung."
@@ -9046,6 +9042,10 @@ msgstr "Eine andere App wird gerade geändert."
 
 msgid "Another borrower is waiting for an item in this loan, so it can't be renewed."
 msgstr "Eine andere ausleihende Person wartet auf einen Artikel dieser Ausleihe, deshalb kann sie nicht verlängert werden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.superseded"
+msgstr "Eine andere Zustellung derselben Nachricht hat diese ersetzt."
 
 msgid "Another due time (optional)"
 msgstr "Andere Fälligkeitszeit (optional)"
@@ -20953,6 +20953,10 @@ msgstr "Tägliche Zusammenfassung um"
 msgid "Daily digests on by default"
 msgstr "Tägliche Zusammenfassungen standardmäßig an"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_daily_limit"
+msgstr "Das tägliche E-Mail-Limit dieses Space ist erreicht."
+
 msgid "Daily full backup"
 msgstr "Tägliche Vollsicherung"
 
@@ -24323,6 +24327,10 @@ msgstr "E-Mail über deinen eigenen Absender."
 
 msgid "Email is always tried last."
 msgstr "E-Mail wird immer zuletzt versucht."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.email_off"
+msgstr "E-Mail ist für diesen Makerspace ausgeschaltet."
 
 msgid "Email is not configured, so no invitation was sent."
 msgstr "E-Mail ist nicht eingerichtet, daher wurde keine Einladung gesendet."
@@ -32961,6 +32969,10 @@ msgstr "Sie wird geschlossen, ohne Wartung zu protokollieren. Eine dadurch auße
 msgid "It could not be decided."
 msgstr "Es konnte nicht entschieden werden."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_queued"
+msgstr "Sie konnte nicht in die Sendeschlange gestellt werden."
+
 msgid "It creates products and assets, which their own limits already cap."
 msgstr "Sie legt Produkte und Inventarstücke an, deren Limits bereits eigene Obergrenzen setzen."
 
@@ -33023,6 +33035,10 @@ msgstr "Es ist zu spät, diese Buchung zu stornieren: Die Stornierungsfrist ist 
 msgid "It is too late to move this booking: the reschedule cutoff has passed."
 msgstr "Es ist zu spät, diese Buchung zu verschieben: Die Frist für Umbuchungen ist verstrichen."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.waiting"
+msgstr "Sie wartet und wird später gesendet."
+
 msgid "It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab."
 msgstr "Er verlässt den Katalog und kann nicht mehr angefragt werden. Du kannst ihn im Tab Archiviert zurückholen."
 
@@ -33078,8 +33094,20 @@ msgstr "Sie wurde erstellt, bevor diese gesichert wurden, daher bleiben sie, wie
 msgid "It was me"
 msgstr "Das war ich"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.unknown"
+msgstr "Sie wurde nicht gesendet (Code: {code})."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.expired"
+msgstr "Sie war veraltet, bevor sie gesendet werden konnte."
+
 msgid "It wasn't picked up within 14 days, so it now belongs to the space."
 msgstr "Sie wurde nicht innerhalb von 14 Tagen abgeholt und gehört jetzt dem Space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.in_digest"
+msgstr "Sie wurde mit der täglichen Zusammenfassung gesendet."
 
 #. js-lingui-explicit-id
 msgid "machines.member.refundedBody"
@@ -44609,6 +44637,9 @@ msgstr "Bei diesem Hosting nicht verfügbar."
 msgid "Not available to borrow right now"
 msgstr "Derzeit nicht zum Ausleihen verfügbar"
 
+msgid "Not backed up here: it is being moved or has moved."
+msgstr "Wird hier nicht gesichert: Der Makerspace wird umgezogen oder ist umgezogen."
+
 msgid "Not certified ({code})"
 msgstr "Nicht eingewiesen ({code})"
 
@@ -48145,6 +48176,10 @@ msgstr "Unser eigenes System"
 
 msgid "Our services are exempt"
 msgstr "Unsere Leistungen sind befreit"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.our_side"
+msgstr "Auf unserer Seite ist vor dem Senden ein Fehler passiert."
 
 msgid "Our story"
 msgstr "Unsere Geschichte"
@@ -62966,6 +63001,10 @@ msgstr "Wird jetzt gesendet. Die Zustellung hat begonnen, daher kann angenommene
 msgid "Sending test…"
 msgstr "Test wird gesendet…"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.platform_email_off"
+msgstr "Das Senden über den Maildienst der Plattform ist ausgeschaltet."
+
 msgid "Sending…"
 msgstr "Wird gesendet…"
 
@@ -70102,6 +70141,10 @@ msgstr "Die geänderten Antworten sind nicht gespeichert."
 msgid "The charge is listed under "
 msgstr "Die Gebühr steht unter "
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_failed"
+msgstr "Der Chatdienst konnte sie nicht annehmen."
+
 msgid "The check couldn't load. Check your connection, then try again."
 msgstr "Die Prüfung konnte nicht geladen werden. Prüfe deine Verbindung und versuche es dann erneut."
 
@@ -70330,6 +70373,14 @@ msgstr "Der Empfangs-QR wird am Empfang gescannt; er wird nie auf der öffentlic
 msgid "the destination"
 msgstr "das Ziel"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_wrong"
+msgstr "Das Ziel gehört nicht zu diesem Space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_off"
+msgstr "Das Ziel ist ausgeschaltet."
+
 msgid "The destination name, exactly."
 msgstr "Der Name des Ziels, genau so."
 
@@ -70354,8 +70405,16 @@ msgstr "Der Rabatt ist nicht gültig."
 msgid "The display is opening."
 msgstr "Die Anzeige wird geöffnet."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_failed"
+msgstr "Das Dokument konnte nicht erstellt werden."
+
 msgid "The document could not open in a new tab. Allow pop-ups for this site and try again."
 msgstr "Das Dokument konnte nicht in einem neuen Tab geöffnet werden. Erlaube Pop-ups für diese Seite und versuche es erneut."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_large"
+msgstr "Das Dokument ist zu groß zum Senden."
 
 msgid "The donation page, campaigns and funds, one-off gifts, desk gifts and receipts."
 msgstr "Die Spendenseite, Kampagnen und Fonds, einmalige Spenden, Spenden am Empfang und Belege."
@@ -70918,6 +70977,10 @@ msgstr "Die Lizenz, in einfachen Worten"
 msgid "The limit every space gets for a key unless it has its own. Every key starts as Unlimited. A space's own limit, or its hosted plan, wins over the default. At 80% staff see a warning; at 100% only new items are refused."
 msgstr "Das Limit, das jeder Space für einen Schlüssel erhält, sofern er kein eigenes hat. Jeder Schlüssel beginnt als „Unbegrenzt“. Das eigene Limit eines Spaces oder sein Hosting-Tarif geht der Vorgabe vor. Bei 80 % sieht das Team eine Warnung; bei 100 % werden nur neue Artikel abgelehnt."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_quota"
+msgstr "Das Limit für diesen Kanal ist aufgebraucht."
+
 msgid "The limits and price each hosted space runs under."
 msgstr "Die Limits und der Preis, unter denen jeder gehostete Space läuft."
 
@@ -71071,11 +71134,27 @@ msgstr "die Maschinen und Kategorien, auf die du beschränken kannst"
 msgid "the machines of this space"
 msgstr "die Maschinen dieses Space"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.account_changed"
+msgstr "Die Einstellungen des Mailkontos wurden geändert, nachdem diese E-Mail geschrieben wurde."
+
 msgid "The mail could not be handed over. Try again."
 msgstr "Die E-Mail konnte nicht übergeben werden. Versuche es erneut."
 
 msgid "The mail server took the test message. Check your inbox and the spam folder."
 msgstr "Der Mailserver hat die Testnachricht angenommen. Sieh in deinem Posteingang und im Spam-Ordner nach."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.handed_over"
+msgstr "Der Maildienst hatte diese E-Mail schon, als etwas schiefging. Vielleicht ist sie angekommen. Frag die Person; wenn nicht, starte die Aktion erneut."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_failed"
+msgstr "Der Maildienst konnte sie nicht senden."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_uncertain"
+msgstr "Der Maildienst hat sie vielleicht angenommen, vielleicht auch nicht. Sie wird nicht von selbst erneut gesendet."
 
 msgid "The makerspace has recorded your registration."
 msgstr "Der Makerspace hat deine Anmeldung erfasst."
@@ -71332,6 +71411,10 @@ msgstr "Der alte Server hat diesen Space bereits archiviert und ihn seitdem viel
 msgid "The old server still has the space, open or archived, or nobody needs it any more."
 msgstr "Der alte Server hat den Space noch, offen oder archiviert, oder niemand braucht ihn mehr."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.reconciled"
+msgstr "Der Betreiber hat diese E-Mail geprüft und abgeschlossen."
+
 msgid "The order could not be saved, so the earlier order is back."
 msgstr "Die Reihenfolge konnte nicht gespeichert werden, daher gilt wieder die frühere Reihenfolge."
 
@@ -71510,8 +71593,16 @@ msgstr "Die Personen auf diesen Fotos waren damit einverstanden, dass sie privat
 msgid "the per-file size is above the hard limit for those file types"
 msgstr "die Größe pro Datei liegt über der festen Obergrenze für diese Dateitypen"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.opted_out"
+msgstr "Die Person hat diese Nachrichten ausgeschaltet."
+
 msgid "The person it is about"
 msgstr "Die Person, um die es geht"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_refused"
+msgstr "Die Person darf dieses Dokument nicht mehr bekommen."
 
 msgid "The person who asked sees this."
 msgstr "Die Person, die gefragt hat, sieht das."
@@ -71995,6 +72086,10 @@ msgstr "der Prüfverlauf"
 msgid "The reviewers get these applications to review."
 msgstr "Die Prüfenden erhalten diese Bewerbungen zur Prüfung."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_timing"
+msgstr "Der richtige Zeitpunkt zum Senden konnte nicht bestimmt werden."
+
 msgid "the room"
 msgstr "der Raum"
 
@@ -72129,6 +72224,14 @@ msgstr "die sendende Person verwaltet diese Reparatur nicht mehr"
 
 msgid "The sender replaces {deliveryIdToken} for each message automatically."
 msgstr "Der Absender ersetzt {deliveryIdToken} bei jeder Nachricht automatisch."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.monthly_budget"
+msgstr "Das Sendekontingent für diesen Monat ist aufgebraucht."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.daily_budget"
+msgstr "Das Sendekontingent für heute ist aufgebraucht."
 
 msgid "The series closes and creates no more occurrences. Every occurrence must already be completed or cancelled. This cannot be undone."
 msgstr "Die Serie wird geschlossen und erzeugt keine weiteren Termine. Jeder Termin muss bereits abgeschlossen oder abgesagt sein. Das kann nicht rückgängig gemacht werden."
@@ -72359,6 +72462,10 @@ msgstr "Der Space nimmt Anfragen ohne Konto mit Name, Telefonnummer und bestäti
 msgid "The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open."
 msgstr "Der Space war für Änderungen geschlossen und die Offline-Zeit dieser Schicht ist vorher abgelaufen. Bewahre diesen Nachweis auf und erfasse die Übergabe online, sobald der Space wieder offen ist."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_suspended"
+msgstr "Der Space war gesperrt."
+
 msgid "The space will tell you how to pay. Keep this page to check on your gift."
 msgstr "Der Space sagt dir, wie du bezahlen kannst. Behalte diese Seite, um deine Spende zu verfolgen."
 
@@ -72562,6 +72669,10 @@ msgstr "Der Testdruck konnte nicht erstellt werden."
 
 msgid "The test was not sent. Check the server, port, security, user name, password and sender address."
 msgstr "Der Test wurde nicht gesendet. Prüfe Server, Port, Sicherheit, Benutzername, Passwort und Absenderadresse."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_content"
+msgstr "Der Text ist nicht mehr gespeichert, deshalb kann sie nicht erneut gesendet werden."
 
 msgid "The ticket is now yours."
 msgstr "Das Ticket gehört jetzt dir."
@@ -72936,6 +73047,10 @@ msgstr "Diese Maschinen werden mit anderen Warteschlangen geteilt."
 msgid "These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off."
 msgstr "Diese Nachrichten werden per E-Mail gesendet, obwohl das E-Mail-Kästchen nicht angehakt ist. Speicherst du ein Kästchen für die Funktion, gilt stattdessen dieses, ebenso wenn du den E-Mail-Kanal ausschaltest."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.source_off"
+msgstr "Diese Nachrichten sind ausgeschaltet."
+
 msgid "These open the staff console, where your account may do them."
 msgstr "Diese öffnen die Teamkonsole, wo dein Konto sie ausführen darf."
 
@@ -73155,6 +73270,10 @@ msgstr "Dieser Adapter hat noch nicht gemeldet, was er kann. Sobald die Bridge v
 
 msgid "This adapter is revoked."
 msgstr "Dieser Adapter ist widerrufen."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.suppressed"
+msgstr "Diese Adresse steht auf der Liste der Adressen, die keine E-Mails bekommen."
 
 msgid "This affects your whole account and all makerspace memberships."
 msgstr "Das betrifft dein gesamtes Konto und alle Makerspace-Mitgliedschaften."
@@ -73390,11 +73509,23 @@ msgstr "Das hat sich geändert, während du gearbeitet hast. Prüfe die neueste 
 msgid "This changes which spaces organization members can act in."
 msgstr "Das ändert, in welchen Spaces Organisationsmitglieder handeln können."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_unsupported"
+msgstr "Dieser Kanal kann diese Nachricht nicht senden."
+
 msgid "this channel is not set up"
 msgstr "dieser Kanal ist nicht eingerichtet"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_not_set_up"
+msgstr "Dieser Kanal ist nicht eingerichtet."
+
 msgid "this channel is switched off for the space"
 msgstr "dieser Kanal ist für den Space ausgeschaltet"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_off"
+msgstr "Dieser Kanal ist ausgeschaltet."
 
 msgid "This charge belongs to an account. Send a reminder instead; they sign in to pay."
 msgstr "Diese Gebühr gehört zu einem Konto. Sende stattdessen eine Erinnerung; die Person meldet sich an, um zu bezahlen."
@@ -74377,6 +74508,10 @@ msgstr "Im Konto dieses Mitglieds ist keine Nummer hinterlegt."
 
 msgid "This membership has been revoked, so bookings can't be changed. Contact the space."
 msgstr "Diese Mitgliedschaft wurde widerrufen, deshalb können Buchungen nicht geändert werden. Wende dich an den Space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.personal_only"
+msgstr "Diese Nachricht geht nur an eine Person, nicht an einen Raum."
 
 #. js-lingui-explicit-id
 msgid "delivery.not_sent_in_time"
@@ -80823,6 +80958,10 @@ msgstr "Was sie ausgeliehen haben"
 msgid "What this area charges. Only the Space Manager, or someone they hand pricing to, can change it."
 msgstr "Was dieser Bereich berechnet. Nur die Space-Leitung oder jemand, dem sie die Preisgestaltung überträgt, kann es ändern."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_due"
+msgstr "Der Anlass dieser Nachricht gilt nicht mehr."
+
 msgid "What this person did, and what was done to their membership."
 msgstr "Was diese Person getan hat und was an ihrer Mitgliedschaft geändert wurde."
 
@@ -82165,6 +82304,10 @@ msgstr "Du kannst diese Einstellungen sehen. Wer sie ändern darf, entscheidet d
 
 msgid "You can see upload status. Only authorized finance staff can read receipt files."
 msgstr "Du kannst den Upload-Status sehen. Nur berechtigtes Finanzpersonal kann Belegdateien lesen."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.send_again"
+msgstr "Du kannst sie erneut senden."
 
 msgid "You can still have a copy of your data. Ask the operator of this platform for it."
 msgstr "Du kannst trotzdem eine Kopie deiner Daten bekommen. Frag die Betreiber:innen dieser Plattform danach."
@@ -84028,147 +84171,3 @@ msgstr "Verkleinern"
 
 msgid "Zoom the card in and out toward the pointer (pinch works on touch screens)"
 msgstr "Den Ausweis zum Mauszeiger hin vergrößern und verkleinern (Pinch-Geste funktioniert auf Touchscreens)"
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.our_side"
-msgstr "Auf unserer Seite ist vor dem Senden ein Fehler passiert."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.send_again"
-msgstr "Du kannst sie erneut senden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.handed_over"
-msgstr "Der Maildienst hatte diese E-Mail schon, als etwas schiefging. Vielleicht ist sie angekommen. Frag die Person; wenn nicht, starte die Aktion erneut."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.mail_failed"
-msgstr "Der Maildienst konnte sie nicht senden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.mail_uncertain"
-msgstr "Der Maildienst hat sie vielleicht angenommen, vielleicht auch nicht. Sie wird nicht von selbst erneut gesendet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.waiting"
-msgstr "Sie wartet und wird später gesendet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.daily_budget"
-msgstr "Das Sendekontingent für heute ist aufgebraucht."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.monthly_budget"
-msgstr "Das Sendekontingent für diesen Monat ist aufgebraucht."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.account_changed"
-msgstr "Die Einstellungen des Mailkontos wurden geändert, nachdem diese E-Mail geschrieben wurde."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.space_daily_limit"
-msgstr "Das tägliche E-Mail-Limit dieses Space ist erreicht."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.email_off"
-msgstr "E-Mail ist für diesen Makerspace ausgeschaltet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.platform_email_off"
-msgstr "Das Senden über den Maildienst der Plattform ist ausgeschaltet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.suppressed"
-msgstr "Diese Adresse steht auf der Liste der Adressen, die keine E-Mails bekommen."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.opted_out"
-msgstr "Die Person hat diese Nachrichten ausgeschaltet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.source_off"
-msgstr "Diese Nachrichten sind ausgeschaltet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.space_suspended"
-msgstr "Der Space war gesperrt."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.no_content"
-msgstr "Der Text ist nicht mehr gespeichert, deshalb kann sie nicht erneut gesendet werden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.reconciled"
-msgstr "Der Betreiber hat diese E-Mail geprüft und abgeschlossen."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.in_digest"
-msgstr "Sie wurde mit der täglichen Zusammenfassung gesendet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.superseded"
-msgstr "Eine andere Zustellung derselben Nachricht hat diese ersetzt."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.expired"
-msgstr "Sie war veraltet, bevor sie gesendet werden konnte."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.no_timing"
-msgstr "Der richtige Zeitpunkt zum Senden konnte nicht bestimmt werden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.not_due"
-msgstr "Der Anlass dieser Nachricht gilt nicht mehr."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.document_refused"
-msgstr "Die Person darf dieses Dokument nicht mehr bekommen."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.document_failed"
-msgstr "Das Dokument konnte nicht erstellt werden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.document_large"
-msgstr "Das Dokument ist zu groß zum Senden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_failed"
-msgstr "Der Chatdienst konnte sie nicht annehmen."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.not_queued"
-msgstr "Sie konnte nicht in die Sendeschlange gestellt werden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_not_set_up"
-msgstr "Dieser Kanal ist nicht eingerichtet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_off"
-msgstr "Dieser Kanal ist ausgeschaltet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_unsupported"
-msgstr "Dieser Kanal kann diese Nachricht nicht senden."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_quota"
-msgstr "Das Limit für diesen Kanal ist aufgebraucht."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.destination_off"
-msgstr "Das Ziel ist ausgeschaltet."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.destination_wrong"
-msgstr "Das Ziel gehört nicht zu diesem Space."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.personal_only"
-msgstr "Diese Nachricht geht nur an eine Person, nicht an einen Raum."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.unknown"
-msgstr "Sie wurde nicht gesendet (Code: {code})."

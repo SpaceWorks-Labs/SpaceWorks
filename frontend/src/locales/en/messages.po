@@ -7,12 +7,6 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
-msgid "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
-msgstr "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
-
-msgid "Not backed up here: it is being moved or has moved."
-msgstr "Not backed up here: it is being moved or has moved."
-
 msgid "Search table"
 msgstr "Search table"
 
@@ -1100,11 +1094,11 @@ msgstr "{convertedName} is now tracked as individual units."
 msgid "{cooldownLeft, plural, one {Send a new code in # second} other {Send a new code in # seconds}}"
 msgstr "{cooldownLeft, plural, one {Send a new code in # second} other {Send a new code in # seconds}}"
 
-msgid "{copies, plural, one {# copy} other {# copies}}"
-msgstr "{copies, plural, one {# copy} other {# copies}}"
-
 msgid "{copies, plural, one {# copy lies at a destination that is no longer connected: {destination}. The app cannot delete it. It holds the data until you delete it there.} other {# copies lie at a destination that is no longer connected: {destination}. The app cannot delete them. They hold the data until you delete them there.}}"
 msgstr "{copies, plural, one {# copy lies at a destination that is no longer connected: {destination}. The app cannot delete it. It holds the data until you delete it there.} other {# copies lie at a destination that is no longer connected: {destination}. The app cannot delete them. They hold the data until you delete them there.}}"
+
+msgid "{copies, plural, one {# copy} other {# copies}}"
+msgstr "{copies, plural, one {# copy} other {# copies}}"
 
 msgid "{copies} copies"
 msgstr "{copies} copies"
@@ -1162,13 +1156,6 @@ msgstr "{count, plural, one {# failed delivery} other {# failed deliveries}}"
 
 msgid "{count, plural, one {# failure} other {# failures}}"
 msgstr "{count, plural, one {# failure} other {# failures}}"
-
-msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
-msgstr "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
-
-#: src/features/staff/backupLabels.ts
-msgid "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
-msgstr "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
 
 msgid "{count, plural, one {# file attached} other {# files attached}}"
 msgstr "{count, plural, one {# file attached} other {# files attached}}"
@@ -1305,6 +1292,9 @@ msgstr "{count, plural, one {# supporter so far.} other {# supporters so far.}}"
 msgid "{count, plural, one {# test passed} other {# tests passed}}"
 msgstr "{count, plural, one {# test passed} other {# tests passed}}"
 
+msgid "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
+msgstr "{count, plural, one {# upload was still being checked and is not in it.} other {# uploads were still being checked and are not in it.}}"
+
 msgid "{count, plural, one {# use of {hex}} other {# uses of {hex}}}"
 msgstr "{count, plural, one {# use of {hex}} other {# uses of {hex}}}"
 
@@ -1328,6 +1318,9 @@ msgstr "{count, plural, one {Assign to # space} other {Assign to # spaces}}"
 
 msgid "{count, plural, one {Attended # verified event} other {Attended # verified events}}"
 msgstr "{count, plural, one {Attended # verified event} other {Attended # verified events}}"
+
+msgid "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
+msgstr "{count, plural, one {Complete, # file missing} other {Complete, # files missing}}"
 
 msgid "{count, plural, one {Decline # refund? The member sees your reason.} other {Decline up to # refunds? Each member sees your reason.}}"
 msgstr "{count, plural, one {Decline # refund? The member sees your reason.} other {Decline up to # refunds? Each member sees your reason.}}"
@@ -1841,11 +1834,11 @@ msgstr "{fileName} is larger than the {maxMegabytes} MB this machine accepts."
 msgid "{fileName} is too large."
 msgstr "{fileName} is too large."
 
-msgid "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
-msgstr "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
-
 msgid "{files, plural, one {# file verified} other {# files verified}}"
 msgstr "{files, plural, one {# file verified} other {# files verified}}"
+
+msgid "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
+msgstr "{files, plural, one {The backup lacks # file} other {The backup lacks # files}}"
 
 msgid "{filled, plural, one {Filled # answer. Check it before sending.} other {Filled # answers. Check them before sending.}}"
 msgstr "{filled, plural, one {Filled # answer. Check it before sending.} other {Filled # answers. Check them before sending.}}"
@@ -5293,6 +5286,9 @@ msgstr "A mentor desk with a help queue and office hours during events."
 
 msgid "a minute"
 msgstr "a minute"
+
+msgid "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
+msgstr "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
 
 msgid "A name or short description."
 msgstr "A name or short description."
@@ -9046,6 +9042,10 @@ msgstr "Another app is being changed."
 
 msgid "Another borrower is waiting for an item in this loan, so it can't be renewed."
 msgstr "Another borrower is waiting for an item in this loan, so it can't be renewed."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.superseded"
+msgstr "Another delivery of the same message replaced this one."
 
 msgid "Another due time (optional)"
 msgstr "Another due time (optional)"
@@ -20953,6 +20953,10 @@ msgstr "Daily digest at"
 msgid "Daily digests on by default"
 msgstr "Daily digests on by default"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_daily_limit"
+msgstr "Daily email limit reached for this space."
+
 msgid "Daily full backup"
 msgstr "Daily full backup"
 
@@ -24323,6 +24327,10 @@ msgstr "Email from your own sender."
 
 msgid "Email is always tried last."
 msgstr "Email is always tried last."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.email_off"
+msgstr "Email is disabled for this makerspace."
 
 msgid "Email is not configured, so no invitation was sent."
 msgstr "Email is not configured, so no invitation was sent."
@@ -32961,6 +32969,10 @@ msgstr "It closes without logging maintenance. A machine it took down goes back 
 msgid "It could not be decided."
 msgstr "It could not be decided."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_queued"
+msgstr "It could not be put in the sending line."
+
 msgid "It creates products and assets, which their own limits already cap."
 msgstr "It creates products and assets, which their own limits already cap."
 
@@ -33023,6 +33035,10 @@ msgstr "It is too late to cancel this booking: the cancellation cutoff has passe
 msgid "It is too late to move this booking: the reschedule cutoff has passed."
 msgstr "It is too late to move this booking: the reschedule cutoff has passed."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.waiting"
+msgstr "It is waiting and will be sent later."
+
 msgid "It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab."
 msgstr "It leaves the catalogue and can no longer be requested. You can bring it back from the Archived tab."
 
@@ -33078,8 +33094,20 @@ msgstr "It was made before these were backed up, so they stay as they are now: {
 msgid "It was me"
 msgstr "It was me"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.unknown"
+msgstr "It was not sent (code: {code})."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.expired"
+msgstr "It was out of date before it could be sent."
+
 msgid "It wasn't picked up within 14 days, so it now belongs to the space."
 msgstr "It wasn't picked up within 14 days, so it now belongs to the space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.in_digest"
+msgstr "It went out in the daily summary."
 
 #. js-lingui-explicit-id
 msgid "machines.member.refundedBody"
@@ -44609,6 +44637,9 @@ msgstr "Not available on this hosting."
 msgid "Not available to borrow right now"
 msgstr "Not available to borrow right now"
 
+msgid "Not backed up here: it is being moved or has moved."
+msgstr "Not backed up here: it is being moved or has moved."
+
 msgid "Not certified ({code})"
 msgstr "Not certified ({code})"
 
@@ -48145,6 +48176,10 @@ msgstr "Our own system"
 
 msgid "Our services are exempt"
 msgstr "Our services are exempt"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.our_side"
+msgstr "Our side failed before sending."
 
 msgid "Our story"
 msgstr "Our story"
@@ -62966,6 +63001,10 @@ msgstr "Sending now. Delivery has started, so accepted email can no longer be re
 msgid "Sending test…"
 msgstr "Sending test…"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.platform_email_off"
+msgstr "Sending through the platform mail service is off."
+
 msgid "Sending…"
 msgstr "Sending…"
 
@@ -70102,6 +70141,10 @@ msgstr "The changed answers are not saved."
 msgid "The charge is listed under "
 msgstr "The charge is listed under "
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_failed"
+msgstr "The chat service could not take it."
+
 msgid "The check couldn't load. Check your connection, then try again."
 msgstr "The check couldn't load. Check your connection, then try again."
 
@@ -70330,6 +70373,14 @@ msgstr "The desk QR is scanned at the front desk; it is never shown on the publi
 msgid "the destination"
 msgstr "the destination"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_wrong"
+msgstr "The destination does not belong to this space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.destination_off"
+msgstr "The destination is turned off."
+
 msgid "The destination name, exactly."
 msgstr "The destination name, exactly."
 
@@ -70354,8 +70405,16 @@ msgstr "The discount is not valid."
 msgid "The display is opening."
 msgstr "The display is opening."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_failed"
+msgstr "The document could not be made."
+
 msgid "The document could not open in a new tab. Allow pop-ups for this site and try again."
 msgstr "The document could not open in a new tab. Allow pop-ups for this site and try again."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_large"
+msgstr "The document is too large to send."
 
 msgid "The donation page, campaigns and funds, one-off gifts, desk gifts and receipts."
 msgstr "The donation page, campaigns and funds, one-off gifts, desk gifts and receipts."
@@ -70918,6 +70977,10 @@ msgstr "The licence, in plain words"
 msgid "The limit every space gets for a key unless it has its own. Every key starts as Unlimited. A space's own limit, or its hosted plan, wins over the default. At 80% staff see a warning; at 100% only new items are refused."
 msgstr "The limit every space gets for a key unless it has its own. Every key starts as Unlimited. A space's own limit, or its hosted plan, wins over the default. At 80% staff see a warning; at 100% only new items are refused."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_quota"
+msgstr "The limit for this channel is used up."
+
 msgid "The limits and price each hosted space runs under."
 msgstr "The limits and price each hosted space runs under."
 
@@ -71071,11 +71134,27 @@ msgstr "the machines and categories you can limit to"
 msgid "the machines of this space"
 msgstr "the machines of this space"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.account_changed"
+msgstr "The mail account settings changed after this mail was written."
+
 msgid "The mail could not be handed over. Try again."
 msgstr "The mail could not be handed over. Try again."
 
 msgid "The mail server took the test message. Check your inbox and the spam folder."
 msgstr "The mail server took the test message. Check your inbox and the spam folder."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.handed_over"
+msgstr "The mail service already had this mail when something failed. It may have arrived. Ask the person; if not, start the action again."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_failed"
+msgstr "The mail service could not send it."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.mail_uncertain"
+msgstr "The mail service may or may not have taken it. It is not sent again by itself."
 
 msgid "The makerspace has recorded your registration."
 msgstr "The makerspace has recorded your registration."
@@ -71332,6 +71411,10 @@ msgstr "The old server already archived this space, and may have deleted it sinc
 msgid "The old server still has the space, open or archived, or nobody needs it any more."
 msgstr "The old server still has the space, open or archived, or nobody needs it any more."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.reconciled"
+msgstr "The operator checked this mail and closed it."
+
 msgid "The order could not be saved, so the earlier order is back."
 msgstr "The order could not be saved, so the earlier order is back."
 
@@ -71510,8 +71593,16 @@ msgstr "The people in these photos agreed to them being stored privately and pri
 msgid "the per-file size is above the hard limit for those file types"
 msgstr "the per-file size is above the hard limit for those file types"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.opted_out"
+msgstr "The person has turned these messages off."
+
 msgid "The person it is about"
 msgstr "The person it is about"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.document_refused"
+msgstr "The person may no longer get this document."
 
 msgid "The person who asked sees this."
 msgstr "The person who asked sees this."
@@ -71995,6 +72086,10 @@ msgstr "the review history"
 msgid "The reviewers get these applications to review."
 msgstr "The reviewers get these applications to review."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_timing"
+msgstr "The right time to send it could not be worked out."
+
 msgid "the room"
 msgstr "the room"
 
@@ -72129,6 +72224,14 @@ msgstr "the sender no longer manages this repair"
 
 msgid "The sender replaces {deliveryIdToken} for each message automatically."
 msgstr "The sender replaces {deliveryIdToken} for each message automatically."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.monthly_budget"
+msgstr "The sending allowance for this month is used up."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.daily_budget"
+msgstr "The sending allowance for today is used up."
 
 msgid "The series closes and creates no more occurrences. Every occurrence must already be completed or cancelled. This cannot be undone."
 msgstr "The series closes and creates no more occurrences. Every occurrence must already be completed or cancelled. This cannot be undone."
@@ -72359,6 +72462,10 @@ msgstr "The space takes account-less requests with a name, phone and verified em
 msgid "The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open."
 msgstr "The space was closed for changes and this shift's offline time ran out first. Keep this evidence and record the handover online once the space is open."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.space_suspended"
+msgstr "The space was suspended."
+
 msgid "The space will tell you how to pay. Keep this page to check on your gift."
 msgstr "The space will tell you how to pay. Keep this page to check on your gift."
 
@@ -72562,6 +72669,10 @@ msgstr "The test print couldn't be made."
 
 msgid "The test was not sent. Check the server, port, security, user name, password and sender address."
 msgstr "The test was not sent. Check the server, port, security, user name, password and sender address."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.no_content"
+msgstr "The text is no longer stored, so it cannot be sent again."
 
 msgid "The ticket is now yours."
 msgstr "The ticket is now yours."
@@ -72936,6 +73047,10 @@ msgstr "These machines are shared with other queues."
 msgid "These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off."
 msgstr "These messages are e-mailed although the e-mail box is not ticked. A box you save for the feature applies instead, and so does switching the e-mail channel off."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.source_off"
+msgstr "These messages are turned off."
+
 msgid "These open the staff console, where your account may do them."
 msgstr "These open the staff console, where your account may do them."
 
@@ -73155,6 +73270,10 @@ msgstr "This adapter has not said what it can do yet. Once the bridge connects, 
 
 msgid "This adapter is revoked."
 msgstr "This adapter is revoked."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.suppressed"
+msgstr "This address is on the list of addresses that get no mail."
 
 msgid "This affects your whole account and all makerspace memberships."
 msgstr "This affects your whole account and all makerspace memberships."
@@ -73390,11 +73509,23 @@ msgstr "This changed while you were working. Review the latest version before sa
 msgid "This changes which spaces organization members can act in."
 msgstr "This changes which spaces organization members can act in."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_unsupported"
+msgstr "This channel cannot send this message."
+
 msgid "this channel is not set up"
 msgstr "this channel is not set up"
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_not_set_up"
+msgstr "This channel is not set up."
+
 msgid "this channel is switched off for the space"
 msgstr "this channel is switched off for the space"
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.channel_off"
+msgstr "This channel is turned off."
 
 msgid "This charge belongs to an account. Send a reminder instead; they sign in to pay."
 msgstr "This charge belongs to an account. Send a reminder instead; they sign in to pay."
@@ -74377,6 +74508,10 @@ msgstr "This member's account has no number on file."
 
 msgid "This membership has been revoked, so bookings can't be changed. Contact the space."
 msgstr "This membership has been revoked, so bookings can't be changed. Contact the space."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.personal_only"
+msgstr "This message goes only to a person, not to a room."
 
 #. js-lingui-explicit-id
 msgid "delivery.not_sent_in_time"
@@ -80823,6 +80958,10 @@ msgstr "What they have out"
 msgid "What this area charges. Only the Space Manager, or someone they hand pricing to, can change it."
 msgstr "What this area charges. Only the Space Manager, or someone they hand pricing to, can change it."
 
+#. js-lingui-explicit-id
+msgid "delivery.reason.not_due"
+msgstr "What this message was about no longer applies."
+
 msgid "What this person did, and what was done to their membership."
 msgstr "What this person did, and what was done to their membership."
 
@@ -82165,6 +82304,10 @@ msgstr "You can see these settings. The Space Manager decides who can change the
 
 msgid "You can see upload status. Only authorized finance staff can read receipt files."
 msgstr "You can see upload status. Only authorized finance staff can read receipt files."
+
+#. js-lingui-explicit-id
+msgid "delivery.reason.send_again"
+msgstr "You can send it again."
 
 msgid "You can still have a copy of your data. Ask the operator of this platform for it."
 msgstr "You can still have a copy of your data. Ask the operator of this platform for it."
@@ -84028,147 +84171,3 @@ msgstr "Zoom out"
 
 msgid "Zoom the card in and out toward the pointer (pinch works on touch screens)"
 msgstr "Zoom the card in and out toward the pointer (pinch works on touch screens)"
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.our_side"
-msgstr "Our side failed before sending."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.handed_over"
-msgstr "The mail service already had this mail when something failed. It may have arrived. Ask the person; if not, start the action again."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.mail_failed"
-msgstr "The mail service could not send it."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.mail_uncertain"
-msgstr "The mail service may or may not have taken it. It is not sent again by itself."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.waiting"
-msgstr "It is waiting and will be sent later."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.daily_budget"
-msgstr "The sending allowance for today is used up."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.monthly_budget"
-msgstr "The sending allowance for this month is used up."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.account_changed"
-msgstr "The mail account settings changed after this mail was written."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.space_daily_limit"
-msgstr "Daily email limit reached for this space."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.email_off"
-msgstr "Email is disabled for this makerspace."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.platform_email_off"
-msgstr "Sending through the platform mail service is off."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.suppressed"
-msgstr "This address is on the list of addresses that get no mail."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.opted_out"
-msgstr "The person has turned these messages off."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.source_off"
-msgstr "These messages are turned off."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.space_suspended"
-msgstr "The space was suspended."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.no_content"
-msgstr "The text is no longer stored, so it cannot be sent again."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.reconciled"
-msgstr "The operator checked this mail and closed it."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.in_digest"
-msgstr "It went out in the daily summary."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.superseded"
-msgstr "Another delivery of the same message replaced this one."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.expired"
-msgstr "It was out of date before it could be sent."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.no_timing"
-msgstr "The right time to send it could not be worked out."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.not_due"
-msgstr "What this message was about no longer applies."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.document_refused"
-msgstr "The person may no longer get this document."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.document_failed"
-msgstr "The document could not be made."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.document_large"
-msgstr "The document is too large to send."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_failed"
-msgstr "The chat service could not take it."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.not_queued"
-msgstr "It could not be put in the sending line."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_not_set_up"
-msgstr "This channel is not set up."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_off"
-msgstr "This channel is turned off."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_unsupported"
-msgstr "This channel cannot send this message."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.channel_quota"
-msgstr "The limit for this channel is used up."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.destination_off"
-msgstr "The destination is turned off."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.destination_wrong"
-msgstr "The destination does not belong to this space."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.personal_only"
-msgstr "This message goes only to a person, not to a room."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.send_again"
-msgstr "You can send it again."
-
-#. js-lingui-explicit-id
-msgid "delivery.reason.unknown"
-msgstr "It was not sent (code: {code})."

@@ -5,7 +5,7 @@
 * ``tenant_dump_bootstrap.seed_default_roles``  every seeded role carries the call instant as ``created_at`` / ``updated_at``
 * ``portable_staff.apply_staff_role``  a staff membership whose roles are not kept is revoked at the call instant; an existing ``revoked_at`` is preserved, never re-stamped
 * ``views_selfhost_moves_platform.PlatformMoveDownloadLinkView.post``  the signed link is advertised as valid for 300 elapsed seconds from the call instant
-* ``object_import._validate_record``  (no clock) a shape validator: the expiry tombstone is a string flag, never compared with a time, and ``timezone.now`` is never read
+* ``object_manifest._validate_record``  (no clock) a shape validator: the expiry tombstone is a string flag, never compared with a time, and ``timezone.now`` is never read
 * ``tasks.stage_import_job_task`` / ``tasks.run_selfhost_move_export_task``  (no database) forward their ids to the service and return its status; they read no clock
 """
 from datetime import timedelta
@@ -93,17 +93,17 @@ def download_link(case, patch):
 
 def validate_record(case, patch):
     from django.utils import timezone
-    from apps.tenant_migration import object_import
+    from apps.tenant_migration import object_manifest
     clock = []
     patch.setattr(timezone, "now", lambda: clock.append(1) or case.now)
     live = {"bucket_kind": "private", "source_key": "evidence/1/a", "size": 3, "sha256": "a" * 64, "version_id": "v1"}
-    object_import._validate_record(live, 1)
+    object_manifest._validate_record(live, 1)
     tomb = {"bucket_kind": "private", "source_key": "evidence/1/b", "size": 0, "sha256": "", "version_id": "v2", "retention_state": "expired",
             "object_expired_at": case.now.isoformat(), "expired_size_bytes": 9}
-    object_import._validate_record(tomb, 2)
+    object_manifest._validate_record(tomb, 2)
     for bad in ({**tomb, "object_expired_at": 12}, {**live, "retention_state": "live", "object_expired_at": "x"}, {**tomb, "size": 4}):
-        with pytest.raises(object_import.ArchiveFormatError):
-            object_import._validate_record(bad, 3)
+        with pytest.raises(object_manifest.ArchiveFormatError):
+            object_manifest._validate_record(bad, 3)
     assert clock == [], case.name
 
 
@@ -131,7 +131,7 @@ CASES = {
     key(_T + "tenant_dump_bootstrap", "seed_default_roles"): seed_roles,
     key(_T + "portable_staff", "apply_staff_role"): staff_role,
     key(_T + "views_selfhost_moves_platform", "PlatformMoveDownloadLinkView.post"): download_link,
-    key(_T + "object_import", "_validate_record"): validate_record,
+    key(_T + "object_manifest", "_validate_record"): validate_record,
     key(_T + "tasks", "stage_import_job_task"): stage_task,
     key(_T + "tasks", "run_selfhost_move_export_task"): move_export_task,
 }

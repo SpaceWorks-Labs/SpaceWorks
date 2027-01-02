@@ -3,7 +3,7 @@ from pathlib import Path
 
 import pytest
 
-from apps.tenant_migration.object_import import _validate_record
+from apps.tenant_migration.object_manifest import _validate_record
 from apps.tenant_migration.insertion_errors import ArchiveFormatError
 from apps.tenant_migration.tenant_dump_objects import package_staged_objects
 

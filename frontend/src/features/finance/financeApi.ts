@@ -24,6 +24,8 @@ export type LedgerEntry = {
   currency: string; entry_date: string; description: string; counterparty: string; reference: string;
   source_kind: string; source_id: string; has_receipt: boolean; receipt_kind?: "pdf" | "image" | ""; created_at: string; voided_at: string | null;
   void_reason: string;
+  /** Where the workflow that recorded this entry undoes it; blank when the entry itself can be voided. */
+  undo_path?: string;
 };
 export type Page<T> = Paginated<T>;
 export type Claim = {

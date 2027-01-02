@@ -1,8 +1,10 @@
 import { ph, t } from "@lingui/core/macro";
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { BookOpen, FileText, Receipt } from "lucide-react";
 
+import { consoleSessionHref } from "../../lib/api/sessionContext";
 import { safeStorageUrl } from "../../lib/urlSafety";
 import { Field, Modal, Pagination, StatusPill } from "../../components/ui";
 import { formatMoney } from "../staff/paymentsApi";
@@ -80,7 +82,8 @@ export function LedgerEntriesSection({ makerspaceId, access, timeZone }: { maker
           {entry.has_receipt ? <button type="button" className="desk-button-ghost" onClick={() => void openReceipt(entry)}>
             {entry.receipt_kind === "pdf" ? <FileText aria-hidden="true" size={16} /> : <Receipt aria-hidden="true" size={16} />}
             {entry.receipt_kind === "pdf" ? t`Receipt (PDF)` : t`Receipt`}</button> : null}
-          {!entry.voided_at && canVoid(entry) ? <button type="button" className="desk-button-ghost" onClick={() => askVoid(entry)}>{t`Void`}</button> : null}
+          {entry.undo_path ? <Link className="desk-button-ghost" to={consoleSessionHref(entry.undo_path)}>{t`Undo in the event`}</Link> : null}
+          {!entry.voided_at && !entry.undo_path && canVoid(entry) ? <button type="button" className="desk-button-ghost" onClick={() => askVoid(entry)}>{t`Void`}</button> : null}
         </div>
       </li>)}
     </ul>

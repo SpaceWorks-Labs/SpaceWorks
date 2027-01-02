@@ -1,0 +1,93 @@
+"""Decision 2474: staff change ordinary answers on their own phone, a private answer only in the browser."""
+import pytest
+from django.urls import reverse
+
+from apps.events.models import Event
+from apps.events.programme.form_models import EventFormRevision
+from tests.answer_contracts.event_forms import FORM
+from tests.api_r2.session_clients import phone_client, staff_client
+from tests.events.checkin_helpers import client_for, make_staff
+from tests.events.test_registration_answer_edit_v2 import _body, _edits, _values, encryption_on, world  # noqa: F401
+
+pytestmark = [pytest.mark.django_db(transaction=True), pytest.mark.area_events]
+REFUSED = (403, "full_session_required")
+
+
+@pytest.fixture
+def desk(world):  # noqa: F811
+    space, event, _member, row = world
+    staff = make_staff(space, "answers-session")
+    return space, event, row, staff, reverse("admin-event-registration-answers", args=[row.pk])
+
+
+def pair(answer):
+    return answer.status_code, answer.data.get("code")
+
+
+def reform(event, change):
+    """The event's form with its questions changed, as the next save would store them."""
+    form = {**event.custom_form, "questions": [change({**question}) for question in event.custom_form["questions"]]}
+    Event.objects.filter(pk=event.pk).update(custom_form=form)
+
+
+def test_an_ordinary_answer_changes_on_the_phone_and_the_private_one_stays(desk):
+    space, _event, row, staff, url = desk
+    saved = phone_client(staff, space).patch(url, _body({"team": "River otters"}), format="json")
+    assert saved.status_code == 200, saved.data
+    after = _values(row)
+    assert (after["team"]["value"], after["allergy"]["value"]) == ("River otters", "Nuts")
+
+
+@pytest.mark.parametrize("sent", ["Milk", "Nuts", None])
+def test_the_refusal_reads_the_same_whether_an_answer_is_stored_or_right(desk, sent):
+    space, event, row, staff, url = desk
+    phone, before = phone_client(staff, space), _values(row)
+    stored = phone.patch(url, _body({"allergy": sent, "team": "New"}), format="json")
+    answers = {**row.custom_answers, "answers": [item for item in row.custom_answers["answers"] if item["id"] != "allergy"]}
+    row.custom_answers = answers
+    row.save(update_fields=["custom_answers"])
+    nothing_stored = phone.patch(url, _body({"allergy": sent, "team": "New"}), format="json")
+    assert pair(stored) == pair(nothing_stored) == REFUSED
+    assert stored.data == nothing_stored.data
+    assert "llerg" not in str(stored.data) and "Nuts" not in str(stored.data)
+    assert _values(row)["team"] == before["team"] and _edits(row) == 0
+
+
+@pytest.mark.parametrize("kind", ["pat", "oauth"])
+def test_a_token_changes_no_private_answer(desk, monkeypatch, kind):
+    space, _event, row, staff, url = desk
+    answer = staff_client(kind, staff, space, monkeypatch).patch(url, _body({"allergy": "Milk"}), format="json")
+    assert answer.status_code == 403 and _values(row)["allergy"]["value"] == "Nuts"
+
+
+def test_the_browser_changes_it(desk):
+    _space, _event, row, staff, url = desk
+    saved = client_for(staff).patch(url, _body({"allergy": "Milk"}), format="json")
+    assert saved.status_code == 200, saved.data
+    assert _values(row)["allergy"]["value"] == "Milk"
+
+
+def test_an_answer_that_was_private_when_given_stays_private(desk):
+    space, event, row, staff, url = desk
+    EventFormRevision.objects.get_or_create(event=event, form_key="registration", revision=FORM["revision"], defaults={
+        "schema": event.custom_form, "created_by": staff})
+    reform(event, lambda question: {**question, "sensitive": False})
+    assert pair(phone_client(staff, space).patch(url, _body({"allergy": "Milk"}), format="json")) == REFUSED
+    assert _values(row)["allergy"]["value"] == "Nuts"
+
+
+def test_an_answer_that_decides_over_a_private_one_changes_in_the_browser_only(desk):
+    """`track` shows `board`, and `board` shows the private question: another track would drop the private answer."""
+    space, event, row, staff, url = desk
+    shown = {"field_id": "board", "op": "is_set", "value": True}
+    reform(event, lambda question: {**question, "show_if": shown} if question["id"] == "allergy" else question)
+    phone = phone_client(staff, space)
+    for change in ({"track": {"option_id": "sw"}}, {"board": None}):
+        assert pair(phone.patch(url, _body(change), format="json")) == REFUSED, change
+    assert _values(row)["allergy"]["value"] == "Nuts" and _edits(row) == 0
+    same = phone.patch(url, _body({"team": "River otters", "board": "ESP32", "track": {"option_id": "hw"}}), format="json")
+    assert same.status_code == 200, same.data  # the phone may send the whole form back
+    assert _values(row)["team"]["value"] == "River otters" and _values(row)["allergy"]["value"] == "Nuts"
+    dropped = client_for(staff).patch(url, _body({"track": {"option_id": "sw"}, "board": None}), format="json")
+    assert dropped.status_code == 200, dropped.data
+    assert "allergy" not in _values(row)

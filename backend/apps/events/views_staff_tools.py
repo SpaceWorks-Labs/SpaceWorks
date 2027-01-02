@@ -1,6 +1,7 @@
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
 
+from apps.events.answer_change_session import require_answer_session
 from apps.events.event_permissions import EDIT_DETAILS, MANAGE_REGISTRATIONS
 from apps.events.feedback_templates import apply_feedback_template
 from apps.events.serializers_admin import EventAdminSerializer, EventRegistrationAdminSerializer, EmptyActionSerializer
@@ -52,7 +53,8 @@ class EventRegistrationAnswersView(APIView):
 
     @extend_schema(tags=["Admin events"], summary="Edit validated custom registration answers",
                    description="For a version 2 form only the answers sent change; an answer sent as null is cleared. "
-                               "A birth date staff do not see is refused with `owner_consent_required`, right or wrong.",
+                               "A birth date staff do not see is refused with `owner_consent_required`, right or wrong. "
+                               "A change that touches a private answer needs a browser session: 403 `full_session_required`.",
                    request=RegistrationAnswersSerializer,
                    responses={200: EventRegistrationAdminSerializer, **REGISTRATION_ACTION_ERRORS})
     def patch(self, request, pk):
@@ -60,6 +62,7 @@ class EventRegistrationAnswersView(APIView):
         require_pii_access(request.user, registration.event.makerspace_id)
         serializer = RegistrationAnswersSerializer(data=request.data, context={"event": registration.event})
         serializer.is_valid(raise_exception=True)
+        require_answer_session(request, registration, serializer.validated_data.get("form_payload"))
         edited = edit_registration_answers(registration, actor=request.user, **serializer.validated_data)
         # No payment summary; a private answer is named in the reply, never quoted (decision 2329).
         return Response(EventRegistrationAdminSerializer(edited, context={"reads_private_answers": rbac.can(

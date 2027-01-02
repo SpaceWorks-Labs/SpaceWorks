@@ -114,8 +114,8 @@ def leave_trace(money):
 
 
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
-def tell(makerspace, money):
-    """One audit entry and notice per provider event."""
+def tell(makerspace, money, *, about=None):
+    """One audit entry and notice per provider event. ``about`` names the space in the operator's text."""
     with transaction.atomic():
         if makerspace is None:
             if AuditLog.objects.filter(action="payment.money_unbooked", makerspace__isnull=True,
@@ -124,7 +124,8 @@ def tell(makerspace, money):
             audit.record(None, "payment.money_unbooked", meta={
                 "provider": money.provider, "kind": money.kind, "provider_event": money.event_id,
                 "reference": money.reference, "amount_minor": money.amount_minor, "currency": money.currency})
-            _tell_operator(gettext("Money was reported that could not be booked"), _sentence(money))
+            text = f"{about.name}: {_sentence(money)}" if about else _sentence(money)
+            _tell_operator(gettext("Money was reported that could not be booked"), text)
             return
         makerspace = lock_makerspace(makerspace.pk, role="write")
         # Its own key: claiming the event's id would stop a later delivery from ever settling it.
@@ -182,11 +183,13 @@ def moved_away(makerspace):
         makerspace=makerspace, state=SourceMigrationGate.State.MIGRATED_OUT).exists()
 
 
-def report_moved(makerspace, money):
-    """The space has left for good, so nothing here can book it: tell this server's operator, once per event."""
+def report_moved(makerspace, money, *, confirmed=False):
+    """``confirmed``: already established as this server's to tell, without ids on the event itself.
+
+    The space has left for good, so nothing here can book it: tell this server's operator, once per event."""
     if money is None or not moved_away(makerspace):
         return
-    if not ours(money) and not _known(money):
+    if not (confirmed or ours(money) or _known(money)):
         return
     with transaction.atomic():
         if AuditLog.objects.filter(action="payment.money_for_moved_space",

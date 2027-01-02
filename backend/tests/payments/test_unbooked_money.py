@@ -276,5 +276,25 @@ def test_a_pause_that_begins_after_the_answer_still_reaches_the_operator():
     space, _gate, _deliver = _frozen_dispute("frozen-later")
     facts = {"kind": "disputed", "event_id": "evt_later", "reference": "pi_later", "amount_minor": 100,
              "currency": "usd", "once": "evt_later", "intent": "pi_later", "account": ""}
-    identify(space.pk, facts, read=False)
+    with mock.patch("apps.payments.unbooked_money._tell_operator") as operator:
+        identify(space.pk, facts, read=False)
     assert _entries().get().makerspace_id is None
+    assert operator.call_args.args[1].startswith(space.name + ": ")
+
+
+@pytest.mark.parametrize("slug, answer, told", [
+    ("gone-ours", "ours", 1), ("gone-unreadable", TimeoutError(), 1), ("gone-foreign", {}, 0),
+])
+def test_a_moved_spaces_connect_dispute_without_our_ids_is_looked_up_and_told_once(slug, answer, told, caplog):
+    space, gate, deliver = _frozen_dispute(slug)
+    type(gate).objects.filter(pk=gate.pk).update(state="migrated_out")
+    if answer == "ours":
+        answer = {"payment_id": "999999", "makerspace_id": str(space.pk)}
+    stand_in = {"side_effect": answer} if isinstance(answer, Exception) else {"return_value": {"metadata": answer}}
+    with mock.patch("apps.payments.unbooked_identify.retrieve_payment_intent", **stand_in), \
+            caplog.at_level("WARNING", logger="apps.payments.unbooked_money"):
+        for _again in range(2):
+            assert not 200 <= deliver().status_code < 300
+    assert _entries("payment.money_for_moved_space").count() == told
+    assert not _entries().exists()
+    assert bool(_lines(caplog)) is (told == 0)

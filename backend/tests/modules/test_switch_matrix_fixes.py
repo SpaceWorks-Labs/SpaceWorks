@@ -1,9 +1,12 @@
 """SWITCH-MATRIX regressions: routes the whole-API crawl found answering 500."""
 
+import json
+from pathlib import Path
+
 import pytest
 from django.urls import reverse
 
-from tests.modules.switch_matrix_helpers import live_space, root_client, MODULE_KEYS
+from tests.modules.switch_matrix_helpers import MODULE_KEYS, fill, live_space, probe, root_client
 
 pytestmark = pytest.mark.django_db
 
@@ -26,3 +29,16 @@ def test_certificate_signatory_detail_missing_event_is_typed_not_found():
     response = client.delete(url)
     assert (response.status_code, response.data["code"]) == (404, "not_found")
     assert space.pk
+
+
+def test_routes_that_ask_for_the_browser_session_refuse_a_client_without_one():
+    """The census asks as a signed-in person, so this keeps the protection itself pinned."""
+    routes = json.loads((Path(__file__).parent / "switch_matrix_session_bound.json").read_text(encoding="utf-8"))
+    bare, space = root_client(verified=False), live_space("session-bound", MODULE_KEYS)
+    answered = {}
+    for route in routes:
+        method, template = route.split(" ", 1)
+        status, code, _named = probe(bare, method, fill(template, space))
+        if (status, code) != (403, "permission_denied"):
+            answered[route] = (status, code)
+    assert routes and not answered, answered

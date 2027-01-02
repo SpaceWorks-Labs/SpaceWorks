@@ -112,29 +112,33 @@ def live_space(slug, modules, features=None):
     )
 
 
-def root_client(*, verified=False):
+def root_client(*, verified=True):
+    """The superadmin every probe asks as, signed in the way a person is: a browser session with a fresh proof.
+
+    Without one, the routes that ask for the session stop at 403 and say nothing about their own answer. `verified=False`
+    is the bare authenticated client, kept for the check that those routes do refuse it.
+    """
     user = User.objects.filter(username="switch-matrix-root").first() or User.objects.create_superuser(
         username="switch-matrix-root", email="switch-matrix-root@example.test", display_name="Matrix root",
         role=User.Role.SUPERADMIN, access_status=User.AccessStatus.ACTIVE,
     )
     if verified:
         from tests.return_helpers import authenticated_client
-        return authenticated_client(user)
+        client = authenticated_client(user)
+        client.raise_request_exception = False
+        return client
     client = APIClient(raise_request_exception=False)
     client.force_authenticate(user)
     return client
 
 
-# Gated routes that ask for a fresh proof of identity before their view looks at a switch. The unproven matrix client would
-# stop at that step-up (403) and say nothing about the switch, so these are asked with a proven session.
-_ANALYTICS = "/api/v1/admin/makerspaces/<int:makerspace_id>/"
-RECENT_PROOF = frozenset(("POST", _ANALYTICS + path) for path in (
-    "grafana/test", "grafana/token", "metabase/login", "metabase/login/rotate", "report-schedules",
-    "event-payouts/<uuid:obligation_id>/payee/reveal/"))
+# A device app calls these with no browser session behind it, and they refuse a request that has one: asked bare.
+NATIVE_APP_ROUTES = frozenset(("POST", "/api/v1/auth/device/" + path) for path in (
+    "attestation-challenge", "login", "passkey/login", "passkey/options", "refresh"))
 
 
 def client_for(route):
-    return root_client(verified=route in RECENT_PROOF)
+    return root_client(verified=route not in NATIVE_APP_ROUTES)
 
 
 def probe(client, method, url, *, body=None):
@@ -184,14 +188,14 @@ def probe(client, method, url, *, body=None):
 
 def crawl(client, space, *, methods=("GET", "POST", "PUT", "PATCH", "DELETE"), only=None):
     """{(method, template): (status, code, key)} over every route (or only the templates in `only`)."""
-    out, proven = {}, root_client(verified=True)
+    out, bare = {}, root_client(verified=False)
     for template, route_methods in api_routes():
         if only is not None and template not in only:
             continue
         url = fill(template, space)
         for method in methods:
             if method in route_methods or method in NEGATIVE_ROUTE_METHODS.get(template, ()):
-                asker = proven if (method, template) in RECENT_PROOF else client
+                asker = bare if (method, template) in NATIVE_APP_ROUTES else client
                 out[(method, template)] = probe(asker, method, url)
     return out
 

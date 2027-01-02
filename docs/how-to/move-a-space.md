@@ -29,6 +29,9 @@ sequenceDiagram
   server refuses to start a move without it, and the new server refuses the file. Turn it on by following
   [the steps for a server that already runs](../scoped-pii-encryption.md#turn-it-on-for-a-server-that-already-runs).
 - Superadmin access on both servers, and a login on the new server itself (SSH).
+- **Moving to a hosted platform?** It keeps at most 25 GB of files for one event (project and participant files together). An
+  event with more stops the import at its very end, after everything was copied. Check your largest events before the
+  export, and move only when each is below that. A server of your own has no such limit.
 - A [verified backup](offsite-backups.md) of the old server.
 
 - Nobody added on the new server yet, except its superadmin. **Import the space before you invite people there**: an account with the same email address stops the import.

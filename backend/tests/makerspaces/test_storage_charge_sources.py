@@ -3,7 +3,7 @@ import re
 from pathlib import Path
 
 APPS = Path(__file__).resolve().parents[2] / "apps"
-CHARGE = re.compile(r"(?<!def )\b(?:charge_upload|add_storage)\(")
+CHARGE = re.compile(r"(?<!def )\b(?:charge_upload|add_storage|charge_storage_locked)\(")
 PUBLIC = "public_images"
 
 #: charge site -> what the recompute reads for it. A new charge site is added here WITH its source.
@@ -43,6 +43,7 @@ SOURCES = {
     "makerspaces/admin_images.py": ("makerspace.logo_key",),
     "makerspaces/application_files.py": ("MembershipApplicationFile.objects",),
     "makerspaces/claimed_copies.py": ("photo_keys(makerspace)", "BookableSpace.objects"),  # copies of a booking space
+    "makerspaces/limits_usage.py": (PUBLIC,),  # `add_storage` itself
     "makerspaces/limits_uploads.py": (PUBLIC,),  # `charge_upload` itself
     "makerspaces/member_card_storage.py": ("MemberCard.objects",),
     "makerspaces/profile_images.py": ("AccountProfile.objects",),

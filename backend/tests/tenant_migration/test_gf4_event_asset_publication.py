@@ -88,7 +88,8 @@ def test_import_key_allocator_reserves_receipt_final_and_staging_names_even_if_b
     from apps.evidence.models import EvidencePhoto, EvidenceAbandonedUploadReceipt
     from apps.makerspaces.models import Makerspace
     from apps.tenant_migration import object_storage
-    tenant = Makerspace.objects.create(name="Receipt reservation", slug="gf4-receipt-reservation")
+    tenant = Makerspace.objects.create(name="Receipt reservation", slug="gf4-receipt-reservation",
+                                       lifecycle_state="importing")
     user = User.objects.create_user(username="gf4-receipt-owner")
     photo = EvidencePhoto.objects.create(makerspace=tenant, uploaded_by=user,
         evidence_type="issue", object_key="evidence/receipt-reserved", consumption_state="unconsumed")

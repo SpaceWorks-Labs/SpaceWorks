@@ -44,7 +44,7 @@ def _write_bundle(root, records):
 
 
 def _import_job(name):
-    target = Makerspace.objects.create(name=name, slug=name)
+    target = Makerspace.objects.create(name=name, slug=name, lifecycle_state="importing")
     return TenantImportJob.objects.create(
         source_archive_digest="c" * 64,
         target_makerspace=target,

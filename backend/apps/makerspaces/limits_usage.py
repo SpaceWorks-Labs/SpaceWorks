@@ -188,28 +188,38 @@ def add_storage(makerspace, size_bytes) -> None:
     counted for EVERY space (own, self-host, hosted) so a storage limit the superadmin sets later
     can be enforced; an unlimited space is counted but never refused.
     """
-    from apps.makerspaces import limits
-
     if not size_bytes:
         return
+    # #261: bytes are counted for every space (own and unlimited ones too), so a later switch to
+    # "hosted" or a new storage limit starts from the real figure (see limits_storage_backfill).
+    with transaction.atomic():
+        charge_storage_locked(lock_makerspace(makerspace.pk, role="write", no_key=True), size_bytes)
+
+
+def charge_storage_locked(makerspace, size_bytes):
+    """The same count and limit for a caller that holds the row lock. ``makerspace`` is the row that lock read.
+
+    It admits nobody: a caller that locked with ``lock_only`` answers itself for writing into a closed space.
+    """
+    from apps.makerspaces import limits
     from django.db.models import F
 
     from apps.makerspaces.models import Makerspace
 
-    # #261: bytes are counted for every space (own and unlimited ones too), so a later switch to
-    # "hosted" or a new storage limit starts from the real figure (see limits_storage_backfill).
-    with transaction.atomic():
-        locked = lock_makerspace(makerspace.pk, role="write", no_key=True)
-        limit = limits.resource_limit(locked, "storage")
-        if limit is not None and _storage(locked) + size_bytes > limit:
-            message = gettext("You've reached the free storage limit for this space — ask the operator to raise it or self-host.")
-            raise serializers.ValidationError(
-                {"limit": message, "detail": message, "code": "limit_reached"},
-                code="limit_reached",
-            )
-        Makerspace.objects.filter(pk=makerspace.pk).update(
-            storage_bytes_used=F("storage_bytes_used") + size_bytes
+    if not transaction.get_connection().in_atomic_block:
+        raise transaction.TransactionManagementError("A storage charge requires the locked makerspace.")
+    if not size_bytes:
+        return
+    limit = limits.resource_limit(makerspace, "storage")
+    if limit is not None and _storage(makerspace) + size_bytes > limit:
+        message = gettext("You've reached the free storage limit for this space — ask the operator to raise it or self-host.")
+        raise serializers.ValidationError(
+            {"limit": message, "detail": message, "code": "limit_reached"},
+            code="limit_reached",
         )
+    Makerspace.objects.filter(pk=makerspace.pk).update(
+        storage_bytes_used=F("storage_bytes_used") + size_bytes
+    )
 
 
 def free_storage(makerspace, size_bytes) -> None:

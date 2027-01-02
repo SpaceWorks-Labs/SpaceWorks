@@ -9,6 +9,8 @@ from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.backup.capture_managers import every_row
 
+from .insertion_errors import ImportVerificationError
+
 
 ASSET_LABELS = ("events.SubmissionAsset", "events.HackathonParticipantAsset")
 
@@ -27,12 +29,20 @@ def canonical_asset(*, tenant_id, key, size, digest=None, bucket_kind="private")
     return False
 
 
+def require_importing(makerspace):
+    """Only an import counts bytes without write admission, and only while its own space never opened."""
+    if makerspace.lifecycle_state != "importing":
+        raise ImportVerificationError("Imported bytes are counted only while their target is importing.")
+
+
 def charge_bytes(makerspace, size, *, key, digest=None, bucket_kind="private"):
+    """``makerspace`` is the target's row as the caller locked it. Its storage limit applies as for any file."""
+    require_importing(makerspace)
     if canonical_asset(tenant_id=makerspace.pk, key=key, size=size, digest=digest, bucket_kind=bucket_kind):
         if not limits.is_self_host():
             Makerspace.objects.filter(pk=makerspace.pk).update(storage_bytes_used=F("storage_bytes_used") + size)
     else:
-        limits.add_storage(makerspace, size)
+        limits.charge_storage_locked(makerspace, size)
 
 
 def publish_assets(tenant_id, accepted_objects):

@@ -7,6 +7,7 @@ import pytest
 from django.db import connection, transaction
 
 from apps.evidence.models import EvidencePhoto
+from apps.makerspaces import limits
 from apps.tenant_migration import object_promotion, object_storage
 from apps.tenant_migration.deployment_keys import public_deployment_identity
 from apps.tenant_migration.materialization import materialize_tenant
@@ -126,14 +127,13 @@ def memory_objects(monkeypatch):
             if key.startswith(f"tenant-imports/{job_id}/")
         },
     )
-    monkeypatch.setattr(
-        "apps.tenant_migration.object_import.limits.add_storage",
-        lambda _space, size: buckets["quota"].append(("add", size)),
-    )
-    monkeypatch.setattr(
-        "apps.tenant_migration.object_import.limits.free_storage",
-        lambda _space, size: buckets["quota"].append(("free", size)),
-    )
+    # Recorded and then really counted: a replaced counter once hid that no importing space could be charged.
+    for name, kind in (("charge_storage_locked", "add"), ("release_storage_locked", "free")):
+        def counted(space, size, *, real=getattr(limits, name), kind=kind):
+            real(space, size)
+            buckets["quota"].append((kind, size))
+
+        monkeypatch.setattr(limits, name, counted)
     return buckets
 
 

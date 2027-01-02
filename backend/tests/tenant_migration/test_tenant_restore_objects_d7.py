@@ -68,13 +68,13 @@ class StorageAccount:
 def storage_account(monkeypatch):
     account = StorageAccount()
 
-    def add_storage(makerspace, size):
+    def count(makerspace, size):
         assert makerspace is account
         makerspace.storage_bytes_used += size
 
     monkeypatch.setattr(
-        "apps.tenant_migration.tenant_restore_objects.limits.add_storage",
-        add_storage,
+        "apps.tenant_migration.tenant_restore_objects._count_ordinary",
+        count,
     )
     return account
 

@@ -14,7 +14,7 @@ pytestmark = pytest.mark.django_db(transaction=True)
 
 @override_settings(PLATFORM_DOMAIN_SUFFIX=".space-works.test")
 def test_quota_charge_rolls_back_when_promoted_journal_transition_fails(monkeypatch):
-    target = Makerspace.objects.create(name="Atomic Quota", slug="atomic-quota")
+    target = Makerspace.objects.create(name="Atomic Quota", slug="atomic-quota", lifecycle_state="importing")
     target.resource_limit_overrides = {"storage": 100}
     target.save(update_fields=("resource_limit_overrides",))
     job = TenantImportJob.objects.create(

@@ -438,6 +438,12 @@ PRODUCTION_ALLOWLIST = {
         "Records the authorized source reopen under the exclusive source lock.",
     ("tenant_migration/cutover.py", "reopen_source", "UPDATE", "tenant_migration_migratedouthandoff"):
         "Binds the verified target abort receipt to the exclusive-lock source handoff.",
+    ("tenant_migration/object_promotion.py", "_mark_promoted_and_charge", "UPDATE", ROOT_TABLE):
+        "The import counts the file of its own target, which is still importing (require_importing) and locked.",
+    ("tenant_migration/object_promotion.py", "_fence_failed_promotion", "UPDATE", ROOT_TABLE):
+        "A failed file gives its bytes back to the locked target, which admits no ordinary write.",
+    ("tenant_migration/object_import.py", "rollback_import_objects", "UPDATE", ROOT_TABLE):
+        "A dead import gives each counted file back once to its locked importing or aborted target.",
     ("tenant_migration/target_cutover.py", "_activate_target_transaction", "UPDATE", ROOT_TABLE):
         "Rotates imported loan authority and publishes the locked target after verifying signed cutover.",
     ("tenant_migration/target_cutover.py", "_abort_target_transaction", "UPDATE", ROOT_TABLE):

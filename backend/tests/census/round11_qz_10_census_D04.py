@@ -147,6 +147,7 @@ def rollback_after(ctx, at, outcome, value):
 
 def promoted_ctx(case):
     ctx = job_ctx("failed")(case)
+    job_model().objects.filter(pk=ctx.job.pk).update(target_makerspace=ctx.world.space)
     ctx.row = make_object(ctx.job, case.bounds[1] - timedelta(minutes=1))
     return ctx
 

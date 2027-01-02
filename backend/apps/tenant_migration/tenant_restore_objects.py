@@ -3,8 +3,10 @@
 import hashlib
 import re
 
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
 from django.conf import settings
+from django.db import transaction
 
 from .tenant_restore_types import ObjectEntry, TenantRestoreRefused
 
@@ -113,9 +115,9 @@ def _charge_accepted_bytes(ledger, makerspace, current_phase):
                 details[phase]["bucket"] == settings.AWS_STORAGE_BUCKET_NAME
                 else "public_image")))
     if not event_total:
-        # No event-pool bytes: the shared limits seam owns the charge, its cap and
-        # its self-host/unlimited no-op, exactly as for any other restore.
-        limits.add_storage(makerspace, delta)
+        # No event-pool bytes: the shared limits seam owns the count and its cap. The restored space is
+        # still importing, so it is counted under its own lock instead of ordinary write admission.
+        _count_ordinary(makerspace, delta)
         return
     # Imported rows are not yet published into receipts. Prove the ordinary
     # portion fits its own base allowance while event bytes keep their pool.
@@ -125,6 +127,15 @@ def _charge_accepted_bytes(ledger, makerspace, current_phase):
         raise TenantRestoreRefused("Restored ordinary bytes exceed the target storage allowance.")
     from django.db.models import F
     type(makerspace).objects.filter(pk=makerspace.pk).update(storage_bytes_used=F("storage_bytes_used") + delta)
+
+
+@transaction.atomic
+def _count_ordinary(makerspace, size):
+    from .event_asset_import import require_importing
+
+    target = lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
+    require_importing(target)
+    limits.charge_storage_locked(target, size)
 
 
 def load_object(ledger, store, artifact, entry, *, index, makerspace):

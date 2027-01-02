@@ -113,8 +113,10 @@ def _verify_promoted_object(row):
 
 @transaction.atomic
 def _mark_promoted_and_charge(row_id, makerspace, *, claimed_at=None):
-    lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
-    row = TenantImportObject.objects.get(pk=row_id)
+    target = lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
+    row = TenantImportObject.objects.select_related("job").get(pk=row_id)
+    if row.job.target_makerspace_id != target.pk:
+        raise ImportVerificationError("The object belongs to another import.")
     claimed_at = row.claimed_at if claimed_at is None else claimed_at
     if row.state != TenantImportObject.State.STAGED or row.claimed_at != claimed_at:
         logger.warning(
@@ -125,7 +127,7 @@ def _mark_promoted_and_charge(row_id, makerspace, *, claimed_at=None):
             "The object promotion claim is no longer valid."
         )
     from .event_asset_import import charge_bytes
-    charge_bytes(makerspace, row.size, key=row.target_key, digest=row.sha256, bucket_kind=row.bucket_kind)
+    charge_bytes(target, row.size, key=row.target_key, digest=row.sha256, bucket_kind=row.bucket_kind)
     updated = TenantImportObject.objects.filter(
         pk=row_id,
         state=TenantImportObject.State.STAGED,
@@ -160,7 +162,7 @@ def _clean_failed_promotion(row_id, makerspace, *, claimed_at):
 
 @transaction.atomic
 def _fence_failed_promotion(row_id, makerspace, *, claimed_at):
-    lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
+    target = lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
     row = TenantImportObject.objects.select_for_update().get(pk=row_id)
     if row.claimed_at != claimed_at or row.state not in {
         TenantImportObject.State.STAGED,
@@ -168,7 +170,7 @@ def _fence_failed_promotion(row_id, makerspace, *, claimed_at):
     }:
         return None
     if row.quota_charged_at is not None:
-        limits.free_storage(makerspace, row.size)
+        limits.release_storage_locked(target, row.size)  # an importing space admits no ordinary write
     row.state = TenantImportObject.State.FAILED
     row.quota_charged_at = None
     row.save(update_fields=("state", "quota_charged_at", "updated_at"))

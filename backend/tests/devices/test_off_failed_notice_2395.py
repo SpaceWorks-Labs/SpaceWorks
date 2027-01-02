@@ -11,6 +11,7 @@ from apps.devices import adapter_notifications
 from apps.devices import services_adapter_off_alert as off_alert
 from apps.devices import services_adapter_safety as safety
 from apps.devices.models import AdapterBinding, AdapterCommand, AdapterEvent, AdapterStatus, Device
+from apps.ed25519 import encode_key, fingerprint_public_key, generate_keypair
 from apps.makerspaces.models import Makerspace
 
 pytestmark = pytest.mark.django_db
@@ -20,7 +21,9 @@ Status = AdapterCommand.Status
 @pytest.fixture
 def binding():
     space = Makerspace.objects.create(name="Off lab", slug="off-lab")
-    device = Device.objects.create(makerspace=space, name="Bridge", kind="adapter", status="active")
+    public = encode_key(generate_keypair()[1])
+    device = Device.objects.create(makerspace=space, name="Bridge", kind="adapter", status="active", key_version=1,
+                                   public_key=public, key_fingerprint=fingerprint_public_key(public))
     row = AdapterBinding.objects.create(makerspace=space, device=device, capabilities=["control"])
     AdapterStatus.objects.create(binding=row, makerspace=space, state="idle", payload={}, observed_at=timezone.now(),
                                  received_at=timezone.now())

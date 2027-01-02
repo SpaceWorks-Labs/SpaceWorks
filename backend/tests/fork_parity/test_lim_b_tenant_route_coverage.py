@@ -31,8 +31,10 @@ from apps.tenant_migration import locked_request, locked_targets, middleware
 from apps.tenant_migration.http_tenant_authority_types import WriteAuthority
 from apps.tenant_migration.http_tenant_checks import check_tenant_write_authority
 from apps.tenant_migration.http_tenant_coverage import tenant_write_coverage, tenant_write_operations
+from apps.tenant_migration.http_tenant_registry import SELF_CONCEALING_ROUTES
 from apps.tenant_migration.http_tenant_write_authority import DECLARATIONS
 from tests.accounts.account_factories import make_membership, make_staff
+from tests.makerspaces.test_self_concealing_writes_2447 import SERVICES
 from tests.makerspaces.test_hidden_space_and_export_1129 import MISSING, _lock
 from tests.return_helpers import make_product, make_space, make_user
 from tests.stage4.helpers import bearer_client
@@ -231,6 +233,26 @@ def _assert_bulk_concealment(operation, world, monkeypatch):
     sentinel.assert_not_called()
 
 
+def _assert_handler_conceals(operation, world, monkeypatch):
+    """These writes are refused by their own handler, not before it: the gate refusing first would answer a
+    hidden space faster than a missing one. So the real handler runs, and what may not be reached is the write."""
+    for module, name in SERVICES:
+        monkeypatch.setattr(module, name, Mock(side_effect=AssertionError("Refusal reached " + name)))
+    address = "/" + operation.route.replace("<int:event_id>", "1")
+    for actor in (make_user("lim-b5-self-stranger"), world.outsider):
+        client = APIClient()
+        client.force_authenticate(user=actor)
+        with connection.execute_wrapper(_assert_no_db_write):
+            missing = client.post(address.replace("<int:makerspace_id>", str(MISSING)), {}, format="json")
+            concealed = client.post(address.replace("<int:makerspace_id>", str(world.space.pk)), {}, format="json")
+        if actor.account_kind == "member":
+            _assert_same_missing(missing, concealed)
+        else:  # a staff account is refused as such before any space is looked at
+            assert (concealed.status_code, concealed.content) == (missing.status_code, missing.content)
+            assert missing.status_code in {403, 404}
+            _assert_same_headers(missing, concealed)
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("operation", [
     pytest.param(operation, id=f"{operation.method} {operation.route}") for operation in tenant_write_operations()
@@ -242,6 +264,9 @@ def test_tenant_writes_conceal_before_dispatch(operation, locked_tenant, setting
         _assert_bulk_concealment(operation, locked_tenant, monkeypatch)
         return
     space = locked_tenant.space
+    if operation.name.rsplit(":", 1)[-1] in SELF_CONCEALING_ROUTES:
+        _assert_handler_conceals(operation, locked_tenant, monkeypatch)
+        return
     object_address = _object_address(operation, locked_tenant.objects)
     locked = _operation_path(operation, space, space.pk, object_address)
     absent = _operation_path(operation, space, MISSING, object_address)

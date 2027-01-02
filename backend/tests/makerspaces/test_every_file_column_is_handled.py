@@ -145,3 +145,21 @@ def test_a_purge_names_the_upload_copy_of_a_face_or_a_repair_photo_too(space, dj
     module = []
     membership_private_keys(space, module.append)
     assert set(module) == {"member-cards/1/a.png", "staging/member-cards/1/a.png"}
+
+
+@pytest.mark.parametrize("used_as", ["logo", "picture"])
+def test_no_revision_can_use_an_artwork_that_was_never_finished(space, used_as, monkeypatch):
+    """So leaving such a row out of a move never leaves a revision pointing at nothing."""
+    from rest_framework.exceptions import ValidationError
+
+    from apps.events.certificates import library
+    from apps.events.certificates.library_models import EventCertificateLibraryArtwork, EventCertificateLibraryTemplate
+
+    template = EventCertificateLibraryTemplate.objects.create(makerspace=space, name="Design")
+    artwork = EventCertificateLibraryArtwork.objects.create(template=template, object_key="a.png", sha256="", size_bytes=9)
+    monkeypatch.setattr(library, "image_ids", lambda parameters: set(parameters))
+    parameters, logo = ({str(artwork.resource_id)}, None) if used_as == "picture" else (set(), artwork.pk)
+    with pytest.raises(ValidationError):
+        library.require_artworks(template, parameters, logo)
+    EventCertificateLibraryArtwork.objects.filter(pk=artwork.pk).update(promoted_at="2027-01-01T00:00Z")
+    library.require_artworks(template, parameters, logo)

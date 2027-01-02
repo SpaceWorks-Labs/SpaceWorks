@@ -15,6 +15,7 @@ OWNER_GATES = {
     ("payouts", "reverse_payout"): "lambda event: recorder_owner(event, actor, payout_id=payout_id)",
     ("prize_outcomes", "fulfil"): "lambda event: recorder_owner(event, actor, award_id=award_id)",
     ("prize_outcomes", "resolve_recovery"): "lambda event: recorder_owner(event, actor, outcome_id=outcome_id)",
+    ("prize_repayment_void", "void_repayment"): 'lambda event: recorder_owner(event, actor, outcome_id=repaid["resolves_id"])',
     ("prize_outcomes", "forfeit"): "gate",
     ("peoples_choice_payouts", "record_payout"): 'lambda event: recorder_owner(event, actor, standing_id=values["standing_id"])',
     ("deposits", "settle"): "lambda event: recorder_owner(event, actor, deposit=True)",

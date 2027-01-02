@@ -10,7 +10,7 @@ A correction that drops a paid team from a prize cannot take the money back: it 
 the amount. Nothing here moves money.
 """
 
-from django.db.models import Exists, OuterRef
+from django.db.models import Exists, OuterRef, Q
 
 from .models_payouts import HackathonPrizePayout
 from .models_prize_money import HackathonPrizeOutcome
@@ -18,8 +18,16 @@ from .models_results import EventAward
 from .provider_values import eligible_snapshot_ids
 
 
+#: A repayment whose ledger receipt was voided did not happen (`prize_repayment_void`).
+VOID_REPAYMENT = Q(kind="recovery_repaid", ledger_entry__voided_at__isnull=False)
+
+
+def repaid_outcomes(**filters):
+    return HackathonPrizeOutcome.objects.filter(~VOID_REPAYMENT, kind="recovery_repaid", **filters)
+
+
 def _repaid():
-    return Exists(HackathonPrizeOutcome.objects.filter(payout=OuterRef("pk"), kind="recovery_repaid"))
+    return Exists(repaid_outcomes(payout=OuterRef("pk")))
 
 
 def _team(award):
@@ -76,7 +84,7 @@ def recovery_of(payout):
 
     Reinstating the team closes a recovery, and a later disqualification may open the next one; the last one
     counts. Money that was paid back stays paid back."""
-    kinds = list(HackathonPrizeOutcome.objects.filter(payout=payout).order_by("pk").values_list("kind", flat=True))
+    kinds = list(HackathonPrizeOutcome.objects.filter(~VOID_REPAYMENT, payout=payout).order_by("pk").values_list("kind", flat=True))
     if "recovery_repaid" in kinds:
         return "repaid"
     state = None

@@ -9,7 +9,7 @@ from apps.evidence.serializers import NormalisedMimeChoiceField
 from apps.payments.money import exponent_ok
 from apps.payments.money_fields import MoneyField
 
-from apps.payments.ledger_sources import undo_path
+from apps.payments.ledger_sources import undo_paths
 from apps.payments.models_ledger_entries import LedgerEntry, OpeningBalance
 from apps.payments.serializers_l5 import page_of
 
@@ -17,7 +17,15 @@ from apps.payments.serializers_l5 import page_of
 BROWSER_ONLY = "How many entries are left out here because they are only visible in the browser."
 
 
+class _Entries(serializers.ListSerializer):
+    def to_representation(self, data):
+        rows = list(data)
+        self.child.paths = undo_paths(rows)  # one look for the page
+        return super().to_representation(rows)
+
+
 class LedgerEntrySerializer(serializers.ModelSerializer):
+    paths = None
     has_receipt = serializers.SerializerMethodField()
     receipt_kind = serializers.SerializerMethodField(help_text="`pdf`, `image`, or blank without a receipt.")
     event_id = serializers.IntegerField(read_only=True, allow_null=True)
@@ -27,6 +35,7 @@ class LedgerEntrySerializer(serializers.ModelSerializer):
 
     class Meta:
         model = LedgerEntry
+        list_serializer_class = _Entries
         fields = ("id", "kind", "domain", "machine_type_id", "machine_type_label", "event_id", "category", "method",
                   "account", "amount", "currency", "entry_date", "description", "counterparty", "reference",
                   "source_kind", "source_id", "has_receipt", "receipt_kind", "created_at", "voided_at", "void_reason",
@@ -34,7 +43,7 @@ class LedgerEntrySerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
     def get_undo_path(self, entry) -> str:
-        return undo_path(entry)
+        return (undo_paths([entry]) if self.paths is None else self.paths).get(entry.pk, "")
 
     def get_has_receipt(self, entry) -> bool:
         return entry.receipt_id is not None

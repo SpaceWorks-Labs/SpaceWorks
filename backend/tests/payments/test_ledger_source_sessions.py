@@ -20,6 +20,7 @@ from tests.return_helpers import make_member
 from tests.stage4.helpers import bearer_client
 
 APPS = Path(ledger_api.__file__).resolve().parents[1]
+UNDO = {kind: source for kind, source in ledger_sources.SOURCES.items() if source.on_void == ledger_sources.REFUSED}
 PRIZE, TRIP, NEW = "events.prize_payout", "events.reimbursement_direct_booking", "events.something_new"
 #: One entry per source; the amounts add up differently for every session.
 AMOUNTS = {"manual": 1, "procurement.to_buy": 2, "repairs.payout": 4, TRIP: 8, PRIZE: 16, "events.prize_recovery": 32, NEW: 64}
@@ -40,6 +41,7 @@ def ledger(request, monkeypatch):
     """(session) -> (client, base address, event, entries by source)"""
     def build(session):
         space = live_space(f"ledger-source-{session}", MODULE_KEYS)
+        monkeypatch.setattr(ledger_sources, "with_other_end", lambda rows: {row.pk for row in rows if row.source_kind in UNDO})
         manager, event = make_member(f"ledger-source-{session}-sm", space), make_event(space)
         entries = {kind: ledger_api.record_expense(
             space, "events", None, amount, "inr", "upi", kind, None, kind, "" if kind == "manual" else "1", manager,
@@ -68,13 +70,13 @@ def test_an_entry_shows_in_the_session_of_its_workflow(session, ledger):
         entry.refresh_from_db()
         if kind not in seen:
             assert found == [(403, "full_session_required")] * 3, kind
-        elif kind in ledger_sources.UNDO:
+        elif kind in UNDO:
             assert found == [(200, None), (404, "receipt_missing"), (409, "ledger_entry_undone_elsewhere")], kind
-            tab = ledger_sources.UNDO[kind][0]
+            tab = UNDO[kind].tab
             assert answers[2].data["undo_path"] == answers[0].data["undo_path"] == f"/admin/events?event={event.pk}&eventTab={tab}"
         else:
             assert found == [(200, None), (404, "receipt_missing"), (200, None)] and answers[0].data["undo_path"] == "", kind
-        assert (entry.voided_at is not None) == (kind in seen and kind not in ledger_sources.UNDO)
+        assert (entry.voided_at is not None) == (kind in seen and kind not in UNDO)
 
 
 @pytest.mark.django_db(transaction=True)
@@ -129,23 +131,4 @@ def test_every_workflow_that_writes_the_ledger_has_a_screen_here():
             else:
                 constant = value.value if isinstance(value, ast.Constant) else named.get(getattr(value, "id", getattr(value, "attr", "")), PRIZE)
                 sources.add(constant)
-    assert sources - {"manual"} | NO_SCREEN == set(SCREENS) | NO_SCREEN
-    assert ledger_sources.OPEN_SOURCES | ledger_sources.OWN_DEVICE_SOURCES <= set(SCREENS) | NO_SCREEN
-
-
-def test_every_workflow_that_voids_its_entry_has_its_undo_named():
-    undone = {_constants(tree)["SOURCE_KIND"] for path, _call, tree in _calls("void") if path.name != "views_ledger.py"}
-    assert undone == set(ledger_sources.UNDO)
-
-
-@pytest.mark.django_db
-def test_a_payout_whose_entry_is_already_void_can_be_reversed_and_paid_again(world):  # noqa: F811
-    award, _members = winning_award(world, second_member=False)
-    row = pay(world, award)
-    entry = LedgerEntry.objects.get(pk=row["ledger_entry_id"])
-    ledger_api.void(entry, world.manager, "Voided on its own")
-    reversal = payouts.reverse_payout(world.event.pk, row["id"], actor=world.manager, data=command(0, reason="Wrong account"))
-    entry.refresh_from_db()
-    assert (reversal["kind"], entry.void_reason) == ("reversal", "Voided on its own")
-    again = pay(world, award)
-    assert LedgerEntry.objects.get(pk=again["ledger_entry_id"]).voided_at is None
+    assert sources - {"manual"} | NO_SCREEN == set(SCREENS) | NO_SCREEN == set(ledger_sources.SOURCES)

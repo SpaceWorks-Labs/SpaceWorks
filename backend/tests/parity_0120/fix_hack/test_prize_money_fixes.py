@@ -195,7 +195,7 @@ class _Outcomes:
     """The recorded facts of one payout, answered as `HackathonPrizeOutcome.objects.filter(...)`."""
 
     def __init__(self, *kinds): self.kinds = kinds
-    def filter(self, **kw): return self
+    def filter(self, *a, **kw): return self
     def order_by(self, *a): return self
     def values_list(self, *a, **kw): return list(self.kinds)
     def exists(self): return self.kinds == ("recovery_opened",)

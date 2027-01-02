@@ -20,6 +20,7 @@ EXPECTED = {
     'judging.prize_outcomes.forfeit': ('judging.boundary.mutation', 'judging.prize_access.read_key'),
     'judging.prize_outcomes.fulfil': ('judging.boundary.mutation',),
     'judging.prize_outcomes.resolve_recovery': ('judging.boundary.mutation',),
+    'judging.prize_repayment_void.void_repayment': ('judging.boundary.mutation',),
     'judging.prize_shares.propose': ('judging.boundary.mutation',),
     'judging.prize_shares.record_split': ('judging.boundary.mutation',),
     'judging.prize_shares.respond': ('judging.boundary.mutation',),

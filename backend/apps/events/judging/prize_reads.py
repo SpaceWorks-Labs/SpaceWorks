@@ -180,7 +180,8 @@ def prize_pool(event):
             owed += owed_amount(award)  # part-paid prizes still owe their unpaid shares
     from .peoples_choice_money import owed as peoples_choice_owed
     owed += peoples_choice_owed(event)  # #181: a People's choice cash prize is owed like a judged one.
-    recovered = HackathonPrizeOutcome.objects.filter(event=event, currency=money, kind="recovery_repaid").aggregate(
+    from .prize_lineage import repaid_outcomes
+    recovered = repaid_outcomes(event=event, currency=money).aggregate(
         total=Sum("amount"))["total"]
     return {"currency": money, "announced_total": announced, "sponsor_funded": funded,
             "paid_gross": totals["gross"] or ZERO, "tds_recorded": totals["tds"] or ZERO, "owed": owed,

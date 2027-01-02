@@ -22,7 +22,7 @@ from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.local_time import local_now
 from apps.payments import ledger_api, ledger_entries
 from apps.payments.l5_gates import finance_space, space_finance
-from apps.payments.ledger_sources import LedgerSession, refuse_if_undone_elsewhere, require_source_session
+from apps.payments.ledger_sources import LedgerSession, require_source_session, void_entry
 from apps.payments.models import MakerspacePaymentSettings
 from apps.payments.models_ledger_entries import LedgerEntry
 from apps.payments.serializers_ledger import (
@@ -133,18 +133,17 @@ class LedgerEntryVoidView(APIView):
 
     @extend_schema(tags=["Finance"], summary="Void a ledger entry with a reason (never deleted)",
                    description="Whoever may record in the entry's area. Audited `ledger.entry_voided`. A prize payout or "
-                               "a booked trip is undone where it was recorded (409 with `undo_path`). " + GUARDED,
+                               "a booked trip is undone where it was recorded (409 with `undo_path`). Voiding a prize "
+                               "repayment opens the recovery again, or answers 409 `prize_paid_again`. " + GUARDED,
                    request=VoidSerializer, responses={200: LedgerEntrySerializer, 409: CONFLICT, **ERRORS})
     def post(self, request, makerspace_id, entry_id):
         _space, view = space_finance(request, makerspace_id)
         entry = _entry(request, makerspace_id, entry_id, view)
         if not view.may_record(entry.domain, entry.machine_type_id):
             raise PermissionDenied(gettext("You cannot void money in this area."))
-        refuse_if_undone_elsewhere(entry)
         payload = VoidSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
-        return Response(LedgerEntrySerializer(ledger_api.void(entry, request.user,
-                                                              payload.validated_data["reason"])).data)
+        return Response(LedgerEntrySerializer(void_entry(request, entry, payload.validated_data["reason"])).data)
 
 
 class ReceiptUploadView(APIView):

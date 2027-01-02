@@ -35,7 +35,8 @@ def returned(payouts):
     for _pk, kind, reverses_id, _prize, _team, _person, at in rows:
         if kind == "reversal":
             came[reverses_id] = at
-    for payout_id, kind, at in HackathonPrizeOutcome.objects.filter(
+    from .prize_lineage import VOID_REPAYMENT
+    for payout_id, kind, at in HackathonPrizeOutcome.objects.filter(~VOID_REPAYMENT,
             payout_id__in=[row[0] for row in rows], kind__in=("recovery_repaid", "reinstated")).values_list(
             "payout_id", "kind", "created_at"):
         if kind == "recovery_repaid":

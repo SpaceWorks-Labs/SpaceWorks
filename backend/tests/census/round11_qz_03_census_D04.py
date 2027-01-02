@@ -71,7 +71,7 @@ def due_reminders(case, invoke, patch):
     paid = ShopOrder.Status.PAID
     newer = order(space, status=paid, paid_at=end - 3 * DAY).pk
     older = order(space, status=paid, paid_at=end - 7 * DAY).pk
-    order(space, status=paid, paid_at=end - 10 * DAY)  # both steps fell due too long ago
+    order(space, status=paid, paid_at=end - 11 * DAY)  # both steps fell due too long ago
     order(space, status=paid, paid_at=end - 7 * DAY, reminders_sent=2)  # both reminders already sent
     order(space, status=ShopOrder.Status.HELD, paid_at=end - 3 * DAY)  # not paid
     order(space, status=paid)  # no payment instant

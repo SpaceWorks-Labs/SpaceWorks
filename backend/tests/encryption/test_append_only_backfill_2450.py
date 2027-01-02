@@ -88,11 +88,14 @@ def test_old_records_are_encrypted_readable_and_the_space_can_move(label, monkey
     before = _stored(row)
     filled = [name for name in names if before[name]]
     assert filled and not any(is_envelope(before[name]) for name in names)
+    # The command counts the whole space, and for broadcasts the world already holds a draft.
+    in_space = [_stored(each) for each in type(row)._base_manager.all() if _space(each) == _space(row)]
+    plain = sum(bool(stored[name]) for stored in in_space for name in names)
     monkeypatch.setattr(preflight, "all_fields", lambda: fields_for_label(label))
     space = apps.get_model("makerspaces.Makerspace").objects.get(pk=_space(row))
     with enabled_encryption():
         _backfill(row, verify_only=True)
-        assert f"plaintext={len(filled)} " in capsys.readouterr().out.splitlines()[-1]
+        assert f"plaintext={plain} " in capsys.readouterr().out.splitlines()[-1]
         with pytest.raises(preflight.SourcePreflightError, match="backfill_scoped_pii"):
             preflight._check_live_envelopes(space, [])
 

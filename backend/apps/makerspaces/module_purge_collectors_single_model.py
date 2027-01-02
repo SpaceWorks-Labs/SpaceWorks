@@ -61,8 +61,12 @@ def lock_booking_rows(makerspace):
 
     if not apps.is_installed("apps.bookings"):
         return
-    bookings = apps.get_model("bookings", "Booking").objects.filter(space__makerspace=makerspace)
-    list(bookings.order_by("pk").select_for_update(of=("self",)).values_list("pk", flat=True))
+    Booking = apps.get_model("bookings", "Booking")
+    bookings = Booking.objects.filter(space__makerspace=makerspace)
+    held = list(bookings.order_by("pk").select_for_update(of=("self",)).values_list("pk", "replaces_id"))
+    # Deleting a replaced booking would clear this link late, after document mail is locked.
+    if moved := [pk for pk, replaces_id in held if replaces_id]:
+        Booking.objects.filter(pk__in=moved).update(replaces=None)
 
 
 def bookings_delete(makerspace, cursor):

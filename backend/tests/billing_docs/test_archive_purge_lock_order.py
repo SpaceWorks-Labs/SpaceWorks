@@ -2,6 +2,7 @@
 
 On PostgreSQL the suite's lock order recorder judges each test when it ends; SQLite proves the rest.
 """
+from datetime import timedelta
 from unittest.mock import patch
 
 import pytest
@@ -9,7 +10,7 @@ from django.db import connection, transaction
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
-from apps.bookings.models import BookableSpace
+from apps.bookings.models import BookableSpace, Booking
 from apps.hardware_requests.models import HardwareRequest
 from apps.integrations.document_email_state import initialize
 from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
@@ -17,6 +18,7 @@ from apps.integrations.models_document_email import DocumentEmailIntent
 from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType, ServiceQueue
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace
+from apps.makerspaces.module_purge_collectors_single_model import lock_booking_rows
 from apps.makerspaces.purge_row_locks import lock_tenant_child_rows
 from apps.payments.documents import issue_bill
 from apps.payments.models import Payment
@@ -67,6 +69,40 @@ def workshop(lane, payment):
     return machine, pool, job, item, room
 
 
+@pytest.fixture
+def moved_booking(workshop):
+    """A cancelled booking and the one that replaces it."""
+    start = timezone.now() + timedelta(days=2)
+    values = dict(space=workshop[-1], name="Member", email="member@example.test", ends_at=start + timedelta(hours=1))
+    first = Booking.objects.create(starts_at=start, status="cancelled", **values)
+    return first, Booking.objects.create(starts_at=start, replaces=first, **values)
+
+
+def _rows_updated(*models):
+    """The row count of each later UPDATE of these tables."""
+    counts = []
+
+    def watch(execute, sql, params, many, context):
+        result = execute(sql, params, many, context)
+        if sql.startswith("UPDATE") and any(model._meta.db_table in sql for model in models):
+            counts.append(context["cursor"].rowcount)
+        return result
+
+    return counts, connection.execute_wrapper(watch)
+
+
+def test_the_purge_clears_the_link_of_a_moved_booking_while_it_takes_the_rows(lane, moved_booking):
+    first, second = moved_booking
+    with transaction.atomic():
+        lock_booking_rows(lane.space)
+        late, watch = _rows_updated(Booking)
+        with watch:
+            first.delete()
+    assert late and set(late) == {0}
+    second.refresh_from_db()
+    assert second.replaces_id is None
+
+
 def test_archiving_holds_every_waiting_notice_before_the_first_document_mail(lane, waiting):
     seen = []
     original = held_notices._close_document
@@ -95,15 +131,8 @@ def test_the_purge_clears_links_while_it_takes_the_rows_and_not_later(lane, work
         read = [next((table for table in (MachineServiceRequest, ServiceQueue, ToBuyItem)
                       if query["sql"].startswith(f'SELECT "{table._meta.db_table}"')), None) for query in taken]
         assert [table for table in read if table][:3] == [ToBuyItem, MachineServiceRequest, ServiceQueue]
-        late = []
-
-        def touched(execute, sql, params, many, context):
-            result = execute(sql, params, many, context)
-            if sql.startswith("UPDATE") and any(model._meta.db_table in sql for model in (ToBuyItem, BookableSpace)):
-                late.append(context["cursor"].rowcount)
-            return result
-
-        with connection.execute_wrapper(touched):
+        late, watch = _rows_updated(ToBuyItem, BookableSpace)
+        with watch:
             job.delete()
             pool.delete()
             machine.delete()
@@ -115,7 +144,7 @@ def test_the_purge_clears_links_while_it_takes_the_rows_and_not_later(lane, work
 
 
 @pytest.mark.skipif(connection.vendor != "postgresql", reason="The purge suspends PostgreSQL triggers.")
-def test_archiving_and_purging_a_space_with_waiting_document_mail(lane, waiting, workshop, monkeypatch):
+def test_archiving_and_purging_a_space_with_waiting_document_mail(lane, waiting, moved_booking, monkeypatch):
     monkeypatch.setattr(lifecycle, "_delete_storage_keys", lambda _keys: None)
     monkeypatch.setattr(lifecycle, "_delete_public_image_keys", lambda _keys: None)
     root = superadmin()

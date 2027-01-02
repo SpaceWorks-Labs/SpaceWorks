@@ -114,7 +114,7 @@ def round3_registry():
             finite=lambda field: True, entry_key="1"),
         ReimbursementCurrency: Domain(
             None, "Supported 3-letter tender code, normalised to upper case by normalize_supported_currency.",
-            (("apps.event_reimbursements.serializers_request:Currency.to_internal_value", "69f7bc66e7de980d"),
+            (("apps.event_reimbursements.strict_fields:Currency.to_internal_value", "69f7bc66e7de980d"),
              currency_pin), extra=currency_cases, seed=lambda field, world: "USD", finite=lambda field: True),
         PayoutCurrency: Domain(
             None, "Supported 3-letter tender code, normalised to upper case by normalize_supported_currency.",

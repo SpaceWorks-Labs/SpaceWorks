@@ -213,7 +213,7 @@ def registry():
             ("apps.payments.money:trim_money", "4a9b02c4939ba916")),
         StrictInteger: _subclass(
             s.IntegerField, "IntegerField that refuses every non-int JSON type.",
-            ("apps.event_reimbursements.serializers_request:StrictInteger.to_internal_value", "26634dba3f6abf8f"),
+            ("apps.event_reimbursements.strict_fields:StrictInteger.to_internal_value", "26634dba3f6abf8f"),
             extra=strict_int_cases),
         Integer: _subclass(
             s.IntegerField, "IntegerField that refuses every non-int JSON type.",

@@ -1,6 +1,7 @@
 """The write routes that answer a stranger themselves: the gate lets the handler run, so the handler must refuse
 alike for a space that is missing, not theirs, hidden or paused, before it writes or sends anything."""
 import re
+from collections import Counter
 
 import pytest
 from django.core import mail
@@ -8,6 +9,7 @@ from django.core.cache import cache
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
+from rest_framework.throttling import SimpleRateThrottle
 
 from apps.events import orders_quote
 from apps.makerspaces import guardian_link, guest_pass_sponsoring, volunteer_hours
@@ -16,7 +18,7 @@ from apps.tenant_migration.http_tenant_registry import SAFE_METHODS, SELF_CONCEA
 from apps.tenant_migration.http_tenant_coverage import tenant_write_operations
 from tests.api_r2.test_person_credentials import _manager
 from tests.events.checkin_helpers import make_event
-from tests.makerspaces.test_hidden_space_and_export_1129 import LOCK_CODES, MISSING, _lock
+from tests.makerspaces.test_hidden_space_and_export_1129 import MISSING, _lock
 from tests.makerspaces.test_membership_j1 import user
 from tests.makerspaces.test_space_relation_routes_r2 import _space
 from tests.return_helpers import authenticated_client
@@ -132,5 +134,33 @@ def test_nobody_tied_to_a_paused_space_writes_through_it(state, monkeypatch):
                 answer = client.post(f"/api/v1/member/makerspaces/{space.pk}/" + tail.format(event=event.pk), body,
                                      format="json")
             told[who, route] = (answer.status_code, answer.json().get("code"))
-    print("TOLD", sorted(told.items()))
     assert {status for status, _code in told.values()} <= {403, 404, 423}, told
+
+
+@pytest.mark.parametrize("state", ("suspended", "read_only", "frozen"))
+def test_a_refused_write_of_a_tied_caller_is_counted_once(state, monkeypatch):
+    space = _space(f"sc-count-{state}".replace("_", "-"))
+    event = make_event(space)
+    member = user(f"sc-count-{state}")
+    MakerspaceMembership.objects.create(makerspace=space, user=member, status="active")
+    callers = {"member": member, "manager": _manager(space)}
+    _lock(space, state)
+    counted = Counter()
+    real = SimpleRateThrottle.allow_request
+
+    def counting(throttle, request, view):
+        counted[type(throttle).__name__] += 1
+        return real(throttle, request, view)
+
+    monkeypatch.setattr(SimpleRateThrottle, "allow_request", counting)
+    twice = []
+    for who, person in callers.items():
+        client = authenticated_client(person)
+        for route, (tail, body) in ROUTES.items():
+            cache.clear()
+            counted.clear()
+            client.post(f"/api/v1/member/makerspaces/{space.pk}/" + tail.format(event=event.pk), body, format="json")
+            throttled = route in ("member-sponsored-guests", "member-event-order-quote")
+            if set(counted.values()) - {1} or (throttled and not counted):
+                twice.append((who, route, dict(counted)))
+    assert not twice, "\n".join(map(str, twice))

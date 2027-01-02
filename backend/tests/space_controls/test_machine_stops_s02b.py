@@ -1,6 +1,6 @@
 """A machine is stopped in every state of its space, and nothing else gets through with it (screens-02b-r4 F3, decision 2328)."""
 import json
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from types import SimpleNamespace
 from unittest import mock
 
@@ -13,7 +13,7 @@ from django.utils import timezone
 from apps.makerspaces import servability
 from apps.space_controls import machine_stops, write_policy
 from apps.space_controls.errors import SpaceReadOnly, SpaceSuspended
-from apps.tenant_migration import gate_runtime
+from apps.tenant_migration import gate_runtime, late_write_gate
 from apps.tenant_migration import middleware as gate_middleware
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from tests.devices.adapter_command_store import Bridge
@@ -55,6 +55,13 @@ def through_the_gate(monkeypatch, name, body, *, method="post"):
 
     def view(request):
         seen["refused"] = getattr(request, "source_gate_refusal", None) is not None
+        if late_write_gate.pending(request):  # a self-concealing write: the gate is entered by the handler
+            assert late_write_gate.pending(request) == (1,)
+            request._source_gate_locks = ExitStack()
+            try:
+                late_write_gate.enter(request)
+            except SourceMigrationGateClosed:
+                seen["refused"] = True
         seen["states"] = servability.servable_states()
         return HttpResponse()
 
@@ -69,6 +76,7 @@ def through_the_gate(monkeypatch, name, body, *, method="post"):
     monkeypatch.setattr(gate_middleware, "_makerspace_ids", lambda *args: (1,))
     monkeypatch.setattr(gate_middleware, "_lifecycle_refusal", lambda exc, targets: exc)
     monkeypatch.setattr(gate_middleware, "boundary_tenant_write", boundary)
+    monkeypatch.setattr(late_write_gate, "http_boundary_tenant_write", boundary)
     match = SimpleNamespace(view_name=f"devices:{name}", url_name=name, route="api/v1/x", kwargs={}, func=SimpleNamespace(cls=object))
     gate_middleware.SourceMigrationGateMiddleware(view)._write(request_for(body, method), match)
     return not seen["refused"], seen["states"]

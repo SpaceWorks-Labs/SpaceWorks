@@ -127,6 +127,8 @@ def _prepare_view(raw_request, match, credentials, *, original=None, data=Empty,
         # SessionAuthentication and DRF's ForcedAuthentication keep their own checks.
         authenticators.append(authenticator)
     request.authenticators = authenticators
+    if getattr(raw_request, "source_gate_throttled", False):
+        view.check_throttles = lambda _request: None
     return view
 
 

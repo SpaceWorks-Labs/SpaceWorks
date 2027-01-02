@@ -26,6 +26,8 @@ def enter(request):
             request._source_gate_locks.enter_context(http_boundary_tenant_write(makerspace_id))
     except SourceMigrationGateClosed as exc:
         exc.admission_request = request  # the refusal is rendered for this signed-in caller
+        # The handler's throttles have counted this request; the replay must not count it again.
+        getattr(request, "_request", request).source_gate_throttled = True
         raise
 
 

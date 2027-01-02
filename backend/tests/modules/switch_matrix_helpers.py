@@ -129,7 +129,8 @@ def root_client(*, verified=False):
 # stop at that step-up (403) and say nothing about the switch, so these are asked with a proven session.
 _ANALYTICS = "/api/v1/admin/makerspaces/<int:makerspace_id>/"
 RECENT_PROOF = frozenset(("POST", _ANALYTICS + path) for path in (
-    "grafana/test", "grafana/token", "metabase/login", "metabase/login/rotate", "report-schedules"))
+    "grafana/test", "grafana/token", "metabase/login", "metabase/login/rotate", "report-schedules",
+    "event-payouts/<uuid:obligation_id>/payee/reveal/"))
 
 
 def client_for(route):
@@ -268,7 +269,9 @@ MULTI_GATED = {
     ("GET", "/api/v1/admin/makerspaces/<int:makerspace_id>/guest-pass-policy"): frozenset({"membership", "presence"}),
     ("GET", "/api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials"): frozenset({"membership", "events"}),
     ("PATCH", "/api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials"): frozenset({"membership", "events"}),
-    ("GET", "/api/v1/admin/makerspace/<int:makerspace_id>/messaging-settings"): frozenset({"sms", "whatsapp"}),
+    # One rule for the three (`views_settings.settings_space`): the configuration belongs to either addressed channel.
+    **{("GET", "/api/v1/admin/makerspace/<int:makerspace_id>/" + path): frozenset({"sms", "whatsapp"})
+       for path in ("messaging-settings", "whatsapp-templates", "whatsapp-templates/catalog")},
 }
 MULTI_FEATURE_GATED = {
     (method, "/api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials"):

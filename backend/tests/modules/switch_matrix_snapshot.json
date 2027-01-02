@@ -12929,6 +12929,8 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/stocktake-schedules",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/stocktake-schedules/<int:pk>",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/stocktakes",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/catalog",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/booking-issues/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/booking-machine-types/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/bookings/",
@@ -15764,14 +15766,14 @@
    null
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates": [
-   200,
-   null,
-   null
+   404,
+   "module_disabled",
+   "sms"
   ],
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/catalog": [
-   200,
-   null,
-   null
+   404,
+   "module_disabled",
+   "sms"
   ],
   "GET /api/v1/admin/makerspaces": [
    200,
@@ -29953,6 +29955,8 @@
  },
  "either": [
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/messaging-settings",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/catalog",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/guest-pass-policy",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials",
   "PATCH /api/v1/admin/makerspaces/<int:makerspace_id>/wallet-credentials"
@@ -44599,6 +44603,8 @@
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/stocktake-schedules",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/stocktake-schedules/<int:pk>",
   "GET /api/v1/admin/makerspace/<int:makerspace_id>/stocktakes",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates",
+  "GET /api/v1/admin/makerspace/<int:makerspace_id>/whatsapp-templates/catalog",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/booking-issues/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/booking-machine-types/",
   "GET /api/v1/admin/makerspaces/<int:makerspace_id>/bookings/",

@@ -74,7 +74,7 @@ def test_row_enabled_set_works_and_disabled_set_refuses(index):
     ungated = sorted(r for r, v in state["base"].items() if r not in state["gates"] and r not in state["candidates"]
                      and r not in state["features"] and r not in MULTI_GATED and r not in DEPLOYMENT_ACK_GATED and v[0] < 500)
     for route in ungated[:: max(1, len(ungated) // UNOWNED_SAMPLE)][:UNOWNED_SAMPLE]:
-        status = probe(client, route[0], fill(route[1], space))
+        status = probe(client_for(route), route[0], fill(route[1], space))
         if status[0] != state["base"][route][0] and status[0] != 429:
             problems.append((route, "unrelated surface changed", state["base"][route][0], status))
     for route, (key, off_status) in DEPLOYMENT_ACK_GATED.items():

@@ -1019,6 +1019,9 @@ msgstr "{changed, plural, one {# Verwendung von {source} durch {target} ersetzt.
 msgid "{changesCount, plural, one {# change. Entries that are not in the pack are kept.} other {# changes. Entries that are not in the pack are kept.}}"
 msgstr "{changesCount, plural, one {# Änderung. Einträge, die nicht im Paket sind, bleiben erhalten.} other {# Änderungen. Einträge, die nicht im Paket sind, bleiben erhalten.}}"
 
+msgid "{channel}: {label}"
+msgstr "{channel}: {label}"
+
 msgid "{channelLabel} (space-wide)"
 msgstr "{channelLabel} (space-weit)"
 
@@ -8042,6 +8045,9 @@ msgstr "Luft"
 
 msgid "Alert rooms"
 msgstr "Warnräume"
+
+msgid "Alert rooms did not move"
+msgstr "Warnräume wurden nicht mit umgezogen"
 
 msgid "Alerts"
 msgstr "Warnungen"
@@ -72895,6 +72901,9 @@ msgstr "Ihr Ticket und der Ausweis-QR-Code funktionieren nicht mehr, bis am Empf
 
 msgid "Their title"
 msgstr "Ihr Titel"
+
+msgid "Their web address is a secret, so it stayed on the old server. Enter these rooms again under Alert rooms."
+msgstr "Ihre Webadresse ist geheim und blieb deshalb auf dem alten Server. Trage diese Räume unter Warnräume neu ein."
 
 msgid "Theme"
 msgstr "Design"

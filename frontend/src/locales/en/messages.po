@@ -1019,6 +1019,9 @@ msgstr "{changed, plural, one {Replaced # use of {source} with {target}. Undo ta
 msgid "{changesCount, plural, one {# change. Entries that are not in the pack are kept.} other {# changes. Entries that are not in the pack are kept.}}"
 msgstr "{changesCount, plural, one {# change. Entries that are not in the pack are kept.} other {# changes. Entries that are not in the pack are kept.}}"
 
+msgid "{channel}: {label}"
+msgstr "{channel}: {label}"
+
 msgid "{channelLabel} (space-wide)"
 msgstr "{channelLabel} (space-wide)"
 
@@ -8042,6 +8045,9 @@ msgstr "Air"
 
 msgid "Alert rooms"
 msgstr "Alert rooms"
+
+msgid "Alert rooms did not move"
+msgstr "Alert rooms did not move"
 
 msgid "Alerts"
 msgstr "Alerts"
@@ -72895,6 +72901,9 @@ msgstr "Their ticket and badge QR stop working until a new one is issued at the 
 
 msgid "Their title"
 msgstr "Their title"
+
+msgid "Their web address is a secret, so it stayed on the old server. Enter these rooms again under Alert rooms."
+msgstr "Their web address is a secret, so it stayed on the old server. Enter these rooms again under Alert rooms."
 
 msgid "Theme"
 msgstr "Theme"

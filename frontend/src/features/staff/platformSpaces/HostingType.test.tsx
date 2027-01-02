@@ -16,7 +16,7 @@ const card = (overrides: Partial<HealthCard> = {}): HealthCard => ({
   id: 7, name: "North Lab", slug: "north-lab", public_code: "NL", state: "active", created_at: "2026-01-01T00:00:00Z",
   lifecycle_state: "active", archived_at: null, suspended: null, read_only: null, schedule: null,
   usage: { managed: true, resources: [{ key: "members", label: "members", used: 9, limit: 10, unit: "count", percent: 90 }] },
-  usage_peak_percent: 90, last_activity_at: null, backups: { last_backed_up_at: null, last_drill: null },
+  usage_peak_percent: 90, last_activity_at: null, backups: { last_backed_up_at: null, last_drill: null, copies_out_of_reach: [] },
   security: { blocked_accounts: 0, locked_settings: 0 }, open_issues: 0, modules: [], managers: [],
   hosting_type: "hosted", hosted: true, ...overrides,
 });

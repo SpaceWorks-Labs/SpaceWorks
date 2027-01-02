@@ -12,7 +12,7 @@ function healthCard(overrides: Partial<HealthCard> = {}): HealthCard {
     id: 7, name: "North Lab", slug: "north-lab", public_code: "NL", state: "active", created_at: "2026-01-01T00:00:00Z",
     lifecycle_state: "active", archived_at: null, suspended: null, read_only: null, schedule: null,
     usage: { managed: true, resources: [] }, usage_peak_percent: 85, last_activity_at: "2026-11-01T00:00:00Z",
-    backups: { last_backed_up_at: "2026-11-04T00:00:00Z", last_drill: { outcome: "passed", finished_at: "2026-10-01T00:00:00Z" } },
+    backups: { last_backed_up_at: "2026-11-04T00:00:00Z", last_drill: { outcome: "passed", finished_at: "2026-10-01T00:00:00Z" }, copies_out_of_reach: [] },
     security: { blocked_accounts: 2, locked_settings: 1 }, open_issues: 3, modules: ["events", "machines"],
     managers: [{ membership_id: 11, user_id: 5, name: "Ada", email: "ada@example.com" }],
     ...overrides,

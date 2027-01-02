@@ -1,7 +1,7 @@
 import type { CurrencyUsage } from "./limitsApi";
 import { t } from "@lingui/core/macro";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { SpaceScheduleState } from "../../../generated/api";
+import type { SpaceHealthBackups, SpaceScheduleState } from "../../../generated/api";
 import { staffRequest } from "../../../lib/api";
 
 // Hand-written until the coordinator regenerates the OpenAPI snapshot (lane r2-superadmin-controls).
@@ -21,9 +21,7 @@ export type HealthCard = {
   usage: { managed: boolean; resources: UsageResource[] };
   usage_peak_percent: number | null;
   last_activity_at: string | null;
-  backups: { last_backed_up_at: string | null; last_drill: { outcome: "passed" | "failed"; finished_at: string | null } | null;
-    /** At a retired destination: the app cannot delete these. */
-    copies_out_of_reach?: { destination_name: string; copies: number }[] };
+  backups: { last_backed_up_at: string | null; last_drill: { outcome: "passed" | "failed"; finished_at: string | null } | null } & Pick<SpaceHealthBackups, "copies_out_of_reach">;
   security: { blocked_accounts: number; locked_settings: number };
   open_issues: number;
   modules: string[];

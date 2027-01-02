@@ -55,9 +55,9 @@ describe("personal preferences", () => {
 it("retries with the displayed generation and sends the default test only to oneself", async () => {
   const failed = { id: 42, kind: "email", channel: "email", feature: "bookings", event: "confirmed",
     destination_id: null, destination_label: "Email", status: "failed", error: "Delivery failed",
-    attempts: 2, retry_generation: 3, created_at: "2026-10-11T00:00:00Z", sent_at: null };
+    attempts: 2, retry_generation: 3, created_at: "2026-10-11T00:00:00Z", sent_at: null, can_retry: true };
   staffRequest.mockImplementation(async (path: string, options?: { method?: string }) => {
-    if (path.endsWith("/retry")) return { ...failed, status: "pending" };
+    if (path.endsWith("/retry")) return { ...failed, status: "pending", can_retry: false };
     if (path.endsWith("/delivery-test")) return { kind: "email", id: 43, status: "pending" };
     if (path.includes("notification-destinations")) return [];
     return { count: options ? 0 : 1, next: null, previous: null, results: path.includes("delivery-logs") ? [failed] : [] };
@@ -73,5 +73,20 @@ it("retries with the displayed generation and sends the default test only to one
       method: "POST", body: "{}",
     }));
     expect(await screen.findByText(/^Test email #43: Queued/)).toHaveAttribute("role", "status");
+  } finally { cleanup(); }
+});
+
+it("offers no retry for a failed delivery the server does not mark as retryable", async () => {
+  const failed = { id: 42, kind: "email", channel: "email", feature: "bookings", event: "confirmed",
+    destination_id: null, destination_label: "Email", status: "failed", error: "Delivery failed",
+    attempts: 2, retry_generation: 3, created_at: "2026-10-11T00:00:00Z", sent_at: null };
+  staffRequest.mockImplementation(async (path: string) => {
+    if (path.includes("notification-destinations")) return [];
+    return { count: 1, next: null, previous: null, results: path.includes("delivery-logs") ? [failed] : [] };
+  });
+  const cleanup = mount(<DeliveryLogScreen makerspaceId={7} />);
+  try {
+    expect(await screen.findByText(/Delivery failed/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry failed delivery" })).not.toBeInTheDocument();
   } finally { cleanup(); }
 });

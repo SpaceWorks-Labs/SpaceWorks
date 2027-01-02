@@ -20,6 +20,8 @@ from .provider_values import eligible_snapshot_ids
 
 #: A repayment whose ledger receipt was voided did not happen (`prize_repayment_void`).
 VOID_REPAYMENT = Q(kind="recovery_repaid", ledger_entry__voided_at__isnull=False)
+#: Nor does the recovery that it closed count any more: `owes_back` decides anew, from the present.
+CLOSED_BY_VOID = Q(resolution__kind="recovery_repaid", resolution__ledger_entry__voided_at__isnull=False)
 
 
 def repaid_outcomes(**filters):
@@ -84,7 +86,7 @@ def recovery_of(payout):
 
     Reinstating the team closes a recovery, and a later disqualification may open the next one; the last one
     counts. Money that was paid back stays paid back."""
-    kinds = list(HackathonPrizeOutcome.objects.filter(~VOID_REPAYMENT, payout=payout).order_by("pk").values_list("kind", flat=True))
+    kinds = list(HackathonPrizeOutcome.objects.filter(~VOID_REPAYMENT, ~CLOSED_BY_VOID, payout=payout).order_by("pk").values_list("kind", flat=True))
     if "recovery_repaid" in kinds:
         return "repaid"
     state = None
@@ -101,15 +103,42 @@ def may_open_recovery(payout):
     return recovery_of(payout) in (None, "reinstated")
 
 
+def awarded_now(event, payout):
+    """The current published award of this prize to the paid team, or None."""
+    from .prize_reads import current_awards
+    return current_awards(event).filter(prize_id=payout.prize_id,
+                                        submission_snapshot__submission__team_id=_team(payout.award)).first()
+
+
+def entitled(event, payout):
+    """Whether the paid team may have this prize now; for People's choice, whether the winner still may."""
+    from .provider_values import snapshot_is_eligible
+    source = awarded_now(event, payout) if payout.award_id else payout.peoples_choice_standing
+    return bool(source and (payout.award_id or source.winner)
+                and snapshot_is_eligible(event.pk, source.submission_snapshot_id))
+
+
+def owes_back(event, payout):
+    """The one rule for money to come back: the payout stands, net of valid repayments, and the team may not have it.
+
+    It asks the present, never what was recorded on the way; staff who waived the money decided for good."""
+    return (standing(HackathonPrizePayout.objects.filter(pk=payout.pk)).exists()
+            and may_open_recovery(payout) and not entitled(event, payout))
+
+
 def recoveries_for_correction_locked(*, event, actor, new_awards):
-    """Inside the correcting transaction: a standing payout whose (prize, team) is no longer awarded opens a recovery."""
+    """Inside the correcting transaction: a standing payout whose (prize, team) is no longer awarded opens a recovery,
+    and one that the correction gives back to its team closes the recovery still open."""
     from .prize_outcomes import open_recovery_row
+    from .prize_reclaim import close_recovery_row
     kept = {(award.prize_id, _team(award)) for award in new_awards}
     opened = []
     payouts = HackathonPrizePayout.objects.filter(event=event, kind="payout", reversal__isnull=True,
                                                   award__isnull=False).select_related("award__result")
     for payout in payouts.order_by("pk"):
         if (payout.prize_id, _team(payout.award)) in kept:
+            if recovery_of(payout) == "open" and entitled(event, payout):
+                close_recovery_row(event=event, payout=payout, actor=actor)
             continue
         if not may_open_recovery(payout):
             continue

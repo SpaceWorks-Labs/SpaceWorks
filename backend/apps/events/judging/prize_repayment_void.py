@@ -2,7 +2,7 @@
 
 The repayment was recorded by mistake, so the money never came back. A void receipt no longer counts as a repayment
 (`prize_lineage.repaid_outcomes`): the payout stands again and the prize is not owed. The closed recovery cannot be
-closed twice, so a new one is opened in the same transaction, unless the team was reinstated since.
+closed twice, so a new one is opened in the same transaction when the team may not have the prize now.
 """
 from decimal import Decimal
 
@@ -30,7 +30,7 @@ def _require_room(payout):
         else:
             ceiling = payout.prize.amount_per_winner or shares.aggregate(total=Sum("amount"))["total"]
             paid = held.aggregate(total=Sum("amount"))["total"] or Decimal("0")
-            paid_again = held.filter(recipient_id=payout.recipient_id).exists() or paid + payout.amount > ceiling
+            paid_again = held.filter(recipient_id=payout.recipient_id).exists() or 0 < paid > ceiling - payout.amount
     if paid_again:
         raise ProgrammeError("prize_paid_again", gettext(
             "This prize was paid again after the money came back. Reverse the later payout first."))
@@ -39,7 +39,7 @@ def _require_room(payout):
 def void_repayment(entry, actor, reason):
     from apps.payments.ledger_api import void
     from .payouts import require_recorder
-    from .prize_lineage import recovery_of
+    from .prize_lineage import owes_back
     from .prize_outcomes import open_recovery_row
     repaid = HackathonPrizeOutcome.objects.filter(ledger_entry=entry, kind="recovery_repaid").values(
         "event_id", "payout_id", "resolves_id").get()
@@ -48,11 +48,12 @@ def void_repayment(entry, actor, reason):
                   capability_command="judging.prize_outcomes.resolve_recovery",
                   capability_context={"data": {"reason": reason}}) as (event, _):
         require_recorder(actor, event)
-        payout = HackathonPrizePayout.objects.select_for_update(of=("self",)).select_related("award", "prize").get(
+        payout = HackathonPrizePayout.objects.select_for_update(of=("self",)).select_related(
+            "award", "prize", "peoples_choice_standing").get(
             pk=repaid["payout_id"])
         _require_room(payout)
         entry = void(entry, actor, reason)
-        if recovery_of(payout) == "open":
+        if owes_back(event, payout):
             open_recovery_row(event=event, payout=payout, actor=actor, reason="repayment_voided",
                               note=gettext("The recorded repayment was voided"))
     return entry

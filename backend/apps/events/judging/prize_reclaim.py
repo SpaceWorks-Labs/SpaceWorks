@@ -116,40 +116,49 @@ def asked_again(event):
 def tell_paid_again(event, payout, ref, *, reinstated=False):
     """Tell the winner once that they can be paid again, while the prize is still theirs to win."""
     from .payout_checks import claims_flow
-    from .prize_lineage import _team
+    from .prize_lineage import awarded_now
     from .prize_notices import prize_step_notice
-    from .prize_reads import current_awards
     from .provider_values import snapshot_is_eligible
     if payout.award_id is None or not claims_flow(event):
         return
-    award = current_awards(event).filter(prize_id=payout.prize_id,
-                                         submission_snapshot__submission__team_id=_team(payout.award)).first()
+    award = awarded_now(event, payout)
     if award is None or not (reinstated or snapshot_is_eligible(event.pk, award.submission_snapshot_id)):
         return
     prize_step_notice(event, payout.recipient_id, "prize_claim_reopened", ref)
+
+
+def _reinstated_row(*, event, payout, actor, resolves):
+    from .prize_outcomes import _row
+    row = _row(event, payout.award, "reinstated", actor, payout=payout, resolves=resolves, amount=payout.amount,
+               currency=payout.currency, note=gettext("Team reinstated"))
+    record(actor, "event.prize.reinstated", makerspace=event.makerspace, target=row,
+           meta={"event_id": event.pk, "award_id": payout.award_id, "payout_id": payout.pk, "outcome_id": row.pk})
+    return row
+
+
+def close_recovery_row(*, event, payout, actor):
+    """The money is the team's again: the open recovery closes and the winner is told."""
+    from .prize_notices import prize_step_notice
+    opened = HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").order_by("-pk").first()
+    row = _reinstated_row(event=event, payout=payout, actor=actor, resolves=opened)
+    prize_step_notice(event, payout.recipient_id, "prize_recovery_closed", row.pk)
 
 
 def on_team_reinstated_locked(*, event, project, actor):
     """Inside the reinstating transaction. Money the winner still owed back is theirs again, so that recovery
     closes; a winner whose money came back is owed it again, so their claim window starts again."""
     from .prize_lineage import recovery_of
-    from .prize_notices import prize_step_notice
-    from .prize_outcomes import _row, project_payouts
+    from .prize_outcomes import project_payouts
     latest = {}
     for payout in project_payouts(event, project).order_by("pk"):  # an earlier payout was replaced by the next one
         latest[(payout.prize_id, payout.recipient_id, payout.peoples_choice_standing_id)] = payout
     for payout in latest.values():
-        recovery, opened = recovery_of(payout), None
+        recovery = recovery_of(payout)
         if recovery == "open":  # a People's choice payout (#181) is recovered, so it is settled here too
-            opened = HackathonPrizeOutcome.objects.filter(payout=payout, kind="recovery_opened").order_by("-pk").first()
-        elif payout.award_id is None or not (
+            close_recovery_row(event=event, payout=payout, actor=actor)
+            continue
+        if payout.award_id is None or not (
                 recovery == "repaid" or HackathonPrizePayout.objects.filter(reverses=payout).exists()):
             continue
-        row = _row(event, payout.award, "reinstated", actor, payout=payout, resolves=opened, amount=payout.amount,
-                   currency=payout.currency, note=gettext("Team reinstated"))
-        record(actor, "event.prize.reinstated", makerspace=event.makerspace, target=row,
-               meta={"event_id": event.pk, "award_id": payout.award_id, "payout_id": payout.pk, "outcome_id": row.pk})
-        if opened is not None:
-            prize_step_notice(event, payout.recipient_id, "prize_recovery_closed", row.pk)
-        else:
-            tell_paid_again(event, payout, f"outcome:{row.pk}", reinstated=True)
+        row = _reinstated_row(event=event, payout=payout, actor=actor, resolves=None)
+        tell_paid_again(event, payout, f"outcome:{row.pk}", reinstated=True)

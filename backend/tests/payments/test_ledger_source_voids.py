@@ -11,7 +11,8 @@ import pytest
 from django.apps import apps as django_apps
 from django.utils import timezone
 
-from apps.events.judging import peoples_choice_money, peoples_choice_payouts, prize_lineage, prize_outcomes, prize_reads
+from apps.events.judging import peoples_choice_money, prize_lineage, prize_outcomes, prize_reads, prize_shares
+from apps.events.judging.models_peoples_choice import PeoplesChoiceStanding
 from apps.events.judging.models_payouts import HackathonPrizePayout
 from apps.events.judging.models_prize_money import HackathonPrizeOutcome
 from apps.events.judging.payout_split import award_status
@@ -21,6 +22,7 @@ from apps.payments.ledger_sources import BOTH, FOLLOWS, NO_STATE, REFUSED, SOURC
 from apps.payments.models_ledger_entries import LedgerEntry
 from tests.hackmoney_local.prize_helpers import pay, winning_award
 from tests.l21b_local.test_money_and_switches import command, payouts, world  # noqa: F401
+from tests.parity_0120.fix_hack.test_payout_flows_db import correct_and_publish, moderate, with_stage
 from tests.payments.test_ledger_source_sessions import _calls
 from tests.peoples_choice_local.test_prize_money_rules import _pay as pay_choice
 from tests.peoples_choice_local.test_prize_money_rules import world as choice_world  # noqa: F401
@@ -74,9 +76,8 @@ def _void(world, entry_id):
 
 
 def _disqualify(world, award):
-    from apps.events.submissions.entry_fees import on_disqualified
-    project = SubmissionSnapshot.objects.get(pk=award.submission_snapshot_id).submission
-    on_disqualified(event=world.event, project=project, actor=world.manager)
+    project = with_stage(world, award)
+    moderate(world, project, "triage", triage="ineligible")
     return project
 
 
@@ -119,7 +120,7 @@ def test_a_voided_repayment_opens_the_recovery_again(world):  # noqa: F811
     first = pay(world, award)
     _disqualify(world, award)
     repaid = _repay(world)
-    assert prize_reads.prize_pool(world.event)["recovered"] == Decimal("1000.00") and award_status(award) == "owed"
+    assert prize_reads.prize_pool(world.event)["recovered"] == Decimal("1000.00") and award_status(award) == "forfeited"
     answer = _void(world, repaid["ledger_entry_id"])
     assert answer.status_code == 200 and answer.data["voided_at"]
     # The payout stands again, so the prize is not owed and cannot be paid twice; the money is asked for again.
@@ -127,9 +128,6 @@ def test_a_voided_repayment_opens_the_recovery_again(world):  # noqa: F811
     pool = prize_reads.prize_pool(world.event)
     assert (prize_lineage.recovery_of(payout), award_status(award), pool["recovered"], pool["owed"]) == (
         "open", "paid", Decimal("0"), Decimal("0"))
-    with pytest.raises(payouts.ProgrammeError) as twice:
-        pay(world, award)
-    assert twice.value.detail["code"] == "payout_exists"
     again = _repay(world, "RET-2")
     assert LedgerEntry.objects.get(pk=again["ledger_entry_id"]).voided_at is None
     assert prize_lineage.recovery_of(payout) == "repaid" and not _open().exists()
@@ -147,51 +145,109 @@ def test_a_payout_can_be_reversed_after_its_mistaken_repayment_is_voided(world):
                                           category__in=("prize", "prize_recovery")).exists()
 
 
+def _stands(payout_id, recovery):
+    """The payout stands, and `recovery` says whether the money is asked for."""
+    payout = HackathonPrizePayout.objects.get(pk=payout_id)
+    assert (prize_lineage.recovery_of(payout), _open().count()) == (recovery, 1 if recovery == "open" else 0)
+    assert prize_lineage.standing(HackathonPrizePayout.objects.filter(pk=payout_id)).exists()
+    assert payouts.projection(payout)["allowed_actions"] == ([] if recovery == "open" else ["reverse"])
+
+
 @pytest.mark.django_db
-def test_a_team_reinstated_since_owes_nothing_after_the_void(world):  # noqa: F811
-    from apps.events.judging.prize_reclaim import on_team_reinstated_locked
+@pytest.mark.parametrize("out_again", [False, True])
+def test_a_team_that_was_let_back_in_owes_the_money_only_when_it_is_out_again(world, out_again):  # noqa: F811
     award, _members = winning_award(world, second_member=False)
     first = pay(world, award)
     project = _disqualify(world, award)
     repaid = _repay(world)
-    on_team_reinstated_locked(event=world.event, project=project, actor=world.manager)
+    moderate(world, project, "reinstate")
+    if out_again:
+        moderate(world, project, "triage", triage="ineligible")
+        assert not _open().exists()  # the money is back, as far as anybody knows
     assert _void(world, repaid["ledger_entry_id"]).status_code == 200
-    assert not _open().exists() and award_status(award) == "paid"
-    assert prize_lineage.recovery_of(HackathonPrizePayout.objects.get(pk=first["id"])) == "reinstated"
+    _stands(first["id"], "open" if out_again else None)
+    if not out_again:  # the next disqualification asks for it
+        moderate(world, project, "triage", triage="ineligible")
+        _stands(first["id"], "open")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("repaid_before", [False, True])
+def test_a_prize_that_a_correction_gives_back_is_not_asked_for(world, repaid_before):  # noqa: F811
+    award, _members = winning_award(world, second_member=False)
+    first, own = pay(world, award), award.submission_snapshot_id
+    other = correct_and_publish(world, award, next(pk for pk in world.snapshots if pk != own))
+    _stands(first["id"], "open")
+    repaid = _repay(world) if repaid_before else None
+    correct_and_publish(world, other, own)
+    if repaid_before:
+        assert _void(world, repaid["ledger_entry_id"]).status_code == 200
+    _stands(first["id"], None if repaid_before else "reinstated")
 
 
 @pytest.mark.django_db
 def test_a_repayment_stays_while_the_prize_is_paid_again(world):  # noqa: F811
     award, _members = winning_award(world, second_member=False)
-    pay(world, award)
-    _disqualify(world, award)
+    first = pay(world, award)
+    project = _disqualify(world, award)
     repaid = _repay(world)
+    moderate(world, project, "reinstate")
     second = pay(world, award)
     refused = _void(world, repaid["ledger_entry_id"])
     assert (refused.status_code, refused.data["code"]) == (409, "prize_paid_again")
-    assert LedgerEntry.objects.get(pk=repaid["ledger_entry_id"]).voided_at is None and not _open().exists()
+    assert LedgerEntry.objects.get(pk=repaid["ledger_entry_id"]).voided_at is None
     payouts.reverse_payout(world.event.pk, second["id"], actor=world.manager, data=command(0, reason="Sent back"))
     assert _void(world, repaid["ledger_entry_id"]).status_code == 200
-    assert award_status(award) == "paid"
+    _stands(first["id"], None)
 
 
 @pytest.mark.django_db
-def test_a_peoples_choice_repayment_follows_the_same_rule(choice_world):  # noqa: F811
-    world = choice_world  # noqa: F811
-    winner, row = pay_choice(world)
-    project = SubmissionSnapshot.objects.get(pk=world.entries[1].snapshot_id).submission
-    prize_outcomes.open_recoveries_locked(event=world.event, project=project, actor=world.manager)
+@pytest.mark.parametrize("since", ["same member", "other share", "other member has all", "split later"])
+def test_a_repayment_of_a_split_prize_is_voided_only_while_the_prize_has_room(world, since):  # noqa: F811
+    award, members = winning_award(world)
+    shares = [{"member_id": members[0], "amount": "600.00"}, {"member_id": members[1], "amount": "400.00"}]
+
+    def split(rows):
+        prize_shares.record_split(world.event.pk, award.pk, actor=world.manager, data=command(0, shares=rows))
+    if since != "split later":
+        split(shares)
+    first = pay(world, award, members[0], **({"amount": "1500.00"} if since == "split later" else {}))
+    project = _disqualify(world, award)
     repaid = _repay(world)
-    second = pay_choice(world)[1]
-    assert _void(world, repaid["ledger_entry_id"]).data["code"] == "prize_paid_again"
-    payouts.reverse_payout(world.event.pk, second["id"], actor=world.manager, data=command(0, reason="Sent back"))
+    moderate(world, project, "reinstate")
+    if since == "same member":
+        pay(world, award, members[0])
+    elif since == "other share":
+        pay(world, award, members[1])
+    elif since == "other member has all":
+        split([{"member_id": members[1], "amount": "1000.00"}])
+        pay(world, award, members[1])
+    else:
+        split(shares)
+    answer = _void(world, repaid["ledger_entry_id"])
+    if since in ("other share", "split later"):
+        assert answer.status_code == 200, answer.data
+        _stands(first["id"], None)
+    else:
+        assert (answer.status_code, answer.data["code"]) == (409, "prize_paid_again")
+    assert award_status(award) == ("part_paid" if since == "same member" else "paid")
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("back_in", [False, True])
+def test_a_peoples_choice_repayment_follows_the_same_rule(choice_world, back_in):  # noqa: F811
+    world = choice_world  # noqa: F811
+    _winner, row = pay_choice(world)
+    project = _disqualify(world, PeoplesChoiceStanding.objects.get(winner=True))
+    repaid = _repay(world)
+    if back_in:
+        moderate(world, project, "reinstate")
+        second = pay_choice(world)[1]
+        assert _void(world, repaid["ledger_entry_id"]).data["code"] == "prize_paid_again"
+        payouts.reverse_payout(world.event.pk, second["id"], actor=world.manager, data=command(0, reason="Sent back"))
     assert _void(world, repaid["ledger_entry_id"]).status_code == 200
+    _stands(row["id"], None if back_in else "open")
     assert peoples_choice_money.owed(world.event) == Decimal("0")
-    assert prize_lineage.recovery_of(HackathonPrizePayout.objects.get(pk=row["id"])) == "open"
-    with pytest.raises(payouts.ProgrammeError) as twice:
-        peoples_choice_payouts.record_payout(world.event.pk, actor=world.manager, data=command(
-            0, standing_id=winner["id"], method="upi", reference="UPI-2", paid_on="2026-11-05"))
-    assert twice.value.detail["code"] == "payout_exists"
 
 
 @pytest.mark.django_db

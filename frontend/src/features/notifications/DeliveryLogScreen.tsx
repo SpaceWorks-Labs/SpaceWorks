@@ -16,12 +16,13 @@ import { isRetryable } from "../../lib/api/errors";
 import { mayHaveArrived, notConfirmedLabel, notConfirmedText } from "./notConfirmed";
 import { deliveryReason } from "./deliveryReasons";
 import { LiveStatus } from "../../components/ui/LiveStatus";
+import type { Delivery as ApiDelivery } from "../../generated/api";
 
 type Delivery = {
   id: number; kind: "email" | "channel"; channel: string; feature: string; event: string;
   destination_id: number | null; destination_label: string; status: string; error: string;
-  attempts: number; retry_generation: number; created_at: string; sent_at: string | null; can_retry: boolean;
-};
+  attempts: number; retry_generation: number; created_at: string; sent_at: string | null;
+} & Pick<ApiDelivery, "can_retry">;
 type Destination = { id: number; label: string; channel: string; is_active: boolean };
 type TestResult = { kind: string; id: number; status: string };
 const FAMILIES = (): Record<string, string> => ({ hardware_requests: t`Hardware`, printing: t`Printing`, events: t`Events`, bookings: t`Bookings`,

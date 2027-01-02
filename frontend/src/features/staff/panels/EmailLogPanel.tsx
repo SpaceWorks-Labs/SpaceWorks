@@ -10,6 +10,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useStaffGet, type Makerspace } from "./shared";
 import { staffRequest } from "../../../lib/api";
 import { isRetryable } from "../../../lib/api/errors";
+import type { EmailLog } from "../../../generated/api";
 type EmailLogStatus = "" | "sent" | "failed" | "pending" | "sending" | "skipped";
 type EmailLogEntry = {
   id: number;
@@ -23,8 +24,7 @@ type EmailLogEntry = {
   attempts: number;
   created_at: string;
   sent_at: string | null;
-  can_retry: boolean;
-};
+} & Pick<EmailLog, "can_retry">;
 type EmailLogResponse = {
   count: number;
   next: string | null;

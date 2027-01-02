@@ -3,7 +3,7 @@
 EXEMPTIONS = {
     'apps/card_designs/org_default_home.py::_move::save#1': (
         '984b22993c6d00b72de9d1f4c25ee82fe3f22f11ae04b11b078f4fdb79dfd571',
-        'Only rehome reaches it, atomic: the design row is locked by lock_domain_parent and each picture row by select_for_update (in _carry) before this saves its space; the organization row lock orders two moves.',
+        'Only rehome reaches it, atomic: the design row is locked by lock_domain_parent and each picture row by the select_for_update loop in rehome before this saves its space; the organization row lock orders two moves.',
     ),
     'apps/card_designs/org_default_home.py::_save_leaving_closed::save#1': (
         'c6a48d09ced484e83f118db0680ae9f75411272a8f4674f1d31fff908e090b79',

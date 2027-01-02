@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-01 08:57+0530\n"
+"POT-Creation-Date: 2027-01-02 06:03+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -646,8 +646,8 @@ msgid "Enter a dotted numeric version such as 1.4.0, or leave blank."
 msgstr ""
 
 msgid ""
-"List one to eight supported upstream sign-in providers, for example "
-"[\"google\"]."
+"List one to eight supported upstream sign-in providers, for example [\"google"
+"\"]."
 msgstr ""
 
 msgid "Give the Supabase project URL, for example https://abcd.supabase.co."
@@ -2925,8 +2925,14 @@ msgstr ""
 msgid "The Idempotency-Key is too long."
 msgstr ""
 
+msgid "Actor"
+msgstr "Actor"
+
 msgid "That Idempotency-Key was used for a different change."
 msgstr ""
+
+msgid "Name not carried over by the move"
+msgstr "Name not carried over by the move"
 
 msgid "Timed out"
 msgstr ""
@@ -5711,6 +5717,24 @@ msgstr ""
 msgid "Document delivery grant cleaned up"
 msgstr ""
 
+msgid "Bookable space created"
+msgstr ""
+
+msgid "Bookable space updated"
+msgstr ""
+
+msgid "Bookable space deactivated"
+msgstr ""
+
+msgid "Bookable space reactivated"
+msgstr ""
+
+msgid "Bookable space picture updated"
+msgstr ""
+
+msgid "Bookable space picture removed"
+msgstr ""
+
 msgid "Space photo added"
 msgstr ""
 
@@ -7472,6 +7496,12 @@ msgstr ""
 msgid "Payment dispute updated"
 msgstr ""
 
+msgid "Provider money not booked"
+msgstr ""
+
+msgid "Provider money for a space that has moved"
+msgstr ""
+
 msgid "Pay link created"
 msgstr ""
 
@@ -8737,6 +8767,12 @@ msgid ""
 "of it."
 msgstr ""
 
+msgid "Files missing"
+msgstr ""
+
+msgid "Last complete one, kept until"
+msgstr ""
+
 msgid "Deployment"
 msgstr ""
 
@@ -8829,6 +8865,60 @@ msgstr ""
 msgid ""
 "Deploy through your cloud provider. This operation requires the supervised "
 "host."
+msgstr ""
+
+#, python-format
+msgid "Type %(word)s to record this rotation. Nothing was changed."
+msgstr ""
+
+#, python-format
+msgid "Type %(word)s to delete this backup. Nothing was changed."
+msgstr ""
+
+msgid ""
+"This is the only backup left of its kind. Tick the box to delete it anyway. "
+"Nothing was changed."
+msgstr ""
+
+msgid "the whole server"
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"The last complete outside copy of {where} at {destination} ends on {date}."
+msgstr ""
+
+#, python-brace-format
+msgid "The last complete backup of {where} ends on {date}."
+msgstr ""
+
+#, python-brace-format
+msgid "Later ones lack {count} file."
+msgid_plural "Later ones lack {count} files."
+msgstr[0] ""
+msgstr[1] ""
+
+msgid ""
+"If you still need files that only this backup holds, restore or download it "
+"before that day. After that it is deleted, so that data people had erased "
+"does not stay in a backup for good."
+msgstr ""
+
+#, python-brace-format
+msgid "Open the backups: {url}"
+msgstr ""
+
+msgid "You get this mail once for this backup."
+msgstr ""
+
+#, python-brace-format
+msgid "The last complete backup ends on {date}"
+msgstr ""
+
+msgid ""
+"The backup found that all or most files are not in the storage. This usually "
+"means a wrong bucket or wrong storage credentials. Check the storage "
+"settings and try again. Nothing was changed."
 msgstr ""
 
 msgid ""
@@ -8938,6 +9028,23 @@ msgstr ""
 msgid "Whole-platform backup"
 msgstr ""
 
+msgid ""
+"A copy of this space is being made, so it cannot be backed up until that has "
+"finished."
+msgstr ""
+
+msgid ""
+"This space is being restored from a backup, so it cannot be backed up until "
+"that has finished."
+msgstr ""
+
+msgid "This space has moved to another server, so it is not backed up here."
+msgstr ""
+
+msgid ""
+"This space is being moved to another server, so it is not backed up here."
+msgstr ""
+
 msgid "Only an available, unexpired archive can be rehydrated."
 msgstr ""
 
@@ -8954,6 +9061,34 @@ msgid "The primary archive store could not be inspected."
 msgstr ""
 
 msgid "The primary copy is present; there is nothing to rehydrate."
+msgstr ""
+
+msgid ""
+"All files of one storage bucket are gone that the previous backup still "
+"held. The likely cause is a wrong bucket name in the storage settings "
+"(AWS_STORAGE_BUCKET_NAME or PUBLIC_IMAGE_BUCKET)."
+msgstr ""
+
+#, python-brace-format
+msgid "Backup complete, {count} file missing"
+msgid_plural "Backup complete, {count} files missing"
+msgstr[0] ""
+msgstr[1] ""
+
+#, python-brace-format
+msgid ""
+"A new backup is complete ({where}), but some files are no longer in the file "
+"storage, so the backup does not hold them: {count}."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"Everything else is in the backup. An older backup may still hold these "
+"files. The newest backup without missing files is kept for at most {days} "
+"days beyond its normal end."
+msgstr ""
+
+msgid "You get this mail again only when a later backup lacks more files."
 msgstr ""
 
 #, python-format
@@ -9107,6 +9242,22 @@ msgstr ""
 msgid "This server cannot open that archive: purge it or let it expire."
 msgstr ""
 
+msgid ""
+"A loan that is linked to an event or a booking would not match the restored "
+"records. Change or remove that link, then make a new preview. Nothing was "
+"changed."
+msgstr ""
+
+#, python-format
+msgid ""
+"More files are damaged or missing than the preview showed (%(count)s, for "
+"example %(names)s). Make a new preview. Nothing was changed."
+msgstr ""
+
+msgid ""
+"The unpacked backup changed while it was being restored. Nothing was changed."
+msgstr ""
+
 #, python-format
 msgid ""
 "This backup holds values under encryption key version %(versions)s of this "
@@ -9201,6 +9352,12 @@ msgstr ""
 msgid "Type the makerspace's slug exactly to confirm."
 msgstr ""
 
+#, python-format
+msgid ""
+"Tick \"Restore without these %(count)s files\" to restore without them, or "
+"choose another restore point."
+msgstr ""
+
 msgid "Rows outside this space would be left pointing at removed rows."
 msgstr ""
 
@@ -9256,6 +9413,12 @@ msgstr ""
 msgid "Restores only on release"
 msgstr ""
 
+#, python-format
+msgid "Complete, %(files)s file missing"
+msgid_plural "Complete, %(files)s files missing"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "Not known"
 msgstr ""
 
@@ -9298,6 +9461,9 @@ msgstr ""
 msgid "Last backup"
 msgstr ""
 
+msgid "Not backed up here: it is being moved or has moved."
+msgstr ""
+
 msgid "Keys"
 msgstr ""
 
@@ -9325,7 +9491,25 @@ msgstr ""
 msgid "Current fingerprint"
 msgstr ""
 
+msgid ""
+"Recording a rotation cannot be undone: the earlier key is never accepted for "
+"a new backup again. Backups already encrypted to it open only with its "
+"identity file, so keep that file."
+msgstr ""
+
+#, python-format
+msgid "Backups still encrypted to the earlier platform key: %(count)s."
+msgstr ""
+
+#, python-format
+msgid "Type %(name)s to confirm"
+msgstr ""
+
 msgid "Record platform key rotation"
+msgstr ""
+
+#, python-format
+msgid "Backups still encrypted to the earlier server restore key: %(count)s."
 msgstr ""
 
 msgid "Record server restore key rotation"
@@ -9360,10 +9544,17 @@ msgstr ""
 msgid "Re-encrypt all in the background"
 msgstr ""
 
+msgid ""
+"Purge deletes the stored backup for good. It cannot be restored afterwards."
+msgstr ""
+
 msgid "Actions"
 msgstr ""
 
 msgid "Re-encrypt"
+msgstr ""
+
+msgid "This is the only backup left of its kind. Delete it anyway."
 msgstr ""
 
 msgid "Purge"
@@ -9406,6 +9597,12 @@ msgstr ""
 msgid "Rows"
 msgstr ""
 
+#, python-format
+msgid "The backup lacks %(files)s file"
+msgid_plural "The backup lacks %(files)s files"
+msgstr[0] ""
+msgstr[1] ""
+
 msgid "No drills yet."
 msgstr ""
 
@@ -9429,6 +9626,12 @@ msgstr ""
 
 msgid "This space"
 msgstr ""
+
+#, python-format
+msgid "%(uploads)s upload was still being checked and is not in it."
+msgid_plural "%(uploads)s uploads were still being checked and are not in it."
+msgstr[0] ""
+msgstr[1] ""
 
 msgid "Restore&hellip;"
 msgstr ""
@@ -9506,37 +9709,13 @@ msgstr ""
 msgid "Account #%(account)s &rarr; #%(survivor)s"
 msgstr ""
 
-msgid "These people are not told automatically. Contact each one, and refund them where needed."
-msgstr ""
-
-msgid "Files in this backup are damaged or missing. Choose another restore point."
-msgstr ""
-
-msgid "Station devices (kiosk, check-in) of this space must be set up again afterwards."
-msgstr ""
-
-#, python-format
-msgid "Stations: %(stations)s."
-msgstr ""
-
-msgid "the loan link would no longer match"
-msgstr ""
-
-#, python-format
-msgid "Files in the backup are damaged or missing (%(count)s, for example %(names)s). Choose another restore point. Nothing was changed."
-msgstr ""
-
-msgid "A loan that is linked to an event or a booking would not match the restored records. Change or remove that link, then make a new preview. Nothing was changed."
-msgstr ""
-
-msgid "Also deleted, because they belong to records that go:"
-msgstr ""
-
-msgid "its value is used by another record now"
-msgstr ""
-
 #, python-format
 msgid "%(count)s payment(s) stay but lose what they were for:"
+msgstr ""
+
+msgid ""
+"These people are not told automatically. Contact each one, and refund them "
+"where needed."
 msgstr ""
 
 msgid "removed by the restore"
@@ -9546,6 +9725,9 @@ msgid "was refunded, or has a refund waiting, and comes back as paid"
 msgstr ""
 
 msgid "goes back to how it was before the payment"
+msgstr ""
+
+msgid "Also deleted, because they belong to records that go:"
 msgstr ""
 
 #, python-format
@@ -9586,6 +9768,24 @@ msgid ""
 msgstr ""
 
 msgid "Stripe Connect"
+msgstr ""
+
+#, python-format
+msgid ""
+"Files that would be missing after this restore, because they are damaged or "
+"missing in the backup and the storage has no intact copy: %(files)s."
+msgstr ""
+
+msgid "These records lose them:"
+msgstr ""
+
+msgid ""
+"Station devices (kiosk, check-in) of this space must be set up again "
+"afterwards."
+msgstr ""
+
+#, python-format
+msgid "Stations: %(stations)s."
 msgstr ""
 
 msgid "After this restore nobody can manage the whole space."
@@ -9640,6 +9840,12 @@ msgstr ""
 msgid "needs a record that was deleted since"
 msgstr ""
 
+msgid "the loan link would no longer match"
+msgstr ""
+
+msgid "its value is used by another record now"
+msgstr ""
+
 msgid "a permanent record"
 msgstr ""
 
@@ -9665,6 +9871,10 @@ msgid "to restore this space"
 msgstr ""
 
 #, python-format
+msgid "Restore without these %(files)s files"
+msgstr ""
+
+#, python-format
 msgid "Restore %(name)s"
 msgstr ""
 
@@ -9683,6 +9893,16 @@ msgid ""
 msgstr ""
 
 msgid "Kept as people left it after the backup:"
+msgstr ""
+
+#, python-format
+msgid "Restored without %(files)s files that were damaged or missing."
+msgstr ""
+
+#, python-format
+msgid ""
+"The safety backup taken before this restore lacks %(files)s files that were "
+"already gone from the storage."
 msgstr ""
 
 #, python-format
@@ -14704,6 +14924,14 @@ msgstr ""
 msgid "Team reinstated"
 msgstr ""
 
+msgid ""
+"This prize was paid again after the money came back. Reverse the later "
+"payout first."
+msgstr ""
+
+msgid "The recorded repayment was voided"
+msgstr ""
+
 msgid "Only a cash prize the space pays can be split."
 msgstr ""
 
@@ -19597,19 +19825,19 @@ msgid "{{ makerspace.name }} request approved"
 msgstr ""
 
 msgid ""
-"Your makerspace request #{{ request.id }} has been approved.{% if "
-"request.return_due_at %}\n"
+"Your makerspace request #{{ request.id }} has been approved.{% if request."
+"return_due_at %}\n"
 "\n"
-"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
-"{{ request.return_due_at|date:'T' }}{% endif %}"
+"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
+"return_due_at|date:'T' }}{% endif %}"
 msgstr ""
 
 msgid "{{ makerspace.name }} request rejected"
 msgstr ""
 
 msgid ""
-"Your makerspace request #{{ request.id }} was rejected.{% if "
-"request.rejection_reason %}\n"
+"Your makerspace request #{{ request.id }} was rejected.{% if request."
+"rejection_reason %}\n"
 "\n"
 "Reason: {{ request.rejection_reason }}{% endif %}"
 msgstr ""
@@ -19621,8 +19849,8 @@ msgid ""
 "Your approved makerspace request #{{ request.id }} has been handed out.{% if "
 "request.return_due_at %}\n"
 "\n"
-"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
-"{{ request.return_due_at|date:'T' }}{% endif %}"
+"Return by: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
+"return_due_at|date:'T' }}{% endif %}"
 msgstr ""
 
 msgid "{{ makerspace.name }} request returned"
@@ -19642,11 +19870,11 @@ msgid "{{ makerspace.name }} return reminder"
 msgstr ""
 
 msgid ""
-"Your makerspace request #{{ request.id }} is due for return.{% if "
-"request.return_due_at %}\n"
+"Your makerspace request #{{ request.id }} is due for return.{% if request."
+"return_due_at %}\n"
 "\n"
-"Return due: {{ request.return_due_at|date:'DATETIME_FORMAT' }} "
-"{{ request.return_due_at|date:'T' }}{% endif %}"
+"Return due: {{ request.return_due_at|date:'DATETIME_FORMAT' }} {{ request."
+"return_due_at|date:'T' }}{% endif %}"
 msgstr ""
 
 msgid "{{ makerspace.name }} hardware request #{{ request.id }} submitted"
@@ -19930,20 +20158,20 @@ msgid ""
 "\n"
 "Status: {{ print_request.status }}\n"
 "Title: {{ print_request.title }}\n"
-"Requester: {% firstof print_request.requester_name "
-"print_request.requester.username %}{% if print_request.contact_email %}\n"
-"Email: {{ print_request.contact_email }}{% elif "
-"print_request.requester.email %}\n"
-"Email: {{ print_request.requester.email }}{% endif %}{% if "
-"print_request.contact_phone %}\n"
-"Phone: {{ print_request.contact_phone }}{% endif %}{% if "
-"print_request.material %}\n"
+"Requester: {% firstof print_request.requester_name print_request.requester."
+"username %}{% if print_request.contact_email %}\n"
+"Email: {{ print_request.contact_email }}{% elif print_request.requester."
+"email %}\n"
+"Email: {{ print_request.requester.email }}{% endif %}{% if print_request."
+"contact_phone %}\n"
+"Phone: {{ print_request.contact_phone }}{% endif %}{% if print_request."
+"material %}\n"
 "Material: {{ print_request.material }}{% endif %}{% if print_request.color "
 "%}\n"
 "Color: {{ print_request.color }}{% endif %}\n"
 "Quantity: {{ print_request.quantity }}{% if print_request.reason %}\n"
-"Reason: {{ print_request.reason }}{% endif %}{% if "
-"print_request.reprint_of_id %}\n"
+"Reason: {{ print_request.reason }}{% endif %}{% if print_request."
+"reprint_of_id %}\n"
 "Reprint of: #{{ print_request.reprint_of_id }}{% endif %}"
 msgstr ""
 
@@ -19952,10 +20180,10 @@ msgstr ""
 
 msgid ""
 "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) is offline.\n"
-"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} "
-"{{ device.last_seen_at|date:'T' }}\n"
-"Offline since: {{ device.offline_since|date:'DATETIME_FORMAT' }} "
-"{{ device.offline_since|date:'T' }}"
+"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device."
+"last_seen_at|date:'T' }}\n"
+"Offline since: {{ device.offline_since|date:'DATETIME_FORMAT' }} {{ device."
+"offline_since|date:'T' }}"
 msgstr ""
 
 msgid "Device recovered: {{ device.name }}"
@@ -19964,8 +20192,8 @@ msgstr ""
 msgid ""
 "Device {{ device.name }} ({{ device.kind }}, {{ device.id }}) has "
 "recovered.\n"
-"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} "
-"{{ device.last_seen_at|date:'T' }}"
+"Last seen: {{ device.last_seen_at|date:'DATETIME_FORMAT' }} {{ device."
+"last_seen_at|date:'T' }}"
 msgstr ""
 
 msgid "Machine needs attention: {{ device.name }}"
@@ -19989,8 +20217,8 @@ msgid "Access denied at {{ device.name }}"
 msgstr ""
 
 msgid ""
-"A member was denied access at the device {{ device.name }} "
-"({{ device.id }}).\n"
+"A member was denied access at the device {{ device.name }} ({{ device."
+"id }}).\n"
 "See the access log in the staff console for the reason."
 msgstr ""
 
@@ -20028,8 +20256,8 @@ msgstr ""
 
 msgid ""
 "<p>Your {{ document.label|lower }} {{ document.number }} is available.</"
-"p><p>{{ document.currency }} {{ document.amount }}</p><p><a "
-"href=\"{{ download_url }}\">Download your document</a></p>"
+"p><p>{{ document.currency }} {{ document.amount }}</p><p><a href="
+"\"{{ download_url }}\">Download your document</a></p>"
 msgstr ""
 
 msgid "{{ makerspace.name }} event #{{ event.id }} {{ event_label }}"
@@ -20193,8 +20421,8 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Booking {% if event_name == 'restored' %}restored{% else %}"
-"{{ booking.status }}{% endif %}: {{ booking.space.name }}"
+"Booking {% if event_name == 'restored' %}restored{% else %}{{ booking."
+"status }}{% endif %}: {{ booking.space.name }}"
 msgstr ""
 
 msgid ""
@@ -20253,8 +20481,8 @@ msgid ""
 "Active: {{ schedule.is_active }}\n"
 "{% endif %}{% if log %}Log: #{{ log.id }}\n"
 "Summary: {{ log.summary }}\n"
-"Performed at: {{ log.performed_at|date:'DATETIME_FORMAT' }} "
-"{{ log.performed_at|date:'T' }}\n"
+"Performed at: {{ log.performed_at|date:'DATETIME_FORMAT' }} {{ log."
+"performed_at|date:'T' }}\n"
 "{% if log.parts_note %}Parts note: {{ log.parts_note }}\n"
 "{% endif %}{% endif %}"
 msgstr ""
@@ -20368,8 +20596,8 @@ msgid ""
 msgstr ""
 
 msgid ""
-"{{ makerspace.name }} could not erase your membership data. {% if "
-"decision.note %}Their note: {{ decision.note }}{% endif %}"
+"{{ makerspace.name }} could not erase your membership data. {% if decision."
+"note %}Their note: {{ decision.note }}{% endif %}"
 msgstr ""
 
 msgid ""
@@ -20394,8 +20622,8 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Membership #{{ subject.id }}: {{ event_label }}. Status: "
-"{{ subject.status }}."
+"Membership #{{ subject.id }}: {{ event_label }}. Status: {{ subject."
+"status }}."
 msgstr ""
 
 msgid "Stock item #{{ subject.id }} ({{ subject.name }}): {{ event_label }}."
@@ -20412,10 +20640,9 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Your payment #{{ subject.id }}: {{ event_label }}. Amount: "
-"{{ subject.amount }} {{ subject.currency }}. {% if subject.due_date %}Due: "
-"{{ subject.due_date }}. {% endif %}Review your payment history at "
-"{{ makerspace.name }}."
+"Your payment #{{ subject.id }}: {{ event_label }}. Amount: {{ subject."
+"amount }} {{ subject.currency }}. {% if subject.due_date %}Due: {{ subject."
+"due_date }}. {% endif %}Review your payment history at {{ makerspace.name }}."
 msgstr ""
 
 msgid "Your membership at {{ makerspace.name }}: {{ event_label }}."
@@ -20428,8 +20655,8 @@ msgstr ""
 
 msgid ""
 "Your payment for {{ subject.name }} will be reviewed for a refund; staff "
-"will confirm the amount. Review your payment history at "
-"{{ makerspace.name }}."
+"will confirm the amount. Review your payment history at {{ makerspace."
+"name }}."
 msgstr ""
 
 msgid ""
@@ -20908,6 +21135,7 @@ msgstr ""
 msgid "Explicit messaging consent is required."
 msgstr ""
 
+#, python-brace-format
 msgid ""
 "Optional {start: HH:MM, end: HH:MM, timezone: IANA name}. Empty clears. "
 "Inbox records immediately; optional push/SMS/WhatsApp wait until quiet hours "
@@ -21582,6 +21810,11 @@ msgstr ""
 msgid ""
 "The nightly backup did not start: its record could not be created. The "
 "server log says why."
+msgstr ""
+
+msgid ""
+"An email may or may not have arrived: something failed after the mail "
+"service had it. Ask the person; if it did not arrive, start the action again."
 msgstr ""
 
 #, python-brace-format
@@ -24268,6 +24501,18 @@ msgstr ""
 msgid "Cover preview"
 msgstr ""
 
+#, python-brace-format
+msgid ""
+"{count} copy lies at a destination that is no longer connected: "
+"{destination}. The app cannot delete it. It holds the data until you delete "
+"it there."
+msgid_plural ""
+"{count} copies lie at a destination that is no longer connected: "
+"{destination}. The app cannot delete them. They hold the data until you "
+"delete them there."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid ""
 "Nothing was deleted. Choose this space in the list and use the action "
 "\"Purge selected archived makerspaces or aborted imports\"."
@@ -25335,6 +25580,7 @@ msgstr "The invitee must accept the invitation first."
 msgid "The invited member needs an active account."
 msgstr ""
 
+#, python-brace-format
 msgid "Use {number} or {number:N} exactly once."
 msgstr ""
 
@@ -26036,6 +26282,7 @@ msgstr ""
 msgid "A signature taken at the desk still counts. Check who gave it."
 msgstr ""
 
+#, python-brace-format
 msgid ""
 "Your guest pass at {space} is ready. It is valid until {until:%Y-%m-%d %H:"
 "%M} ({tz})."
@@ -27189,6 +27436,13 @@ msgstr ""
 msgid ""
 "ALL data and the audit trail for the selected makerspaces will be "
 "permanently destroyed. RETYPE each makerspace slug exactly to confirm purge."
+msgstr ""
+
+msgid ""
+"Backups of these makerspaces on this server expire on their own. Copies at "
+"connected destinations end at most 90 days from now. Backups of the whole "
+"server made before, here and at connected destinations, hold the data until "
+"they expire."
 msgstr ""
 
 #, python-format
@@ -28578,8 +28832,8 @@ msgid ""
 msgstr ""
 
 msgid ""
-"Automatic backups are set in the platform console, under \"Backup & "
-"restore\"."
+"Automatic backups are set in the platform console, under \"Backup & restore"
+"\"."
 msgstr ""
 
 msgid ""
@@ -28610,6 +28864,12 @@ msgid "Deployment backup is overdue."
 msgstr ""
 
 msgid "Deployment backup is current."
+msgstr ""
+
+#, python-brace-format
+msgid ""
+"The latest deployment backup is complete, but files are missing from the "
+"file storage: {count}."
 msgstr ""
 
 msgid "No active offsite destination is configured."
@@ -29170,10 +29430,10 @@ msgstr ""
 msgid "Its owner can no longer run this report."
 msgstr ""
 
-msgid "A scheduled report is paused"
+msgid "A space manager can take it over on the Reports page."
 msgstr ""
 
-msgid "A space manager can take it over on the Reports page."
+msgid "A scheduled report is paused"
 msgstr ""
 
 msgid "A scheduled report has a new owner"
@@ -30387,6 +30647,16 @@ msgstr ""
 msgid "Say why the entry is void."
 msgstr ""
 
+msgid ""
+"This entry belongs to a prize payout. Reverse the payout in the event's "
+"Judging tab instead."
+msgstr ""
+
+msgid ""
+"This entry belongs to a booked trip. Cancel the booking in the event's "
+"Travel support tab instead."
+msgstr ""
+
 msgid "Use refunded=true or leave it out."
 msgstr ""
 
@@ -31128,6 +31398,32 @@ msgid "Receipt"
 msgstr ""
 
 msgid "A SAC code is 4 to 8 digits."
+msgstr ""
+
+msgid "Money was reported that could not be booked"
+msgstr ""
+
+msgid "a payment"
+msgstr ""
+
+msgid "a refund"
+msgstr ""
+
+msgid "a dispute"
+msgstr ""
+
+#, python-format
+msgid ""
+"%(provider)s reports %(kind)s of %(amount)s (reference %(reference)s) that "
+"could not be booked here. Check it in the provider's dashboard and record it "
+"by hand."
+msgstr ""
+
+msgid "Money for a space that has moved"
+msgstr ""
+
+#, python-format
+msgid "%(space)s has moved to another server. Book this on the new server."
 msgstr ""
 
 msgid "Invalid Stripe webhook signature."
@@ -32684,6 +32980,13 @@ msgid ""
 "scoped-pii-encryption.md."
 msgstr ""
 
+#, python-format
+msgid "%(count)d upload is still being checked. Try again in a few minutes."
+msgid_plural ""
+"%(count)d uploads are still being checked. Try again in a few minutes."
+msgstr[0] ""
+msgstr[1] ""
+
 msgid ""
 "This space was opened again here, so its switch-over receipt is withdrawn. "
 "Export the space again to move it."
@@ -33022,10 +33325,6 @@ msgstr ""
 msgid ""
 "Do not import the exported file afterwards: later changes are not in it. "
 "Export again to move the space."
-msgstr ""
-
-#, python-format
-msgid "Type %(name)s to confirm"
 msgstr ""
 
 #, python-format
@@ -35176,9 +35475,9 @@ msgstr ""
 
 #, python-format
 msgid ""
-"If this wasn't you, your password is known to someone else: <a "
-"href=\"%(reset_link)s\" style=\"color:#16161c;\">reset it now</a>. Never "
-"share this code."
+"If this wasn't you, your password is known to someone else: <a href="
+"\"%(reset_link)s\" style=\"color:#16161c;\">reset it now</a>. Never share "
+"this code."
 msgstr ""
 
 #, python-format
@@ -35253,9 +35552,3 @@ msgstr ""
 #, python-format
 msgid "It works once and expires in %(hours)s hours. Never share it."
 msgstr ""
-
-msgid "Name not carried over by the move"
-msgstr "Name not carried over by the move"
-
-msgid "Actor"
-msgstr "Actor"

@@ -75,9 +75,9 @@ def saved_dob(*, actor_id, version):
 
 
 def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers=None, keep_ages=False,
-            staff_edit=None):
+            answer_edit=None):
     """`keep_ages`: a stored age that this edit does not send stays as it is, instead of being worked out again.
-    `staff_edit`: the same for every stored answer that staff were not shown (`staff_edit.StaffEdit`)."""
+    `answer_edit`: what else this edit keeps, and for whom (`staff_edit.StaffEdit`, `OwnEdit`)."""
     from apps.events.models_event import Event
     event = Event.objects.select_related("makerspace").get(pk=subject.event_id)
     require_member(actor_id)
@@ -103,7 +103,7 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
                        context={**context, "subject": subject})
     if callable(previous_answers):
         previous_answers = previous_answers()  # a mapped read, only after the admission above
-    held = staff_edit.kept.held if staff_edit else {}
+    held = answer_edit.kept.held if answer_edit else {}
     original = form_descriptor(event, schema or [])
     if not isinstance(payload, dict):
         raise ValidationError({"code": "invalid_form_payload", "fields": {"form": [gettext("Use an object.")]}})
@@ -151,7 +151,7 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
             question["required"] = False
         data["save_choices"] = {key: False for key in data.get("save_choices", {})}
     validated = validate_submission(schema=validation_schema, payload=data, subject=subject, held=held,
-                                    uncompared=staff_edit.unseen if staff_edit else ())
+                                    uncompared=answer_edit.uncompared if answer_edit else ())
     # Draft validation relaxes requiredness only; bind the actual authored schema.
     form_hash = digest(original)
     provisional = validated.snapshot_with_derivations({qid: 1 for qid in validated.derivations}) if validated.derivations else validated.snapshot
@@ -161,7 +161,7 @@ def prepare(*, actor_id, subject, schema, payload, submit=True, previous_answers
     def completed(answers):
         from .answer_merge import with_kept_ages
         answers = with_kept_ages(answers, kept, original, validated.visible_question_ids)
-        return staff_edit.finish(answers) if staff_edit else answers
+        return answer_edit.finish(answers) if answer_edit else answers
     provisional = completed(provisional)
     sources = prepare_derivations(actor_id=actor_id, subject=subject, derivations=validated.derivations,
         visible_question_ids=validated.visible_question_ids, form_sha256=form_hash,

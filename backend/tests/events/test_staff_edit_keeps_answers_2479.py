@@ -169,3 +169,25 @@ def test_a_version_one_form_keeps_what_it_no_longer_asks(desk):
         assert {key: value["value"] for key, value in _values(row).items()} == {"team": "New", "size": "L", "old": "Kept"}
     assert client.patch(url, {"custom_answers": {"team": "New", "size": "M"}}, format="json").status_code == 200
     assert _values(row)["size"]["value"] == "M" and _values(row)["old"]["value"] == "Kept"
+
+
+CLOSED = {"disclosure": {"organizer": False, "reviewer": False, "judge": False}}
+
+
+@pytest.mark.parametrize("staff_first", [True, False], ids=["marked by a staff edit", "never marked"])
+@pytest.mark.parametrize("marks", [CLOSED, PRIVATE], ids=["closed", "private"])
+def test_the_members_edit_of_one_answer_opens_no_other(desk, marks, staff_first):
+    """The question is open today; the answer was given while it was closed."""
+    space, event, member, row, staff, url = desk
+    publish(event, staff, [FORM["questions"][0], note_question(**marks)], revision=1)
+    answered(row, note_question(**marks), {"value": "Nuts"})
+    event = publish(event, staff, [FORM["questions"][0], note_question(printable=True)])
+    if staff_first:
+        assert client_for(staff).patch(url, _body({"team": "New"}), format="json").status_code == 200
+    own = reverse("member-event-registration-answers", args=[space.pk, row.pk])
+    for name in ("Newer", "Newest"):
+        assert client_for(member).patch(own, _body({"team": name}), format="json").status_code == 200
+        assert _values(row)["note"]["value"] == "Nuts" and reading(event, row)[0][0]["withheld"] is True
+    assert bool(reading(event, row)[1]) is (marks is PRIVATE)
+    assert client_for(member).patch(own, _body({"note": "Milk"}), format="json").status_code == 200
+    assert reading(event, row)[0][0]["value"] == "Milk"  # given again, under the promise of today's form

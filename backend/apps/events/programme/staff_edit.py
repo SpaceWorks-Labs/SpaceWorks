@@ -1,4 +1,4 @@
-"""One staff edit of a registration's answers: what it does not show stays stored (decisions 2331 and 2479)."""
+"""One edit of a registration's answers: what it does not show staff stays stored and closed (2331 and 2479)."""
 from apps.events.answer_disclosure import hidden_answers, listed_answers
 from apps.forms_schema.answer_listing import snapshot_rows
 from apps.forms_schema.kept_answers import KeptAnswers, kept_answers, with_kept_answers
@@ -8,7 +8,7 @@ from apps.forms_schema.questions import form_questions, is_versioned
 class StaffEdit:
     def __init__(self, event):
         self.event, self.stored, self.kept = event, None, KeptAnswers()
-        self.private, self.unseen = {}, frozenset()
+        self.private, self.unseen, self.uncompared = {}, frozenset(), frozenset()
 
     def read(self, stored, sent):
         """The stored answers, read after the admission. -> the same answers."""
@@ -19,7 +19,7 @@ class StaffEdit:
         self.stored = stored
         self.private = {row["id"]: row for row in snapshot_rows(listed_answers(self.event, stored)) if row.get("withheld")}
         hidden = hidden_answers(self.event, stored)
-        self.unseen = frozenset(hidden - set(sent))  # kept without comparing them with anything staff send
+        self.unseen = self.uncompared = frozenset(hidden - set(sent))  # never compared with anything staff send
         self.kept = kept_answers(form, stored, sent, unseen=hidden, hold_unseen=not is_versioned(form))
         return stored
 
@@ -36,6 +36,17 @@ class StaffEdit:
         return {**merged, "answers": [
             {**row, "shared": False, **({"sensitive": True} if self.private[row["id"]].get("sensitive") else {})}
             if row["id"] in opened else row for row in rows]} if opened else merged
+
+
+class OwnEdit(StaffEdit):
+    """The member's own edit: an answer that was closed to staff and that the member does not send stays closed, also
+    when its question is open today. One the member sends again is given under the promise of today's form."""
+
+    def read(self, stored, sent):
+        self.stored = stored
+        self.private = {row["id"]: row for row in snapshot_rows(listed_answers(self.event, stored)) if row.get("withheld")}
+        self.unseen = frozenset(set(self.private) - set(sent if isinstance(sent, dict) else {}))
+        return stored
 
 
 def edited_legacy_answers(event, stored, sent):

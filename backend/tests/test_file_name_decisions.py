@@ -68,6 +68,7 @@ KNOWN = {
     "scripts/check_i18n_literals.py": (1, "skips admin files; the move rewrites it to the flat name, so the same files are skipped"),
     "tests/admin_api/staff_name_walk.py": (2, "skips admin files by flat name; the move rewrites it"),
     "tests/admin_api/test_console_census_cx9_wp1r3d.py": (1, "app prefix admin_api, which the move does not rename"),
+    "tests/api_r2/test_mobile_api_document.py": (1, "finds the test files the document names; a renamed one leaves its word unfound and fails"),
     "tests/devices/test_shared_write_routes.py": (2, "'.models' is in both models_x and models.x"),
     "tests/docs/test_docs_name_real_things.py": (1, "skips __init__ only, which keeps its name"),
     "tests/event_reimbursements/test_own_steps_b22.py": (1, "compares listed names; a stale one fails the test"),

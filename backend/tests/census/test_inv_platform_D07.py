@@ -155,9 +155,11 @@ def test_platform_family_route_is_superadmin_only_and_names_its_object(op, role_
     world = role_matrix_world
     manager = world.actors["space_manager"]
     local = from_objects(world.home, manager, world.base.rows[world.home.pk], world.base.clients)
-    prepared = prepare(op, local, transport="browser")
-    if op.bare_name in PII_WINDOW_ROUTES:  # decision 2235: a move export needs the superadmin's open personal-data window
+    # Decision 2235: a move export needs the superadmin's open personal-data window. It opens before the list of people
+    # is approved, as on the screen: opening it adds the opener to that list, and a changed list is refused.
+    if op.bare_name in PII_WINDOW_ROUTES:
         open_window(world.home)
+    prepared = prepare(op, local, transport="browser")
     with rollback_block():  # 1. the platform control succeeds
         response = send(platform_client, op, body=prepared.body, query=prepared.query, bindings=prepared.bindings)
         transaction.set_rollback(True)

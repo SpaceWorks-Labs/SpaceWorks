@@ -4,6 +4,7 @@ from django.db import connection
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.audit.models import AuditLog
 from apps.operations.models_report_schedules import ReportSchedule
 from apps.operations.report_registry import REPORT_REGISTRY
 from tests.account_split.sweep_helpers import make_role_account
@@ -17,8 +18,9 @@ FEATURES = schedule_features()
 
 
 def _definition(feature):
-    """The definition carrying this capability, written from the registry rather than the reader."""
-    return sorted((d for d in REPORT_REGISTRY.values() if d.required_feature == feature), key=lambda d: d.key)[0]
+    """A report carrying this capability, a schedulable one if any, written from the registry, not the reader."""
+    carrying = (d for d in REPORT_REGISTRY.values() if d.required_feature == feature)
+    return sorted(carrying, key=lambda d: (not d.schedulable, d.key))[0]
 
 
 def _world(feature):
@@ -42,11 +44,20 @@ def test_schedule_claim_reads_the_reports_capability_both_ways(feature):
     assert connection.get_autocommit()
     space, schedule = _world(feature)
 
+    skips = AuditLog.objects.filter(makerspace=space, action='report_schedule.skipped').order_by('pk')
+
     def call():
         counts = {'delivered': 0, 'failed': 0, 'skipped': 0}
+        before = set(skips.values_list('pk', flat=True))
         claimed = _claim(schedule.pk, timezone.now(), True, counts)
-        return (claimed.pk if claimed else None, counts['skipped'])
-    reader_cycle(space, 'feature:' + feature, call, expected_on=(schedule.pk, 0), expected_off=(None, 1),
+        reasons = [row.meta.get('reason') for row in skips.all() if row.pk not in before]
+        return (claimed.pk if claimed else None, counts['skipped'], reasons)
+    # Some capabilities carry only reports that cannot be scheduled: mailing them would pass their data on, so the
+    # serializer refuses to create such a schedule, and a row written directly, as here, is skipped as
+    # "report_unavailable". Releases 0.9.2 and 0.9.3 have none of those reports, so an update brings no such schedule.
+    # With the switch off the capability stops the claim first, without an audit row.
+    runs = (schedule.pk, 0, []) if _definition(feature).schedulable else (None, 1, ['report_unavailable'])
+    reader_cycle(space, 'feature:' + feature, call, expected_on=runs, expected_off=(None, 1, []),
                  readers={SCHEDULE_CLAIM})
 
 

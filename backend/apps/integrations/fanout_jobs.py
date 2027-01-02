@@ -45,6 +45,7 @@ _in_job = ContextVar("fanout_in_job", default=False)
 
 from .fanout_attempt import attempt, holding_shell, job_transaction, recipient_outcomes, stable_event_key as stable_event_key  # noqa: E402
 from .fanout_codec import SubjectGone, _decode, _encode  # noqa: E402
+from .fanout_space import _makerspace_of  # noqa: E402
 
 
 def _in_worker():
@@ -58,39 +59,6 @@ def defer_enabled():
     return not (_in_job.get() or _in_worker() or free_profile()
                 or getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False)
                 or not getattr(settings, "NOTIFICATION_FANOUT_VIA_CELERY", True))
-
-
-_HOPS = ("event", "order", "request", "registration", "team", "project", "assignment", "obligation", "programme",
-         "series", "booking", "membership", "invitation", "campaign", "payout", "claim", "award")
-
-
-def _space_of(value, depth=2):
-    from apps.makerspaces.models import Makerspace
-    if isinstance(value, Makerspace):
-        return value
-    if not isinstance(value, models.Model):
-        return None
-    space = getattr(value, "makerspace", None)
-    if isinstance(space, Makerspace):
-        return space
-    space_id = getattr(value, "makerspace_id", None)
-    if isinstance(space_id, int):
-        return Makerspace.objects.filter(pk=space_id).first()
-    if depth:
-        for hop in _HOPS:
-            related = getattr(value, hop, None)
-            found = _space_of(related, depth - 1) if isinstance(related, models.Model) else None
-            if found is not None:
-                return found
-    return None
-
-
-def _makerspace_of(args, kwargs):
-    for value in (*args, *kwargs.values()):
-        found = _space_of(value)
-        if found is not None:
-            return found
-    return None
 
 
 def register(function, *, admit=None):

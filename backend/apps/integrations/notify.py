@@ -1,7 +1,6 @@
 """Fail-safe lifecycle notification fan-out."""
 
 import logging
-from dataclasses import dataclass, field
 from uuid import uuid4
 
 from django.db import transaction
@@ -13,6 +12,7 @@ from apps.integrations import notification_rules
 from apps.integrations.chat_templates import render_chat_text
 from apps.integrations.dispatch import dispatch_email  # noqa: F401 - tests patch notify.dispatch_email
 from .notify_legs import _lock_leg, _mark_leg, _send_email_leg
+from .notify_types import EmailDelivery as EmailDelivery, LifecyclePayload, NotificationResult
 from apps.integrations.dispatch_channels import dispatch_channel
 from apps.integrations.lifecycle_data import lifecycle_data
 from apps.integrations.models import (
@@ -27,49 +27,6 @@ from .notification_cloud_fanout import UnsupportedFanout
 from apps.operations.cloud_jobs.contracts import BudgetExpired, GuardLost
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class EmailDelivery:
-    to_email: str
-    subject: str
-    text_body: str
-    html_body: str = ""
-    audience: str = "staff"
-    target: str = ""
-    stream: str = ""
-    mute_event: str = ""
-    persist_body: bool = True
-    user_id: int | None = None
-    source_kind: str = ""
-    source_id: int | None = None
-    source_metadata: dict = field(default_factory=dict)
-
-
-@dataclass(frozen=True)
-class LifecyclePayload:
-    text: str
-    emails: tuple[EmailDelivery, ...] = ()
-    # Scope resolved from the subject by build(); scoped destinations require a match.
-    scope: object | None = None
-    # Staff-audience template variables for an editable chat body. `None` means this
-    # adapter has no editable chat wording yet and `text` is sent verbatim — which is
-    # also what happens when a space has authored no ChatTemplate row.
-    context: dict | None = None
-    # Explicit domain IDs only; template contexts can contain contact fields and secrets.
-    data: dict = field(default_factory=dict)
-    staff_channels_enabled: bool = True
-    inbox: tuple = ()
-    # Internal source identity, separate from the public numeric-ID payload.
-    source: dict = field(default_factory=dict)
-    chat_text: str | None = None
-
-
-@dataclass(frozen=True)
-class NotificationResult:
-    scheduled: bool
-    delivered_counts: dict[str, int] = field(default_factory=dict)
-    failed_counts: dict[str, int] = field(default_factory=dict)
 
 
 def _increment(counts, channel):

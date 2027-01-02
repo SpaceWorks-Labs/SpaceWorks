@@ -115,7 +115,9 @@ def _save(label, made, rng, **columns):
     for name, value in marks.items():
         setattr(row, name, value)
     if connection.vendor == "sqlite":  # may have been set up without the checks that PostgreSQL has
-        row.validate_constraints()
+        for constraint in model._meta.constraints:
+            if isinstance(constraint, models.CheckConstraint):
+                constraint.validate(model, row)
     row.save(force_insert=True)
     return row
 

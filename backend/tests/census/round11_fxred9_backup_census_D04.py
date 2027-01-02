@@ -46,6 +46,19 @@ def prunable(invoke, case, patch):
     assert BackupArchive.objects.filter(pk=frozen.pk, status="running").exists()
 
 
+def moves(invoke, case, patch):
+    """A move that still runs holds its lease; from the instant the lease ends nothing waits for it."""
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate as Gate
+
+    world, end = seed_world(case.now), case.bounds[1]
+    Gate.objects.update_or_create(makerspace=world.space, defaults={
+        "state": "quiesced", "purpose": "migration", "owner_id": Gate.new_owner_id(),
+        "heartbeat_at": end - timedelta(minutes=5), "lease_expires_at": end})
+    for at, runs in ((end - EDGE, True), (end, False), (end + EDGE, False)):
+        freeze(patch, at)
+        assert invoke().filter(makerspace=world.space).exists() is runs
+
+
 def rollback(invoke, case, patch, *, single):
     from django.conf import settings
 
@@ -156,6 +169,7 @@ CASES = {
     key(module, operation): callable_case(key(module, operation), exercise)
     for module, operation, exercise in (
         ("backup.services_access", "_prunable_archives", prunable),
+        ("backup.services_access", "running_moves", moves),
         ("backup.object_restore_cleanup", "cleanup_expired_rollback_objects",
          lambda invoke, case, patch: rollback(invoke, case, patch, single=False)),
         ("backup.object_restore_cleanup", "_clean_row", lambda invoke, case, patch: rollback(invoke, case, patch, single=True)),

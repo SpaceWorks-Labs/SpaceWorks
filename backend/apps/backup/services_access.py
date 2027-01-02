@@ -159,6 +159,13 @@ def archives_without_active_restores():
     )
 
 
+def running_moves():
+    """Gates of a move or exit copy that still runs: an audit entry would change what it has frozen."""
+    return Gate.objects.filter(
+        state__in=(Gate.State.DRAINING, Gate.State.QUIESCED), lease_expires_at__gt=timezone.now(),
+    ).exclude(purpose=Gate.Purpose.BACKUP)
+
+
 def _prunable_archives():
     """Expired archives, except the newest good one of the platform and of each space.
 
@@ -166,10 +173,8 @@ def _prunable_archives():
     Only a move or exit copy that still runs makes its space wait, since the audit entry would change what was
     frozen. A backup's own pause does not: it copies the database from one snapshot.
     """
-    now = timezone.now()
-    moving = Gate.objects.filter(state__in=(Gate.State.DRAINING, Gate.State.QUIESCED), lease_expires_at__gt=now)
-    expired = archives_without_active_restores().filter(expires_at__lte=now).exclude(
-        makerspace_id__in=moving.exclude(purpose=Gate.Purpose.BACKUP).values("makerspace_id"))
+    expired = archives_without_active_restores().filter(expires_at__lte=timezone.now()).exclude(
+        makerspace_id__in=running_moves().values("makerspace_id"))
     return expired.filter(
         Q(status=BackupArchive.Status.FAILED) | Q(pk__in=superseded_archives(expired).values("pk")))
 

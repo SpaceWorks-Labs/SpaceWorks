@@ -29,7 +29,7 @@ WRITERS = (
     ('apps/backup/archive_integrity.py::mark_damaged', '5d8b1a94d33fc7912ac9142be26a68fa2034703d36866a7a8c9f18515404ba28'),
     ('apps/backup/key_copies.py::confirm_key_copy', '577954fa4f1572f89eece5d9e297fe24d68d2d26083dadca5354b50cf95b569c'),
     ('apps/backup/nightly_turns.py::note_repeated_failure', '9e946c20e577199e5ae1199050a273e56ac1a3e86d2b34819f1869f06cd268fe'),
-    ('apps/backup/object_restore_cleanup.py::_delete_locked', 'e44c0b876ae255028a969dc9cd95c32b450ce0679d8333e5b4742459efc3a4f7'),
+    ('apps/backup/object_restore_cleanup.py::_delete_locked', 'e3da9361eabfc686b50ce3e86cc2c8eece2f212ab0c676526f943b24e837cc69'),
     ('apps/backup/offsite_push.py::_suspect', '883f390d7921d94c2ebd7415aacbd9890cbfab7cccd9a43d44c2755845a44b2c'),
     ('apps/backup/offsite_retention.py::prune_offsite_copies', '9162b6d6bd3d8030b02b88c4e8e5449878882c5efc88a009ea102e96a80e4e83'),
     ('apps/backup/offsite_reverify.py::reverify_offsite_copies', '2ed3c5e9387b25a045e24d7782e57aae42dca08787be6ded92900962b827bc11'),

@@ -253,6 +253,11 @@ PRODUCTION_ALLOWLIST = {
                "a running move waits (_prunable_archives).")
               for operation, table in (("DELETE", "backup_backuparchive"), ("UPDATE", "backup_backuparchive"),
                                        ("INSERT", AUDIT_TABLE))),
+            *(("backup/object_restore_cleanup.py", "_delete_locked", operation, table,
+               "The seven-day copies of a server restore end in a closed space too, as 2477 says for backups; "
+               "a running move or import waits (_clean_row).")
+              for operation, table in (("DELETE", "backup_restorerollbackobject"), ("UPDATE", ROOT_TABLE),
+                                       ("INSERT", AUDIT_TABLE))),
             ("backup/services_access.py", "_claim_download", "UPDATE", "backup_backuparchive",
              "Spending a download link changes the archive row only, never the space."),
             ("backup/services_access.py", "_claim_download", "INSERT", AUDIT_TABLE,

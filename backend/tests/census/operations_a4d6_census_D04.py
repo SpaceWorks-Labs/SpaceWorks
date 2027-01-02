@@ -4,6 +4,7 @@ OPERATIONS = {
     'apps/backup/moved_spaces.py::_goes_on': '42c5bfd8f7446866e50e5b5508fdfc411acf11b373116c2de566f28da2824a48',
     'apps/backup/nightly_turns.py::_tried_at': 'fdac028eccc127a149403f6edd134c664a04949e3ec09f228b65521d1bb56c3c',
     'apps/backup/services_lease.py::lease_is_live': 'a17f1116fb6026cb2405e05bdfcb1c5c61808f4c0ab80b6585e44b4125d8ef34',
+    'apps/backup/services_access.py::running_moves': 'cf3549f461513451e63a6327f599269334a0ce84267fec9446d60b858288ec42',
     'apps/backup/space_backup_schedule.py::_tell_of_missed_nights': '3882c33dfdb5ae6f2dd48e383ddaf67fcc135ec0f96e8c67447d61861d20dd39',
     'apps/bookings/overlap.py::confirmed_overlap': 'd8895fe6800f59a342c91e0d3abc0cf43faa0cdc51fa2b9e374a394e31ed7a5e',
     'apps/card_designs/photo_batch.py::_claim_expired': 'bf7d7726612cf8c961e6779aec44f3e3fc467e2c6216bc8a30007695e6d4185d',

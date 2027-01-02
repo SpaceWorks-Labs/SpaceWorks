@@ -88,6 +88,58 @@ def test_archived_rollback_cleanup_holds_authority_through_accounting(monkeypatc
     assert not RestoreRollbackObject.objects.filter(pk=row.pk).exists()
 
 
+def test_copies_end_in_every_closed_space_and_only_a_running_move_or_import_waits(monkeypatch, settings, tmp_path):
+    """The rule of decision 2477 for backups; a waiting space holds up none of the spaces behind it."""
+    from apps.audit.models import AuditLog
+    from apps.backup import storage
+    from apps.makerspaces.models import Makerspace
+    from apps.tenant_migration.models_source_gate import SourceMigrationGate as Gate
+
+    settings.BACKUP_OPS_DIR = tmp_path / "ops" / "work"
+    DeploymentRecoveryState.objects.update_or_create(pk=1, defaults={"mode": "normal", "active_restore": None})
+    deleted = []
+    monkeypatch.setattr(storage, "client", lambda: SimpleNamespace())
+    monkeypatch.setattr("apps.backup.object_restore.delete_all_versions", lambda _client, **values: deleted.append(values))
+    now, rows = timezone.now(), {}
+
+    def gate(space, state, purpose="migration", lease=timedelta(hours=1)):
+        Gate.objects.update_or_create(makerspace=space, defaults={
+            "state": state, "purpose": purpose, "owner_id": Gate.new_owner_id(), "heartbeat_at": now,
+            "lease_expires_at": now + lease})
+
+    for name, values in {
+        "moving": {}, "importing": {"lifecycle_state": "importing"}, "paused": {"lifecycle_state": "suspended"},
+        "archived": {"archived_at": now}, "aborted": {"lifecycle_state": "aborted"}, "moved-out": {},
+        "stalled-move": {}, "being-backed-up": {}, "open": {},
+    }.items():
+        space = Makerspace.objects.create(slug=f"copies-{name}", name=name, storage_bytes_used=23, **values)
+        _, row = recovery_row(RestoreOperation.Stage.COMPLETED, key=f"copies-{name}")
+        row.makerspace, row.size_bytes = space, 13
+        row.save(update_fields=["makerspace", "size_bytes"])
+        rows[name] = row
+    gate(rows["moving"].makerspace, "quiesced")
+    gate(rows["moved-out"].makerspace, "migrated_out")
+    gate(rows["stalled-move"].makerspace, "quiesced", lease=-timedelta(seconds=1))
+    gate(rows["being-backed-up"].makerspace, "quiesced", "backup")
+
+    def state():
+        left = {name for name, row in rows.items() if RestoreRollbackObject.objects.filter(pk=row.pk).exists()}
+        for name, row in rows.items():
+            row.makerspace.refresh_from_db()
+            assert row.makerspace.storage_bytes_used == (23 if name in left else 10), name
+            told = AuditLog.objects.filter(makerspace=row.makerspace, action="backup.rollback_object_pruned").count()
+            assert told == int(name not in left), name
+        return left
+
+    assert cleanup.cleanup_expired_rollback_objects() == 7
+    assert state() == {"moving", "importing"} and len(deleted) == 7
+
+    gate(rows["moving"].makerspace, "migrated_out")
+    Makerspace.objects.filter(pk=rows["importing"].makerspace_id).update(lifecycle_state="aborted")
+    assert cleanup.cleanup_expired_rollback_objects() == 2
+    assert not state() and len(deleted) == 9
+
+
 @pytest.mark.parametrize("limit, runs", [(100, 1), (1, 3)])
 def test_a_row_that_always_fails_does_not_stop_the_rows_behind_it(monkeypatch, settings, tmp_path, limit, runs):
     """Its failure used to roll the place in the list back with it, so every later run began at the same row."""

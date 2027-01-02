@@ -3,22 +3,20 @@
 import logging
 from contextlib import nullcontext
 
-from django.db import connection, transaction
+from django.db import transaction
 from django.utils import timezone
-from rest_framework.exceptions import NotFound
 
 from apps.audit import services as audit
 from apps.core.lock_order import lock_makerspace_rows
-from apps.core.makerspace_admission import archived_write_authority, retain_admission
 from apps.operations.cloud_jobs import bounded
 from apps.operations.models_cloud_jobs import CloudTaskState
 from apps.operations.sweep_isolation import keep_going
-from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
-from apps.tenant_migration.gate_locks import SOURCE_GATE_LOCK_NAMESPACE
+from apps.tenant_migration.gate_locks import try_acquire_shared
 from apps.tenant_migration.gate_runtime import has_tenant_lock_key
 
 from .models import DeploymentRecoveryState, RestoreOperation, RestoreRollbackObject
 from .operation_lock import OperationLockUnavailable, deployment_operation_lock
+from .services_access import running_moves
 
 logger = logging.getLogger(__name__)
 TERMINAL = (RestoreOperation.Stage.COMPLETED, RestoreOperation.Stage.RESTORED_QUARANTINED)
@@ -112,19 +110,18 @@ def _clean(candidates, *, limit, guard, scheduled):
 
 @transaction.atomic
 def _clean_row(object_id, makerspace_id, *, guard, scheduled):
+    """These copies end after seven days in every space, a closed one too (as decision 2477 says for backups).
+
+    Only a running move or import makes its own space wait for a later run.
+    """
     space = None
     if makerspace_id is not None:
-        if not has_tenant_lock_key(makerspace_id):
+        # With this lock no move starts before the clean-up of this file ends.
+        if not has_tenant_lock_key(makerspace_id) or not try_acquire_shared(makerspace_id):
             return False
-        with connection.cursor() as cursor:
-            cursor.execute("SELECT pg_try_advisory_xact_lock_shared(%s, %s)",
-                           [SOURCE_GATE_LOCK_NAMESPACE, makerspace_id])
-            if not cursor.fetchone()[0]:
-                return False
-        try:
-            space = lock_makerspace_rows((makerspace_id,), role="write", no_key=True,
-                                         archived_cleanup=(makerspace_id,)).get()
-        except (SourceMigrationGateClosed, NotFound):
+        space = lock_makerspace_rows((makerspace_id,), role="lock_only", no_key=True).first()
+        if (space is None or space.lifecycle_state == space.LifecycleState.IMPORTING
+                or running_moves().filter(makerspace_id=makerspace_id).exists()):
             return False
     row = RestoreRollbackObject.objects.select_for_update().filter(
         pk=object_id, makerspace_id=makerspace_id,
@@ -142,15 +139,7 @@ def _clean_row(object_id, makerspace_id, *, guard, scheduled):
         return False
     if RestoreOperation.objects.exclude(stage__in=RESTORE_CLEANUP_STAGES).exists():
         return False
-
-    if space is None:
-        authority = nullcontext()
-    elif space.archived_at is not None:
-        authority = archived_write_authority(space, "archived_cleanup")
-    else:
-        authority = retain_admission((space.pk,))
-    with authority:
-        return _delete_locked(row, restore, space, guard=guard, scheduled=scheduled)
+    return _delete_locked(row, restore, space, guard=guard, scheduled=scheduled)
 
 
 def _delete_locked(row, restore, space, *, guard, scheduled):
@@ -178,7 +167,7 @@ def _delete_locked(row, restore, space, *, guard, scheduled):
             client.close()
     _check(guard)
     if space is not None and row.size_bytes:
-        limits.free_storage(space, row.size_bytes)
+        limits.release_storage_locked(space, row.size_bytes)
     audit.record(None, "backup.rollback_object_pruned", makerspace=space, target=row,
                  meta={"restore_id": str(restore.pk), "size_bytes": row.size_bytes})
     row.delete()

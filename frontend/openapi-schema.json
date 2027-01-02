@@ -7685,7 +7685,7 @@
         "/api/v1/admin/audit-logs": {
             "get": {
                 "operationId": "api_v1_admin_audit_logs_list",
-                "description": "Tenant- and audit-reader-scoped rows, newest first, 24 per page. Decision 219(e): the superadmin and a Space Manager read the whole space; any other reader reads only the rows of the areas their actions open there. A reader is a VIEW_AUDIT holder or, since 219(e-1), a holder of an area action (for example manage_machines, manage_events, manage_bookings, manage_shop or a Technician action) without VIEW_AUDIT; handover-desk actions alone admit no one. `area` narrows further; an area the reader does not hold yields an empty page. `meta` is the presentation-catalogue projection, never the raw stored metadata; unknown or dynamically built actions expose `{}`. `start` is inclusive, `end` exclusive, and a start/end range may span at most 366 days. A valid but out-of-scope makerspace yields an empty page.",
+                "description": "Tenant- and audit-reader-scoped rows, newest first, 24 per page. Decision 219(e): the superadmin and a Space Manager read the whole space; any other reader reads only the rows of the areas their actions open there. A reader is a VIEW_AUDIT holder or, since 219(e-1), a holder of an area action (for example manage_machines, manage_events, manage_bookings, manage_shop or a Technician action) without VIEW_AUDIT; handover-desk actions alone admit no one. `area` narrows further; an area the reader does not hold yields an empty page. `meta` is the presentation-catalogue projection, never the raw stored metadata; unknown or dynamically built actions expose `{}`. `start` is inclusive, `end` exclusive, and a start/end range may span at most 366 days. A valid but out-of-scope makerspace yields an empty page. Entries about prize money, event payouts, travel support and the ledger entries behind them always count, but only a browser session reads who did them, their target and their details: elsewhere they carry `browser_only`, and no filter by `actor`, `person` or `target_id` finds them.",
                 "summary": "List audit log entries",
                 "parameters": [
                     {
@@ -19248,7 +19248,7 @@
             },
             "patch": {
                 "operationId": "api_v1_admin_event_registrations_answers_partial_update",
-                "description": "For a version 2 form only the answers sent change; an answer sent as null is cleared. A birth date staff do not see is refused with `owner_consent_required`, right or wrong.",
+                "description": "For a version 2 form only the answers sent change; an answer sent as null is cleared. An answer the current form no longer takes stays stored. A birth date staff do not see is refused with `owner_consent_required`, right or wrong. A change that touches a private answer needs a browser session: 403 `full_session_required`.",
                 "summary": "Edit validated custom registration answers",
                 "parameters": [
                     {
@@ -67464,6 +67464,7 @@
         "/api/v1/admin/events/{id}/peoples-choice/payouts/": {
             "get": {
                 "operationId": "api_v1_admin_events_peoples_choice_payouts_retrieve",
+                "description": "Staff commands about prize money: the same session as the lists they belong to, asked before anything else (224c).",
                 "summary": "List payable People's Choice winners",
                 "parameters": [
                     {
@@ -67632,7 +67633,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_events_peoples_choice_payouts_create",
-                "description": "Record a People's choice prize payout by hand (record_payment or the Event Manager); one L5 ledger expense. Reverse it on the L21b route.",
+                "description": "Record a People's choice prize payout by hand (record_payment or the Event Manager); one L5 ledger expense. Reverse it on the L21b route. 403 full_session_required outside an interactive browser session.",
                 "summary": "Record a People's Choice payout",
                 "parameters": [
                     {
@@ -68590,7 +68591,7 @@
         "/api/v1/admin/events/{id}/prize-awards/{award_id}/forfeit/": {
             "post": {
                 "operationId": "api_v1_admin_events_prize_awards_forfeit_create",
-                "description": "After the claim window: an unpaid prize or share is forfeited. No ledger effect.",
+                "description": "After the claim window: an unpaid prize or share is forfeited. No ledger effect. 403 full_session_required outside an interactive browser session.",
                 "summary": "Forfeit a prize or share",
                 "parameters": [
                     {
@@ -68798,7 +68799,7 @@
         "/api/v1/admin/events/{id}/prize-awards/{award_id}/fulfil/": {
             "post": {
                 "operationId": "api_v1_admin_events_prize_awards_fulfil_create",
-                "description": "A non-cash prize handed over or shipped, or a sponsor_direct prize the sponsor paid. Never a ledger entry.",
+                "description": "A non-cash prize handed over or shipped, or a sponsor_direct prize the sponsor paid. Never a ledger entry. 403 full_session_required outside an interactive browser session.",
                 "summary": "Record prize fulfilment",
                 "parameters": [
                     {
@@ -69006,7 +69007,7 @@
         "/api/v1/admin/events/{id}/prize-awards/{award_id}/split/": {
             "post": {
                 "operationId": "api_v1_admin_events_prize_awards_split_create",
-                "description": "Staff record a split the team agreed (every share confirmed). events.prize_claims. 409 payout_exists once a payout stands.",
+                "description": "Staff record a split the team agreed (every share confirmed). events.prize_claims. 409 payout_exists once a payout stands. 403 full_session_required outside an interactive browser session.",
                 "summary": "Record an agreed prize split",
                 "parameters": [
                     {
@@ -69570,7 +69571,7 @@
         "/api/v1/admin/events/{id}/prize-outcomes/{outcome_id}/resolve/": {
             "post": {
                 "operationId": "api_v1_admin_events_prize_outcomes_resolve_create",
-                "description": "Close a recovery: 'repaid' writes a ledger receipt (prize_recovery); 'waived' needs a note.",
+                "description": "Close a recovery: 'repaid' writes a ledger receipt (prize_recovery); 'waived' needs a note. 403 full_session_required outside an interactive browser session.",
                 "summary": "Resolve a prize recovery",
                 "parameters": [
                     {
@@ -69778,6 +69779,7 @@
         "/api/v1/admin/events/{id}/prize-payouts/": {
             "get": {
                 "operationId": "api_v1_admin_events_prize_payouts_retrieve",
+                "description": "Staff commands about prize money: the same session as the lists they belong to, asked before anything else (224c).",
                 "summary": "List prize payouts and payable awards",
                 "parameters": [
                     {
@@ -69946,7 +69948,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_events_prize_payouts_create",
-                "description": "Record a prize payout by hand (record_payment or the Event Manager); writes one L5 ledger expense. Never moves money.",
+                "description": "Record a prize payout by hand (record_payment or the Event Manager); writes one L5 ledger expense. Never moves money. 403 full_session_required outside an interactive browser session.",
                 "summary": "Record a prize payout",
                 "parameters": [
                     {
@@ -70146,7 +70148,7 @@
         "/api/v1/admin/events/{id}/prize-payouts/{payout_id}/reverse/": {
             "post": {
                 "operationId": "api_v1_admin_events_prize_payouts_reverse_create",
-                "description": "Append a reversal row and void the payout's ledger expense.",
+                "description": "Append a reversal row and void the payout's ledger expense. 403 full_session_required outside an interactive browser session.",
                 "summary": "Reverse a recorded prize payout",
                 "parameters": [
                     {
@@ -70733,7 +70735,7 @@
         "/api/v1/admin/events/{id}/prize-shares/{share_id}/verify/": {
             "post": {
                 "operationId": "api_v1_admin_events_prize_shares_verify_create",
-                "description": "Finance confirms a winner's payee details.",
+                "description": "Finance confirms a winner's payee details. 403 full_session_required outside an interactive browser session.",
                 "summary": "Verify the winner's payee details",
                 "parameters": [
                     {
@@ -74749,7 +74751,7 @@
         "/api/v1/admin/events/{id}/reimbursements/claims/{claim_id}/attendance-attestations/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_claims_attendance_attestations_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Attest claim attendance",
                 "parameters": [
                     {
@@ -74939,7 +74941,7 @@
         "/api/v1/admin/events/{id}/reimbursements/claims/{claim_id}/correct-decision/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_claims_correct_decision_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Correct a claim decision",
                 "parameters": [
                     {
@@ -75129,7 +75131,7 @@
         "/api/v1/admin/events/{id}/reimbursements/claims/{claim_id}/extend/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_claims_extend_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Extend a claim deadline",
                 "parameters": [
                     {
@@ -75319,7 +75321,7 @@
         "/api/v1/admin/events/{id}/reimbursements/claims/{claim_id}/receipt-allocation-overrides/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_claims_receipt_allocation_overrides_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Override receipt allocations",
                 "parameters": [
                     {
@@ -75509,7 +75511,7 @@
         "/api/v1/admin/events/{id}/reimbursements/claims/{claim_id}/review/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_claims_review_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication. Recommendations require review_reimbursements.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication. Recommendations require review_reimbursements.",
                 "summary": "Review a reimbursement claim",
                 "parameters": [
                     {
@@ -75698,7 +75700,7 @@
         "/api/v1/admin/events/{id}/reimbursements/crew-pool/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_crew_pool_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication. 409 crew_pool_exists; 404 feature_disabled when events.crew_claims is off.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication. 409 crew_pool_exists; 404 feature_disabled when events.crew_claims is off.",
                 "summary": "Create a crew budget pool",
                 "parameters": [
                     {
@@ -75880,7 +75882,7 @@
         "/api/v1/admin/events/{id}/reimbursements/programme/": {
             "get": {
                 "operationId": "api_v1_admin_events_reimbursements_programme_retrieve",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Read reimbursement programme",
                 "parameters": [
                     {
@@ -76031,7 +76033,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_programme_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Create reimbursement programme",
                 "parameters": [
                     {
@@ -76221,7 +76223,7 @@
             },
             "patch": {
                 "operationId": "api_v1_admin_events_reimbursements_programme_partial_update",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Update reimbursement programme",
                 "parameters": [
                     {
@@ -76751,7 +76753,7 @@
         "/api/v1/admin/events/{id}/reimbursements/requests/{request_id}/direct-booking/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_requests_direct_booking_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication. Never sends money: the space already paid the vendor.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication. Never sends money: the space already paid the vendor.",
                 "summary": "Record organiser-booked travel",
                 "parameters": [
                     {
@@ -76941,7 +76943,7 @@
         "/api/v1/admin/events/{id}/reimbursements/requests/{request_id}/direct-booking/cancel/": {
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_requests_direct_booking_cancel_create",
-                "description": "Host VIEW_FINANCE and a full browser session; mutations require recent session reauthentication.",
+                "description": "Host VIEW_FINANCE, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps); mutations require recent session reauthentication.",
                 "summary": "Cancel organiser-booked travel",
                 "parameters": [
                     {
@@ -77282,7 +77284,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_events_reimbursements_staff_claims_create",
-                "description": "Host VIEW_FINANCE or the review_reimbursements grant, and a full browser session. The claim becomes a `kind=staff` request funded from the event's pool (crew pool when there is one); 409 budget_exhausted when the pool cannot cover it, 409 staff_claim_registration_required when the person has no live registration, 404 feature_disabled when events.staff_claims is off.",
+                "description": "Host VIEW_FINANCE or the review_reimbursements grant, in the browser or on the staff member's own phone (403 full_session_required for access tokens and connected apps). The claim becomes a `kind=staff` request funded from the event's pool (crew pool when there is one); 409 budget_exhausted when the pool cannot cover it, 409 staff_claim_registration_required when the person has no live registration, 404 feature_disabled when events.staff_claims is off.",
                 "summary": "File an expense claim for staff",
                 "parameters": [
                     {
@@ -90235,6 +90237,7 @@
         "/api/v1/admin/events/{id}/stage-responses/{response_id}/finance/": {
             "get": {
                 "operationId": "api_v1_admin_events_stage_responses_finance_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Get a stage form response for finance",
                 "parameters": [
                     {
@@ -114657,7 +114660,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/activity": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_activity_list",
-                "description": "Audit entries of one makerspace, newest first, 24 per page, limited to the viewer's audit areas and, for a unit- or grouping-scoped viewer, to entries about members in their scope (plus their own actions). Filters: `actor`, `area`, `member` (membership id), `start` (inclusive), `end` (exclusive, range at most 366 days). A makerspace where the viewer has no staff standing is a 404.",
+                "description": "Audit entries of one makerspace, newest first, 24 per page, limited to the viewer's audit areas and, for a unit- or grouping-scoped viewer, to entries about members in their scope (plus their own actions). Filters: `actor`, `area`, `member` (membership id), `start` (inclusive), `end` (exclusive, range at most 366 days). An entry with `browser_only` names nobody here and is not found by `actor` or `member`. A makerspace where the viewer has no staff standing is a 404.",
                 "summary": "List the makerspace's activity feed",
                 "parameters": [
                     {
@@ -120936,7 +120939,7 @@
             },
             "post": {
                 "operationId": "api_v1_admin_makerspace_audit_verifications_create",
-                "description": "Always asynchronous: 202 with the new or deduplicated run (`deduplicated`), then poll `status_url`. One active run per makerspace (409 `audit_verification_busy`); at most 10,000 selected rows and bounded expanded work (400); throttled per user (429).",
+                "description": "Always asynchronous: 202 with the new or deduplicated run (`deduplicated`), then poll `status_url`. One active run per makerspace (409 `audit_verification_busy`); at most 10,000 selected rows and bounded expanded work (400); throttled per user (429). Filters by `actor` or `target_id` need a browser session.",
                 "summary": "Request asynchronous verification of the filtered audit rows",
                 "parameters": [
                     {
@@ -134121,7 +134124,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/finance/entries": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_finance_entries_list",
-                "description": "Space Managers and view_finance see every area; an area manager sees only their area (a Machine Manager only their machine types). Void entries are listed, marked, unless `include_void=false`.",
+                "description": "Space Managers and view_finance see every area; an area manager sees only their area (a Machine Manager only their machine types). Void entries are listed, marked, unless `include_void=false`. An entry that a workflow with a guarded screen recorded is left out where that screen is closed, and counted in `browser_only_entries`.",
                 "summary": "List expenses and other receipts in the caller's areas",
                 "parameters": [
                     {
@@ -134347,7 +134350,7 @@
                                 }
                             }
                         },
-                        "description": "`ledger_source_conflict`, `ledger_entry_voided`, `void_reason_required`, `receipt_invalid` or `receipt_in_use`."
+                        "description": "`ledger_source_conflict`, `ledger_entry_voided`, `void_reason_required`, `receipt_invalid`, `receipt_in_use` or `ledger_entry_undone_elsewhere` (with `undo_path`)."
                     },
                     "400": {
                         "headers": {
@@ -134469,6 +134472,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_finance_entries_retrieve",
+                "description": "403 full_session_required when the workflow that recorded the entry is not open to this session.",
                 "summary": "Read one ledger entry",
                 "parameters": [
                     {
@@ -134569,6 +134573,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/receipt-url": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_finance_entries_receipt_url_retrieve",
+                "description": "403 full_session_required when the workflow that recorded the entry is not open to this session.",
                 "summary": "A short-lived link to an entry's receipt (photo or PDF)",
                 "parameters": [
                     {
@@ -134689,7 +134694,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/finance/entries/{entry_id}/void": {
             "post": {
                 "operationId": "api_v1_admin_makerspace_finance_entries_void_create",
-                "description": "Whoever may record in the entry's area. Audited `ledger.entry_voided`.",
+                "description": "Whoever may record in the entry's area. Audited `ledger.entry_voided`. A prize payout or a booked trip is undone where it was recorded (409 with `undo_path`). Voiding a prize repayment opens the recovery again, or answers 409 `prize_paid_again`. 403 full_session_required when the workflow that recorded the entry is not open to this session.",
                 "summary": "Void a ledger entry with a reason (never deleted)",
                 "parameters": [
                     {
@@ -134762,7 +134767,7 @@
                                 }
                             }
                         },
-                        "description": "`ledger_source_conflict`, `ledger_entry_voided`, `void_reason_required`, `receipt_invalid` or `receipt_in_use`."
+                        "description": "`ledger_source_conflict`, `ledger_entry_voided`, `void_reason_required`, `receipt_invalid`, `receipt_in_use` or `ledger_entry_undone_elsewhere` (with `undo_path`)."
                     },
                     "400": {
                         "content": {
@@ -134945,7 +134950,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/finance/events/{event_id}/budget": {
             "put": {
                 "operationId": "api_v1_admin_makerspace_finance_events_budget_update",
-                "description": "Event Manager or finance staff. Appends a revision; the newest is the budget. Audited `ledger.event_budget_set`.",
+                "description": "Event Manager or finance staff. Appends a revision; the newest is the budget. Audited `ledger.event_budget_set`. 403 full_session_required outside an interactive browser session.",
                 "summary": "Set an event's finance budget for one currency",
                 "parameters": [
                     {
@@ -135515,7 +135520,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/finance/summary": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_finance_summary_retrieve",
-                "description": "Every money movement in the caller's finance areas: member charges collected, other receipts, refunds, expenses and event payouts. Never mixes currencies.",
+                "description": "Every money movement in the caller's finance areas: member charges collected, other receipts, refunds, expenses and event payouts. Never mixes currencies. Totals leave out money only a browser session sees; `browser_only_entries` counts it.",
                 "summary": "Income versus spending by month, area and machine type",
                 "parameters": [
                     {
@@ -154990,7 +154995,7 @@
         "/api/v1/admin/makerspace/{makerspace_id}/requests-hub": {
             "get": {
                 "operationId": "api_v1_admin_makerspace_requests_hub_retrieve",
-                "description": "One paginated list over the types the caller's own actions cover (loan requests, membership applications, bookings, event registrations, machine jobs, repairs, refunds and more). Each type is gated by its module/capability and its rbac action, and its rows are narrowed through the Auth module. `types` gives per-type `pending` (unfiltered) and `matching` (filtered) counts; `total` is the badge. Rows link to their domain page and name the inline `quick_actions` the type's bulk-decision route accepts.",
+                "description": "One paginated list over the types the caller's own actions cover (loan requests, membership applications, bookings, event registrations, machine jobs, repairs, refunds and more). Each type is gated by its module/capability and its rbac action, and its rows are narrowed through the Auth module. Event payouts are listed in a browser session only, and travel support never for an access token or a connected app. `types` gives per-type `pending` (unfiltered) and `matching` (filtered) counts; `total` is the badge. Rows link to their domain page and name the inline `quick_actions` the type's bulk-decision route accepts.",
                 "summary": "Requests hub: everything waiting for the caller's decision, across modules",
                 "parameters": [
                     {
@@ -171685,6 +171690,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_list",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "List event payout obligations",
                 "parameters": [
                     {
@@ -171837,6 +171843,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Get an event payout obligation",
                 "parameters": [
                     {
@@ -171998,6 +172005,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/acknowledge-eligibility/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_acknowledge_eligibility_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Acknowledge event payout eligibility",
                 "parameters": [
                     {
@@ -172361,6 +172369,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/hold/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_hold_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Place an event payout hold",
                 "parameters": [
                     {
@@ -172542,6 +172551,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/payee/request-correction/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_payee_request_correction_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Request corrected payee details",
                 "parameters": [
                     {
@@ -172723,6 +172733,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/payee/reveal/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_payee_reveal_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Reveal payee details",
                 "parameters": [
                     {
@@ -172904,6 +172915,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/payee/verify/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_payee_verify_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Verify payee details",
                 "parameters": [
                     {
@@ -173085,6 +173097,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/record/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_record_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Record an event payout",
                 "parameters": [
                     {
@@ -173266,6 +173279,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/{obligation_id}/release-hold/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_release_hold_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Release an event payout hold",
                 "parameters": [
                     {
@@ -173627,6 +173641,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/dashboard/": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_dashboard_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Get event payout totals",
                 "parameters": [
                     {
@@ -173779,6 +173794,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/entries/{entry_id}/amend/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_entries_amend_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Correct a recorded event payout",
                 "parameters": [
                     {
@@ -173960,6 +173976,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/exports/": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_exports_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Create a masked payout checklist",
                 "parameters": [
                     {
@@ -174132,6 +174149,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/event-payouts/exports/{batch_id}/download/": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_event_payouts_exports_download_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Download a masked payout checklist",
                 "parameters": [
                     {
@@ -176674,6 +176692,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/grafana/dashboards/{uid}/embed": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_grafana_dashboards_embed_retrieve",
+                "description": "view_analytics, in a browser session only.",
                 "summary": "The public (shared) dashboard URL of one listed Grafana dashboard",
                 "parameters": [
                     {
@@ -176753,6 +176772,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/grafana/dashboards/{uid}/render": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_grafana_dashboards_render_retrieve",
+                "description": "view_analytics, in a browser session only.",
                 "summary": "A PNG of one listed Grafana dashboard, rendered with the saved token",
                 "parameters": [
                     {
@@ -195391,7 +195411,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/metabase/dashboards/{dashboard_id}/embed": {
             "get": {
                 "operationId": "api_v1_admin_makerspaces_metabase_dashboards_embed_retrieve",
-                "description": "view_analytics. The URL expires after ten minutes; the embedding secret never leaves the server. Audited.",
+                "description": "view_analytics, in a browser session only. The URL expires after ten minutes; the embedding secret never leaves the server. Audited.",
                 "summary": "A signed, short-lived embed URL for one listed dashboard",
                 "parameters": [
                     {
@@ -195471,7 +195491,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/metabase/login": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_metabase_login_create",
-                "description": "Send confirm=true to provision a database role. Authority and input are checked before DDL.",
+                "description": "Send confirm=true to provision a database role, in a browser session only (403 `full_session_required`). Authority and input are checked before DDL.",
                 "summary": "Create the read-only database login (password shown once)",
                 "parameters": [
                     {
@@ -195574,6 +195594,7 @@
             },
             "delete": {
                 "operationId": "api_v1_admin_makerspaces_metabase_login_destroy",
+                "description": "Decision 2478: a database login reads the finance views, so its password is handed out in a browser session only.\nThe mixin in front of this class then asks for the identity again. Revoking a login stays open everywhere.",
                 "summary": "Revoke (drop) the database login",
                 "parameters": [
                     {
@@ -195648,6 +195669,7 @@
         "/api/v1/admin/makerspaces/{makerspace_id}/metabase/login/rotate": {
             "post": {
                 "operationId": "api_v1_admin_makerspaces_metabase_login_rotate_create",
+                "description": "In a browser session only: 403 `full_session_required`.",
                 "summary": "Rotate the login's password (new password shown once)",
                 "parameters": [
                     {
@@ -226686,6 +226708,7 @@
         "/api/v1/admin/platform/grafana/dashboards/{uid}/embed": {
             "get": {
                 "operationId": "api_v1_admin_platform_grafana_dashboards_embed_retrieve",
+                "description": "view_analytics, in a browser session only.",
                 "summary": "The public (shared) dashboard URL of one listed Grafana dashboard",
                 "parameters": [
                     {
@@ -226741,6 +226764,7 @@
         "/api/v1/admin/platform/grafana/dashboards/{uid}/render": {
             "get": {
                 "operationId": "api_v1_admin_platform_grafana_dashboards_render_retrieve",
+                "description": "view_analytics, in a browser session only.",
                 "summary": "A PNG of one listed Grafana dashboard, rendered with the saved token",
                 "parameters": [
                     {
@@ -229128,7 +229152,7 @@
         "/api/v1/admin/platform/metabase/dashboards/{dashboard_id}/embed": {
             "get": {
                 "operationId": "api_v1_admin_platform_metabase_dashboards_embed_retrieve",
-                "description": "view_analytics. The URL expires after ten minutes; the embedding secret never leaves the server. Audited.",
+                "description": "view_analytics, in a browser session only. The URL expires after ten minutes; the embedding secret never leaves the server. Audited.",
                 "summary": "A signed, short-lived embed URL for one listed dashboard",
                 "parameters": [
                     {
@@ -229184,7 +229208,7 @@
         "/api/v1/admin/platform/metabase/login": {
             "post": {
                 "operationId": "api_v1_admin_platform_metabase_login_create",
-                "description": "Send confirm=true to provision a database role. Authority and input are checked before DDL.",
+                "description": "Send confirm=true to provision a database role, in a browser session only (403 `full_session_required`). Authority and input are checked before DDL.",
                 "summary": "Create the read-only database login (password shown once)",
                 "tags": [
                     "Analytics"
@@ -229261,6 +229285,7 @@
             },
             "delete": {
                 "operationId": "api_v1_admin_platform_metabase_login_destroy",
+                "description": "Decision 2478: a database login reads the finance views, so its password is handed out in a browser session only.\nThe mixin in front of this class then asks for the identity again. Revoking a login stays open everywhere.",
                 "summary": "Revoke (drop) the database login",
                 "tags": [
                     "Analytics"
@@ -229309,6 +229334,7 @@
         "/api/v1/admin/platform/metabase/login/rotate": {
             "post": {
                 "operationId": "api_v1_admin_platform_metabase_login_rotate_create",
+                "description": "In a browser session only: 403 `full_session_required`.",
                 "summary": "Rotate the login's password (new password shown once)",
                 "tags": [
                     "Analytics"
@@ -229781,7 +229807,7 @@
         "/api/v1/admin/platform/overview": {
             "get": {
                 "operationId": "api_v1_admin_platform_overview_retrieve",
-                "description": "Combined totals across every live makerspace with the per-space breakdown beside them, per domain block (shown only where its module is on somewhere) and money per currency. Counts and money only; no person data. Cached; heavy work runs in Celery.",
+                "description": "Combined totals across every live makerspace with the per-space breakdown beside them, per domain block (shown only where its module is on somewhere) and money per currency. Counts and money only; no person data. Cached; heavy work runs in Celery. 403 full_session_required outside an interactive browser session.",
                 "summary": "Get the superadmin platform overview",
                 "parameters": [
                     {
@@ -229918,7 +229944,7 @@
         "/api/v1/admin/platform/overview/export": {
             "get": {
                 "operationId": "api_v1_admin_platform_overview_export_retrieve",
-                "description": "The same figures as the overview, one row per figure. Every export is audited.",
+                "description": "The same figures as the overview, one row per figure. Every export is audited. 403 full_session_required outside an interactive browser session.",
                 "summary": "Export the superadmin platform overview as CSV",
                 "parameters": [
                     {
@@ -284943,6 +284969,7 @@
         "/api/v1/member/event-payouts/": {
             "get": {
                 "operationId": "api_v1_member_event_payouts_list",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "List my event payouts",
                 "tags": [
                     "Event payouts"
@@ -285085,6 +285112,7 @@
         "/api/v1/member/event-payouts/{obligation_id}/": {
             "get": {
                 "operationId": "api_v1_member_event_payouts_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Get my event payout",
                 "parameters": [
                     {
@@ -285238,6 +285266,7 @@
         "/api/v1/member/event-payouts/{obligation_id}/payee/": {
             "get": {
                 "operationId": "api_v1_member_event_payouts_payee_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Get my payee details and routing options",
                 "parameters": [
                     {
@@ -285389,6 +285418,7 @@
             },
             "put": {
                 "operationId": "api_v1_member_event_payouts_payee_update",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Submit my payee details",
                 "parameters": [
                     {
@@ -285560,6 +285590,7 @@
             },
             "delete": {
                 "operationId": "api_v1_member_event_payouts_payee_destroy",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Delete my eligible payee details",
                 "parameters": [
                     {
@@ -285868,6 +285899,7 @@
             },
             "post": {
                 "operationId": "api_v1_member_event_payouts_payee_files_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Start a routing document upload",
                 "parameters": [
                     {
@@ -286041,6 +286073,7 @@
         "/api/v1/member/event-payouts/{obligation_id}/payee-files/{asset_id}/": {
             "get": {
                 "operationId": "api_v1_member_event_payouts_payee_files_retrieve",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Get routing document upload status",
                 "parameters": [
                     {
@@ -286200,6 +286233,7 @@
             },
             "delete": {
                 "operationId": "api_v1_member_event_payouts_payee_files_destroy",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Discard a routing document upload",
                 "parameters": [
                     {
@@ -286361,6 +286395,7 @@
         "/api/v1/member/event-payouts/{obligation_id}/payee-files/{asset_id}/complete/": {
             "post": {
                 "operationId": "api_v1_member_event_payouts_payee_files_complete_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Complete a routing document upload",
                 "parameters": [
                     {
@@ -286542,6 +286577,7 @@
         "/api/v1/member/event-payouts/{obligation_id}/payee/reveal/": {
             "post": {
                 "operationId": "api_v1_member_event_payouts_payee_reveal_create",
+                "description": "Decision 2478: the session is asked before any record is looked up, so one's own, another space's and a missing\nrecord give a phone or a token the same answer.",
                 "summary": "Reveal my payee details",
                 "parameters": [
                     {
@@ -367943,6 +367979,11 @@
                         "nullable": true,
                         "readOnly": true
                     },
+                    "browser_only": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "True when only a full browser session reads what this entry is about: who did it, the target and the details are then left out (decision 2474)."
+                    },
                     "member_id": {
                         "type": "integer",
                         "nullable": true,
@@ -367961,6 +368002,7 @@
                     "actor",
                     "actor_display",
                     "actor_not_carried",
+                    "browser_only",
                     "created_at",
                     "id",
                     "makerspace",
@@ -373712,10 +373754,15 @@
                     "truncated": {
                         "type": "boolean",
                         "description": "More rows exist than the item cap lists; totals still count all."
+                    },
+                    "browser_only_entries": {
+                        "type": "integer",
+                        "description": "Finance only: movements left out of every total because they are only visible in the browser."
                     }
                 },
                 "required": [
                     "areas",
+                    "browser_only_entries",
                     "groups",
                     "totals",
                     "truncated",
@@ -375601,6 +375648,11 @@
                         ],
                         "nullable": true,
                         "readOnly": true
+                    },
+                    "browser_only": {
+                        "type": "boolean",
+                        "readOnly": true,
+                        "description": "True when only a full browser session reads what this entry is about: who did it, the target and the details are then left out (decision 2474)."
                     }
                 },
                 "required": [
@@ -375609,6 +375661,7 @@
                     "actor",
                     "actor_display",
                     "actor_not_carried",
+                    "browser_only",
                     "created_at",
                     "id",
                     "makerspace",
@@ -393600,9 +393653,7 @@
                     },
                     "review_rubric": {
                         "type": "object",
-                        "additionalProperties": {
-                            "nullable": true
-                        },
+                        "additionalProperties": {},
                         "maxProperties": 50
                     },
                     "review_round_closed": {
@@ -429832,8 +429883,8 @@
                     },
                     "payout_entry_id": {
                         "type": "integer",
-                        "nullable": true,
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "loan_id": {
                         "type": "integer",
@@ -433242,6 +433293,11 @@
                     "void_reason": {
                         "type": "string",
                         "readOnly": true
+                    },
+                    "undo_path": {
+                        "type": "string",
+                        "readOnly": true,
+                        "description": "Where the workflow that recorded this entry undoes it; blank when the entry itself can be voided."
                     }
                 },
                 "required": [
@@ -433265,6 +433321,7 @@
                     "reference",
                     "source_id",
                     "source_kind",
+                    "undo_path",
                     "void_reason",
                     "voided_at"
                 ]
@@ -433427,9 +433484,14 @@
                         "items": {
                             "$ref": "#/components/schemas/LedgerEntry"
                         }
+                    },
+                    "browser_only_entries": {
+                        "type": "integer",
+                        "description": "How many entries are left out here because they are only visible in the browser."
                     }
                 },
                 "required": [
+                    "browser_only_entries",
                     "count",
                     "next",
                     "previous",
@@ -435235,8 +435297,8 @@
                     },
                     "payout_entry_id": {
                         "type": "integer",
-                        "nullable": true,
-                        "readOnly": true
+                        "readOnly": true,
+                        "nullable": true
                     },
                     "payout_amount": {
                         "type": "string",
@@ -468676,9 +468738,7 @@
                     },
                     "review_rubric": {
                         "type": "object",
-                        "additionalProperties": {
-                            "nullable": true
-                        },
+                        "additionalProperties": {},
                         "maxProperties": 50
                     },
                     "review_round_closed": {
@@ -533678,9 +533738,14 @@
                         "items": {
                             "$ref": "#/components/schemas/SummaryRow"
                         }
+                    },
+                    "browser_only_entries": {
+                        "type": "integer",
+                        "description": "How many entries are left out here because they are only visible in the browser."
                     }
                 },
                 "required": [
+                    "browser_only_entries",
                     "end",
                     "rows",
                     "start"

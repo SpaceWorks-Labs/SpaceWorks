@@ -3155,6 +3155,7 @@ export type Activity = {
   "meta_redacted": boolean;
   "actor_not_carried": boolean;
   "target_link": AuditTargetLink | null;
+  "browser_only": boolean;
   "member_id": number | null;
   "member_user_id": number | null;
 };
@@ -4391,6 +4392,7 @@ export type AreaOverview = {
   "totals": AreaGroup;
   "groups": Array<AreaGroup>;
   "truncated": boolean;
+  "browser_only_entries": number;
 };
 
 export type AreaQueueGroup = {
@@ -4875,6 +4877,7 @@ export type AuditLog = {
   "meta_redacted": boolean;
   "actor_not_carried": boolean;
   "target_link": AuditTargetLink | null;
+  "browser_only": boolean;
 };
 
 export type AuditTargetLink = {
@@ -8955,7 +8958,7 @@ export type Config = {
   "review_count"?: number;
   "blind_review"?: boolean;
   "review_rubric"?: {
-  [key: string]: unknown | null;
+  [key: string]: unknown;
 };
   "review_round_closed"?: boolean;
   "rsvp_days"?: number;
@@ -17743,6 +17746,7 @@ export type LedgerEntry = {
   "created_at": string;
   "voided_at": string | null;
   "void_reason": string;
+  "undo_path": string;
 };
 
 export type LedgerEntryCreate = {
@@ -17774,6 +17778,7 @@ export type LedgerEntryPage = {
   "next": string | null;
   "previous": string | null;
   "results": Array<LedgerEntry>;
+  "browser_only_entries": number;
 };
 
 export type LedgerFlags = {
@@ -25656,7 +25661,7 @@ export type PatchedConfigInput = {
   "review_count"?: number;
   "blind_review"?: boolean;
   "review_rubric"?: {
-  [key: string]: unknown | null;
+  [key: string]: unknown;
 };
   "review_round_closed"?: boolean;
   "rsvp_days"?: number;
@@ -40506,6 +40511,7 @@ export type Summary = {
   "start": string;
   "end": string;
   "rows": Array<SummaryRow>;
+  "browser_only_entries": number;
 };
 
 export type SummaryRow = {

@@ -140,7 +140,7 @@ def test_a_whole_space_travels_in_one_file(monkeypatch, settings, tmp_path, allo
         capture = request_tenant_dump_capture(actor, space, recipients=[recipient(space, 71)])
         capture_tenant_dump_source(capture.pk, sleep=lambda _seconds: None)
         _artifact, manifest = derive_tenant_dump(capture.pk)
-        assert manifest["left_behind"] == {"invitation_requests": 1}
+        assert manifest["left_behind"] == {"invitation_requests": 1, "alert_rooms": []}
 
         packed = {(item["bucket_kind"], item["original_key"]): item for item in seen["objects"]}
         assert set(keys.values()) <= set(packed)

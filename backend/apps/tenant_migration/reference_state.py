@@ -4,7 +4,7 @@ import json
 
 from django.apps import apps
 
-from . import organization_links
+from . import alert_rooms_left_out, organization_links
 from .archive_stream import PORTABLE_DATASETS
 from .transaction_state import require_import_transaction
 
@@ -38,7 +38,10 @@ class ReferenceState:
                 """
             )
         self._load(archive)
-        self.left_out = organization_links.left_out(archive)
+        self.organization_left_out = organization_links.left_out(archive)
+        rooms = organization_links.with_rows_pointing_at(archive, alert_rooms_left_out.left_out(archive))
+        self.left_out = {label: self.organization_left_out.get(label, set()) | rooms.get(label, set())
+                         for label in {*self.organization_left_out, *rooms}}
 
     def archived(self, label, source_pk):
         """Whether the archive holds this record; read only once a reference has no mapping."""

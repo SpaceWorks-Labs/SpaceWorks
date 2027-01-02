@@ -6,7 +6,7 @@ from django.db import connection, transaction
 from apps.audit.keys import advance_attestation_cutover
 from apps.encryption.write_fence import fence_operation
 
-from . import organization_links, soft_references
+from . import alert_rooms_left_out, organization_links, soft_references
 from .archive_row_counts import require_every_counted_row
 from .archive_stream import PortableArchive
 from .blind_indexes import rebuild_blind_indexes
@@ -200,7 +200,9 @@ def materialize_tenant(
             locked_job.materialization_report["files_without_records"] = without_file
             locked_job.materialization_report["uploads_not_moved"] = uploads_not_moved(archive)
             locked_job.materialization_report["organization_links"] = organization_links.report(
-                archive, references.left_out)
+                archive, references.organization_left_out)
+            locked_job.materialization_report["alert_rooms_left_out"] = alert_rooms_left_out.named(
+                archive.rows(alert_rooms_left_out.ROOM))
             locked_job.materialization_report["accounts"] = {
                 "shells_created": identities.shells_created, "shells_remapped": identities.shells_remapped,
                 "credentials_installed": identities.credentials_installed,

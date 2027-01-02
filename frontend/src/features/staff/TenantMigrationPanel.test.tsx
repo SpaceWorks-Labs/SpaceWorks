@@ -373,6 +373,23 @@ describe("TenantMigrationPanel cutover", () => {
       .toHaveTextContent("2 profile pictures changed during the move and were left out.");
   });
 
+  it("names every alert room that stayed on the old server", async () => {
+    installApi({ imports: [completed], pairings: [pairing] });
+    const respond = staffRequest.getMockImplementation()!;
+    staffRequest.mockImplementation(async (path: string, options?: RequestInit) => {
+      const answer = await respond(path, options);
+      return path.endsWith("/verification") ? { ...answer, alert_rooms_left_out: [
+        { channel: "slack", label: "Laser room" }, { channel: "webhook", label: "ERP" }] } : answer;
+    });
+    renderPanel();
+    await goToStep(5);
+    await screen.findByText("imported");
+    const report = screen.getByRole("region", { name: "Import verification report" });
+    expect(report).toHaveTextContent("Alert rooms did not move");
+    expect(report).toHaveTextContent("Slack: Laser room");
+    expect(report).toHaveTextContent("Signed webhook: ERP");
+  });
+
   it("names what pointed to an organization on the old server (backend-B08-r4)", async () => {
     installApi({ imports: [completed], pairings: [pairing] });
     const respond = staffRequest.getMockImplementation()!;

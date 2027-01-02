@@ -38,6 +38,11 @@ def left_out(archive):
         ids = {str(row[_pk(label)]) for row in _rows(archive, label) if row.get("organization_id")}
         if ids:
             gone[label] = ids
+    return with_rows_pointing_at(archive, gone)
+
+
+def with_rows_pointing_at(archive, gone):
+    """The same ids, and those of every travelling row that links to one of them."""
     grew = bool(gone)
     while grew:
         grew = False

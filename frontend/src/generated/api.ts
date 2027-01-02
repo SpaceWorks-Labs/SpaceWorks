@@ -3823,6 +3823,11 @@ export type AlertRoom = {
 
 export type AlertRoomChannelEnum = "telegram" | "slack" | "discord" | "mattermost";
 
+export type AlertRoomLeftOut = {
+  "channel": string;
+  "label": string;
+};
+
 export type AlignEnum = "left" | "center" | "right";
 
 export type Allocation = {
@@ -42110,6 +42115,7 @@ export type VerificationReport = {
   "staff_roles_left_out"?: Array<StaffRoleLeftOut>;
   "pictures_left_out"?: number;
   "organization_links"?: OrganizationLinks;
+  "alert_rooms_left_out"?: Array<AlertRoomLeftOut>;
   "imported": {
   [key: string]: unknown;
 };

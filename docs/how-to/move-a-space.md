@@ -249,6 +249,7 @@ Stripe Connect is a setting of the hosting platform, not of a space: its account
 - Sessions and devices never travel, so everyone signs in again.
 - If an email already exists on the destination, the import refuses until you [link that person](#someone-already-has-an-account-on-the-new-server).
 - Cards in Apple Wallet and Google Wallet do not travel. A card that a member already added stays on the phone, but nobody updates it any more. When wallet passes are [set up](wallet-passes.md) on the new server, ask members to remove the old card and add it again there.
+- Alert rooms in Slack, Mattermost and Discord, and signed webhooks, do not travel, because their web address is a secret. The import names each one; enter it again on the new server under **Alert rooms**. Telegram rooms arrive switched off.
 - Wallet signing credentials, platform request-rate overrides, the hosting switch and each space's hosting type are platform-level and are re-entered on the target.
 
 > **Warning** A frozen space cannot be changed. If a move is interrupted and its gate expires or is orphaned, a superadmin can reopen the source: **Move a space**, last step, **Reopen**, or on the self-host move's page in `/control/`. Without the console, run `bash scripts/spaceworks-compose.sh bundled run --rm --no-deps backend --role management python manage.py recover_source_migration_gate --makerspace <slug> --actor <username>`. From then on people can change the space again, so every archive made before is out of date. Export again; do not import the earlier file.

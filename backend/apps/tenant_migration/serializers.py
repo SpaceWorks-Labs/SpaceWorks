@@ -226,6 +226,13 @@ class OrganizationLinksSerializer(serializers.Serializer):
     left_out = OrganizationLeftOutSerializer(many=True)
 
 
+class AlertRoomLeftOutSerializer(serializers.Serializer):
+    """A chat room or signed webhook of the old server: its web address is a secret and did not travel."""
+
+    channel = serializers.CharField()
+    label = serializers.CharField()
+
+
 class VerificationReportSerializer(serializers.Serializer):
     format_version = serializers.IntegerField()
     target_makerspace_id = serializers.IntegerField()
@@ -234,6 +241,7 @@ class VerificationReportSerializer(serializers.Serializer):
     staff_roles_left_out = StaffRoleLeftOutSerializer(many=True, required=False)
     pictures_left_out = serializers.IntegerField(required=False, min_value=0)
     organization_links = OrganizationLinksSerializer(required=False)
+    alert_rooms_left_out = AlertRoomLeftOutSerializer(many=True, required=False)
     imported = serializers.DictField()
     resolved = serializers.DictField()
     dropped = serializers.DictField()

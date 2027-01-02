@@ -2,6 +2,7 @@
 
 The first count is the one the import screen shows (`TenantMigrationImports.tsx`, the verification report).
 """
+from . import alert_rooms_left_out
 
 
 def report_lines(report):
@@ -32,6 +33,7 @@ def report_lines(report):
                "choose one here.")
     for row in links.get("left_out", ()):
         yield f"Left out because they belong to an organization: {row['count']} of {row['record']}."
+    yield from alert_rooms_left_out.report_lines(report.get("alert_rooms_left_out"))
     if missing:
         yield (f"{missing} reference{'s' if missing > 1 else ''} named records that were not in the archive, "
                f"so {'they lead' if missing > 1 else 'it leads'} nowhere here.")

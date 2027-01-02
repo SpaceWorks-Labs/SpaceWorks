@@ -21,6 +21,7 @@ class Command(BaseCommand):
         )
 
     def handle(self, *args, **options):
+        from apps.tenant_migration import alert_rooms_left_out
         from apps.tenant_migration.services_import_job import _require_superadmin
         from apps.tenant_migration.tenant_dump_capture import request_tenant_dump_capture, capture_tenant_dump_source
         from apps.tenant_migration.tenant_dump_derivation import derive_tenant_dump
@@ -52,3 +53,5 @@ class Command(BaseCommand):
             raise CommandError("Portable export refused; inspect capability, recipient and capture audit codes.") from None
         self.stdout.write(f"Portable dump SHA-256: {published.artifact_sha256}")
         self.stdout.write(f"Invitation requests that stay behind: {manifest['left_behind']['invitation_requests']}")
+        for line in alert_rooms_left_out.report_lines(manifest["left_behind"]["alert_rooms"]):
+            self.stdout.write(line)

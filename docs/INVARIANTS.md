@@ -601,6 +601,10 @@ space answers a person without standing there with the same status, code and bod
   operator once.
 - **A server never holds the same moved space twice (decision 2340, `tenant_migration/second_copy.py`).** The same archive, or
   another export of the same source space, is refused before anything is copied and once more when the import is claimed.
+- **An alert room that is a secret web address never travels (`tenant_migration/alert_rooms_left_out.py`).** Slack,
+  Mattermost, Discord and signed-webhook rooms get no row at the target, nor do their scopes; their history keeps the old
+  number as text. The import report, a dump's manifest (`left_behind.alert_rooms`), the command and the dump's page in
+  `/control/` name them by channel and label, never by address. Telegram rooms travel switched off.
 - **An organization never travels with one space (decision 2374, `tenant_migration/organization_links.py`).** A link to one
   is cleared and named in the import report. A row that makes no sense without it is left out and counted. Money paid or
   owed always travels as a record.

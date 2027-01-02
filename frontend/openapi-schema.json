@@ -371351,6 +371351,22 @@
                 "type": "string",
                 "description": "* `telegram` - telegram\n* `slack` - slack\n* `discord` - discord\n* `mattermost` - mattermost"
             },
+            "AlertRoomLeftOut": {
+                "type": "object",
+                "description": "A chat room or signed webhook of the old server: its web address is a secret and did not travel.",
+                "properties": {
+                    "channel": {
+                        "type": "string"
+                    },
+                    "label": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "channel",
+                    "label"
+                ]
+            },
             "AlignEnum": {
                 "enum": [
                     "left",
@@ -540302,6 +540318,12 @@
                     },
                     "organization_links": {
                         "$ref": "#/components/schemas/OrganizationLinks"
+                    },
+                    "alert_rooms_left_out": {
+                        "type": "array",
+                        "items": {
+                            "$ref": "#/components/schemas/AlertRoomLeftOut"
+                        }
                     },
                     "imported": {
                         "type": "object",

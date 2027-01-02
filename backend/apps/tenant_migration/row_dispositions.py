@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 
 from django.apps import apps
 
+from .alert_rooms_left_out import ROOM, has_secret_address
 from .document_people import collect_document_people
 from .omitted_fields import OMITTED_FIELD_RECONSTRUCTIONS, OmittedFieldDisposition
 from .closure_references import (
@@ -66,10 +67,10 @@ def row_disposition(model_label, row, references):
         if policy.disposition is RowDisposition.DROP:
             return "drop"
 
-    # This omitted credential applies only to webhook destinations. Other channel
-    # rows legally reconstruct the irrelevant column as an empty string.
-    if model_label == "integrations.NotificationDestination":
-        if row.get("channel") == "webhook":
+    # This omitted credential applies to every room that is a web address. A Telegram
+    # row legally reconstructs the irrelevant column as an empty string.
+    if model_label == ROOM:
+        if has_secret_address(row):
             return "drop"
     elif any(
         label == model_label and disposition is OmittedFieldDisposition.DROP_ROW

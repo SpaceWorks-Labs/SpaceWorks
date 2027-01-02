@@ -21,7 +21,7 @@ def test_the_summary_counts_the_requests_of_this_space_only():
             InvitationRequest.objects.create(makerspace=place, name="Curious", email="curious@example.test")
     projection = project_makerspace_source(space.pk, capture_id="leads")
     assert "makerspaces.InvitationRequest" not in projection.rows
-    assert projection.left_behind == {"invitation_requests": 2}
+    assert projection.left_behind == {"invitation_requests": 2, "alert_rooms": []}
 
 
 def test_the_table_stays_empty_in_the_dump():

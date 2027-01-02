@@ -46,11 +46,17 @@ class TenantDumpCaptureAdmin(ReadOnlyMigrationAdmin):
     )
     list_filter = ("status", "source_encryption_mode", "created_at")
     search_fields = ("makerspace__name",)
-    readonly_fields = (*(field.name for field in TenantDumpCapture._meta.fields), "invitation_requests_left_behind")
+    readonly_fields = (*(field.name for field in TenantDumpCapture._meta.fields), "invitation_requests_left_behind",
+                       "alert_rooms_left_behind")
 
     @admin.display(description=_("Invitation requests that stay behind"))
     def invitation_requests_left_behind(self, obj):
         return obj.manifest.get("left_behind", {}).get("invitation_requests", "-")
+
+    @admin.display(description=_("Alert rooms to enter again"))
+    def alert_rooms_left_behind(self, obj):
+        rooms = obj.manifest.get("left_behind", {}).get("alert_rooms", ())
+        return ", ".join(f"{room['channel']}: {room['label']}" for room in rooms) or "-"
 
     def resolve_hidden_lookup(self):
         return None

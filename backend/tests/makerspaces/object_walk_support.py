@@ -13,6 +13,7 @@ from django.utils import timezone
 
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope_routes import MODEL_LOOKUPS
+from apps.tenant_migration.hidden_space_caller import HOLDER_FIELDS
 from apps.tenant_migration.http_tenant_resolution import declaration_for
 from tests.makerspaces.test_stranger_walk_2447 import ADDRESSED, WORDS, _routes
 
@@ -63,6 +64,9 @@ SELECTED = {
     "integration-order-detail": _pick("events.EventOrder"),
     "payment-document-download": _pick("payments.PaymentDocument", key="document_id"),
     "public-event-code": _pick("events.Event", "public_token", "public_token"),
+    "public-event-short-code": _pick("events.EventShortLink", "code", "code"),
+    "admin-oauth-app": _pick("apiclients.OAuthAppRegistration"),
+    "admin-user-reset-password": _pick("accounts.User"),
     **{"kiosk-" + n: _pick("makerspaces.StationCredential", "public_token", "public_token")
        for n in ("replay-execute", "replay-prepare", "station-command-online", "station-evidence-prepare",
                  "station-operator-lease", "station-work-package")},
@@ -153,6 +157,8 @@ class Builder:
                 target = field.related_model
                 if target is Makerspace:
                     values[field.name] = self.space
+                elif target is get_user_model() and field.name in HOLDER_FIELDS:
+                    values[field.name] = self.made[target]  # the object is somebody's: the owner caller
                 elif not field.null:
                     values[field.name] = self._make(target, path)
                 continue
@@ -167,7 +173,7 @@ class Builder:
         if isinstance(field, models.UUIDField):
             return uuid.uuid4()
         if isinstance(field, (models.CharField, models.TextField)):
-            text = f"w{number}-{uuid.uuid4().hex}"
+            text = f"w{number}x{uuid.uuid4().hex}"  # letters and digits: code columns check their shape
             return text[:field.max_length] if field.max_length else text
         if isinstance(field, models.BooleanField):
             return False

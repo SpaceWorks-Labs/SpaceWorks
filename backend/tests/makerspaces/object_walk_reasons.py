@@ -16,7 +16,6 @@ REASONS = {
         "public-technician-opt-in space-display-state wallet-guest-pass-download").split()},
     **{name: COMMAND for name in "admin-bulk-bookings admin-bulk-event-registrations admin-bulk-requests".split()},
     **{name: PERSON for name in (
-        "admin-user-reset-password public-page-handle public-profile public-profile-activity public-profile-events "
-        "public-profile-github public-profile-projects events-programme-admin-organization-insights "
-        "admin-oauth-app public-event-short-code").split()},
+        "public-page-handle public-profile public-profile-activity public-profile-events "
+        "public-profile-github public-profile-projects events-programme-admin-organization-insights").split()},
 }

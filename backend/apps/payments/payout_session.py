@@ -26,13 +26,15 @@ def full_session(request):
     return own_payout_session(request) and not is_native_session(getattr(request, "user", None))
 
 
-def _refusal():
-    return PermissionDenied({"detail": gettext("Payout money needs an interactive session."), "code": "full_session_required"})
+def _refusal(detail=None):
+    return PermissionDenied({"detail": detail or gettext("Payout money needs an interactive session."),
+                             "code": "full_session_required"})
 
 
-def require_full_session(request):
+def require_full_session(request, detail=None):
+    """``detail`` is the sentence of a screen that is guarded for the money behind it, not for a payout of its own."""
     if not full_session(request):
-        raise _refusal()
+        raise _refusal(detail)
 
 
 def require_own_payout_session(request):

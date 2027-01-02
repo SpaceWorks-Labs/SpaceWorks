@@ -14,6 +14,7 @@ from rest_framework.views import APIView
 from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from apps.admin_api.permissions import IsActiveStaff, IsActiveSuperAdmin
 from apps.openapi_errors import errors
+from apps.payments.payout_session import require_full_session
 
 from . import access, services
 from .serializers import (
@@ -141,13 +142,19 @@ class AnalyticsLoginRotateView(RecentReauthenticationMixin, _Scoped):
         return _private(Response(MetabaseCredentialsSerializer(body).data))
 
 
+def require_dashboard_session(request):
+    """Decision 2474: a dashboard may chart the ledger or prizes, and its id does not tell, so each one asks for a browser."""
+    require_full_session(request, gettext("Dashboards open in the browser only."))
+
+
 class AnalyticsEmbedView(_Scoped):
     @extend_schema(tags=TAGS, summary="A signed, short-lived embed URL for one listed dashboard", request=None,
-                   description="view_analytics. The URL expires after ten minutes; the embedding secret never "
-                               "leaves the server. Audited.",
+                   description="view_analytics, in a browser session only. The URL expires after ten minutes; the "
+                               "embedding secret never leaves the server. Audited.",
                    responses={200: MetabaseEmbedSerializer, 409: _CONFLICT, **errors(401, 403, 404)})
     def get(self, request, dashboard_id, **kwargs):
         scope = self.opener(request, kwargs)
+        require_dashboard_session(request)
         try:
             body = services.embed(scope, request.user, dashboard_id)
         except services.AnalyticsError as exc:

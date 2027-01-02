@@ -7622,7 +7622,7 @@ msgid "Mentor help alert posted to a chat room"
 msgstr "Hilfe-Alarm für Mentoren in einen Chatraum gesendet"
 
 msgid "Mentor help alert rooms changed"
-msgstr "Chaträume für Hilfe-Alarme an Mentoren geändert"
+msgstr "Benachrichtigungsräume für die Mentorenhilfe geändert"
 
 msgid "Organisation event-email sender updated"
 msgstr "Absender der Veranstaltungs-E-Mails der Organisation aktualisiert"
@@ -36658,7 +36658,7 @@ msgid "Invitation requests that stay behind"
 msgstr "Einladungsanfragen, die zurückbleiben"
 
 msgid "Alert rooms to enter again"
-msgstr "Warnräume, die neu einzutragen sind"
+msgstr "Benachrichtigungsräume, die neu einzutragen sind"
 
 msgid "Export"
 msgstr "Export"

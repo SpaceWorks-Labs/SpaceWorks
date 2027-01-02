@@ -153,6 +153,12 @@ def _stands(payout_id, recovery):
     assert payouts.projection(payout)["allowed_actions"] == ([] if recovery == "open" else ["reverse"])
 
 
+def _paid_once(pay_again):
+    with pytest.raises(payouts.ProgrammeError) as twice:
+        pay_again()
+    assert twice.value.detail["code"] == "payout_exists"
+
+
 @pytest.mark.django_db
 @pytest.mark.parametrize("out_again", [False, True])
 def test_a_team_that_was_let_back_in_owes_the_money_only_when_it_is_out_again(world, out_again):  # noqa: F811
@@ -166,7 +172,8 @@ def test_a_team_that_was_let_back_in_owes_the_money_only_when_it_is_out_again(wo
         assert not _open().exists()  # the money is back, as far as anybody knows
     assert _void(world, repaid["ledger_entry_id"]).status_code == 200
     _stands(first["id"], "open" if out_again else None)
-    if not out_again:  # the next disqualification asks for it
+    if not out_again:  # paid once, and the next disqualification asks for it
+        _paid_once(lambda: pay(world, award))
         moderate(world, project, "triage", triage="ineligible")
         _stands(first["id"], "open")
 
@@ -247,6 +254,8 @@ def test_a_peoples_choice_repayment_follows_the_same_rule(choice_world, back_in)
         payouts.reverse_payout(world.event.pk, second["id"], actor=world.manager, data=command(0, reason="Sent back"))
     assert _void(world, repaid["ledger_entry_id"]).status_code == 200
     _stands(row["id"], None if back_in else "open")
+    if back_in:
+        _paid_once(lambda: pay_choice(world))
     assert peoples_choice_money.owed(world.event) == Decimal("0")
 
 

@@ -16,6 +16,7 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
+from apps.backup.services_lease import lease_is_live
 from apps.backup.build_errors import BackupBuildError
 from apps.backup.models import DeploymentRecoveryState
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
@@ -44,6 +45,8 @@ def together(archives):
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 
     _require_normal()
+    if lease_is_live():  # a killed worker's: every build would be refused, so nobody's changes are stopped for it
+        raise OperationLockUnavailable("Another backup already holds the deployment lease.")
     waiting = {}
     token = _waiting.set(waiting)
     try:

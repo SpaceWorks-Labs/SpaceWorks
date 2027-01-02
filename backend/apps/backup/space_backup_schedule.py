@@ -27,6 +27,8 @@ from apps.operations.sweep_isolation import keep_going
 
 SPACES_PER_TICK = 2
 TICK_SECONDS = 600  # the beat entry "scheduled-space-backups"
+DUE_SINCE = "backup:nightly-due-since"
+A_WHOLE_NIGHT = timedelta(hours=12)  # from one night's tick to a tick of the next
 MISSED_AFTER = timedelta(hours=32)  # a night's last tick starts just under 31 hours after the first of the night before
 logger = logging.getLogger(__name__)
 _COOLDOWN_STATES = (
@@ -59,14 +61,15 @@ def due_spaces(now=None, limit=SPACES_PER_TICK):
 
 def run_due_space_backups(limit=None):
     """Build the next due spaces' nightly archives; returns how many completed."""
-    if not PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exists():
+    enabled = PlatformBackupSettings.objects.filter(pk=1, automatic_backups_enabled=True).exists()
+    with keep_going("backup.nightly_missed"):
+        _tell_of_missed_nights(enabled)
+    if not enabled:
         return 0
     from apps.backup.build_errors import BackupBuildError
     from apps.backup.operation_lock import OperationLockUnavailable
     from apps.backup.services_archives import archives_together
 
-    with keep_going("backup.nightly_missed"):
-        _tell_of_missed_nights()
     end_spent()
     if not due_spaces(limit=1):
         return 0
@@ -130,17 +133,26 @@ def _run_nightly(archive):
     return bool(result and result.status == BackupArchive.Status.AVAILABLE)
 
 
-def _tell_of_missed_nights():
-    """A space that had neither a backup nor a failed one for a whole night: nobody else says so."""
+def _tell_of_missed_nights(enabled):
+    """A space that stays due a whole night without a backup or a failed one: nobody else says so.
+
+    Counted from the tick that first saw it due, so neither a new or reopened space nor nightlies just
+    switched on are late before their night is over. Switching them off closes the alert.
+    """
     from apps.integrations.operation_failure_hooks import spaces_not_backed_up
 
-    since = timezone.now() - MISSED_AFTER
-    nightlies = BackupArchive.objects.filter(
-        scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace__isnull=False)
-    turned = nightlies.filter(completed_at__gte=since).values("makerspace_id")
-    spaces = servable_queryset().filter(created_at__lt=since).exclude(pk__in=turned).exclude(pk__in=moving_ids())
-    # Not on the first night of a server's nightlies, when no space has had the time for a turn yet.
-    spaces_not_backed_up(spaces.exists() and nightlies.filter(created_at__lt=since).exists())
+    now, due = timezone.now(), []
+    if enabled:
+        turned = BackupArchive.objects.filter(
+            scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace__isnull=False,
+            completed_at__gte=now - NIGHTLY_INTERVAL).values("makerspace_id")
+        due = servable_queryset().exclude(pk__in=turned).exclude(pk__in=moving_ids()).values_list("pk", flat=True)
+    seen = cache.get(DUE_SINCE) or {}
+    seen = {pk: seen.get(pk, now) for pk in due}
+    cache.set(DUE_SINCE, seen, 7 * 24 * 3600)
+    late = any(now - first >= A_WHOLE_NIGHT for first in seen.values())
+    if late or not seen:  # while some are merely due, an open alert stays as it is
+        spaces_not_backed_up(late)
 
 
 def _pause_seconds():

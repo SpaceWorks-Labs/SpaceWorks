@@ -236,6 +236,7 @@ def test_every_waiting_space_is_renewed_before_each_copy(monkeypatch):
 
     monkeypatch.setattr(space_pause, "_require_normal", lambda: None)
     monkeypatch.setattr(space_pause, "_close", lambda archive: leases[archive.makerspace_id])
+    monkeypatch.setattr(space_pause, "lease_is_live", lambda: False)  # no killed worker's lease
     # The real wait-and-mark step runs; only its gate rows, its sleep and the mark itself are stood in.
     gates = mock.MagicMock()
     gates.objects.filter.return_value.values_list.return_value = [timezone.now()]

@@ -146,7 +146,7 @@
   },
   "replaces_step1_provisional_names": true,
   "migration_heads": {
-    "backup": "0045_rollback_defaults",
+    "backup": "0046_offsite_files_missing",
     "operations": "0030_reminderschedule_attempts",
     "integrations": "0067_rollback_defaults",
     "makerspaces": "0180_guest_erasure_requests"

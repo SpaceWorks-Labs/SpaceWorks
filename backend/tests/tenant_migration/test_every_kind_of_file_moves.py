@@ -52,7 +52,8 @@ def test_each_file_arrives_under_the_key_its_row_names(restore_keys):  # noqa: F
             report = case.job.materialization_report
         for label, (kind, key) in keys.items():
             assert read(kind, _file_of(label, target)) == f"bytes of {key}".encode(), label
-        assert report["dropped"]["events.EventCertificateLibraryArtwork"] == 1
+        # The export leaves the given-up upload out already, so the import never sees a row to drop.
+        assert report["imported"]["events.EventCertificateLibraryArtwork"] == 1
         revision = EventCertificateLibraryRevision.objects.get(template__makerspace=target)
         assert revision.artwork.object_key == _file_of("events.EventCertificateLibraryArtwork", target)
         assert not EventCertificateLibraryArtwork.objects.filter(template__makerspace=target, object_key=given_up)

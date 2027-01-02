@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 06:03+0530\n"
+"POT-Creation-Date: 2027-01-02 06:20+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -9043,6 +9043,11 @@ msgstr ""
 
 msgid ""
 "This space is being moved to another server, so it is not backed up here."
+msgstr ""
+
+msgid ""
+"A move of this space stopped and it is still paused, so it is not backed up "
+"here. Finish the move, or reopen the space on its Move a space page."
 msgstr ""
 
 msgid "Only an available, unexpired archive can be rehydrated."
@@ -24555,6 +24560,9 @@ msgstr ""
 msgid "Personal data access is not open here."
 msgstr ""
 
+msgid "This space is closed for changes, so nothing was saved."
+msgstr ""
+
 msgid "Approve selected subdomain requests and provision"
 msgstr ""
 
@@ -33533,9 +33541,6 @@ msgstr ""
 msgid ""
 "Names, addresses and phone numbers were searched only where you have an open "
 "personal data window."
-msgstr ""
-
-msgid "This space is closed for changes, so nothing was saved."
 msgstr ""
 
 msgid "Hosting requests waiting for review"

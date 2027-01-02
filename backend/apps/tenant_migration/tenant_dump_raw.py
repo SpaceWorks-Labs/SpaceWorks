@@ -21,6 +21,7 @@ from .tenant_dump_field_snapshot import (
 )
 from .tenant_dump_types import AuthorityDisposition, AuthorityField
 from .row_conditions import condition_matches
+from .page_disclosures import without_disclosures
 
 
 def _reviewed_allowlists():
@@ -110,6 +111,7 @@ def sanitize_record(
         )
         if disposition in {AuthorityDisposition.RESET, AuthorityDisposition.DROP}:
             value = _reset_value(model, field, source)
+        value = without_disclosures(model._meta.label, field.name, value)
         # psycopg returns bytea as memoryview, which cannot be copied; keep its exact bytes.
         values[field.column] = value.tobytes() if isinstance(value, memoryview) else deepcopy(value)
     return SanitizedRow(

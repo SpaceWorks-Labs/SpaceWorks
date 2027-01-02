@@ -5,6 +5,7 @@ from django.apps import apps
 from apps.makerspaces.public_page_markdown import validate_markdown
 from .insertion_errors import PrimaryKeyMapUnavailable
 from .insertion_errors import ArchiveFormatError
+from .page_disclosures import close_disclosure
 from .soft_references import map_reference, optional_reference
 
 
@@ -49,10 +50,7 @@ def editorial(document, asset_label, pk_map, asset_id, *, working=False):
                         continue
                 retained.append(item)
             payload["entries"] = retained
-        elif key == "stats":
-            payload["publish_public_member_count"] = False
-        elif key == "location":
-            payload["enabled_publicly"] = False
+        close_disclosure(section)
     return data
 
 

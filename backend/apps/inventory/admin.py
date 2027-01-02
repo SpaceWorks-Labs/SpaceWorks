@@ -1,6 +1,5 @@
 from apps.inventory.tracking_conversion_blockers import TrackingConversionRefused
-from django.contrib import admin
-from django.contrib import messages
+from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.core.exceptions import ObjectDoesNotExist, ValidationError as DjangoValidationError
 from django.db import transaction
@@ -22,6 +21,7 @@ from apps.core.lock_order import lock_makerspaces
 from apps.inventory import availability
 from apps.makerspaces.guards import SurfaceOff
 from apps.inventory import admin_assets  # noqa: F401
+from apps.inventory.admin_categories import CategoryAdmin  # noqa: F401  (registers it)
 from apps.inventory.admin_bulk_import import bulk_import_view
 from apps.inventory.admin_forms import (  # noqa: F401  (re-exported for existing importers)
     InventoryProductAdminForm, InventoryProductAdminGuards,
@@ -29,25 +29,12 @@ from apps.inventory.admin_forms import (  # noqa: F401  (re-exported for existin
     NeedsFixQuantityForm,
 )
 from apps.inventory.admin_image_uploads import PublicImageAdminMixin
-from apps.inventory.models import Category, InventoryProduct
+from apps.inventory.models import InventoryProduct
 from apps.operations import services as operations_services
 from apps.operations.serializers import AssetGenerateSerializer
 from apps.makerspaces.admin_limits import CapacityAdminMixin
 from config.admin_access import SuperuserOnlyModelAdmin
 from django.utils.translation import gettext_lazy
-
-
-@admin.register(Category)
-class CategoryAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
-    list_display = ("name", "makerspace", "display_order", "slug")
-    list_filter = (("makerspace", RelatedDropdownFilter),)
-    search_fields = ("name", "slug", "makerspace__name")
-    prepopulated_fields = {"slug": ("name",)}
-    autocomplete_fields = ("makerspace",)
-    ordering = ("display_order", "name")
-
-    def get_readonly_fields(self, request, obj=None):
-        return ("makerspace",) if obj is not None else ()
 
 
 @admin.register(InventoryProduct)

@@ -31,11 +31,11 @@ def mismatched_loan_links(makerspace, archive, planned):
     from apps.accounts.models import User
 
     users = UserRemap(makerspace, archive, read_only=True)
-    requests, registrations = (_returning(archive, label, users)
+    loan_requests, registrations = (_returning(archive, label, users)
                                for label in ("hardware_requests.HardwareRequest", "events.EventRegistration"))
     blocked = []
-    for pk, request_id, event_id, registration_id in _loan_links(makerspace, archive, planned, requests):
-        request = requests.get(request_id) or _live("hardware_requests.HardwareRequest", request_id, "requester")
+    for pk, request_id, event_id, registration_id in _loan_links(makerspace, archive, planned, loan_requests):
+        request = loan_requests.get(request_id) or _live("hardware_requests.HardwareRequest", request_id, "requester")
         registration = registrations.get(registration_id) or _live(
             "events.EventRegistration", registration_id, "member", "event")
         if request is None or registration is None:
@@ -52,7 +52,7 @@ def mismatched_loan_links(makerspace, archive, planned):
     return blocked
 
 
-def _loan_links(makerspace, archive, planned, requests):
+def _loan_links(makerspace, archive, planned, loan_requests):
     """(pk, request, event, registration) of every link with a registration that is there after the restore."""
     model = apps.get_model(LINK)
     key = model._meta.pk.to_python
@@ -67,7 +67,7 @@ def _loan_links(makerspace, archive, planned, requests):
     live = model._base_manager.filter(makerspace_id=makerspace.pk, participant_registration__isnull=False)
     replaced = "hardware_requests.HardwareRequest" in archive.replaced_labels()
     for row in live.values_list("pk", "request_id", "event_id", "participant_registration_id").iterator(500):
-        if not replaced or row[1] in requests:
+        if not replaced or row[1] in loan_requests:
             yield row
 
 

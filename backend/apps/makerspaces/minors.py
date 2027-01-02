@@ -217,6 +217,7 @@ def publish_terms(actor, makerspace, body, version):
     body, version = (body or "").strip(), (version or "").strip()
     if not body or not version:
         raise ValidationError({"body": gettext("Give the consent text and a version.")})
+    from .notifications_guardian import notify_terms_changed
     try:
         with transaction.atomic():
             # Lock the space row so concurrent publishes run one after the other; the unique
@@ -231,10 +232,9 @@ def publish_terms(actor, makerspace, body, version):
                 makerspace=makerspace, body=body, version=version, created_by=actor)
             audit.record(actor, "membership.guardian_terms_published", makerspace=makerspace, target=terms,
                          meta={"version": version})
+            notify_terms_changed(makerspace)  # queued with the terms: every guardian is asked, each on their own job
     except IntegrityError as exc:
         raise GuardianTermsConflict() from exc
-    from .notifications_guardian import notify_terms_changed
-    notify_terms_changed(makerspace)  # existing guardians are asked again for the new version
     return terms
 
 

@@ -190,7 +190,7 @@ WRITERS = (
     ('apps/makerspaces/migration_support/fixed_roles_writes.py::migrate_memberships', 'fbeb5cd278c84c8e732701ed25934cbc10148192b4ed03127853f32170ccfa3c'),
     ('apps/makerspaces/migration_support/fixed_roles_writes.py::migrate_references', 'ec4e27a44ff1d76db9e9fdaf97800f4ead1d966b90714dd8989183f4b5f90761'),
     ('apps/makerspaces/minors.py::clear_minor', 'fe10be2647f09c4e0d0d6c0169f96edc391970a813ace10cb06865c6af332d7b'),
-    ('apps/makerspaces/minors.py::publish_terms', '682af91b31343a8c06c229b43aba0b812b419da78cbf34ae74ae777ac8c0cdd1'),
+    ('apps/makerspaces/minors.py::publish_terms', '1c20b44d352f43c443da534d308795dc8388ff5e793f331555a9eea4c8200710'),
     ('apps/makerspaces/minors.py::record_minor', '70d5d7c463f78f7f6e5c88d240c1813d191f03b2ae3f54309de8f4e523eb584d'),
     ('apps/makerspaces/minors.py::revoke_consent', '346998c0c2262f99bbcde644145ac4d7b0314ecbeee27472609913bb5edb9509'),
     ('apps/makerspaces/minors.py::sign_consent', '3fdca514b212fa1ac378e1eeba3eea8da3ea6e707866a9cafdd3c0e6e4820e39'),

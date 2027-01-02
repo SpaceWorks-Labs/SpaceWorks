@@ -184,7 +184,7 @@ def test_terms_bump_asks_only_named_guardians_and_only_when_minors_is_on(monkeyp
     from apps.makerspaces.models import MinorProfile
     space = make_space("fu-terms")
     asked = []
-    monkeypatch.setattr(guardian, "notify_requested", lambda profile: asked.append(profile.pk) or object())
+    monkeypatch.setattr(guardian, "enqueue_job", lambda space, name, args, kwargs, **_: asked.append(args[0].pk))
     assert guardian.notify_terms_changed(space) == 0 and asked == []  # `membership.minors` is off by default
     monkeypatch.setattr("apps.makerspaces.platform.feature_enabled", lambda makerspace, key: key == "membership.minors")
     kid, guardian_user = make_user("fu-kid"), make_user("fu-guardian")
@@ -196,11 +196,12 @@ def test_terms_bump_asks_only_named_guardians_and_only_when_minors_is_on(monkeyp
     assert asked == [named.pk]
 
 
-def test_publishing_terms_triggers_the_ask_after_the_commit():
+def test_publishing_terms_queues_the_ask_inside_the_publishing_transaction():
     source = (APPS / "makerspaces" / "minors.py").read_text(encoding="utf-8")
     publish = source.split("def publish_terms(")[1].split("def sign_consent(")[0]
     assert "notify_terms_changed(makerspace)" in publish
-    assert publish.index("except IntegrityError") < publish.index("notify_terms_changed(makerspace)")
+    assert publish.index("transaction.atomic()") < publish.index("notify_terms_changed(makerspace)")
+    assert publish.index("notify_terms_changed(makerspace)") < publish.index("except IntegrityError")
 
 
 # --- 4. addressed SMS / WhatsApp projections ---------------------------------------------------

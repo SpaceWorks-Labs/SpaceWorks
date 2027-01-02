@@ -15,6 +15,7 @@ from django.utils.translation import gettext
 
 from apps.accounts import rbac
 from apps.hardware_requests.notifications_p2 import fanout, revision, safe_adapter
+from apps.integrations.fanout_jobs import defer_enabled, enqueue_job
 from apps.integrations.notification_links import local_link
 from apps.integrations.notification_outbox import emit
 from apps.integrations.notification_sources import NotificationSource, register_source
@@ -90,22 +91,26 @@ def notify_requested(profile):
 
 
 def notify_terms_changed(makerspace):
-    """After new guardian terms are published: ask every named guardian account without a current consent.
+    """Inside the publishing transaction: queue one durable ask for every named guardian account; returns how many.
 
-    Gated on `membership.minors`; the dedup revision carries the terms version, so each version asks once.
+    Gated on `membership.minors`. The jobs commit with the new terms, run after it with none of its locks, and are
+    retried one by one, so one failing guardian costs nobody else the ask. A job asks only while no current consent
+    exists; its key and the notice's revision carry the terms version, so each version asks once.
     """
     from apps.makerspaces.platform import feature_enabled
 
     from .models import MinorProfile
     if not feature_enabled(makerspace, FEATURE):
         return 0
-    sent = 0
+    queued = 0
+    ask = f"{notify_requested.__module__}.{notify_requested.__qualname__}"
     profiles = MinorProfile.objects.filter(makerspace=makerspace, cleared_at__isnull=True,
                                            guardian_user__isnull=False).select_related("guardian_user", "makerspace")
     for profile in profiles.order_by("pk").iterator(chunk_size=200):
-        if notify_requested(profile) is not None:
-            sent += 1
-    return sent
+        enqueue_job(makerspace, ask, (profile,), {}, feature="members", event=EVENT,
+                    key=f"{profile.pk}:{_version(profile)}", inline=not defer_enabled())
+        queued += 1
+    return queued
 
 
 def tell_ended(profile, former, ended, address=""):

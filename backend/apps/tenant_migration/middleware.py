@@ -7,7 +7,6 @@ from apps.apiclients.read_prefixes import requires_signed_read
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.origin_scope import origin_scoped_makerspace_id
 from apps.makerspaces.origin_scope_routes import authoritative_route_resolution
-from apps.makerspaces.servability import servable_queryset
 from apps.space_controls.errors import SpaceSuspended
 from apps.space_controls.personal_rights import refusal_detail
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed, SourceMigrationGateUnavailable
@@ -23,6 +22,7 @@ from apps.tenant_migration.http_tenant_registry import (
 )
 from apps.tenant_migration.http_tenant_resolution import declaration_for, resolve_tenant_targets
 from apps.tenant_migration.move_download import download_permit, move_download
+from apps.tenant_migration.public_identifier import _public_identifier_makerspace_id
 from apps.space_controls.superadmin_bypass import mark_dispatched
 
 
@@ -266,24 +266,6 @@ def _makerspace_ids(request, match, targets, route_recognized):
     if has_tenant_lock_key(origin_scope):
         return (origin_scope,)
     return ()
-
-
-def _public_identifier_makerspace_id(identifier):
-    """Resolve public slugs/codes without raising or changing the eventual view error."""
-    value = str(identifier or "").strip()
-    if not value:
-        return None
-    try:
-        by_slug = servable_queryset(
-            Makerspace.objects.filter(slug=value)
-        ).values_list("pk", flat=True).first()
-        if by_slug is not None:
-            return by_slug
-        return servable_queryset(
-            Makerspace.objects.filter(public_code__iexact=value)
-        ).values_list("pk", flat=True).first()
-    except Exception:
-        return None
 
 
 def _lock_payload(exc, view_name=""):

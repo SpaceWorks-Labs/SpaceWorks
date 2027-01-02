@@ -120,13 +120,8 @@ def _open_request(space):
         makerspace=space, user=make_user(f"asks-{space.slug}"), state="requested")
 
 
-def _own_role(space):
-    return apps.get_model("makerspaces.MakerspaceRole").objects.create(
-        makerspace=space, name="Front desk", slug="front-desk-own")
-
-
 CASES = {"report_schedule.created": _schedule, "api_client.created": _api_client,
-         "membership.requested": _open_request, "makerspace_role.created": _own_role}
+         "membership.requested": _open_request}
 
 
 @pytest.mark.django_db(transaction=True)

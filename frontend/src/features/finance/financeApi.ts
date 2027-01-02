@@ -7,6 +7,7 @@ import { paymentMethodLabel } from "../../lib/money";
 import { uploadToStorage } from "../../lib/storageUpload";
 import type { Paginated } from "../../lib/usePaginatedQuery";
 import { keyed } from "../staff/eventProgramme/useOperationId";
+import type { LedgerEntry as ApiLedgerEntry } from "../../generated/api";
 
 /** Shapes of the lane L5 finance routes (kept local until the generated client catches up). */
 export type FinanceAccess = {
@@ -24,9 +25,7 @@ export type LedgerEntry = {
   currency: string; entry_date: string; description: string; counterparty: string; reference: string;
   source_kind: string; source_id: string; has_receipt: boolean; receipt_kind?: "pdf" | "image" | ""; created_at: string; voided_at: string | null;
   void_reason: string;
-  /** Where the workflow that recorded this entry undoes it; blank when the entry itself can be voided. */
-  undo_path?: string;
-};
+} & Pick<ApiLedgerEntry, "undo_path">;
 export type Page<T> = Paginated<T>;
 export type Claim = {
   id: number; payment_id: number; subject_label: string; method: string; reference: string; paid_on: string;

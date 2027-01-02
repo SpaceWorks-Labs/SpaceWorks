@@ -113,7 +113,7 @@ ROWS = {
     "events.judging.views_peoples_choice.PeoplesChoiceSettings.patch": "person | permission",
     "events.judging.views_peoples_choice.PeoplesChoiceVotes.get": "person | unit,window",
     "events.judging.views_prize.AdminPrizeSplit.post": "money | unit",
-    "events.judging.views_prize.PrizeClaimReveal.post": ("person | unit",
+    "events.judging.views_prize.PrizeClaimReveal.post": ("money,person | unit",
         "The payee details of one winner, in a full browser session with a fresh confirmation, and each release is audited."),
     "events.judging.views_prize.PrizeClaimVerify.post": "money | unit",
     "events.judging.views_prize.PrizeClaims.get": "money,person | unit,window",

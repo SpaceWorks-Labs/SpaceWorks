@@ -24,7 +24,7 @@ it("words where a usage row came from", async () => {
 
 it("words a work order's priority and its log entry", () => {
   const order = { id: 1, subject_type: "machine", subject_id: 2, subject_label: "Laser", title: "Lens", description: "", priority: "high", status: "done", takes_machine_down: true, due_on: null, assignee_id: null,
-    resolution: "", schedule_id: null, log_id: 12, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z", started_at: null, closed_at: null } satisfies WorkOrder;
+    resolution: "", schedule_id: null, log_id: 12, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-01T10:00:00Z", started_at: null, closed_at: null, my_moves: null, space_currency: "USD" } satisfies WorkOrder;
   wrap(<WorkOrderDetail order={order} state={{ status: "ready" }} onBack={vi.fn()} />);
   expect(screen.getByText("Priority: High")).toBeVisible();
   expect(screen.getByText("Logged as entry #12")).toBeVisible();

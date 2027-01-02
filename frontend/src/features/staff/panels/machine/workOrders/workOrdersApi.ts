@@ -5,6 +5,8 @@ import { staffRequest } from "../../../../../lib/api";
 import { collectPublicPages } from "../../../../../lib/collectPublicPages";
 import type { PaginatedResponse } from "../../../../../types/inventory";
 import { machineKeys } from "../../../machinesApi";
+import type { WorkOrder as ApiWorkOrder } from "../../../../../generated/api";
+import type { Refine } from "../../../../../lib/wireTypes";
 
 export type WorkOrderStatus = "open" | "in_progress" | "on_hold" | "done" | "cancelled";
 export type WorkOrderPriority = "low" | "normal" | "high" | "urgent";
@@ -14,10 +16,7 @@ export type WorkOrder = {
   takes_machine_down: boolean; due_on: string | null; assignee_id: number | null; resolution: string;
   schedule_id: number | null; log_id: number | null; created_at: string; updated_at: string;
   started_at: string | null; closed_at: string | null;
-  /** Only on an `assignee=me` list: the statuses the server accepts from the caller. */
-  my_moves?: WorkOrderStatus[] | null;
-  space_currency?: string;
-};
+} & Pick<Refine<ApiWorkOrder, { my_moves: WorkOrderStatus[] | null }>, "my_moves" | "space_currency">;
 export type WorkOrderInput = {
   subject_type: "machine"; subject_id: number; title: string; description?: string; priority: WorkOrderPriority;
   due_on?: string | null; takes_machine_down?: boolean;

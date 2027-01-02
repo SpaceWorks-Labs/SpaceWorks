@@ -158,7 +158,7 @@ urlpatterns = [
     # #185: superadmin space controls (health, lifecycle, onboarding, announcements) and notices.
     path("api/v1/admin/", include("apps.space_controls.urls_admin")),
     path("api/v1/", include("apps.space_controls.urls")),
-    # #187A: the managed-hosting limiter; every route 404s while MANAGED_PLANS_ENABLED is off.
+    # #187A: the managed-hosting limiter; off without MANAGED_PLANS_ENABLED, except the webhooks: paid money still settles.
     path("api/v1/admin/", include("apps.managed_hosting.urls_admin")),
     path("api/v1/managed-hosting/", include("apps.managed_hosting.urls_webhooks")),
     # Release 2 L3: the shared card engine (designs, jobs, member-card extras).

@@ -140,6 +140,14 @@ def _receipt_reserved(bucket_kind, key):
     return False
 
 
+def _private_key_owners():
+    """Every kind of row whose unique column names a private file: an import brings a new kind in by its rule."""
+    from .unique_values import DEPLOYMENT_GLOBAL_UNIQUE_RULES
+
+    return ("organizations.OrganizationPublicPageAsset",  # never exported, so it has no rule
+            *sorted(label for label, rule in DEPLOYMENT_GLOBAL_UNIQUE_RULES if rule == "field:object_key"))
+
+
 def _occupied(bucket_kind, key):
     from django.db.models import Q
     if _receipt_reserved(bucket_kind, key):
@@ -157,13 +165,10 @@ def _occupied(bucket_kind, key):
         return True
     if bucket_kind == "private":
         # A row reserves its unique key even when its bytes are missing. Allocate
-        # here so promotion and imported rows share one key. Removed domain apps
+        # here so promotion and imported rows share one key. An expired file travels as a
+        # row without bytes, so no import journal names its key either. Removed domain apps
         # have no rows to reserve and must not be imported just to inspect storage.
-        for label in ("makerspaces.MakerspacePublicPageAsset", "organizations.OrganizationPublicPageAsset",
-                      "events.EventCertificateArtwork", "events.EventPageAsset", "bookings.BookingResourcePageAsset",
-                      # An expired file travels as a row without bytes, so no import journal names its key.
-                      "evidence.EvidencePhoto", "events.SubmissionAsset", "events.HackathonParticipantAsset",
-                      "events.EventCertificateLibraryArtwork", "maintenance.IssuePhoto"):
+        for label in _private_key_owners():
             try:
                 model = apps.get_model(label)
             except LookupError:

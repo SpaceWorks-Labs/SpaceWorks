@@ -19,7 +19,7 @@ from apps.integrations.models_document_email import DocumentEmailIntent
 from apps.machines.models import Machine, MachineConsumablePool, MachineServiceRequest, MachineType, ServiceQueue
 from apps.makerspaces import lifecycle
 from apps.makerspaces.models import Makerspace
-from apps.makerspaces.module_purge_collectors_single_model import lock_booking_rows
+from apps.makerspaces.module_purge_collectors_single_model import lock_booking_parents, lock_booking_rows
 from apps.makerspaces.purge_row_locks import lock_tenant_child_rows
 from apps.payments.documents import issue_bill
 from apps.payments.models import Payment
@@ -128,6 +128,7 @@ def test_the_purge_clears_links_while_it_takes_the_rows_and_not_later(lane, work
     other = ToBuyItem.objects.create(makerspace=Makerspace.objects.create(name="Other", slug="lock-order-other"),
                                      name="Kept", kind=ToBuyItem.Kind.PRINTING, machine_type=shared)
     with transaction.atomic():
+        lock_booking_parents(lane.space)  # the purge holds the rooms before the machines
         with CaptureQueriesContext(connection) as taken:
             lock_tenant_child_rows(lane.space)
         read = [next((table for table in (MachineServiceRequest, ServiceQueue, ToBuyItem)

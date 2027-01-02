@@ -8044,10 +8044,10 @@ msgid "Air"
 msgstr "Luft"
 
 msgid "Alert rooms"
-msgstr "Warnräume"
+msgstr "Benachrichtigungsräume"
 
 msgid "Alert rooms did not move"
-msgstr "Warnräume wurden nicht mit umgezogen"
+msgstr "Benachrichtigungsräume wurden nicht mit umgezogen"
 
 msgid "Alerts"
 msgstr "Warnungen"
@@ -72903,7 +72903,7 @@ msgid "Their title"
 msgstr "Ihr Titel"
 
 msgid "Their web address is a secret, so it stayed on the old server. Enter these rooms again under Alert rooms."
-msgstr "Ihre Webadresse ist geheim und blieb deshalb auf dem alten Server. Trage diese Räume unter Warnräume neu ein."
+msgstr "Ihre Webadresse ist geheim und blieb deshalb auf dem alten Server. Trage diese Räume unter Benachrichtigungsräume neu ein."
 
 msgid "Theme"
 msgstr "Design"

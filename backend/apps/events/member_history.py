@@ -20,6 +20,25 @@ Three rules, each of which had a wrong alternative:
 """
 
 
+def reach_hosts(makerspace_id, **owner):
+    """Bind the hosts of the registrations made through this space, next to the space itself.
+
+    A joint event's registration, ticket and certificate live in the host space, so a request
+    or sweep bound to the member's own space cannot see them. Only hosts of the registrations
+    ``owner`` names (one member's, or one space's upcoming ones) are added, never every space.
+    """
+    from apps.events.models import EventRegistration
+    from apps.tenant_rls.context import bind, current, widen
+    binding = current()
+    if binding is None or binding.capability:
+        return
+    with bind(None):
+        hosts = set(EventRegistration.objects.filter(
+            registered_via_makerspace_id=makerspace_id, **owner,
+        ).values_list("event__makerspace_id", flat=True))
+    widen(hosts)
+
+
 def registrations_for_space(makerspace, user, *, include_disabled_hosts=False):
     """This member's registrations made via `makerspace`, while its host still exposes them.
 
@@ -33,6 +52,7 @@ def registrations_for_space(makerspace, user, *, include_disabled_hosts=False):
     from apps.makerspaces.platform import module_enabled
     from apps.makerspaces.servability import servable_queryset
 
+    reach_hosts(makerspace.pk, member=user)
     registrations = servable_queryset(EventRegistration.objects.filter(
         # A NULL provenance falls back to the host, which is what every row meant before
         # provenance existed. This read fails OPEN to the previous behaviour on purpose: the
@@ -58,3 +78,51 @@ def registrations_for_space(makerspace, user, *, include_disabled_hosts=False):
         if module_enabled(host, "events")
     ]
     return registrations.filter(event__makerspace_id__in=enabled)
+
+
+HISTORY_LIMIT = 50
+
+
+def _history_event(event):
+    return {"id": event.pk, "title": event.title, "starts_at": event.starts_at, "ends_at": event.ends_at,
+            "location": event.location, "status": event.status, "timezone_name": event.timezone_name}
+
+
+def history_for_space(makerspace, user, *, paged=None):
+    """Registrations, attendance and speaking for one person in one space (newest first).
+
+    Without `paged` each list is the newest `HISTORY_LIMIT` rows (the shape older clients read).
+    `paged(name, rows, serialize)` turns each list into a standard page instead (line-web-02-r3 F3).
+
+    Shared by the member's own event history and the staff member drawer so the two can
+    never disagree. Registrations reuse `registrations_for_space` (provenance, host
+    lifecycle, never email); speaking reuses `speaker_history.contributions_for`.
+    """
+    from django.db.models import Count, Q
+
+    from apps.events.models import EventRegistration
+    from apps.events.speaker_history import contributions_for
+
+    registrations = registrations_for_space(makerspace, user).select_related("event")
+    counts = registrations.aggregate(
+        registered=Count("pk", filter=Q(status__in=(EventRegistration.Status.REGISTERED,
+                                                    EventRegistration.Status.ATTENDED))),
+        attended=Count("pk", filter=Q(status=EventRegistration.Status.ATTENDED)),
+        cancelled=Count("pk", filter=Q(status=EventRegistration.Status.CANCELLED)),
+    )
+    speaking = list(contributions_for(user, makerspace))
+    registration_rows = registrations.order_by("-event__starts_at", "-pk")
+
+    def registration(row):
+        return {"registration_id": row.pk, "status": row.status, "event": _history_event(row.event)}
+
+    def talk(row):
+        return {"speaker_id": row.speaker_id, "role": row.role, "occurred_at": row.occurred_at,
+                "event": _history_event(row.event)}
+
+    counts = {**{key: value or 0 for key, value in counts.items()}, "speaking": len(speaking)}
+    if paged is not None:
+        return {"counts": counts, "registrations": paged("registrations", registration_rows, registration),
+                "speaking": paged("speaking", speaking, talk)}
+    return {"counts": counts, "registrations": [registration(row) for row in registration_rows[:HISTORY_LIMIT]],
+            "speaking": [talk(row) for row in speaking[:HISTORY_LIMIT]]}

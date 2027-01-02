@@ -3,6 +3,7 @@
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_makerspaces
 from apps.accounts.models_devices import (
     DeviceGrant,
     DeviceRefreshFamily,
@@ -20,6 +21,7 @@ def revoke_registration(registration, *, actor=None):
     same row later silently resurrects them. Revocation must therefore be a settled state
     on the grants themselves, not a derived one.
     """
+    lock_makerspaces((registration.makerspace_id,), role="write")
     locked = (
         NativeAppRegistration.objects.select_for_update()
         .filter(pk=registration.pk)

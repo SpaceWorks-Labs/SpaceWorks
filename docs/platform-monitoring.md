@@ -1,10 +1,9 @@
 # Platform monitoring and tenant usage
 
 The central staff console has a **Platform dashboard** tab for active superadmins.
-It is unavailable on a tenant's custom-domain origin. Hidden makerspaces never
-enter the platform counts, usage rows, delivery counts or tenant checks, including
-when the operator separately holds a membership in one. Lifecycle counts include
-visible importing, aborted and archived tenants; detailed usage covers only
+It is unavailable on a tenant's custom-domain origin. Every makerspace enters the
+platform counts, usage rows, delivery counts and tenant checks (the superadmin is
+always on). Lifecycle counts include importing, aborted and archived tenants; detailed usage covers only
 servable tenants. Global deployment backup/update state is deployment telemetry.
 
 Space Managers (the `manage_makerspace` action) have a **Usage & limits** tab for
@@ -25,24 +24,27 @@ schemas. They introduce no module keys or new feature switches.
   `operations/platform_checks.py` registry on demand. Each result carries an
   `ok`, `warn` or `error` status, a human message and a local inspection/fix URL.
 - `/api/v1/admin/makerspace/<id>/usage`: `manage_makerspace`, scoped through RBAC
-  and servability. A visible non-manager gets 403, another/hidden tenant gets 404.
-  Hidden-space managers retain their membership authority on this tenant route.
+  and servability. A non-manager in the space gets 403, another tenant gets 404.
 
 ## Problem checks
 
-- Backup: disabled is informational; missing successful automatic backup warns;
+- Backup: switched off warns, except on a managed deployment, where the provider takes them, and with
+  `BACKUPS_TAKEN_ELSEWHERE=true`, for a server that is backed up another way; missing successful automatic backup warns;
   age over 1.5 scheduled cadences warns (36 hours today), over 3 errors (72 hours);
   last failed run or settings failure errors. Reads do not create singleton settings.
 - Offsite: no active destination or a nonverified latest result warns; any visible
   outstanding failed/abandoned copy errors, even after a newer successful copy.
   Re-verification/retention transport errors on verified copies also error. The
   latest deployment destination probe contributes its safe audited result.
-  Upload snapshots for hidden tenants and their destination error rollups are excluded.
 - Scheduler: no execution or age over 3 cadences warns; latest execution failure
   errors. Cadences come from the existing cron registry.
-- Updates: pending/available warns; failed errors; disabled is informational.
+- Disk space: under 15 % free warns, under 5 % errors. It looks at the operations folder and the disk where Docker keeps
+  its data. A cloud deployment has no server disk and is not checked.
+- Mail server: warns when platform email is not set up.
+- Failed emails and Telegram messages: an error only while the newest failure is less than a day old and nothing was
+  delivered after it. Older failures warn.
 - Email/Telegram: disabled modules are informational; missing configuration or
-  unknown/stalled health warns; failed delivery errors. Existing destination and
+  unknown/stalled health warns. Existing destination and
   legacy-channel health are both considered. These checks perform no network probes.
   Inactive Telegram destinations suppress legacy delivery and warn. Monitoring
   reads only the required integration sections and never bootstraps settings rows.
@@ -61,7 +63,14 @@ expiry checks are intentionally omitted until an authoritative signal exists.
 explicitly declares read-only monitoring and disposable deployment cache writes.
 The cache retains only a timestamp and aggregate status; APIs always recompute
 tenant-scoped results so hiding a tenant takes effect immediately. No new model or
-migration is needed. This task does not send alerts or change tenant state.
+migration is needed. This task changes no tenant state.
+
+It mails the superadmins at most once a day about what it found. An error is mailed at once, and again each day it lasts.
+A warning is mailed once, after it has lasted six hours. Each mail is in the audit log. While automatic
+backups are off, that warning is mailed again every 30 days; `BACKUPS_TAKEN_ELSEWHERE=true` stops it. The mail is not sent
+for a failed or overdue backup or for a stopped scheduler, because those have their own mails. Without a mail server nothing
+is sent, and the problems found are mailed once one is set up. A superadmin stops all of them with
+"Deployment backup failed" under **My notification channels**.
 
 Celery terminal task signals now write the same `PeriodicTaskRun` journal as cron.
 Re-exported tasks resolve by registered Celery name. Telemetry failure does not
@@ -77,6 +86,6 @@ Coordinator verification: `tests/test_platform_monitoring_api.py`,
 `tests/test_platform_problem_checks.py`, `tests/test_platform_scheduler.py`,
 the existing scheduler/source-gate/origin-scope guards, and
 `frontend/src/features/staff/platformMonitoring.test.tsx`. Regenerate the OpenAPI
-snapshot/client after integration; this lane leaves both generated files untouched.
+snapshot and client after changing these routes.
 Review regressions: `tests/test_platform_monitoring_regressions.py` and
 `frontend/src/features/staff/StaffApp.platform.test.tsx`.

@@ -1,0 +1,26 @@
+{
+  "count": 1,
+  "next": null,
+  "previous": null,
+  "results": [
+    {
+      "id": 1,
+      "actor": 3,
+      "action": "request.issued",
+      "makerspace": 3,
+      "target_type": "hardware_requests.HardwareRequest",
+      "target_id": "42",
+      "meta": {},
+      "created_at": "2036-01-18T09:00:00Z",
+      "action_label": "Request issued",
+      "actor_display": "Priya",
+      "meta_redacted": false,
+      "actor_not_carried": false,
+      "browser_only": false,
+      "target_link": {
+        "label": "Request 42",
+        "path": "/m/lab/admin/requests?id=42"
+      }
+    }
+  ]
+}

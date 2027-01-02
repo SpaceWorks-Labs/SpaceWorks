@@ -1,3 +1,5 @@
+from decimal import Decimal, InvalidOperation
+
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models
@@ -20,6 +22,9 @@ class MachineConsumablePool(models.Model):
         on_delete=models.PROTECT,
         related_name="consumable_pools",
     )
+    unit_cost = models.DecimalField(max_digits=14, decimal_places=4, null=True, blank=True, validators=[MinValueValidator(0)])
+    cost_currency = models.CharField(max_length=3, blank=True, default="", db_default="")
+    cost_unit = models.CharField(max_length=16, blank=True, default="", db_default="")
     material = models.CharField(max_length=100)
     color = models.CharField(max_length=100, blank=True)
     color_hex = models.CharField(max_length=7, blank=True, default="")
@@ -29,6 +34,8 @@ class MachineConsumablePool(models.Model):
     initial_grams = models.DecimalField(max_digits=12, decimal_places=2)
     remaining_grams = models.DecimalField(max_digits=12, decimal_places=2)
     low_threshold_grams = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
+    restock_declined = models.BooleanField(default=False, editable=False, db_default=False)
     is_active = models.BooleanField(default=True)
     is_public = models.BooleanField(default=True)
     opened_at = models.DateTimeField(null=True, blank=True)
@@ -52,6 +59,11 @@ class MachineConsumablePool(models.Model):
             ),
         ]
 
+    def clean(self):
+        super().clean()
+        from apps.inventory.cost_basis import clean_model_price
+        clean_model_price(self, self.unit)
+
     @property
     def label(self):
         return " ".join(item for item in (self.brand, self.material, self.color, self.lot_code) if item)
@@ -59,7 +71,11 @@ class MachineConsumablePool(models.Model):
     def save(self, *args, **kwargs):
         if self.pk:
             original = type(self).objects.only("initial_grams").get(pk=self.pk)
-            if original.initial_grams != self.initial_grams:
+            try:
+                unchanged = Decimal(original.initial_grams) == Decimal(self.initial_grams)
+            except (InvalidOperation, TypeError, ValueError):
+                unchanged = False
+            if not unchanged:
                 raise RuntimeError("MachineConsumablePool initial grams are immutable.")
         return super().save(*args, **kwargs)
 

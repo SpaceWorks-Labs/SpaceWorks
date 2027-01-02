@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 
+import { useOptionalTenant } from "../../lib/tenant";
 import { bootstrapTenant } from "../../lib/api";
 import {
   fetchPublicCategories,
@@ -29,7 +30,8 @@ export function usePublicInventory(
     queryKey: publicInventoryKey(slug, page, query, category, sort),
     queryFn: () => fetchPublicInventory(slug, page, query, category, sort),
     enabled: enabled && Boolean(slug),
-    placeholderData: (previousData) => previousData,
+    placeholderData: (previousData, previousQuery) => previousQuery?.queryKey[1] === slug && previousQuery.queryKey[3] === query
+      && previousQuery.queryKey[4] === category && previousQuery.queryKey[5] === sort ? previousData : undefined,
   });
 }
 
@@ -42,9 +44,12 @@ export function usePublicCategories(slug: string) {
 }
 
 export function useTenantBootstrap(slug: string, enabled = true) {
-  return useQuery({
+  const tenant = useOptionalTenant();
+  const local = tenant?.mode === "single" && !enabled ? tenant : null;
+  const query = useQuery({
     queryKey: ["tenant-bootstrap", slug],
     queryFn: () => bootstrapTenant({ slug }),
     enabled: enabled && Boolean(slug),
   });
+  return local?.bootstrapQuery ?? query;
 }

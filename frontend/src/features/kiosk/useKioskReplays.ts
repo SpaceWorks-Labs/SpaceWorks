@@ -1,10 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRef } from "react";
+import type { ReplayRecovery } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { invalidateRequestQueues } from "../staff/panels/QueuesInvalidation";
 import type { ReplayEnvelope } from "./kioskReplayApi";
 
 export type ReplayResolutionCode = "acknowledged_no_change" | "replaced_online";
-export type RecoveryReplay = {
+export type RecoveryReplay = Partial<Pick<ReplayRecovery, "recorded_meanwhile">> & {
   id: string; makerspace_id: number; station_id: number; station_name: string; station_kind: string;
   operator_display: string; operation_kind: ReplayEnvelope["kind"]; operation_version: number;
   aggregate_id: string; sequence: number; state: "failed";
@@ -17,6 +19,8 @@ export type RecoveryReplay = {
   evidence_id: number | null; can_view_evidence: boolean;
   resolution_code: ReplayResolutionCode | null; resolved_at: string | null;
   resolved_by_display: string | null; replacement_command_id: string | null;
+  /** persona-fx-lending F10: who and what the failed handover was about (borrower masked without PII access). */
+  subject_summary?: { borrower: string | null; items: string[] } | null;
 };
 export type RecoveryPage = { count: number; next: string | null; previous: string | null; results: RecoveryReplay[] };
 export const recoveryPath = (id: string) => `/admin/kiosk-replays/${encodeURIComponent(id)}/`;
@@ -35,7 +39,8 @@ export function useReplayDetail(id: string | null) {
 
 export function useResolveReplay(makerspaceId: number) {
   const client = useQueryClient();
-  return useMutation({
+  const resolving = useRef(false);
+  const mutation = useMutation({
     mutationFn: ({ id, ...body }: { id: string; resolution_code: ReplayResolutionCode; replacement_command_id?: string }) =>
       staffRequest<RecoveryReplay>(`${recoveryPath(id)}resolve/`, { method: "POST", body: JSON.stringify(body) }),
     onSuccess: (row) => {
@@ -44,5 +49,12 @@ export function useResolveReplay(makerspaceId: number) {
       invalidateRequestQueues(client, makerspaceId, { inventory: true, needsFix: true, ledger: true });
       void client.invalidateQueries({ queryKey: ["direct-loans", makerspaceId] });
     },
+    onSettled: () => { resolving.current = false; },
   });
+  const mutate: typeof mutation.mutate = (input, options) => {
+    if (resolving.current) return;
+    resolving.current = true;
+    mutation.mutate(input, options);
+  };
+  return { ...mutation, mutate };
 }

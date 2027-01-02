@@ -8,6 +8,7 @@ immutable snapshots), because retention may delete the primary row while an offs
 copy is still the deployment's only surviving backup.
 """
 
+from django.utils.translation import gettext_noop
 from django.conf import settings
 from django.core.validators import MaxValueValidator, MinValueValidator
 from django.db import models
@@ -17,12 +18,12 @@ from apps.makerspaces.secrets import decrypt_value, encrypt_value
 
 class BackupDestination(models.Model):
     class Kind(models.TextChoices):
-        S3 = "s3", "S3-compatible (AWS, R2, Supabase Storage, MinIO)"
+        S3 = "s3", gettext_noop("S3-compatible (AWS, R2, Supabase Storage, MinIO)")
 
     class AddressingStyle(models.TextChoices):
         AUTO = "auto", "Auto"
         PATH = "path", "Path"
-        VIRTUAL = "virtual", "Virtual host"
+        VIRTUAL = "virtual", gettext_noop("Virtual host")
 
     name = models.SlugField(max_length=64, unique=True)
     kind = models.CharField(max_length=16, choices=Kind.choices, default=Kind.S3)
@@ -81,18 +82,21 @@ class BackupDestination(models.Model):
 
 class BackupDestinationUpload(models.Model):
     class State(models.TextChoices):
-        PENDING = "pending", "Pending upload"
+        PENDING = "pending", gettext_noop("Pending upload")
         UPLOADING = "uploading", "Uploading"
         # Named for what the platform can actually prove: the remote ciphertext was
         # read back and equals the ledger's size and SHA-256. It is NOT a claim that
         # the archive restores -- a sealed tenant slice cannot be opened here at all.
-        BYTES_VERIFIED = "bytes_verified", "Bytes verified"
-        ABANDONED = "abandoned", "Abandoned (source no longer available)"
-        DELETED = "deleted", "Deleted by retention"
+        BYTES_VERIFIED = "bytes_verified", gettext_noop("Bytes verified")
+        # Was verified, then failed a re-read, and the primary copy to upload again is gone.
+        # Kept and re-checked: it becomes verified again if its bytes read back intact.
+        SUSPECT = "suspect", gettext_noop("Failed its last check")
+        ABANDONED = "abandoned", gettext_noop("Abandoned (source no longer available)")
+        DELETED = "deleted", gettext_noop("Deleted by retention")
 
     class IntegritySource(models.TextChoices):
-        ARTIFACT_LEDGER = "artifact_ledger", "Artifact ledger"
-        ARCHIVE_ROW = "archive_row", "Archive row"
+        ARTIFACT_LEDGER = "artifact_ledger", gettext_noop("Artifact ledger")
+        ARCHIVE_ROW = "archive_row", gettext_noop("Archive row")
 
     destination = models.ForeignKey(
         BackupDestination, on_delete=models.PROTECT, related_name="uploads"
@@ -109,6 +113,8 @@ class BackupDestinationUpload(models.Model):
     makerspace_id_snapshot = models.BigIntegerField(null=True, blank=True)
     format_snapshot = models.CharField(max_length=80, blank=True)
     archive_completed_at_snapshot = models.DateTimeField()
+    # The archive row may be gone long before the copy; retention still has to know a complete one.
+    files_missing_snapshot = models.PositiveIntegerField(db_default=0, default=0)
     expected_size_bytes = models.PositiveBigIntegerField()
     expected_sha256 = models.CharField(max_length=64)
     integrity_source = models.CharField(max_length=24, choices=IntegritySource.choices)

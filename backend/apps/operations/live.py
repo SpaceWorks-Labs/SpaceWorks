@@ -13,6 +13,8 @@ request that produced the audit row.
 """
 import json
 import logging
+import time
+from functools import lru_cache
 from datetime import UTC, datetime
 
 from django.conf import settings
@@ -21,6 +23,8 @@ from django.db import transaction
 logger = logging.getLogger(__name__)
 
 CHANNEL_PREFIX = "spaceworks:live"
+PUBLISH_COOLDOWN_SECONDS = 5
+_publish_retry = ("", 0)
 
 
 def makerspace_channel(makerspace_id):
@@ -45,17 +49,19 @@ def redis_client():
     if not url:
         return None
     try:
+        return _redis_client(url)
+    except Exception:
+        logger.warning("live_redis_url_invalid")
+        return None
+
+
+@lru_cache(maxsize=1)
+def _redis_client(url):
+    try:
         import redis
     except ImportError:  # pragma: no cover - redis is a hard requirement in practice
         return None
-    try:
-        return redis.Redis.from_url(url, socket_timeout=1, socket_connect_timeout=1)
-    except Exception:
-        # A malformed URL (bad scheme, bad port) raises here, before any connection is
-        # attempted. Treat it exactly like "no Redis": the stream answers 503 and the
-        # console keeps polling, instead of a 500 from the view and from every publish.
-        logger.warning("live_redis_url_invalid")
-        return None
+    return redis.Redis.from_url(url, socket_timeout=1, socket_connect_timeout=1)
 
 
 def _payload(kind, makerspace_id, target_type, target_id, actor_id):
@@ -73,12 +79,19 @@ def _payload(kind, makerspace_id, target_type, target_id, actor_id):
 
 
 def publish(channel, message):
-    client = redis_client()
-    if client is None:
+    global _publish_retry
+    url = live_redis_url()
+    retry_url, retry_after = _publish_retry
+    if not url or (url == retry_url and time.monotonic() < retry_after):
         return False
     try:
+        client = redis_client()
+        if client is None:
+            _publish_retry = (url, time.monotonic() + PUBLISH_COOLDOWN_SECONDS)
+            return False
         client.publish(channel, message)
     except Exception:
+        _publish_retry = (url, time.monotonic() + PUBLISH_COOLDOWN_SECONDS)
         logger.warning("live_publish_failed", extra={"channel": channel})
         return False
     return True

@@ -3,14 +3,43 @@
 # the weekly polling cron (<= 0.9.0) and the 0.9.1 deploy-webhook trigger (a systemd
 # path/service pair, or a one-minute cron on hosts without systemd). Deploys now come
 # only from the self-hosted runner's release job or a manual update.sh run.
-retire_update_polling() {
-  local existing filtered unit_dir privileged=()
-  if command -v crontab >/dev/null 2>&1; then
-    existing="$(crontab -l 2>/dev/null || true)"
-    filtered="$(printf '%s\n' "$existing" | grep -v -F '# Space Works automatic production update' \
-      | grep -v -F "$ROOT/scripts/update.sh" | grep -v -F "$ROOT/scripts/deploy-from-request.sh" || true)"
-    if [[ "$existing" != "$filtered" ]]; then printf '%s\n' "$filtered" | crontab -; fi
+retire_installer_cron() (
+  umask 077
+  local backup filtered='' line command tagged=0 keep=0 removed=()
+  local fields='^[[:blank:]]*([0-9*/,\-]+[[:blank:]]+){5}'
+  backup="$(mktemp "$ROOT/.spaceworks-crontab.XXXXXX")" || return
+  trap 'rm -f -- "$filtered"; if [[ "$keep" == 0 ]]; then rm -f -- "$backup"; fi' EXIT
+  if ! crontab -l > "$backup" 2>/dev/null; then return 0; fi
+  filtered="$(mktemp "$ROOT/.spaceworks-crontab-filtered.XXXXXX")" || return
+  while IFS= read -r line || [[ -n "$line" ]]; do
+    if [[ "$line" == '# Space Works automatic production update' ]]; then
+      removed+=("$line")
+      tagged=1
+      continue
+    fi
+    if [[ "$tagged" == 1 ]]; then
+      tagged=0
+      command=
+      if [[ "$line" =~ $fields ]]; then read -r _ _ _ _ _ command <<<"$line"; fi
+      case "$command" in
+        "$ROOT/scripts/update.sh"|"bash $ROOT/scripts/update.sh"|"$ROOT/scripts/deploy-from-request.sh"|"bash $ROOT/scripts/deploy-from-request.sh")
+          removed+=("$line")
+          continue ;;
+      esac
+    fi
+    printf '%s\n' "$line" >> "$filtered" || return
+  done < "$backup"
+  if ((${#removed[@]})); then
+    keep=1
+    say "Saved the previous crontab at $backup."
+    crontab - < "$filtered" || return
+    for line in "${removed[@]}"; do say "Removed retired crontab line: $line"; done
   fi
+)
+
+retire_update_polling() {
+  local unit_dir privileged=()
+  if command -v crontab >/dev/null 2>&1; then retire_installer_cron || return; fi
   unit_dir="${SPACEWORKS_SYSTEMD_DIR:-/etc/systemd/system}"
   [[ -e "$unit_dir/spaceworks-deploy.path" || -e "$unit_dir/spaceworks-deploy.service" ]] || return 0
   command -v systemctl >/dev/null 2>&1 || return 0

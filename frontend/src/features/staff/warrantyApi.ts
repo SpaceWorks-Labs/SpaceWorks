@@ -1,4 +1,6 @@
+import { ph, t } from "@lingui/core/macro";
 import { staffRequest } from "../../lib/api";
+import { uploadToStorage } from "../../lib/storageUpload";
 
 export type WarrantyStatus = "unknown" | "active" | "expiring_soon" | "expired";
 export type WarrantyHostKind = "asset" | "printer" | "machine";
@@ -70,7 +72,7 @@ export function getWarranty(hostKind: WarrantyHostKind, hostId: number) {
   return staffRequest<Warranty | null>(warrantyHostPath(hostKind, hostId));
 }
 
-export function saveWarranty(hostKind: WarrantyHostKind, hostId: number, payload: WarrantyPayload) {
+export function saveWarranty(hostKind: WarrantyHostKind, hostId: number, payload: Partial<WarrantyPayload>) {
   return staffRequest<Warranty>(warrantyHostPath(hostKind, hostId), {
     method: "PUT",
     body: JSON.stringify(payload),
@@ -84,26 +86,27 @@ export async function uploadWarrantyDocument(warrantyId: number, file: File) {
       method: "POST",
       body: JSON.stringify({
         filename: file.name,
+        size: file.size,
         content_type: file.type || "application/octet-stream",
       }),
     },
   );
 
   if (presigned.upload.method === "PUT") {
-    const res = await fetch(presigned.upload.url, {
+    const res = await uploadToStorage(presigned.upload.url, {
       method: "PUT",
       body: file,
       headers: presigned.upload.headers,
     });
-    if (!res.ok) throw new Error(`Storage upload failed (${res.status})`);
+    if (!res.ok) throw new Error(t`Storage upload failed (${ph({ status: res.status })})`);
   } else {
     const formData = new FormData();
     Object.entries(presigned.upload.fields ?? {}).forEach(([key, value]) => {
       formData.append(key, value);
     });
     formData.append("file", file);
-    const res = await fetch(presigned.upload.url, { method: "POST", body: formData });
-    if (!res.ok) throw new Error(`Storage upload failed (${res.status})`);
+    const res = await uploadToStorage(presigned.upload.url, { method: "POST", body: formData });
+    if (!res.ok) throw new Error(t`Storage upload failed (${ph({ status: res.status })})`);
   }
 
   return staffRequest<WarrantyDocument>(`/admin/warranty/${warrantyId}/documents`, {

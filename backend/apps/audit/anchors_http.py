@@ -6,6 +6,7 @@ setting (401/403/other 4xx) is configuration, and a body that is not valid ancho
 is invalid evidence. Callers cannot recover that distinction from a plain ``AnchorError``.
 """
 
+import math
 from urllib.parse import urlsplit
 
 import requests
@@ -56,8 +57,10 @@ class HttpCollectorAnchorSink:
         )
         try:
             self.timeout = float(getattr(settings, "AUDIT_ATTESTATION_HTTP_TIMEOUT", 10))
-        except (TypeError, ValueError) as exc:
+        except (TypeError, ValueError, OverflowError) as exc:
             raise AnchorConfigurationError("The audit collector timeout is invalid.") from exc
+        if not math.isfinite(self.timeout) or self.timeout <= 0:
+            raise AnchorConfigurationError("The audit collector timeout is invalid.")
         parsed = urlsplit(self.url)
         if parsed.scheme != "https" or not parsed.netloc or parsed.fragment:
             raise AnchorConfigurationError("The audit collector must be an absolute HTTPS URL.")

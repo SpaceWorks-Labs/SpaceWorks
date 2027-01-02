@@ -10,9 +10,19 @@ def install_carried_deks(makerspace, carried_keys):
     """Legacy archive adapter; Lane D calls the streaming primitive in its child."""
     return install_streamed_deks(
         makerspace,
-        sorted(carried_keys, key=lambda item: item["version"]),
+        sorted(carried_keys, key=_carried_version),
         preserved_makerspace_id=makerspace.pk,
     )
+
+
+def _carried_version(record):
+    try:
+        version = record["version"]
+        if type(version) not in (int, str):
+            raise TypeError
+        return int(version)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ArchiveFormatError("The carried DEK version is invalid.") from exc
 
 
 def install_streamed_deks(makerspace, carried_keys, *, preserved_makerspace_id):
@@ -25,18 +35,18 @@ def install_streamed_deks(makerspace, carried_keys, *, preserved_makerspace_id):
     installed = []
     seen = set()
     for record in carried_keys:
-        version = int(record["version"])
+        version = _carried_version(record)
         if version in seen or version < 1:
             raise ArchiveFormatError("Carried DEK versions must be unique and positive.")
         seen.add(version)
         if record.get("insert_at_target", True) is False:
             continue
         status = record.get("status")
-        if status not in {
+        if status not in (
             MakerspaceEncryptionKey.Status.ACTIVE,
             MakerspaceEncryptionKey.Status.ROTATED,
-        }:
-            raise ArchiveFormatError("Only ACTIVE or ROTATED carried DEKs may be installed.")
+        ):
+            raise ArchiveFormatError("The carried DEK status must be ACTIVE or ROTATED.")
         try:
             dek = record["dek"]
             wrapped = broker.wrap_dek(dek, makerspace.pk, version)

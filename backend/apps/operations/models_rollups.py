@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.core.exceptions import ValidationError
 from django.db import models
 
@@ -10,15 +11,15 @@ ALLOWED_DIMENSION_KEYS = frozenset({
 
 def validate_rollup_dimensions(value):
     if not isinstance(value, dict):
-        raise ValidationError("Rollup dimensions must be an object.")
+        raise ValidationError(gettext("Rollup dimensions must be an object."))
     unknown = set(value) - ALLOWED_DIMENSION_KEYS
     if unknown:
-        raise ValidationError(f"Unsupported rollup dimension keys: {sorted(unknown)}.")
+        raise ValidationError(gettext('Unsupported rollup dimension keys: {value}.').format(value=sorted(unknown)))
     for key, item in value.items():
         if isinstance(item, (dict, list)):
-            raise ValidationError(f"Rollup dimension {key!r} must be scalar.")
+            raise ValidationError(gettext('Rollup dimension {key!r} must be scalar.').format(key=key))
         if isinstance(item, str) and len(item) > 64:
-            raise ValidationError(f"Rollup dimension {key!r} is too long.")
+            raise ValidationError(gettext('Rollup dimension {key!r} is too long.').format(key=key))
 
 
 class ReportMetricRollup(models.Model):
@@ -73,6 +74,10 @@ class ReportRollupCursor(models.Model):
     rolled_through = models.DateTimeField(null=True, blank=True)
     last_success_at = models.DateTimeField(null=True, blank=True)
     last_error_code = models.CharField(max_length=64, blank=True, default="")
+    # Decision 2082: the zone each run of day buckets used, oldest first, as
+    # [{"from": <ISO instant or null>, "zone": <IANA name>}]. Empty: every bucket so far
+    # used the deployment zone (the cursor predates local days). Append-only in effect.
+    bucket_zones = models.JSONField(db_default=[], default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

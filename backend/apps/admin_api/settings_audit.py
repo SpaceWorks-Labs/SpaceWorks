@@ -14,9 +14,15 @@ SECRET_FIELDS = frozenset(
     {
         "telegram_bot_token",
         "smtp_password",
+        "email_provider_config",
         "slack_webhook_url",
         "mattermost_webhook_url",
         "discord_webhook_url",
+        "apple_private_key",
+        "github_client_secret",
+        "stripe_secret_key",
+        "stripe_webhook_secret",
+        "stripe_publishable_key",
     }
 )
 # Not model fields: `public_display_name` lands inside `branding_config`.

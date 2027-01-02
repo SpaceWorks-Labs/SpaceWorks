@@ -12,7 +12,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
-
+from django.utils.translation import gettext_lazy
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.hardware_requests.public_views import _honeypot_filled
 from apps.makerspaces.editions import require_public_surface
@@ -20,7 +20,7 @@ from apps.makerspaces.invitation_request_services import submit_invitation_reque
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.servability import servable_queryset
 
-ACK = {"detail": "Thanks - the makerspace will be in touch."}
+ACK = {"detail": gettext_lazy("Thanks - the makerspace will be in touch.")}
 
 
 class InvitationRequestCreateSerializer(serializers.Serializer):
@@ -30,7 +30,7 @@ class InvitationRequestCreateSerializer(serializers.Serializer):
     message = serializers.CharField(
         max_length=1000, required=False, allow_blank=True, default=""
     )
-    website = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    website = serializers.CharField(required=False, allow_blank=True, write_only=True, max_length=200)
 
 
 class InvitationRequestAckSerializer(serializers.Serializer):

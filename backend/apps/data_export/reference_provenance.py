@@ -4,6 +4,7 @@ import copy
 import json
 import re
 from collections import defaultdict
+from dataclasses import replace
 from pathlib import Path
 
 from django.apps import apps
@@ -11,9 +12,13 @@ from django.apps import apps
 from apps.separability.registry import runtime_active
 
 from .datasets import DATASETS
-from .deleted_audit_targets import cleaned_evidence_targets
+from .deleted_audit_targets import (
+    DESTINATION_TARGET_TYPE, cleaned_evidence_targets, deleted_destination_targets, unavailable_audit_targets,
+)
 from .errors import ExportIntegrityError
+from .reference_provenance_meta import prepare_meta_provenance, project_meta_dict
 from .types import Fidelity
+from apps.backup.capture_managers import every_row
 
 
 class ReferenceProvenanceWriter:
@@ -49,11 +54,19 @@ class ReferenceProvenanceWriter:
         self._audit_targets = AUDIT_TARGET_DISPOSITIONS
         self._unknown_audit_target = UNRECOGNISED_AUDIT_TARGET
         from apps.tenant_migration.audit_references_targets import (
-            CLEANED_EVIDENCE_AUDIT_TARGET,
+            AuditReference, CLEANED_EVIDENCE_AUDIT_TARGET, UNRESOLVED_SOURCE_ID,
         )
 
         self._cleaned_target = CLEANED_EVIDENCE_AUDIT_TARGET
         self._cleaned_evidence = set()
+        self._deleted_destinations = set()
+        self._unavailable_audit_targets = set()
+        self._unavailable_meta_ids = set()
+        self._unresolved_key = UNRESOLVED_SOURCE_ID
+        self._deleted_destination = AuditReference(
+            AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT,
+            "integrations.NotificationDestination", "audit_deleted_destination_target",
+        )
         self._normalize_audit_target = normalize_audit_target_type
         self._source_id_prefix = SOURCE_ID_PREFIX
         self._audit_disposition = AuditReferenceDisposition
@@ -77,11 +90,13 @@ class ReferenceProvenanceWriter:
         plain_rows = [item[0] if isinstance(item, tuple) else item for item in rows]
         self._validate_discriminators(model_label, plain_rows)
         if model_label == "audit.AuditLog":
-            self._cleaned_evidence |= cleaned_evidence_targets(self.makerspace_id, plain_rows)
-        if model_label == "payments.Payment":
-            present = self._present_payment_subjects(plain_rows)
-        else:
-            present = set()
+            self._unavailable_meta_ids = prepare_meta_provenance(self, plain_rows)
+            self._cleaned_evidence = cleaned_evidence_targets(self.makerspace_id, plain_rows)
+            self._deleted_destinations = deleted_destination_targets(self.makerspace_id, plain_rows)
+            self._unavailable_audit_targets = unavailable_audit_targets(
+                self.makerspace_id, plain_rows, self._audit_target_disposition,
+            )
+        present = self._present_payment_subjects(plain_rows) if model_label == "payments.Payment" else set()
         for row in plain_rows:
             self._record_row(row, present)
 
@@ -108,32 +123,14 @@ class ReferenceProvenanceWriter:
     def _project_audit_meta(self, action, value):
         if not isinstance(value, dict):
             return value
-        return self._project_meta_dict(action, copy.deepcopy(value), "")
-
-    def _project_meta_dict(self, action, value, prefix):
-        projected = {}
-        key_rule = self._audit_meta.get((action, f"{prefix}.<keys>")) if prefix else None
-        for key, child in value.items():
-            output_key = key
-            if key_rule is not None:
-                output_key = self._project_meta_id(key_rule, key)
-            elif not isinstance(key, str) or key.isdigit():
-                output_key = self._source_namespace(key)
-            name = str(key)
-            path = f"{prefix}.{name}" if prefix else name
-            rule = self._audit_meta.get((action, path))
-            if rule is not None:
-                projected[output_key] = self._project_meta_id(rule, child)
-            elif isinstance(child, dict):
-                projected[output_key] = self._project_meta_dict(action, child, path)
-            elif self._runtime_id_name(name):
-                projected[output_key] = self._source_namespace_value(child)
-            else:
-                projected[output_key] = child
-        return projected
+        return project_meta_dict(self, action, copy.deepcopy(value), "", self._project_meta_id)
 
     def _project_meta_id(self, rule, value):
         if rule.disposition is self._audit_disposition.REMAP:
+            if isinstance(value, list):
+                return [self._project_meta_id(rule, item) for item in value]
+            if (rule.target_model_label, str(value)) in self._unavailable_meta_ids:
+                return {self._unresolved_key: value}
             return value
         if rule.disposition is self._audit_disposition.NULL:
             return None
@@ -164,12 +161,18 @@ class ReferenceProvenanceWriter:
         return name == "id" or name.endswith(("_id", "_ids"))
 
     def _row_target_disposition(self, row):
-        if (
-            str(row.target_id) in self._cleaned_evidence
-            and self._normalize_audit_target(row.target_type) == "evidence.evidencephoto"
-        ):
+        normalized = self._normalize_audit_target(row.target_type)
+        if str(row.target_id) in self._deleted_destinations and normalized == DESTINATION_TARGET_TYPE:
+            return self._deleted_destination
+        if str(row.target_id) in self._cleaned_evidence and normalized == "evidence.evidencephoto":
             return self._cleaned_target
-        return self._audit_target_disposition(row.target_type)
+        disposition = self._audit_target_disposition(row.target_type)
+        if (disposition.target_model_label, str(row.target_id)) in self._unavailable_audit_targets:
+            return replace(
+                disposition, disposition=self._audit_disposition.SOURCE_LOCAL_SNAPSHOT,
+                kind="audit_deleted_or_out_of_scope_target",
+            )
+        return disposition
 
     def _audit_target_disposition(self, target_type):
         normalized = self._normalize_audit_target(target_type)
@@ -205,7 +208,7 @@ class ReferenceProvenanceWriter:
                 if item.fidelity is Fidelity.PORTABLE and item.model == target_label
             )
             model = apps.get_model(target_label)
-            found = model.objects.filter(
+            found = every_row(model).filter(
                 dataset.predicate.as_q(self.makerspace_id), pk__in=ids
             ).values_list("pk", flat=True)
             present.update((target_label, value) for value in found)

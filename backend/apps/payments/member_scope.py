@@ -14,7 +14,21 @@ undiscoverable.
 from django.db.models import Q
 
 from apps.payments.models import Payment
-from apps.payments.admission_access import restrict_revoked_debts
+from apps.payments.admission_access import without_closed_charges
+
+
+def reach_payment_hosts(makerspace_id, **owner):
+    """Bind the hosts of the event charges routed through this space: the row lives in the host space."""
+    from apps.tenant_rls.context import bind, current, widen
+    binding = current()
+    if binding is None or binding.capability or not isinstance(makerspace_id, int):
+        return
+    with bind(None):
+        hosts = set(Payment.objects.filter(
+            subject_type__in=Payment.EVENT_SUBJECT_TYPES, via_makerspace_id=makerspace_id,
+            **owner,
+        ).values_list("makerspace_id", flat=True))
+    widen(hosts)
 
 
 def member_payment_queryset(user, makerspace_id):
@@ -46,12 +60,17 @@ def member_payment_queryset(user, makerspace_id):
             makerspace_id=claim.makerspace_id,
             member=user,
         )
+    # ``Payment.member`` stays on a merged shell (KEEP_ON_SHELL, U-C), so a person reads
+    # their own charges together with those of every account merged into theirs.
+    from apps.accounts.staff_identity import actor_ids_for
+
+    reach_payment_hosts(makerspace_id, member_id__in=actor_ids_for(user))
     payments = Payment.objects.filter(
         Q(makerspace_id=makerspace_id)
         | Q(
-            subject_type=Payment.SubjectType.EVENT_REGISTRATION,
+            subject_type__in=Payment.EVENT_SUBJECT_TYPES,
             via_makerspace_id=makerspace_id,
         ),
-        member=user,
+        member_id__in=actor_ids_for(user),
     )
-    return restrict_revoked_debts(payments, user, makerspace_id)
+    return without_closed_charges(payments, user, makerspace_id)

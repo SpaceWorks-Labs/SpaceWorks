@@ -3,14 +3,17 @@ from decimal import Decimal
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.accounts.concealed_fields import ConcealedPrimaryKeyRelatedField
 from apps.inventory.models import InventoryProduct
 from apps.machines.models import MachineConsumable
+from apps.machines.services_consumables import count_product_usable
 
 
 class MachineConsumableSerializer(serializers.ModelSerializer):
     product_name = serializers.SerializerMethodField()
     available = serializers.SerializerMethodField()
     remaining = serializers.SerializerMethodField()
+    can_log = serializers.SerializerMethodField()
 
     class Meta:
         model = MachineConsumable
@@ -21,6 +24,7 @@ class MachineConsumableSerializer(serializers.ModelSerializer):
             "product_name",
             "available",
             "remaining",
+            "can_log",
             "label",
             "low_threshold",
             "note",
@@ -34,7 +38,10 @@ class MachineConsumableSerializer(serializers.ModelSerializer):
 
     @extend_schema_field(serializers.IntegerField(allow_null=True))
     def get_available(self, obj):
-        return obj.product.available_quantity if obj.product_id else None
+        return obj.product.available_quantity if obj.product_id and self.get_can_log(obj) else None
+
+    def get_can_log(self, obj) -> bool:
+        return obj.measurement == MachineConsumable.Measurement.GRAMS or count_product_usable(obj.product)
 
     @extend_schema_field(
         serializers.DecimalField(max_digits=12, decimal_places=2, allow_null=True)
@@ -45,9 +52,9 @@ class MachineConsumableSerializer(serializers.ModelSerializer):
 
 class LinkMachineConsumableSerializer(serializers.Serializer):
     measurement = serializers.ChoiceField(choices=MachineConsumable.Measurement.choices)
-    product_id = serializers.PrimaryKeyRelatedField(
+    product_id = ConcealedPrimaryKeyRelatedField(
         source="product",
-        queryset=InventoryProduct.objects.all(),
+        queryset=InventoryProduct.objects.none(),
         required=False,
         allow_null=True,
     )
@@ -63,6 +70,13 @@ class LinkMachineConsumableSerializer(serializers.Serializer):
         allow_null=True,
     )
     note = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
+
+    def get_fields(self):
+        fields = super().get_fields()
+        if makerspace_id := self.context.get("makerspace_id"):
+            fields["product_id"].queryset = InventoryProduct.objects.filter(makerspace_id=makerspace_id)
+        return fields
 
 
 class LogMachineConsumptionSerializer(serializers.Serializer):

@@ -12,18 +12,23 @@ from apps.accounts.services_social_identity import (
 )
 from apps.accounts.transition_services import (
     WalkInTransitionError,
+    lock_walk_in_tenants,
     transition_walk_in_to_account,
 )
 from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership
+from apps.accounts.staff_identity import is_person, account_q
 
 
-def resolve_browser_identity(attempt, claims, *, allow_user_creation):
+def resolve_browser_identity(attempt, claims, *, allow_user_creation, staff_validator=None):
+    if attempt.surface != SocialSurface.MEMBER:
+        raise SocialResolutionError("social_invalid", 403)
     if attempt.intended_user_id is None:
         return resolve_social_identity(
             provider=attempt.provider,
             claims=claims,
-            surface=SocialSurface.MEMBER,
+            surface=attempt.surface,
+            staff_validator=staff_validator,
             allow_auto_link=claims.get("allow_auto_link", True),
             allow_user_creation=allow_user_creation,
         )
@@ -36,6 +41,7 @@ def _transition_bound_walk_in(attempt, claims):
     verified = claims.get("email_verified") is True
     try:
         with transaction.atomic():
+            lock_walk_in_tenants(attempt.intended_user_id)
             target = User.objects.select_for_update().get(pk=attempt.intended_user_id)
             membership = (
                 MakerspaceMembership.objects.select_for_update()
@@ -53,7 +59,7 @@ def _transition_bound_walk_in(attempt, claims):
             )
             email_users = list(
                 User.objects.select_for_update()
-                .filter(email__iexact=asserted_email)
+                .filter(account_q(), email__iexact=asserted_email)
                 .exclude(email="")
             ) if asserted_email else []
             current_identity = (
@@ -61,6 +67,8 @@ def _transition_bound_walk_in(attempt, claims):
                 .filter(user=target, provider=attempt.provider)
                 .first()
             )
+            if not is_person(target):
+                raise SocialResolutionError("social_invalid", 403)
             if membership is None or not target.is_walk_in:
                 raise SocialResolutionError("identity_conflict", 409)
             if not verified or not asserted_email or target.email.lower() != asserted_email:
@@ -83,6 +91,8 @@ def _transition_bound_walk_in(attempt, claims):
                     )
                 locked.email_verified_at = timezone.now()
                 locked.save(update_fields=["email_verified_at"])
+                from apps.accounts.security_alerts import signin_method_linked
+                signin_method_linked(locked)
                 audit.record(
                     None,
                     "auth.social_identity_linked",
@@ -97,6 +107,7 @@ def _transition_bound_walk_in(attempt, claims):
                 target,
                 actor=None,
                 credential_writer=link_identity,
+                address_proven=True,  # checked above: the provider vouches for exactly this address
             )
             return user, "transitioned"
     except WalkInTransitionError as exc:

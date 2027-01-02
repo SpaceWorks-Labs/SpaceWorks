@@ -10,16 +10,20 @@ from django.db.models import Q
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
 
 from . import object_storage
+from .finalization_retry import is_transient
 from .insertion_errors import (
     ImportPromotionClaimLost,
     ImportPromotionInProgress,
     ImportVerificationError,
 )
+from .models_import_job import TenantImportJob
 from .models_import_objects import TenantImportObject
 from .promotion_lease import PromotionClaimHeartbeat
+from .stored_types import stored_type
 
 
 PROMOTION_LEASE_DURATION = timedelta(minutes=15)
@@ -42,6 +46,7 @@ def promote_import_objects(job):
             raise ImportVerificationError(
                 f"Object {row.source_key!r} is not available for promotion."
             )
+        content_type = stored_type(row.bucket_kind, row.target_key, row.content_type)
         claimed_at = _claim_staged_object(row)
         try:
             heartbeat = PromotionClaimHeartbeat(
@@ -55,7 +60,7 @@ def promote_import_objects(job):
                         row.staging_key,
                         row.bucket_kind,
                         row.target_key,
-                        row.content_type,
+                        content_type,
                     )
             finally:
                 claimed_at = heartbeat.claimed_at
@@ -69,14 +74,33 @@ def promote_import_objects(job):
             # Ownership has moved. Even inspecting and conditionally cleaning the
             # target object here would race the replacement worker's promotion.
             raise
-        except Exception:
+        except Exception as error:
+            if is_transient(error):
+                # The claim stays: its expiry spaces the next attempt out, and a rollback still
+                # deletes the target of a copy that finished after we stopped listening.
+                raise
             _clean_failed_promotion(
                 row.pk, job.target_makerspace, claimed_at=claimed_at
             )
             raise
     rows = list(job.import_objects.order_by("pk"))
+    _report_types_not_kept(job, rows)
     _audit_promoted(job, promoted, rows)
     return promoted
+
+
+def _report_types_not_kept(job, rows):
+    """Count the files whose named type was not taken over; they are stored as unknown, which only downloads."""
+    unknown = ("", "application/octet-stream", "binary/octet-stream")
+    count = sum(row.content_type not in unknown
+                and not stored_type(row.bucket_kind, row.target_key, row.content_type) for row in rows)
+    if not count:
+        return
+    with transaction.atomic():
+        current = TenantImportJob.objects.select_for_update().get(pk=job.pk)
+        if current.materialization_report:
+            current.materialization_report["files_stored_as_unknown"] = count
+            current.save(update_fields=("materialization_report", "updated_at"))
 
 
 def _claim_staged_object(row):
@@ -107,7 +131,10 @@ def _verify_promoted_object(row):
 
 @transaction.atomic
 def _mark_promoted_and_charge(row_id, makerspace, *, claimed_at=None):
-    row = TenantImportObject.objects.get(pk=row_id)
+    target = lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
+    row = TenantImportObject.objects.select_related("job").get(pk=row_id)
+    if row.job.target_makerspace_id != target.pk:
+        raise ImportVerificationError("The object belongs to another import.")
     claimed_at = row.claimed_at if claimed_at is None else claimed_at
     if row.state != TenantImportObject.State.STAGED or row.claimed_at != claimed_at:
         logger.warning(
@@ -117,7 +144,8 @@ def _mark_promoted_and_charge(row_id, makerspace, *, claimed_at=None):
         raise ImportPromotionClaimLost(
             "The object promotion claim is no longer valid."
         )
-    limits.add_storage(makerspace, row.size)
+    from .event_asset_import import charge_bytes
+    charge_bytes(target, row.size, key=row.target_key, digest=row.sha256, bucket_kind=row.bucket_kind)
     updated = TenantImportObject.objects.filter(
         pk=row_id,
         state=TenantImportObject.State.STAGED,
@@ -152,6 +180,7 @@ def _clean_failed_promotion(row_id, makerspace, *, claimed_at):
 
 @transaction.atomic
 def _fence_failed_promotion(row_id, makerspace, *, claimed_at):
+    target = lock_makerspace(makerspace.pk, role="lock_only", no_key=True)
     row = TenantImportObject.objects.select_for_update().get(pk=row_id)
     if row.claimed_at != claimed_at or row.state not in {
         TenantImportObject.State.STAGED,
@@ -159,7 +188,7 @@ def _fence_failed_promotion(row_id, makerspace, *, claimed_at):
     }:
         return None
     if row.quota_charged_at is not None:
-        limits.free_storage(makerspace, row.size)
+        limits.release_storage_locked(target, row.size)  # an importing space admits no ordinary write
     row.state = TenantImportObject.State.FAILED
     row.quota_charged_at = None
     row.save(update_fields=("state", "quota_charged_at", "updated_at"))

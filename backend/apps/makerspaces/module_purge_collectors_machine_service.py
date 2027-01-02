@@ -1,6 +1,7 @@
 """Machine-service purge graph and its raw-ledger deletion ordering."""
 
 from apps.makerspaces.module_purge_collectors_single_model import _counts, _delete
+from .module_purge_operations import delete_sql
 
 
 def machine_service_delete(makerspace, cursor):
@@ -27,36 +28,38 @@ def machine_service_delete(makerspace, cursor):
             "pk", flat=True
         )
     )
+    cost_records = delete_sql(cursor, "machines.ConsumableCostRecord",
+        "makerspace_id = %s AND ("
+        "(source_kind = 'pooled_service' AND source_id = ANY(%s)) OR "
+        "(source_kind = 'non_pool_consumption' AND source_id IN "
+        "(SELECT id FROM machines_servicerequestconsumption WHERE service_request_id = ANY(%s))) OR "
+        "(source_kind = 'manual_adjustment' AND source_id IN "
+        "(SELECT id FROM machines_machineconsumableadjustment "
+        "WHERE service_request_id = ANY(%s) OR usage_entry_id = ANY(%s))))",
+        [makerspace.pk, request_ids, request_ids, request_ids, doomed_entries],
+    )
     deleted_labels = {
+        "machines.ConsumableCostRecord",
         "machines.MachineConsumableAdjustment",
         "machines.MachineUsageEntry",
         "machines.ServiceRequestConsumption",
+        "machines.ServiceRequestConsumableUsage",
     }
     usage_entries = 0
     if request_ids:
         # PROTECT ordering: consumption and adjustments point at both the request and
         # usage entry, so they must go before either parent.
-        cursor.execute(
-            "DELETE FROM machines_servicerequestconsumption "
-            "WHERE service_request_id = ANY(%s)",
-            [request_ids],
-        )
-        cursor.execute(
-            "DELETE FROM machines_machineconsumableadjustment "
-            "WHERE service_request_id = ANY(%s) OR usage_entry_id = ANY(%s)",
-            [request_ids, doomed_entries],
-        )
+        delete_sql(cursor, "machines.ServiceRequestConsumption", "service_request_id = ANY(%s)", [request_ids])
+        delete_sql(cursor, "machines.ServiceRequestConsumableUsage", "service_request_id = ANY(%s)", [request_ids])
+        delete_sql(cursor, "machines.MachineConsumableAdjustment",
+                   "service_request_id = ANY(%s) OR usage_entry_id = ANY(%s)", [request_ids, doomed_entries])
     if doomed_entries:
-        PiiBlindIndex.objects.filter(
+        _delete(PiiBlindIndex.objects.filter(
             makerspace=makerspace,
             model_label="machines.MachineUsageEntry",
             object_id__in=doomed_entries,
-        ).delete()
-        cursor.execute(
-            "DELETE FROM machines_machineusageentry WHERE id = ANY(%s)",
-            [doomed_entries],
-        )
-        usage_entries = cursor.rowcount
+        ))
+        usage_entries = delete_sql(cursor, "machines.MachineUsageEntry", "id = ANY(%s)", [doomed_entries])
 
     files, labels = _delete(ServiceRequestFile.objects.filter(makerspace=makerspace))
     deleted_labels.update(labels)
@@ -74,6 +77,7 @@ def machine_service_delete(makerspace, cursor):
         deleted_labels.update(labels)
     return _counts(
         model_labels=deleted_labels,
+        consumable_cost_records=cost_records,
         service_requests=requests,
         service_files=files,
         machine_usage_entries=usage_entries,

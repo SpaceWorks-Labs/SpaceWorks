@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import hmac
+import re
 import secrets
 import struct
 from urllib.parse import quote, urlencode
@@ -33,9 +34,17 @@ def matching_step(secret, code, timestamp, last_step=-1):
     return None
 
 
+# The recovery (backup) code format: ``secrets.token_hex(10)`` below, 20 lowercase hex characters.
+RECOVERY_CODE_PATTERN = "[0-9a-f]{20}"
+
+
 def recovery_codes():
     codes = [secrets.token_hex(10) for _ in range(10)]
     return codes, [make_password(code) for code in codes]
+
+
+def is_recovery_code(code):
+    return isinstance(code, str) and re.fullmatch(RECOVERY_CODE_PATTERN, code) is not None
 
 
 def provisioning_uri(secret, username):

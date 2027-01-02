@@ -10,17 +10,17 @@ require_install_owner "$ROOT/scripts/init-host-orchestration.sh" "$@"
   echo "Copy .env.example to .env and fill every required secret first." >&2
   exit 64
 }
-grep -q '^POSTGRES_APP_PASSWORD=' .env || {
+source "$ROOT/scripts/spaceworks-repository.sh"
+env_file_has POSTGRES_APP_PASSWORD .env || {
   echo ".env must declare the separate POSTGRES_APP_PASSWORD." >&2
   exit 64
 }
-grep -q '^SPACEWORKS_SCHEDULER_MODE=' .env || {
+env_file_has SPACEWORKS_SCHEDULER_MODE .env || {
   echo ".env must declare SPACEWORKS_SCHEDULER_MODE." >&2
   exit 64
 }
 chmod 600 .env
 
-source "$ROOT/scripts/spaceworks-repository.sh"
 configure_release_repository
 image="${MAKERSPACE_BACKEND_IMAGE:-ghcr.io/spaceworks-labs/spaceworks-backend}"
 tag="${MAKERSPACE_IMAGE_TAG:-latest}"

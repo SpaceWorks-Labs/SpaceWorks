@@ -25,6 +25,12 @@ logger = logging.getLogger(__name__)
 _FINGERPRINT_PREFIX = "hmac-sha256:"
 _EMAIL_KEY = re.compile(r"(?:^|_)(?:email(?:_address)?|emails)$")
 _IP_KEY = re.compile(r"(?:^|_)(?:ip|ip_address)$")
+_PHONE_KEY = re.compile(r"(?:^|_)(?:phone|phones|phone_number|phone_e164|mobile)$")
+# Inside free text. A phone number is only recognised with its "+": bare digits are too often ids.
+# Both patterns start at one place only and are bounded, so long text stays linear (backend-B09-r10).
+_EMAIL_IN_TEXT = re.compile(
+    r"(?<![\w.+'-])[\w.+'-]{1,64}@(?:[\w-]{1,63}\.){1,126}(?:[^\W\d_]{2,63}|xn--[\w-]{1,59})")
+_PHONE_IN_TEXT = re.compile(r"(?<![\w+])\+(?:[ ().-]{0,2}\d){8,15}(?!\d)")
 
 
 def _fingerprint(kind, value):
@@ -60,7 +66,22 @@ def _sensitive_scalar(value, key):
         return "email", canonical_email(candidate)
     if _IP_KEY.search(normalized_key):
         return "ip", candidate.lower()
+    if _PHONE_KEY.search(normalized_key):
+        return "phone", _phone(candidate)
     return None
+
+
+def _phone(text):
+    return re.sub(r"[^\d+]", "", text)
+
+
+def _mask_text(value):
+    """Fingerprint the addresses and phone numbers written inside a longer string."""
+    if "@" in value:
+        value = _EMAIL_IN_TEXT.sub(lambda found: _fingerprint("email", canonical_email(found[0])), value)
+    if "+" in value:
+        value = _PHONE_IN_TEXT.sub(lambda found: _fingerprint("phone", _phone(found[0])), value)
+    return value
 
 
 def _sanitize_meta(value, *, key=None):
@@ -73,10 +94,12 @@ def _sanitize_meta(value, *, key=None):
     if isinstance(value, (list, tuple)):
         return [_sanitize_meta(item, key=key) for item in value]
     sensitive = _sensitive_scalar(value, key)
-    return _fingerprint(*sensitive) if sensitive else value
+    if sensitive:
+        return _fingerprint(*sensitive)
+    return _mask_text(value) if isinstance(value, str) else value
 
 
-def record(actor, action, *, makerspace=None, target=None, target_type="", meta=None):
+def record(actor, action, *, makerspace=None, target=None, target_type="", meta=None, using="default"):
     target_id = ""
     if isinstance(target, models.Model):
         target_type = target._meta.label_lower
@@ -129,7 +152,7 @@ def record(actor, action, *, makerspace=None, target=None, target_type="", meta=
                 created_at=created_at,
             )
 
-    row = AuditLog.objects.create(
+    row = AuditLog.objects.using(using).create(
         actor_id=actor_id,
         action=action,
         target_type=target_type,

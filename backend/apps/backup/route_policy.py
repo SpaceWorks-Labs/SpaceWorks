@@ -10,13 +10,22 @@ HEALTH_ROUTES = {
     ("readiness", "OPTIONS"),
 }
 
-QUARANTINE_ALLOWED = HEALTH_ROUTES | {
+REAUTH_ROUTES = {
+    ("auth-reauth", "GET"),
+    ("auth-reauth", "HEAD"),
+    ("auth-reauth", "POST"),
+    ("auth-reauth", "OPTIONS"),
+}
+
+QUARANTINE_ALLOWED = HEALTH_ROUTES | REAUTH_ROUTES | {
     ("auth-login", "POST"),
     ("auth-login", "OPTIONS"),
     ("auth-refresh", "POST"),
     ("auth-refresh", "OPTIONS"),
     ("auth-logout", "POST"),
     ("auth-logout", "OPTIONS"),
+    ("auth-logout-all", "POST"),
+    ("auth-logout-all", "OPTIONS"),
     ("auth-me", "GET"),
     ("auth-me", "HEAD"),
     ("auth-me", "OPTIONS"),
@@ -26,7 +35,7 @@ QUARANTINE_ALLOWED = HEALTH_ROUTES | {
     ("backup-recovery-state", "OPTIONS"),
 }
 
-QUIESCED_ALLOWED = HEALTH_ROUTES | {
+QUIESCED_ALLOWED = HEALTH_ROUTES | REAUTH_ROUTES | {
     ("admin-restore-operation", "GET"),
     ("admin-restore-operation", "HEAD"),
     ("admin-restore-operation", "OPTIONS"),

@@ -12,7 +12,9 @@ from django.core.validators import validate_ipv46_address
 from django.db import transaction
 from django.utils import timezone
 
+from apps.core.lock_order import lock_related_makerspaces
 from apps.accounts import rbac
+from apps.accounts.claim_scope import narrow_codes, require_in_scope
 from apps.accounts.models import MemberClaimCode, User
 from apps.accounts.models_devices import DeviceGrant
 from apps.accounts.models_social import SocialIdentity
@@ -20,8 +22,9 @@ from apps.accounts.transition_services import register_walk_in_revocation_hook
 from apps.audit import services as audit
 from apps.makerspaces.models import MakerspaceMembership
 from apps.makerspaces.staff_authority import lock_and_validate_staff_authority
+from apps.accounts.staff_identity import is_person
 
-MAX_FAILED_ATTEMPTS = 5
+MAX_FAILED_ATTEMPTS = 100  # 80-bit secret; a low cap only let strangers burn codes.
 _CODE_PATTERN = re.compile(r"^MC1-(?P<id>[1-9][0-9]*)-(?P<secret>[A-Z2-9]{4}(?:-[A-Z2-9]{4}){3})$")
 _SECRET_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
@@ -75,7 +78,8 @@ def _locked_target(makerspace_id: int, membership_id: int):
 
 def _credential_free_walk_in(user: User) -> bool:
     return bool(
-        not user.is_tenant_dump_stub
+        is_person(user)
+        and not user.is_tenant_dump_stub
         and user.is_active
         and user.access_status == User.AccessStatus.ACTIVE
         and user.is_walk_in
@@ -99,6 +103,7 @@ def issue_claim_code(*, actor, makerspace_id: int, membership_id: int) -> Issued
             makerspace_id=makerspace_id,
             allowed_actions=frozenset({rbac.Action.ISSUE_DIRECT_LOAN}),
         )
+        require_in_scope(authority.actor, authority.makerspace.pk, membership_id)
         membership = _locked_target(authority.makerspace.pk, membership_id)
 
         # One current physical credential per membership. This also makes re-issuing a
@@ -140,7 +145,7 @@ def active_claim_codes(*, actor, makerspace_id: int):
         from rest_framework.exceptions import PermissionDenied
 
         raise PermissionDenied()
-    return (
+    return narrow_codes(
         MemberClaimCode.objects.select_related("membership__user", "issued_by")
         .filter(
             membership__makerspace_id=makerspace_id,
@@ -148,7 +153,8 @@ def active_claim_codes(*, actor, makerspace_id: int):
             revoked_at__isnull=True,
             expires_at__gt=timezone.now(),
         )
-        .order_by("-issued_at")
+        .order_by("-issued_at"),
+        actor, makerspace_id,
     )
 
 
@@ -170,6 +176,7 @@ def revoke_claim_code(*, actor, makerspace_id: int, claim_id: int) -> MemberClai
             from rest_framework.exceptions import NotFound
 
             raise NotFound()
+        require_in_scope(authority.actor, authority.makerspace.pk, claim.membership_id)
         if claim.revoked_at is None:
             _revoke_locked_claim(
                 claim, now=timezone.now(), actor=authority.actor
@@ -200,12 +207,16 @@ def consume_claim_code(
         claim = None
         if match is not None:
             claim = (
-                MemberClaimCode.objects.select_for_update()
-                .select_related("membership__makerspace")
-                .filter(pk=int(match.group("id")))
-                .first()
+                lock_related_makerspaces(
+                    MemberClaimCode.objects.select_related('membership__makerspace')
+                    .filter(pk=int(match.group('id'))), role="write", tenant_field='membership__makerspace_id',
+                ).select_for_update(of=('self', 'membership')).first()
             )
         if claim is None:
+            failure = ClaimCodeError()
+        elif makerspace_id is not None and claim.membership.makerspace_id != makerspace_id:
+            # Refused before the compare: another space's route neither counts nor tests a guess.
+            _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, "wrong_makerspace")
             failure = ClaimCodeError()
         elif claim.consumed_at is not None or claim.failed_attempts >= MAX_FAILED_ATTEMPTS:
             _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, "used")
@@ -234,10 +245,7 @@ def consume_claim_code(
                 failure = ClaimCodeError()
             else:
                 claim.membership = membership
-                if makerspace_id is not None and claim.membership.makerspace_id != makerspace_id:
-                    _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, "wrong_makerspace")
-                    failure = ClaimCodeError()
-                elif claim.revoked_at is not None or claim.expires_at <= now:
+                if claim.revoked_at is not None or claim.expires_at <= now:
                     reason = "revoked" if claim.revoked_at is not None else "expired"
                     _audit_redemption(claim, "member.claim_code_redemption_refused", redemption_ip, reason)
                     failure = ClaimCodeError()

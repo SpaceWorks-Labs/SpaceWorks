@@ -12,7 +12,7 @@ logger = logging.getLogger(__name__)
 @receiver(post_delete, sender=DataExportJob)
 def release_export_archive(sender, instance, **kwargs):
     """Delete and uncharge an archive after any committed row-deletion path."""
-    if not instance.object_key:
+    if not instance.object_key or getattr(instance, "_archive_released", False):
         return
     makerspace = instance.makerspace
 

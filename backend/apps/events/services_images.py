@@ -6,31 +6,34 @@ services.EVENT_FIELDS: it is owned by the dedicated image endpoints, so a generi
 event update can never set or clear it.
 """
 
+from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import ValidationError
 
 from apps.audit import services as audit
-from apps.events.models import Event
+from apps.events.event_authority import require
+from apps.events.event_permissions import EDIT_DETAILS
+from apps.events.services_core import _locked_event
+from apps.events.staff_grant_locks import lock_authority
 from apps.inventory import public_image_storage
 from apps.makerspaces import limits
 
 
-def _locked_event(event_id):
-    return (
-        Event.objects.select_for_update()
-        .select_related("makerspace")
-        .get(pk=event_id)
-    )
+def _editable_event(event, actor):
+    locked = _locked_event(event.pk)
+    actor = lock_authority(actor, locked)
+    require(actor, locked, EDIT_DETAILS)
+    return locked, actor
 
 
 @transaction.atomic
 def update_image(event, actor, object_key):
     # HEADed before the row lock: an S3 round trip under a held lock turns a slow bucket
-    # into lock contention. No tenant-wide lock is taken -- every attach path pins the key
+    # into lock contention. Every attach path pins the key
     # to its own `<kind>/<makerspace_id>/` prefix, so an `event/` key can only ever be
     # claimed by another Event, and this row lock is what serializes that.
     new_size = public_image_storage.object_size(object_key)
-    locked = _locked_event(event.pk)
+    locked, actor = _editable_event(event, actor)
     old_key = locked.image_key
     if object_key == old_key:
         return locked
@@ -39,8 +42,8 @@ def update_image(event, actor, object_key):
         object_key,
         event_id=locked.pk,
     ):
-        raise ValidationError({"object_key": "This image is already in use."})
-    limits.add_storage(locked.makerspace, new_size or 0)
+        raise ValidationError({"object_key": gettext("This image is already in use.")})
+    limits.charge_upload(locked.makerspace, new_size or 0, object_key=object_key)
     if old_key:
         public_image_storage.release_public_image_on_commit(
             locked.makerspace, old_key
@@ -66,7 +69,7 @@ def update_image(event, actor, object_key):
 
 @transaction.atomic
 def remove_image(event, actor):
-    locked = _locked_event(event.pk)
+    locked, actor = _editable_event(event, actor)
     old_key = locked.image_key
     if not old_key and (
         locked.series_id is None or "image_key" in (locked.series_override_fields or [])

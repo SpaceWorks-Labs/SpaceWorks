@@ -1,22 +1,173 @@
 {
     email "{$TLS_EMAIL}"
+    skip_install_trust
+    # A request address can be a bearer link or hold a signed query: the error log never keeps it.
+    log default {
+        format filter {
+            wrap json
+            fields {
+                request>uri delete
+                request>headers>Referer delete
+            }
+        }
+    }
+    servers {
+        timeouts {
+            read_header 10s
+            # Generous: uploads to the storage host pass through here too.
+            read_body 1h
+        }
+        import /etc/caddy/edge-trust/*.caddy
+    }
+}
+# Decision 2402: the app takes no request over 10 MiB. Only the first 1 MiB is held here, in memory, so ordinary
+# requests reach the app complete; the rest of a larger one is passed on as it comes. The time a body may take is the
+# global read_body. Caddy has no limit per address without extra modules.
+(app_limit) {
+    request_body {
+        max_size 10MiB
+    }
+}
+(app_buffer) {
+    request_buffers 1MiB
 }
 import {$STORAGE_CADDY_CONFIG:/etc/caddy/storage-disabled.caddy}
+import /etc/caddy/control-tunnel-{$CONTROL_PLANE_TUNNEL:off}.caddy
 {$PUBLIC_DOMAIN} {
+    import app_limit
+    # One reference per request: the backend logs it, and this proxy's own error answers carry it.
+    request_header X-Request-ID {http.request.uuid}
+    handle_errors {
+        header X-Request-ID {http.request.uuid}
+        respond "{err.status_code} {err.status_text}" {err.status_code}
+    }
+
     encode zstd gzip
 
-    handle /api/v1/internal/* {
-        respond 403
-    }
-    handle /api/v1/live/* {
-        reverse_proxy live:8000
+    handle /.well-known/assetlinks.json {
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
     }
 
-    @backend path /api/* /static/* /docs* /redoc* /schema*
+    handle /.well-known/apple-app-site-association {
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+
+    @internal path /api/v1/internal /api/v1/internal/* /api/v1/metrics /api/v1/metrics/*
+    handle @internal {
+        respond 403
+    }
+    # Archive downloads can run for hours: the `live` service has no request time limit.
+    @archive_download path /api/v1/backups/download/* /api/v1/backups/selfhost-moves/* /api/v1/data-exports/download/*
+    handle @archive_download {
+        reverse_proxy live:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+            header_up X-Forwarded-Proto https
+            header_up X-Forwarded-Host {host}
+        }
+    }
+    handle /api/v1/live/* {
+        reverse_proxy live:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+
+    import /etc/caddy/control-plane-{$CONTROL_PLANE_PROXY:false}.caddy
+
+    @member_profile_crawler {
+        path_regexp member_profile_card (?i)^/@([a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9]))/?$
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @member_profile_crawler {
+        rewrite * /share/profiles/{re.member_profile_card.1}/
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+
+    @profile_crawler {
+        path_regexp profile_card (?i)^/([a-z0-9](?:[a-z0-9._-]{1,28}[a-z0-9]))/?$
+        not path /.well-known /.well-known/* /about /about/* /admin /admin/* /api /api/* /assets /assets/* /bookings /bookings/* /checkout /checkout/* /config.js /config.js/* /control /control/* /discover /discover/* /docs /docs/* /e /e/* /embed /embed/* /event-check-in /event-check-in/* /events /events/* /favicon.ico /favicon.ico/* /guest-admin /guest-admin/* /health /health/* /healthz /healthz/* /index.html /index.html/* /install /install/* /inventory /inventory/* /items /items/* /kiosk /kiosk/* /m /m/* /machines /machines/* /media /media/* /member /member/* /member-sw.js /member-sw.js/* /mfa /mfa/* /now /now/* /o /o/* /organization-invitations /organization-invitations/* /print /print/* /redoc /redoc/* /reset-password /reset-password/* /robots.txt /robots.txt/* /scanner /scanner/* /schema /schema/* /setup /setup/* /share /share/* /sitemap.xml /sitemap.xml/* /staff /staff/* /staff-invitations /staff-invitations/* /static /static/* /stats /stats/* /superadmin /superadmin/* /sw.js /sw.js/*
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @profile_crawler {
+        rewrite * /share/pages/{re.profile_card.1}/
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+
+    @event_crawler {
+        path_regexp event_card ^/(m/[^/]+/)?events/([0-9a-fA-F-]{36})/?$
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @event_crawler {
+        rewrite * /share/events/{re.event_card.2}/
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+    @event_short_crawler {
+        path_regexp event_short_card ^/e/([0-9a-fA-F-]{36})/?$
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @event_short_crawler {
+        rewrite * /share/events/{re.event_short_card.1}/
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+    @event_short_code_crawler {
+        path_regexp event_short_code ^/e/([0-9A-Za-z]{7})/?$
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @event_short_code_crawler {
+        rewrite * /share/e/{re.event_short_code.1}/
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+    @booking_crawler {
+        path_regexp booking_card ^/(m/[^/]+/)?bookings/([0-9a-fA-F-]{36})/?$
+        header_regexp User-Agent (?i)(facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|Discordbot|WhatsApp|TelegramBot)
+    }
+    handle @booking_crawler {
+        rewrite * /share/bookings/{re.booking_card.2}/
+        reverse_proxy backend:8000 {
+            import app_buffer
+            header_up -X-SpaceWorks-Control-Tunnel
+        }
+    }
+
+    @backend path /embed/* /share/* /sitemap.xml /robots.txt /api/* /static/* /redoc* /schema*
     reverse_proxy @backend backend:8000 {
+        import app_buffer
+        header_up -X-SpaceWorks-Control-Tunnel
         header_up X-Forwarded-Proto https
         header_up X-Forwarded-Host {host}
     }
 
-    reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80}
+    reverse_proxy {$SPACEWORKS_WEB_UPSTREAM:frontend:80} {
+        import app_buffer
+        header_up -X-SpaceWorks-Control-Tunnel
+        # Backend responses own their referrer policy (embeds and credentials use no-referrer).
+        header_down Referrer-Policy strict-origin
+        header_down X-Frame-Options "DENY"
+        header_down Permissions-Policy "camera=(self), microphone=(), geolocation=(self)"
+        header_down Strict-Transport-Security "max-age=31536000"
+        # Add framing protection without replacing the SPA's analytics policy.
+        header_down +Content-Security-Policy "frame-ancestors 'none'"
+    }
 }

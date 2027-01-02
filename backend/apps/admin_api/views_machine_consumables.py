@@ -1,11 +1,12 @@
-from drf_spectacular.utils import OpenApiResponse, extend_schema
+from drf_spectacular.utils import OpenApiParameter, OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.admin_api.machine_access import resolve_machine
+from apps.admin_api.machine_access import refuse_if_retired, resolve_machine
 from apps.admin_api.permissions import IsActiveStaff
+from apps.audit.command_retry import REPEAT_PARAMETER, mark_repeat
 from apps.inventory.availability import InsufficientStock
 from apps.inventory.models import InventoryProduct, TrackingMode
 from apps.machines import access, services_consumables
@@ -57,12 +58,12 @@ class MachineConsumablesView(APIView):
             201: MachineConsumableSerializer,
             400: OpenApiResponse(description="Invalid consumable."),
             403: OpenApiResponse(description="Machine management is not permitted."),
-            404: OpenApiResponse(description="Machine not found."),
+            404: OpenApiResponse(description="Machine not found, or the product is missing or in another makerspace."),
         },
     )
     def post(self, request, pk, *args, **kwargs):
         machine = _machine_for(request.user, pk, access.can_manage_machine)
-        serializer = LinkMachineConsumableSerializer(data=request.data)
+        serializer = LinkMachineConsumableSerializer(data=request.data, context={"makerspace_id": machine.makerspace_id})
         serializer.is_valid(raise_exception=True)
         row = services_consumables.link_consumable(
             machine, request.user, **serializer.validated_data
@@ -85,10 +86,12 @@ class MachineConsumableDetailView(APIView):
             400: OpenApiResponse(description="Consumable is not linked."),
             403: OpenApiResponse(description="Machine management is not permitted."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="machine_retired: the machine is retired (1136, 1190)."),
         },
     )
     def delete(self, request, pk, cid, *args, **kwargs):
         machine = _machine_for(request.user, pk, access.can_manage_machine)
+        refuse_if_retired(machine)  # 1136(a), 1190
         services_consumables.unlink_consumable(
             machine, request.user, _consumable_ref(cid)
         )
@@ -102,11 +105,16 @@ class MachineConsumptionLogView(APIView):
         tags=["Admin machines"],
         summary="Log machine consumable usage",
         request=LogMachineConsumptionSerializer,
+        parameters=[REPEAT_PARAMETER, OpenApiParameter(
+            "Idempotency-Key", {"type": "string", "maxLength": 64}, OpenApiParameter.HEADER,
+            description="Optional. A repeat with the same key and quantity books nothing and returns the consumable.",
+        )],
         responses={
             200: MachineConsumableSerializer,
-            400: OpenApiResponse(description="Invalid quantity or insufficient stock."),
+            400: OpenApiResponse(description="Invalid quantity, insufficient stock, or consumable_product_unavailable for a dead inventory link."),
             403: OpenApiResponse(description="Machine operation is not permitted."),
             404: OpenApiResponse(description="Machine not found."),
+            409: OpenApiResponse(description="idempotency_conflict: the key was used for a different use. machine_retired: the machine is retired."),
         },
     )
     def post(self, request, pk, cid, *args, **kwargs):
@@ -119,10 +127,11 @@ class MachineConsumptionLogView(APIView):
                 request.user,
                 _consumable_ref(cid),
                 serializer.validated_data["quantity"],
+                idempotency_key=request.headers.get("Idempotency-Key", ""),
             )
         except InsufficientStock as exc:
             raise ValidationError({"quantity": str(exc)}) from None
-        return Response(MachineConsumableSerializer(row).data)
+        return mark_repeat(Response(MachineConsumableSerializer(row).data), row)
 
 
 class MachineConsumableCandidatesView(APIView):

@@ -13,7 +13,7 @@ SOURCE_QUERY_VALUES = {
 }
 SORT_FIELDS = {
     "item_name": "ledger_item_name",
-    "holder": "holder_sort_id",
+    "holder": "holder_sort_name",
     "quantity": "quantity",
     "since": "since_sort",
     "due": "due_sort",
@@ -25,6 +25,7 @@ LEDGER_COLUMNS = [
     "ledger_item_name",
     "ledger_container",
     "holder_sort_id",
+    "holder_sort_name",
     "quantity",
     "ledger_target_label",
     "since",

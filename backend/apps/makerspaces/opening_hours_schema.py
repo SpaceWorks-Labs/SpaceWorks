@@ -3,6 +3,8 @@
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.core.input_bounds import MaxItemsValidator
+
 
 _TIME = {"type": "string", "pattern": r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$"}
 _INTERVALS = {
@@ -33,4 +35,5 @@ _EMPTY = {"type": "object", "maxProperties": 0}
     "description": "Empty object means always open. Empty weekly hours mean always open except dated overrides. Empty interval lists mean closed. Sorted intervals use local wall time; split overnight hours across days.",
 })
 class OpeningHoursField(serializers.JSONField):
-    pass
+    # Top-level object: {} or exactly {"weekly", "exceptions"}; the key count is the size bound.
+    default_validators = [MaxItemsValidator(2)]

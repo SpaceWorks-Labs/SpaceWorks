@@ -11,20 +11,28 @@ from django.apps import apps
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import connections
 
+from apps.backup.archive_object_keys import PROMOTED_ONLY
 from apps.backup.raw_projection import no_decrypt_guard, raw_records
 from apps.data_export.datasets import DATASET_SPECS
 from apps.data_export.references import USER_EDGES
 from apps.data_export.types import Fidelity
+from apps.integrations.models import NotificationDestination
+from apps.makerspaces.models import InvitationRequest
 
+from . import alert_rooms_left_out
 from .tenant_dump_catalog import validate_catalog, validate_unowned_tables
 from .tenant_dump_cross_tenant import inspect_cross_tenant_source
+from .preflight import SourcePreflightError, check_pending_provider_refunds
+from .tenant_dump_errors import TenantDumpDispositionRefused
 from .tenant_dump_model_catalog import FIRST_PARTY_MODEL_RULES
 from .tenant_dump_types import ModelDisposition
 from .tenant_dump_user_closure import build_user_closure
+from .tenant_dump_staff import prepare_staff_rows
 from .tenant_dump_user_rows import (
     apply_user_closure,
     excluded_stub_profile_object_keys,
 )
+from apps.backup.capture_managers import every_row
 
 
 class TenantDumpProjectionError(RuntimeError):
@@ -39,12 +47,19 @@ class TenantDumpSourceProjection:
     user_closure: object | None = None
     cross_tenant_lost_edges: tuple[Mapping[str, object], ...] = ()
     excluded_object_keys: frozenset[str] = frozenset()
+    left_behind: Mapping[str, object] = MappingProxyType({})
 
 
 def project_makerspace_source(makerspace_id, *, using="default", capture_id=None):
     """Read one tenant with the shared raw producer, then prove live-grant closure."""
     validate_catalog()
-    validate_unowned_tables(connections[using].introspection.table_names())
+    from .cloud_portable import application_table_names
+    validate_unowned_tables(application_table_names(using))
+    if capture_id is not None:
+        try:
+            check_pending_provider_refunds(makerspace_id, using=using)
+        except SourcePreflightError as exc:
+            raise TenantDumpDispositionRefused(str(exc), reason_code=exc.check) from exc
     projected = {}
     with no_decrypt_guard():
         cross_tenant = inspect_cross_tenant_source(makerspace_id, using=using)
@@ -53,7 +68,7 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
             if rule.disposition is ModelDisposition.DROP:
                 continue
             model = apps.get_model(label)
-            queryset = model._default_manager.using(using).filter(
+            queryset = every_row(model).using(using).filter(
                 predicate.as_q(makerspace_id)
             ).order_by(model._meta.pk.name)
             records = raw_records(queryset, model)
@@ -63,13 +78,17 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
                 if _source_row_allowed(label, row, makerspace_id, cross_tenant)
             )
 
+        projected = prepare_staff_rows(projected, makerspace_id, using=using)
         _close_conditional_rows(projected)
         user_ids = _referenced_user_ids(projected)
         User = apps.get_model("accounts.User")
+        # Every person holding a staff-track row here (their roster rows name them too).
+        user_ids.update(row["user_id"] for row in projected.get("makerspaces.MakerspaceMembership", ())
+                        if row.get("track") == "staff")
         projected["accounts.User"] = tuple(
             MappingProxyType(dict(row))
             for row in raw_records(
-                User._default_manager.using(using).filter(pk__in=user_ids).order_by(
+                every_row(User).using(using).filter(pk__in=user_ids).order_by(
                     User._meta.pk.name
                 ),
                 User,
@@ -85,6 +104,14 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
             excluded_object_keys = excluded_stub_profile_object_keys(
                 projected, closed_rows
             )
+            # A row left out above names nobody any more. The finished dump is checked against this list, so it is
+            # made again from the rows that travel, and an account that only such a row named stays behind too.
+            closure = build_user_closure(
+                closed_rows, makerspace_id, capture_id, using=using
+            )
+            named = {item["emitted_user_pk"] for item in (*closure.included, *closure.stubbed)}
+            closed_rows["accounts.User"] = tuple(
+                row for row in closed_rows["accounts.User"] if row["id"] in named)
             projected = closed_rows
         manifest = tuple(
             MappingProxyType(dict(item))
@@ -100,12 +127,21 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
             MappingProxyType(dict(item)) for item in cross_tenant.lost_edges
         ),
         excluded_object_keys=excluded_object_keys,
+        left_behind=MappingProxyType({
+            "invitation_requests": every_row(InvitationRequest).using(using).filter(
+                makerspace_id=makerspace_id).count(),
+            "alert_rooms": alert_rooms_left_out.named(every_row(NotificationDestination).using(using).filter(
+                makerspace_id=makerspace_id).values("channel", "label")),
+        }),
     )
 
 
 def _source_row_allowed(label, row, makerspace_id, cross_tenant):
+    if label in PROMOTED_ONLY:
+        return row["promoted_at"] is not None
     if label == "makerspaces.MembershipRequest":
-        return row["state"] not in {"requested", "invited", "awaiting_vouches"}
+        return row["state"] not in {"requested", "invited", "awaiting_vouches", "changes_requested",
+                                  "accepted_awaiting_form", "held"}
     if label == "apiclients.ApiKeyRequest":
         return row["status"] != "pending"
     if label == "integrations.NotificationDestination":
@@ -133,10 +169,12 @@ def _close_conditional_rows(rows):
     kept_requests = {
         row["id"] for row in rows.get("makerspaces.MembershipRequest", ())
     }
-    rows["makerspaces.MembershipVouch"] = tuple(
-        row for row in rows.get("makerspaces.MembershipVouch", ())
-        if row["request_id"] in kept_requests
-    )
+    for label in ("makerspaces.MembershipVouch", "makerspaces.MembershipRequestUnit"):
+        rows[label] = tuple(row for row in rows.get(label, ()) if row["request_id"] in kept_requests)
+    # Decision 990: an attached application file travels only with its retained application.
+    rows["makerspaces.MembershipApplicationFile"] = tuple(
+        row for row in rows.get("makerspaces.MembershipApplicationFile", ())
+        if row["request_id"] in kept_requests and row["state"] == "attached")
     kept_destinations = {
         row["id"] for row in rows.get("integrations.NotificationDestination", ())
     }

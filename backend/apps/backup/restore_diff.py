@@ -4,10 +4,14 @@ import base64
 from collections import Counter
 from datetime import date, datetime
 from decimal import Decimal
+import hashlib
 import json
+import re
 import uuid
 
 from django.db import connections, transaction
+
+from apps.data_export.guards_credentials import CREDENTIAL_NAME
 
 
 # Presentation hints only. Neither set removes a table from comparison.
@@ -22,6 +26,57 @@ NOISY_TABLES = frozenset({
     "audit_auditlog", "integrations_emaillog", "operations_periodictaskrun",
     "axes_accessattempt", "axes_accesslog", "axes_accessfailurelog",
 })
+MAX_DESCENT_ROWS = 5_000
+MAX_DESCENT_BYTES = 16 * 1024 * 1024
+CREDENTIAL_TABLE = re.compile(r"session|token|credential|keypair|keyrotation|(?:^|_)\w*keys?$")
+
+
+def _credential_table(table):
+    return bool(CREDENTIAL_TABLE.search(table) or CREDENTIAL_NAME.search(table))
+
+
+def _credential_columns(connection, table):
+    with connection.cursor() as cursor:
+        return any(
+            CREDENTIAL_NAME.search(column.name)
+            or column.name in {"key", "session_key", "wrapped_key"}
+            or column.name.endswith(("_private_key", "_public_key", "_signing_key"))
+            for column in connection.introspection.get_table_description(cursor, table)
+        )
+
+
+def _counts_only(row):
+    return {
+        **row,
+        "live": {**row.get("live", {}), "content_hash": None},
+        "archive": {**row.get("archive", {}), "content_hash": None},
+        "row_diff": {"skipped": "credential_data"},
+    }
+
+
+def sanitize_restore_diff(report):
+    if not isinstance(report, dict) or "tables" not in report:
+        return report
+    tables = []
+    for row in report["tables"]:
+        identity = row.get("row_diff", {}).get("identity", ())
+        sensitive_key = isinstance(identity, list) and any(
+            CREDENTIAL_NAME.search(column) or column == "session_key" for column in identity
+        )
+        tables.append(_counts_only(row) if _credential_table(row["table"]) or sensitive_key else row)
+    return {**report, "tables": tables}
+
+
+@transaction.atomic
+def purge_stored_credential_samples(limit=100):
+    from .models import RestoreOperation
+
+    rows = RestoreOperation.objects.filter(restore_diff__tables__contains=[
+        {"table": "django_session", "row_diff": {"identity": ["session_key"]}},
+    ]).select_for_update(skip_locked=True).order_by("pk")[:limit]
+    for restore in rows:
+        restore.restore_diff = sanitize_restore_diff(restore.restore_diff)
+        restore.save(update_fields=("restore_diff",))
 
 
 def compute_restore_diff(
@@ -61,6 +116,9 @@ def _compare_table(live, archive, table, live_tables, archive_tables, sample_lim
     live_exists, archive_exists = table in live_tables, table in archive_tables
     live_summary = _table_summary(live, table) if live_exists else {"row_count": 0, "content_hash": None}
     archive_summary = _table_summary(archive, table) if archive_exists else {"row_count": 0, "content_hash": None}
+    descent_bytes = max(live_summary.pop("descent_bytes", 0), archive_summary.pop("descent_bytes", 0))
+    live_credentials = live_summary.pop("credential_columns", False)
+    archive_credentials = archive_summary.pop("credential_columns", False)
     changed = live_summary != archive_summary or live_exists != archive_exists
     result = {
         "table": table,
@@ -69,27 +127,44 @@ def _compare_table(live, archive, table, live_tables, archive_tables, sample_lim
         "archive": {"exists": archive_exists, **archive_summary},
     }
     if changed:
-        result["row_diff"] = _row_descent(
-            live, archive, table, live_exists, archive_exists, sample_limit
-        )
+        if _credential_table(table) or live_credentials or archive_credentials:
+            return _counts_only(result)
+        if table in NOISY_TABLES:
+            result["row_diff"] = {"skipped": "noisy_table"}
+        elif max(live_summary["row_count"], archive_summary["row_count"]) > MAX_DESCENT_ROWS or (
+            descent_bytes > MAX_DESCENT_BYTES
+        ):
+            result["row_diff"] = {"skipped": "too_large"}
+        else:
+            result["row_diff"] = _row_descent(live, archive, table, live_exists, archive_exists, sample_limit)
     return result
 
 
 def _table_summary(connection, table):
     quoted = connection.ops.quote_name(table)
     sql = (
-        "SELECT COUNT(*), md5(COALESCE(string_agg(row_hash, '' ORDER BY row_hash), '')) "
-        f"FROM (SELECT md5(row_to_json(t)::text) AS row_hash FROM {quoted} t) rows"
+        "SELECT md5(row_data) AS row_hash, octet_length(row_data) "
+        f"FROM (SELECT row_to_json(t)::text AS row_data FROM {quoted} t) data ORDER BY row_hash"
     )
-    with connection.cursor() as cursor:
+    digest = hashlib.md5(usedforsecurity=False)
+    count = size = 0
+    with connection.chunked_cursor() as cursor:
         cursor.execute(sql)
-        count, digest = cursor.fetchone()
-    return {"row_count": count, "content_hash": digest}
+        while batch := cursor.fetchmany(1_000):
+            count += len(batch)
+            size += sum(length for _, length in batch)
+            digest.update("".join(row_hash for row_hash, _ in batch).encode("ascii"))
+    return {
+        "row_count": count, "content_hash": digest.hexdigest(), "descent_bytes": size,
+        "credential_columns": _credential_columns(connection, table),
+    }
 
 
 def _row_descent(live, archive, table, live_exists, archive_exists, sample_limit):
     live_rows, live_pk = _rows(live, table) if live_exists else ([], ())
     archive_rows, archive_pk = _rows(archive, table) if archive_exists else ([], ())
+    if max(len(live_rows), len(archive_rows)) > MAX_DESCENT_ROWS:
+        return {"skipped": "too_large"}
     pk_columns = live_pk or archive_pk
     if pk_columns and live_pk == archive_pk:
         return _keyed_descent(live_rows, archive_rows, pk_columns, sample_limit)
@@ -110,10 +185,14 @@ def _row_descent(live, archive, table, live_exists, archive_exists, sample_limit
 def _rows(connection, table):
     quoted = connection.ops.quote_name(table)
     with connection.cursor() as cursor:
-        cursor.execute(f"SELECT * FROM {quoted}")
-        columns = [item.name for item in cursor.description]
-        rows = [dict(zip(columns, (_json_value(value) for value in values))) for values in cursor.fetchall()]
         constraints = connection.introspection.get_constraints(cursor, table)
+    with connection.chunked_cursor() as cursor:
+        cursor.execute(f"SELECT * FROM {quoted} LIMIT %s", [MAX_DESCENT_ROWS + 1])
+        rows = []
+        while batch := cursor.fetchmany(100):
+            if not rows:
+                columns = [item.name for item in cursor.description]
+            rows.extend(dict(zip(columns, (_json_value(value) for value in values))) for values in batch)
     pk = next((tuple(value["columns"]) for value in constraints.values() if value.get("primary_key")), ())
     return rows, pk
 
@@ -163,6 +242,4 @@ def _canonical(row):
 
 
 def _canonical_hash(row):
-    import hashlib
-
     return hashlib.sha256(_canonical(row).encode()).hexdigest()

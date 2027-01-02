@@ -1,0 +1,21 @@
+[
+  {"text": "", "repeat": 1, "encoding": "gsm7", "units": 0, "segments": 0},
+  {"text": "hello", "repeat": 1, "encoding": "gsm7", "units": 5, "segments": 1},
+  {"text": "a", "repeat": 160, "encoding": "gsm7", "units": 160, "segments": 1},
+  {"text": "a", "repeat": 161, "encoding": "gsm7", "units": 161, "segments": 2},
+  {"text": "a", "repeat": 304, "encoding": "gsm7", "units": 304, "segments": 2},
+  {"text": "a", "repeat": 305, "encoding": "gsm7", "units": 305, "segments": 3},
+  {"text": "^", "repeat": 80, "encoding": "gsm7", "units": 160, "segments": 1},
+  {"text": "^", "repeat": 81, "encoding": "gsm7", "units": 162, "segments": 2},
+  {"text": "€", "repeat": 80, "encoding": "gsm7", "units": 160, "segments": 1},
+  {"text": "€", "repeat": 81, "encoding": "gsm7", "units": 162, "segments": 2},
+  {"text": "a\\b", "repeat": 1, "encoding": "gsm7", "units": 4, "segments": 1},
+  {"text": "^{}\\[]~|€", "repeat": 1, "encoding": "gsm7", "units": 18, "segments": 1},
+  {"text": "café 😀", "repeat": 1, "encoding": "ucs2", "units": 7, "segments": 1},
+  {"text": "界", "repeat": 70, "encoding": "ucs2", "units": 70, "segments": 1},
+  {"text": "界", "repeat": 71, "encoding": "ucs2", "units": 71, "segments": 2},
+  {"text": "界", "repeat": 132, "encoding": "ucs2", "units": 132, "segments": 2},
+  {"text": "界", "repeat": 133, "encoding": "ucs2", "units": 133, "segments": 3},
+  {"text": "😀", "repeat": 35, "encoding": "ucs2", "units": 70, "segments": 1},
+  {"text": "😀", "repeat": 36, "encoding": "ucs2", "units": 72, "segments": 2}
+]

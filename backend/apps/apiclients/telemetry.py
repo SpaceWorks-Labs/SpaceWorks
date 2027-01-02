@@ -1,11 +1,14 @@
 import ipaddress
 import json
 import logging
+import re
 from datetime import UTC, datetime
 from functools import lru_cache
+from uuid import uuid4
 
 import redis
 from django.conf import settings
+from django.core.cache import cache
 from django.db import transaction
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
@@ -18,17 +21,19 @@ BUCKET_TTL_SECONDS = 2 * 24 * 60 * 60
 KEY_PREFIX = "apiclients:usage"
 SIGNED_KIND = "signed"
 BROWSER_KIND = "browser"
+_BUCKET_SUFFIX = re.compile(r"(?P<minute>[0-9]{12})(?P<drain>:draining(?::[0-9a-f]{32})?)?")
 
 
 @lru_cache(maxsize=4)
 def _client_for_url(url):
-    return redis.Redis.from_url(url, decode_responses=True)
+    # Short timeouts: this runs inside signed-request authentication (decision 339).
+    return redis.Redis.from_url(url, decode_responses=True, socket_connect_timeout=1, socket_timeout=2)
 
 
 def get_redis_client():
     """Return the configured Redis cache client, or None for non-Redis installs."""
     config = settings.CACHES.get("default", {})
-    if not str(config.get("BACKEND", "")).endswith(".RedisCache"):
+    if not str(config.get("BACKEND", "")).endswith("RedisCache"):  # RedisCache or ResilientRedisCache
         return None
     location = config.get("LOCATION")
     if isinstance(location, (list, tuple)):
@@ -53,10 +58,6 @@ def record_browser_client_observation(request, client):
 def _record_observation(kind, request, client_id):
     try:
         observed_at = timezone.now()
-        redis_client = get_redis_client()
-        if redis_client is None:
-            return
-        key = bucket_key(kind, observed_at)
         payload = json.dumps(
             {
                 "timestamp": observed_at.isoformat(),
@@ -64,6 +65,13 @@ def _record_observation(kind, request, client_id):
             },
             separators=(",", ":"),
         )
+        redis_client = get_redis_client()
+        if redis_client is None:
+            _remember_without_redis(kind, client_id, payload, observed_at)
+            return
+        if getattr(cache, "degraded", False):
+            return  # Redis is down; the cache already logged the outage once for this process
+        key = bucket_key(kind, observed_at)
         pipeline = redis_client.pipeline()
         pipeline.hset(key, client_id, payload)
         pipeline.expire(key, BUCKET_TTL_SECONDS)
@@ -74,6 +82,35 @@ def _record_observation(kind, request, client_id):
             extra={"client_id": client_id, "telemetry_kind": kind},
             exc_info=True,
         )
+
+
+def _last_key(kind, client_id):
+    return f"{KEY_PREFIX}:last:{kind}:{client_id}"
+
+
+def _remember_without_redis(kind, client_id, payload, observed_at):
+    """Cron mode (no Redis): keep each client's newest observation in the shared database cache.
+
+    At most one write per client per minute, so a busy client does not turn every signed request
+    into a cache write; the flush reads these keys for the deployment's known clients.
+    """
+    minute = observed_at.astimezone(UTC).strftime("%Y%m%d%H%M")
+    if cache.add(f"{KEY_PREFIX}:seen:{kind}:{client_id}:{minute}", 1, 120):
+        cache.set(_last_key(kind, client_id), payload, BUCKET_TTL_SECONDS)
+
+
+def _flush_without_redis():
+    from apps.apiclients.models import ApiClient
+
+    client_ids = list(ApiClient.objects.filter(is_active=True).values_list("client_id", flat=True))
+    keys = {_last_key(kind, client_id): (kind, client_id)
+            for client_id in client_ids for kind in (SIGNED_KIND, BROWSER_KIND)}
+    newest = {}
+    for key, raw_payload in cache.get_many(list(keys)).items():
+        observation = _parse_observation(raw_payload)
+        if observation is not None:
+            newest[keys[key]] = observation
+    return _bulk_update_observations(newest)
 
 
 def _resolved_ip(request):
@@ -91,41 +128,22 @@ def flush_usage_observations(*, now=None, redis_client=None):
     """Persist closed Redis buckets with one monotonic bulk update."""
     redis_client = redis_client or get_redis_client()
     if redis_client is None:
-        return 0
+        return _flush_without_redis()
     current_minute = (now or timezone.now()).astimezone(UTC).replace(
         second=0, microsecond=0
     )
     newest = {}
-    consumed_keys = []
+    consumed_keys = set()
     for kind in (SIGNED_KIND, BROWSER_KIND):
         for raw_key in redis_client.scan_iter(match=f"{KEY_PREFIX}:{kind}:*"):
             key = raw_key.decode() if isinstance(raw_key, bytes) else raw_key
-            bucket = _parse_bucket(key)
-            if bucket is None or bucket >= current_minute:
+            parsed = _parse_bucket(key, kind)
+            if parsed is None or parsed[0] >= current_minute:
                 continue
-            # Detach the bucket before reading it. HGETALL followed by DEL is not atomic:
-            # a request that selected this minute just before the boundary but executed its
-            # HSET between the two would be deleted unseen, and a low-frequency client's
-            # last_seen_at would stay stale. RENAME is atomic, so a late write lands in a
-            # freshly recreated bucket that the next flush picks up.
-            drained_key = f"{key}:draining"
-            try:
-                redis_client.rename(key, drained_key)
-            except redis.ResponseError:
-                # The bucket vanished between the scan and here -- a concurrent flush took
-                # it. Not an error, and not ours to process.
+            drained_key = key if parsed[1] else _detach_bucket(redis_client, key)
+            if drained_key is None or drained_key in consumed_keys:
                 continue
-            except Exception:
-                # Anything else is a real Redis problem. Log it: swallowing it silently
-                # would stop all usage telemetry while looking like an idle deployment,
-                # which is exactly the wrong signal for deciding a client is stale.
-                logger.warning(
-                    "api_client_usage_bucket_detach_failed",
-                    extra={"bucket": key},
-                    exc_info=True,
-                )
-                continue
-            consumed_keys.append(drained_key)
+            consumed_keys.add(drained_key)
             for raw_client_id, raw_payload in redis_client.hgetall(drained_key).items():
                 client_id = (
                     raw_client_id.decode()
@@ -141,16 +159,31 @@ def flush_usage_observations(*, now=None, redis_client=None):
 
     updated = _bulk_update_observations(newest)
     if consumed_keys:
-        redis_client.delete(*consumed_keys)
+        transaction.on_commit(lambda: redis_client.delete(*sorted(consumed_keys)))
     return updated
 
 
-def _parse_bucket(key):
+def _detach_bucket(redis_client, key):
+    """Keep both generations when a late writer recreates the live minute key."""
     try:
-        return datetime.strptime(key.rsplit(":", 1)[1], "%Y%m%d%H%M").replace(
-            tzinfo=UTC
-        )
-    except (IndexError, ValueError):
+        drained_key = f"{key}:draining:{uuid4().hex}"
+        return drained_key if redis_client.renamenx(key, drained_key) else None
+    except redis.ResponseError as exc:
+        if str(exc).lower().strip() == "no such key":
+            return None
+    except Exception:
+        pass
+    logger.warning("api_client_usage_bucket_detach_failed", extra={"bucket": key})
+    return None
+
+
+def _parse_bucket(key, kind):
+    prefix = f"{KEY_PREFIX}:{kind}:"
+    if not key.startswith(prefix) or not (match := _BUCKET_SUFFIX.fullmatch(key[len(prefix):])):
+        return None
+    try:
+        return datetime.strptime(match["minute"], "%Y%m%d%H%M").replace(tzinfo=UTC), bool(match["drain"])
+    except ValueError:
         return None
 
 
@@ -177,7 +210,7 @@ def _bulk_update_observations(newest):
         return 0
     with transaction.atomic():
         clients = list(
-            ApiClient.objects.select_for_update().filter(client_id__in=client_ids)
+            ApiClient.objects.select_for_update().filter(client_id__in=client_ids).order_by("pk")
         )
         changed = []
         for client in clients:

@@ -1,4 +1,4 @@
-"""One member expiry notice per grant and kind, rebuilt under the tenant boundary."""
+"""Legacy certification expiry notices, kept behind the retired feature gate."""
 
 from datetime import timedelta
 
@@ -6,7 +6,7 @@ from django.db.models import CharField, Exists, OuterRef, Q
 from django.db.models.functions import Cast
 
 from apps.accounts import rbac
-from apps.makerspaces.local_time import to_local
+from apps.makerspaces.local_time import clock_text, to_local
 from apps.operations.reminder_consumer_queries import unfinished
 from apps.operations.reminder_registry import ReminderMessage, ReminderSubject
 from .models import CertificationGrant
@@ -14,6 +14,8 @@ from .notifications_certifications import notify_certification
 from .reminder_policy import policy_values, policy_window
 
 SOURCE = "machines.certification_expiry"
+# An expiry older than this is no longer news: a source that was off for weeks stays quiet about it.
+EXPIRED_TIMELY = timedelta(days=7)
 
 
 def eligible_grants(makerspace):
@@ -24,8 +26,8 @@ def eligible_grants(makerspace):
              membership__status="active", membership__user__is_active=True,
              membership__user__access_status="active", revoked_at__isnull=True,
              expires_at__isnull=False)
-    # Any live grant satisfies the gate. Notify only the longest remaining window,
-    # so a short renewal cannot announce expiry while an older grant still covers use.
+    # Notify only the longest remaining certification window, so a short renewal
+    # cannot announce expiry while another certificate of the same type is still valid.
     covering = rbac.scope_for_scheduled_work(
         CertificationGrant.objects.all(), makerspace_id=makerspace.pk,
         field="certification_type__makerspace_id",
@@ -46,8 +48,8 @@ def reminder_time(makerspace, grant, kind):
 
 
 def discover(makerspace, now, limit, local_tz):
-    # The shared sweeper caps the entire generator, not each kind. Safety notices
-    # take priority so a stream of new advance notices cannot starve expired grants.
+    # The shared sweeper caps the entire generator. Process expired grants first so
+    # a stream of new advance notices cannot starve them.
     for kind in ("expired", "expiring"):
         rows = unfinished(eligible_grants(makerspace), makerspace, SOURCE, kind,
                           Cast("pk", CharField()))
@@ -55,7 +57,7 @@ def discover(makerspace, now, limit, local_tz):
             makerspace, "cert_reminder_days", "certification_type__machine_type_id",
             lambda days: Q(expires_at__lte=to_local(makerspace, now) + timedelta(days=days)) if days else Q(pk__in=[]),
         )) if kind == "expiring" else rows.filter(
-            expires_at__lte=now,
+            expires_at__lte=now, expires_at__gt=now - EXPIRED_TIMELY,
         )
         for grant in rows.order_by("expires_at", "pk")[:limit]:
             due = reminder_time(makerspace, grant, kind)
@@ -72,12 +74,15 @@ def build(makerspace, reminder, now, local_tz):
     if due is None or utc_time(due) != reminder.due_at:
         return None
     expired = grant.expires_at <= now
-    if expired != (reminder.kind == "expired"):
+    if expired != (reminder.kind == "expired") or (expired and now >= grant.expires_at + EXPIRED_TIMELY):
         return None
     return ReminderMessage(title=grant.certification_type.name, event=reminder.kind,
-                           body=to_local(makerspace, grant.expires_at).isoformat())
+                           body=clock_text(makerspace.timezone, grant.expires_at))
 
 
 def dispatch(makerspace, reminder, message):
     grant = eligible_grants(makerspace).get(pk=reminder.subject)
-    notify_certification(grant, message.event, include_staff=False)
+    result = notify_certification(grant, message.event, include_staff=False)
+    if result is None:  # the adapter failed and rolled back: the step stays due
+        raise RuntimeError("Certification reminder was not handed over.")
+    return result

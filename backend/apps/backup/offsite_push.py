@@ -6,12 +6,15 @@ outage is recorded on the journal row and retried with a bounded backoff. Nothin
 changes `BackupRun` or `BackupArchive` state, so a destination failure can never fail a
 backup run.
 """
+from apps.operations.cloud_jobs import bounded
+
 
 import logging
 import uuid
 from datetime import timedelta
 
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 from django.db import transaction
 from django.db.models import F, Q
@@ -31,6 +34,7 @@ from apps.backup.models import (
     BackupDestination,
     BackupDestinationUpload,
 )
+from apps.backup.retention import is_usable
 
 
 logger = logging.getLogger(__name__)
@@ -41,7 +45,7 @@ CLAIM_SECONDS = 6 * 3600
 
 def push_due_uploads(limit=10):
     pushed = 0
-    for upload_id in _due_ids(limit):
+    for upload_id in bounded.items(_due_ids(bounded.limit(limit))):
         holder = _claim(upload_id)
         if holder is None:
             continue
@@ -92,15 +96,21 @@ def _claim(upload_id):
 def _push_one(upload_id, holder):
     row = BackupDestinationUpload.objects.select_related("destination").get(pk=upload_id)
     archive = BackupArchive.objects.filter(pk=row.archive_id_snapshot).first()
-    if (
-        archive is None
-        or archive.status != BackupArchive.Status.AVAILABLE
-        or archive.expires_at is None
-        or archive.expires_at <= timezone.now()
-    ):
-        _abandon(row, holder)
+    if not is_usable(archive):
+        if row.uploaded_at is None:
+            _abandon(row, holder)
+        else:
+            _suspect(row, holder)
         return
     destination = row.destination
+    if row.holder != holder or row.state != BackupDestinationUpload.State.UPLOADING:
+        return
+    if destination.retired_at is not None:
+        _abandon(row, holder, "destination_retired")
+        return
+    if not destination.enabled:
+        _record_failure(row, holder, "destination_disabled")
+        return
     source = None
     try:
         s3 = offsite_client.destination_client(destination)
@@ -108,7 +118,7 @@ def _push_one(upload_id, holder):
             source = storage.client().get_object(
                 Bucket=settings.AWS_STORAGE_BUCKET_NAME, Key=archive.object_key
             )["Body"]
-        except (BotoCoreError, ClientError) as exc:
+        except (BotoCoreError, ClientError, ResponseParserError) as exc:
             raise offsite_client.OffsiteDestinationError("source_unavailable") from exc
         sent_size, sent_sha256 = offsite_client.stream_copy(
             source, s3, destination.bucket, row.remote_locator
@@ -119,6 +129,9 @@ def _push_one(upload_id, holder):
                 extra={"archive_id": str(row.archive_id_snapshot)},
             )
             raise offsite_client.OffsiteDestinationError("source_digest_mismatch")
+        # The whole archive is there now. If it cannot be read back yet, the copy is suspect, never given up.
+        row.uploaded_at = row.uploaded_at or timezone.now()
+        BackupDestinationUpload.objects.filter(pk=row.pk, holder=holder).update(uploaded_at=row.uploaded_at)
         offsite_client.put_index(s3, destination.bucket, row.remote_locator, _index_facts(row))
         size, sha256 = offsite_client.read_back(
             s3, destination.bucket, row.remote_locator,
@@ -190,6 +203,13 @@ def _record_verified(row, holder, size, sha256):
     current = BackupDestinationUpload.objects.select_for_update().get(pk=row.pk)
     if current.holder != holder or current.state != BackupDestinationUpload.State.UPLOADING:
         return
+    destination = BackupDestination.objects.select_for_update().get(pk=current.destination_id)
+    if destination.retired_at is not None:
+        _abandon(current, holder, "destination_retired")
+        return
+    if not destination.enabled:
+        _record_failure(current, holder, "destination_disabled")
+        return
     current.state = BackupDestinationUpload.State.BYTES_VERIFIED
     current.holder = None
     current.claimed_until = None
@@ -217,15 +237,24 @@ def _record_verified(row, holder, size, sha256):
     )
 
 
+def _suspect(row, holder):
+    """The copy reached the destination once: keep it re-checkable instead of giving it up."""
+    now = timezone.now()
+    BackupDestinationUpload.objects.filter(
+        pk=row.pk, holder=holder, state=BackupDestinationUpload.State.UPLOADING,
+    ).update(state=BackupDestinationUpload.State.SUSPECT, holder=None, claimed_until=None,
+             next_attempt_at=now, updated_at=now)
+
+
 @transaction.atomic
-def _abandon(row, holder):
+def _abandon(row, holder, reason="source_unavailable"):
     current = BackupDestinationUpload.objects.select_for_update().get(pk=row.pk)
     if current.holder != holder:
         return
     current.state = BackupDestinationUpload.State.ABANDONED
     current.holder = None
     current.claimed_until = None
-    current.last_error_code = "source_unavailable"
+    current.last_error_code = reason
     current.save(update_fields=(
         "state", "holder", "claimed_until", "last_error_code", "updated_at",
     ))

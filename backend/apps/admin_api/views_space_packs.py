@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.core.exceptions import ValidationError as DjangoValidationError
 from drf_spectacular.utils import extend_schema, extend_schema_view
 from rest_framework import generics
@@ -10,6 +11,9 @@ from apps.makerspaces.space_pack_export import export_pack
 from apps.makerspaces.space_pack_services import (
     apply_pack, authorized_space, preview_pack, save_profile,
 )
+from apps.admin_api.serializers_staff_limits import agreed
+from apps.makerspaces.staff_limit_release import staff_limits_confirmed
+from apps.makerspaces.switch_off_guards import require_switch_authority
 from .serializers_space_packs import (
     PackErrorSerializer, PackImportSerializer, PackPreviewSerializer,
     PackProfileSerializer, SpacePackSerializer,
@@ -21,10 +25,10 @@ ERRORS = {code: PackErrorSerializer for code in (400, 401, 403, 404, 409, 423, 5
 class PackExceptionMixin:
     def handle_exception(self, exc):
         if isinstance(exc, SerializerValidationError):
-            return Response({"code": "invalid_pack_configuration", "detail": "Check the pack configuration.",
+            return Response({"code": "invalid_pack_configuration", "detail": gettext("Check the pack configuration."),
                              "fields": exc.detail}, status=400)
         if isinstance(exc, DjangoValidationError):
-            return Response({"code": "invalid_pack_configuration", "detail": "Check the pack configuration.",
+            return Response({"code": "invalid_pack_configuration", "detail": gettext("Check the pack configuration."),
                              "fields": exc.message_dict if hasattr(exc, "message_dict") else exc.messages}, status=400)
         return super().handle_exception(exc)
 
@@ -43,20 +47,23 @@ class SpacePackView(PackExceptionMixin, APIView):
                    request=PackImportSerializer, responses={200: PackPreviewSerializer, **ERRORS})
     def post(self, request, makerspace_id):
         makerspace = authorized_space(request.user, makerspace_id)
+        require_switch_authority(request.user, makerspace.pk)
         serializer = PackImportSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         values = serializer.validated_data
         if values["dry_run"]:
             result = preview_pack(request.user, makerspace, values["pack"])
         else:
-            result = apply_pack(request.user, makerspace, values["pack"],
-                                base_checksum=values.get("base_checksum"))
+            with staff_limits_confirmed(agreed(values)):
+                result = apply_pack(request.user, makerspace, values["pack"],
+                                    base_checksum=values.get("base_checksum"))
         return Response(result)
 
 
 @extend_schema_view(
-    get=extend_schema(tags=["Platform"], responses={200: PackProfileSerializer(many=True), **ERRORS}),
-    post=extend_schema(tags=["Platform"], request=PackProfileSerializer,
+    get=extend_schema(tags=["Platform"], summary="List space pack profiles",
+                      responses={200: PackProfileSerializer(many=True), **ERRORS}),
+    post=extend_schema(tags=["Platform"], summary="Save a space pack profile", request=PackProfileSerializer,
                        responses={201: PackProfileSerializer, **ERRORS}),
 )
 class SpacePackProfileListView(PackExceptionMixin, generics.ListCreateAPIView):

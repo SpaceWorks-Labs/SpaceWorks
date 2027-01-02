@@ -9,9 +9,10 @@ from apps.operations.membership_report_scope import report_queryset
 
 
 def membership_intervals(space, *, actor=None, action=rbac.Action.VIEW_AUDIT):
-    rows = list(report_queryset(
+    from apps.makerspaces.member_unit_scope import narrow_memberships
+    rows = list(narrow_memberships(report_queryset(
         MakerspaceMembership.objects.all(), space.pk, action, actor=actor,
-    ).values("id", "created_at", "activated_at", "revoked_at", "status"))
+    ), actor, space.pk, action).values("id", "created_at", "activated_at", "revoked_at", "status"))  # decision 963
     events = defaultdict(list)
     audits = report_queryset(
         AuditLog.objects.filter(

@@ -1,4 +1,7 @@
+import { t } from "@lingui/core/macro";
 import { useCallback, useState } from "react";
+
+import type { MachineServiceRequest } from "../../../../generated/api";
 
 export type ServiceActionName =
   | "accept"
@@ -7,21 +10,22 @@ export type ServiceActionName =
   | "complete"
   | "fail"
   | "collect"
-  | "reprint";
+  | "reprint"
+  | "cancel";
+
+/** Translated name of a job step, for the step's dialog title and heading (DEEP-UX-4: was the raw key). */
+export function serviceActionLabel(action: ServiceActionName): string {
+  return ({ accept: t`Accept job`, reject: t`Reject job`, start: t`Start job`, complete: t`Complete job`, fail: t`Mark job failed`,
+    collect: t`Hand over job`, reprint: t`Reprint job`, cancel: t`Cancel job` })[action];
+}
 
 export type ServiceDraft = {
-  action: { id: number; name: ServiceActionName } | null;
-  actionValues: {
-    machine_id: string;
-    consumable_pool_id: string;
-    estimated_minutes: string;
-    planned_quantity: string;
-    actual_minutes: string;
-    actual_quantity: string;
-    percent_complete: string;
-    reason: string;
-  };
+  /** The open step. What is typed in it lives in the dialog, never here, so it cannot reach the next job. */
+  action: { id: number; name: ServiceActionName; request?: MachineServiceRequest } | null;
   manual: {
+    member?: string;
+    started_at?: string;
+    price?: string;
     machine_id: string;
     consumable_pool_id: string;
     duration_minutes: string;
@@ -36,16 +40,6 @@ export type ServiceDraft = {
 export function blankServiceDraft(): ServiceDraft {
   return {
     action: null,
-    actionValues: {
-      machine_id: "",
-      consumable_pool_id: "",
-      estimated_minutes: "60",
-      planned_quantity: "",
-      actual_minutes: "0",
-      actual_quantity: "",
-      percent_complete: "0",
-      reason: "",
-    },
     manual: {
       machine_id: "",
       consumable_pool_id: "",
@@ -57,15 +51,6 @@ export function blankServiceDraft(): ServiceDraft {
       note: "",
     },
   };
-}
-
-// Drafts persist across COLLAPSE (so an accidental toggle does not discard typing) but must
-// NOT persist across JOBS. Carrying a finished job's machine, pool and grams into the next
-// request's form lets an operator confirm a prefilled value and reserve or reconcile the wrong
-// consumable amount -- a data-integrity bug, not a UX wrinkle. Clearing `action` alone is not
-// enough, because the values live beside it.
-export function clearedActionDraft(draft: ServiceDraft): ServiceDraft {
-  return { ...draft, action: null, actionValues: blankServiceDraft().actionValues };
 }
 
 export function useServiceDrafts() {

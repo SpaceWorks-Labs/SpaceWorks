@@ -8,7 +8,7 @@ from apps.makerspaces.module_registry import MODULES, module_available
 from apps.makerspaces.platform import module_enabled
 from apps.operations.report_coverage import REPORT_MODULE_COVERAGE
 from apps.operations.report_types import ReportResult
-from apps.operations.reports_common import limited, report_spaces
+from apps.operations.reports_common import apply_range, limited, report_spaces
 
 
 FIELDS = (
@@ -22,11 +22,13 @@ ACTION_MODULES = {
     "admin_direct": "guest_handover", "evidence": "evidence_uploads",
     "qr": "qr_management", "bulk_import": "bulk_import", "container": "containers",
     "stock_transfer": "stock_transfers", "stocktake": "stocktake",
-    "procurement": "procurement", "machine": "machines", "service": "machine_service",
-    "event": "events", "booking": "bookings", "maintenance": "maintenance",
-    "membership": "membership", "notification": "notifications", "email": "email",
+    # `procurement`/`maintenance` actions count toward their parents since #97.
+    "procurement": "staff_admin", "machine": "machines", "service": "machine_service",
+    "event": "events", "booking": "bookings", "maintenance": "machines",
+    "membership": "membership", "presence": "presence", "notification": "notifications", "email": "email",
     "payment": "payments", "device": "mobile", "devices": "devices",
     "report": "reports",
+    "analytics": "analytics",
 }
 
 
@@ -36,7 +38,8 @@ def build_module_operational_health(makerspace_id, *, limit=None, date_range=Non
     for space in report_spaces(makerspace_id):
         activity = _audit_activity(space.id, date_range)
         if module_enabled(space, "scanner"):
-            scanner = QrScanEvent.objects.filter(makerspace=space).aggregate(
+            scans = apply_range(QrScanEvent.objects.filter(makerspace=space), "created_at", date_range)
+            scanner = scans.aggregate(
                 count=Count("id"), last=Max("created_at")
             )
             activity["scanner"]["count"] += scanner["count"]
@@ -65,13 +68,7 @@ def build_module_operational_health(makerspace_id, *, limit=None, date_range=Non
 
 def _audit_activity(space_id, date_range):
     states = defaultdict(lambda: {"count": 0, "failures": 0, "last": None})
-    qs = AuditLog.objects.filter(makerspace_id=space_id)
-    if date_range:
-        start, end = date_range
-        if start:
-            qs = qs.filter(created_at__gte=start)
-        if end:
-            qs = qs.filter(created_at__lt=end)
+    qs = apply_range(AuditLog.objects.filter(makerspace_id=space_id), "created_at", date_range)
     for row in qs.values("action").annotate(count=Count("id"), last=Max("created_at")):
         prefix = row["action"].split(".", 1)[0]
         module = ACTION_MODULES.get(prefix)

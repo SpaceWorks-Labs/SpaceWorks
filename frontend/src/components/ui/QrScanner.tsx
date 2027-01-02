@@ -1,3 +1,5 @@
+import { cameraErrorMessage, InsecureCameraContext } from "./CameraCapture";
+import { t } from "@lingui/core/macro";
 import { useEffect, useId, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import {
@@ -15,21 +17,38 @@ import {
 // silently fail on browsers without a native BarcodeDetector (e.g. desktop Windows).
 import zxingWasmUrl from "zxing-wasm/reader/zxing_reader.wasm?url";
 import { CameraTorch } from "./CameraTorch";
+import { LiveAnnouncer } from "./EmptyState";
 
 type QrScannerProps = {
-  onScan: (payload: string) => void;
+  /** Return `false` for "not taken" (still busy with the last code): the code is offered again while it stays in view. */
+  onScan: (payload: string) => unknown;
   onClose: () => void;
-  feedback?: ReactNode;
+  /** The scanner covers the whole screen, so what the last scan did must be shown inside it. Pass null only when a scan closes the scanner. */
+  feedback: ReactNode;
 };
 
+// The native BarcodeDetector is not in TypeScript's DOM library yet; this is the slice we use.
+type BarcodeDetectorLike = { detect(source: HTMLVideoElement): Promise<{ rawValue: string }[]> };
+type BarcodeDetectorConstructor = new (options: { formats: string[] }) => BarcodeDetectorLike;
+
 let zxingReaderPromise: Promise<typeof import("zxing-wasm/reader")> | null = null;
+/** How often the reader failed to load in this page; a second failure asks for a reload (line-web-04b r2 F10). */
+let zxingReaderFailures = 0;
 const loadZxingReader = () => {
   zxingReaderPromise ??= import("zxing-wasm/reader").then((mod) => {
     mod.setZXingModuleOverrides({ locateFile: () => zxingWasmUrl });
     return mod;
+  }).catch((error: unknown) => {
+    // A failed download is not kept: the next open tries again once the network is back.
+    zxingReaderPromise = null;
+    zxingReaderFailures += 1;
+    throw error;
   });
   return zxingReaderPromise;
 };
+
+/** A code must be out of the picture this long before it counts as a new scan. */
+const RESCAN_AFTER_MS = 1500;
 
 export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps) {
   const titleId = useId();
@@ -43,13 +62,15 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const intervalRef = useRef<number | null>(null);
-  const detectorRef = useRef<any>(null);
+  const detectorRef = useRef<BarcodeDetectorLike | null>(null);
   const nativeFailedRef = useRef(false);
   const onScanRef = useRef(onScan);
-  const lastScanRef = useRef({ value: "", at: 0 });
+  // When each code was last in the picture: a code held in view is sent once, not on every frame.
+  const seenRef = useRef(new Map<string, number>());
   const isDetectingRef = useRef(false);
   const [error, setError] = useState("");
   const [ready, setReady] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   const stopScanner = () => {
     if (intervalRef.current !== null) {
@@ -65,15 +86,17 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
     const payload = value.trim();
     const now = Date.now();
     if (!payload) return;
-    if (lastScanRef.current.value === payload && now - lastScanRef.current.at < 1500) return;
-    lastScanRef.current = { value: payload, at: now };
+    const seen = seenRef.current.get(payload);
+    seenRef.current.set(payload, now);
+    if (seen !== undefined && now - seen < RESCAN_AFTER_MS) return;
+    if (onScanRef.current(payload) === false) { seenRef.current.delete(payload); return; }
     try { navigator.vibrate?.(35); } catch { /* Haptics are optional. */ }
-    onScanRef.current(payload);
   };
 
   useEffect(() => {
     onScanRef.current = onScan;
   }, [onScan]);
+  const closeRef = useRef<() => void>(() => {});
   useEffect(() => {
     const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const token = pushDialog({
@@ -86,7 +109,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (!amTopRef.current) return;
-      if (event.key === "Escape") close();
+      if (event.key === "Escape") closeRef.current();
       if (panel) trapDialogFocus(event, panel);
     };
 
@@ -120,10 +143,10 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
       try {
         if ("BarcodeDetector" in window && !nativeFailedRef.current) {
           try {
-            const Detector = (window as any).BarcodeDetector;
+            const Detector = (window as unknown as { BarcodeDetector: BarcodeDetectorConstructor }).BarcodeDetector;
             detectorRef.current ??= new Detector({ formats: ["qr_code"] });
             const results = await detectorRef.current.detect(video);
-            emitScan(results[0]?.rawValue ?? "");
+            if (!cancelled) emitScan(results[0]?.rawValue ?? "");
           } catch {
             // Native BarcodeDetector exists but can't construct/read qr_code on this
             // browser - stop retrying it and fall through to the zxing-wasm reader.
@@ -143,11 +166,12 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
           context.drawImage(video, 0, 0, width, height);
           const imageData = context.getImageData(0, 0, width, height);
           const results = await readBarcodesFromImageData(imageData, { formats: ["QRCode"] });
-          emitScan(results[0]?.text ?? "");
+          if (!cancelled) emitScan(results[0]?.text ?? "");
         }
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "QR scanner could not start.");
+        console.warn("QR scanner failed to read a frame", err);
+        setError(zxingReaderFailures > 1 ? t`QR scanner could not start. Reload the page and try again.` : t`QR scanner could not start.`);
         stopScanner();
       } finally {
         isDetectingRef.current = false;
@@ -159,9 +183,7 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
       // (anything other than localhost / HTTPS), which would otherwise throw an
       // opaque "Cannot read properties of undefined" instead of a clear message.
       if (!navigator.mediaDevices?.getUserMedia) {
-        throw new Error(
-          "Camera needs a secure connection (https:// or localhost). Open this site over HTTPS or on the same machine to scan."
-        );
+        throw new InsecureCameraContext();
       }
       try {
         return await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
@@ -194,11 +216,13 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
             /* ignore - frames still arrive via the detect() interval */
           }
         }
+        if (cancelled) return;
         setReady(true);
         intervalRef.current = window.setInterval(detect, 400);
       } catch (err) {
         if (cancelled) return;
-        setError(err instanceof Error ? err.message : "Camera access was denied.");
+        console.warn("QR scanner failed to open the camera", err);
+        setError(cameraErrorMessage(err));
       }
     };
 
@@ -207,46 +231,50 @@ export default function QrScanner({ onScan, onClose, feedback }: QrScannerProps)
       cancelled = true;
       stopScanner();
     };
-  }, []);
+  }, [attempt]);
 
   const close = () => {
     stopScanner();
     onClose();
   };
+  closeRef.current = close;
 
   return createPortal(
-    <div ref={layerRef} inert={!amTop} className="fixed inset-0 z-[100] flex items-center justify-center bg-black/70 p-3 sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
-      <div ref={panelRef} role="dialog" aria-modal={amTop ? "true" : undefined} aria-labelledby={titleId} tabIndex={-1} className="flex max-h-[90vh] w-full max-w-lg flex-col gap-3 overflow-y-auto rounded-lg border border-line bg-panel p-4 shadow-xl outline-none">
-        <h2 id={titleId} className="sr-only">QR scanner</h2>
-        {error ? (
-          <div className="grid gap-3">
+    <div data-replay-block ref={layerRef} inert={!amTop} className="sw-camera-layer fixed inset-0 z-[100] flex items-stretch justify-center bg-scrim/70 sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) close(); }}>
+      <div ref={panelRef} role="dialog" aria-modal={amTop ? "true" : undefined} aria-labelledby={titleId} tabIndex={-1} className="sw-camera-panel flex h-dvh w-full flex-col gap-3 overflow-y-auto overscroll-contain bg-panel pt-[max(1rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pb-[max(1rem,env(safe-area-inset-bottom))] pl-[max(1rem,env(safe-area-inset-left))] shadow-overlay outline-none sm:h-auto sm:max-h-[90dvh] sm:max-w-lg sm:rounded-lg sm:border sm:border-line sm:p-4">
+        <h2 id={titleId} className="sr-only">{t`QR scanner`}</h2>
+        {/* Its own region inside the aria-modal layer: the layer below is inert, so a scan count sent there is never read. */}
+        <LiveAnnouncer independent>{error ? (
+          <div className="my-auto grid gap-3 sm:my-0">
             <p className="text-sm text-danger">{error}</p>
-            <button className="desk-button w-full" type="button" onClick={close}>
-              Close
-            </button>
+            {navigator.mediaDevices ? <button className="desk-button w-full" type="button"
+              onClick={() => { setError(""); setReady(false); setAttempt((count) => count + 1); }}>{t`Try again`}</button> : null}
+            {/* "Done" had the focus and is gone: this button takes its place (screens-06-r3 F4). */}
+            <button className="desk-button w-full" type="button" autoFocus onClick={close}>
+              {t`Close`}</button>
           </div>
         ) : (
-          <div className="grid gap-3">
-            <div className="relative">
+          <div className="sw-camera flex min-h-0 flex-1 flex-col gap-3 sm:grid sm:flex-none">
+            {/* Phones: the viewfinder takes the free height (portrait); tablet and up: a 16:9 preview. */}
+            <div className="sw-camera-media relative min-h-0 flex-1 sm:flex-none">
               <video
                 ref={videoRef}
-                className="aspect-video max-h-[60vh] w-full rounded-md bg-black object-cover"
+                className="h-full min-h-[40dvh] w-full rounded-md bg-surface object-cover sm:aspect-video sm:h-auto sm:min-h-0 sm:max-h-[60dvh]"
                 autoPlay
                 muted
                 playsInline
               />
               {!ready ? (
-                <p className="absolute inset-0 grid place-items-center text-sm text-white">Starting camera...</p>
+                <p className="absolute inset-0 grid place-items-center text-sm text-ink">{t`Starting camera...`}</p>
               ) : null}
             </div>
-            <p className="text-center text-sm text-muted">Point the camera at a QR code</p>
+            <p className="text-center text-sm text-muted">{t`Point the camera at a QR code`}</p>
             <CameraTorch stream={streamRef} ready={ready} />
             {feedback}
             <button className="desk-button-primary w-full" type="button" onClick={close}>
-              Done
-            </button>
+              {t`Done`}</button>
           </div>
-        )}
+        )}</LiveAnnouncer>
       </div>
     </div>,
     document.body

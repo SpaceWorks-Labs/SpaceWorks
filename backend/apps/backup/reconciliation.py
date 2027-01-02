@@ -1,4 +1,6 @@
 """Idempotent recovery for every remote promotion crash boundary."""
+from apps.operations.cloud_jobs import bounded, rotation
+
 
 import logging
 
@@ -11,27 +13,42 @@ from apps.backup.artifact_ledger import (
     mark_staging_verified,
 )
 from apps.backup.models import BackupArchive, BackupArtifactLedger
+from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
 from apps.backup.promotion import promote_verified_artifact
 from apps.backup.services_archive_failures import _fail_archive
+from apps.operations.sweep_isolation import note_failure
 
 
 logger = logging.getLogger(__name__)
 
 
 def reconcile_artifact_uploads(limit=50):
-    ids = list(
+    acquired = False
+    try:
+        with deployment_operation_lock(blocking=False):
+            acquired = True
+            return _reconcile_artifact_uploads(limit)
+    except OperationLockUnavailable:
+        if acquired:
+            raise
+        logger.info("backup_artifact_reconciliation_deferred_operation_lock")
+        return 0
+
+
+def _reconcile_artifact_uploads(limit):
+    limit = bounded.limit(limit)
+    # Both passes take turns: an artifact whose storage keeps failing must not hold back the others.
+    ids = rotation.take(
         BackupArtifactLedger.objects.filter(
             state__in=(
                 BackupArtifactLedger.State.PENDING,
                 BackupArtifactLedger.State.STAGING_VERIFIED,
                 BackupArtifactLedger.State.FINAL_VERIFIED,
             )
-        )
-        .order_by("created_at")
-        .values_list("artifact_id", flat=True)[:limit]
+        ), "backup-artifact-upload", limit, field="artifact_id",
     )
     reconciled = 0
-    for artifact_id in ids:
+    for artifact_id in bounded.items(ids):
         try:
             _reconcile_pending(artifact_id)
         except (ArtifactLedgerMismatch, storage.BackupVerificationError) as exc:
@@ -41,20 +58,21 @@ def reconcile_artifact_uploads(limit=50):
                 extra={"artifact_id": str(artifact_id)},
             )
             _tombstone(artifact_id, exc)
-        except Exception:
+        except Exception as exc:
+            note_failure("backup.reconcile_artifact_uploads", exc)
             logger.exception(
                 "backup_artifact_reconciliation_retryable_failure",
                 extra={"artifact_id": str(artifact_id)},
             )
         reconciled += 1
-    for row in BackupArtifactLedger.objects.filter(
+    for row in bounded.page(rotation.turn(BackupArtifactLedger.objects.filter(
         state__in=(
             BackupArtifactLedger.State.AVAILABLE,
             BackupArtifactLedger.State.SUPERSEDED,
             BackupArtifactLedger.State.FAILED,
         ),
         cleanup_pending=True,
-    ).order_by("created_at")[:limit]:
+    ), "backup-artifact-cleanup", limit), "artifact-cleanup"):
         staging_deleted = storage.delete_archive(row.staging_locator)
         final_deleted = (
             True
@@ -84,7 +102,10 @@ def _reconcile_pending(artifact_id):
             expected_sha256=row.outer_sha256,
         )
         mark_staging_verified(row.artifact_id, staging_size, staging_sha256)
-        storage.create_final_from_staging(row.staging_locator, row.final_locator)
+        storage.create_final_from_staging(
+            row.staging_locator, row.final_locator,
+            expected_size=row.expected_size_bytes, expected_sha256=row.outer_sha256,
+        )
         final_size, final_sha256 = storage.stream_verify(
             row.final_locator,
             expected_size=row.expected_size_bytes,

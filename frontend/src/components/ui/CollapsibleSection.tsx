@@ -1,4 +1,6 @@
+import { plural } from "@lingui/core/macro";
 import { useId, type ReactNode } from "react";
+import { Collapse } from "./Collapse";
 
 type CollapsibleSectionProps = {
   title: string;
@@ -6,6 +8,8 @@ type CollapsibleSectionProps = {
   count?: number;
   /** Optional icon or emoji rendered before the title. */
   icon?: ReactNode;
+  /** 2 when it sits straight under the page title, so no heading level is skipped (screens-06-r2 F10). */
+  headingLevel?: 2 | 3;
   open: boolean;
   onToggle: () => void;
   children: ReactNode;
@@ -24,16 +28,18 @@ export function CollapsibleSection({
   title,
   count,
   icon,
+  headingLevel = 3,
   open,
   onToggle,
   children,
 }: CollapsibleSectionProps) {
   const regionId = useId();
   const headingId = useId();
+  const Heading = headingLevel === 2 ? "h2" : "h3";
 
   return (
     <section className="overflow-hidden rounded-xl border border-line bg-panel" aria-labelledby={headingId}>
-      <h3 id={headingId} className="m-0">
+      <Heading id={headingId} className="m-0">
         <button
           type="button"
           onClick={onToggle}
@@ -44,12 +50,12 @@ export function CollapsibleSection({
         >
           <span
             aria-hidden="true"
-            className={`text-muted transition-transform ${open ? "rotate-90" : ""}`}
+            className={`text-muted transition-transform duration-[var(--sw-dur-base)] ${open ? "rotate-90" : ""}`}
           >
             ▶
           </span>
           {icon ? <span aria-hidden="true">{icon}</span> : null}
-          <span className="min-w-0 flex-1 truncate font-semibold text-ink">{title}</span>
+          <span className="min-w-0 flex-1 break-words font-semibold text-ink">{title}</span>
           {count !== undefined ? (
             <span className="shrink-0 text-sm text-muted">
               <span aria-hidden="true">{count}</span>
@@ -58,18 +64,18 @@ export function CollapsibleSection({
                   announced as "3items". The visible glyph stays the bare number and
                   is aria-hidden, so the announced name comes from this node alone --
                   which is also the only place plurals can be got right. */}
-              <span className="sr-only">{`${count} ${count === 1 ? "item" : "items"}`}</span>
+              <span className="sr-only">{plural(count, { one: "# item", other: "# items" })}</span>
             </span>
           ) : null}
         </button>
-      </h3>
+      </Heading>
       {/* Unmounted rather than hidden: a collapsed section's contents must not be
           reachable by Tab, and hidden-but-present rows are a classic focus trap. */}
       {/* The empty div is NOT dead weight: the toggle carries `aria-controls={regionId}`,
           and dropping the element entirely leaves that pointing at an id that does not
           exist, which is an ARIA violation. Children are still unmounted while collapsed --
           that is what keeps them off the Tab order. */}
-      {open ? <div id={regionId}>{children}</div> : <div id={regionId} hidden />}
+      <Collapse open={open} id={regionId}>{children}</Collapse>
     </section>
   );
 }

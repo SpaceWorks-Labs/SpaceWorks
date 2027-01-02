@@ -80,7 +80,10 @@ class CredentialDeliveryStore:
     def acknowledge(self, provenance, *, host_principal):
         secret_path, ack_path = self._paths(provenance)
         if ack_path.exists():
-            return self._read(ack_path)
+            payload = self._read(ack_path)
+            if secret_path.exists():
+                unlink_private_file_fsynced(secret_path)
+            return payload
         payload = {
             "version": 1,
             "provenance": provenance,

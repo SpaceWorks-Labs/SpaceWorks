@@ -1,0 +1,10 @@
+{% extends "email/base.html" %}
+{% load i18n %}
+
+{% block body %}
+  <h1 style="margin:0 0 16px;font-size:20px;color:#16181d;">{% translate "Your one-time sign-in link" %}</h1>
+  <p style="margin:0 0 16px;">{% blocktranslate trimmed with display_name=user.display_name|default:user.username %}Hello {{ display_name }},{% endblocktranslate %}</p>
+  <p style="margin:0 0 16px;">{% translate "You secured your account. Password sign-in is switched off here, so use this link to sign in, then link your phone or a sign-in provider again:" %}</p>
+  <p style="margin:0 0 16px;"><a href="{{ link }}" style="display:inline-block;background:#16161c;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:700;">{% translate "Sign in" %}</a></p>
+  <p style="margin:0;color:#555555;font-size:14px;">{% blocktranslate trimmed with hours=hours %}It works once and expires in {{ hours }} hours. Never share it.{% endblocktranslate %}</p>
+{% endblock %}

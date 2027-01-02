@@ -2,10 +2,12 @@
 from rest_framework import serializers
 from drf_spectacular.utils import extend_schema_field
 
+from apps.admin_api.serializers_staff_limits import confirm_field, shown_field
 from apps.data_export.space_pack_configuration import SECTIONS, SETTINGS_FIELDS
 from apps.makerspaces.models import SpacePackProfile
 from apps.makerspaces.opening_hours_schema import OpeningHoursField
 from apps.makerspaces.space_pack_validation import StrictFieldsMixin, row_serializer
+from apps.core.input_bounds import MaxItemsValidator
 
 
 class PackSettingsSerializer(serializers.Serializer):
@@ -56,6 +58,8 @@ PackConfigurationSerializer = type("PackConfigurationSerializer", (serializers.S
 class PackConfigurationField(serializers.JSONField):
     """Keep signed/checksummed input intact; domain validation runs after verification."""
 
+    default_validators = [MaxItemsValidator(100)]  # one key per configuration section
+
 
 class SpacePackSerializer(StrictFieldsMixin, serializers.Serializer):
     format = serializers.ChoiceField(choices=["spaceworks-space-pack"])
@@ -75,6 +79,8 @@ class PackImportSerializer(StrictFieldsMixin, serializers.Serializer):
     pack = SpacePackSerializer()
     dry_run = serializers.BooleanField(default=True)
     base_checksum = serializers.CharField(min_length=64, max_length=64, required=False)
+    confirm_staff_limits = confirm_field()
+    staff_limits_shown = shown_field()
 
 
 class PackChangeSerializer(serializers.Serializer):
@@ -106,3 +112,6 @@ class PackErrorSerializer(serializers.Serializer):
     feature = serializers.CharField(required=False)
     module = serializers.CharField(required=False)
     purpose = serializers.CharField(required=False)
+    count = serializers.IntegerField(required=False, help_text="With `staff_limits_confirmation_required`: how many staff.")
+    staff = serializers.ListField(child=serializers.CharField(), required=False,
+                                  help_text="With `staff_limits_confirmation_required`: who will see every member.")

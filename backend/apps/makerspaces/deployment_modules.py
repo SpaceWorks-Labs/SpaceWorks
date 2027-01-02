@@ -5,6 +5,7 @@ choice. Fresh installs remain able to bootstrap before a tenant exists.
 """
 
 from apps.makerspaces.platform import module_enabled
+from apps.makerspaces.module_registry import module_available
 from apps.makerspaces.servability import servable_queryset
 
 # The keys answered at deployment level, declared as a table rather than as three
@@ -32,12 +33,10 @@ def any_makerspace_enables(key):
     """
     from apps.makerspaces.models import Makerspace
 
-    rows = list(
-        servable_queryset().only("id", "enabled_modules")
-    )
-    if not rows:
-        return True
-    return any(module_enabled(makerspace, key) for makerspace in rows)
+    if not module_available(key):
+        return False
+    rows = servable_queryset().only("id", "enabled_modules", "lifecycle_state").iterator(chunk_size=128)
+    return any(module_enabled(makerspace, key) for makerspace in rows) or not Makerspace.objects.exists()
 
 
 def mobile_module_enabled():

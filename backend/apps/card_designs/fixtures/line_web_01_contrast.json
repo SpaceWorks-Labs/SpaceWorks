@@ -1,0 +1,161 @@
+[
+  {
+    "label": "opaque overlay",
+    "side": {
+      "page_width_mm": 100,
+      "page_height_mm": 100,
+      "background": {
+        "kind": "colour",
+        "colour": "#FFFFFF"
+      },
+      "layers": [
+        {
+          "id": "test",
+          "kind": "text",
+          "name": "Proof",
+          "x_mm": 20,
+          "y_mm": 20,
+          "w_mm": 10,
+          "h_mm": 10,
+          "rotation": 0,
+          "opacity": 100,
+          "locked": false,
+          "hidden": false,
+          "colour": "#FFFFFF"
+        }
+      ],
+      "overlay": {
+        "type": "linear",
+        "angle_deg": 0,
+        "stops": [
+          {
+            "at": 0,
+            "colour": "#000000",
+            "alpha_pct": 100
+          },
+          {
+            "at": 100,
+            "colour": "#000000",
+            "alpha_pct": 100
+          }
+        ]
+      }
+    },
+    "ratio": 21,
+    "fails": false
+  },
+  {
+    "label": "off-centre radial gradient",
+    "side": {
+      "page_width_mm": 100,
+      "page_height_mm": 100,
+      "background": {
+        "kind": "gradient",
+        "type": "radial",
+        "angle_deg": 0,
+        "cx_pct": 25,
+        "cy_pct": 25,
+        "radius_pct": 35,
+        "stops": [
+          {
+            "at": 0,
+            "colour": "#000000"
+          },
+          {
+            "at": 100,
+            "colour": "#FFFFFF"
+          }
+        ]
+      },
+      "layers": [
+        {
+          "id": "test",
+          "kind": "certificate_id",
+          "name": "Proof",
+          "x_mm": 20,
+          "y_mm": 20,
+          "w_mm": 10,
+          "h_mm": 10,
+          "rotation": 0,
+          "opacity": 100,
+          "locked": false,
+          "hidden": false,
+          "colour": "#FFFFFF"
+        }
+      ]
+    },
+    "ratio": 21,
+    "fails": false
+  },
+  {
+    "label": "highlight helps the base colour but a span still fails",
+    "side": {
+      "page_width_mm": 100,
+      "page_height_mm": 100,
+      "background": {
+        "kind": "colour",
+        "colour": "#FFFFFF"
+      },
+      "layers": [
+        {
+          "id": "test",
+          "kind": "text",
+          "name": "Proof",
+          "x_mm": 20,
+          "y_mm": 20,
+          "w_mm": 10,
+          "h_mm": 10,
+          "rotation": 0,
+          "opacity": 100,
+          "locked": false,
+          "hidden": false,
+          "colour": "#FFFFFF",
+          "highlight": {
+            "colour": "#000000",
+            "pad_x_mm": 1,
+            "pad_y_mm": 1,
+            "radius_mm": 0
+          },
+          "spans": [
+            {
+              "text": "Test",
+              "colour": "#000000"
+            }
+          ]
+        }
+      ]
+    },
+    "ratio": 1,
+    "fails": true
+  },
+  {
+    "label": "decorative text is excluded",
+    "side": {
+      "page_width_mm": 100,
+      "page_height_mm": 100,
+      "background": {
+        "kind": "colour",
+        "colour": "#FFFFFF"
+      },
+      "layers": [
+        {
+          "id": "test",
+          "kind": "text",
+          "name": "Proof",
+          "x_mm": 20,
+          "y_mm": 20,
+          "w_mm": 10,
+          "h_mm": 10,
+          "rotation": 0,
+          "opacity": 100,
+          "locked": false,
+          "hidden": false,
+          "colour": "#FFFFFF",
+          "decorative": true
+        }
+      ]
+    },
+    "ratio": null,
+    "fails": false
+  }
+]

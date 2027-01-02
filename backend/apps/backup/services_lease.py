@@ -7,6 +7,10 @@ from django.utils import timezone
 from apps.backup.models import BackupLease, BackupRun
 
 
+def lease_is_live():
+    return BackupLease.objects.filter(name="deployment-backup", leased_until__gt=timezone.now()).exists()
+
+
 @transaction.atomic
 def _claim_lease(holder):
     row, _ = BackupLease.objects.select_for_update().get_or_create(

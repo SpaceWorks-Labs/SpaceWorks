@@ -1,0 +1,63 @@
+import { formatLocale } from "../../lib/format";
+import { safePublicLink } from "../publicPages/PublicCollectionCards";
+import { t } from "@lingui/core/macro";
+import {
+  AtSign, Bot, BrainCircuit, Code, Cpu, FolderGit2, Globe, Hash, HeartHandshake, Link2, Palette, Printer,
+  Sparkles, Wrench, type LucideIcon,
+} from "lucide-react";
+
+// Moved to lib/format so public pages and the shop share it (line-web-04a-r2 F5); kept here under its old name.
+export { knownZone } from "../../lib/format";
+
+const monthYear = (value: string) => {
+  const date = new Date(`${value}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(formatLocale(), { month: "short", year: "numeric" });
+};
+
+/** Timeline dates are calendar dates (no time zone); an open end reads "Present". */
+export function timelineRange(start: string, end: string | null) {
+  return `${monthYear(start)} – ${end ? monthYear(end) : t({ id: "profile.timeline.present", message: "Present" })}`;
+}
+
+/**
+ * A member-typed profile URL as a safe `href`: absolute https only, no credentials, no control
+ * characters. The server enforces the same on write, but rows that skipped the serializer (tenant
+ * import, a /control/ edit) must never put `javascript:` or `data:` into a visitor's link.
+ */
+export function safeProfileHref(value?: string | null): string | undefined {
+  const href = safePublicLink(value);
+  return href && /^https:\/\//i.test(href) ? href : undefined;
+}
+
+/** Brand marks are not in the icon set, so links get a generic glyph and always carry a text label. */
+export function linkPresentation(link: { kind: string; url: string }): { label: string; Icon: LucideIcon } {
+  let host: string;
+  try { host = new URL(link.url).hostname.replace(/^www\./, ""); } catch { host = ""; }
+  const kind = link.kind.trim();
+  const key = `${kind} ${host}`.toLowerCase();
+  const Icon = /github|gitlab|codeberg/.test(key) ? FolderGit2
+    : /twitter|x\.com|\bx\b|mastodon|bsky|threads|instagram|linkedin/.test(key) ? AtSign
+      : /site|web|portfolio|blog/.test(key) ? Globe : Link2;
+  return { label: kind || host || t`Link`, Icon };
+}
+
+const DOMAIN_ICONS: [RegExp, LucideIcon][] = [
+  [/\bai\b|artificial/i, Sparkles], [/machine learning|\bml\b|data/i, BrainCircuit], [/robot/i, Bot],
+  [/volunteer|community/i, HeartHandshake], [/web|software|code|program|app/i, Code],
+  [/electronic|embedded|hardware|iot|fpga/i, Cpu], [/3d|print|fabricat/i, Printer],
+  [/design|art|craft/i, Palette], [/wood|metal|mechanic|cnc/i, Wrench],
+];
+
+export function domainIcon(domain: string): LucideIcon {
+  return DOMAIN_ICONS.find(([pattern]) => pattern.test(domain))?.[1] ?? Hash;
+}
+
+/** Level names, lazily: a module-level `t` would run before the catalogue loads and stay English. */
+// Own ids (line-web-04a-r2 F3): Lingui gives equal text one id, and "Comfortable" is also the list-density option
+// ("generous" in German), so a shared id would show the wrong word.
+export const SKILL_LEVELS = () => [
+  t({ id: "profile.skillLevel.familiar", message: "Familiar" }),
+  t({ id: "profile.skillLevel.comfortable", message: "Comfortable" }),
+  t({ id: "profile.skillLevel.fluent", message: "Fluent" }),
+] as const;
+export const skillLevelLabel = (level: number) => SKILL_LEVELS()[Math.min(Math.max(level, 1), 3) - 1];

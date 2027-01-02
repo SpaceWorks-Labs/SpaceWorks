@@ -1,0 +1,169 @@
+name: Release rehearsal
+
+# Runs the parts of release.yml that need no write access, before a merge can reach main: both images
+# on both platforms (same action, same runners) and the installer assets. Nothing is pushed, tagged,
+# signed or released.
+on:
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+concurrency:
+  group: release-rehearsal-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    name: release image (${{ matrix.image }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [spaceworks-backend, spaceworks-frontend]
+        arch: [amd64, arm64]
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build as a release would
+        uses: ./.github/actions/build-release-image
+        with:
+          image: ${{ matrix.image }}
+          platform: linux/${{ matrix.arch }}
+          version: rehearsal
+          revision: ${{ github.sha }}
+          outputs: type=docker,name=rehearsal/${{ matrix.image }}
+
+      - name: Verify the built backend image
+        if: matrix.image == 'spaceworks-backend'
+        shell: bash
+        env:
+          IMAGE: rehearsal/spaceworks-backend
+          VERIFY_LOCAL_PLATFORM: linux/${{ matrix.arch }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci/verify-published-backend.sh
+          docker run --rm --user 0:0 --entrypoint python "$IMAGE" /app/scripts/install_producer_capability.py --help
+
+      - name: Verify the built frontend image
+        if: matrix.image == 'spaceworks-frontend'
+        shell: bash
+        env:
+          IMAGE: rehearsal/spaceworks-frontend
+          VERIFY_LOCAL_PLATFORM: linux/${{ matrix.arch }}
+        run: bash scripts/ci/verify-published-frontend.sh
+
+  caddy:
+    name: caddy configuration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Validate every Caddyfile with the shipped version
+        run: bash scripts/ci/validate-caddyfiles.sh
+
+  assets:
+    name: release installer assets
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: Build the installer assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          version="$(tr -d '[:space:]' < VERSION)-main.0.${GITHUB_SHA:0:12}"
+          bash scripts/release-assets.sh "$version" "$GITHUB_SHA" release-assets
+          (cd release-assets && sha256sum -c SHA256SUMS)
+
+  # The backend tests run in a container without git or Docker, where these skip. They run here, on the
+  # plain runner with the release tags, and a skip fails the job.
+  proxy-upload:
+    name: uploads through the shipped proxies
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+
+      - name: 9 MiB arrives, 11 MiB is refused
+        run: bash scripts/ci/proxy-upload-check.sh
+
+  host-tests:
+    name: tests that need git or a real host
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      DEBUG: "True"
+      TRUSTED_PROXY_COUNT: "0"
+      ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DATABASE_URL: postgres://none:none@127.0.0.1:1/none
+      PYTHONDONTWRITEBYTECODE: "1"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+
+      - uses: ./.github/actions/backend-python
+
+      - name: Generate throwaway keys
+        run: python scripts/ci/throwaway_keys.py >> "$GITHUB_ENV"
+
+      - name: Tools the tests look for
+        run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends gettext
+
+      - name: Run them
+        working-directory: backend
+        run: >-
+          python -m pytest -rs -p no:cacheprovider --junitxml="$RUNNER_TEMP/host-tests.xml"
+          tests/test_update_from_0_9_3.py
+          tests/fork_parity/test_rollback_old_image.py
+          tests/test_privileged_script_modes.py
+          tests/test_line_install_02_continuity.py
+          tests/r2_tidy_local/test_check_rules_mojibake.py
+          tests/r2_tidy_local/test_check_rules_paperwork.py
+          tests/test_host_orchestration_surface_h1a.py
+          tests/test_settings_file_helper.py
+          tests/fork_parity/test_fx_m_deploy.py
+          tests/cloud/recipes/test_manifests.py
+          tests/i18n/test_catalogue_drift.py
+
+      - name: Run the ones that need root
+        working-directory: backend
+        run: >-
+          sudo -E env "PATH=$PATH" python -m pytest -rs -p no:cacheprovider --junitxml="$RUNNER_TEMP/host-root-tests.xml"
+          tests/fork_parity/test_protected_recovery_toolchain.py
+          tests/test_line_install_02_records.py
+          tests/cloud/installer/test_state_and_failure_paths.py
+
+      - name: Refuse a skipped test
+        shell: bash
+        run: |
+          python - "$RUNNER_TEMP/host-tests.xml" "$RUNNER_TEMP/host-root-tests.xml" <<'EOF'
+          import sys
+          import xml.etree.ElementTree as ET
+
+          cases = [case for report in sys.argv[1:] for case in ET.parse(report).iter("testcase")]
+          skipped = [f'{c.get("classname")}::{c.get("name")}' for c in cases if c.find("skipped") is not None]
+          if skipped or not cases:
+              sys.exit("skipped here, so nothing runs them:\n" + "\n".join(skipped))
+          EOF
+

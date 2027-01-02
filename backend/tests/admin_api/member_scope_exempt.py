@@ -1,0 +1,853 @@
+"""Staff handlers the member-scope walk flags that carry no unit-scope step, each under its reason.
+
+A new handler that names a member is in none of these and fails `test_member_scope_registry`.
+Every entry was read. Never park an unread handler here: narrow it, or read it and give the true reason.
+"""
+
+AREA = """
+admin_api.views_machine_bookings.MachineBookingListView.get
+bookings.views_admin_booking_actions.BookingCancelView.post
+bookings.views_admin_booking_actions.BookingRejectView.post
+bookings.views_admin_machine_types.BookingMachineTypeListView.get
+bookings.views_admin_rules.BookableSpaceBookingRulesView.get
+bookings.views_admin_rules.BookableSpaceBookingRulesView.patch
+bookings.views_admin_space_detail.BookableSpaceReactivateView.post
+bookings.views_equipment_picker.BookingEquipmentKitsView.get
+bookings.views_equipment_picker.BookingEquipmentProductsView.get
+bookings.views_loan_context.BookingLoanContextView.delete
+bookings.views_loan_context.BookingLoanContextView.get
+bookings.views_loan_context.BookingLoanContextView.put
+bookings.views_organization_hours.OrganizationHoursBankView.get
+bookings.views_organization_hours.OrganizationHoursLedgerView.get
+bookings.views_queue.BookingIssueListView.get
+bookings.views_queue.BookingIssueResolveView.post
+bookings.views_queue.BookingQueueView.get
+hardware_requests.contextual_equipment_views.ContextualStaffView.post
+hardware_requests.handover_views.AssignBoxView.post
+hardware_requests.handover_views.IssueRequestView.get
+hardware_requests.handover_views.IssueRequestView.post
+hardware_requests.handover_views.ReturnRequestView.post
+hardware_requests.handover_views.SetReturnDueView.post
+hardware_requests.loan_depth_views.LoanReservationPolicyView.get
+hardware_requests.loan_depth_views.StaffRequestCancelView.post
+hardware_requests.loan_depth_views.StaffWaitlistView.get
+hardware_requests.lost_views.DeclareLostView.post
+hardware_requests.manual_reminder_views.SendRemindersView.post
+hardware_requests.queue_views.AcceptedRequestsView.get
+hardware_requests.queue_views.ActiveLoansView.get
+hardware_requests.queue_views.PendingRequestsView.get
+hardware_requests.queue_views.RequestHistoryView.get
+hardware_requests.renewal_views.StaffLoanRenewView.post
+hardware_requests.replay_recovery_views.ReplayRecoveryDetailView.get
+hardware_requests.replay_recovery_views.ReplayRecoveryListView.get
+hardware_requests.replay_recovery_views.ReplayRecoveryResolveView.post
+hardware_requests.review_views.AcceptRequestView.post
+hardware_requests.review_views.RejectRequestView.post
+maintenance.incidents.views.IncidentActionListView.post
+maintenance.incidents.views.IncidentDetailView.patch
+maintenance.incidents.views.IncidentListView.post
+maintenance.incidents.views_assignees.IncidentAssigneeListView.get
+maintenance.repairs.views_maintenance.MachineScheduleRunView.post
+maintenance.repairs.views_maintenance.MyMaintenanceView.get
+maintenance.repairs.views_outage_impact.RoomOutageImpactView.get
+maintenance.views_documents.MaintenanceLogDocumentDetailView.delete
+maintenance.views_documents.MaintenanceLogDocumentFinalizeView.post
+maintenance.views_documents.MaintenanceLogDocumentPresignView.post
+maintenance.views_documents.MaintenanceLogDocumentUrlView.get
+maintenance.views_logs.MaintenanceLogListCreateView.get
+maintenance.views_logs.MaintenanceLogListCreateView.post
+maintenance.views_schedules.MaintenanceScheduleDeactivateView.post
+maintenance.views_schedules.MaintenanceScheduleDetailView.patch
+maintenance.views_schedules.MaintenanceScheduleListCreateView.get
+maintenance.views_schedules.MaintenanceScheduleListCreateView.post
+maintenance.views_work_orders.WorkOrderAssignView.post
+maintenance.views_work_orders.WorkOrderListView.get
+maintenance.views_work_orders.WorkOrderMoveView.post
+shop.views_staff_images.ShopProductImageView.post
+shop.views_staff_orders.ShopOrderReceiptView.get
+"""
+
+#: New handlers are read and get their true reason; a test keeps this empty.
+UNREVIEWED = ""
+
+WIDER = """
+"""
+
+NO_UNIT_DATA = """
+events.certificates.library_views.LibraryCaptureView.post
+events.certificates.library_views.LibraryCopyView.post
+events.certificates.library_views.LibraryDetailView.get
+events.certificates.library_views.LibraryDetailView.patch
+events.certificates.library_views.LibraryListView.get
+events.certificates.library_views.LibraryListView.post
+events.certificates.library_views.LibraryRevisionView.get
+events.certificates.library_views.LibraryRevisionsView.get
+events.certificates.print_preview.BadgePreviewView.post
+events.certificates.publication_views.CertificatePublicationView.get
+events.certificates.seed_views.SeedCatalogueView.get
+events.certificates.seed_views.SeedInstallView.post
+events.certificates.seed_views.SeedPreviewView.post
+events.certificates.views.BadgeDesignView.get
+events.certificates.views.BadgeDesignView.post
+events.certificates.views.DeskDesignView.get
+events.contributions.views_admin.PostingDetailView.get
+events.contributions.views_admin.PostingsView.get
+events.contributions.views_admin.ShiftsView.get
+events.contributions.views_sponsor_management.SponsorDetailView.delete
+events.contributions.views_sponsor_management.SponsorDetailView.get
+events.contributions.views_sponsor_management.SponsorDetailView.patch
+events.contributions.views_sponsor_management.SponsorListView.get
+events.contributions.views_sponsor_management.SponsorListView.post
+events.hackathons.views_config.ConfigView.get
+events.hackathons.views_config.ConfigView.patch
+events.hackathons.views_mlh_presets.MlhPresetsView.get
+events.judging.views_definitions.TrackDetail.get
+events.judging.views_results.ResultsPreview.post
+events.judging.views_sponsor_discovery.AssignedSponsorListView.get
+events.judging.views_sponsors.SponsorWinnerProposal.post
+events.mentoring.views_chat_alerts.MentorAlertRoutesView.get
+events.mentoring.views_chat_alerts.MentorAlertRoutesView.put
+events.mentoring.views_operations.RoundDetailView.get
+events.programme.broadcast_views.BroadcastDetailView.delete
+events.programme.broadcast_views.BroadcastDetailView.get
+events.programme.broadcast_views.BroadcastDetailView.patch
+events.programme.broadcast_views_extra.BroadcastTemplateListView.get
+events.programme.views.EventFormValidateView.post
+events.programme.views.EventFormView.get
+events.programme.views.PublishingView.get
+events.submissions.gallery_views.AdminGallery.get
+events.submissions.views_admin_reads.OrganizerProjectDetailView.get
+events.submissions.views_admin_reads.OrganizerProjectListView.get
+events.submissions.views_downloads.AssetDownloadView.get
+events.submissions.views_integrity.SubmissionIntegrityListView.get
+events.submissions.views_integrity.SubmissionIntegrityView.get
+events.views_admin_event_detail.EventDetailView.delete
+events.views_admin_image.EventImageView.delete
+events.views_admin_image.EventImageView.post
+events.views_admin_image.EventImageView.put
+events.views_admin_organizers.EventOrganizerView.put
+events.views_badges.EventBadgeTemplateView.put
+events.views_broadcasts.EventBroadcastListView.post
+events.views_certificate_templates.EventCertificateArtworkByResourceView.get
+events.views_certificate_templates.EventCertificateArtworkFinalizeView.post
+events.views_certificate_templates.EventCertificateArtworkPresignView.post
+events.views_certificate_templates.EventCertificateArtworkView.get
+events.views_certificate_templates.EventCertificateTemplateView.get
+events.views_certificate_templates.EventCertificateTemplateView.post
+events.views_certificate_templates.EventCertificateTemplateView.put
+events.views_checkin_station_admin.EventStationStatusView.delete
+events.views_checkin_station_admin.EventStationStatusView.get
+events.views_collaborators.EventCollaborationInboxView.get
+events.views_collaborators.EventCollaborationRemoveView.post
+events.views_collaborators.EventCollaborationRespondView.post
+events.views_collaborators.EventCollaboratorListView.put
+events.views_equipment_picker.EventEquipmentKitsView.get
+events.views_equipment_picker.EventEquipmentProductsView.get
+events.views_feedback_admin.EventFeedbackSurveyCloseView.post
+events.views_feedback_admin.EventFeedbackSurveyOpenView.post
+events.views_feedback_admin.EventFeedbackSurveyView.put
+events.views_invites.EventInviteListView.get
+events.views_invites.EventInviteListView.post
+events.views_invites.EventInviteRevokeView.post
+events.views_machine_use.AdminMachineUseEventView.get
+events.views_machine_use.AdminMachineUseEventView.put
+events.views_machine_use.AdminMachineUseOptionsView.get
+events.views_room_choices.EventRoomChoicesView.get
+events.views_series.EventSeriesListCreateView.get
+events.views_series_collaboration.EventSeriesCollaborationInboxView.get
+events.views_series_collaboration.EventSeriesCollaborationRemoveView.post
+events.views_series_collaboration.EventSeriesCollaborationRespondView.post
+events.views_series_collaboration.EventSeriesCollaboratorListView.get
+events.views_series_collaboration.EventSeriesCollaboratorListView.put
+events.views_series_image.EventSeriesImageView.post
+events.views_staff_tools.EventDuplicateView.post
+events.views_staff_tools.EventFeedbackTemplateView.post
+events.views_ticketing.EventCategoryListView.get
+events.views_ticketing.EventCategoryListView.post
+events.views_ticketing.EventPromoListView.get
+events.views_ticketing.EventPromoListView.post
+events.views_ticketing.EventPromoRevokeView.post
+events.views_ticketing.EventTicketListView.get
+events.views_ticketing.EventTicketListView.post
+events.views_ticketing_money.EventPassTypeDetailView.patch
+events.views_ticketing_money.EventPassTypeListView.get
+events.views_ticketing_money.EventPassTypeListView.post
+events.views_ticketing_money.EventRefundPolicyView.get
+events.views_ticketing_money.EventRefundPolicyView.post
+events.views_venue_panel.EventVenuePanelView.get
+"""
+
+SPACE_WIDE = """
+events.judging.views_sponsors.SponsorResumeDownload.get
+events.judging.views_sponsors.SponsorSubmissions.get
+events.programme.views_insights.OrganizationEventInsightsView.get
+events.views_checkin_lists.CheckInListScanUndoView.post
+events.views_checkin_lists.CheckInListScanView.post
+events.views_checkin_offline.EventOfflineSyncView.post
+events.views_equipment_desk.EventEquipmentDeskView.get
+events.views_loan_context.EventLoanContextView.delete
+events.views_loan_context.EventLoanContextView.get
+events.views_loan_context.EventLoanContextView.put
+"""
+
+CHECKED_ELSEWHERE = """
+events.judging.views_scoring.AssignmentList.get
+events.programme.broadcast_views.BroadcastTestView.post
+events.views_staff_lists.EventStaffList.get
+events.views_staff_lists.EventStaffListExport.get
+"""
+
+HANDLED = """
+events.programme.analytics_views.EventAnalyticsExtrasView.get
+events.programme.views.EventDayView.get
+events.programme.views.ReadinessView.get
+events.views_admin_event_detail.EventDetailView.get
+events.views_admin_event_detail.EventPublishView.post
+events.views_feedback_admin.EventFeedbackSurveyView.get
+events.views_series.EventSeriesOccurrenceListView.get
+"""
+
+WIDER_3_NO_PERSON = """
+accounts.views_pii_access.PiiAccessView.get
+devices.views_adapter_admin.AdapterBindingCommandView.post
+devices.views_adapter_admin.AdapterBindingDetailView.get
+devices.views_adapter_admin.AdapterCommandListView.get
+devices.views_adapter_admin.AdapterDetailView.get
+devices.views_adapter_admin.AdapterListView.get
+devices.views_adapter_admin_more.AdapterAimView.post
+devices.views_adapter_admin_more.AdapterIndicateView.post
+devices.views_adapter_admin_more.AdapterJogView.post
+devices.views_adapter_admin_more.AdapterPoseListView.get
+devices.views_adapter_admin_more.AdapterPositionView.get
+devices.views_adapter_admin_more.AdapterWatchCreateView.post
+devices.views_adapter_admin_more.AdapterWatchDetailView.delete
+devices.views_adapter_admin_more.AdapterWatchSnapshotView.post
+devices.views_adapter_media_staff.AdapterConfigVersionsView.get
+devices.views_adapter_media_staff.BindingDetectionListView.get
+devices.views_adapter_media_staff.BindingLogBundleView.post
+devices.views_adapter_media_staff.BindingTelemetryView.get
+devices.views_adapter_push.AdapterTypeProfileView.get
+devices.views_adapter_push.AdapterWebhookDeliveriesView.get
+devices.views_adapter_push.AdapterWebhookView.get
+devices.views_identity.DeviceDetailView.get
+devices.views_identity.DeviceDetailView.patch
+devices.views_identity.DeviceListCreateView.get
+devices.views_identity.DeviceListCreateView.post
+devices.views_integrations.TypeIntegrationDetailView.get
+devices.views_integrations.TypeIntegrationListView.get
+devices.views_integrations.TypeIntegrationStatusView.get
+devices.views_labels.LabelCommandListView.get
+devices.views_labels.LabelCommandListView.post
+devices.views_shelf.ShelfCheckListView.post
+devices.views_shelf.ShelfClearView.post
+devices.views_shelf.ShelfCoverageView.post
+devices.views_shelf.ShelfLocationListView.get
+devices.views_shelf.ShelfShowView.post
+event_reimbursements.views_admin.StaffClaimView.get
+forms_quiz.views_staff.QuizDetailView.get
+forms_quiz.views_staff.QuizPreviewView.post
+forms_quiz.views_staff.QuizVersionDiffView.get
+forms_quiz.views_staff.QuizVersionsView.get
+inventory.equipment_kit_views.KitArchiveView.post
+inventory.equipment_kit_views.KitPublicationView.post
+inventory.equipment_kit_views.KitTemplateDetailView.get
+inventory.equipment_kit_views.KitTemplateListView.get
+inventory.equipment_kit_views.KitTemplateListView.post
+inventory.equipment_kit_views.KitVersionCreateView.post
+inventory.reorder_views.ReorderSuggestionsView.get
+inventory.views_consumable_sources.ConsumableSourceListView.get
+inventory.views_consumables.ConsumableListView.get
+inventory.views_consumables.ConsumableUseView.post
+presence.views_screen_privacy.StaffScreenPrivacyView.get
+presence.views_screen_privacy.StaffScreenPrivacyView.patch
+procurement.views_items_export.ToBuyExportView.get
+procurement.views_machine_types.ToBuyMachineTypeOptionsView.get
+procurement.views_receipts.ToBuyReceiptDeleteView.delete
+procurement.views_receipts.ToBuyReceiptListCreateView.get
+procurement.views_receipts.ToBuyReceiptListCreateView.post
+procurement.views_receipts.ToBuyReceiptPresignView.post
+procurement.views_receipts.ToBuyReceiptUrlView.get
+procurement.views_vendors.VendorDetailView.patch
+procurement.views_vendors.VendorListCreateView.get
+procurement.views_vendors.VendorListCreateView.post
+"""
+
+WIDER_3_OPEN = """
+accounts.views_pii_access.PiiAccessView.delete
+accounts.views_pii_access.PiiAccessView.post
+procurement.views_counts.ToBuyCountsView.get
+"""
+
+WIDER_1_NO_PERSON = """
+events.certificates.library_artwork_views.LibraryArtworkFinalizeView.post
+events.certificates.library_artwork_views.LibraryArtworkReserveView.post
+events.contributions.views_admin.PostingDetailView.patch
+events.contributions.views_admin.PostingDetailView.post
+events.contributions.views_admin.PostingsView.post
+events.contributions.views_sponsor_management.SponsorDetailView.post
+events.id_cards_views_settings.EventCardSettingsView.get
+events.judging.views_definitions.PrizeDetail.get
+events.judging.views_definitions.RoundClose.post
+events.judging.views_definitions.RoundDetail.get
+events.judging.views_definitions.RoundFinalize.post
+events.judging.views_definitions.RoundOpen.post
+events.judging.views_e_b4.ResultsUnpublish.post
+events.judging.views_l21b.FinalistApply.post
+events.judging.views_l21b.FinalistList.get
+events.judging.views_l21b.FinalistPreview.get
+events.judging.views_l21b.FinalistPublish.post
+events.judging.views_l21b.NextProject.post
+events.judging.views_l21b.ProgrammeOptions.get
+events.judging.views_l21b.ProgrammeOptions.patch
+events.judging.views_l21b.ResultsSendEmail.post
+events.judging.views_pairwise.PairwiseCompare.post
+events.judging.views_pairwise.PairwiseNext.post
+events.judging.views_pairwise.PairwiseRecuse.post
+events.judging.views_pairwise.PairwiseRounds.get
+events.judging.views_pairwise.PairwiseSkip.post
+events.judging.views_pairwise.PairwiseStandings.get
+events.judging.views_pairwise.PairwiseState.get
+events.judging.views_results.ResultsCorrect.post
+events.judging.views_results.ResultsFinalize.post
+events.judging.views_results.ResultsPreview.get
+events.judging.views_results.ResultsPublish.post
+events.judging.views_scoring.AssignmentDetail.get
+events.judging.views_scoring.AssignmentRank.post
+events.judging.views_scoring.AssignmentRecuse.post
+events.judging.views_scoring.AssignmentScore.post
+events.judging.views_scoring.AssignmentSkip.post
+events.mentoring.views_configuration.HelpTypeDetailView.get
+events.mentoring.views_configuration.HelpTypeDetailView.patch
+events.mentoring.views_configuration.HelpTypeDetailView.post
+events.mentoring.views_configuration.HelpTypesView.get
+events.mentoring.views_configuration.HelpTypesView.post
+events.mentoring.views_configuration.MuteView.post
+events.mentoring.views_configuration.NominationView.post
+events.mentoring.views_operations.ImportCommitView.post
+events.mentoring.views_operations.ImportPreviewView.post
+events.mentoring.views_operations.RoundClaimView.post
+events.mentoring.views_operations.RoundDetailView.patch
+events.mentoring.views_operations.RoundDetailView.post
+events.mentoring.views_operations.RoundHeartbeatView.post
+events.mentoring.views_operations.RoundOpenView.post
+events.mentoring.views_operations.RoundSubmitView.post
+events.mentoring.views_operations.RoundsView.get
+events.mentoring.views_operations.RoundsView.post
+events.staged_forms.views_admin.StageDefinitionDetailView.patch
+events.staged_forms.views_admin.StageDefinitionListView.get
+events.staged_forms.views_admin.StageDefinitionListView.post
+events.staged_forms.views_admin.StageTransitionView.post
+events.submissions.gallery_views.GalleryAmend.post
+events.submissions.gallery_views.GalleryCorrectResult.post
+events.submissions.gallery_views.GalleryHide.post
+events.submissions.gallery_views.GalleryPublish.post
+events.submissions.views_projects.AmendView.post
+events.submissions.views_projects.TriageView.post
+events.submissions.views_reinstate.ReinstateView.post
+events.submissions.views_stages.StageShortlistApplyView.post
+events.submissions.views_stages.StageShortlistPreviewView.post
+events.submissions.views_stages.StageShortlistPromoteView.post
+events.submissions.views_stages.StageShortlistPublishView.post
+events.submissions.views_stages.StageShortlistView.get
+events.submissions.views_stages.StageTriageView.post
+events.submissions.views_stages.SubmissionStagesView.get
+events.submissions.views_stages.SubmissionStagesView.put
+events.views_audience_organizations.EventAudienceOrganizationView.put
+events.views_badges.EventBadgeTemplateView.get
+events.views_booking_decision.EventBookingDecisionView.get
+events.views_booking_decision.EventBookingDecisionView.post
+events.views_broadcasts.EventBroadcastListView.get
+events.views_bulk_invites.EventBulkInviteView.post
+events.views_collaborators.EventCollaboratorListView.get
+events.views_equipment_desk.EventEquipmentDeskView.patch
+events.views_equipment_window.EventEquipmentAvailabilityView.get
+events.views_event_surface_settings.EventEmbedPolicyView.get
+events.views_machine_booking_links.EventWorkshopMachineLinkView.delete
+events.views_machine_booking_links.EventWorkshopMachinesView.get
+events.views_machine_booking_links.EventWorkshopMachinesView.post
+events.views_participation.ParticipationSettingsView.get
+events.views_participation.ParticipationSettingsView.patch
+events.views_series_invites.SeriesInviteListView.get
+events.views_series_invites.SeriesInviteListView.post
+events.views_series_invites.SeriesInviteRevokeView.post
+events.views_short_links_admin.EventShortLinkRegenerateView.post
+events.views_short_links_admin.EventShortLinkView.get
+events.views_short_links_admin.EventShortLinkView.post
+events.views_ticketing_edit.EventCategoryDetailView.delete
+events.views_ticketing_edit.EventCategoryDetailView.patch
+events.views_ticketing_edit.EventTicketDetailView.delete
+events.views_ticketing_staff.EventSalesSettingsView.get
+events.views_ticketing_staff.EventSalesSettingsView.put
+events.views_website_admin.EventWebsiteAssetDetailView.delete
+events.views_website_admin.EventWebsiteAssetDetailView.get
+events.views_website_admin.EventWebsiteAssetView.post
+"""
+
+WIDER_1_TOTALS = """
+events.contributions.views_crew.CrewCateringView.get
+events.hackathons.views_admin_teams.OrganizerTeamListView.get
+events.judging.views_peoples_choice.PeoplesChoicePublish.post
+events.judging.views_peoples_choice.PeoplesChoiceSettings.get
+events.judging.views_peoples_choice.PeoplesChoiceSettings.patch
+events.judging.views_peoples_choice.PeoplesChoiceStandings.get
+events.judging.views_signals.ShortlistSignals.get
+events.programme.broadcast_views_extra.BroadcastTalliesView.get
+events.views_accessible_events.AccessibleEventListView.get
+events.views_admin_event_detail.EventCompleteView.post
+events.views_admin_event_list.EventListCreateView.get
+events.views_admin_event_list.EventListCreateView.post
+events.views_admin_organized.OrganizedEventListView.get
+events.views_admin_organized_attendance.OrganizedEventAttendanceView.get
+events.views_checkin_lists.CheckInListDetailView.patch
+events.views_checkin_lists.CheckInListReorderView.post
+events.views_checkin_lists.CheckInListsView.get
+events.views_checkin_lists.CheckInListsView.post
+events.views_ticketing_staff.EventAddonDetailView.delete
+events.views_ticketing_staff.EventAddonDetailView.patch
+events.views_ticketing_staff.EventAddonListView.get
+events.views_ticketing_staff.EventAddonListView.post
+"""
+
+WIDER_1_DOOR = """
+events.id_cards_views.EventCardScanView.post
+events.views_badge_prints.EventBadgeReceiptsView.post
+"""
+
+WIDER_4_NO_PERSON = """
+admin_api.views_assets.InventoryAssetListView.get
+admin_api.views_bulk.BulkImportApplyView.post
+admin_api.views_bulk.BulkImportPreviewView.post
+admin_api.views_email_templates_space.EmailTemplateDetailView.get
+admin_api.views_email_templates_types.MachineTypeEmailTemplateDetailView.get
+admin_api.views_machine_induction.EventInductionGrantView.post
+admin_api.views_machine_induction.EventInductionView.get
+admin_api.views_payment_settings.MakerspacePaymentSettingsView.get
+bookings.views_accessible_spaces.AccessibleSpaceListView.get
+bookings.views_admin_booking_availability.StaffBookingAvailabilityView.get
+bookings.views_admin_space_detail.BookableSpaceDeactivateView.post
+bookings.views_admin_space_detail.BookableSpaceDetailView.get
+bookings.views_admin_space_detail.BookableSpaceImageDeleteView.delete
+bookings.views_admin_space_detail.BookableSpaceImageFinalizeView.post
+bookings.views_admin_space_detail.BookableSpaceImagePresignView.post
+bookings.views_admin_space_list.BookableSpaceListCreateView.get
+bookings.views_broadcasts.BookingBroadcastListView.get
+bookings.views_gallery.SpacePhotoDetailView.delete
+bookings.views_gallery.SpacePhotoDetailView.patch
+bookings.views_gallery.SpacePhotoListView.get
+bookings.views_gallery.SpacePhotoListView.post
+bookings.views_gallery.SpacePhotoOrderView.put
+bookings.views_gallery.SpacePhotoPresignView.post
+bookings.views_passes.BookingPassPreviewView.get
+bookings.views_passes.BookingPassPreviewView.post
+bookings.views_passes.BookingPassPreviewView.put
+bookings.views_passes.BookingPassTemplateView.get
+bookings.views_passes.BookingPassTemplateView.put
+bookings.views_staff_tools.BookingCloneView.post
+bookings.views_website_admin.BookingWebsiteAssetDetailView.delete
+bookings.views_website_admin.BookingWebsiteAssetDetailView.get
+bookings.views_website_admin.BookingWebsiteAssetView.post
+bookings.views_website_admin.BookingWebsiteReleaseView.post
+bookings.views_website_admin.BookingWebsiteView.get
+bookings.views_website_admin.BookingWebsiteView.put
+boxes.api_views_external.ExternalQrAssignView.post
+boxes.api_views_qr.CreateBoxQrView.post
+boxes.api_views_qr.CreateToolQrView.post
+boxes.api_views_qr.QrPrintView.get
+boxes.api_views_qr.QrRebindTargetView.post
+boxes.api_views_qr.QrRevokeView.post
+boxes.api_views_qr.QrScanView.post
+evidence.views.EvidenceUploadUrlView.post
+evidence.views_retention.EvidenceRetentionPolicyView.get
+machines.views_consumable_profiles.TypeConsumablesView.get
+machines.views_consumable_stock.TypeConsumableStockOptionsView.get
+machines.views_intake.MachineTypeIntakeView.get
+machines.views_materials.MaterialDetailView.get
+machines.views_materials.MaterialListView.get
+machines.views_type_setup.TypeDocumentDetailView.get
+machines.views_type_setup.TypeDocumentsView.get
+machines.views_type_setup.TypeSetupView.get
+organizations.views_self_service.OrganizationSelfServiceView.get
+organizations.views_self_service.OrganizationSelfServiceView.post
+"""
+
+WIDER_4_AREA = """
+admin_api.bulk_decisions.BookingBulkDecideView.post
+admin_api.bulk_decisions.RequestBulkDecideView.post
+bookings.views_admin_booking_actions.BookingApproveView.post
+bookings.views_admin_booking_actions.BookingCompleteView.post
+bookings.views_admin_booking_actions.BookingNoShowView.post
+bookings.views_admin_booking_list.SpaceBookingListView.get
+bookings.views_admin_booking_readiness.BookingReadinessView.get
+bookings.views_arrival.BookingArrivalConfirmView.post
+bookings.views_arrival.BookingArrivalResolveView.post
+bookings.views_arrival.BookingArrivalReverseView.post
+bookings.views_passes.BookingStaffPassView.post
+bookings.views_queue.BookingDepartView.post
+bookings.views_staff_tools.BookingDetailsEditView.patch
+bookings.views_staff_tools.BookingRestoreView.post
+bookings.views_staff_tools.BookingTimeEditView.post
+machines.views_tagout.MachineTagOutReleaseView.post
+machines.views_tagout.MachineTagOutView.get
+machines.views_tagout.MachineTagOutView.post
+"""
+
+WIDER_4_TOTALS = """
+admin_api.views_platform_monitoring.MakerspaceUsageView.get
+evidence.views_retention.EvidenceRetentionPreviewView.post
+organizations.views_review.OrganizationMemberRollupView.get
+"""
+
+WIDER_4_ORG = """
+bookings.views_organization_hours_org.OrganizationOwnHoursBankView.get
+bookings.views_organization_hours_org.OrganizationOwnHoursLedgerView.get
+organizations.views_admin.OrganizationDetailView.delete
+organizations.views_admin.OrganizationInvitationListCreateView.get
+organizations.views_admin.OrganizationInvitationListCreateView.post
+organizations.views_admin.OrganizationInvitationRevokeView.delete
+organizations.views_admin.OrganizationMembershipListView.get
+organizations.views_governance.OrganizationMembershipDetailView.patch
+organizations.views_review.OrganizationResubmitView.post
+"""
+
+WIDER_4_CHECKED = """
+bookings.views_broadcasts.BookingBroadcastListView.post
+"""
+
+WIDER_4_SUPERADMIN = """
+organizations.views_review.OrganizationReviewView.post
+"""
+
+WIDER_2_AREA = """
+"""
+
+WIDER_2_NO_PERSON = """
+card_designs.views_approval.CardApprovalLevelsView.get
+card_designs.views_assets.CardAssetContentView.get
+card_designs.views_assets.CardAssetFinalizeView.post
+card_designs.views_assets.CardAssetUploadView.post
+card_designs.views_assets.CardFontFileView.get
+card_designs.views_assets.CardFontListView.get
+card_designs.views_assets.CardFontPrepareView.post
+card_designs.views_badges.CardDesignBadgeExportView.get
+card_designs.views_badges.EventBadgeDesignsView.get
+card_designs.views_brand_kit.SpaceCardBrandKitView.get
+card_designs.views_design_actions.CardDesignExportView.get
+card_designs.views_designs.CardTemplateListView.get
+card_designs.views_history.CardDesignCalibrationView.get
+card_designs.views_image_adapter.SpaceImageAdapterTestView.post
+card_designs.views_image_adapter.SpaceImageAdapterView.get
+card_designs.views_library.CardAssetDeleteView.delete
+card_designs.views_library.CardAssetLibraryView.get
+card_designs.views_library.CardBarcodeView.post
+card_designs.views_library.CardBrandKitView.get
+card_designs.views_library.CardCsvMergeView.post
+card_designs.views_templates.CardTemplateCollectionView.post
+card_designs.views_templates.CardTemplateDetailView.delete
+card_designs.views_templates.CardTemplateDetailView.patch
+card_designs.views_templates.CardTemplateDuplicateView.post
+card_designs.views_templates.CardTemplateExportView.get
+card_designs.views_templates.CardTemplateImportView.post
+card_designs.views_title_cards.CardNumberSchemeListView.get
+groupings.views_smart.SmartQuestionListView.get
+hosting_requests.views_staff.MakerspaceHostingInvitationCancelView.post
+hosting_requests.views_staff.MakerspaceHostingInvitationsView.get
+hosting_requests.views_staff.MakerspaceHostingInvitationsView.post
+hosting_requests.views_staff.OrganizationHostingInvitationCancelView.post
+hosting_requests.views_staff.OrganizationHostingInvitationsView.get
+hosting_requests.views_staff.OrganizationHostingInvitationsView.post
+makerspaces.closed_notice.PublicClosedNoticeView.get
+makerspaces.member_card_admin_views.MemberCardTemplateView.get
+makerspaces.member_card_admin_views_l3.MemberCardSettingsView.get
+makerspaces.public_page_asset_views.PageAssetDetailView.get
+makerspaces.public_page_editor_views.PageHandleAvailabilityView.get
+makerspaces.station_views_admin.KioskStationDetailView.get
+makerspaces.station_views_admin.KioskStationListCreateView.get
+notifications.views.NotificationListView.get
+notifications.views.NotificationUnreadCountView.get
+shop.views_event_offers.ShopEventOfferDetailView.put
+shop.views_event_offers.ShopEventOfferListView.get
+shop.views_staff_catalogue.ShopProductDetailView.delete
+shop.views_staff_catalogue.ShopProductDetailView.get
+shop.views_staff_catalogue.ShopProductListView.get
+shop.views_staff_catalogue.ShopSettingsView.get
+shop.views_staff_catalogue.ShopVariantDetailView.delete
+shop.views_staff_catalogue.ShopVariantStockView.post
+shop.views_staff_images.ShopProductImageView.delete
+shop.views_staff_images.ShopProductImageView.put
+warranty.views.AssetWarrantyView.get
+warranty.views.AssetWarrantyView.put
+warranty.views.MachineWarrantyView.get
+warranty.views.MachineWarrantyView.put
+warranty.views_documents.WarrantyDocumentCreateView.get
+warranty.views_documents.WarrantyDocumentCreateView.post
+warranty.views_documents.WarrantyDocumentDeleteView.delete
+warranty.views_documents.WarrantyDocumentPresignView.post
+warranty.views_documents.WarrantyDocumentUrlView.get
+warranty.views_report.MakerspaceWarrantyReportView.get
+"""
+
+WIDER_2_OPEN = """
+card_designs.views_title_cards.TitleCardListView.get
+card_designs.wallet.views_credentials.SpaceWalletCredentialsView.get
+card_designs.wallet.views_guest.GuestPassScanView.post
+"""
+
+WIDER_5_AREA = """
+maintenance.incidents.views.IncidentActionDetailView.patch
+maintenance.incidents.views.IncidentDetailView.get
+maintenance.incidents.views.IncidentListView.get
+maintenance.repairs.views_contacts.TechnicianDefaultsView.get
+maintenance.repairs.views_issues.IssueDetailView.get
+maintenance.repairs.views_issues.IssueListView.get
+maintenance.repairs.views_issues.IssueListView.post
+maintenance.repairs.views_staff.MyRepairJobsView.get
+maintenance.repairs.views_staff.ServiceStateView.post
+operations.views_problem_reports.ProblemReportListView.get
+operations.views_problem_reports.ProblemReportResolveView.post
+operations.views_problem_reports.ProblemReportTriageView.post
+operations.views_schedule.ScheduleView.get
+"""
+
+WIDER_5_NO_PERSON = """
+analytics.grafana_api.GrafanaConnectionView.get
+analytics.telemetry_api.TelemetryView.get
+integrations.messaging.views_templates.WhatsAppTemplateCatalogView.get
+integrations.messaging.views_templates.WhatsAppTemplateListView.get
+integrations.messaging.views_test.MessagingTestView.post
+integrations.reminder_views.ReminderPreviewView.post
+maintenance.repairs.views_maintenance.RoomOutageListView.get
+maintenance.repairs.views_maintenance.SubjectScheduleDetailView.patch
+maintenance.repairs.views_maintenance.SubjectScheduleListView.get
+maintenance.repairs.views_maintenance.SubjectScheduleListView.post
+maintenance.repairs.views_maintenance.SubjectScheduleRunView.post
+maintenance.repairs.views_staff.IssuePhotoUploadView.post
+maintenance.repairs.views_staff.ServiceStateView.get
+maintenance.views_feed.MaintenanceFeedCalendarView.get
+maintenance.views_feed.MaintenanceFeedView.delete
+maintenance.views_feed.MaintenanceFeedView.get
+maintenance.views_feed.MaintenanceFeedView.post
+maintenance.views_overdue.OverdueMaintenanceListView
+maintenance.views_work_orders.WorkOrderListView.post
+operations.views_consumable_shortages.PlannedShortageListView.get
+operations.views_containers.ContainerContentsView.get
+operations.views_containers.ContainerDetailView
+operations.views_containers.ContainerListCreateView
+operations.views_containers.ContainerMoveView.post
+operations.views_legal.SpaceLegalPageView.get
+operations.views_qr_batch_bulk.QrPrintBatchBulkItemsView.post
+operations.views_qr_batches.AssetGenerateView.post
+operations.views_qr_batches.AssetQrView.post
+operations.views_qr_batches.QrPrintBatchDetailView
+operations.views_qr_batches.QrPrintBatchDownloadView.get
+operations.views_qr_batches.QrPrintBatchItemView.post
+operations.views_qr_batches.QrPrintBatchListCreateView
+operations.views_saved_views.SavedViewDetailView.delete
+operations.views_saved_views.SavedViewDetailView.patch
+operations.views_saved_views.SavedViewListCreateView.post
+operations.views_stocktake.StocktakeApplyAdjustmentsView.post
+operations.views_stocktake.StocktakeApproveView.post
+operations.views_stocktake.StocktakeCompleteView.post
+operations.views_stocktake.StocktakeCountLineView.post
+operations.views_stocktake.StocktakeDetailView
+operations.views_stocktake.StocktakeListCreateView
+operations.views_stocktake.StocktakeResolveScanView.post
+operations.views_stocktake_cancel.StocktakeCancelView.post
+operations.views_stocktake_cancel.StocktakeLineDeleteView.delete
+operations.views_stocktake_discipline.StocktakePolicyView.get
+operations.views_stocktake_discipline.StocktakeScheduleDetailView
+operations.views_stocktake_discipline.StocktakeScheduleDetailView.get
+operations.views_stocktake_discipline.StocktakeScheduleListView.get
+operations.views_transfers.StockTransferDetailView
+operations.views_transfers.StockTransferListCreateView
+payments.views_event_money.EventMoneySettingsView.get
+payments.views_ledger.FinanceAccessView.get
+payments.views_pricing.PricingCurrencyView.get
+payments.views_refund_policies.RefundPolicyListView.get
+payments.views_tax.TaxPreviewView.post
+payments.views_tax.TaxSettingsView.get
+"""
+
+WIDER_5_CHECKED = """
+audit.views_activity.ActivityListView
+audit.views_activity.ActivityPeopleView
+operations.views_org_reports.OrganizationAnalyticsView.get
+"""
+
+WIDER_6_STOCK = """
+admin_api.views_assets.InventoryAssetDetailView.patch
+admin_api.views_assets.InventoryAssetRetireView.post
+admin_api.views_assets.InventoryAssetStatusActionView.post
+admin_api.views_bulk.BulkImportJobListCreateView.post
+admin_api.views_categories.CategoryDetailView
+admin_api.views_inventory_conversion.InventoryConvertTrackingView.get
+admin_api.views_inventory_conversion.InventoryConvertTrackingView.post
+admin_api.views_inventory_export.InventoryExportView.get
+admin_api.views_inventory_images.InventoryProductImageView.delete
+admin_api.views_inventory_images.InventoryProductImageView.post
+admin_api.views_inventory_images.InventoryProductImageView.put
+admin_api.views_inventory_products.InventoryDetailView
+admin_api.views_inventory_products.InventoryListCreateView
+admin_api.views_inventory_products.InventoryQuantityAdjustmentView.post
+admin_api.views_machine_service_printer.MachineServicePrinterPoolAdjustmentView.post
+admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView.get
+admin_api.views_machine_service_printer.MachineServicePrinterPoolDetailView.patch
+admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.get
+admin_api.views_machine_service_printer.MachineServicePrinterPoolListCreateView.post
+admin_api.views_needs_fix.NeedsFixActionView.post
+admin_api.views_needs_fix.NeedsFixShelfListView
+"""
+
+WIDER_6_MACHINE = """
+admin_api.views_machine_consumables.MachineConsumableCandidatesView.get
+admin_api.views_machine_consumables.MachineConsumableDetailView.delete
+admin_api.views_machine_consumables.MachineConsumablesView.get
+admin_api.views_machine_consumables.MachineConsumablesView.post
+admin_api.views_machine_consumables.MachineConsumptionLogView.post
+admin_api.views_machine_documents.MachineDocumentDeleteView.delete
+admin_api.views_machine_documents.MachineDocumentPresignView.post
+admin_api.views_machine_documents.MachineDocumentUrlView.get
+admin_api.views_machine_documents.MachineDocumentsView.get
+admin_api.views_machine_documents.MachineDocumentsView.post
+admin_api.views_machine_downtime.MachineDowntimeView.get
+admin_api.views_machine_downtime.MachineDowntimeView.patch
+admin_api.views_machine_downtime.MachineLockoutView.get
+admin_api.views_machine_image.MachineImageView.delete
+admin_api.views_machine_image.MachineImageView.post
+admin_api.views_machine_image.MachineImageView.put
+admin_api.views_machine_publicity.MachinePublicityView.get
+admin_api.views_machine_publicity.MachinePublicityView.patch
+admin_api.views_machines.MachineDetailView.get
+admin_api.views_machines.MachineDetailView.patch
+admin_api.views_machines.MachineListCreateView.get
+admin_api.views_machines.MachineListCreateView.post
+admin_api.views_machines_actions.MachineErrorLogView.post
+admin_api.views_machines_actions.MachineRetireView.post
+admin_api.views_machines_actions.MachineSetStatusView.post
+admin_api.views_machines_actions.MachineUnretireView.post
+"""
+
+WIDER_6_SETTINGS_READ = """
+admin_api.views_setup_areas.MakerspaceSetupAreasView.get
+admin_api.views_community_minors.CommunityPolicyView.get
+admin_api.views_community_minors.GuardianTermsView.get
+admin_api.views_guest_pass_settings.DayPassProductListView.get
+admin_api.views_guest_pass_settings.GuestPassPolicyView.get
+admin_api.views_loan_policy.ReturnPolicyView.get
+admin_api.views_machine_job_board.JobSettingsView.get
+admin_api.views_machine_public_queue.PublicPrinterQueueView.get
+admin_api.views_machine_session_settings.MachineTypeSessionSettingsView.get
+admin_api.views_machine_type_policy.MachineTypePolicyView.get
+admin_api.views_machine_type_pricing.MachineTypePricingListView.get
+admin_api.views_machine_types.MachineTypeListCreateView.get
+admin_api.views_member_unit_links.PlanUnitsView.get
+admin_api.views_membership_admission.AdminMembershipAdmissionView.get
+admin_api.views_membership_desk.MembershipTitleListView.get
+admin_api.views_membership_plans.MembershipPlanListCreateView.get
+admin_api.views_notification_rules.NotificationRulesView.get
+admin_api.views_space_packs.SpacePackView.get
+admin_api.views_walk_in.WalkInMemberCreateView.get
+admin_api.views_setup_state.MakerspaceSetupStateView.get
+"""
+
+WIDER_6_RETIRED = """
+admin_api.views_certification_grants.CertificationGrantListCreateView.get
+admin_api.views_certification_grants.CertificationGrantRenewView.post
+admin_api.views_certification_grants.CertificationGrantRevokeView.post
+admin_api.views_certification_types.CertificationTypeDetailView.delete
+admin_api.views_certification_types.CertificationTypeDetailView.patch
+admin_api.views_certification_types.CertificationTypeListCreateView.get
+admin_api.views_certification_types.CertificationTypeListCreateView.post
+"""
+
+WIDER_6_OWN = """
+admin_api.api_key_request_views.ApiKeyRequestListCreateView
+admin_api.views_membership_summary.MembershipSummaryView.get
+admin_api.views_walk_in_files.WalkInFileCompleteView.post
+admin_api.views_walk_in_files.WalkInFilePresignView.post
+events.mentoring.views_operations.RoundReleaseView.post
+"""
+
+WIDER_6_EVENT = """
+events.mentoring.views_operations.RoundCloseView.post
+events.mentoring.views_operations.RoundSkipView.post
+"""
+
+WIDER_6_TEXTS = """
+admin_api.views_email_templates_space.EmailTemplatePreviewView.post
+admin_api.views_machine_quiz.MachineQuizView.get
+analytics.grafana_api.GrafanaBundleView.get
+groupings.views_smart.SmartGroupDetailView.get
+groupings.views_smart.SmartGroupListView.get
+"""
+
+WIDER_6_CHECKED = """
+admin_api.views_users.AuditLogListView
+operations.views_requests_hub.RequestsHubView.get
+"""
+
+EXEMPT = {
+    "area workflow surface (loans, bookings, shop orders, repairs, incidents): scoped by the area role, not by member unit (INVARIANTS, decision 963)":
+        AREA.split(),
+    "not read yet: a lead, not a clearance":
+        UNREVIEWED.split(),
+    "found by the wider walk on 2026-12-24 (backend-B15-r2 F7) and not yet read: with the unit-scope auditors, a lead, not a clearance":
+        WIDER.split(),
+    "unit-scope-1: read, and it names no member and carries no unit data":
+        NO_UNIT_DATA.split(),
+    "unit-scope-1: read, and it is open across the space by a role rule":
+        SPACE_WIDE.split(),
+    "unit-scope-1: read, and it is narrowed or refused by a check this walk does not follow":
+        CHECKED_ELSEWHERE.split(),
+    "unit-scope-1 F11: only totals without names remain, which may span the whole event (decision 2237)":
+        HANDLED.split(),
+    "unit-scope-wider-3: read, and it shows no member: machines, devices, shelves, stock, purchases, test definitions":
+        WIDER_3_NO_PERSON.split(),
+    "unit-scope-wider-3: read, and it stays open by rule: settings a limited manager reads (2252), counts without names (2237), superadmin only":
+        WIDER_3_OPEN.split(),
+    "unit-scope-wider-1: read, and it names no member: event settings, definitions, project titles, the caller's own seat":
+        WIDER_1_NO_PERSON.split(),
+    "unit-scope-wider-1: read, and it returns only counts or totals without names, which may span the event (decision 2237)":
+        WIDER_1_TOTALS.split(),
+    "unit-scope-wider-1: read, and it is the live door, which admits whoever stands there and answers only the result (2196, 2237)":
+        WIDER_1_DOOR.split(),
+    "unit-scope-wider-4: read, and it names no member: rooms, labels, machine set-up, message texts":
+        WIDER_4_NO_PERSON.split(),
+    "unit-scope-wider-4: read, and it is booking or loan work, which follows the area role (decision 963)":
+        WIDER_4_AREA.split(),
+    "unit-scope-wider-4: read, and it returns only counts without names (decision 2237)":
+        WIDER_4_TOTALS.split(),
+    "unit-scope-wider-4: read, and its authority is an organization membership, which a unit limit never narrows":
+        WIDER_4_ORG.split(),
+    "unit-scope-wider-4: a broadcast draft; its audience is narrowed by its author when it is sent (decision 2301)":
+        WIDER_4_CHECKED.split(),
+    "unit-scope-wider-4: read, and only a superadmin opens it":
+        WIDER_4_SUPERADMIN.split(),
+    "unit-scope-wider-2: read, and it is the shop's own work, which follows the shop role (decisions 963, 2304)":
+        WIDER_2_AREA.split(),
+    "unit-scope-wider-2: read, and it shows no member: designs, artwork, stock, warranties, stations, settings read (2252)":
+        WIDER_2_NO_PERSON.split(),
+    "unit-scope-wider-2: read, and it stays open by rule: a presented card or pass (2196, 2242), counts without names (2237)":
+        WIDER_2_OPEN.split(),
+    "unit-scope-wider-5: read, and it is area work (incidents, bookings), which follows the area role (decision 963)":
+        WIDER_5_AREA.split(),
+    "unit-scope-wider-5: read, and it shows no member: connection state, settings read without secrets, own data":
+        WIDER_5_NO_PERSON.split(),
+    "unit-scope-wider-5: read, and it is narrowed or refused by a check this walk does not follow":
+        WIDER_5_CHECKED.split(),
+    "unit-scope-wider-6: read, and it is stock work: no unit owns stock and no person is named (decisions 963, 2321)":
+        WIDER_6_STOCK.split(),
+    "unit-scope-wider-6: read, and it is work on one machine without a person in the answer (decision 963)":
+        WIDER_6_MACHINE.split(),
+    "unit-scope-wider-6: read, and it only shows a setting or a definition of the space, without a secret or a person (decision 2252)":
+        WIDER_6_SETTINGS_READ.split(),
+    "unit-scope-wider-6: read, and it is retired: every call answers 410":
+        WIDER_6_RETIRED.split(),
+    "unit-scope-wider-6: read, and it reaches only the caller's own request, upload, choice or hold":
+        WIDER_6_OWN.split(),
+    "unit-scope-wider-6: read, and it is the state of one event's round, without a name (decision 963)":
+        WIDER_6_EVENT.split(),
+    "unit-scope-wider-6: read, and it shows names of tests, groups or templates and sample text, never a person":
+        WIDER_6_TEXTS.split(),
+    "unit-scope-wider-6: read, and it is narrowed by a check this walk does not follow (the audit scope, the hub's own sources)":
+        WIDER_6_CHECKED.split(),
+}

@@ -1,0 +1,80 @@
+"""Sign the abort of an import that created no space, so its source can always be reopened.
+
+The receipt promises that this import never goes live here, so it is signed only when nothing can
+still bring it to life: a running import is refused, and any other is set to ABANDONED under its row
+lock first. ``claim_import_job``, staging, the upload and ``--retry`` all refuse that status.
+"""
+
+from django.db import transaction
+from django.utils import timezone
+from django.utils.translation import gettext
+
+from apps.audit import services as audit
+
+from .archive_abort import lock_archive, require_no_other_copy
+from .import_expiry import give_up
+from .models_import_job import TenantImportJob
+from .models_protocol import MigrationPairing, MigrationReceipt, ReceiptConsumption
+from .protocol_errors import TransitionConflictError
+from .receipts import issue_local_receipt, persisted_envelope
+from .services_import_run import extend_import_retention
+
+RUNNING = (TenantImportJob.Status.MATERIALIZING, TenantImportJob.Status.FINALIZING)
+
+
+@transaction.atomic
+def abort_unfinished_import(*, pairing, actor):
+    """End the import this pairing names and return its one signed abort receipt.
+
+    The import row may be missing: an expired one was deleted before its pairing was made. Its
+    number is never given out again, so the promise holds then too.
+    """
+    lock_archive(pairing.archive_digest)
+    pairing = MigrationPairing.objects.select_for_update().get(pk=pairing.pk)
+    job = TenantImportJob.objects.select_for_update().filter(pk=pairing.migration_id).first()
+    existing = MigrationReceipt.objects.filter(
+        pairing=pairing, operation=MigrationReceipt.Operation.TARGET_ABORT, issued_here=True,
+    ).first()
+    if existing is not None:
+        return persisted_envelope(existing)
+    _require_never_live(pairing, job)
+    if job is not None:
+        now = timezone.now()
+        job.status = TenantImportJob.Status.ABANDONED
+        job.terminal_at = job.terminal_at or now
+        # The card stays for the normal retention, so the receipt can still be fetched from it. The
+        # archive and the personal decisions have no use any more and go now.
+        extend_import_retention(job)
+        job.save(update_fields=("status", "terminal_at", "expires_at", "updated_at"))
+        give_up(job, now)
+    receipt = issue_local_receipt(pairing, MigrationReceipt.Operation.TARGET_ABORT)
+    audit.record(
+        actor, "tenant_migration.target_aborted", target=receipt,
+        meta={
+            "migration_id": str(receipt.migration_id),
+            "receipt_id": str(receipt.receipt_id),
+            "signer_fingerprint": receipt.signer_fingerprint,
+            "source_deployment_id": receipt.source_deployment_id,
+            "target_deployment_id": receipt.target_deployment_id,
+            "format_version": receipt.format_version,
+            "outcome": "aborted",
+        },
+    )
+    return persisted_envelope(receipt)
+
+
+def _require_never_live(pairing, job):
+    if job is not None:
+        # The source fields stay empty when staging failed, so the number and the archive identify it.
+        if job.source_archive_digest != pairing.archive_digest:
+            raise TransitionConflictError(gettext("The import job does not match the pairing."))
+        if job.status in RUNNING or job.target_makerspace_id is not None:
+            raise TransitionConflictError(gettext(
+                "This import is running now. Wait until it has finished or failed, then try again."))
+    activated = ReceiptConsumption.objects.filter(
+        receipt__pairing=pairing, purpose=ReceiptConsumption.Purpose.ACTIVATE_TARGET,
+    ).exists()
+    if activated:
+        raise TransitionConflictError(gettext(
+            "This import already went live on this server, so its move cannot be aborted."))
+    require_no_other_copy(pairing)

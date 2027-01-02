@@ -1,5 +1,6 @@
 """Certification grant endpoints, split from type administration."""
 
+from django.utils.translation import gettext
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -9,6 +10,7 @@ from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.views import APIView
+from apps.machines.retired import RetiredCertificationView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
@@ -18,11 +20,13 @@ from apps.admin_api.serializers_certifications import (
     CertificationGrantPageSerializer,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_audited_rows
 from apps.machines import access
 from apps.machines.certification_grants import issue_grant
 from apps.machines.models import CertificationGrant
 from apps.machines.notifications_certifications import notify_certification
 from apps.makerspaces.guards import require_module
+from apps.makerspaces.member_unit_scope import narrow_memberships
 from apps.makerspaces.models import MakerspaceMembership
 from apps.openapi_errors import errors
 from .views_certification_types import _resolved_type
@@ -34,7 +38,7 @@ def _scoped_grants(user):
         makerspace_field="certification_type__makerspace_id",
     )
 
-class CertificationGrantListCreateView(APIView):
+class CertificationGrantListCreateView(RetiredCertificationView, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
@@ -72,15 +76,15 @@ class CertificationGrantListCreateView(APIView):
         serializer = CertificationGrantCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
-        membership = rbac.scope_by_makerspace(
+        membership = narrow_memberships(rbac.scope_by_makerspace(
             request.user, MakerspaceMembership.objects.all()
         ).filter(
             pk=data["membership_id"], makerspace_id=row.makerspace_id
-        ).first()
+        ), request.user, row.makerspace_id, rbac.Action.MANAGE_MACHINES).first()  # decision 963: scope
         if membership is None:
             # A membership in another makerspace is "unknown" here, never a 403 that
             # confirms it exists elsewhere.
-            raise ValidationError({"membership_id": "Unknown membership."})
+            raise ValidationError({"membership_id": gettext("Unknown membership.")})
         grant = issue_grant(row, membership, actor=request.user,
                             expires_at=data.get("expires_at"), notes=data.get("notes", ""))
         return Response(
@@ -88,7 +92,7 @@ class CertificationGrantListCreateView(APIView):
         )
 
 
-class CertificationGrantRevokeView(APIView):
+class CertificationGrantRevokeView(RetiredCertificationView, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(
@@ -103,16 +107,10 @@ class CertificationGrantRevokeView(APIView):
     )
     @transaction.atomic
     def post(self, request, pk, *args, **kwargs):
-        grant = get_object_or_404(
-            # Lock only the grant, avoiding nullable related-user outer joins.
-            # A competing revoke must see the committed revoked_at before emitting.
-            _scoped_grants(request.user).select_for_update(of=("self",)).select_related(
-                "certification_type__makerspace",
-                "certification_type__machine_type",
-                "membership__user",
-            ),
-            pk=pk,
+        rows = _scoped_grants(request.user).filter(pk=pk).select_related(
+            "certification_type__makerspace", "certification_type__machine_type", "membership__user",
         )
+        grant = get_object_or_404(lock_audited_rows(rows, role="write", tenant_field="certification_type__makerspace_id", of=("self",)))
         certification_type = grant.certification_type
         require_module(certification_type.makerspace, "machines")
         if not access.can_create_machine(
@@ -122,7 +120,7 @@ class CertificationGrantRevokeView(APIView):
         ):
             raise PermissionDenied()
         if grant.revoked_at is not None:
-            raise ValidationError("This certification is already revoked.")
+            raise ValidationError(gettext("This certification is already revoked."))
         serializer = CertificationGrantRevokeSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         grant.revoked_at = timezone.now()
@@ -144,7 +142,7 @@ class CertificationGrantRevokeView(APIView):
         return Response(CertificationGrantSerializer(grant).data)
 
 
-class CertificationGrantRenewView(APIView):
+class CertificationGrantRenewView(RetiredCertificationView, APIView):
     permission_classes = [IsActiveStaff]
 
     @extend_schema(tags=["Admin machines"], summary="Renew training with a new grant",

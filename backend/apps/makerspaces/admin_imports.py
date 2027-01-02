@@ -1,6 +1,7 @@
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.makerspaces.models import (
     ImportedUserReconciliation,
     PendingImportedMembership,
@@ -22,7 +23,12 @@ class ReadOnlyImportStateAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 @admin.register(PendingImportedMembership)
-class PendingImportedMembershipAdmin(ReadOnlyImportStateAdmin):
+class PendingImportedMembershipAdmin(PiiMaskingAdminMixin, ReadOnlyImportStateAdmin):
+    # The imported person's address, staff names in the actor snapshots, and what staff wrote about the person.
+    pii_extra_fields = (
+        "email", "verified_actor_snapshot", "activated_actor_snapshot", "revoked_actor_snapshot",
+        "witnessed_actor_snapshot", "revocation_reason",
+    )
     list_display = (
         "email",
         "makerspace",

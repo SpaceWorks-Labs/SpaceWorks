@@ -2,12 +2,52 @@ import hashlib
 
 from rest_framework.throttling import SimpleRateThrottle
 
-from apps.apiclients.throttling import ClientTierRateThrottle
+from apps.apiclients.throttling import ClientTierRateThrottle, MemberPrincipalRateThrottle
 from apps.makerspaces.station_throttles import (
     StationActorThrottle,
     StationIpThrottle,
+    StationSessionThrottle,
     StationTokenThrottle,
 )
+
+from .checkin_tokens import STATION_COOKIE_NAME, STATION_COOKIE_SALT
+
+
+class CredentialRenderThrottle(SimpleRateThrottle):
+    scope = "credential_render"
+    rate = "30/hour"
+
+    def get_cache_key(self, request, view):
+        if not getattr(request.user, "is_authenticated", False):
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": request.user.pk}
+
+
+class CertificateArtworkThrottle(CredentialRenderThrottle):
+    scope = "certificate_artwork"
+    rate = "20/hour"
+
+
+class SpeakerClaimThrottle(CredentialRenderThrottle):
+    """Per account; claim tokens are 32 random bytes, this bounds guessing and replays."""
+    scope = "event_speaker_claim"
+    rate = "10/hour"
+
+
+class AnswerChangeThrottle(MemberPrincipalRateThrottle):
+    """Limits the change of a member's own answers, at the view's scope; reading them keeps the general limits."""
+
+    def allow_request(self, request, view):
+        return request.method != "PATCH" or super().allow_request(request, view)
+
+
+class StaffAnswerChangeThrottle(CredentialRenderThrottle):
+    """Corrections of other people's answers, per staff account; reading them keeps the general limits."""
+    scope = "event_answer_correction"
+    rate = "120/hour"
+
+    def allow_request(self, request, view):
+        return request.method != "PATCH" or super().allow_request(request, view)
 
 
 class CollaborativeRegistrationThrottle(ClientTierRateThrottle):
@@ -112,8 +152,10 @@ class EventStationPinIpThrottle(StationIpThrottle):
     scope = "event_station_pin_ip"
 
 
-class EventStationSessionThrottle(EventStationPinTokenThrottle):
+class EventStationSessionThrottle(StationSessionThrottle):
     scope = "event_station_session"
+    cookie_name = STATION_COOKIE_NAME
+    cookie_salt = STATION_COOKIE_SALT
 
 
 class EventStationRevealThrottle(StationActorThrottle):
@@ -134,3 +176,23 @@ class PublicFeedbackRateThrottle(ClientTierRateThrottle):
     def allow_request(self, request, view):
         view.throttle_scope = "public_read" if request.method == "GET" else "event_register"
         return super().allow_request(request, view)
+
+
+class TicketShopThrottle(ClientTierRateThrottle):
+    """Reading the ticket shop is an ordinary public read; trying access codes on it is guessing a credential."""
+
+    def allow_request(self, request, view):
+        view.throttle_scope = "event_access_code" if request.method == "POST" else "public_read"
+        return super().allow_request(request, view)
+
+
+class TicketShopCodeCallerThrottle(SimpleRateThrottle):
+    """A registered API client's tier budget replaces `event_access_code` above, so codes sent through
+    one are also counted per caller network at the access-code rate. Other requests are not counted here."""
+
+    scope = "event_access_code"
+
+    def get_cache_key(self, request, view):
+        if request.method != "POST" or getattr(request, "api_client", None) is None:
+            return None
+        return self.cache_format % {"scope": self.scope, "ident": f"client-caller:{self.get_ident(request)}"}

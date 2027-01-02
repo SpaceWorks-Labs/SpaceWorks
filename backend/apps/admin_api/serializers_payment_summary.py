@@ -33,6 +33,7 @@ def scoped_payment_context(actor, action, subject_type, subject_ids):
     )
     return {
         "payments_by_subject_id": {
-            payment.subject_id: payment for payment in payments
+            # Oldest first, so a subject's newest charge wins (a moved booking replaces its own).
+            payment.subject_id: payment for payment in payments.order_by("created_at", "pk")
         }
     }

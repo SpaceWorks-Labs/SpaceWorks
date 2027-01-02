@@ -34,6 +34,7 @@ from apps.makerspaces.station_serializers import (
     KioskStationPinSerializer,
 )
 from apps.tenant_migration.gate_runtime import assert_write_allowed
+from apps.constants import PRIVATE_NO_STORE
 
 
 GENERIC_ERROR = OpenApiResponse(
@@ -59,7 +60,7 @@ def assert_station_csrf(request, station):
 
 
 def no_store(response):
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     response["Pragma"] = "no-cache"
     return response
 
@@ -168,7 +169,8 @@ class KioskOperatorLeaseView(APIView):
     @extend_schema(
         tags=TAGS, summary="Revoke the caller's operator lease (operator sign-out)",
         request=None, parameters=[LEASE_HEADER_PARAM],
-        responses={204: None, 401: GENERIC_ERROR, 403: GENERIC_ERROR},
+        responses={204: None, 401: GENERIC_ERROR, 403: GENERIC_ERROR,
+                   409: OpenApiResponse(ErrorSerializer, description="lease_expired: the verified operator lease has expired.")},
     )
     def delete(self, request, public_token, *args, **kwargs):
         station, credential, session_id, _expires = live_session(request, public_token)

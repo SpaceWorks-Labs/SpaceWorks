@@ -9,21 +9,30 @@ actor. No quantity math or transition logic lives here. One companion
 from datetime import timedelta
 
 from django.conf import settings
+from django.db import transaction
 from django.http import Http404
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.accounts import rbac
+from apps.accounts import pii_presentation, rbac
 from apps.boxes.models import QrCode, QrScanEvent
+from apps.boxes.qr_lookup import scanned_or_404
 from apps.boxes.serializers import QrCodeSerializer, qr_target_payload
+from apps.core.closing_receipt import closing_receipt
+from apps.core.lock_order import lock_makerspaces
 from apps.hardware_requests import direct_loan_workflow, workflow
 from apps.hardware_requests.direct_loan_serializers import DirectLoanSerializer
+from apps.hardware_requests.issue_blocks import issue_blocked_reason
+from apps.hardware_requests.lending_privacy import handover_borrower_id, private_refusals
 from apps.hardware_requests.models import HardwareRequest
 from apps.hardware_requests.self_checkout_models import PublicToolLoan
 from apps.hardware_requests.serializers import AdminRequestSerializer
 from apps.hardware_requests import kit_checklists as kits
 from apps.hardware_requests.return_helpers import remaining_quantity
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.inventory.models import TrackingMode
+from apps.makerspaces.member_unit_scope import require_user_in_scope
 
 RESOLUTIONS = ["returned", "damaged", "missing"]
 
@@ -45,16 +54,18 @@ def _request(makerspace, pk, user, action):
 
 
 def _direct_loan(makerspace, pk, user):
-    return get_object_or_404(
+    loan = get_object_or_404(
         rbac.scope_by_action(user, rbac.Action.RETURN_REQUEST, PublicToolLoan.objects.all()),
         pk=pk, makerspace=makerspace,
         source=PublicToolLoan.Source.ADMIN_DIRECT,
     )
+    require_user_in_scope(user, makerspace.pk, loan.requester_id, rbac.Action.RETURN_REQUEST)
+    return loan
 
 
 def _resolve_qr(makerspace, user, data):
-    qr = get_object_or_404(
-        QrCode, makerspace=makerspace, payload=data["payload"], status=QrCode.Status.ACTIVE,
+    qr = scanned_or_404(
+        QrCode.objects.filter(makerspace=makerspace, status=QrCode.Status.ACTIVE), data["payload"],
     )
     if qr.target_type == QrCode.TargetType.MEMBER_CARD:
         # Identity never travels through the inventory scanner.
@@ -68,7 +79,7 @@ def _resolve_qr(makerspace, user, data):
 
 def _assign_box(makerspace, user, data):
     updated = workflow.assign_box(user, _request(makerspace, data["request_id"], user, rbac.Action.ASSIGN_BOX), data["box_code"])
-    return AdminRequestSerializer(updated).data, {"request_id": updated.pk}
+    return AdminRequestSerializer(updated, context={"actor": user}).data, {"request_id": updated.pk}
 
 
 def _reviewed_issue(makerspace, user, data):
@@ -76,20 +87,31 @@ def _reviewed_issue(makerspace, user, data):
         user, _request(makerspace, data["request_id"], user, rbac.Action.ISSUE_REQUEST), data["evidence_id"], data["remark"],
         asset_qr_payloads=data["asset_qr_payloads"], rejects=data["rejects"],
         kit_checklist=data.get("kit_checklist", []),
+        issue_quantities=data.get("issue_quantities"), short_reason=data.get("short_reason", ""),
+        expected_box_id=data.get("expected_box_id"),
     )
-    return AdminRequestSerializer(updated).data, {
+    return AdminRequestSerializer(updated, context={"actor": user}).data, {
         "request_id": updated.pk, "evidence_id": data["evidence_id"],
     }
+
+
+def _return_refs(returned, data):
+    """A return sent again after a lost answer recorded nothing new, so its photo is not named as used."""
+    if getattr(returned, "return_replayed", False):
+        return {"replayed": True}
+    return {"evidence_id": data["evidence_id"]}
 
 
 def _reviewed_return(makerspace, user, data):
     updated = workflow.return_items(
         user, _request(makerspace, data["request_id"], user, rbac.Action.RETURN_REQUEST), data["evidence_id"],
         data["remark"], data["box_code"], data["resolutions"],
+        capture_source=data.get("capture_source", ""),
         kit_checklist=data.get("kit_checklist", []),
+        operation_key=data.get("operation_key", ""), seen_outstanding=data.get("seen_outstanding"),
     )
-    return AdminRequestSerializer(updated).data, {
-        "request_id": updated.pk, "evidence_id": data["evidence_id"],
+    return AdminRequestSerializer(updated, context={"actor": user}).data, {
+        "request_id": updated.pk, **_return_refs(updated, data),
     }
 
 
@@ -102,14 +124,16 @@ def _direct_handout(makerspace, user, data):
         container_id = None
     loan = direct_loan_workflow.issue_direct_loan(
         makerspace, user,
-        borrower=_borrower_for_makerspace(makerspace, data["borrower_id"]),
+        borrower=_borrower_for_makerspace(makerspace, data["borrower_id"], user),
         evidence_id=data["evidence_id"], remark=data.get("remark", ""),
         qr_payloads=data.get("qr_payloads") or [], items=data.get("items") or [],
         container_id=container_id,
-        kit_checklist=data.get("kit_checklist", []),
+        kit_checklist=data.get("kit_checklist", []), idempotency_key=data.get("operation_key", ""),
     )
-    return DirectLoanSerializer(loan).data, {
-        "loan_id": loan.pk, "request_id": loan.request_id, "evidence_id": data["evidence_id"],
+    return DirectLoanSerializer(loan, context={"actor": user}).data, {
+        "loan_id": loan.pk, "request_id": loan.request_id,
+        # The photo the loan holds: a handout sent again after a lost answer keeps its first one.
+        "evidence_id": loan.request.issue_evidence_id,
     }
 
 
@@ -117,10 +141,12 @@ def _direct_return(makerspace, user, data):
     returned = direct_loan_workflow.return_direct_loan(
         _direct_loan(makerspace, data["loan_id"], user), user, data["evidence_id"],
         data["notes"], data["resolutions"], qr_payload=data.get("qr_payload", ""),
-        kit_checklist=data.get("kit_checklist", []),
+        capture_source=data.get("capture_source", ""), allow_partial=data.get("allow_partial", False),
+        kit_checklist=data.get("kit_checklist", []), operation_key=data.get("operation_key", ""),
+        seen_outstanding=data.get("seen_outstanding"),
     )
-    return DirectLoanSerializer(returned).data, {
-        "loan_id": returned.pk, "request_id": returned.request_id, "evidence_id": data["evidence_id"],
+    return DirectLoanSerializer(returned, context={"actor": user}).data, {
+        "loan_id": returned.pk, "request_id": returned.request_id, **_return_refs(returned, data),
     }
 
 
@@ -139,13 +165,27 @@ def dispatch_validated(*, station, user, kind, payload):
     return DISPATCH[kind](station.makerspace, user, payload)
 
 
-def execute(*, station, lease, user, kind, payload):
+def execute(*, station, lease, user, kind, payload, operation_key=""):
     makerspace = station.makerspace
-    result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
-    audit.record(
-        user, "kiosk.online_command_executed", makerspace=makerspace, target=station,
-        meta=channel_meta(lease, kind, **refs),
-    )
+    if operation_key and kind in ("reviewed_return", "direct_return", "direct_handout"):
+        payload = {**payload, "operation_key": operation_key}
+
+    def receipt_for(space, refs):
+        audit.record(
+            user, "kiosk.online_command_executed", makerspace=space, target=station,
+            meta=channel_meta(lease, kind, **refs),
+        )
+
+    if kind == "resolve_qr":  # nothing commits first: one lock holds the scan row and its receipt
+        with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
+            result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
+            receipt_for(makerspace, refs)
+        return result
+    with private_refusals(user, makerspace.pk, lambda: handover_borrower_id(makerspace.pk, payload)):
+        result, refs = dispatch_validated(station=station, user=user, kind=kind, payload=payload)
+    with closing_receipt(makerspace.pk) as receipt:  # the workflow has committed
+        receipt_for(receipt.space, refs)
     return result
 
 
@@ -165,12 +205,15 @@ def work_package(*, station, lease, user, kind, pk):
         data = {
             "status": hardware_request.status,
             "display_label": f"Request #{hardware_request.pk}",
-            "person_display": hardware_request.requester_name or "",
+            "person_display": (hardware_request.requester_name or ""
+                               if pii_presentation.pii_visible(user, makerspace.pk) else ""),
             "box": box.label if box else None,
+            "issue_blocked_reason": issue_blocked_reason(hardware_request, user),
             "lines": [
                 {"item_id": item.pk, "label": item.product.name,
                  "quantity": item.accepted_quantity if hardware_request.status == "accepted" else item.issued_quantity,
-                 "returned": item.returned_quantity + item.damaged_quantity + item.missing_quantity}
+                 "returned": item.returned_quantity + item.damaged_quantity + item.missing_quantity,
+                 "requires_asset_qr": item.product.tracking_mode == TrackingMode.INDIVIDUAL}
                 for item in items[:100]
             ],
         }
@@ -178,11 +221,12 @@ def work_package(*, station, lease, user, kind, pk):
     elif kind == "direct_handout":
         from apps.hardware_requests.direct_loan_views import _borrower_for_makerspace
 
-        borrower = _borrower_for_makerspace(makerspace, pk)
+        borrower = _borrower_for_makerspace(makerspace, pk, user)
         data = {
             "status": "prospective",
             "display_label": "New direct handout",
-            "person_display": borrower.display_name or borrower.username,
+            "person_display": (borrower.display_name or borrower.username
+                               if pii_presentation.pii_visible(user, makerspace.pk) else ""),
             "box": None,
             "lines": [],
         }
@@ -190,7 +234,7 @@ def work_package(*, station, lease, user, kind, pk):
     else:
         loan = _direct_loan(makerspace, pk, user)
         requester = loan.requester
-        return_lines = DirectLoanSerializer(loan).data.get("return_items", [])
+        return_lines = DirectLoanSerializer(loan, context={"actor": user}).data.get("return_items", [])
         components = _return_components(loan.request)
         data = {
             "status": loan.status,
@@ -198,15 +242,18 @@ def work_package(*, station, lease, user, kind, pk):
             "person_display": getattr(requester, "display_name", "") or "",
             "box": loan.container.label if loan.container_id else None,
             "lines": [{"item_id": line["item_id"], "label": line["product_name"],
-                       "quantity": line["remaining_quantity"], "returned": 0} for line in return_lines[:100]],
+                       "quantity": line["remaining_quantity"], "returned": 0,
+                       "requires_asset_qr": line["tracking_mode"] == TrackingMode.INDIVIDUAL} for line in return_lines[:100]],
         }
         refs = {"loan_id": loan.pk, "request_id": loan.request_id}
-    audit.record(
-        user, "kiosk.work_package_issued", makerspace=makerspace, target=station,
-        meta=channel_meta(lease, kind, **refs),
-    )
+    with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
+        audit.record(
+            user, "kiosk.work_package_issued", makerspace=makerspace, target=station,
+            meta=channel_meta(lease, kind, **refs),
+        )
     return {
-        "kind": kind, "id": pk, **data,
+        "kind": kind, "id": pk, "issue_blocked_reason": "", **data,
         "kit_components": components,
         "return_resolutions": RESOLUTIONS,
         "expires_at": min(lease.expires_at, timezone.now() + timedelta(hours=1)),
@@ -216,8 +263,11 @@ def work_package(*, station, lease, user, kind, pk):
 
 
 def _return_components(request):
-    if request.status not in (HardwareRequest.Status.ISSUED, HardwareRequest.Status.PARTIALLY_RETURNED):
+    if request.status not in ACTIVE_LOAN_STATUSES:
         return []
     resolutions = [{"item": item, "returned": remaining_quantity(item), "damaged": 0, "missing": 0}
                    for item in request.items.all() if remaining_quantity(item) > 0]
-    return kits.return_expectations(request, resolutions)
+    # The kiosk recounts the kit for a part return, so each row names the line it belongs to.
+    item_by_key = {row["key"]: item.pk for item in request.items.all() for row in item.issue_checklist}
+    return [{**row, "item_id": item_by_key.get(row["key"])}
+            for row in kits.return_expectations(request, resolutions)]

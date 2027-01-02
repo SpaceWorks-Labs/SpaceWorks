@@ -9,6 +9,7 @@ request's PK. Arbitrary JSON keys are never scanned, and the HTTP correlation id
 
 from django.db.models import Q
 
+from apps.audit.imported import actor_not_carried
 from apps.audit.models import AuditLog
 from apps.audit.presentation import project, request_reference_paths
 from apps.audit.presentation_catalog import PRESENTATION_CATALOG
@@ -28,23 +29,23 @@ def _reference_clauses(request_pk):
     return clauses
 
 
-def request_audit_rows(hardware_request):
+def request_audit_rows(hardware_request, actor=None):
     query = Q(target_type=REQUEST_TARGET_TYPE, target_id=str(hardware_request.pk))
     query |= _reference_clauses(hardware_request.pk)
-    return (
-        AuditLog.objects.filter(makerspace_id=hardware_request.makerspace_id)
-        .filter(query)
-        .select_related("actor")
-        .order_by("created_at", "pk")
-    )
+    rows = AuditLog.objects.filter(makerspace_id=hardware_request.makerspace_id).filter(query)
+    if actor is not None:
+        # Open item B1: never rely on every correlated row being lending/handover; a future
+        # non-lending action that references a request stays out of a narrower reader's timeline.
+        from apps.audit.area_scope import scope_audit_rows
+        rows = scope_audit_rows(actor, rows)
+    return rows.select_related("actor").order_by("created_at", "pk")
 
 
-def audit_events(hardware_request, make_event):
+def audit_events(hardware_request, make_event, actor=None, *, limit=None):
     events = []
-    for row in request_audit_rows(hardware_request):
+    for row in request_audit_rows(hardware_request, actor)[:limit]:
         projection = project(row)
-        events.append(
-            make_event(
+        event = make_event(
                 "audit",
                 row.created_at,
                 row.actor,
@@ -57,8 +58,8 @@ def audit_events(hardware_request, make_event):
                     "meta_redacted": projection.meta_redacted,
                     "target_link": projection.target_link,
                 },
-            )
         )
+        events.append({**event, "actor_not_carried": actor_not_carried(row)})
     return events
 
 

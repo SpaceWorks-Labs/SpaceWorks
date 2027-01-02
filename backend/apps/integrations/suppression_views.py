@@ -8,8 +8,9 @@ from rest_framework.views import APIView
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.integrations.delivery_serializers import SuppressionPageSerializer, SuppressionSerializer, SuppressionWriteSerializer
-from apps.integrations.delivery_views import staff_space
+from apps.integrations.delivery_views import whole_space
 from apps.integrations.email_preferences import address_hash
 from apps.integrations.models_suppression import EmailSuppression
 from apps.openapi_errors import errors
@@ -23,22 +24,23 @@ def rows(user, space):
 class SuppressionListView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Notification delivery"], responses={200: SuppressionPageSerializer, **errors(401, 403, 404)})
+    @extend_schema(summary="List notification suppressions", tags=["Notification delivery"], responses={200: SuppressionPageSerializer, **errors(401, 403, 404)})
     def get(self, request, makerspace_id):
-        space = staff_space(request.user, makerspace_id)
+        space = whole_space(request.user, makerspace_id)
         paginator = PageNumberPagination()
         paginator.page_size = 24
         page = paginator.paginate_queryset(rows(request.user, space).order_by("-created_at", "-pk"), request, view=self)
         return paginator.get_paginated_response(SuppressionSerializer(page, many=True).data)
 
-    @extend_schema(tags=["Notification delivery"], request=SuppressionWriteSerializer,
+    @extend_schema(summary="Add a notification suppression", tags=["Notification delivery"], request=SuppressionWriteSerializer,
                    responses={201: SuppressionSerializer, **errors(400, 401, 403, 404, 423, 503)})
     def post(self, request, makerspace_id):
-        space = staff_space(request.user, makerspace_id)
+        space = whole_space(request.user, makerspace_id)
         serializer = SuppressionWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row, _ = rows(request.user, space).update_or_create(
                 makerspace=space, address_hash=address_hash(space.pk, data["address"]),
                 defaults={"reason": data["reason"], "created_by": request.user},
@@ -51,12 +53,13 @@ class SuppressionListView(APIView):
 class SuppressionDeleteView(APIView):
     permission_classes = [IsActiveStaff]
 
-    @extend_schema(tags=["Notification delivery"], responses={
+    @extend_schema(summary="Remove a notification suppression", request=None, tags=["Notification delivery"], responses={
         204: OpenApiResponse(description="Suppression removed after operator review."), **errors(401, 403, 404, 423, 503),
     })
     def delete(self, request, makerspace_id, pk):
-        space = staff_space(request.user, makerspace_id)
+        space = whole_space(request.user, makerspace_id)
         with transaction.atomic():
+            lock_makerspaces((space.pk,), role="write")
             row = get_object_or_404(rows(request.user, space), pk=pk)
             row.delete()
             audit.record(request.user, "email.unsuppressed", makerspace=space, target=space)

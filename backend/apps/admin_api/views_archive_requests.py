@@ -1,18 +1,22 @@
+from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import generics, serializers, status
-from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_space
 from apps.makerspaces import archive_requests
+from apps.makerspaces.colleague_names import knower
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.models import MakerspaceArchiveRequest
 from apps.makerspaces.servability import servable_queryset
 
 
 class MakerspaceArchiveRequestSerializer(serializers.ModelSerializer):
+    requested_by = serializers.PrimaryKeyRelatedField(
+        read_only=True, allow_null=True, help_text="Null when the reader, limited to one unit, does not know this person.")
     requested_by_username = serializers.CharField(
         source="requested_by.username",
         read_only=True,
@@ -59,10 +63,23 @@ class MakerspaceArchiveRequestSerializer(serializers.ModelSerializer):
             }
         }
 
+    def to_representation(self, row):
+        """Staff limited to one unit are told of no person they do not know, by name or id (decision 2375)."""
+        data = super().to_representation(row)
+        actor = self.context["request"].user
+        cache = self.context.setdefault("known_people", {})  # asked once per page
+        knows = cache.get(row.makerspace_id)
+        if knows is None:
+            knows = cache[row.makerspace_id] = knower(actor, row.makerspace_id, rbac.Action.MANAGE_MAKERSPACE)
+        for person in ("requested_by", "resolved_by"):
+            if not knows(getattr(row, f"{person}_id")):
+                data.update({person: None, f"{person}_username": gettext("A colleague")})
+        return data
+
     def validate_reason(self, value):
         value = value.strip()
         if not value:
-            raise serializers.ValidationError("Explain why this makerspace should be archived.")
+            raise serializers.ValidationError(gettext("Explain why this makerspace should be archived."))
         return value
 
 
@@ -89,17 +106,12 @@ class MakerspaceArchiveRequestListCreateView(generics.ListCreateAPIView):
     pagination_class = None
 
     def _makerspace(self):
-        makerspace = get_object_or_404(
-            servable_queryset(),
-            pk=self.kwargs["makerspace_id"],
-        )
         # Action-based, NOT `is_space_manager_identity`. That helper documents itself as
         # deliberately not inferring identity from actions, so it refuses a custom role
         # granted MANAGE_MAKERSPACE -- which is exactly the Part L custom-role architecture
         # this project runs on. Authority here is the action, not a built-in role name.
-        if not rbac.can(self.request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
-            raise PermissionDenied("Managing archive requests requires MANAGE_MAKERSPACE.")
-        return makerspace
+        return gate_local_space(self.request.user, rbac.Action.MANAGE_MAKERSPACE,
+                                self.kwargs["makerspace_id"], None, queryset=servable_queryset())
 
     def get_queryset(self):
         makerspace = self._makerspace()
@@ -122,6 +134,10 @@ class MakerspaceArchiveRequestListCreateView(generics.ListCreateAPIView):
     @extend_schema(
         tags=["Admin makerspaces"],
         summary="Request makerspace archival",
+        description=(
+            "Requires local MANAGE_MAKERSPACE authority on a live makerspace. A platform "
+            "superadmin reviews the request through the control-panel lifecycle list."
+        ),
         request=MakerspaceArchiveRequestSerializer,
         responses={
             201: MakerspaceArchiveRequestSerializer,
@@ -131,14 +147,17 @@ class MakerspaceArchiveRequestListCreateView(generics.ListCreateAPIView):
             ),
             403: OpenApiResponse(response=ArchiveRequestErrorSerializer),
             404: OpenApiResponse(response=ArchiveRequestErrorSerializer),
-            409: OpenApiResponse(response=ArchiveRequestErrorSerializer),
+            409: OpenApiResponse(response=ArchiveRequestErrorSerializer,
+                                 description="A pending request exists, the cooldown applies, or the space is unavailable."),
         },
     )
     def post(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        makerspace = self._makerspace()
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         created = archive_requests.create(
-            self._makerspace(),
+            makerspace,
             request.user,
             serializer.validated_data["reason"],
         )
@@ -163,17 +182,14 @@ class MakerspaceArchiveRequestWithdrawView(APIView):
         },
     )
     def post(self, request, makerspace_id, pk, *args, **kwargs):
-        makerspace = get_object_or_404(
-            servable_queryset(),
-            pk=makerspace_id,
-        )
         # Same action-based gate as the list/create view above.
-        if not rbac.can(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.pk):
-            raise PermissionDenied("Managing archive requests requires MANAGE_MAKERSPACE.")
+        makerspace = gate_local_space(request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace_id, None,
+                                      queryset=servable_queryset())
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)
         archive_request = get_object_or_404(
             MakerspaceArchiveRequest,
             pk=pk,
             makerspace=makerspace,
         )
         withdrawn = archive_requests.withdraw(archive_request, request.user)
-        return Response(MakerspaceArchiveRequestSerializer(withdrawn).data)
+        return Response(MakerspaceArchiveRequestSerializer(withdrawn, context={"request": request}).data)

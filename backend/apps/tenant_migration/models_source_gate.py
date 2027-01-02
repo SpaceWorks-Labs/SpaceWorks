@@ -1,3 +1,4 @@
+from django.utils.translation import gettext_noop
 import uuid
 
 from django.conf import settings
@@ -9,13 +10,14 @@ class SourceMigrationGate(models.Model):
 
     class State(models.TextChoices):
         OPEN = "open", "Open"
-        DRAINING = "draining", "Draining uploads"
+        DRAINING = "draining", gettext_noop("Draining uploads")
         QUIESCED = "quiesced", "Quiesced"
-        MIGRATED_OUT = "migrated_out", "Migrated out"
+        MIGRATED_OUT = "migrated_out", gettext_noop("Migrated out")
 
     class Purpose(models.TextChoices):
-        MIGRATION = "migration", "Tenant migration"
-        COPY_CAPTURE = "copy_capture", "Tenant exit copy capture"
+        MIGRATION = "migration", gettext_noop("Tenant migration")
+        COPY_CAPTURE = "copy_capture", gettext_noop("Tenant exit copy capture")
+        BACKUP = "backup", gettext_noop("One-space backup")
 
     makerspace = models.OneToOneField(
         "makerspaces.Makerspace",
@@ -45,6 +47,9 @@ class SourceMigrationGate(models.Model):
     presign_drain_until = models.DateTimeField(null=True, blank=True)
     quiesced_at = models.DateTimeField(null=True, blank=True)
     reopened_at = models.DateTimeField(null=True, blank=True)
+    # Archives a command-line export made under this closure, each with the owner and token it
+    # was made with (a console export keeps the same facts in its job manifest).
+    archive_records = models.JSONField(db_default=[], default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     class Meta:

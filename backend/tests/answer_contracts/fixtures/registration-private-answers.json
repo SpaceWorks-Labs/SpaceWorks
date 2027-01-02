@@ -1,0 +1,166 @@
+{
+  "finance_row": {
+    "no_longer_eligible": false,
+    "id": 31,
+    "event_id": 4,
+    "member_id": 5,
+    "name": "Asha",
+    "email": "asha@example.test",
+    "phone": "",
+    "custom_answers": {
+      "answers": [
+        {
+          "id": "team",
+          "label": "Team name",
+          "type": "short_text",
+          "value": "Otters"
+        },
+        {
+          "display_labels": [
+            "Hardware"
+          ],
+          "id": "track",
+          "label": "Track",
+          "type": "single_choice",
+          "value": {
+            "option_id": "hw"
+          }
+        },
+        {
+          "id": "board",
+          "label": "Which board?",
+          "type": "short_text",
+          "value": "ESP32"
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "type": "short_text",
+          "value": "Maker College"
+        },
+        {
+          "id": "allergy",
+          "label": "Allergies",
+          "type": "short_text",
+          "withheld": true,
+          "sensitive": true
+        },
+        {
+          "id": "age",
+          "label": "Age at the event",
+          "type": "age_at_event",
+          "withheld": true
+        }
+      ],
+      "form_id": "registration-4",
+      "form_revision": 2,
+      "version": 2
+    },
+    "private_answers": "readable",
+    "version": 1,
+    "status": "registered",
+    "created_at": "2036-11-01T10:00:00Z",
+    "payment": null,
+    "ticket_type_id": null,
+    "ticket_type_name": null,
+    "quoted_amount": null,
+    "discount_amount": "0.00",
+    "quoted_currency": "",
+    "quote_outdated": false,
+    "cancelled_at": null,
+    "status_before_cancel": "",
+    "restore_until": null,
+    "is_crew": false,
+    "attendance_reply": null,
+    "came_via": null,
+    "pay_by": null
+  },
+  "organiser_row": {
+    "no_longer_eligible": false,
+    "id": 31,
+    "event_id": 4,
+    "member_id": 5,
+    "name": "Asha",
+    "email": "asha@example.test",
+    "phone": "",
+    "custom_answers": {
+      "answers": [
+        {
+          "id": "team",
+          "label": "Team name",
+          "type": "short_text",
+          "value": "Otters"
+        },
+        {
+          "display_labels": [
+            "Hardware"
+          ],
+          "id": "track",
+          "label": "Track",
+          "type": "single_choice",
+          "value": {
+            "option_id": "hw"
+          }
+        },
+        {
+          "id": "board",
+          "label": "Which board?",
+          "type": "short_text",
+          "value": "ESP32"
+        },
+        {
+          "id": "school",
+          "label": "School",
+          "type": "short_text",
+          "value": "Maker College"
+        },
+        {
+          "id": "allergy",
+          "label": "Allergies",
+          "type": "short_text",
+          "withheld": true,
+          "sensitive": true
+        },
+        {
+          "id": "age",
+          "label": "Age at the event",
+          "type": "age_at_event",
+          "withheld": true
+        }
+      ],
+      "form_id": "registration-4",
+      "form_revision": 2,
+      "version": 2
+    },
+    "private_answers": "stored",
+    "version": 1,
+    "status": "registered",
+    "created_at": "2036-11-01T10:00:00Z",
+    "payment": null,
+    "ticket_type_id": null,
+    "ticket_type_name": null,
+    "quoted_amount": null,
+    "discount_amount": "0.00",
+    "quoted_currency": "",
+    "quote_outdated": false,
+    "cancelled_at": null,
+    "status_before_cancel": "",
+    "restore_until": null,
+    "is_crew": false,
+    "attendance_reply": null,
+    "came_via": null,
+    "pay_by": null
+  },
+  "detail": {
+    "registration_id": 31,
+    "answers": [
+      {
+        "id": "allergy",
+        "label": "Allergies",
+        "type": "short_text",
+        "value": "Nuts",
+        "sensitive": true
+      }
+    ]
+  }
+}

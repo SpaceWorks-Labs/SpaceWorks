@@ -3,6 +3,11 @@ from datetime import datetime, timezone
 from types import SimpleNamespace
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone as django_timezone
+from django.utils.functional import lazy
+from django.utils.translation import gettext
+
+from apps.makerspaces.local_time import clock_text
 
 
 class FrozenBag(SimpleNamespace):
@@ -70,14 +75,16 @@ def _hardware_sample_context(staff=False):
         "now": datetime(2026, 6, 21, 12, 0, tzinfo=timezone.utc),
     }
     if staff:
-        context["staff_summary"] = (
+        due = request.return_due_at
+        # Written when the preview is rendered, so it is on the same clock as the rest of the sample.
+        context["staff_summary"] = lazy(lambda: (
             "Status: issued\n"
             "Requester: Alex Maker\n"
             "Email: alex@example.com\n"
             "Phone: +15550101010\n"
             "Box: BOX-7\n"
-            "Return due: 2026-06-28 18:00:00+00:00"
-        )
+            f"Return due: {clock_text(django_timezone.get_current_timezone(), due)}"
+        ), str)()
     return context
 
 
@@ -122,6 +129,6 @@ def _validate_template_delimiters(value):
             close_at = value.find(end, open_at + len(start))
             if close_at == -1:
                 raise ValidationError(
-                    f"Email template has invalid syntax: unclosed {start} tag."
+                    gettext('Email template has invalid syntax: unclosed {start} tag.').format(start=start)
                 )
             offset = close_at + len(end)

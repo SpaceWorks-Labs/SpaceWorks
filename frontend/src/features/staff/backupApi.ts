@@ -1,4 +1,5 @@
 import { staffRequest } from "../../lib/api";
+import type { BackupArchive as ApiBackupArchive } from "../../generated/api";
 
 export type BackupArchive = {
   id: string;
@@ -11,8 +12,19 @@ export type BackupArchive = {
   failure_detail: string;
   expires_at: string | null;
   created_at: string;
+  completed_at: string | null;
   purge_warning: string;
-};
+  trigger: "on_demand" | "nightly" | "safety" | "extracted";
+  format: string;
+  /** A one-space restore point this server can open and restore. */
+  restorable_in_app: boolean;
+  /** Whole-server backups only: the release that made it, the only one that can restore it ("" when not known). */
+  made_with_release?: string;
+  /** Whether this server runs that release; null when it can't be told. */
+  restores_on_this_release?: boolean | null;
+  /** The command that gets the needed release, when this server runs another one. */
+  release_command?: string;
+} & Pick<ApiBackupArchive, "files_missing" | "uploads_still_checked" | "last_complete_until">;
 
 export type RestoreOperation = {
   id: string;
@@ -34,15 +46,21 @@ export type RestoreOperation = {
 export type BackupSettings = {
   automatic_backups_enabled: boolean;
   retention_days: number;
+  daily_keep_days: number;
+  weekly_keep_weeks: number;
   last_scheduled_at: string | null;
   last_success_at: string | null;
   last_error: string;
+  /** True until a superadmin confirms that the current key files are copied off the server. */
+  key_copy_due?: boolean;
+  key_copies?: { kind: string; file: string }[];
+  key_copy_confirmed_at?: string | null;
 };
 
-export const listTenantBackups = (makerspaceId: number) =>
-  staffRequest<BackupArchive[]>(`/admin/makerspace/${makerspaceId}/backups`);
-export const requestTenantBackup = (makerspaceId: number) =>
-  staffRequest<BackupArchive>(`/admin/makerspace/${makerspaceId}/backups`, { method: "POST", body: "{}" });
+/** The read-only "Last backup" line a makerspace's managers see (owner decision #111 Q2). */
+export type MakerspaceBackupStatus = { last_backed_up_at: string | null; nightly_backups_enabled: boolean };
+export const getMakerspaceBackupStatus = (makerspaceId: number) =>
+  staffRequest<MakerspaceBackupStatus>(`/admin/makerspace/${makerspaceId}/backup-status`);
 export const listDeploymentBackups = () => staffRequest<BackupArchive[]>("/admin/platform/backups");
 export const requestDeploymentBackup = () =>
   staffRequest<BackupArchive>("/admin/platform/backups", { method: "POST", body: "{}" });
@@ -51,6 +69,8 @@ export const issueBackupDownload = (archiveId: string) =>
 export const getBackupSettings = () => staffRequest<BackupSettings>("/admin/platform/backup-settings");
 export const updateBackupSettings = (payload: Partial<BackupSettings>) =>
   staffRequest<BackupSettings>("/admin/platform/backup-settings", { method: "PATCH", body: JSON.stringify(payload) });
+export const confirmKeyCopy = () =>
+  staffRequest<BackupSettings>("/admin/platform/backup-settings", { method: "PATCH", body: JSON.stringify({ confirm_key_copy: true }) });
 export const listRestores = () => staffRequest<RestoreOperation[]>("/admin/platform/restores");
 export const requestRestore = (archive: string, kind: RestoreOperation["kind"]) =>
   staffRequest<RestoreOperation>("/admin/platform/restores", { method: "POST", body: JSON.stringify({ archive, kind }) });

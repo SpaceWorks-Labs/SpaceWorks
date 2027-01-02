@@ -3,13 +3,16 @@
 
 import argparse
 from datetime import timedelta
+import logging
 import os
 from pathlib import Path
 import sys
+import time
 
 
 ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "backend"))
+BACKEND = ROOT / "backend"
+sys.path.insert(0, str(BACKEND if (BACKEND / "manage.py").is_file() else Path("/app")))
 
 from apps.backup.host_capability_journal import CapabilityJournal  # noqa: E402
 from apps.backup.host_capability_socket import CapabilitySocketServer  # noqa: E402
@@ -77,7 +80,7 @@ def main(argv=None):
             journal.rearm(previous_nonce, record)
             return
         if args.action == "serve":
-            CapabilitySocketServer(
+            server = CapabilitySocketServer(
                 socket_path=paths["socket"],
                 journal=journal,
                 marker_path=paths["marker"],
@@ -85,7 +88,13 @@ def main(argv=None):
                 public_key_path=paths["public"],
                 pointer_path=Path(args.ops_dir) / "database-pointer.env",
                 expected_peer_uid=args.peer_uid,
-            ).serve_forever()
+            )
+            while True:
+                try:
+                    server.serve_forever()
+                except OSError:
+                    logging.warning("capability_socket_restart")
+                    time.sleep(1)
 
 
 if __name__ == "__main__":

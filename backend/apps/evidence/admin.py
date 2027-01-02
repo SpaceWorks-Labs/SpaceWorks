@@ -3,8 +3,10 @@ from django.utils.html import format_html
 from unfold.admin import ModelAdmin
 
 from apps.evidence.models import EvidenceObjectRetentionState, EvidencePhoto
+from apps.evidence.receipt_recovery import staging_may_be_shown
 from apps.evidence.storage import object_exists, presigned_get_url, staging_key
 from config.admin_access import SuperuserOnlyModelAdmin
+from django.utils.translation import gettext_lazy
 
 
 @admin.register(EvidencePhoto)
@@ -46,6 +48,8 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         if state.status == EvidenceObjectRetentionState.Status.CLEANING:
             # Never presign or fall back to staging while abandoned-upload cleanup runs.
             return "Abandoned-upload cleanup in progress"
+        if state.status == EvidenceObjectRetentionState.Status.UNUSABLE:
+            return f"Unusable: {state.last_error}"
         if state.status != EvidenceObjectRetentionState.Status.EXPIRED:
             return None
         return f"Expired at {state.object_expired_at:%Y-%m-%d %H:%M:%S %Z}"
@@ -61,8 +65,10 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             # The list-view thumb deliberately skips this — one HEAD per row is a
             # worse trade than a missing thumbnail on an unconsumed upload.
             key = obj.object_key
-            if not object_exists(key) and object_exists(staging_key(key)):
+            if not object_exists(key):
                 key = staging_key(key)
+                if not object_exists(key) or not staging_may_be_shown(obj):
+                    return "(image unavailable)"
             url = presigned_get_url(key)
         except Exception:
             return "(image unavailable)"
@@ -77,13 +83,13 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             url,
         )
 
-    photo_preview.short_description = "Photo"
+    photo_preview.short_description = gettext_lazy("Photo")
 
     def thumb(self, obj):
         if not obj or not getattr(obj, "object_key", ""):
             return "—"
         if label := self._expired_label(obj):
-            return "Cleaning" if label.startswith("Abandoned") else "Expired"
+            return "Cleaning" if label.startswith("Abandoned") else label.split(maxsplit=1)[0].rstrip(":")
         try:
             url = presigned_get_url(obj.object_key)
         except Exception:
@@ -92,7 +98,7 @@ class EvidencePhotoAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             return "—"
         return format_html('<img src="{}" style="max-height:48px"/>', url)
 
-    thumb.short_description = "Preview"
+    thumb.short_description = gettext_lazy("Preview")
 
     def has_add_permission(self, request):
         return False

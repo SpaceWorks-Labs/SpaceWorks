@@ -1,0 +1,95 @@
+[
+ {
+  "node": "tests/inventory/test_cross_audit_qr_roles_cx9_wp1.py::test_qr_methods_and_unit_writers_enforce_each_roles_exact_action",
+  "routes": [
+   "qr-revoke POST",
+   "qr-scan POST"
+  ],
+  "reason": "The test builds the route name as reverse(f\"qr-{operation}\") over the operations list that includes scan and revoke, and asserts the exact allowed/refused status, code and audit for every catalogue role on web and native."
+ },
+ {
+  "node": "tests/operations/test_qr_control_census_cx9_wp1r3c.py::test_every_registered_control_action_obeys_saved_state_and_has_exact_audit_effect",
+  "routes": [
+   "control-action operations.qrprintbatch.mark_printed_selected"
+  ],
+  "reason": "The test loops over model_admin.actions and calls each action on a batch in every saved status; for mark_printed_selected it asserts the draft row is printed with one audit row and every other status is refused with one error message and no write."
+ },
+ {
+  "node": "tests/makerspaces/test_archive_requests.py::test_withdraw_then_recreate_is_limited_by_per_space_cooldown",
+  "routes": [
+   "admin-makerspace-archive-request-withdraw POST"
+  ],
+  "reason": "MakerspaceArchiveRequestWithdrawView does nothing but call archive_requests.withdraw, which the test calls before asserting what a second request then gets."
+ },
+ {
+  "node": "tests/makerspaces/test_archive_requests.py::test_approve_archives_and_decline_keeps_space_live",
+  "routes": [
+   "admin-platform-archive-request-approve POST",
+   "admin-platform-archive-request-decline POST"
+  ],
+  "reason": "The platform queue view (views_platform_queues) decides by calling archive_requests.approve or decline, which the test calls, asserting the space's state after each."
+ },
+ {
+  "node": "tests/makerspaces/test_archive_requests.py::test_decline_requires_a_resolution_note",
+  "routes": [
+   "admin-platform-archive-request-decline POST"
+  ],
+  "reason": "The platform queue view declines by calling archive_requests.decline with the request's note; the test calls it with a blank note and asserts the request stays pending."
+ },
+ {
+  "node": "tests/devices/test_printer_results.py::test_report_cannot_finish_unacknowledged_or_rotated_command",
+  "routes": [
+   "device-printer-job-result POST"
+  ],
+  "reason": "DevicePrinterResultView calls report_result_acknowledgement; it and report_result both record through claim_result, which makes both refusals; the test calls report_result for an unacknowledged and a rotated command and asserts both refusals."
+ },
+ {
+  "node": "tests/hosting_requests/test_workflow.py::test_accept_and_reject_each_write_exactly_one_literal_audit_row",
+  "routes": [
+   "control-action hosting_requests.hostingrequest.accept_selected"
+  ],
+  "reason": "The control action accept_selected calls workflow.accept for each row (hosting_requests/admin.py); the test calls workflow.accept and asserts its one audit row."
+ },
+ {
+  "node": "tests/hosting_requests/test_workflow.py::test_accept_from_any_other_state_is_a_409",
+  "routes": [
+   "control-action hosting_requests.hostingrequest.accept_selected"
+  ],
+  "reason": "The control action accept_selected calls workflow.accept for each row; the test calls it from every other status and asserts the 409."
+ },
+ {
+  "node": "tests/hosting_requests/test_workflow.py::test_decisions_need_a_superadmin",
+  "routes": [
+   "control-action hosting_requests.hostingrequest.accept_selected"
+  ],
+  "reason": "The control action accept_selected calls workflow.accept with the signed-in user; the test calls it as a space manager and asserts PermissionDenied."
+ },
+ {
+  "node": "tests/makerspaces/test_guest_staff_invites_2292.py::test_a_priced_offer_shows_its_price_and_is_owed_only_after_accepting",
+  "routes": [
+   "member-guest-invitation-accept POST"
+  ],
+  "reason": "The test accepts through World.accept, which posts to reverse('member-guest-invitation-accept'), and asserts the one charge owed."
+ },
+ {
+  "node": "tests/makerspaces/test_guest_invites_2290.py::test_a_guest_who_took_part_keeps_the_pass",
+  "routes": [
+   "member-sponsored-invite-withdraw POST"
+  ],
+  "reason": "The test withdraws through World.take_back, which posts to member-sponsored-invite-withdraw, and asserts the active pass stays."
+ },
+ {
+  "node": "tests/makerspaces/test_guest_invites_2290.py::test_taking_back_answers_the_same_and_frees_the_place",
+  "routes": [
+   "member-sponsored-invite-withdraw POST"
+  ],
+  "reason": "The test withdraws through World.take_back, which posts to member-sponsored-invite-withdraw, and asserts the answer, the freed place and the audit row."
+ },
+ {
+  "node": "tests/events/test_lane_b_restore.py::test_restore_preserves_identity_exact_state_and_emits_lifecycle",
+  "routes": [
+   "admin-event-registration-restore POST"
+  ],
+  "reason": "EventRegistrationRestoreView's whole operation is restore_registration; the test calls it on a cancelled registration and asserts the restored state, identity, notice and audit row."
+ }
+]

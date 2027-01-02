@@ -7,8 +7,12 @@ intervals wholly in a gap may collapse and are ignored. Hours are advisory here:
 this module does not impose booking/presence policy.
 """
 
-from datetime import date, datetime, time, timedelta, timezone
+from contextlib import nullcontext
+from datetime import date, datetime, time, timedelta, timezone, tzinfo
 from zoneinfo import ZoneInfo
+
+from django.utils import formats
+from django.utils import timezone as django_timezone
 
 from .profile_validation import WEEKDAYS
 
@@ -21,6 +25,39 @@ def _aware(dt):
 
 def to_local(makerspace, dt):
     return _aware(dt).astimezone(ZoneInfo(makerspace.timezone))
+
+
+def in_zone(zone_name, dt):
+    """``dt`` on the named zone's clock; on UTC for a name this server does not know."""
+    try:
+        zone = ZoneInfo(zone_name or "UTC")
+    except Exception:
+        zone = timezone.utc
+    return _aware(dt).astimezone(zone)
+
+
+def space_clock(makerspace):
+    """Render on the space's clock: every datetime a mail template writes is converted to it, not UTC."""
+    try:
+        return django_timezone.override(ZoneInfo(makerspace.timezone))
+    except Exception:  # no space, or a name this server does not know: leave the clock as it is
+        return nullcontext()
+
+
+def clock_text(zone, dt):
+    """A moment as mails and notices write it: the active locale's date and time, with the zone named.
+
+    ``zone`` is a zone name or a ``tzinfo``: the event's for what happens at an event, else the space's."""
+    local = _aware(dt).astimezone(zone) if isinstance(zone, tzinfo) else in_zone(zone, dt)
+    return f"{formats.date_format(local, 'DATETIME_FORMAT')} {local:%Z}"
+
+
+def local_date_expression(instant_field, timezone_field):
+    """Postgres per-row local day, for directory queries spanning tenant timezones."""
+    from django.db.models import DateField, DateTimeField, F, Func
+    from django.db.models.functions import Cast
+    return Cast(Func(F(timezone_field), F(instant_field), function="timezone",
+                     output_field=DateTimeField()), output_field=DateField())
 
 
 def local_now(makerspace):
@@ -39,11 +76,41 @@ def _wall_bound(zone, wall, *, closing=False):
                if instant.astimezone(zone).replace(tzinfo=None) > wall)
 
 
+def local_wall_to_utc(makerspace, wall):
+    """The UTC instant of a NAIVE wall-clock datetime read in the space's own zone (first fold; a gap shifts forward)."""
+    if wall.tzinfo is not None:
+        raise ValueError("A naive wall-clock datetime is required.")
+    return _wall_bound(ZoneInfo(makerspace.timezone), wall)
+
+
+def add_local_days(makerspace, instant, days):
+    """`instant` plus N CALENDAR days in the space zone, keeping the local wall time.
+
+    A loan due 18:00 local stays 18:00 across a DST change (an elapsed 24h step would
+    drift to 17:00/19:00). A nonexistent wall time shifts forward; an ambiguous one
+    takes the first fold. Overflow raises OverflowError for the caller to refuse.
+    """
+    local = to_local(makerspace, instant)
+    wall = datetime.combine(local.date() + timedelta(days=days), local.time().replace(tzinfo=None))
+    return _wall_bound(ZoneInfo(makerspace.timezone), wall)
+
+
 def local_day_bounds(makerspace, day):
     """UTC [start, end) for a calendar date; DST days can be 23/25 hours (or 0)."""
     zone = ZoneInfo(makerspace.timezone)
     return (_wall_bound(zone, datetime.combine(day, time.min)),
             _wall_bound(zone, datetime.combine(day + timedelta(days=1), time.min)))
+
+
+def falls_within(start, end):
+    """Q for rows with ``starts_at`` and ``ends_at`` that belong to ``[start, end)``.
+
+    The end is exclusive: what ends at ``start`` belongs to the day before. Something without a length
+    (it ends when it starts, which an event may) belongs to the day of its start.
+    """
+    from django.db.models import Q
+
+    return Q(starts_at__lt=end) & (Q(ends_at__gt=start) | Q(starts_at__gte=start))
 
 
 def _day_intervals(makerspace, day):

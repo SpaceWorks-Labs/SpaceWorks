@@ -54,3 +54,31 @@ def resume_worker_consumers(paused):
         reply=True,
         timeout=5,
     )
+
+
+def purge_restore_broker():
+    """Discard ready and reserved messages with restore writers stopped."""
+    if settings.CELERY_TASK_ALWAYS_EAGER:
+        return
+    from kombu.utils.json import loads
+
+    try:
+        with current_app.connection_for_write() as connection:
+            if connection.transport.driver_type != "redis":
+                raise QuiescenceError("This restore cannot safely purge its broker transport.")
+            channel = connection.default_channel
+            queues = current_app.amqp.queues
+            bindings = {(queue.exchange.name, queue.routing_key) for queue in queues.values()}
+            bindings.update(("", name) for name in queues)
+            with channel.conn_or_acquire() as client:
+                for tag, raw in client.hscan_iter(channel.unacked_key):
+                    _, exchange, routing_key = loads(raw)
+                    if (exchange, routing_key) in bindings:
+                        with client.pipeline() as pipe:
+                            pipe.hdel(channel.unacked_key, tag)
+                            pipe.zrem(channel.unacked_index_key, tag)
+                            pipe.execute()
+                for name in queues:
+                    channel.queue_purge(queue=name)
+    except Exception:
+        raise QuiescenceError("The restore could not purge its pending broker tasks.") from None

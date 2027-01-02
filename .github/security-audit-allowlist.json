@@ -1,0 +1,8 @@
+[
+  {
+    "ecosystem": "pip",
+    "id": "CVE-2026-137940",
+    "reason": "Pillow ImageMath divide/modulo crash; no fixed release yet. SpaceWorks never calls ImageMath. Remove when a Pillow newer than 13.0.0 fixes it.",
+    "expires": "2027-01-31"
+  }
+]

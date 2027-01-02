@@ -27,7 +27,7 @@ def _task_names():
     return names
 
 
-def record_periodic_completion(task_name, state):
+def record_periodic_completion(task_name, state, error=None):
     from apps.operations.models_scheduling import PeriodicTaskRun
 
     if state not in {"SUCCESS", "FAILURE"}:
@@ -36,10 +36,17 @@ def record_periodic_completion(task_name, state):
         name = _task_names().get(task_name)
         if name is None:
             return
+        from django.conf import settings
+        from apps.operations.sweep_isolation import stored_error
+        if settings.SPACEWORKS_DEPLOYMENT_MODE == "managed" and settings.SPACEWORKS_DEPLOYMENT_PROFILE == "full" and state == "SUCCESS":
+            from apps.operations.models import CloudTaskState
+            CloudTaskState.objects.get_or_create(key=name)
+            CloudTaskState.objects.filter(key=name).exclude(status__in=["running", "uncertain"]).update(
+                last_completed_at=timezone.now(), status="completed", failure_code="")
         PeriodicTaskRun.objects.update_or_create(name=name, defaults={
             "last_run_at": timezone.now(),
-            # Never persist task exception text: provider strings can contain secrets.
-            "last_error": "TaskFailure" if state == "FAILURE" else "",
+            # Never persist task exception text: provider strings can contain secrets. Our own summary is safe.
+            "last_error": stored_error(error) if state == "FAILURE" else "",
         })
     except Exception as exc:
         logger.warning("scheduler_telemetry_unavailable", extra={"error_type": type(exc).__name__})

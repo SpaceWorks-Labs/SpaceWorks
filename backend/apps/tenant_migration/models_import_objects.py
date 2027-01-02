@@ -1,5 +1,6 @@
 """Durable journal for target-side tenant object promotion and rollback."""
 
+from django.utils.translation import gettext_noop
 from django.db import models
 
 from .models_import_job import TenantImportJob
@@ -8,14 +9,14 @@ from .models_import_job import TenantImportJob
 class TenantImportObject(models.Model):
     class BucketKind(models.TextChoices):
         PRIVATE = "private", "Private"
-        PUBLIC_IMAGE = "public_image", "Public image"
+        PUBLIC_IMAGE = "public_image", gettext_noop("Public image")
 
     class State(models.TextChoices):
         STAGED = "staged", "Staged"
         PROMOTED = "promoted", "Promoted"
         VERIFIED = "verified", "Verified"
         FAILED = "failed", "Failed"
-        ROLLED_BACK = "rolled_back", "Rolled back"
+        ROLLED_BACK = "rolled_back", gettext_noop("Rolled back")
 
     job = models.ForeignKey(
         TenantImportJob,
@@ -49,4 +50,5 @@ class TenantImportObject(models.Model):
         indexes = [
             models.Index(fields=("job", "state"), name="timport_obj_job_state_idx"),
             models.Index(fields=("state", "updated_at"), name="timport_obj_state_time_idx"),
+            models.Index(fields=("bucket_kind", "target_key"), name="timport_obj_target_idx"),
         ]

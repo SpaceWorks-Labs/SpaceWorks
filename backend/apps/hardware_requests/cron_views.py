@@ -7,7 +7,9 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.ip_rules import parse_address
 from apps.hardware_requests.services_return_reminders import run_return_reminders
+from apps.operations.sweep_isolation import fails_once
 
 
 ReturnReminderCronResponseSerializer = inline_serializer(
@@ -19,6 +21,20 @@ ReturnReminderCronResponseSerializer = inline_serializer(
 )
 
 
+def _secret_is_safe_in_transit(request):
+    """HTTPS, or a scheduler inside the deployment talking straight to the backend port.
+
+    `api/v1/internal/` skips the HTTPS redirect for in-network callers, so a scheduler set up with `http://` from
+    outside would otherwise keep working and send the secret in the clear (aud-security P2-F20).
+    """
+    if request.is_secure():
+        return True
+    if request.headers.get("X-Forwarded-For") or request.headers.get("X-Forwarded-Proto"):
+        return False
+    peer = parse_address(request.META.get("REMOTE_ADDR"))
+    return peer is not None and (peer.is_private or peer.is_loopback)
+
+
 class ReturnReminderCronView(APIView):
     authentication_classes = []
     permission_classes = [AllowAny]
@@ -26,6 +42,7 @@ class ReturnReminderCronView(APIView):
 
     @extend_schema(
         tags=["Health"],
+        summary="Run return reminders",
         auth=[],
         request=None,
         responses={
@@ -33,7 +50,7 @@ class ReturnReminderCronView(APIView):
                 response=ReturnReminderCronResponseSerializer,
                 description="Return reminder run result.",
             ),
-            403: OpenApiResponse(description="Invalid cron secret."),
+            403: OpenApiResponse(description="Invalid cron secret, or a request from outside the deployment without HTTPS."),
             404: OpenApiResponse(description="Cron endpoint is not configured."),
         },
     )
@@ -45,7 +62,9 @@ class ReturnReminderCronView(APIView):
         # constant_time_compare encodes both sides, so a non-ASCII header is a plain
         # mismatch (403) rather than the TypeError -> 500 that compare_digest(str, str)
         # raises on any character outside ASCII.
-        if not constant_time_compare(provided, secret):
+        if not _secret_is_safe_in_transit(request) or not constant_time_compare(provided, secret):
             return Response(status=403)
-        result = run_return_reminders()
+        # The caller gets its counts. What failed is logged and told; the claims keep a second call from mailing twice.
+        with fails_once(raising=False):
+            result = run_return_reminders()
         return Response(result, status=200)

@@ -1,37 +1,10 @@
-import React from "react";
-import ReactDOM from "react-dom/client";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { BrowserRouter } from "react-router-dom";
-
-import App from "./App";
-import { PwaRegistration } from "./components/PwaRegistration";
-import { ToastHost } from "./components/ui/ToastHost";
+// The page's entry file: first the language, then the app (decision 2372). Keep every other import in startApp.tsx, or
+// its labels are fixed in English before the reader's catalogue is here. scripts/start-preload.ts lets the browser
+// fetch the app beside this file, so nobody waits for a second round trip.
+import { t } from "@lingui/core/macro";
 import "./index.css";
-import { cleanupLegacyAccessToken } from "./lib/api";
-import { queryClient } from "./lib/queryClient";
-import { TenantProvider } from "./lib/tenant";
-import { initializeTheme } from "./lib/theme";
-import { pruneExpiredOfflineStates } from "./features/staff/eventCheckInOfflineStore";
-import { listQueues } from "./features/kiosk/offlineQueueStore";
-import { replayQueue } from "./features/kiosk/kioskReplayClient";
+import { startLocale } from "./lib/i18n";
+import { startProblem } from "./lib/startProblem";
 
-initializeTheme();
-cleanupLegacyAccessToken();
-void pruneExpiredOfflineStates().catch(() => undefined);
-void listQueues().then(async (queues) => {
-  for (const queue of queues) await replayQueue(queue.scope);
-}).catch(() => undefined);
-
-ReactDOM.createRoot(document.getElementById("root") as HTMLElement).render(
-  <React.StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <TenantProvider>
-        <BrowserRouter>
-          <PwaRegistration />
-          <ToastHost />
-          <App />
-        </BrowserRouter>
-      </TenantProvider>
-    </QueryClientProvider>
-  </React.StrictMode>,
-);
+void startLocale().then(() => import("./startApp"))
+  .catch((error: unknown) => startProblem(error, t`This page could not be loaded. Check your connection and try again.`, t`Reload`));

@@ -4,6 +4,8 @@ from dataclasses import dataclass, field
 
 from django.apps import apps
 
+from .alert_rooms_left_out import ROOM, has_secret_address
+from .document_people import collect_document_people
 from .omitted_fields import OMITTED_FIELD_RECONSTRUCTIONS, OmittedFieldDisposition
 from .closure_references import (
     CROSS_TENANT_DEPENDENT_REFERENCES,
@@ -12,7 +14,9 @@ from .closure_references import (
     MissingReferenceDisposition,
 )
 from .row_conditions import condition_matches
+from .soft_references import needs_one_that_stays_behind
 from .target_projection import ROW_POLICIES, RowDisposition, SEEDED_RESOLUTIONS
+from apps.backup.capture_managers import every_row
 
 
 @dataclass
@@ -52,6 +56,9 @@ def source_pk(model_or_label, row):
 
 
 def row_disposition(model_label, row, references):
+    gone = getattr(references, "left_out", {}).get(model_label)  # decision 2374, organization_links
+    if gone and str(source_pk(model_label, row)) in gone:
+        return "drop"
     policy = ROW_POLICIES.get(model_label)
     if policy is not None and condition_matches(policy.condition, row):
         if policy.disposition is RowDisposition.PRESERVE_LIVE:
@@ -61,10 +68,10 @@ def row_disposition(model_label, row, references):
         if policy.disposition is RowDisposition.DROP:
             return "drop"
 
-    # This omitted credential applies only to webhook destinations. Other channel
-    # rows legally reconstruct the irrelevant column as an empty string.
-    if model_label == "integrations.NotificationDestination":
-        if row.get("channel") == "webhook":
+    # This omitted credential applies to every room that is a web address. A Telegram
+    # row legally reconstructs the irrelevant column as an empty string.
+    if model_label == ROOM:
+        if has_secret_address(row):
             return "drop"
     elif any(
         label == model_label and disposition is OmittedFieldDisposition.DROP_ROW
@@ -112,11 +119,13 @@ def row_disposition(model_label, row, references):
         model_label, source_pk(model_label, row), "source_makerspace"
     ):
         return "drop"
-    if model_label == "payments.Payment" and references.get(
-        model_label, source_pk(model_label, row), "subject_id"
-    ):
-        return "drop"
     return "insert"
+
+
+def leave_out(label, source_id, references, accounting):
+    """The one way to drop an archived row: counted, and remembered, so that nothing asks for its number here."""
+    references.left_out.setdefault(label, set()).add(str(source_id))
+    accounting.increment("dropped", label)
 
 
 def preallocate_model(
@@ -138,19 +147,20 @@ def preallocate_model(
 
             decision = decision_for_source_user(job, row["user_id"])
             if decision.membership_disposition == decision.MembershipDisposition.NO_MEMBERSHIP:
-                accounting.increment("dropped", label)
+                leave_out(label, source_pk(model, row), references, accounting)
                 continue
         disposition = row_disposition(label, row, references)
-        if disposition == "drop":
-            accounting.increment("dropped", label)
+        if disposition == "drop" or needs_one_that_stays_behind(model, row, references):
+            leave_out(label, source_pk(model, row), references, accounting)
             continue
         required_identities.add_row(model, row)
+        collect_document_people(required_identities, model, row)
         resolved_pk = _seeded_target_pk(label, row, target)
         if resolved_pk is not None:
             pk_map.add_many(model, [(source_pk(model, row), resolved_pk)])
             accounting.increment("resolved", label)
         elif disposition == "resolve":
-            accounting.increment("dropped", label)
+            leave_out(label, source_pk(model, row), references, accounting)
         else:
             source_ids.append(source_pk(model, row))
             if len(source_ids) == 1_000:
@@ -177,7 +187,7 @@ def _seeded_target_pk(label, row, target):
         if row.get("makerspace") or row.get("makerspace_id"):
             return None
         lookup["makerspace_id"] = None
-    match = model.objects.filter(**lookup).first()
+    match = every_row(model).filter(**lookup).first()
     if match is None:
         return None
     for name in resolution.definition_fingerprint_fields:

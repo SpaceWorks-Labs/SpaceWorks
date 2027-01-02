@@ -3,6 +3,7 @@ from io import BytesIO, StringIO
 
 from django.http import HttpResponse
 from openpyxl import Workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 
 
 def csv_response(rows, filename):
@@ -34,6 +35,8 @@ def _xlsx_cell(value):
 
     if isinstance(value, _dt) and value.tzinfo is not None:
         return value.replace(tzinfo=None)
+    if isinstance(value, str):
+        value = ILLEGAL_CHARACTERS_RE.sub("", value)
     return _export_cell(value)
 
 

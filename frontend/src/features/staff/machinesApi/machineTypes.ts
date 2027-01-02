@@ -1,10 +1,14 @@
 import { staffRequest } from "../../../lib/api";
 import type {
-  MachineTypePricing,
+  MachineTypePricing as PricingRow,
   MachineTypePricingList,
-  MachineTypePricingSet,
+  MachineTypePricingSet as PricingSet,
 } from "../../../generated/api";
 import type { MachineCollection, MachineType, MachineTypeCapabilityConfig } from "./types";
+
+/** `updated_at` goes back as `expected_updated_at`: the server answers 409 `stale_version` when a colleague saved in between (screens-02b-r3 F1). */
+export type MachineTypePricing = PricingRow & { updated_at?: string | null };
+export type MachineTypePricingSet = PricingSet & { expected_updated_at?: string | null };
 
 // Mirrors backend `printer_capabilities.is_printer_type`: the built-in printer is the GLOBAL
 // type, not merely one slugged `3d_printer`. A makerspace may legally create a local type with
@@ -39,7 +43,7 @@ export function updateMachineType(
 }
 
 export function getMachineTypePricing(makerspaceId: number) {
-  return staffRequest<MachineTypePricingList>(`/admin/makerspace/${makerspaceId}/machine-type-pricing`);
+  return staffRequest<Omit<MachineTypePricingList, "results"> & { results: MachineTypePricing[] }>(`/admin/makerspace/${makerspaceId}/machine-type-pricing`);
 }
 
 export function setMachineTypePricing(

@@ -1,15 +1,18 @@
 """Loan ladder source for F1. No addresses or payloads persist in schedule rows."""
 
+from django.utils.translation import gettext
 from datetime import timedelta
 
 from itertools import islice
 
 from apps.accounts import rbac
 from apps.hardware_requests.models import HardwareRequest
-from apps.hardware_requests.renewal_workflow import ACTIVE_LOAN_STATUSES
+from apps.integrations.notify import NotificationResult
 from apps.makerspaces.models_loan_policy import MakerspaceLoanPolicy
 from apps.operations.models_reminders import ReminderSchedule
 from apps.operations.reminder_types import ReminderMessage, ReminderSource, ReminderSubject
+from apps.hardware_requests.constants import ACTIVE_LOAN_STATUSES
+from apps.operations.reminder_types import superseded
 
 
 def _rows(model, makerspace):
@@ -28,6 +31,8 @@ def _offsets(policy, kind):
 
 
 def _discover(makerspace, now, limit, local_tz, *, kind, source):
+    if limit <= 0:
+        return
     policy = _rows(MakerspaceLoanPolicy, makerspace).first()
     if policy is None:
         return
@@ -43,6 +48,8 @@ def _discover(makerspace, now, limit, local_tz, *, kind, source):
     # Completed older subjects must not crowd out later eligible borrowers.
     iterator = rows.iterator(chunk_size=200)
     while page := list(islice(iterator, 200)):
+        from apps.operations.cloud_jobs import bounded
+        bounded.check()
         completed = {}
         for subject, offset in _rows(ReminderSchedule, makerspace).filter(
             source=source, subject__in=[_subject(loan) for loan in page], kind=kind,
@@ -71,7 +78,7 @@ def discover_escalation(makerspace, now, limit, local_tz):
     return _discover(makerspace, now, limit, local_tz, kind="escalation", source="loans.escalation")
 
 
-def _current(makerspace, reminder):
+def _current(makerspace, reminder, now=None):
     policy = _rows(MakerspaceLoanPolicy, makerspace).first()
     if policy is None or reminder.offset_seconds not in _offsets(policy, reminder.kind):
         return None
@@ -83,43 +90,61 @@ def _current(makerspace, reminder):
         return None
     if reminder.kind == "borrower" and reminder.offset_seconds == 0 and loan.return_reminder_sent_at:
         return None
+    # After a pause several steps are due together: only the latest one is sent (decision 2398).
+    if now is not None and superseded(reminder.offset_seconds, _offsets(policy, reminder.kind), loan.return_due_at, now):
+        return None
     return loan
 
 
+def reminder_line(loan, now, local_tz):
+    """One whole translatable sentence per variant, naming the items, with the date in the ACTIVE locale's format."""
+    from apps.makerspaces.local_time import clock_text
+
+    due = clock_text(local_tz, loan.return_due_at)
+    items = ", ".join(item.product.name for item in loan.items.select_related("product").order_by("product__name"))
+    if now > loan.return_due_at:
+        return gettext("Request #{pk} ({items}) is overdue. It was due back {due}.").format(pk=loan.pk, items=items, due=due)
+    return gettext("Request #{pk} ({items}) is due back {due}.").format(pk=loan.pk, items=items, due=due)
+
+
 def build_reminder(makerspace, reminder, now, local_tz):
-    loan = _current(makerspace, reminder)
+    from config.locale_resolution import override_for
+
+    loan = _current(makerspace, reminder, now)
     if loan is None:
         return None
-    due = loan.return_due_at.astimezone(local_tz).strftime("%Y-%m-%d %H:%M %Z (%z)")
     overdue = now > loan.return_due_at
-    title = "Overdue loan escalation" if reminder.kind == "escalation" else "Loan return reminder"
+    # The borrower's line is read by the borrower: their language, else the space's (decision 2131).
+    with override_for(user=None if reminder.kind == "escalation" else loan.requester, makerspace=makerspace.pk):
+        title = str(gettext("Overdue loan escalation") if reminder.kind == "escalation"
+                    else gettext("Loan return reminder"))
+        body = str(reminder_line(loan, now, local_tz))
     return ReminderMessage(
         title=title, event="loan.overdue_escalated" if reminder.kind == "escalation" else "loan.return_reminder",
-        body=f"Request #{loan.pk} {'is overdue' if overdue else 'is due for return'}; return by {due}.",
-        level="warning" if overdue else "info",
+        body=body, level="warning" if overdue else "info",
     )
 
 
 def dispatch_reminder(makerspace, reminder, message, now, local_tz):
     from apps.hardware_requests.loan_reminder_notifications import deliver_loan_reminder
-    from apps.notifications.emit import emit_notification
 
     # Revalidate after the shared source gate too, just before outbound delivery.
-    loan = _current(makerspace, reminder)
+    loan = _current(makerspace, reminder, now)
     if loan is None:
-        return
+        return NotificationResult(scheduled=False)
     result = deliver_loan_reminder(makerspace, loan, reminder, message, local_tz)
-    if reminder.kind == "escalation":
-        emit_notification(makerspace, title=message.title, event=message.event,
-                          body=message.body, level=message.level)
-    elif reminder.offset_seconds == 0 and result.delivered_counts.get("email"):
+    # Escalations already reserve staff-only envelopes. A legacy feed mirror
+    # would create a second staff alert outside that source-backed identity.
+    if reminder.kind == "borrower" and reminder.offset_seconds == 0 and result and result.scheduled:
         _rows(HardwareRequest, makerspace).filter(pk=loan.pk, return_due_at=reminder.due_at).update(
             return_reminder_sent_at=now,
         )
-    if result.failed_counts:
+    if result is None:
         # The claim remains permanent even when delivery fails. Preserve that
         # at-most-once rule, but expose the failure to F1 instead of recording success.
+        # None means the adapter itself failed and rolled back its savepoint.
         raise RuntimeError("Loan reminder delivery failed.")
+    return result
 
 
 LOAN_REMINDER_SOURCES = (

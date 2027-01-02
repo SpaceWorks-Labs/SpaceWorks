@@ -46,15 +46,16 @@ class ExternalSchedulerCallbacks:
         try:
             completed = subprocess.run(
                 [self.executable, action],
-                input=json.dumps(payload, sort_keys=True, separators=(",", ":")),
-                text=True,
+                input=json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("utf-8"),
                 capture_output=True,
                 check=True,
                 timeout=self.timeout_seconds,
                 close_fds=True,
             )
-            response = json.loads(completed.stdout)
-        except (OSError, subprocess.SubprocessError, json.JSONDecodeError) as exc:
+            # Bytes mode: decode here, in this thread, so invalid UTF-8 is refused like any other bad
+            # reply on every platform (text mode decodes in reader threads on Windows).
+            response = json.loads(completed.stdout.decode("utf-8"))
+        except (OSError, subprocess.SubprocessError, UnicodeDecodeError, json.JSONDecodeError) as exc:
             raise TenantRestoreRefused(
                 f"External scheduler {action} callback failed or timed out."
             ) from exc

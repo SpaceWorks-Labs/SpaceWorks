@@ -1,3 +1,4 @@
+import { t } from "@lingui/core/macro";
 import { Badge } from "../../components/ui";
 import type { WarrantyStatus } from "./warrantyApi";
 
@@ -8,13 +9,13 @@ const statusTone: Record<WarrantyStatus, "success" | "warn" | "danger" | "neutra
   expired: "danger",
 };
 
-const statusLabel: Record<WarrantyStatus, string> = {
-  unknown: "Uncovered / no warranty",
-  active: "Active",
-  expiring_soon: "Expiring soon",
-  expired: "Expired",
-};
+const statusLabels = (): Record<WarrantyStatus, string> => ({
+  unknown: t`Uncovered / no warranty`,
+  active: t`Active`,
+  expiring_soon: t`Expiring soon`,
+  expired: t`Expired`,
+});
 
 export function WarrantyStatusBadge({ status }: { status: WarrantyStatus }) {
-  return <Badge tone={statusTone[status]}>{statusLabel[status]}</Badge>;
+  return <Badge tone={statusTone[status]}>{statusLabels()[status]}</Badge>;
 }

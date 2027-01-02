@@ -1,8 +1,10 @@
+from apps.inventory.availability_quarantine import assert_asset_not_quarantined
 from apps.inventory.availability_stock import save_stock_change
 from django.db import connection
 from django.db.models import Count
+from django.utils.translation import gettext
 
-from apps.inventory.availability_types import InsufficientStock
+from apps.inventory.availability_types import InsufficientStock, UnitReserved
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
 
 
@@ -33,6 +35,14 @@ def reconcile_individual_product_from_assets(product):
         if bucket:
             counts[bucket] += row["count"]
 
+    # An accepted request or waitlist offer holds a unit in the reserved BUCKET while its asset row stays AVAILABLE
+    # until handover (nothing sets the RESERVED status). Rebuilding from the rows alone would erase that hold and
+    # the later issue would fail on "insufficient reserved stock"; keep it, capped to the units that exist.
+    asset_reserved = counts["reserved_quantity"]
+    held = min(max(product.reserved_quantity - asset_reserved, 0), counts["available_quantity"])
+    counts["reserved_quantity"] += held
+    counts["available_quantity"] -= held
+
     total = sum(counts.values())
     changed = []
     for field, value in counts.items():
@@ -48,7 +58,43 @@ def reconcile_individual_product_from_assets(product):
     return product
 
 
-def move_asset_status(asset, new_status):
+def restore_quantity_tracking(product, retired_unit_count):
+    """Restore quantity tracking on the locked product after its units are retired."""
+    product.tracking_mode = TrackingMode.QUANTITY
+    fields = ["tracking_mode", "updated_at"]
+    # Legacy individual products with no units have only their stored buckets.
+    if retired_unit_count:
+        product.available_quantity = product.total_quantity = retired_unit_count
+        fields += ["available_quantity", "total_quantity"]
+    save_stock_change(product, update_fields=fields)
+
+
+def return_loaned_assets(asset_ids, makerspace_id, *, quarantined=False):
+    """Flip the serialized assets of a returned loan to available or quarantine.
+
+    Status only: the product buckets were already moved by the request-item return
+    (`return_to_available`), exactly as for a staff direct-loan return. Locks the asset
+    rows and touches only those still ISSUED, so an asset moved to maintenance/damaged
+    during the loan is never overwritten. Caller must be inside transaction.atomic().
+    """
+    if not connection.in_atomic_block:
+        raise RuntimeError("return_loaned_assets must be called inside transaction.atomic().")
+    assets = list(
+        InventoryAsset.objects.select_for_update()
+        .filter(
+            pk__in=[int(asset_id) for asset_id in asset_ids or []],
+            makerspace_id=makerspace_id,
+            status=InventoryAsset.Status.ISSUED,
+        )
+        .order_by("pk")
+    )
+    for asset in assets:
+        asset.status = InventoryAsset.Status.MAINTENANCE if quarantined else InventoryAsset.Status.AVAILABLE
+        asset.save(update_fields=["status", "updated_at"])
+    return assets
+
+
+def move_asset_status(asset, new_status, *, settling_report=False):
     """Move one serialized asset between product quantity buckets.
 
     The caller must already be inside transaction.atomic() and hold the asset row
@@ -59,6 +105,8 @@ def move_asset_status(asset, new_status):
     old_status = asset.status
     if old_status == new_status:
         return asset
+    if not settling_report:
+        assert_asset_not_quarantined(asset)
     old_bucket = ASSET_QUANTITY_BUCKETS.get(old_status)
     new_bucket = ASSET_QUANTITY_BUCKETS.get(new_status)
     if old_bucket is None or new_bucket is None:
@@ -69,6 +117,10 @@ def move_asset_status(asset, new_status):
     product = InventoryProduct.objects.select_for_update().get(pk=asset.product_id)
     reconcile_individual_product_from_assets(product)
     old_value = getattr(product, old_bucket)
+    if old_value < 1 and old_status == InventoryAsset.Status.AVAILABLE and product.reserved_quantity > 0:
+        raise UnitReserved(
+            f"Product {product.pk} has no spare unit on the shelf: every available unit is held by an accepted request or offer."
+        )
     if old_value < 1:
         raise InsufficientStock(
             f"Product {product.pk} has no {old_bucket} stock to move."
@@ -79,3 +131,14 @@ def move_asset_status(asset, new_status):
     asset.status = new_status
     asset.save(update_fields=["status", "updated_at"])
     return asset
+
+
+def retire_individual_asset(asset, product):
+    """Write off an eligible unit with both its asset and product rows locked."""
+    assert_asset_not_quarantined(asset)
+    reconcile_individual_product_from_assets(product)
+    if asset.status == InventoryAsset.Status.AVAILABLE and product.available_quantity == 0:
+        raise UnitReserved(gettext("Every unit on the shelf is held by an accepted request or offer."))
+    asset.status = InventoryAsset.Status.RETIRED
+    asset.save(update_fields=["status", "updated_at"])
+    reconcile_individual_product_from_assets(product)

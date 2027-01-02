@@ -6,6 +6,7 @@ append-only ``DeviceEvent``. Every status/key change goes through the named serv
 ``services_enrollment`` / ``services_identity`` -- there is no serializer or admin write.
 """
 
+from django.utils.translation import gettext_noop
 import uuid
 
 from django.conf import settings
@@ -19,11 +20,12 @@ from apps.makerspaces.models import Makerspace
 class Device(models.Model):
     class Kind(models.TextChoices):
         PRINTER = "printer", "Printer"
-        LABEL_PRINTER = "label_printer", "Label printer"
+        LABEL_PRINTER = "label_printer", gettext_noop("Label printer")
         GENERIC = "generic", "Generic"
+        ADAPTER = "adapter", gettext_noop("Device adapter")
 
     class Status(models.TextChoices):
-        PENDING = "pending", "Pending enrollment"
+        PENDING = "pending", gettext_noop("Pending enrollment")
         ACTIVE = "active", "Active"
         REVOKED = "revoked", "Revoked"
 
@@ -44,7 +46,7 @@ class Device(models.Model):
     key_version = models.PositiveIntegerField(default=0)
     last_seen_at = models.DateTimeField(null=True, blank=True)
     offline_threshold_seconds = models.PositiveIntegerField(default=300)
-    # Reserved for phase 7d (scheduled offline detection); 7a never writes them.
+    # The offline scan opens the edge and the next signed activity clears it.
     offline_since = models.DateTimeField(null=True, blank=True)
     offline_notified_at = models.DateTimeField(null=True, blank=True)
     created_by = models.ForeignKey(

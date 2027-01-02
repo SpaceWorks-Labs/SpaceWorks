@@ -1,4 +1,6 @@
+from django.utils.translation import gettext, gettext_lazy
 from django.conf import settings
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema
 from rest_framework.response import Response
@@ -7,6 +9,7 @@ from apps.audit import services as audit
 
 from . import cutover, pairing
 from .deployment_keys import public_deployment_identity
+from .models_import_job import TenantImportJob
 from .models_protocol import MigrationPairing, TenantMigrationExportJob
 from .serializers import (
     CutoverOutcomeSerializer,
@@ -15,14 +18,15 @@ from .serializers import (
     PairingCreateSerializer,
     PairingSerializer,
 )
+from .import_expiry import with_abort_state
 from .services_export_job import claim_completed_export
 from .views_admission_export import MigrationAPIView
 from .views_common import AUTH_ERRORS, CONFLICT, FIELD_ERRORS, NOT_FOUND, protocol_error
 from .views_import import _job
 
 ARCHIVE_WARNING = (
-    "Migration does not delete the source tenant. Cutover archives it through the "
-    "two-key receipt flow, and archives are outside the purge guarantee."
+    gettext_lazy("Migration does not delete the source tenant. Cutover archives it through the "
+    "two-key receipt flow, and archives are outside the purge guarantee.")
 )
 
 
@@ -34,7 +38,7 @@ class DeploymentIdentityView(MigrationAPIView):
         if not identity["age_recipient"]:
             return Response(
                 {
-                    "detail": "The target migration age recipient is not configured.",
+                    "detail": gettext("The target migration age recipient is not configured."),
                     "code": "age_recipient_not_configured",
                 },
                 status=409,
@@ -49,7 +53,7 @@ class DeploymentIdentityView(MigrationAPIView):
 class MigrationPairingListCreateView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="List pinned migration pairings", responses={200: PairingSerializer(many=True), **AUTH_ERRORS})
     def get(self, request):
-        rows = MigrationPairing.objects.all()[:20]
+        rows = with_abort_state(MigrationPairing.objects.all())[:20]
         audit.record(
             request.user, "tenant_migration.pairings_read", target=request.user,
             meta={"pairing_count": len(rows), "format_version": 1},
@@ -64,6 +68,7 @@ class MigrationPairingListCreateView(MigrationAPIView):
             row = pairing.approve_pairing(actor=request.user, **serializer.validated_data)
         except Exception as exc:
             return protocol_error(exc)
+        row = with_abort_state(MigrationPairing.objects.filter(pk=row.pk)).get()
         return Response(PairingSerializer(row).data, status=201)
 
 
@@ -89,10 +94,8 @@ class SourceArchiveView(MigrationAPIView):
     def post(self, request, makerspace_id, pairing_id):
         space = self.makerspace
         pair = get_object_or_404(MigrationPairing, pk=pairing_id)
-        get_object_or_404(
-            TenantMigrationExportJob.objects.select_related("export_job"),
-            export_job__makerspace=space, archive_digest=pair.archive_digest,
-        )
+        if pair.source_tenant_id != str(space.pk):
+            raise Http404()
         try:
             receipt = cutover.retire_source(pairing=pair, makerspace=space, actor=request.user)
         except Exception as exc:
@@ -106,9 +109,10 @@ class TargetActivateView(MigrationAPIView):
         import_job = _job(request.user, job_id)
         serializer = CutoverReceiptRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        pair = get_object_or_404(MigrationPairing, pk=pairing_id)
         try:
             receipt = cutover.activate_target(
-                pairing=get_object_or_404(MigrationPairing, pk=pairing_id),
+                pairing=pair,
                 import_job=import_job,
                 receipt_envelope=serializer.validated_data["receipt"], actor=request.user,
             )
@@ -120,10 +124,14 @@ class TargetActivateView(MigrationAPIView):
 class TargetAbortView(MigrationAPIView):
     @extend_schema(tags=["Tenant migration"], summary="Abort an importing target and issue its signed proof", request=None, responses={200: CutoverOutcomeSerializer, 404: NOT_FOUND, 409: CONFLICT, **AUTH_ERRORS})
     def post(self, request, job_id, pairing_id):
-        import_job = _job(request.user, job_id)
+        pair = get_object_or_404(MigrationPairing, pk=pairing_id)
+        import_job = TenantImportJob.objects.filter(pk=job_id).first()
+        # An expired import may be gone, but the source still needs its abort receipt.
+        if import_job is None and pair.migration_id != job_id:
+            raise Http404()
         try:
             receipt = cutover.abort_target(
-                pairing=get_object_or_404(MigrationPairing, pk=pairing_id),
+                pairing=pair,
                 import_job=import_job, actor=request.user,
             )
         except Exception as exc:
@@ -136,9 +144,10 @@ class SourceRecoverView(MigrationAPIView):
     def post(self, request, makerspace_id, pairing_id):
         serializer = CutoverReceiptRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        pair = get_object_or_404(MigrationPairing, pk=pairing_id)
         try:
             receipt = cutover.reopen_source(
-                pairing=get_object_or_404(MigrationPairing, pk=pairing_id),
+                pairing=pair,
                 makerspace=self.makerspace,
                 receipt_envelope=serializer.validated_data["receipt"], actor=request.user,
             )

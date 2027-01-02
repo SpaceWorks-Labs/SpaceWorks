@@ -1,0 +1,24 @@
+{
+  "member": {
+    "form": { "schema_version": 2, "form_id": "registration-4", "revision": 2 },
+    "answers": { "team": "Otters", "track": { "option_id": "hw" }, "board": "ESP32" },
+    "derivations": {
+      "age": {
+        "source": { "kind": "inline_dob", "date_of_birth": "2010-05-12" },
+        "reviewed_event_date_revision": 1,
+        "reviewed_as_of_date": "2036-11-01"
+      }
+    },
+    "save_choices": { "date_of_birth": false },
+    "saved_detail_versions": { "date_of_birth": 0 },
+    "event_date_revision": 1
+  },
+  "staff": {
+    "member_id": 11,
+    "form": { "schema_version": 2, "form_id": "registration-4", "revision": 2 },
+    "answers": { "team": "Otters", "track": { "option_id": "sw" }, "school": "Maker College" },
+    "derivations": {},
+    "save_choices": { "institution": false },
+    "saved_detail_versions": {}
+  }
+}

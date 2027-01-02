@@ -1,7 +1,8 @@
 from contextlib import contextmanager
+from contextvars import ContextVar
 
 import psycopg2
-from django.db import connection, connections, transaction
+from django.db import connection
 
 from apps.tenant_migration.gate_errors import SourceMigrationGateUnavailable
 
@@ -11,6 +12,11 @@ from apps.tenant_migration.gate_errors import SourceMigrationGateUnavailable
 # the PII operation setting rather than this namespace.
 SOURCE_GATE_LOCK_NAMESPACE = 734_310
 UNSCOPED_WRITER_LOCK_KEY = 0
+_boundaries = ContextVar("source_gate_open_boundaries", default=())
+
+
+def is_tenant_lock_key(value):
+    return isinstance(value, int) and 0 < value <= 2**31 - 1
 
 
 def acquire_shared(makerspace_id):
@@ -21,20 +27,25 @@ def acquire_exclusive(makerspace_id):
     _execute_transaction("pg_advisory_xact_lock", makerspace_id)
 
 
-def acquire_unscoped_writer_shared():
-    _execute_transaction(
-        "pg_advisory_xact_lock_shared", UNSCOPED_WRITER_LOCK_KEY
-    )
-
-
 def acquire_unscoped_writer_exclusive():
     _execute_transaction("pg_advisory_xact_lock", UNSCOPED_WRITER_LOCK_KEY)
 
 
 def try_acquire_exclusive(makerspace_id):
+    return _try_transaction("pg_try_advisory_xact_lock", makerspace_id)
+
+
+def try_acquire_shared(makerspace_id):
+    """For a sweep: a space whose gate is being moved right now is left for the next run, not waited for."""
+    return _try_transaction("pg_try_advisory_xact_lock_shared", makerspace_id)
+
+
+def _try_transaction(function, makerspace_id):
+    if not connection.in_atomic_block:
+        raise RuntimeError("Source migration locks require an atomic transaction.")
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT pg_try_advisory_xact_lock(%s, %s)",
+            f"SELECT {function}(%s, %s)",
             [SOURCE_GATE_LOCK_NAMESPACE, int(makerspace_id)],
         )
         return bool(cursor.fetchone()[0])
@@ -60,9 +71,32 @@ def shared_boundary(makerspace_id):
     lock = _BoundarySharedLock(makerspace_id)
     try:
         lock.acquire()
-        yield lock
+        token = _boundaries.set(_boundaries.get() + (lock,))
+        try:
+            yield lock
+        finally:
+            _boundaries.reset(token)
     finally:
         lock.release()
+
+
+def holds_shared(key):
+    """Whether this context already holds the shared lock on a boundary connection.
+
+    Ask before taking it again on another connection: that second request queues behind a waiting exclusive
+    one, which waits for the first hold, and PostgreSQL sees no cycle.
+    """
+    return any(lock.acquired and lock.makerspace_id == key for lock in _boundaries.get())
+
+
+@contextmanager
+def held_for_storage(makerspace_id):
+    """Keep the space's gate from closing across storage work that runs with no transaction open."""
+    if holds_shared(makerspace_id):
+        yield
+        return
+    with shared_boundary(makerspace_id):
+        yield
 
 
 class _BoundarySharedLock:
@@ -143,18 +177,11 @@ def _new_lock_connection():
     # Bypass Django's connection lifecycle: this transaction exists only to pin
     # one PostgreSQL backend and hold the source-gate advisory lock. Each call
     # must return a distinct connection so nested boundaries remain independent.
-    params = connections["default"].get_connection_params()
-    return psycopg2.connect(**params)
+    from config.cloud_database import django_database_spec
+    return psycopg2.connect(**django_database_spec().kwargs())
 
 
 @contextmanager
 def unscoped_writer_shared_boundary():
     with shared_boundary(UNSCOPED_WRITER_LOCK_KEY):
-        yield
-
-
-@contextmanager
-def shared_transaction(makerspace_id):
-    with transaction.atomic():
-        acquire_shared(makerspace_id)
         yield

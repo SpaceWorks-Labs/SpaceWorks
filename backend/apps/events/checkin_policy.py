@@ -55,6 +55,7 @@ def reported_time_is_valid(reported_at, lease, *, received_at=None):
     )
     return (
         opens_at <= reported_at <= closes_at
+        and _datetime(lease["issued_at"]) <= reported_at
         and reported_at <= expires_at
         and reported_at <= future_limit
     )
@@ -62,6 +63,18 @@ def reported_time_is_valid(reported_at, lease, *, received_at=None):
 
 def sync_is_open(lease, *, now=None):
     return (now or timezone.now()) <= _datetime(lease["sync_deadline"])
+
+
+def require_lease_window(event, lease):
+    from .exceptions import CheckInLeaseWindowChanged
+
+    window = window_for(event)
+    if (
+        window.opens_at != _datetime(lease["scan_opens_at"])
+        or window.closes_at != _datetime(lease["scan_closes_at"])
+        or window.sync_deadline != _datetime(lease["sync_deadline"])
+    ):
+        raise CheckInLeaseWindowChanged()
 
 
 def _datetime(value):

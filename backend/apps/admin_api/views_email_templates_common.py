@@ -1,8 +1,12 @@
+import time
+
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db.models import Q
 from django.http import Http404
+from django.utils.translation import gettext
 from django.shortcuts import get_object_or_404
 from rest_framework import serializers
+from rest_framework.exceptions import NotFound, PermissionDenied
 
 from apps.accounts import rbac
 from apps.integrations.email_streams import (
@@ -19,6 +23,7 @@ from apps.integrations.models import EmailTemplate, MachineTypeEmailTemplate
 from apps.machines import role_scope
 from apps.machines.models import MachineType
 from apps.machines.printer_capabilities import PRINTER_SLUG
+from apps.makerspaces.member_unit_scope import holds_space_wide, require_space_wide_any
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.guards import require_module
 
@@ -28,6 +33,8 @@ from .serializers_email_templates import (
     EmailTemplatePreviewRequestSerializer,
     EmailTemplatePreviewResponseSerializer,
     EmailTemplateUpdateSerializer,
+    LIST_CHECK_SECONDS,
+    template_problem,
 )
 
 STREAM_ACTIONS = {
@@ -39,6 +46,7 @@ STREAM_ACTIONS = {
     "membership": (rbac.Action.MANAGE_MAKERSPACE,),
     "devices": (rbac.Action.MANAGE_DEVICES,),
     "payments": (rbac.Action.MANAGE_MAKERSPACE,),
+    "accounts": (rbac.Action.MANAGE_MAKERSPACE,),
     "stock": (rbac.Action.EDIT_INVENTORY, rbac.Action.MANAGE_PRINTING, rbac.Action.MANAGE_MAKERSPACE),
     "certifications": (rbac.Action.MANAGE_MACHINES, rbac.Action.MANAGE_MAKERSPACE),
 }
@@ -46,25 +54,16 @@ STREAM_ACTIONS = {
 STREAM_MODULES = {
     "events": "events",
     "bookings": "bookings",
-    "maintenance": "maintenance",
+    # Maintenance is the `machines.maintenance` capability since #97 (STREAM_CAPABILITIES).
+    "maintenance": "machines",
     "membership": "membership",
     "devices": "devices",
     # Payments is a core ledger stream: cash-only spaces can edit receipts/reminders.
-    "stock": "procurement",
+    # Stock follows the To-Buy capabilities (STREAM_CAPABILITIES), not a module key.
     "certifications": "machines",
 }
-
-def _stream_module_available(makerspace, stream):
-    key = STREAM_MODULES.get(stream)
-    if key is None:
-        return True
-    try:
-        from apps.makerspaces.platform import module_enabled
-
-        return bool(module_enabled(makerspace, key))
-    except Exception:
-        return True
-
+# A capability stream answers 404 while off; stock follows either To-Buy switch (#97).
+STREAM_CAPABILITIES = {"maintenance": ("machines.maintenance",), "stock": ("inventory.tobuy", "machines.tobuy")}
 
 def _resolve_makerspace(actor, makerspace_id, stream):
     actions = STREAM_ACTIONS.get(stream)
@@ -76,6 +75,8 @@ def _resolve_makerspace(actor, makerspace_id, stream):
         qs = qs.filter(id__in=scope) if scope else qs.none()
     makerspace = qs.first()
     if makerspace is None:
+        if rbac.scope_by_makerspace(actor, Makerspace.objects.all(), makerspace_field="pk").filter(pk=makerspace_id).exists():
+            raise PermissionDenied()
         raise Http404
     if stream == "stock" and email_template_type_scope(actor, makerspace.pk, "printing") is not None and not any(
         rbac.can(actor, action, makerspace.pk)
@@ -87,7 +88,17 @@ def _resolve_makerspace(actor, makerspace_id, stream):
     module_key = STREAM_MODULES.get(stream)
     if module_key is not None:
         require_module(makerspace, module_key)
+    if stream in STREAM_CAPABILITIES:
+        from apps.makerspaces.folded_capabilities import require_any_capability
+        require_any_capability(makerspace, STREAM_CAPABILITIES[stream])
     return makerspace
+
+
+def require_template_write(actor, makerspace, stream):
+    """Decision 2252: wording goes to the whole space, so staff limited to one unit read it only."""
+    require_space_wide_any(actor, makerspace.pk, STREAM_ACTIONS[stream])
+
+
 def email_template_type_scope(actor, makerspace_id, stream):
     """None is unrestricted; a set (including empty) is narrowed type authority.
 
@@ -154,7 +165,7 @@ def _visible_streams(actor, makerspace_id):
     for stream in STREAM_ACTIONS:
         try:
             makerspace = _resolve_makerspace(actor, makerspace_id, stream)
-        except (Http404, serializers.ValidationError):
+        except (Http404, NotFound, PermissionDenied, serializers.ValidationError):  # Unavailable streams stay absent.
             continue
         type_scope = email_template_type_scope(actor, makerspace_id, stream)
         if type_scope is not None and not any(
@@ -177,13 +188,13 @@ def _space_detail_payload(makerspace, stream, audience, key):
     ).first()
     return {
         "stream": stream, "audience": audience, "key": key,
-        "label": entry.label, "description": entry.description, "fields": entry.fields,
+        "label": gettext(entry.label), "description": gettext(entry.description), "fields": entry.fields,
         "subject": row.subject if row else entry.default_subject,
         "text_body": row.text_body if row else entry.default_text,
         "html_body": row.html_body if row else entry.default_html,
         "is_active": row.is_active if row else True, "is_overridden": row is not None,
         "default_subject": entry.default_subject, "default_text": entry.default_text,
-        "default_html": entry.default_html,
+        "default_html": entry.default_html, "problem": template_problem(row),
     }
 
 
@@ -213,13 +224,13 @@ def _type_detail_payload(makerspace, machine_type, stream, audience, key):
     ).first()
     return {
         "stream": stream, "audience": audience, "key": key,
-        "label": entry.label, "description": entry.description, "fields": entry.fields,
+        "label": gettext(entry.label), "description": gettext(entry.description), "fields": entry.fields,
         "subject": row.subject if row else fallback[0],
         "text_body": row.text_body if row else fallback[1],
         "html_body": row.html_body if row else fallback[2],
         "is_active": row.is_active if row else True, "is_overridden": row is not None,
         "default_subject": fallback[0], "default_text": fallback[1],
-        "default_html": fallback[2],
+        "default_html": fallback[2], "problem": template_problem(row),
     }
 
 
@@ -247,27 +258,35 @@ def _list_payload(actor, makerspace, visible_streams):
         for stream in visible_streams
         for audience in TYPE_OVERRIDABLE_AUDIENCES.get(stream, ())
     }
+    editable = {stream for stream in visible_streams
+                if holds_space_wide(actor, makerspace.pk, STREAM_ACTIONS[stream])}
+    deadline = time.monotonic() + LIST_CHECK_SECONDS
     payload = []
     for (stream, audience, key), entry in iter_entries():
-        if stream not in visible_streams:
+        from apps.integrations.notification_catalog_money import template_live
+        if stream not in visible_streams or not template_live(makerspace, stream, key):
+            continue
+        if stream not in editable:  # the list offers only what this person may change
             continue
         type_scope = scopes[stream]
-        can_edit_default = type_scope is None
+        from apps.integrations.notification_catalog_money import template_editable
+        can_edit_default = type_scope is None and template_editable(actor, makerspace, stream, key)
         types = []
         for machine_type in firing_types.get((stream, audience), ()):
             row = type_rows.get((stream, audience, key, machine_type.pk))
             types.append({"id": machine_type.pk, "name": machine_type.name,
                           "is_active": row.is_active if row else True,
-                          "is_overridden": row is not None})
+                          "is_overridden": row is not None, "problem": template_problem(row, deadline=deadline)})
         if not can_edit_default and not types:
             continue
         row = space_rows.get((stream, audience, key))
         # A narrowed actor cannot read the space row. These flags therefore describe no
         # selectable row; per-type flags above drive every badge they can actually see.
         payload.append({
-            "stream": stream, "audience": audience, "key": key, "label": entry.label,
+            "stream": stream, "audience": audience, "key": key, "label": gettext(entry.label),
             "is_active": row.is_active if row and can_edit_default else True,
             "is_overridden": row is not None if can_edit_default else False,
+            "problem": template_problem(row, deadline=deadline) if can_edit_default else "",
             "can_edit_space_default": can_edit_default, "overridable_types": types,
         })
     return sorted(payload, key=lambda item: (item["stream"], item["audience"], item["key"]))

@@ -3,8 +3,15 @@ services:
   frontend:
     profiles: [website-disabled]
   api-edge:
-    image: nginx:alpine
+    image: nginx:1.30.9-alpine
     restart: unless-stopped
+    stop_grace_period: 40s
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: ${SPACEWORKS_EDGE_MEM_LIMIT:-256m}
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "3"}
+    healthcheck: {test: ["CMD-SHELL", "wget -qO- http://127.0.0.1/api/v1/health/ >/dev/null"], interval: 15s, timeout: 5s, retries: 6, start_period: 15s}
     ports:
       - "${API_BIND:-0.0.0.0}:${API_PORT:-80}:80"
     volumes:
@@ -12,5 +19,7 @@ services:
     depends_on:
       backend:
         condition: service_healthy
+        restart: true
       live:
-        condition: service_started
+        condition: service_healthy
+        restart: true

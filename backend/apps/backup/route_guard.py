@@ -17,6 +17,7 @@ RECOVERY_ROUTE_PREFIXES = (
     "/api/v1/auth/refresh",
     "/api/v1/auth/logout",
     "/api/v1/auth/me",
+    "/api/v1/auth/reauth",
     "/api/v1/recovery",
     "/api/v1/admin/platform/restores/",
 )

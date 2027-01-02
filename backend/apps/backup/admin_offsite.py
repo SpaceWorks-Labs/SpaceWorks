@@ -8,9 +8,12 @@ from unfold.admin import ModelAdmin
 
 from apps.audit import services as audit
 from apps.backup.models import BackupDestination, BackupDestinationUpload
+from apps.backup.offsite_retention import last_complete_copies
+from apps.backup.retention import last_complete_until, mark_last_complete
 from apps.backup.serializers_offsite import BackupDestinationSerializer
 from apps.backup.services_offsite import probe_destination, retire_destination
 from config.admin_access import SuperuserOnlyModelAdmin
+from django.utils.translation import gettext_lazy
 
 
 class BackupDestinationForm(forms.ModelForm):
@@ -60,7 +63,7 @@ class BackupDestinationAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         # Retirement wipes secrets while preserving the protected journal.
         return False
 
-    @admin.action(description="Test selected destinations", permissions=["change"])
+    @admin.action(description=gettext_lazy("Test selected destinations"), permissions=["change"])
     def test_destinations(self, request, queryset):
         for destination in queryset:
             if destination.retired_at is not None:
@@ -73,7 +76,7 @@ class BackupDestinationAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
                 messages.SUCCESS if result["ok"] else messages.ERROR,
             )
 
-    @admin.action(description="Retire selected destinations and wipe credentials", permissions=["change"])
+    @admin.action(description=gettext_lazy("Retire selected destinations and wipe credentials"), permissions=["change"])
     def retire_destinations(self, request, queryset):
         for destination in queryset:
             try:
@@ -106,9 +109,20 @@ class BackupDestinationAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 @admin.register(BackupDestinationUpload)
 class BackupDestinationUploadAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
-    list_display = ("destination", "archive_id_snapshot", "scope_snapshot", "state", "attempts", "verified_at", "expires_at", "last_error_code")
+    list_display = ("destination", "archive_id_snapshot", "scope_snapshot", "state", "files_missing", "last_complete_kept_until", "attempts", "verified_at", "expires_at", "last_error_code")
     list_filter = ("destination", "state", "scope_snapshot")
     readonly_fields = tuple(field.name for field in BackupDestinationUpload._meta.fields)
+
+    @admin.display(description=gettext_lazy("Files missing"))
+    def files_missing(self, copy):
+        return copy.files_missing_snapshot
+
+    def get_queryset(self, request):
+        return mark_last_complete(super().get_queryset(request), last_complete_copies())
+
+    @admin.display(description=gettext_lazy("Last complete one, kept until"))
+    def last_complete_kept_until(self, copy):
+        return last_complete_until(copy) if getattr(copy, "is_last_complete", False) else None
 
     def has_add_permission(self, request):
         return False

@@ -1,14 +1,15 @@
-import boto3
+from apps.storage_clients import s3_client
 from botocore.client import Config
 from botocore.exceptions import BotoCoreError, ClientError
+from botocore.parsers import ResponseParserError
 from django.conf import settings
 
-from apps.evidence.image_validation import image_mime_from_bytes
+from apps.evidence.image_validation import image_mime_from_bytes as image_mime_from_bytes
 from apps.evidence.storage import StorageUnavailable
 
 
 def _client():
-    return boto3.client(
+    return s3_client(
         "s3",
         endpoint_url=settings.AWS_S3_ENDPOINT_URL,
         aws_access_key_id=settings.AWS_ACCESS_KEY_ID,
@@ -22,20 +23,11 @@ def _client():
 
 
 def sniff_is_valid_image(object_key):
+    from .public_image_promotion import _snapshot
+    from .public_image_storage import FinalizeResult
+
     try:
-        response = _client().get_object(
-            Bucket=settings.PUBLIC_IMAGE_BUCKET,
-            Key=object_key,
-        )
-        data = response["Body"].read(settings.PUBLIC_IMAGE_MAX_BYTES)
-    except ClientError as exc:
-        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-        code = exc.response.get("Error", {}).get("Code")
-        if status == 404 or code in {"404", "NoSuchKey", "NotFound"}:
-            return False
+        result, _, _ = _snapshot(_client(), object_key, FinalizeResult)
+    except (BotoCoreError, ClientError, OSError, ResponseParserError) as exc:
         raise StorageUnavailable from exc
-    except (BotoCoreError, OSError) as exc:
-        raise StorageUnavailable from exc
-    if not data:
-        return False
-    return image_mime_from_bytes(data) in settings.PUBLIC_IMAGE_ALLOWED_MIME
+    return result.status == "ok"

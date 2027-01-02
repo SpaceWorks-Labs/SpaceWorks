@@ -1,23 +1,8 @@
-"""Training records: which machine types a member has been certified to use.
+"""Historical training types and grants, retained for records and exports (decision 319).
 
-A makerspace defines a ``CertificationType`` per machine type ("Laser cutter
-induction"), and issues a ``CertificationGrant`` to one membership when that member has
-been trained. The gate in ``certifications.py`` reads these two tables; nothing else may
-compute "is this member certified".
-
-Two deliberate shapes:
-
-- **The requirement lives on the type, not the machine.** Training is about a class of
-  hardware, not one serial number, so buying another laser cutter must not silently
-  un-gate it. ``is_required_for_service`` and ``is_required_for_booking`` are separate
-  flags because the two are genuinely different risks: a staff-operated print job needs
-  no member training, while booking the machine to use it yourself does.
-- **A grant is never deleted, and never edited into invalidity.** Revocation sets
-  ``revoked_at``/``revoked_by`` and expiry is a stored ``expires_at`` rather than a
-  recomputation from ``validity_days``, so shortening a type's validity window later
-  cannot retroactively invalidate training that was correctly issued under the old
-  policy. The grant row is the evidence that someone was trained on a date; a delete
-  would erase the accountability trail that justified letting them near the machine.
+Machine access now comes from `access_grants`. The service and booking flags
+record how a certification type was used before the conversion. Each grant
+keeps its original expiry and revocation record as evidence of training.
 """
 
 from django.conf import settings
@@ -26,7 +11,7 @@ from django.utils import timezone
 
 
 class CertificationType(models.Model):
-    """One training requirement a makerspace defines over one machine type."""
+    """One historical training type for a class of machines in a makerspace."""
 
     makerspace = models.ForeignKey(
         "makerspaces.Makerspace",
@@ -40,13 +25,11 @@ class CertificationType(models.Model):
     )
     name = models.CharField(max_length=200)
     description = models.TextField(blank=True)
-    # NULL means "never expires". A stored window rather than a policy the gate
-    # recomputes: see the module docstring.
+    # NULL means no validity limit. Each issued grant keeps its own expiry.
     validity_days = models.PositiveIntegerField(null=True, blank=True)
     is_required_for_service = models.BooleanField(default=False)
     is_required_for_booking = models.BooleanField(default=False)
-    # Soft-delete. Deactivating stops the gate consulting the type while leaving every
-    # issued grant intact, so re-activating does not require re-training everybody.
+    # Historical active state of the training type.
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)

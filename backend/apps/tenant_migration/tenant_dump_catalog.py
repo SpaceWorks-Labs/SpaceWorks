@@ -8,81 +8,31 @@ from django.apps import apps
 
 from .tenant_dump_authority import AUTHORITY_FIELD_OVERRIDES
 from .tenant_dump_field_snapshot import (
-    AUTO_CREATED_FIELD_NAMES,
-    FIRST_PARTY_FIELD_NAMES,
-    THIRD_PARTY_FIELD_NAMES,
-    UNMANAGED_FIELD_NAMES,
+    AUTO_CREATED_FIELD_NAMES, FIRST_PARTY_FIELD_NAMES, THIRD_PARTY_FIELD_NAMES, UNMANAGED_FIELD_NAMES,
 )
 from .tenant_dump_model_catalog import (
-    AUTO_CREATED_TABLE_RULES,
-    FIRST_PARTY_APP_LABELS,
-    FIRST_PARTY_MODEL_RULES,
-    THIRD_PARTY_INSTALLED_APP_LABELS,
-    THIRD_PARTY_MODEL_APP_LABELS,
-    THIRD_PARTY_MODEL_RULES,
-    UNMANAGED_MODEL_RULES,
-    UNOWNED_TABLE_RULES,
+    AUTO_CREATED_TABLE_RULES, FIRST_PARTY_APP_LABELS, FIRST_PARTY_MODEL_RULES, THIRD_PARTY_INSTALLED_APP_LABELS,
+    THIRD_PARTY_MODEL_APP_LABELS, THIRD_PARTY_MODEL_RULES, UNMANAGED_MODEL_RULES, UNOWNED_TABLE_RULES,
 )
-from .tenant_dump_types import (
-    AuthorityDisposition,
-    AuthorityField,
-    ModelDisposition,
-    NoAuthorityField,
-    authority,
-)
+from .tenant_dump_types import AuthorityDisposition, AuthorityField, ModelDisposition, NoAuthorityField, authority
 
 
 class TenantDumpCatalogError(AssertionError):
     pass
 
 
-# SHA-256 of the ordered model/table/field graph produced by ``catalog_schema``.
-# Updating it is an explicit review act; runtime introspection never blesses drift.
-# Re-blessed once for the WHOLE merged model graph: the events programme (series,
-# check-in ledger, feedback, certificates, station credential), the organization layer
-# and the evidence retention state. Neither branch's pinned value describes the merge,
-# so this was recomputed after the merge rather than taken from either side.
-# Re-blessed again after both evidence retention models gained a normal auto primary key
-# so that it can travel with a tenant at all.
-# Re-blessed for the forward plan (2026-09-04): trigger-maintained `search_vector` columns on
-# Event/InventoryProduct/Machine (phase 1, DERIVED on import), MemberCard, CertificationType,
-# CertificationGrant, BookableSpace.machine_type and MemberProfile.show_certifications (phase 5);
-# again for phase 6: Refund, loan settings/deposit_amount, MembershipPlan/Term, InvitationRequest,
-# Makerspace.lapsed_members_cannot_borrow, ReportSchedule/ReportDelivery.
-# Re-blessed for the manual-settlement ledger: `payments.ManualSettlement` is the
-# append-only cash book recording how and when an offline charge was actually paid, so
-# it must travel with the payments it explains.
-# Re-blessed again for `TenantDumpCapture.money_fingerprint_sha256`, which binds a
-# capture to the tenant's unsettled money so publication can refuse a dump the source
-# has since moved past.
-# Re-blessed on integration: phases 11 and 10, the backup lane, Wave-0 offline refunds,
-# the 7a-7d devices chain and the 9a-9e kiosk chain all changed the catalog; recomputed
-# from the merged snapshot.
-# Recompute after merging lane/w1-events, lane/w1-sweeper, lane/w1-profile,
-# lane/w1-rbac and lane/w1-security. Reminder schedules, makerspace profile fields,
-# and MFA credentials/challenges and staff invitations change the merged catalog.
-# lane/w5-lists adds operations.SavedView to the merged snapshot.
-# Merge lane/w5-theme into integration/2026-10 (including lane/w5-lists);
-# the coordinator recomputes the digest after all lanes are integrated.
-# The security models are DROP in portable artifacts; the coordinator pins the digest.
-# Merge lane/w6-platform into integration/2026-10 (including lane/w5-lists and
-# lane/w5-theme); the coordinator recomputes the digest for the merged lanes.
-# Merge lane/w1-membership with integration/2026-10 (including lane/w6-platform,
-# lane/w5-lists and lane/w5-theme); the coordinator recomputes the merged digest.
-# Merge lane/w1-payments with integration/2026-10 (including lane/w1-membership,
-# lane/w6-platform, lane/w5-lists and lane/w5-theme). Billing policy, Payment.due_at
-# and Refund.amends change the catalog; the coordinator recomputes the merged digest.
-# Merge lane/w2-loans with integration/2026-10 (including lane/w1-payments,
-# lane/w1-membership, lane/w6-platform, lane/w5-lists and lane/w5-theme).
-# The coordinator recomputes the digest for the combined loan and policy graph.
-# Merge lane/w2-machines with integration/2026-10 (including lane/w2-loans);
-# the coordinator recomputes the combined machine, maintenance and loan catalog.
-# Merge lane/w2-events with integration/2026-10 (including lane/w2-loans and
-# lane/w2-machines); the coordinator recomputes the merged event/booking catalog.
-# Merge lane/w2-notify with integration/2026-10 (including lane/w2-events,
-# lane/w2-machines and lane/w2-loans); the coordinator recomputes the merged digest.
-# Re-blessed after permanent removal of the deployment updater singleton.
-CATALOG_SCHEMA_SHA256 = "971cdeb8cbf63d0d5461dc51d9085fd7ad6bba7480fcaf638cdd9de392b4b2d7"
+# SHA-256 of the ordered model/table/field graph produced by catalog_schema.
+# Updating it is an explicit review act; runtime introspection never blesses drift. Before re-pinning: reproduce the
+# old value without your change, classify every new model and field, and let validate_field_coverage pass. Why each
+# re-pin happened is in this file's git history, not here.
+CATALOG_SCHEMA_SHA256 = "fb84b02e637b99c6800dbd4d141d000a852ec738a027c76cb5a983da3ca65403"
+
+
+DIGEST_DRIFT_HELP = (
+    "Every portable dump is refused until this is fixed: a model or field was added, renamed or removed. "
+    "Classify it (data_export classification, tenant_migration catalog field snapshot), check that it "
+    "travels or is dropped as intended, then set CATALOG_SCHEMA_SHA256 in tenant_dump_catalog.py to the actual value."
+)
 
 
 def catalog_models(apps_registry=apps):
@@ -247,7 +197,7 @@ def validate_catalog(
     if expected_schema_digest != actual_digest:
         raise TenantDumpCatalogError(
             "Lane D schema/catalog digest drifted; "
-            f"expected={expected_schema_digest}, actual={actual_digest}"
+            f"expected={expected_schema_digest}, actual={actual_digest}. {DIGEST_DRIFT_HELP}"
         )
 
 

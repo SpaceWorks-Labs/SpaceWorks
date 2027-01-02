@@ -11,8 +11,8 @@ from rest_framework.views import APIView
 
 from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
-from apps.audit.services import record
 from apps.machines.models import MachineType, MakerspaceMachineTypePolicy
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.guards import require_module
 from apps.makerspaces.models import Makerspace
 from apps.openapi_errors import errors
@@ -60,11 +60,9 @@ class MachineTypePolicyView(APIView):
     @transaction.atomic
     def put(self, request, makerspace_id, machine_type_id):
         makerspace, machine_type = self.resolve(request.user, makerspace_id, machine_type_id)
+        require_space_wide(request.user, makerspace.pk, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         serializer = MachineTypePolicySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        row, _ = rbac.scope_by_makerspace(request.user, MakerspaceMachineTypePolicy.objects.all()).update_or_create(
-            makerspace=makerspace, machine_type=machine_type, defaults=serializer.validated_data,
-        )
-        record(request.user, "machine_type.policy_updated", makerspace=makerspace,
-               target=row, meta={"fields": sorted(serializer.validated_data)})
+        from apps.machines.policy_settings import update_policy
+        row = update_policy(request.user, makerspace, machine_type, serializer.validated_data)
         return Response(MachineTypePolicySerializer(row).data)

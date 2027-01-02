@@ -1,5 +1,6 @@
 """Serializers for the staff certification-type and grant surfaces."""
 
+from django.utils.translation import gettext
 from contextlib import contextmanager
 
 from django.db import IntegrityError, transaction
@@ -25,7 +26,7 @@ class CertificationTypeSerializer(serializers.ModelSerializer):
         if self.instance:
             rows = rows.exclude(pk=self.instance.pk)
         if rows.exists():
-            raise serializers.ValidationError({"name": "A certification with this name already exists for this machine type."})
+            raise serializers.ValidationError({"name": gettext("A certification with this name already exists for this machine type.")})
         return attrs
 
     class Meta:
@@ -47,6 +48,7 @@ class CertificationTypeSerializer(serializers.ModelSerializer):
         # cleared by DELETE (soft-delete) rather than edited straight to False, so the
         # deactivation is audited as such.
         read_only_fields = ["id", "is_active", "created_at", "updated_at"]
+        extra_kwargs = {"description": {"max_length": 5000}}
 
 
 class CertificationTypeUpdateSerializer(CertificationTypeSerializer):
@@ -79,22 +81,22 @@ class CertificationGrantSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = fields
 
-    def get_member_name(self, obj):
+    def get_member_name(self, obj) -> str:
         user = obj.membership.user
         return user.display_name or user.get_full_name() or user.username
 
-    def get_is_live(self, obj):
+    def get_is_live(self, obj) -> bool:
         return obj.certification_type.is_active and obj.is_active()
 
 
 class CertificationGrantCreateSerializer(serializers.Serializer):
-    membership_id = serializers.IntegerField()
+    membership_id = serializers.IntegerField(min_value=1, max_value=9223372036854775807)
     expires_at = serializers.DateTimeField(required=False, allow_null=True)
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
 
 class CertificationGrantRevokeSerializer(serializers.Serializer):
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=2000)
 
 
 class CertificationTypePageSerializer(serializers.Serializer):
@@ -125,4 +127,4 @@ def certification_type_write():
         constraint = getattr(getattr(exc.__cause__, "diag", None), "constraint_name", None)
         if constraint != "certificationtype_uniq_name":
             raise
-        raise serializers.ValidationError({"name": "A certification with this name already exists for this machine type."}) from exc
+        raise serializers.ValidationError({"name": gettext("A certification with this name already exists for this machine type.")}) from exc

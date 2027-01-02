@@ -1,11 +1,17 @@
 """Safe, bounded protocol failures. Never return or persist raw exception text."""
 
 from django.http import Http404
-from rest_framework.exceptions import PermissionDenied, ValidationError
+from rest_framework.exceptions import APIException, PermissionDenied, ValidationError
 
 from apps.evidence.storage import EvidenceObjectValidationError, StorageUnavailable
+from apps.groupings.eligibility import EligibilityRefused
 from apps.hardware_requests import workflow_errors as errors
+from apps.hardware_requests.loan_eligibility import OverdueLoanBlock
 from apps.inventory.availability import InsufficientStock
+from apps.inventory.event_only import EventOnlyProduct
+from apps.makerspaces.community_policy import CommunityError
+from apps.makerspaces.guards import SurfaceOff
+from apps.makerspaces.guest_pass_policy import GuestPassError
 from apps.presence.guard import MemberPresenceRequired, PresenceRequired, WaiverAcceptanceRequired
 
 
@@ -18,8 +24,8 @@ CATALOG = {
     "lease_expired": (403, "The operator lease is expired or revoked."),
     "station_revoked": (403, "The Station credential is disabled or rotated."),
     "session_mismatch": (403, "The Station session or command owner does not match."),
-    "feature_disabled": (400, "This kiosk feature is disabled."),
-    "module_disabled": (400, "A required kiosk module is disabled."),
+    "feature_disabled": (404, "This kiosk feature is turned off."),
+    "module_disabled": (404, "A required kiosk module is turned off."),
     "permission_revoked": (403, "The operator no longer has permission for this operation."),
     "predecessor_missing": (409, "The immediate predecessor is missing or belongs to another stream."),
     "predecessor_pending": (409, "The preceding command has not succeeded yet."),
@@ -32,10 +38,25 @@ CATALOG = {
     "qr_mismatch": (400, "The scanned QR does not match this handover."),
     "request_state_changed": (409, "The request is no longer in the required state."),
     "loan_state_changed": (409, "The direct loan is no longer in the required state."),
+    "return_recorded_meanwhile": (409, "Another return was recorded for this handover, which this one did not include."),
+    "handout_recorded_meanwhile": (409, "A handout to this borrower was recorded after this one was made."),
     "deposit_unsettled": (409, "The blocking deposit must be settled before issue."),
+    "guest_pass_required": (403, "The borrower needs an active guest pass."),
+    "guest_pass_no_borrow": (403, "The guest pass does not allow borrowing."),
+    "guest_pass_on_site_only": (403, "The guest pass only allows on-site borrowing."),
+    "guest_pass_deposit_required": (403, "The guest pass requires a deposit for this loan."),
     "presence_expired": (403, "The borrower needs an active presence session."),
     "membership_required": (403, "The borrower needs an active membership."),
     "waiver_required": (403, "The borrower must accept the current waiver."),
+    # Borrower-side refusals: they fail this one handover and keep it for recovery; they never stop the Station
+    # queue the way the operator-authority codes above do (persona-fx-lending-r2 F1).
+    "requester_blocked": (403, "The borrower is restricted or suspended."),
+    "overdue_block": (403, "The borrower has an overdue loan; new loans are paused."),
+    # What staff without the right to manage members are told instead of the personal codes (`lending_privacy`).
+    "lending_rules": (403, "The borrower does not meet the lending rules."),
+    "eligibility_refused": (403, "The borrower does not meet the lending rules for an item on this handover."),
+    "minor_refused": (403, "The rules for people under age do not allow this handover."),
+    "event_only_product": (409, "An item on this handover is lent only through an event."),
     "box_scan_required": (400, "A recorded box scan is required before issue."),
     "box_mismatch": (400, "The box does not match this loan or is unavailable."),
     "inventory_unavailable": (409, "The requested inventory is no longer available."),
@@ -57,18 +78,29 @@ class ReplayFailure(Exception):
 def mapped_failure(exc, kind):
     if isinstance(exc, ReplayFailure):
         return exc
+    if isinstance(exc, SurfaceOff):
+        return ReplayFailure(f"{exc.kind}_disabled")
     if isinstance(exc, StorageUnavailable):
         return ReplayFailure("storage_unavailable")
     if isinstance(exc, EvidenceObjectValidationError):
         return ReplayFailure("evidence_missing" if exc.code == "missing" else "evidence_invalid")
+    if isinstance(exc, GuestPassError) and exc.error_code.startswith("guest_pass_") and exc.error_code in CATALOG:
+        return ReplayFailure(exc.error_code)
+    if isinstance(exc, PermissionDenied) and getattr(exc.detail, "code", "") == "member_account_required":
+        return ReplayFailure("requester_blocked")
     class_codes = (
+        # The borrower's refusals come before `PermissionDenied`: that one is the operator's and stops the Station.
+        (EligibilityRefused, "eligibility_refused"),
+        (CommunityError, "minor_refused"),
+        (EventOnlyProduct, "event_only_product"),
         (errors.DepositRequired, "deposit_unsettled"),
         (errors.EvidenceNotUploaded, "evidence_missing"),
         (InsufficientStock, "inventory_unavailable"),
         (PresenceRequired, "presence_expired"),
         (MemberPresenceRequired, "membership_required"),
         (WaiverAcceptanceRequired, "waiver_required"),
-        (errors.RequesterBlocked, "permission_revoked"),
+        (errors.RequesterBlocked, "requester_blocked"),
+        (OverdueLoanBlock, "overdue_block"),
         (PermissionDenied, "permission_revoked"),
         (Http404, "target_missing"),
         (errors.BoxValidationError, "box_mismatch"),
@@ -77,28 +109,18 @@ def mapped_failure(exc, kind):
     )
     for cls, code in class_codes:
         if isinstance(exc, cls):
+            named = getattr(exc, "replay_code", None)
+            return ReplayFailure(named if named in CATALOG else code)
+    if isinstance(exc, APIException) and 400 <= exc.status_code < 500 and exc.status_code != 429:
+        return ReplayFailure("permission_revoked" if exc.status_code in (401, 403) else "domain_invalid")
+    if isinstance(exc, errors.WorkflowRefusal):
+        codes = {"tool_qr_invalid": "qr_revoked", "tool_unavailable": "inventory_unavailable",
+                 "evidence_invalid": "evidence_invalid", "evidence_expired": "evidence_invalid",
+                 "evidence_used": "evidence_invalid"}
+        code = exc.replay_code or codes.get(exc.code)
+        if code in CATALOG:
             return ReplayFailure(code)
-    if isinstance(exc, (errors.RequestValidationError, errors.ReturnValidationError, errors.InvalidTransition)):
-        message = str(exc)
-        exact = {
-            "Box scan required before issue.": "box_scan_required",
-            "Scanned box does not match this loan.": "box_mismatch",
-            "QR code is not active for this makerspace.": "qr_revoked",
-            "Scanned QR does not match this direct loan.": "qr_mismatch",
-            "Return QR scan is required.": "qr_mismatch",
-            "Direct loan is not currently checked out.": "loan_state_changed",
-            "Tool is not currently available.": "inventory_unavailable",
-            "Asset is not available for public self-checkout.": "inventory_unavailable",
-            "The same QR code was scanned more than once.": "qr_mismatch",
-            "Scanned box does not match the selected container.": "qr_mismatch",
-            "Individual-tracked products require scanned asset QR codes for handout.": "qr_mismatch",
-        }
-        code = exact.get(message)
-        if code is None and message.startswith("Cannot ") and "hardware request with status" in message:
-            code = "request_state_changed"
-        if code is None and "evidence" in message.lower():
-            code = "evidence_invalid"
-        if code is None:
-            code = "loan_state_changed" if isinstance(exc, errors.InvalidTransition) and kind.startswith("direct_") else "domain_invalid"
-        return ReplayFailure(code)
+        if isinstance(exc, errors.InvalidTransition) and kind.startswith("direct_"):
+            return ReplayFailure("loan_state_changed")
+        return ReplayFailure("domain_invalid")
     return None

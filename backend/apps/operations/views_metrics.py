@@ -20,6 +20,7 @@ from rest_framework.permissions import AllowAny
 from rest_framework.views import APIView
 
 from apps.openapi_errors import errors
+from apps.constants import PRIVATE_NO_STORE
 
 CONTENT_TYPE ="text/plain; version=0.0.4; charset=utf-8"
 
@@ -47,22 +48,6 @@ class _Exposition:
         return "\n".join(self.lines) + "\n"
 
 
-def _celery_queue_lengths():
-    """Queue depth from the broker; empty when the deployment runs tasks eagerly."""
-    if getattr(settings, "CELERY_TASK_ALWAYS_EAGER", False):
-        return []
-    try:
-        import redis
-    except ImportError:  # pragma: no cover - redis is a hard requirement in practice
-        return []
-    queue = getattr(settings, "CELERY_TASK_DEFAULT_QUEUE", None) or "celery"
-    try:
-        client = redis.Redis.from_url(settings.CELERY_BROKER_URL, socket_timeout=1)
-        return [({"queue": queue}, int(client.llen(queue)))]
-    except Exception:  # broker unreachable: report nothing rather than fail the scrape
-        return []
-
-
 def _collect():
     from apps.evidence.retention_models import EvidenceObjectRetentionState
     from apps.hardware_requests.models import HardwareRequest
@@ -71,12 +56,18 @@ def _collect():
 
     since = timezone.now() - timedelta(hours=1)
     out = _Exposition()
+    from .metrics_ops import add_operational_gauges, broker_samples
+    from .metrics_push import push_outcome_samples
+    out.gauge("spaceworks_push_delivery_outcomes", "Current per-device push outcome counts by platform (both ledgers).", push_outcome_samples())
 
+    queue_lengths, broker_up = broker_samples()
     out.gauge(
         "spaceworks_celery_queue_length",
         "Messages waiting in the Celery broker queue.",
-        _celery_queue_lengths(),
+        queue_lengths,
     )
+    out.gauge("spaceworks_celery_broker_up", "1 when the Celery broker answers.", broker_up)
+    add_operational_gauges(out)
     out.gauge(
         "spaceworks_hardware_requests",
         "Hardware requests by workflow status.",
@@ -150,7 +141,8 @@ class MetricsView(APIView):
         tags=["Health"],
         summary="Prometheus metrics",
         description=(
-            "Prometheus text exposition of queue depth, request states, notification "
+            "Prometheus text exposition of queue depth, broker and worker health, scheduled tasks, "
+            "the deployment backup, request states, notification "
             "delivery outcomes, storage accounting and evidence retention. Requires the "
             "deployment's METRICS_TOKEN as a bearer token; 404 when no token is configured."
         ),
@@ -172,4 +164,10 @@ class MetricsView(APIView):
             response = HttpResponse("unauthorized\n", status=401, content_type="text/plain")
             response["WWW-Authenticate"] = "Bearer"
             return response
-        return HttpResponse(_collect(), content_type=CONTENT_TYPE)
+        body = _collect()
+        if getattr(settings, "ROUTE_METRICS_ENABLED", False):
+            from apps.operations.route_metrics import exposition
+            body += exposition()
+        response = HttpResponse(body, content_type=CONTENT_TYPE)
+        response["Cache-Control"] = PRIVATE_NO_STORE
+        return response

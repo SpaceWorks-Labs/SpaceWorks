@@ -5,7 +5,7 @@ from apps.makerspaces.storage_key_collectors import (
     collect_public_image_keys as _collect_public_image_keys,
 )
 
-from .lifecycle_archive import _archive_locked, archive, archive_impact, unarchive
+from .lifecycle_archive import _archive_locked, archive, archive_impact, lock_space_and_card_home, unarchive
 from .lifecycle_purge import _audit_meta, _delete_object_graph, purge
 from .lifecycle_storage import _delete_public_image_keys, _delete_storage_keys
 
@@ -20,6 +20,7 @@ __all__ = [
     "_delete_storage_keys",
     "archive",
     "archive_impact",
+    "lock_space_and_card_home",
     "purge",
     "unarchive",
 ]

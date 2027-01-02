@@ -1,0 +1,1 @@
+[["organization-public-page-asset", "DELETE"], ["organization-public-page-assets", "POST"], ["organization-public-page-editor", "PUT"], ["organization-public-page-handle", "DELETE"], ["organization-public-page-handle", "PUT"], ["organization-public-page-preview", "POST"], ["organization-public-page-publish", "POST"], ["organization-public-page-unpublish", "POST"]]

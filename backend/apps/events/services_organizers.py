@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from django.db import transaction
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
@@ -6,6 +7,7 @@ from apps.audit import services as audit
 from apps.events.models import Event
 from apps.events.organizer_authority import can_manage_event
 from apps.events.organizer_models import EventOrganizer
+from apps.events.services_core import lock_event_parent
 from apps.makerspaces.guards import require_module_locked
 from apps.organizations.models import Organization, OrganizationMembership
 
@@ -21,13 +23,13 @@ def _is_superadmin(actor):
 def replace_organizers(event, *, actor, organization_ids):
     requested = list(organization_ids)
     if len(requested) != len(set(requested)):
-        raise ValidationError({"organization_ids": "Organization IDs must be unique."})
+        raise ValidationError({"organization_ids": gettext("Organization IDs must be unique.")})
     if len(requested) > MAX_ORGANIZERS:
         raise ValidationError(
-            {"organization_ids": f"At most {MAX_ORGANIZERS} organizers are allowed."}
+            {"organization_ids": gettext('At most {MAX_ORGANIZERS} organizers are allowed.').format(MAX_ORGANIZERS=MAX_ORGANIZERS)}
         )
 
-    locked_event = Event.objects.select_for_update().get(pk=event.pk)
+    locked_event = lock_event_parent(event).get()
     require_module_locked(locked_event.makerspace_id, "events")
     if not can_manage_event(actor, locked_event):
         raise PermissionDenied()
@@ -44,7 +46,7 @@ def replace_organizers(event, *, actor, organization_ids):
         .order_by("pk")
     )
     if {organization.pk for organization in organizations} != set(requested):
-        raise ValidationError({"organization_ids": "An organization is unavailable."})
+        raise ValidationError({"organization_ids": gettext("An organization is unavailable.")})
 
     newly_assigned = set(requested) - existing_ids
     if not _is_superadmin(actor) and newly_assigned:
@@ -55,12 +57,13 @@ def replace_organizers(event, *, actor, organization_ids):
         )
         if set(memberships.values_list("organization_id", flat=True)) != newly_assigned:
             raise PermissionDenied(
-                "You need an active membership in every assigned organization."
+                gettext("You need an active membership in every assigned organization.")
             )
 
     old_ids = sorted(link.organization_id for link in existing)
     if old_ids != sorted(requested):
-        EventOrganizer.objects.filter(pk__in=[link.pk for link in existing]).delete()
+        removed = existing_ids - set(requested)
+        EventOrganizer.objects.filter(event=locked_event, organization_id__in=removed).delete()
         EventOrganizer.objects.bulk_create(
             [
                 EventOrganizer(
@@ -68,7 +71,7 @@ def replace_organizers(event, *, actor, organization_ids):
                     organization=organization,
                     created_by=actor,
                 )
-                for organization in organizations
+                for organization in organizations if organization.pk in newly_assigned
             ]
         )
         audit.record(

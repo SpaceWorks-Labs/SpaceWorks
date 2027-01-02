@@ -1,5 +1,6 @@
 // The replay bearer lease identifies the human after a normal browser login expires.
 // These calls deliberately use the Station cookie + lease, with no login refresh.
+import type { ReplayDirectReturn, ReplayReviewedReturn } from "../../generated/api";
 import { configuredApiUrl } from "../../lib/runtimeConfig";
 import { StructuredApiError } from "../../lib/api/errors";
 import type { ApiErrorBody } from "../../lib/api/errors";
@@ -35,14 +36,14 @@ export type ReplayEnvelope = EnvelopeIdentity & (
   } }
   | { kind: "reviewed_return"; evidence: Photo & { evidence_type: "return" }; payload: {
     request_id: number; remark: string; box_code: string; resolutions: Resolution[];
-  } }
+  } & Partial<Pick<ReplayReviewedReturn, "seen_outstanding">> }
   | { kind: "direct_handout"; evidence: Photo & { evidence_type: "issue" }; payload: {
     borrower_id: number; remark?: string; container_id?: number | null;
     qr_payloads?: string[]; items?: { product_id: number; quantity: number }[];
   } }
   | { kind: "direct_return"; evidence: Photo & { evidence_type: "return" }; payload: {
-    loan_id?: number; notes: string; qr_payload?: string; resolutions?: Resolution[];
-  } }
+    loan_id?: number; notes: string; qr_payload?: string; resolutions?: Resolution[]; allow_partial?: boolean;
+  } & Partial<Pick<ReplayDirectReturn, "seen_outstanding">> }
 );
 
 export type ReplayResult = {
@@ -72,7 +73,7 @@ async function replayRequest(token: string, lease: string, suffix: string, envel
   );
   if (!response.ok) {
     const body: ApiErrorBody = await response.json().catch(() => ({}));
-    throw new StructuredApiError(response.status, body);
+    throw new StructuredApiError(response.status, body, response.headers);
   }
   return await response.json() as ReplayResult;
 }

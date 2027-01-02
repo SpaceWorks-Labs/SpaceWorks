@@ -1,14 +1,20 @@
 from django.contrib import admin
+from django.http import Http404
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.accounts.models_password_reset import PasswordResetEnvelope
+from apps.accounts.pii_presentation import person_pii_visible
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
 @admin.register(PasswordResetEnvelope)
-class PasswordResetEnvelopeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class PasswordResetEnvelopeAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     """Operational visibility without exposing digests or writable workflow state."""
 
+    pii_extra_fields = ("email_normalized",)
+    pii_person_path = "user__"
+    list_select_related = ("user",)  # each row asks whose it is
     list_display = (
         "email_normalized",
         "status",
@@ -35,6 +41,27 @@ class PasswordResetEnvelopeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         "terminal_at",
     )
     readonly_fields = fields
+
+    def pii_row_visible(self, viewer, obj):
+        # The row belongs to a person, not to a space, as on the account page.
+        return person_pii_visible(viewer, obj.user)
+
+    def get_queryset(self, request):
+        from apps.accounts.staff_identity import shell_q
+
+        # One account per person: an inert shell's envelopes are history, never listed.
+        return super().get_queryset(request).exclude(shell_q("user__"))
+
+    def _obj_in_hidden(self, obj):
+        from config.admin_account_scope import staff_account_hidden
+
+        return bool(obj is not None and staff_account_hidden(obj.user)) or super()._obj_in_hidden(obj)
+
+    def get_object(self, request, object_id, from_field=None):
+        obj = super().get_object(request, object_id, from_field)
+        if obj is None or self._obj_in_hidden(obj):
+            raise Http404
+        return obj
 
     def has_add_permission(self, request):
         return False

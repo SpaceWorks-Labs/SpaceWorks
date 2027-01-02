@@ -17,7 +17,10 @@ _STAFF_PATH_PREFIXES = (
 
 
 def _origin_host(origin):
-    return (urlsplit(origin).hostname or "").lower()
+    try:
+        return (urlsplit(origin).hostname or "").lower()
+    except ValueError:
+        return ""
 
 
 def origin_is_registered(origin):

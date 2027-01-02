@@ -2,6 +2,7 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import require_pii_access
 from apps.admin_api.permissions import IsActiveStaff
 from apps.events.models import EventCheckInEvent
 from apps.events.serializers_checkin_offline import (
@@ -13,15 +14,17 @@ from apps.events.services_checkin_roster import issue_roster
 from apps.events.services_checkin_sync import synchronize, validated_lease
 from apps.events.throttles import EventOfflineRosterThrottle, EventOfflineSyncThrottle
 from apps.events.views_admin import _manageable_event
+from apps.events.event_permissions import CHECK_IN
 from apps.hardware_requests.exceptions import ErrorSerializer
+from apps.constants import PRIVATE_NO_STORE
 
 
 ERRORS = {
-    400: OpenApiResponse(ErrorSerializer, description="Feature disabled or invalid batch."),
+    400: OpenApiResponse(ErrorSerializer, description="Invalid batch."),
     401: OpenApiResponse(ErrorSerializer, description="Authentication or lease failed."),
     403: OpenApiResponse(ErrorSerializer, description="Event authority changed."),
-    404: OpenApiResponse(ErrorSerializer, description="Event not found."),
-    409: OpenApiResponse(ErrorSerializer, description="Roster window closed."),
+    404: OpenApiResponse(ErrorSerializer, description="Event not found, or the feature is turned off."),
+    409: OpenApiResponse(ErrorSerializer, description="Roster window closed, checkin_lease_window_changed or operation_conflict."),
     410: OpenApiResponse(ErrorSerializer, description="Synchronization deadline passed."),
     413: OpenApiResponse(ErrorSerializer, description="Roster exceeds the offline limit."),
     429: OpenApiResponse(ErrorSerializer, description="Request rate limit exceeded."),
@@ -39,13 +42,15 @@ class EventOfflineRosterView(APIView):
         responses={200: OfflineRosterResponseSerializer, **ERRORS},
     )
     def get(self, request, pk, *args, **kwargs):
+        event = _manageable_event(request.user, pk, CHECK_IN)
+        require_pii_access(request.user, event.makerspace_id)  # a masked roster is useless (decision 2312)
         payload = issue_roster(
-            _manageable_event(request.user, pk),
+            event,
             actor=request.user,
             kind="staff",
         )
         response = Response(OfflineRosterResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response
 
 
@@ -56,11 +61,12 @@ class EventOfflineSyncView(APIView):
     @extend_schema(
         tags=["Admin events"],
         summary="Synchronize queued offline event check-ins",
+        description="Scans reported before lease issuance receive the outside_window outcome.",
         request=OfflineCheckInSyncRequestSerializer,
         responses={200: OfflineCheckInSyncResponseSerializer, **ERRORS},
     )
     def post(self, request, pk, *args, **kwargs):
-        event = _manageable_event(request.user, pk)
+        event = _manageable_event(request.user, pk, CHECK_IN)
         serializer = OfflineCheckInSyncRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         lease = validated_lease(
@@ -76,7 +82,8 @@ class EventOfflineSyncView(APIView):
             actor=request.user,
             source=EventCheckInEvent.Source.OFFLINE_SYNC,
             session_id=lease["lease_id"],
+            badge_receipts=serializer.validated_data.get("badge_receipts"),
         )
         response = Response(OfflineCheckInSyncResponseSerializer(payload).data)
-        response["Cache-Control"] = "private, no-store"
+        response["Cache-Control"] = PRIVATE_NO_STORE
         return response

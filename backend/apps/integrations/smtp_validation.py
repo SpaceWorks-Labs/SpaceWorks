@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 import ipaddress
 import socket
 from datetime import timedelta
@@ -5,6 +6,8 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError as ApiValidationError
+from apps.outbound_policy import refusal
 
 ALLOWED_SMTP_PORTS = {25, 465, 587, 2525}
 DEFAULT_SMTP_TIMEOUT_SECONDS = 10
@@ -40,7 +43,54 @@ def sending_claim_is_stale(log) -> bool:
 
 
 
+def require_password_for_smtp_host_change(attrs, instance):
+    """A saved mail secret belongs to the server and provider it was typed for (B13-r3 F1).
+
+    A change of either needs the secret in the same write: typed again, or sent empty to remove it, so
+    nothing is reused or cleared unasked. The secret's presence then makes the route ask for the
+    person's password (``require_secret_step_up``).
+    """
+    provider = getattr(instance, "email_provider", "")
+    host = getattr(instance, "smtp_host", "")
+    moved = (_provider_in_use(provider, host)
+             != _provider_in_use(attrs.get("email_provider", provider), attrs.get("smtp_host", host)))
+    if moved and getattr(instance, "email_provider_config", "") and "email_provider_config" not in attrs:
+        raise ApiValidationError({
+            "email_provider_config": [gettext(
+                "Enter the provider credentials again, or remove them, when you change the email provider.")],
+            "code": "smtp_password_required",
+        }, code="smtp_password_required")
+    if not instance.smtp_password or "smtp_password" in attrs:
+        return
+    changed = {field for field in ("smtp_host", "smtp_port", "smtp_username", "smtp_use_tls", "smtp_use_ssl")
+               if field in attrs and attrs[field] != getattr(instance, field, attrs[field])}
+    flags = ("smtp_use_tls", "smtp_use_ssl")
+    was = any(getattr(instance, flag, False) for flag in flags)
+    stays = any(attrs.get(flag, getattr(instance, flag, False)) for flag in flags)
+    if "smtp_host" in changed:
+        message = gettext("Enter the password again when you change the mail server.")
+    elif was and not stays:
+        message = gettext("Enter the password again when you turn off encryption.")
+    elif changed:
+        message = gettext("Enter the password again when you change the port, user name or encryption.")
+    elif moved:
+        message = gettext("Enter the password again, or remove it, when you change the email provider.")
+    else:
+        return
+    raise ApiValidationError(
+        {"smtp_password": [message], "code": "smtp_password_required"}, code="smtp_password_required")
+
+
+def _provider_in_use(provider, host):
+    """An empty provider is the older form of the same setting: SMTP with a host, the fallback without."""
+    return provider or ("smtp" if host else "inherit")
+
+
 def validate_smtp_settings(attrs, instance=None):
+    tls = attrs.get("smtp_use_tls", getattr(instance, "smtp_use_tls", False))
+    ssl = attrs.get("smtp_use_ssl", getattr(instance, "smtp_use_ssl", False))
+    if tls and ssl:
+        raise ValidationError({"smtp_use_tls": gettext("Select STARTTLS or implicit SSL, not both.")})
     host = attrs.get("smtp_host")
     port = attrs.get("smtp_port")
     if host is None and instance is not None:
@@ -57,27 +107,27 @@ def validate_smtp_endpoint(host, port):
     try:
         port = int(port)
     except (TypeError, ValueError) as exc:
-        raise ValidationError({"smtp_port": "Enter a valid SMTP port."}) from exc
+        raise ValidationError({"smtp_port": gettext("Enter a valid SMTP port.")}) from exc
     if port < 1 or port > 65535:
-        raise ValidationError({"smtp_port": "Enter a valid SMTP port."})
+        raise ValidationError({"smtp_port": gettext("Enter a valid SMTP port.")})
     if port not in ALLOWED_SMTP_PORTS and not _private_smtp_allowed():
         raise ValidationError(
-            {"smtp_port": "SMTP port must be one of 25, 465, 587, or 2525."}
+            {"smtp_port": gettext("SMTP port must be one of 25, 465, 587, or 2525.")}
         )
     if _has_invalid_host_syntax(host):
-        raise ValidationError({"smtp_host": "Enter a bare SMTP hostname."})
+        raise ValidationError({"smtp_host": gettext("Enter a bare SMTP hostname.")})
     literal = _ip_literal(host)
     if literal is not None:
         if _private_smtp_allowed() and _is_dev_address(literal):
             return
-        raise ValidationError({"smtp_host": "SMTP host must be a public DNS hostname."})
+        raise ValidationError({"smtp_host": gettext("SMTP host must be a public DNS hostname.")})
 
     resolved = _resolve_host(host, port)
     for address in resolved:
         if _address_is_blocked(address):
             if _private_smtp_allowed() and _is_dev_address(address):
                 continue
-            raise ValidationError({"smtp_host": "SMTP host resolves to a blocked address."})
+            raise ValidationError({"smtp_host": gettext("SMTP host resolves to a blocked address.")})
 
 
 def sanitize_email_error(exc) -> str:
@@ -103,10 +153,10 @@ def _resolve_host(host: str, port: int):
     try:
         records = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
     except OSError as exc:
-        raise ValidationError({"smtp_host": "SMTP host could not be resolved."}) from exc
+        raise ValidationError({"smtp_host": gettext("SMTP host could not be resolved.")}) from exc
     addresses = {ipaddress.ip_address(record[4][0]) for record in records}
     if not addresses:
-        raise ValidationError({"smtp_host": "SMTP host could not be resolved."})
+        raise ValidationError({"smtp_host": gettext("SMTP host could not be resolved.")})
     return addresses
 
 
@@ -119,13 +169,13 @@ def _is_dev_address(address) -> bool:
 
 
 def _address_is_blocked(address) -> bool:
-    return (
-        address.is_loopback
-        or address.is_private
-        or address.is_link_local
-        or address.is_reserved
-        or address.is_multicast
-        or address.is_unspecified
-    )
+    return refusal(address) is not None
+
+
+def peer_address_allowed(address) -> bool:
+    """The connected socket's peer, re-checked after smtplib's own DNS lookup."""
+    if not _address_is_blocked(address):
+        return True
+    return _private_smtp_allowed() and _is_dev_address(getattr(address, "ipv4_mapped", None) or address)
 
 

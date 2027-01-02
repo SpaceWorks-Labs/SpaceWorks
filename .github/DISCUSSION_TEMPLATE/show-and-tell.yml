@@ -1,0 +1,20 @@
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Show how your space uses Space Works. Only share photos of people who agreed to it.
+  - type: input
+    id: space
+    attributes:
+      label: Your space
+      description: Its name and town, or a link, if you like.
+  - type: textarea
+    id: story
+    attributes:
+      label: What did you set up or build?
+    validations:
+      required: true
+  - type: textarea
+    id: learned
+    attributes:
+      label: What would you tell another space?

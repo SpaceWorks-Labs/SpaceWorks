@@ -1,0 +1,60 @@
+"""Reviewed additions to the exact census: implicit address/name decryption."""
+READ = 'apps.encryption.mappers.ScopedPiiModelMixin.__getattribute__'
+EXPECTED = {
+    'badge_desk.desk_payload': ('badge_desk.rows',),
+    'badge_desk.rows': (READ,),
+    'checkin_roster.minimum_roster': (READ, 'badge_desk.rows'),
+    'orders_attendees._assign_attendees': ('orders_attendees.send_invite',),
+    'orders_attendees._buyer_boundary': ('services_write_boundary.write_boundary',),
+    'orders_attendees._chase': ('orders_attendees.send_invite',),
+    'orders_attendees.assign_attendees': ('orders_attendees._assign_attendees', 'orders_attendees._buyer_boundary'),
+    'orders_attendees.chase': ('orders_attendees._buyer_boundary', 'orders_attendees._chase'),
+    'orders_attendees.is_buyer_seat': (READ,),
+    'orders_attendees.prepare_invite': (READ,),
+    'orders_attendees.send_invite': (READ,),
+    'orders_claims._claim': ('orders_claims.fill_seat', 'orders_claims.require_claimant', 'services_write_boundary.event_write'),
+    'orders_claims.fill_seat': (READ, 'services_registration.register'),
+    'orders_claims.require_claimant': (READ,),
+    'orders_settlement.seat_people': ('orders_attendees.is_buyer_seat', 'orders_attendees.send_invite', 'orders_seating.fill_buyer_seat'),
+    # A paid place that could not be filled (decision 2265): every read or write runs inside the admitted event write.
+    'orders_attendees._assign_attendees': (READ, 'orders_attendees.send_invite'),
+    'orders_claims.claim': ('orders_claims._claim', 'orders_seating.noting_problem', 'transfer_recipient.prepared_answers'),
+    'orders_claims.claim_own_seat': ('orders_claims._claim', 'orders_seating.noting_problem', 'transfer_recipient.prepared_answers'),
+    # Staff give one empty paid place back: the view checks the caller, `event_write` their right on the event.
+    'orders_money_back.give_back_place': ('services_write_boundary.event_write',),
+    'views_ticketing_staff.EventOrderSeatGiveBackView.post': ('orders_money_back.give_back_place',),
+    # A refund that must say which place it is for (journeys-leads-2-r3 F1). The refund services call this after the caller's
+    # right on the money, under their own locks: the space first, then the payment row. It takes no lock of its own
+    # and prepares or creates no key: only the refusal that lists the places decrypts a stored address, to mask it, and it
+    # rolls the refund back. No programme lock is held there, so reading a key that is not cached yet is allowed.
+    'orders_refund_places._choices': (READ,),
+    'orders_refund_places.places_for': ('orders_refund_places._choices',),
+    'orders_seating._note': ('services_write_boundary.event_write',),
+    'orders_seating._retry': ('orders_attendees.is_buyer_seat', 'orders_seating.fill_buyer_seat', 'services_write_boundary.event_write'),
+    'orders_seating.fill_buyer_seat': ('orders_claims.fill_seat',),
+    'orders_seating.noting_problem': ('orders_seating._note',),
+    'orders_seating.retry_seat': ('orders_seating._confirm_waiting', 'orders_seating._keep_reason', 'orders_seating._retry'),
+    'orders_seating._confirm_waiting': ('services_write_boundary.event_write',),
+    'orders_seating._keep_reason': ('orders_attendees.is_buyer_seat', 'services_write_boundary.event_write'),
+    'programme.broadcast_test.prepare_test': (READ,),
+    'services_broadcasts.change': ('services_write_boundary.write_boundary',),
+    'services_broadcasts.compose': ('services_write_boundary.write_boundary',),
+    'services_bulk_invites.prepare_invitation': (READ,),
+    'services_checkin_roster.issue_roster': ('checkin_roster.minimum_roster', 'services_write_boundary.event_write'),
+    'services_checkin_sync.synchronize': ('badge_prints.record_receipts', 'services_checkin_sync._process', 'services_write_boundary.write_boundary'),
+    'transfers._accept': ('services_write_boundary.event_write', 'transfers.require_recipient'),
+    'transfers.offer_transfer': ('transfers.offer_transfer_once',),
+    'transfers.offer_transfer_once': ('services_write_boundary.event_write', 'transfers.send_offer'),
+    'transfers.require_recipient': (READ,),
+    'transfers.send_offer': (READ,),
+    'views_badge_prints.EventBadgeDeskView.get': ('badge_desk.desk_payload',),
+    # A scanned check-in code: `desk_event` proves the check-in role before the code is looked up.
+    'views_badge_prints.EventBadgeDeskView.post': ('badge_desk.desk_payload',),
+    'views_checkin_offline.EventOfflineRosterView.get': ('services_checkin_roster.issue_roster',),
+    'views_checkin_station.EventStationRosterView.get': ('services_checkin_roster.issue_roster',),
+    'views_station_badges.EventStationBadgeView.get': ('badge_desk.desk_payload',),
+    'views_ticketing_claims.TicketClaimView.get': (READ,),
+    'views_ticketing_claims.TicketTransferAcceptView.get': (READ,),
+    'views_ticketing_orders.MemberOrderAttendeesView.post': ('orders_attendees.assign_attendees',),
+    'views_ticketing_orders.MemberOrderChaseView.post': ('orders_attendees.chase',),
+}

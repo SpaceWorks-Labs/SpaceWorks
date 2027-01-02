@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand, CommandError
 
 from apps.backup.import_preflight import ImportPreflightError, validate_import_preflight
+from apps.backup.release_match import made_with
 
 
 class Command(BaseCommand):
@@ -15,7 +16,7 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         try:
-            validate_import_preflight(
+            result = validate_import_preflight(
                 encrypted_file=options["encrypted_file"],
                 bundle=options["bundle"],
                 manifest_file=options["manifest"],
@@ -24,4 +25,7 @@ class Command(BaseCommand):
             )
         except ImportPreflightError as exc:
             raise CommandError(str(exc)) from exc
+        release = made_with(result.manifest)
+        if release:
+            self.stdout.write(f"This backup was made with release {release}, the release of this server.")
         self.stdout.write("import-preflight-ok")

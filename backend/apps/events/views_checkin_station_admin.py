@@ -2,11 +2,14 @@ from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.pii_presentation import require_pii_access
+from apps.makerspaces.member_unit_scope import require_space_wide
+from apps.events import unit_scope
 from apps.admin_api.permissions import IsActiveStaff
-from apps.events.serializers_admin import EmptyActionSerializer
 from apps.events.serializers_station import (
     StationRevealResponseSerializer,
     StationRevealSerializer,
+    StationRotateSerializer,
     StationRotationSerializer,
     StationStatusSerializer,
 )
@@ -15,13 +18,14 @@ from apps.events.throttles import EventStationRevealThrottle
 from apps.events.views_admin import _manageable_event
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.makerspaces.guards import require_feature
+from apps.constants import PRIVATE_NO_STORE
 
 
 ERRORS = {
-    400: OpenApiResponse(ErrorSerializer, description="Feature disabled or invalid request."),
+    400: OpenApiResponse(ErrorSerializer, description="Invalid request."),
     403: OpenApiResponse(ErrorSerializer, description="Event access or step-up denied."),
-    404: OpenApiResponse(ErrorSerializer, description="Event not found."),
-    409: OpenApiResponse(ErrorSerializer, description="Rotate the PIN instead of revealing."),
+    404: OpenApiResponse(ErrorSerializer, description="Event not found, or the feature is turned off."),
+    409: OpenApiResponse(ErrorSerializer, description="Rotate the PIN instead of revealing, or the station already has a PIN."),
     429: OpenApiResponse(ErrorSerializer, description="Request rate limit exceeded."),
     503: OpenApiResponse(ErrorSerializer, description="Credential secrets are unavailable."),
 }
@@ -29,7 +33,7 @@ ERRORS = {
 
 def _credential_response(serializer_class, payload):
     response = Response(serializer_class(payload).data)
-    response["Cache-Control"] = "private, no-store"
+    response["Cache-Control"] = PRIVATE_NO_STORE
     return response
 
 
@@ -68,14 +72,18 @@ class EventStationRotateView(APIView):
     @extend_schema(
         tags=["Admin events"],
         summary="Create or rotate an event-scoped eight-digit station PIN",
-        request=EmptyActionSerializer,
+        request=StationRotateSerializer,
         responses={200: StationRotationSerializer, **ERRORS},
     )
     def post(self, request, pk, *args, **kwargs):
         event = _manageable_event(request.user, pk)
-        serializer = EmptyActionSerializer(data=request.data)
+        serializer = StationRotateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        credential, pin = rotate(event, actor=request.user)
+        require_space_wide(request.user, event.makerspace_id, unit_scope.ACTION)
+        require_pii_access(request.user, event.makerspace_id)  # the new PIN opens every name
+        credential, pin = rotate(
+            event, actor=request.user, create_only=serializer.validated_data["create_only"],
+        )
         payload = {
             "pin": pin,
             "public_token": credential.public_token,
@@ -99,6 +107,8 @@ class EventStationRevealView(APIView):
         event = _manageable_event(request.user, pk)
         serializer = StationRevealSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+        require_space_wide(request.user, event.makerspace_id, unit_scope.ACTION)  # the PIN opens every name
+        require_pii_access(request.user, event.makerspace_id)
         credential, pin = reveal(
             event,
             actor=request.user,

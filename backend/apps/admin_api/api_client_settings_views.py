@@ -1,3 +1,4 @@
+from apps.accounts.reauthentication_permissions import RecentReauthenticationMixin
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema, extend_schema_view
 from rest_framework import generics
@@ -7,6 +8,7 @@ from apps.admin_api import settings_audit
 from apps.admin_api.api_client_serializers import ApiIntegrationSettingsSerializer
 from apps.admin_api.permissions import IsActiveStaff, require_action
 from apps.audit import services as audit
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 
 _NOT_FOUND = OpenApiResponse(
@@ -33,7 +35,7 @@ _FORBIDDEN = OpenApiResponse(description="The actor lacks manage_makerspace here
         },
     ),
 )
-class ApiIntegrationSettingsView(generics.RetrieveUpdateAPIView):
+class ApiIntegrationSettingsView(RecentReauthenticationMixin, generics.RetrieveUpdateAPIView):
     serializer_class = ApiIntegrationSettingsSerializer
     permission_classes = [IsActiveStaff]
     http_method_names = ["get", "patch", "head", "options"]
@@ -52,9 +54,19 @@ class ApiIntegrationSettingsView(generics.RetrieveUpdateAPIView):
             pk=self.kwargs["makerspace_id"],
         )
         require_action(self.request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id)
+        if self.request.method == "PATCH":
+            require_space_wide(self.request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         return makerspace
 
     def perform_update(self, serializer):
+        from django.db import transaction
+        from apps.core.lock_order import lock_makerspace
+
+        with transaction.atomic():
+            serializer.instance = lock_makerspace(serializer.instance.pk, role="write", no_key=True)
+            self._update_and_audit(serializer)
+
+    def _update_and_audit(self, serializer):
         requested = set(serializer.validated_data)
         before = settings_audit.snapshot(serializer.instance, requested)
         instance = serializer.save()

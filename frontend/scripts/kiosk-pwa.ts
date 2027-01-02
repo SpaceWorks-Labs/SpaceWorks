@@ -3,7 +3,27 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile, writeFile } from "node:fs/promises";
 import { resolve, relative } from "node:path";
-import { build, type Plugin, type ResolvedConfig } from "vite";
+import { build, type InlineConfig, type Plugin, type ResolvedConfig } from "vite";
+import { noWorkerCatalogues } from "./worker-catalogues";
+// Same pattern as src/swPolicy.ts PREVIEW_ASSET (the worker's runtime cache); the build
+// verifier fails if these files are precached or the worker lacks that cache.
+const PREVIEW_ASSET = /^\/assets\/(?:three\.module-[\w-]+\.js|occt-import-js-[\w-]+\.wasm|preview\.worker-[\w-]+\.js)$/;
+// Same pattern as src/swPolicy.ts WOKU_ARTWORK: the mascot is banned on kiosk surfaces, so its
+// bitmaps are neither precached nor runtime-cached by the kiosk worker.
+const WOKU_ARTWORK = /^\/brand\/woku\//;
+// The in-app documentation (/docs: page bodies, the API reference, Mermaid) is never opened on a
+// kiosk, so its chunks (vite.config.ts chunkFileNames → assets/docs/) stay out of the precache.
+const DOCS_ASSET = /^\/assets\/docs\//;
+
+/** How the kiosk service worker is bundled. */
+export function kioskWorkerConfig(root: string, entries: { url: string; revision: string }[]) {
+  return {
+    configFile: false, root, publicDir: false, plugins: [noWorkerCatalogues()],
+    define: { "self.__WB_MANIFEST": JSON.stringify(entries) },
+    build: { write: false, minify: true, target: "es2020",
+      rollupOptions: { input: resolve(root, "src/sw.ts"), output: { format: "es", codeSplitting: false } } },
+  } satisfies InlineConfig;
+}
 
 export function kioskPwa(): Plugin {
   let config: ResolvedConfig;
@@ -21,6 +41,10 @@ export function kioskPwa(): Plugin {
             const url = relative(output, path).replace(/\\/g, "/");
             if (url === "index.html" || /\.(?:js|css|woff2?|ttf|otf|png|jpe?g|gif|svg|webp|ico|wasm)$/.test(url)) {
               if (url === "config.js" || url === "sw.js" || url === "member-sw.js") continue;
+              // Lazy maker-preview vendors are runtime-cached on first use, not precached.
+              if (PREVIEW_ASSET.test(`/${url}`)) continue;
+              if (WOKU_ARTWORK.test(`/${url}`)) continue;
+              if (DOCS_ASSET.test(`/${url}`)) continue;
               entries.push({ url: `/${url}`, revision: createHash("sha256").update(await readFile(path)).digest("hex") });
             }
           }
@@ -29,11 +53,7 @@ export function kioskPwa(): Plugin {
       await collect(output);
       entries.sort((a, b) => a.url.localeCompare(b.url));
       const worker = await build({
-        configFile: false, root: config.root, envDir: config.envDir, mode: config.mode,
-        publicDir: false, define: { "self.__WB_MANIFEST": JSON.stringify(entries) },
-        build: { write: false, minify: true, target: "es2020",
-          rollupOptions: { input: resolve(config.root, "src/sw.ts"),
-            output: { format: "es", codeSplitting: false } } },
+        ...kioskWorkerConfig(config.root, entries), envDir: config.envDir, mode: config.mode,
       });
       if (Array.isArray(worker) || !("output" in worker)) throw new Error("Unexpected worker build output.");
       const chunk = worker.output.find((item) => item.type === "chunk");

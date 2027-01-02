@@ -1,7 +1,9 @@
+import { t } from "@lingui/core/macro";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest } from "../../lib/api";
-import type { CustomAnswers, CustomFormQuestion } from "../forms/customFormTypes";
+import { requireUrl, safeStorageUrl } from "../../lib/urlSafety";
+import type { CustomFormQuestion } from "../forms/customFormTypes";
 import { eventKeys, staffPath, type Paginated } from "./eventsApiTypes";
 import { organizedEventKeys } from "./organizedEventsApi";
 
@@ -21,6 +23,8 @@ export type FeedbackSurvey = {
   questions: CustomFormQuestion[];
   is_open: boolean;
   certificate_enabled: boolean;
+  anonymous?: boolean;
+  anonymous_available?: boolean;
   answered_question_ids: string[];
   opened_at: string | null;
   closed_at: string | null;
@@ -65,10 +69,23 @@ function useInvalidateFeedback(eventId: number, makerspaceId: number) {
 export function useConfigureFeedbackSurvey(eventId: number, makerspaceId: number) {
   const invalidate = useInvalidateFeedback(eventId, makerspaceId);
   return useMutation({
-    mutationFn: (payload: Pick<FeedbackSurvey, "title" | "thank_you_text" | "questions" | "certificate_enabled">) =>
+    mutationFn: (payload: Pick<FeedbackSurvey, "title" | "thank_you_text" | "questions"> & Partial<Pick<FeedbackSurvey, "certificate_enabled" | "anonymous">>) =>
       staffRequest<FeedbackSurvey>(path("/admin/events/{id}/feedback-survey/", eventId), {
         method: "PUT", body: JSON.stringify(payload),
       }),
+    onSuccess: invalidate,
+  });
+}
+
+export type FeedbackTemplate = "quick_pulse" | "event_review" | "session_speaker";
+
+export function useApplyFeedbackTemplate(eventId: number, makerspaceId: number) {
+  const invalidate = useInvalidateFeedback(eventId, makerspaceId);
+  return useMutation({
+    mutationFn: (template: FeedbackTemplate) => staffRequest<FeedbackSurvey>(
+      path("/admin/events/{id}/feedback-survey/templates/", eventId),
+      { method: "POST", body: JSON.stringify({ template }) },
+    ),
     onSuccess: invalidate,
   });
 }
@@ -129,9 +146,11 @@ export async function certificateDownload(certificateId: number) {
 export function useCertificateDownload(eventId: number, makerspaceId: number) {
   const invalidate = useInvalidateFeedback(eventId, makerspaceId);
   return useMutation({
-    mutationFn: certificateDownload,
+    // line-web-02-r4 F8: only a signed file on this deployment's storage is followed; any other address is an error.
+    mutationFn: async (certificateId: number) => {
+      const result = await certificateDownload(certificateId);
+      return { ...result, url: requireUrl(safeStorageUrl(result.url), t`The download address is invalid.`) };
+    },
     onSuccess: invalidate,
   });
 }
-
-export type FeedbackSubmission = { answers: CustomAnswers; email?: string };

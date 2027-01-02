@@ -1,4 +1,6 @@
+from django.utils.translation import gettext_noop
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Q
 
@@ -6,6 +8,8 @@ from apps.encryption.mappers import ScopedPiiModelMixin, ScopedPiiQuerySet
 from apps.machines.metering import MeteringUnit
 from apps.machines.model_fields import PreservableCreatedAtField
 from apps.machines.models_catalog import Machine
+from apps.payments.money import MONEY
+from apps.payments.money_model import MoneyDecimalField
 
 
 class MachineUsageEntryQuerySet(ScopedPiiQuerySet):
@@ -20,17 +24,22 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
     """Append-only generic and typed service-usage ledger."""
 
     class Source(models.TextChoices):
-        MANUAL = "manual", "Manual hours"
-        TYPED_MANUAL = "typed_manual", "Typed manual service"
+        MANUAL = "manual", gettext_noop("Manual hours")
+        TYPED_MANUAL = "typed_manual", gettext_noop("Typed manual service")
+        # Lane L23: one entry per finished machine session (minutes).
+        SESSION = "session", gettext_noop("Machine session")
 
     machine = models.ForeignKey(
         Machine, on_delete=models.CASCADE, related_name="usage_entries"
     )
+    member = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="machine_usage_entries")
+    started_at = models.DateTimeField(null=True, blank=True)
     hours = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     source = models.CharField(
         max_length=16, choices=Source.choices, default=Source.MANUAL
     )
-    note = models.CharField(max_length=255, blank=True)
+    # Text, like every protected column: an encrypted value is longer than what was typed. Forms still stop at 255.
+    note = models.TextField(max_length=255, blank=True)
     service_request = models.ForeignKey(
         "machines.MachineServiceRequest", null=True, blank=True,
         on_delete=models.PROTECT, related_name="usage_entries",
@@ -46,6 +55,7 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
     consumed_grams = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     metering_unit = models.CharField(max_length=12, choices=MeteringUnit.choices, default=MeteringUnit.WEIGHT)
     consumed_quantity = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    price = MoneyDecimalField(**MONEY, null=True, blank=True, validators=[MinValueValidator(0)])
     # Typed print usage keeps the historical manual-log contract rather than
     # flattening it into generic hours.  These are encrypted when scoped PII is
     # enabled and are deliberately absent from public projections.
@@ -66,6 +76,9 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
     objects = MachineUsageEntryQuerySet.as_manager()
 
     class Meta:
+        # #188: plain-language admin name (the default plural was broken English).
+        verbose_name = "machine usage entry"
+        verbose_name_plural = "machine usage entries"
         ordering = ["-created_at"]
         indexes = [
             models.Index(
@@ -90,6 +103,7 @@ class MachineUsageEntry(ScopedPiiModelMixin, models.Model):
                 condition=Q(consumed_quantity__gte=0),
                 name="machineusage_quantity_nonnegative",
             ),
+            models.CheckConstraint(condition=Q(price__gte=0), name="machineusage_price_nonnegative"),
         ]
 
     def __str__(self):
@@ -192,6 +206,8 @@ class MachineConsumable(models.Model):
     low_threshold = models.DecimalField(
         max_digits=12, decimal_places=2, null=True, blank=True
     )
+    # Staff cancelled the automatic To-Buy draft: no new one until stock was above its point (decision 2234).
+    restock_declined = models.BooleanField(default=False, editable=False, db_default=False)
     note = models.CharField(max_length=255, blank=True)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,

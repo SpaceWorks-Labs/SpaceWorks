@@ -5,6 +5,7 @@ from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.accounts.reauthentication import require_recent_reauth
 from apps.admin_api.permissions import IsActiveSuperAdmin
 from apps.openapi_errors import errors
 from apps.organizations.models import Organization, OrganizationMakerspace
@@ -15,6 +16,7 @@ class OrganizationCreateSerializer(serializers.ModelSerializer):
     class Meta:
         model = Organization
         fields = ("name", "slug", "description", "website", "public_profile_enabled")
+        extra_kwargs = {"description": {"max_length": 5000}, "slug": {"validators": []}}
 
 
 class OrganizationLinkWriteSerializer(serializers.Serializer):
@@ -54,7 +56,9 @@ WRITE_ERRORS = console_errors(400, 401, 403, 404, 409, 423, 503)
 class OrganizationLinksView(APIView):
     permission_classes = [IsActiveSuperAdmin]
 
-    @extend_schema(tags=["Admin organizations"], request=None,
+    @extend_schema(
+        summary="List linked makerspaces",
+        tags=["Admin organizations"], request=None,
                    responses={200: OrganizationLinkPageSerializer, **console_errors(401, 403, 404)})
     def get(self, request, pk):
         get_object_or_404(Organization, pk=pk)
@@ -63,9 +67,12 @@ class OrganizationLinksView(APIView):
         page = pager.paginate_queryset(rows.select_related("makerspace").order_by("makerspace__name", "id"), request, view=self)
         return pager.get_paginated_response(OrganizationLinkSerializer(page, many=True).data)
 
-    @extend_schema(tags=["Admin organizations"], request=OrganizationLinkWriteSerializer,
+    @extend_schema(
+        summary="Link a makerspace",
+        tags=["Admin organizations"], request=OrganizationLinkWriteSerializer,
                    responses={200: OrganizationLinkSerializer, **WRITE_ERRORS})
     def post(self, request, pk):
+        require_recent_reauth(request)
         serializer = OrganizationLinkWriteSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         row = change_link(request.user, pk, **serializer.validated_data)
@@ -75,7 +82,10 @@ class OrganizationLinksView(APIView):
 class OrganizationLinkDeleteView(APIView):
     permission_classes = [IsActiveSuperAdmin]
 
-    @extend_schema(tags=["Admin organizations"], request=None, responses={204: None, **WRITE_ERRORS})
+    @extend_schema(
+        summary="Unlink a makerspace",
+        tags=["Admin organizations"], request=None, responses={204: None, **WRITE_ERRORS})
     def delete(self, request, pk, makerspace_id):
+        require_recent_reauth(request)
         change_link(request.user, pk, makerspace_id)
         return Response(status=204)

@@ -2,8 +2,10 @@ from datetime import date
 
 from django.db import transaction
 from django.utils import timezone
+from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
+from apps.audit.command_retry import booked_before, intent
 from apps.audit.services import record
 from apps.accounts import rbac
 from apps.maintenance.exceptions import InactiveMaintenanceSchedule
@@ -22,15 +24,29 @@ from apps.maintenance.services_shared import (
 )
 
 
-def _append_log(machine, actor, values):
+def _logged_before(machine, actor, key, **sent):
+    """The caller holds the machine's lock, so a second send of one press finds the log of the first (money-once)."""
+    return booked_before(MaintenanceLog.objects, machine, actor=actor, key=key, area="maintenance-log",
+                         actions=("maintenance.logged",), lookup={"meta__machine_id": machine.pk}, payload=intent(sent))
+
+
+def _append_log(machine, actor, values, ledger=None, retry=None):
+    ledger = ledger or {}
     log = MaintenanceLog.objects.create(
         machine=machine,
         performed_by=actor,
+        cost_currency=ledger.get("currency") or "",
         **values,
     )
+    from .ledger import post_machine_log
+    post_machine_log(actor, log, method=ledger.get("method"), currency=log.cost_currency)
     metadata = {"machine_id": machine.pk}
     if values["cost"] is not None:
         metadata["cost"] = str(values["cost"])
+        metadata["cost_currency"] = log.cost_currency
+    if retry:
+        metadata["retry_key"] = retry["retry_key"]
+        metadata["retry_digest"] = retry["retry_digest"]
     record(
         actor,
         "maintenance.logged",
@@ -44,16 +60,22 @@ def _append_log(machine, actor, values):
 @transaction.atomic
 def log_maintenance(
     machine, *, actor, summary, performed_at=None, cost=None,
-    parts_note="", set_idle=False,
+    parts_note="", set_idle=False, cost_method=None, cost_currency=None, work_order=None,
+    idempotency_key="",
 ):
     machine = lock_machine(machine, actor)
-    prepare_machine(machine, actor, manage=False)
+    prepare_machine(machine, actor, manage=False, technician=True, work_order=work_order)
+    prior, retry = _logged_before(
+        machine, actor, idempotency_key, summary=summary, performed_at=performed_at, cost=cost, parts_note=parts_note,
+        set_idle=set_idle, cost_method=cost_method, cost_currency=cost_currency)
+    if prior is not None:
+        return prior
     ensure_idle_transition(machine, set_idle)
     values = validate_log_values(
         summary=summary, performed_at=performed_at, cost=cost,
         parts_note=parts_note,
     )
-    log = _append_log(machine, actor, values)
+    log = _append_log(machine, actor, values, {"method": cost_method, "currency": cost_currency}, retry)
     if set_idle:
         apply_idle_transition(machine, actor)
     notify_maintenance_lifecycle(log, "logged")
@@ -61,14 +83,14 @@ def log_maintenance(
 
 
 @transaction.atomic
-def create_schedule(machine, *, actor, description, interval_days, next_due, anchor="completion", trigger="days", usage_hours=None, job_count=None):
+def create_schedule(machine, *, actor, description, interval_days, next_due, anchor="completion", trigger="days", usage_hours=None, job_count=None, blocks_use=False):
     machine = lock_machine(machine, actor)
     prepare_machine(machine, actor, manage=True)
     schedule = MaintenanceSchedule(
         machine=machine,
         description=clean_text(description, "description"),
         anchor=clean_anchor(anchor),
-        trigger=trigger, usage_hours=usage_hours, job_count=job_count,
+        trigger=trigger, usage_hours=usage_hours, job_count=job_count, blocks_use=bool(blocks_use),
         interval_days=clean_interval(interval_days),
         next_due=_schedule_date(next_due),
         created_by=actor,
@@ -99,10 +121,11 @@ def update_schedule(schedule, *, actor, **changes):
     ).get(
         pk=schedule.pk, machine=machine,
     )
-    allowed = {"description", "interval_days", "next_due", "anchor", "trigger", "usage_hours", "job_count"}
+    allowed = {"description", "interval_days", "next_due", "anchor", "trigger", "usage_hours", "job_count",
+               "blocks_use"}
     unknown = sorted(set(changes) - allowed)
     if unknown:
-        raise ValidationError({name: "This field cannot be changed." for name in unknown})
+        raise ValidationError({name: gettext("This field cannot be changed.") for name in unknown})
     if not schedule.is_active:
         raise InactiveMaintenanceSchedule("Maintenance schedule is inactive.")
     if "anchor" in changes:
@@ -114,7 +137,7 @@ def update_schedule(schedule, *, actor, **changes):
     if "next_due" in changes:
         schedule.next_due = _schedule_date(changes["next_due"])
     from .meters import validate_meter
-    for field in ("trigger", "usage_hours", "job_count"):
+    for field in ("trigger", "usage_hours", "job_count", "blocks_use"):
         if field in changes:
             setattr(schedule, field, changes[field])
     validate_meter(schedule)
@@ -159,10 +182,15 @@ def deactivate_schedule(schedule, *, actor):
 @transaction.atomic
 def complete_due(
     schedule, *, actor, summary, performed_at=None, cost=None,
-    parts_note="", set_idle=False,
+    parts_note="", set_idle=False, cost_method=None, cost_currency=None, idempotency_key="",
 ):
     machine = lock_machine(schedule.machine, actor)
-    prepare_machine(machine, actor, manage=True)
+    prepare_machine(machine, actor, manage=True, technician=True)
+    prior, retry = _logged_before(
+        machine, actor, idempotency_key, schedule=schedule, summary=summary, performed_at=performed_at, cost=cost,
+        parts_note=parts_note, set_idle=set_idle, cost_method=cost_method, cost_currency=cost_currency)
+    if prior is not None:
+        return prior
     schedule = rbac.scope_by_makerspace(
         actor, MaintenanceSchedule.objects.select_for_update(), makerspace_field="machine__makerspace_id",
     ).get(
@@ -176,7 +204,7 @@ def complete_due(
         parts_note=parts_note,
     )
     old_due = schedule.next_due
-    log = _append_log(machine, actor, values)
+    log = _append_log(machine, actor, values, {"method": cost_method, "currency": cost_currency}, retry)
     schedule.next_due = next_due_after_completion(schedule, log.performed_at)
     from .meters import completed_meter
     completed_meter(schedule, log.performed_at)
@@ -200,9 +228,12 @@ def complete_due(
     return log
 
 
-def overdue_schedules(queryset=None, *, today=None):
+def overdue_schedules(queryset=None, *, today=None, makerspace=None):
     queryset = queryset if queryset is not None else MaintenanceSchedule.objects.all()
-    today = timezone.localdate() if today is None else today
+    if today is None:
+        # The space's own calendar day, not the server's (decision 220(d)).
+        from apps.makerspaces.local_time import to_local
+        today = to_local(makerspace, timezone.now()).date() if makerspace is not None else timezone.localdate()
     from .meters import due_queryset
     return due_queryset(queryset.filter(is_active=True), today).order_by(
         "next_due", "id",

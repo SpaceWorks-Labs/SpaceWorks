@@ -8,12 +8,31 @@ every log line the task emits shares it with the request that enqueued the work.
 Eager execution (``CELERY_TASK_ALWAYS_EAGER``) never publishes, but it also never leaves the
 thread, so the contextvar is simply inherited and these handlers are harmless no-ops.
 """
-from celery.signals import before_task_publish, task_postrun, task_prerun
+from logging.config import dictConfig
+
+from celery.signals import (
+    before_task_publish, heartbeat_sent, setup_logging, task_postrun, task_prerun,
+)
+from django.conf import settings
+
+from apps.integrations.worker_liveness import record_heartbeat
+
+heartbeat_sent.connect(record_heartbeat)
 
 from config.request_id import get_request_id, reset_request_id, set_request_id
 
 HEADER = "spaceworks_request_id"
 _TOKEN_ATTR = "_spaceworks_request_id_token"
+
+
+@setup_logging.connect
+def configure_logging(**_kwargs):
+    """Keep the project's logging in the worker and beat.
+
+    Without a receiver Celery removes the root handlers and installs its own text one, which drops
+    the JSON format, the request id and the redaction filter.
+    """
+    dictConfig(settings.LOGGING)
 
 
 @before_task_publish.connect
@@ -51,7 +70,11 @@ def unbind_request_id(task=None, **_kwargs):
 
 
 @task_postrun.connect
-def record_scheduled_completion(task=None, state=None, **_kwargs):
+def record_scheduled_completion(task=None, state=None, retval=None, **_kwargs):
     from apps.operations.scheduler_telemetry import record_periodic_completion
 
-    record_periodic_completion(getattr(task, "name", None), state)
+    # A sweep that returns a failed count did not succeed. This runs after ``task_success`` marked it
+    # failed, so passing SUCCESS here would clear that mark.
+    if state == "SUCCESS" and isinstance(retval, dict) and retval.get("failed"):
+        state = "FAILURE"
+    record_periodic_completion(getattr(task, "name", None), state, error=retval)

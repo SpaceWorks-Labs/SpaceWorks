@@ -10,7 +10,7 @@ class EvidenceRetentionSerializer(serializers.Serializer):
     """Retention coordination only: ``null`` on the event means no state row exists,
     which is NOT a claim that the bytes are available."""
 
-    state = serializers.ChoiceField(choices=["expiring", "expired"])
+    state = serializers.ChoiceField(choices=["expiring", "expired", "unusable"])
     object_expired_at = serializers.DateTimeField(allow_null=True)
 
 
@@ -21,6 +21,9 @@ class TimelineEventSerializer(serializers.Serializer):
     )
     at = serializers.DateTimeField()
     actor = TimelineActorSerializer(allow_null=True)
+    actor_not_carried = serializers.BooleanField(
+        required=False, help_text="An `audit` event that came with a space move: a person acted, and their name "
+        "was not carried over.")
     detail = serializers.DictField()
     evidence_id = serializers.IntegerField(allow_null=True)
     evidence_retention = EvidenceRetentionSerializer(allow_null=True, required=False)

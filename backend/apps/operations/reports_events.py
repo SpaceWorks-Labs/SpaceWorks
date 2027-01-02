@@ -1,7 +1,8 @@
+from django.utils.translation import gettext
 from django.db.models import Count, Q
 
 from apps.events.models import Event, EventOrganizer, EventRegistration
-from apps.operations.report_registry import ReportResult
+from apps.operations.report_types import ReportResult
 from apps.operations.report_scope import scoped_ids
 
 
@@ -15,11 +16,16 @@ FIELDS = (
 )
 
 
-def build_event_attendance(makerspace_id, *, limit=None, date_range=None):
+def build_event_attendance(makerspace_id, *, limit=None, date_range=None, subject_kind=None, subject_id=None):
     aggregate = makerspace_id is None
     queryset = Event.objects.filter(
         makerspace_id__in=scoped_ids(makerspace_id, "events")
     )
+    if subject_id is not None:
+        if makerspace_id is None or subject_kind != "event":
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError(gettext("An event subject requires a single tenant."))
+        queryset = queryset.filter(pk=subject_id)
     if date_range:
         start, end = date_range
         if start is not None:
@@ -27,17 +33,18 @@ def build_event_attendance(makerspace_id, *, limit=None, date_range=None):
         if end is not None:
             queryset = queryset.filter(starts_at__lt=end)
     statuses = EventRegistration.Status
+    guests = Q(registrations__is_crew=False)  # guest numbers leave crew out (decision 2299)
     queryset = queryset.values(
         "id", "makerspace_id", "series_id", "series__title",
         "series_occurrence_key", "title", "starts_at", "status", "capacity"
     ).annotate(
-        total=Count("registrations", distinct=True),
-        pending_approval_count=Count("registrations", filter=Q(registrations__status=statuses.PENDING_APPROVAL), distinct=True),
-        registered_count=Count("registrations", filter=Q(registrations__status=statuses.REGISTERED), distinct=True),
-        waitlisted_count=Count("registrations", filter=Q(registrations__status=statuses.WAITLISTED), distinct=True),
-        rejected_count=Count("registrations", filter=Q(registrations__status=statuses.REJECTED), distinct=True),
-        cancelled_count=Count("registrations", filter=Q(registrations__status=statuses.CANCELLED), distinct=True),
-        attended_count=Count("registrations", filter=Q(registrations__status=statuses.ATTENDED), distinct=True),
+        total=Count("registrations", filter=guests, distinct=True),
+        pending_approval_count=Count("registrations", filter=guests & Q(registrations__status=statuses.PENDING_APPROVAL), distinct=True),
+        registered_count=Count("registrations", filter=guests & Q(registrations__status=statuses.REGISTERED), distinct=True),
+        waitlisted_count=Count("registrations", filter=guests & Q(registrations__status=statuses.WAITLISTED), distinct=True),
+        rejected_count=Count("registrations", filter=guests & Q(registrations__status=statuses.REJECTED), distinct=True),
+        cancelled_count=Count("registrations", filter=guests & Q(registrations__status=statuses.CANCELLED), distinct=True),
+        attended_count=Count("registrations", filter=guests & Q(registrations__status=statuses.ATTENDED), distinct=True),
         feedback_response_count=Count("feedback_survey__responses", distinct=True),
         active_certificate_count=Count(
             "registrations__attendance_certificates",

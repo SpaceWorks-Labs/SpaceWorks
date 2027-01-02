@@ -1,3 +1,4 @@
+from django.utils.translation import gettext_lazy
 from django import forms
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
@@ -10,11 +11,16 @@ from apps.integrations.models_destinations import (
     WEBHOOK_CHANNELS,
 )
 from apps.integrations.notification_enums import ChatNotificationChannel
+from apps.integrations.outbound_names import destination_carries_names, require_window
+from apps.integrations.outbound_names_admin import NamesWindowAdminMixin
 from apps.integrations.webhook_validation import (
     UnsafeWebhookUrl,
     resolve_webhook_target,
 )
+from apps.integrations.webhook_secrets import generate_signing_secret
+from apps.makerspaces.admin_limits import CapacityAdminMixin
 from config.admin_access import SuperuserOnlyModelAdmin
+from django.utils.translation import gettext
 
 
 class NotificationDestinationAdminForm(forms.ModelForm):
@@ -29,7 +35,7 @@ class NotificationDestinationAdminForm(forms.ModelForm):
 
     class Meta:
         model = NotificationDestination
-        exclude = ("webhook_url",)
+        exclude = ("webhook_url", "signing_secret", "previous_signing_secret", "previous_secret_valid_until")
 
     def clean(self):
         cleaned = super().clean()
@@ -41,20 +47,20 @@ class NotificationDestinationAdminForm(forms.ModelForm):
         if channel == ChatNotificationChannel.TELEGRAM:
             if not chat_id:
                 raise forms.ValidationError(
-                    {"telegram_chat_id": "A Telegram destination needs a chat id."}
+                    {"telegram_chat_id": gettext("A Telegram destination needs a chat id.")}
                 )
             if raw_webhook:
                 raise forms.ValidationError(
-                    {"new_webhook_url": "Telegram destinations use a chat id, not a webhook."}
+                    {"new_webhook_url": gettext("Telegram destinations use a chat id, not a webhook.")}
                 )
         elif channel in WEBHOOK_CHANNELS:
             if not has_webhook:
                 raise forms.ValidationError(
-                    {"new_webhook_url": "This channel needs an incoming-webhook URL."}
+                    {"new_webhook_url": gettext("This channel needs an incoming-webhook URL.")}
                 )
             if chat_id:
                 raise forms.ValidationError(
-                    {"telegram_chat_id": "Only Telegram destinations carry a chat id."}
+                    {"telegram_chat_id": gettext("Only Telegram destinations carry a chat id.")}
                 )
             if raw_webhook:
                 try:
@@ -74,6 +80,10 @@ class NotificationDestinationAdminForm(forms.ModelForm):
             instance.webhook_url = ""
         else:
             instance.telegram_chat_id = ""
+        # A signed webhook with no secret never delivers. The value is not shown here; a space
+        # manager rotates it in the console to read one for the receiver.
+        if instance.channel == ChatNotificationChannel.WEBHOOK and not instance.signing_secret:
+            instance.set_signing_secret(generate_signing_secret())
         if commit:
             instance.save()
         return instance
@@ -95,8 +105,11 @@ class DestinationCategoryScopeInline(TabularInline):
 
 
 @admin.register(NotificationDestination)
-class NotificationDestinationAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class NotificationDestinationAdmin(NamesWindowAdminMixin, CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     """A room a makerspace posts into. No scope links means space-wide."""
+
+    quota_key = "webhook_endpoints"
+    capacity_lock_role = "write"
 
     form = NotificationDestinationAdminForm
     inlines = [
@@ -107,8 +120,19 @@ class NotificationDestinationAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     list_display = ("makerspace", "channel", "label", "is_active", "credential_set", "updated_at")
     list_filter = ("makerspace", "channel", "is_active")
     search_fields = ("label",)
-    readonly_fields = ("created_at", "updated_at")
+    readonly_fields = ("signing_secret_set", "created_at", "updated_at")
 
-    @admin.display(boolean=True, description="Credential set")
+    def ask_names_window(self, user, form, cleaned):
+        """Every save that leaves a room receiving names; switching it off stays open."""
+        space = cleaned.get("makerspace")
+        version = cleaned.get("payload_version", form.instance.payload_version)
+        if space and cleaned.get("is_active") and destination_carries_names(cleaned.get("channel"), version):
+            require_window(user, space.pk)
+
+    @admin.display(boolean=True, description=gettext_lazy("Signing secret set"))
+    def signing_secret_set(self, obj):
+        return bool(obj and obj.signing_secret)
+
+    @admin.display(boolean=True, description=gettext_lazy("Credential set"))
     def credential_set(self, obj):
         return bool(obj.webhook_url or obj.telegram_chat_id)

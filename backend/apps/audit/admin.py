@@ -1,6 +1,12 @@
+import json
+
 from django.contrib import admin
+from django.utils.translation import gettext_lazy
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
+from apps.audit.admin_people import details_visible
+from apps.audit.imported import NOT_CARRIED, actor_not_carried
 from apps.audit.models import (
     AuditBatch,
     AuditBatchLeaf,
@@ -10,14 +16,29 @@ from apps.audit.models import (
     AuditSigningKeyRotation,
     AuditSigningKeyRotationEvent,
 )
+from apps.audit.presentation import project
 from config.admin_access import SuperuserOnlyModelAdmin
 
 
 @admin.register(AuditLog)
-class AuditLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class AuditLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+    pii_extra_fields = ("meta",)
+
+    def pii_row_visible(self, viewer, obj):
+        return details_visible(viewer, obj)
+
+    def _pii_form_display(self, field):
+        # Without a window: the details the staff console shows, never what somebody typed about a person.
+        return admin.display(description=self._label(field))(lambda obj: json.dumps(project(obj).meta, indent=2))
+
+    @admin.display(description=gettext_lazy("Actor"), ordering="actor")
+    def actor_name(self, obj):
+        return NOT_CARRIED if actor_not_carried(obj) else obj.actor
+
+    list_select_related = ("actor", "makerspace")  # the name column reads the actor of every row
     list_display = (
         "created_at",
-        "actor",
+        "actor_name",
         "action",
         "makerspace",
         "target_type",
@@ -35,7 +56,7 @@ class AuditLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     )
     readonly_fields = (
         "event_uuid",
-        "actor",
+        "actor_name",
         "action",
         "target_type",
         "target_id",
@@ -44,6 +65,7 @@ class AuditLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
         "row_mac",
         "created_at",
     )
+    fields = readonly_fields  # the name column above stands for the raw `actor` field
 
     def has_add_permission(self, request):
         return False
@@ -128,10 +150,8 @@ class AuditSigningKeyRotationEventAdmin(_ReadOnlyAuditAdmin):
     readonly_fields = ("rotation", "state", "created_at")
 
     def resolve_hidden_lookup(self):
-        # The event row carries only the transition state; scope comes from its rotation.
-        # Without this a superadmin who hid a makerspace would still see that space's
-        # rotation history in /control/ -- the same hide-scoping hole ORG-2b closed for
-        # OrganizationMembership. The model also reaches Makerspace through
+        # The event row carries only the transition state; scope comes from its rotation,
+        # so the source gate can find the tenant. The model also reaches Makerspace through
         # rotation__old_key and rotation__new_key; the rotation's own FK is the canonical
         # one, since both keys belong to that scope by construction.
         return "rotation__makerspace_id"

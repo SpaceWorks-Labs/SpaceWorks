@@ -16,6 +16,8 @@ from django.db import IntegrityError, connection, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspace_rows
+from apps.evidence import storage
 from apps.evidence.abandoned_upload_candidates import abandoned_queryset
 from apps.evidence.models import (
     EvidenceAbandonedUploadReceipt,
@@ -24,6 +26,7 @@ from apps.evidence.models import (
     EvidenceUploadFinalization,
 )
 from apps.makerspaces import limits
+from apps.storage_capabilities.budget import error_text
 
 RECONCILE_INTERVAL = timedelta(minutes=360)
 CLEANING = EvidenceObjectRetentionState.Status.CLEANING
@@ -85,13 +88,17 @@ def claim(evidence_id, *, makerspace_id, cutoff, now):
 def release(current, exc):
     """Leave a durable, retryable, attachment-blocking ``cleaning`` row."""
     with transaction.atomic():
+        if lock_makerspace_rows((current.makerspace_id,), role="write", no_key=True).only("pk").first() is None:
+            return
         _photo, _finalization, state = _lock(current.evidence_id)
         if state is None or state.status != CLEANING or state.claim_token != current.token:
             return
         state.claim_token = None
         state.claimed_at = None
-        state.last_error = f"{type(exc).__name__}: {exc}"[:500]
+        state.last_error = error_text(exc)
         state.save(update_fields=("claim_token", "claimed_at", "last_error", "updated_at"))
+        from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+        observe_cleanup(state, _photo.makerspace)
 
 
 def _reserve(photo, now):
@@ -106,7 +113,7 @@ def _reserve(photo, now):
         try:
             with transaction.atomic():
                 return EvidenceAbandonedUploadReceipt.objects.create(
-                    **values, next_reconcile_at=now + RECONCILE_INTERVAL
+                    **values, storage_identity=_storage_identity(), next_reconcile_at=now + RECONCILE_INTERVAL
                 )
         except IntegrityError:
             existing = EvidenceAbandonedUploadReceipt.objects.filter(
@@ -118,8 +125,19 @@ def _reserve(photo, now):
     return existing
 
 
+def _storage_identity():
+    from apps.storage_capabilities.runtime import client_identity
+    client = storage._client()
+    try:
+        return client_identity(client, settings.AWS_STORAGE_BUCKET_NAME).fingerprint
+    finally:
+        client.close()
+
+
 def complete(current, *, cutoff, policy_days, sizes, outcomes, run_id):
     with transaction.atomic():
+        if lock_makerspace_rows((current.makerspace_id,), role="write", no_key=True).only("pk").first() is None:
+            return None
         photo, finalization, state = _lock(current.evidence_id)
         if photo is None or state is None:
             return None
@@ -134,15 +152,22 @@ def complete(current, *, cutoff, policy_days, sizes, outcomes, run_id):
         released = 0
         if state.object_expired_at is None:  # Mechanism A has not already credited it
             charged = (
-                settings.STORAGE_PRESIGN_METHOD != "put"
+                not storage.uses_put_uploads()
                 or finalization is None
                 or finalization.quota_charged
             )
+            from apps.makerspaces.models_storage_reservations import StorageQuotaReservation
+            if StorageQuotaReservation.objects.filter(object_key=photo.object_key).exists():
+                charged = bool(finalization and finalization.quota_charged)
             if charged and size:
                 limits.free_storage(photo.makerspace, size)
                 released = size
+        from apps.makerspaces.storage_reservations import release
+        release(photo.makerspace, photo.object_key)
         now = timezone.now()
         _reserve(photo, now)
+        from apps.integrations.operation_failure_hooks import evidence as observe_cleanup
+        observe_cleanup(state, photo.makerspace, recovered=True)
         if finalization is not None:
             EvidenceUploadFinalization.objects.filter(evidence_id=photo.pk).delete()
         EvidenceObjectRetentionState.objects.filter(pk=state.pk).delete()

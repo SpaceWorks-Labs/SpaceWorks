@@ -3,6 +3,8 @@
 from drf_spectacular.utils import PolymorphicProxySerializer, extend_schema_field
 from rest_framework import serializers
 
+from apps.core.input_bounds import MaxItemsValidator
+
 from apps.hardware_requests.direct_loan_serializers import DirectLoanIssueSerializer
 from apps.hardware_requests.kiosk_serializers import (
     KioskAssignBoxSerializer, KioskDirectReturnSerializer,
@@ -41,4 +43,9 @@ REPLAY_PAYLOADS = {
     resource_type_field_name=None,
 ))
 class ReplayPayloadField(serializers.DictField):
-    pass
+    default_validators = [MaxItemsValidator(100)]
+
+    def __init__(self, **kwargs):
+        # The bare DictField child accepts anything unbounded; keep the values JSON-intact but size-bounded.
+        kwargs.setdefault("child", serializers.JSONField(allow_null=True, validators=[MaxItemsValidator(50000)]))
+        super().__init__(**kwargs)

@@ -1,0 +1,110 @@
+"""A former member who applies again: old charges stay theirs (decision 2382), a dead application is not payable."""
+
+from datetime import timedelta
+
+import pytest
+from django.utils import timezone
+
+from apps.accounts.models import User
+from apps.makerspaces.models import MakerspaceMembership, MakerspaceRole, MembershipRequest
+from apps.payments.admission_access import admission_payment_queryset
+from apps.payments.member_access import member_may_see_own_charges
+from apps.payments.member_scope import member_payment_queryset
+from apps.payments.models import Payment
+from tests.module_helpers import disable_module
+from tests.payments.test_borrower_charge_visibility import _loan_deposit
+from tests.return_helpers import authenticated_client, make_member, make_space, make_user
+
+pytestmark = pytest.mark.django_db
+
+
+def rejoining_applicant():
+    space = make_space("rejoin-own-charge")
+    manager = make_member("rejoin-own-manager", space)
+    applicant = make_user("rejoin-own-applicant", role=User.Role.REQUESTER, access_status="active")
+    MakerspaceMembership.objects.create(
+        makerspace=space, user=applicant, role=MakerspaceMembership.Role.CUSTOM,
+        assigned_role=MakerspaceRole.objects.get(makerspace=space, slug="member"), status="revoked",
+    )
+    old_charge = _loan_deposit(space, applicant, amount="9")
+    now = timezone.now()
+    request = MembershipRequest.objects.create(
+        makerspace=space, user=applicant, requested_by=applicant, kind="request",
+        state="awaiting_payment", admission_managed=True, approved_at=now,
+        expires_at=now + timedelta(days=7), rejoining=True,
+    )
+    charge = Payment.objects.create(
+        makerspace=space, subject_type="membership_request", subject_id=request.pk,
+        member=applicant, amount="12", currency="usd", created_by=manager,
+        stripe_checkout_session_id="cs_rejoin", stripe_checkout_url="https://example.test/new-admission",
+    )
+    request.admission_payment = charge
+    request.save(update_fields=["admission_payment"])
+    return space, applicant, request, charge, old_charge
+
+
+def test_rejoining_revoked_applicant_reads_the_new_and_the_old_charge():
+    space, applicant, request, charge, old_charge = rejoining_applicant()
+    assert member_may_see_own_charges(applicant, space.pk)
+    assert set(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == {charge.pk, old_charge.pk}
+    response = authenticated_client(applicant).get(f"/api/v1/member/makerspaces/{space.pk}/payments")
+    assert response.status_code == 200
+    assert {row["id"] for row in response.data} == {charge.pk, old_charge.pk}
+
+
+def test_rejoin_web_checkout_takes_the_new_charge_and_finds_no_rail_for_the_old_one():
+    space, applicant, request, charge, old_charge = rejoining_applicant()
+    client = authenticated_client(applicant)
+    base = f"/api/v1/member/makerspaces/{space.pk}/payments"
+    assert client.post(f"{base}/{old_charge.pk}/checkout").status_code == 503  # theirs, but no online rail
+    response = client.post(f"{base}/{charge.pk}/checkout")
+    assert response.status_code == 200
+    assert response.data["checkout_url"] == "https://example.test/new-admission"
+
+
+@pytest.mark.parametrize("change", ["unapproved", "expired", "canceled", "legacy", "settled"])
+def test_rejoin_money_exception_requires_live_approved_managed_pending_application(change):
+    space, applicant, request, charge, old_charge = rejoining_applicant()
+    if change == "settled":
+        charge.status = Payment.Status.WAIVED
+        charge.save(update_fields=["status", "updated_at"])
+    else:
+        updates = {"unapproved": {"approved_at": None},
+                   "expired": {"expires_at": timezone.now() - timedelta(seconds=1)},
+                   "canceled": {"state": "canceled"},
+                   "legacy": {"admission_managed": False}}[change]
+        MembershipRequest.objects.filter(pk=request.pk).update(**updates)
+    # The unpaid application is gone from the list; a settled one stays as a receipt, and so does the old debt.
+    left = {old_charge.pk, charge.pk} if change == "settled" else {old_charge.pk}
+    assert set(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == left
+    assert member_may_see_own_charges(applicant, space.pk)
+
+
+@pytest.mark.parametrize("change", ["restricted", "inactive", "module_off", "other_user", "other_tenant"])
+def test_rejoin_money_exception_preserves_account_tenant_and_module_gates(change):
+    space, applicant, request, charge, old_charge = rejoining_applicant()
+    if change == "restricted":
+        applicant.access_status = "restricted"
+        applicant.save(update_fields=["access_status"])
+    elif change == "inactive":
+        applicant.is_active = False
+        applicant.save(update_fields=["is_active"])
+    elif change == "module_off":
+        disable_module(space, "membership")
+    elif change == "other_user":
+        applicant = make_user("rejoin-other-user", access_status="active")
+    else:
+        space = make_space("rejoin-other-space")
+    assert not admission_payment_queryset(applicant, space.pk).exists()
+    own_old_debt = change in ("restricted", "module_off")  # decisions 260 and 2382: these keep the old debt only
+    assert member_may_see_own_charges(applicant, space.pk) is own_old_debt
+    if own_old_debt:
+        assert list(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == [old_charge.pk]
+
+
+def test_reactivation_restores_ordinary_own_money_history():
+    space, applicant, request, charge, old_charge = rejoining_applicant()
+    MakerspaceMembership.objects.filter(makerspace=space, user=applicant).update(status="active")
+    assert set(member_payment_queryset(applicant, space.pk).values_list("pk", flat=True)) == {
+        charge.pk, old_charge.pk,
+    }

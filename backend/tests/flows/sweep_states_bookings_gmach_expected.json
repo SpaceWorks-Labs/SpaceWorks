@@ -1,0 +1,870 @@
+{
+"admin-bookable-space-detail:PATCH|room_inactive": [
+409,
+"space_inactive",
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-deactivate:POST|room_inactive": [
+409,
+"space_already_inactive",
+"completed",
+false,
+[]
+],
+"admin-bookable-space-clone:POST|room_inactive": [
+201,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-booking-rules:PATCH|room_inactive": [
+409,
+"space_inactive",
+"confirmed",
+false,
+[]
+],
+"admin-space-booking-list:POST|room_inactive": [
+409,
+"space_inactive",
+"confirmed",
+false,
+[]
+],
+"admin-space-booking-quote:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-details-edit:PATCH|pending": [
+200,
+null,
+"pending",
+true,
+[]
+],
+"admin-booking-details-edit:PATCH|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-details-edit:PATCH|confirmed_ended": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-details-edit:PATCH|rejected": [
+409,
+"booking_not_editable",
+"rejected",
+true,
+[]
+],
+"admin-booking-details-edit:PATCH|cancelled": [
+409,
+"booking_not_editable",
+"cancelled",
+true,
+[]
+],
+"admin-booking-details-edit:PATCH|completed": [
+409,
+"booking_not_editable",
+"completed",
+true,
+[]
+],
+"admin-booking-details-edit:PATCH|no_show": [
+409,
+"booking_not_editable",
+"no_show",
+true,
+[]
+],
+"admin-booking-time-edit:POST|pending": [
+200,
+null,
+"pending",
+true,
+[]
+],
+"admin-booking-time-edit:POST|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-time-edit:POST|confirmed_ended": [
+409,
+"reschedule_cutoff_passed",
+"confirmed",
+true,
+[]
+],
+"admin-booking-time-edit:POST|rejected": [
+409,
+"booking_terminal",
+"rejected",
+true,
+[]
+],
+"admin-booking-time-edit:POST|cancelled": [
+409,
+"booking_terminal",
+"cancelled",
+true,
+[]
+],
+"admin-booking-time-edit:POST|completed": [
+409,
+"booking_terminal",
+"completed",
+true,
+[]
+],
+"admin-booking-time-edit:POST|no_show": [
+409,
+"booking_terminal",
+"no_show",
+true,
+[]
+],
+"admin-booking-restore:POST|pending": [
+409,
+"not_cancelled",
+"pending",
+true,
+[]
+],
+"admin-booking-restore:POST|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-restore:POST|confirmed_ended": [
+409,
+"not_cancelled",
+"confirmed",
+true,
+[]
+],
+"admin-booking-restore:POST|rejected": [
+409,
+"not_cancelled",
+"rejected",
+true,
+[]
+],
+"admin-booking-restore:POST|cancelled": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-restore:POST|completed": [
+409,
+"not_cancelled",
+"completed",
+true,
+[]
+],
+"admin-booking-restore:POST|no_show": [
+409,
+"not_cancelled",
+"no_show",
+true,
+[]
+],
+"admin-booking-approve:POST|pending": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-approve:POST|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"admin-booking-approve:POST|confirmed_ended": [
+409,
+"booking_status_conflict",
+"confirmed",
+true,
+[]
+],
+"admin-booking-approve:POST|rejected": [
+409,
+"booking_status_conflict",
+"rejected",
+true,
+[]
+],
+"admin-booking-approve:POST|cancelled": [
+409,
+"booking_status_conflict",
+"cancelled",
+true,
+[]
+],
+"admin-booking-approve:POST|completed": [
+409,
+"booking_status_conflict",
+"completed",
+true,
+[]
+],
+"admin-booking-approve:POST|no_show": [
+409,
+"booking_status_conflict",
+"no_show",
+true,
+[]
+],
+"admin-booking-reject:POST|pending": [
+200,
+null,
+"rejected",
+true,
+[]
+],
+"admin-booking-reject:POST|confirmed": [
+200,
+null,
+"rejected",
+true,
+[]
+],
+"admin-booking-reject:POST|confirmed_ended": [
+409,
+"booking_status_conflict",
+"confirmed",
+true,
+[]
+],
+"admin-booking-reject:POST|rejected": [
+409,
+"booking_status_conflict",
+"rejected",
+true,
+[]
+],
+"admin-booking-reject:POST|cancelled": [
+409,
+"booking_status_conflict",
+"cancelled",
+true,
+[]
+],
+"admin-booking-reject:POST|completed": [
+409,
+"booking_status_conflict",
+"completed",
+true,
+[]
+],
+"admin-booking-reject:POST|no_show": [
+409,
+"booking_status_conflict",
+"no_show",
+true,
+[]
+],
+"admin-booking-cancel:POST|pending": [
+200,
+null,
+"cancelled",
+true,
+[]
+],
+"admin-booking-cancel:POST|confirmed": [
+200,
+null,
+"cancelled",
+true,
+[]
+],
+"admin-booking-cancel:POST|confirmed_ended": [
+200,
+null,
+"cancelled",
+true,
+[]
+],
+"admin-booking-cancel:POST|rejected": [
+409,
+"booking_status_conflict",
+"rejected",
+true,
+[]
+],
+"admin-booking-cancel:POST|cancelled": [
+409,
+"booking_status_conflict",
+"cancelled",
+true,
+[]
+],
+"admin-booking-cancel:POST|completed": [
+409,
+"booking_status_conflict",
+"completed",
+true,
+[]
+],
+"admin-booking-cancel:POST|no_show": [
+409,
+"booking_status_conflict",
+"no_show",
+true,
+[]
+],
+"admin-booking-complete:POST|pending": [
+409,
+"booking_status_conflict",
+"pending",
+true,
+[]
+],
+"admin-booking-complete:POST|confirmed": [
+200,
+null,
+"completed",
+true,
+[]
+],
+"admin-booking-complete:POST|confirmed_ended": [
+200,
+null,
+"completed",
+true,
+[]
+],
+"admin-booking-complete:POST|rejected": [
+409,
+"booking_status_conflict",
+"rejected",
+true,
+[]
+],
+"admin-booking-complete:POST|cancelled": [
+409,
+"booking_status_conflict",
+"cancelled",
+true,
+[]
+],
+"admin-booking-complete:POST|completed": [
+409,
+"booking_status_conflict",
+"completed",
+true,
+[]
+],
+"admin-booking-complete:POST|no_show": [
+409,
+"booking_status_conflict",
+"no_show",
+true,
+[]
+],
+"admin-booking-no-show:POST|pending": [
+409,
+"booking_status_conflict",
+"pending",
+true,
+[]
+],
+"admin-booking-no-show:POST|confirmed": [
+200,
+null,
+"no_show",
+true,
+[]
+],
+"admin-booking-no-show:POST|confirmed_ended": [
+200,
+null,
+"no_show",
+true,
+[]
+],
+"admin-booking-no-show:POST|rejected": [
+409,
+"booking_status_conflict",
+"rejected",
+true,
+[]
+],
+"admin-booking-no-show:POST|cancelled": [
+409,
+"booking_status_conflict",
+"cancelled",
+true,
+[]
+],
+"admin-booking-no-show:POST|completed": [
+409,
+"booking_status_conflict",
+"completed",
+true,
+[]
+],
+"admin-booking-no-show:POST|no_show": [
+409,
+"booking_status_conflict",
+"no_show",
+true,
+[]
+],
+"admin-recurring-bookings:POST|room_inactive": [
+409,
+"space_inactive",
+"confirmed",
+false,
+[]
+],
+"admin-booking-arrival-resolve:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-arrival-confirm:POST|room_inactive": [
+409,
+"arrival_window_closed",
+"confirmed",
+false,
+[]
+],
+"admin-booking-arrival-reverse:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-arrival-depart:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-issue-resolve:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-broadcasts:POST|room_inactive": [
+201,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-broadcast-queue:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-broadcast-cancel:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-pass-template:PUT|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-pass-preview:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-pass:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-website:PUT|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-website-assets:POST|room_inactive": [
+201,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-website-asset:DELETE|room_inactive": [
+204,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-staff-grant-detail:PATCH|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-staff-grant-revoke:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-staff-invite-revoke:POST|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-booking-staff-invites:POST|room_inactive": [
+201,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-direct-loan-booking-context:DELETE|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-direct-loan-booking-context:PUT|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-org-hours-bank-ledger:POST|room_inactive": [
+201,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-org-hours-bank:PATCH|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-request-booking-context:DELETE|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-request-booking-context:PUT|room_inactive": [
+200,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-space-organization-booking:POST|room_inactive": [
+409,
+"space_inactive",
+"confirmed",
+false,
+[]
+],
+"member-booking-cancel:POST|cancelled": [
+409,
+"booking_status_conflict",
+"cancelled",
+true,
+[]
+],
+"member-booking-cancel:POST|completed": [
+409,
+"booking_status_conflict",
+"completed",
+true,
+[]
+],
+"member-booking-cancel:POST|confirmed": [
+200,
+null,
+"cancelled",
+true,
+[]
+],
+"member-booking-cancel:POST|confirmed_ended": [
+409,
+"cancel_cutoff_passed",
+"confirmed",
+true,
+[]
+],
+"member-booking-cancel:POST|no_show": [
+409,
+"booking_status_conflict",
+"no_show",
+true,
+[]
+],
+"member-booking-cancel:POST|pending": [
+200,
+null,
+"cancelled",
+true,
+[]
+],
+"member-booking-cancel:POST|rejected": [
+409,
+"booking_status_conflict",
+"rejected",
+true,
+[]
+],
+"member-booking-checkout:POST|cancelled": [
+409,
+"departure_window_closed",
+"cancelled",
+true,
+[]
+],
+"member-booking-checkout:POST|completed": [
+200,
+null,
+"completed",
+true,
+[]
+],
+"member-booking-checkout:POST|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"member-booking-checkout:POST|confirmed_ended": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"member-booking-checkout:POST|no_show": [
+409,
+"departure_window_closed",
+"no_show",
+true,
+[]
+],
+"member-booking-checkout:POST|pending": [
+409,
+"departure_window_closed",
+"pending",
+true,
+[]
+],
+"member-booking-checkout:POST|rejected": [
+409,
+"departure_window_closed",
+"rejected",
+true,
+[]
+],
+"member-booking-reschedule:POST|cancelled": [
+409,
+"booking_terminal",
+"cancelled",
+true,
+[]
+],
+"member-booking-reschedule:POST|completed": [
+409,
+"booking_terminal",
+"completed",
+true,
+[]
+],
+"member-booking-reschedule:POST|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"member-booking-reschedule:POST|confirmed_ended": [
+409,
+"reschedule_cutoff_passed",
+"confirmed",
+true,
+[]
+],
+"member-booking-reschedule:POST|no_show": [
+409,
+"booking_terminal",
+"no_show",
+true,
+[]
+],
+"member-booking-reschedule:POST|pending": [
+200,
+null,
+"pending",
+true,
+[]
+],
+"member-booking-reschedule:POST|rejected": [
+409,
+"booking_terminal",
+"rejected",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|cancelled": [
+404,
+"not_found",
+"cancelled",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|completed": [
+404,
+"not_found",
+"completed",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|confirmed": [
+200,
+null,
+"confirmed",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|confirmed_ended": [
+404,
+"not_found",
+"confirmed",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|no_show": [
+404,
+"not_found",
+"no_show",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|pending": [
+404,
+"not_found",
+"pending",
+true,
+[]
+],
+"member-booking-rotate-checkin:POST|rejected": [
+404,
+"not_found",
+"rejected",
+true,
+[]
+],
+"admin-bookable-space-image-delete:DELETE|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-image-finalize:POST|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-image-presign:POST|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-photo-order:PUT|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-photo-presign:POST|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-photo:DELETE|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-photo:PATCH|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+],
+"admin-bookable-space-photos:POST|room_inactive": [
+400,
+null,
+"confirmed",
+false,
+[]
+]
+}

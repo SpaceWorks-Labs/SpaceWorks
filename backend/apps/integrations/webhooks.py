@@ -12,6 +12,7 @@ from apps.integrations.notification_enums import trim_for_channel
 from apps.integrations.webhook_validation import (
     ResolvedAddress,
     ResolvedWebhookTarget,
+    is_test_receiver,
     resolve_webhook_target,
 )
 
@@ -53,6 +54,17 @@ class _PinnedHTTPSConnection(http.client.HTTPSConnection):
             raise
 
 
+class _PinnedHTTPConnection(http.client.HTTPConnection):
+    """Plain HTTP to one resolved IP: only for the DEBUG-only test receiver (decision 2263g)."""
+
+    def __init__(self, target: ResolvedWebhookTarget, address: ResolvedAddress):
+        super().__init__(target.hostname, target.port, timeout=_TIMEOUT_SECONDS)
+        self._pinned_address = address
+
+    def connect(self):
+        self.sock = socket.create_connection(self._pinned_address.sockaddr[:2], self.timeout)
+
+
 def _resolve_url(makerspace, channel):
     if channel == "slack":
         return makerspace.get_slack_webhook_url()
@@ -65,9 +77,16 @@ def _post_to_target(
     target: ResolvedWebhookTarget, payload: bytes, extra_headers=None
 ) -> tuple[int, str | None]:
     last_error = None
+    connect = _PinnedHTTPConnection if is_test_receiver(target.url) else _PinnedHTTPSConnection
     for address in target.addresses:
-        connection = _PinnedHTTPSConnection(target, address)
+        connection = connect(target, address)
         try:
+            try:
+                connection.connect()
+            except (OSError, http.client.HTTPException) as exc:
+                last_error = exc
+                continue
+            # Once writing starts, a failed response cannot prove the receiver saw nothing.
             connection.request(
                 "POST",
                 target.request_target,
@@ -80,8 +99,6 @@ def _post_to_target(
             )
             response = connection.getresponse()
             return response.status, response.getheader("Location")
-        except (OSError, http.client.HTTPException) as exc:
-            last_error = exc
         finally:
             connection.close()
     if last_error is not None:
@@ -101,7 +118,9 @@ def _deliver(url: str, payload: bytes, extra_headers=None) -> None:
             else _post_to_target(target, payload)
         )
         if status in _REDIRECT_STATUSES:
-            if hop == _MAX_REDIRECTS or not location:
+            # A signed delivery goes only to the configured receiver: following a redirect
+            # would hand the event and a valid signature to a host the space never set up.
+            if extra_headers or hop == _MAX_REDIRECTS or not location:
                 raise WebhookDeliveryError("Webhook redirect was refused.")
             current_url = urljoin(current_url, location)
             continue
@@ -155,6 +174,16 @@ def sign_webhook_body(secret: str, body: bytes, timestamp: int) -> str:
     return f"t={timestamp},{SIGNATURE_VERSION}={digest}"
 
 
+def signature_header_for(destination, body: bytes, timestamp: int) -> str:
+    """The signature header value: one `v1=` per live secret, newest first (current, then a retiring one)."""
+    from apps.integrations.webhook_secrets import live_previous_secret
+    header = sign_webhook_body(destination.get_signing_secret(), body, timestamp)
+    previous = live_previous_secret(destination)
+    if previous:
+        header += "," + sign_webhook_body(previous, body, timestamp).split(",", 1)[1]
+    return header
+
+
 def webhook_event_body(log) -> dict:
     """The JSON a signed webhook receives: exactly the notification a chat room would get,
     plus the ids the matrix already attached. No `meta`, no contact fields."""
@@ -185,7 +214,7 @@ def send_signed_webhook(log) -> bool:
     body = json.dumps(webhook_event_body(log), separators=(",", ":"), sort_keys=True).encode("utf-8")
     timestamp = int(time.time())
     headers = {
-        SIGNATURE_HEADER: sign_webhook_body(secret, body, timestamp),
+        SIGNATURE_HEADER: signature_header_for(destination, body, timestamp),
         EVENT_HEADER: log.event,
         DELIVERY_HEADER: str(log.pk),
         "User-Agent": "SpaceWorks-Webhook/1",

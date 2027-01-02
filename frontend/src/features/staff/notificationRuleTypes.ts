@@ -1,3 +1,4 @@
+import type { NotificationRulesResponse as RulesAnswer } from "../../generated/api";
 export type RuleCatalogEntry = {
   stream: string;
   audience: string;
@@ -30,7 +31,7 @@ export type NotificationPreferenceCell = {
   source: "default" | "override";
 };
 
-export type NotificationRulesResponse = {
+export type NotificationRulesResponse = Partial<Pick<RulesAnswer, "sent_by_default">> & {
   catalog: RuleCatalogEntry[];
   mutes: RuleMute[];
   channels: NotificationChannel[];

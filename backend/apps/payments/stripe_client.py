@@ -3,6 +3,7 @@
 from importlib import import_module
 
 from apps.payments.models import MakerspacePaymentSettings
+from apps.payments.provider_time import CONNECT_SECONDS, is_bounded, seconds_left
 from apps.payments.resolution import PaymentSource, resolve_payment_source
 
 
@@ -14,8 +15,32 @@ class StripeWebhookSignatureError(Exception):
     """Raised only when Stripe rejects a webhook signature."""
 
 
+class StripeWebhookPayloadError(ValueError):
+    """The provider envelope could not be decoded safely."""
+
+
 def _stripe_module():
     return import_module("stripe")
+
+
+#: One bound for every Stripe call: the SDK's own default waits 80 seconds and retries twice.
+STRIPE_TIMEOUT_SECONDS = 20
+STRIPE_NETWORK_RETRIES = 1
+
+
+def new_client(api_key):
+    """The only place a Stripe client is built, so no call is left without a timeout."""
+    stripe = _stripe_module()
+    options = {}
+    requests_client = getattr(stripe, "RequestsClient", None)
+    if requests_client is not None:  # absent only on a test double
+        timeout = seconds_left(STRIPE_TIMEOUT_SECONDS, PaymentsUnavailable)
+        if is_bounded():  # requests counts connecting and reading apart: together they stay inside the time left
+            connect = min(CONNECT_SECONDS, timeout / 2)
+            timeout = (connect, timeout - connect)
+        options = {"http_client": requests_client(timeout=timeout),
+                   "max_network_retries": 0 if is_bounded() else STRIPE_NETWORK_RETRIES}
+    return stripe.StripeClient(api_key=api_key, **options)
 
 
 def _source(makerspace_or_settings):
@@ -42,7 +67,7 @@ def build_client(makerspace_or_settings):
     source = _source(makerspace_or_settings)
     if source is None or not source.secret_key:
         raise PaymentsUnavailable("Stripe is not configured for this makerspace.")
-    return _stripe_module().StripeClient(api_key=source.secret_key)
+    return new_client(source.secret_key)
 
 
 def create_checkout_session(
@@ -57,9 +82,27 @@ def create_checkout_session(
         options["stripe_account"] = source.connected_account_id
     if idempotency_key:
         options["idempotency_key"] = idempotency_key
-    return build_client(source).v1.checkout.sessions.create(
-        params=params, **({"options": options} if options else {})
-    )
+    create = build_client(source).v1.checkout.sessions.create
+    extra = {"options": options} if options else {}
+    try:
+        return create(params=params, **extra)
+    except _stripe_module().IdempotencyError:
+        # A page asked for before the update, whose answer never reached us, is held under this key without the
+        # charge's metadata. The same key in that form returns that page; a new key could open a second one.
+        before = _without_intent_metadata(params)
+        if before is None:
+            raise
+        return create(params=before, **extra)
+
+
+def _without_intent_metadata(params):
+    """The request as it was sent before decision 2464, or None when this one does not differ from it."""
+    intent = params.get("payment_intent_data") or {}
+    if "metadata" not in intent:
+        return None
+    rest = {key: value for key, value in intent.items() if key != "metadata"}
+    before = {key: value for key, value in params.items() if key != "payment_intent_data"}
+    return {**before, "payment_intent_data": rest} if rest else before
 
 
 def create_payment_intent(makerspace_or_settings, *, idempotency_key, **params):
@@ -95,6 +138,7 @@ def retrieve_payment_intent(makerspace_or_settings, intent_id):
         options['stripe_account'] = source.connected_account_id
     return build_client(source).v1.payment_intents.retrieve(
         intent_id,
+        params={'expand': ['latest_charge']},  # its time is when the money was committed
         **({'options': options} if options else {}),
     )
 
@@ -110,10 +154,11 @@ def cancel_payment_intent(makerspace_or_settings, intent_id):
             if source.provider == "connect" and source.connected_account_id
             else None
         )
-        build_client(source).v1.payment_intents.cancel(
+        intent = build_client(source).v1.payment_intents.cancel(
             intent_id, **({"options": options} if options else {})
         )
-        return True
+        status = intent.get("status") if isinstance(intent, dict) else intent.status
+        return status == "canceled"
     except Exception:
         # Cancellation can race confirmation; retrieve before reporting failure.
         try:
@@ -135,10 +180,11 @@ def expire_checkout_session(makerspace_or_settings, session_id):
             if source.provider == "connect" and source.connected_account_id
             else None
         )
-        build_client(source).v1.checkout.sessions.expire(
+        session = build_client(source).v1.checkout.sessions.expire(
             session_id, **({"options": options} if options else {})
         )
-        return True
+        status = session.get("status") if isinstance(session, dict) else session.status
+        return status == "expired"
     except Exception:
         # Expiry can race natural closure; only an authoritative retrieve clears it.
         return checkout_session_is_closed(makerspace_or_settings, session_id)
@@ -182,8 +228,10 @@ def construct_event(payload, sig_header, webhook_secret):
         )
         if signature_errors and isinstance(exc, signature_errors):
             raise StripeWebhookSignatureError("Invalid Stripe webhook signature.") from exc
+        if isinstance(exc, (AttributeError, KeyError)):
+            raise StripeWebhookPayloadError("Invalid Stripe webhook payload.") from exc
         if isinstance(exc, TypeError):
             # The SDK compares signatures with compare_digest on str, which raises TypeError
-            # for a non-ASCII header: a forged signature, so reject it as one, not as a 500.
+            # for a non-ASCII header: reject it without leaking an SDK exception.
             raise StripeWebhookSignatureError("Invalid Stripe webhook signature.") from exc
         raise

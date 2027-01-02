@@ -59,6 +59,8 @@ def sweep_stale_databases(*, now=None):
     for name, raw_marker in rows:
         try:
             marker = json.loads(raw_marker or "")
+            if not isinstance(marker, dict):
+                continue
             owned = marker.get("kind") == MARKER_KIND
             stale = float(marker.get("created_at", 0)) < cutoff
         except (TypeError, ValueError):

@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 from pathlib import Path
 import socket
 import stat
 import struct
+import time
 
 from .host_capability_types import CapabilityError, canonical_json, validate_request
 from .host_launch_grant import sign_launch_grant, verify_launch_grant
@@ -16,6 +18,8 @@ from .host_pointer import PointerError, read_pointer
 
 
 MAX_REQUEST_BYTES = 64 * 1024
+REQUEST_TIMEOUT = 2  # Leave time for a queued client within its five-second timeout.
+logger = logging.getLogger(__name__)
 DEFAULT_SOCKET_PATH = "/run/spaceworks-host/capability.sock"
 DEFAULT_PUBLIC_KEY_PATH = "/run/spaceworks-host/launch-grant-public.key"
 DEFAULT_POINTER_PATH = "/var/lib/spaceworks/ops/database-pointer.env"
@@ -54,15 +58,18 @@ class CapabilitySocketServer:
                 except socket.timeout:
                     self.journal.invalidate_expired()
                     continue
-                with connection:
-                    self.handle_connection(connection)
+                try:
+                    with connection:
+                        self.handle_connection(connection)
+                except OSError:
+                    logger.warning("capability_socket_connection_failed")
 
     def handle_connection(self, connection):
         try:
             _pid, uid, _gid = self._peer_credentials(connection)
             if uid != self.expected_peer_uid:
                 raise CapabilityError("Capability socket peer is not authenticated.")
-            document = self._read_document(connection)
+            document = self._read_document(connection, deadline=time.monotonic() + REQUEST_TIMEOUT)
             if not isinstance(document, dict) or set(document) != {"operation", "request"}:
                 raise CapabilityError("Capability socket request has an invalid shape.")
             if document["operation"] != "consume":
@@ -90,7 +97,14 @@ class CapabilitySocketServer:
             response = {"ok": True, "launch_grant": grant}
         except (CapabilityError, MarkerError) as exc:
             response = {"ok": False, "error": str(exc)}
-        connection.sendall(canonical_json(response) + b"\n")
+        except Exception:
+            logger.warning("capability_socket_request_failed")
+            response = {"ok": False, "error": "Capability socket request failed."}
+        try:
+            connection.settimeout(REQUEST_TIMEOUT)
+            connection.sendall(canonical_json(response) + b"\n")
+        except OSError:
+            logger.warning("capability_socket_response_failed")
 
     def _assert_pointer_generation(self, marker):
         try:
@@ -113,9 +127,14 @@ class CapabilitySocketServer:
         return struct.unpack("3i", raw)
 
     @staticmethod
-    def _read_document(connection):
+    def _read_document(connection, *, deadline=None):
         payload = bytearray()
         while b"\n" not in payload:
+            if deadline is not None:
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    raise socket.timeout("Capability socket request timed out.")
+                connection.settimeout(remaining)
             chunk = connection.recv(min(4096, MAX_REQUEST_BYTES + 1 - len(payload)))
             if not chunk:
                 break

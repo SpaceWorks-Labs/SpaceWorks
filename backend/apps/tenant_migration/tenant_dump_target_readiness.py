@@ -3,6 +3,7 @@
 from dataclasses import dataclass
 
 from django.apps import apps
+from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
@@ -22,6 +23,7 @@ from apps.makerspaces.models import Makerspace
 from .blind_indexes import rebuild_blind_indexes, verify_event_hashes
 from .target_state import IMPORTING
 from .tenant_dump_errors import TenantDumpTargetError
+from apps.backup.capture_managers import every_row
 
 
 @dataclass(frozen=True)
@@ -35,6 +37,8 @@ class TargetEncryptionReadiness:
 @transaction.atomic
 def create_target_search_generation(makerspace_id, *, actor=None):
     makerspace = _importing_target(makerspace_id)
+    if not settings.PII_ENCRYPTION_ENABLED:
+        _refuse("The dump holds sealed values and encryption is switched off on this target.", "encryption_off")
     tuple(SearchKeyGeneration.objects.select_for_update().all())
     if SearchKeyGeneration.objects.exists() or PiiBlindIndex.objects.exists():
         _refuse(
@@ -180,7 +184,7 @@ def _authenticated_samples(makerspace):
         tenant_lookup = mapped.makerspace_path.replace(".", "__")
         field = model._meta.get_field(mapped.field_name)
         instance = (
-            model.objects.filter(**{tenant_lookup: makerspace.pk})
+            every_row(model).filter(**{tenant_lookup: makerspace.pk})
             .exclude(**{f"{mapped.field_name}__isnull": True})
             .exclude(**{mapped.field_name: ""})
             .only(model._meta.pk.name, mapped.field_name)

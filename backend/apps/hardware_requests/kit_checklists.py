@@ -4,8 +4,9 @@ from collections import Counter
 from uuid import UUID, uuid5
 
 from apps.audit import services as audit
+from apps.hardware_requests.handover_issue_helpers import prepare_issue
 from apps.hardware_requests.models import RequesterAccountability
-from apps.hardware_requests.workflow_errors import RequestValidationError
+from apps.hardware_requests.workflow_errors import KitCountError
 from apps.makerspaces.platform import feature_enabled
 
 
@@ -17,10 +18,14 @@ def expectations(components, owner_label, units=1):
     ]
 
 
-def issue_expectations(request, box=None, rejects=None, *, issued=False):
+def issue_expectations(request, box=None, rejects=None, *, issued=False, issue_quantities=None):
     if not feature_enabled(request.makerspace, "loans.kit_checklist"):
         return []
-    return [row for _owner, rows in _issue_groups(request, box, rejects, issued=issued) for row in rows]
+    quantities = None
+    if not issued:
+        lines, _, _, _ = prepare_issue(request, rejects or [], issue_quantities or {})
+        quantities = {line["item_id"]: line["issued"] for line in lines}
+    return [row for _owner, rows in _issue_groups(request, box, quantities) for row in rows]
 
 
 def unique_expectations(groups):
@@ -33,13 +38,12 @@ def unique_expectations(groups):
     return groups
 
 
-def _issue_groups(request, box, rejects=None, *, issued=False):
-    rejected = {entry["item_id"]: entry.get("broken", 0) for entry in (rejects or [])}
+def _issue_groups(request, box, quantities=None):
     items = list(request.items.select_related("product").order_by("pk"))
     frequencies = Counter(item.product_id for item in items)
     groups = []
     for item in items:
-        units = item.issued_quantity if issued else item.accepted_quantity - rejected.get(item.pk, 0)
+        units = item.issued_quantity if quantities is None else quantities[item.pk]
         if units > 0:
             owner = f"product:{item.product_id}"
             if frequencies[item.product_id] > 1:
@@ -55,23 +59,24 @@ def _counted(expected, counts):
     keys = [str(row.get("key", "")) for row in counts]
     expected_keys = [row["key"] for row in expected]
     if len(expected_keys) != len(set(expected_keys)):
-        raise RequestValidationError("Kit component keys must be unique across this loan.")
+        raise KitCountError("Kit component keys must be unique across this loan.", "kit_component_keys_conflict")
     if len(keys) != len(set(keys)) or set(keys) != set(expected_keys):
-        raise RequestValidationError("Record every required kit component exactly once.")
+        code = "kit_checklist_required" if expected_keys and not keys else "kit_count_mismatch"
+        raise KitCountError("Record every required kit component exactly once.", code)
     values = {str(row["key"]): row["present"] for row in counts}
     result = []
     for row in expected:
         if row["quantity"] > 2147483647:
-            raise RequestValidationError("Kit component quantity exceeds the supported count limit.")
+            raise KitCountError("Kit component quantity exceeds the supported count limit.", "kit_count_out_of_range")
         present = values[row["key"]]
         if type(present) is not int or not 0 <= present <= row["quantity"]:
-            raise RequestValidationError("Component present count must be within the expected quantity.")
+            raise KitCountError("Component present count must be within the expected quantity.", "kit_count_out_of_range")
         result.append({**row, "present": present})
     return result
 
 
 def record_issue(actor, request, box, counts):
-    groups = _issue_groups(request, box, issued=True) if feature_enabled(request.makerspace, "loans.kit_checklist") else []
+    groups = _issue_groups(request, box) if feature_enabled(request.makerspace, "loans.kit_checklist") else []
     rows = _counted([row for _owner, group in groups for row in group], counts)
     by_key = {row["key"]: row for row in rows}
     by_owner = {owner: [by_key[expected["key"]] for expected in group]

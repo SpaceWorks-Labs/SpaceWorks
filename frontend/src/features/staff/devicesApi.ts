@@ -1,12 +1,14 @@
 import { staffRequest } from "../../lib/api";
 
-export type DeviceKind = "printer" | "label_printer" | "generic";
+export type DeviceKind = "printer" | "label_printer" | "generic" | "adapter";
 export type Device = {
   id: string; makerspace: number; name: string; kind: DeviceKind;
   status: "pending" | "active" | "revoked";
   key_fingerprint: string | null; key_version: number;
   last_seen_at: string | null; offline_since: string | null;
   offline_notified_at: string | null; offline_threshold_seconds: number;
+  /** Only staff of the whole space may give it a new key or revoke it (decisions 2296, 2325). */
+  whole_space_only?: boolean;
 };
 export type DevicePage = { count: number; next: string | null; previous: string | null; results: Device[] };
 export type EnrollmentGrant = {

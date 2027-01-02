@@ -12,13 +12,15 @@ Two guarantees, and the second is a security boundary rather than a convenience:
   so a future call site cannot leak member-facing content into a shared room.
 """
 
+from django.utils.translation import gettext
 import logging
 
 from django.core.exceptions import ValidationError
-from django.template import Context, Template, TemplateSyntaxError
+from django.template import TemplateSyntaxError
 
 from apps.integrations.email_templates_registry import get_entry
 from apps.integrations.email_templates_registry_fablab import STREAM_FOR_FEATURE
+from apps.integrations.sandbox_templates import render_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -46,23 +48,34 @@ def chat_entry(feature, event):
     Deliberately the STAFF entry: a chat body may only ever be built from staff-audience
     variables, so the editor cannot offer a member-facing field it would then leak.
     """
-    from .chat_templates_catalog import chat_only_entry
+    from .chat_templates_catalog import PERSONAL_ONLY_EVENTS, chat_only_entry
 
+    if (feature, event) in PERSONAL_ONLY_EVENTS:
+        return None
     if feature == "hardware_requests" and event == "overdue_escalated":
         return get_entry("hardware", CHAT_AUDIENCE, "return_reminder")
     return get_entry(stream_for_feature(feature), CHAT_AUDIENCE, event) or chat_only_entry(feature, event)
 
 
+def chat_template_choices():
+    """Every (feature, event) pair a chat template may be written for: exactly what the validator accepts."""
+    from apps.integrations.notification_catalog import FEATURE_EVENTS
+
+    return [{"feature": str(getattr(feature, "value", feature)), "event": event}
+            for feature, events in FEATURE_EVENTS.items() for event in dict.fromkeys(events)
+            if chat_entry(str(getattr(feature, "value", feature)), event) is not None]
+
+
 def validate_chat_template_string(feature, event, text_body):
     entry = chat_entry(feature, event)
     if entry is None:
-        raise ValidationError("Unknown chat template feature or event.")
+        raise ValidationError(gettext("Unknown chat template feature or event."))
     try:
-        Template(text_body or "").render(Context(entry.sample_context, autoescape=False))
+        render_tenant(text_body, entry.sample_context)
     except TemplateSyntaxError as exc:
-        raise ValidationError(f"Chat template has invalid syntax: {exc}") from exc
+        raise ValidationError(gettext('Chat template has invalid syntax: {exc}').format(exc=exc)) from exc
     except Exception as exc:
-        raise ValidationError(f"Chat template has invalid syntax: {exc}") from exc
+        raise ValidationError(gettext('Chat template has invalid syntax: {exc}').format(exc=exc)) from exc
 
 
 def render_chat_text(makerspace, feature, event, fallback_text, context=None, *, audience=CHAT_AUDIENCE):
@@ -74,6 +87,7 @@ def render_chat_text(makerspace, feature, event, fallback_text, context=None, *,
         return fallback_text
 
     from apps.integrations.models_chat_templates import ChatTemplate
+    from apps.makerspaces.local_time import space_clock
 
     try:
         row = ChatTemplate.objects.filter(
@@ -91,11 +105,10 @@ def render_chat_text(makerspace, feature, event, fallback_text, context=None, *,
 
     try:
         # autoescape off: this is plain text posted to a chat API, and escaping would
-        # render "&amp;" in a Slack message. The body is operator-authored, never
-        # user-supplied, and it is not HTML.
-        rendered = Template(row.text_body or "").render(
-            Context(context, autoescape=False)
-        )
+        # render "&amp;" in a Slack message. It is not HTML; the body is space-written, so
+        # it runs in the restricted engine (2192).
+        with space_clock(makerspace):
+            rendered = render_tenant(row.text_body, context)
     except Exception:
         logger.warning(
             "chat_template_render_failed",

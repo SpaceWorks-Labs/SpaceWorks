@@ -1,0 +1,73 @@
+import type { AreaRegistry } from "./types";
+import { flows as part1Flows } from "./staffSettings/part1";
+import { flows as part2Flows } from "./staffSettings/part2";
+import { flows as part3Flows } from "./staffSettings/part3";
+
+export const registry: AreaRegistry = {
+  area: "staff-settings",
+  owner: "CONDITIONS-ALL",
+  owns: [
+    "features/staff/BookingStaffInvitePage.tsx",
+    "features/staff/BroadcastComposer.tsx",
+    "features/staff/ChangePasswordGate.tsx",
+    "features/staff/HoldRequestDialog.tsx",
+    "features/staff/KioskStationSettings.tsx",
+    "features/staff/LoanReservationPolicySettings.tsx",
+    "features/staff/MakerspaceBookingRulesSettings.tsx",
+    "features/staff/MakerspaceBookingSettings.tsx",
+    "features/staff/MakerspaceFilamentSettings.tsx",
+    "features/staff/MakerspaceGeofenceSettings.tsx",
+    "features/staff/MakerspaceLoanPolicySettings.tsx",
+    "features/staff/MakerspaceLoanSettings.tsx",
+    "features/staff/SavedViewsMenu.tsx",
+    "features/staff/analytics/PublicFirebaseSettings.tsx",
+    "features/staff/analytics/analyticsApi.ts",
+    "features/staff/analytics/grafanaApi.ts",
+    "features/staff/analytics/telemetryApi.ts",
+    "features/staff/bookingStaffGrantsApi.ts",
+    "features/staff/bulk/BulkDecisionBar.tsx",
+    "features/staff/colours/useColourDraft.ts",
+    "features/staff/domainSettingsApi.ts",
+    "features/staff/eligibility/EligibilitySettings.tsx",
+    "features/staff/eligibility/ItemEligibility.tsx",
+    "features/staff/evidenceRetentionApi.ts",
+    "features/staff/firstRun/FirstRunSteps.tsx",
+    "features/staff/panels/AuditVerificationStatus.tsx",
+    "features/staff/panels/EmailLogPanel.tsx",
+    "features/staff/panels/EmailTemplateEditor.tsx",
+    "features/staff/panels/OperationsReportExports.tsx",
+    "features/staff/panels/ReportSchedules.tsx",
+    "features/staff/panels/ReportExportDialog.tsx",
+    "features/staff/panels/ServerReportViews.tsx",
+    "features/staff/spacePhotosApi.ts",
+    "features/staff/units/ImportReviewQueue.tsx",
+    "features/staff/units/MemberUnitField.tsx",
+    "features/staff/units/PlanUnitsField.tsx",
+    "features/staff/units/StaffUnitScopeField.tsx",
+    "features/staff/units/UnitEditDialog.tsx",
+    "features/staff/units/UnitLevelsEditor.tsx",
+    "features/staff/units/UnitSwitchesSettings.tsx",
+    "features/staff/units/UnitsSettings.tsx",
+    "features/staff/useConsoleSession.ts",
+  ],
+  pendingCeiling: 0,
+  flows: {
+    ...part1Flows, ...part2Flows, ...part3Flows,
+    "features/staff/panels/ReportExportDialog.tsx": {
+      flow: "Estimate, prepare and download a scoped report",
+      states: {
+        "background job": ["features/staff/panels/ReportExportDialog.test.tsx > shows the estimate before queueing and downloads only after the job is ready"],
+        "download blocked": ["features/staff/panels/reportExportDownloadFallback.test.tsx > shows an error and retries a prepared download when split-host CSP and browser policy block the form and worker"],
+        "booking scope and refusal": [
+          "features/staff/bookingReportsApi.states.test.tsx > estimates and queues the PDF for the resource and period without loading analytics",
+          "features/staff/bookingReportsApi.states.test.tsx > shows the refusal when the export is refused",
+        ],
+        "equipment scope": ["features/staff/EquipmentSubjectReport.states.test.tsx > a loaded report estimates and prepares a CSV for the same subject"],
+        "event scope and pending": [
+          "features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > asks the report endpoint for this event and says nothing was lost when it fails",
+          "features/staff/eventTicketing/__conditions__/EventOrdersList.conditions.test.tsx > is disabled while the file is being prepared: one export per click",
+        ],
+      },
+    },
+  },
+};

@@ -23,8 +23,9 @@ from apps.evidence.retention_models import (
     MAX_ABANDONED_UPLOAD_DAYS,
     MIN_ABANDONED_UPLOAD_DAYS,
 )
+from apps.audit.constants import REQUEST_ISSUED_ACTION
 
-CONSUMPTION_META_ACTIONS = ("evidence.attached", "request.issued", "problem_report.triaged")
+CONSUMPTION_META_ACTIONS = ("evidence.attached", REQUEST_ISSUED_ACTION, "problem_report.triaged")
 ACTIVE_FINALIZATION = (
     EvidenceUploadFinalization.Status.PENDING,
     EvidenceUploadFinalization.Status.PROMOTING,
@@ -46,16 +47,16 @@ def abandoned_policy(makerspace_id):
         bool(row.get("abandoned_upload_cleanup_enabled")),
         platform,
         override,
-        override or platform,
+        platform if override is None else override,
     )
 
 
 def minimum_age(effective_days):
     """Fail-safe age: never trust persisted days below the current presign TTL."""
-    if not MIN_ABANDONED_UPLOAD_DAYS <= int(effective_days) <= MAX_ABANDONED_UPLOAD_DAYS:
+    if type(effective_days) is not int or not MIN_ABANDONED_UPLOAD_DAYS <= effective_days <= MAX_ABANDONED_UPLOAD_DAYS:
         raise InvalidAbandonedPolicy("Abandoned-upload retention days are out of range.")
     return timedelta(
-        seconds=max(int(effective_days) * 86400, settings.EVIDENCE_URL_TTL_SECONDS + 1)
+        seconds=max(effective_days * 86400, settings.EVIDENCE_URL_TTL_SECONDS + 1)
     )
 
 

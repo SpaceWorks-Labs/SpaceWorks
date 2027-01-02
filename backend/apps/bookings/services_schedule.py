@@ -1,11 +1,15 @@
 """Booking window policy, evaluated while holding the bookable-space row lock."""
 
+from django.utils.translation import gettext
 from datetime import timedelta
 
+from django.db.models import Q
 from rest_framework import serializers
 
 from apps.bookings.models import Booking
 from apps.makerspaces.local_time import next_open_interval
+from apps.bookings.constants import LIVE_BOOKING_STATUSES
+from apps.bookings.overlap import confirmed_overlap
 
 
 def occupied_window(space, starts_at, ends_at):
@@ -27,22 +31,25 @@ def enforce_opening_hours(space, starts_at, ends_at):
         interval = next_open_interval(space.makerspace, cursor)
         if interval is None or interval[0] > cursor:
             raise serializers.ValidationError({
-                'starts_at': 'Booking and cleanup buffers must fit within opening hours.',
+                'starts_at': gettext('Booking and cleanup buffers must fit within opening hours.'),
             })
         cursor = interval[1]
 
 
-def confirmed_overlap(space, starts_at, ends_at, *, exclude=None):
-    # Both reservations carry the same space's before/after buffers. The summed
-    # gap compares their occupied windows without backend-specific SQL arithmetic.
-    gap = timedelta(minutes=space.buffer_before_minutes + space.buffer_after_minutes)
-    queryset = Booking.objects.filter(
-        space=space, status=Booking.Status.CONFIRMED,
-        starts_at__lt=ends_at + gap, ends_at__gt=starts_at - gap,
-    )
-    if exclude is not None:
-        queryset = queryset.exclude(pk=exclude)
-    return queryset.exists()
+def confirmed_occupancy(space, starts_at, ends_at):
+    """Confirmed bookings whose occupied window (buffers included) meets the range.
+
+    The one busy-time read shared by the public availability view and the staff
+    availability view. Pending bookings occupy nothing, matching admission, except a pending
+    booking that holds a room for an event (decision 223 (m): tentative hold).
+    """
+    from .event_holds import tentative_booking_ids
+    return Booking.objects.filter(
+        Q(status=Booking.Status.CONFIRMED) | Q(pk__in=tentative_booking_ids(space, starts_at, ends_at)),
+        space=space,
+        starts_at__lt=ends_at + timedelta(minutes=space.buffer_before_minutes),
+        ends_at__gt=starts_at - timedelta(minutes=space.buffer_after_minutes),
+    ).order_by('starts_at', 'id')
 
 
 def published_open_intervals(makerspace, starts_at, ends_at):
@@ -72,7 +79,7 @@ def validate_buffer_change(space, *, now):
         start, end = occupied_window(space, booking.starts_at, booking.ends_at)
         if previous_end is not None and start < previous_end:
             raise serializers.ValidationError({
-                'buffer_after_minutes': 'These buffers overlap existing confirmed bookings.',
+                'buffer_after_minutes': gettext('These buffers overlap existing confirmed bookings.'),
             })
         previous_end = end
 
@@ -82,4 +89,4 @@ def cancellation_cutoff(booking):
 
 
 def member_can_cancel(booking, *, now):
-    return booking.status in (Booking.Status.PENDING, Booking.Status.CONFIRMED) and now < cancellation_cutoff(booking)
+    return booking.status in LIVE_BOOKING_STATUSES and now < cancellation_cutoff(booking)

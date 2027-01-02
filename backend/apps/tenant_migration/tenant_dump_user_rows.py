@@ -7,6 +7,7 @@ from django.apps import apps
 
 from .tenant_dump_errors import TenantDumpClosureRefused
 from .object_fields import OBJECT_FIELDS
+from .tenant_dump_stub_content import leave_out_stub_content
 
 
 STUB_SCHEMA_VERSION = 1
@@ -27,9 +28,13 @@ def apply_user_closure(rows, closure):
                 is_staff=False,
                 role="requester",
                 telegram_user_id="",
-                external_checkin_user_id="",
+                deletion_email_ciphertext="",
+                deletion_username="",
                 is_tenant_dump_stub=False,
             )
+            # One account per person: a full row is a person (staff roles are their
+            # staff-track rows), so it keeps its password hash like any member; the
+            # dump stays sealed to the one-shot recipients (#128 C-18).
         rewritten.append(MappingProxyType(values))
     result["accounts.User"] = tuple(rewritten)
     result["makerspaces.MembershipRequest"] = tuple(
@@ -59,6 +64,30 @@ def apply_user_closure(rows, closure):
         for row in result.get("makerspaces.MemberProject", ())
         if row["profile_id"] not in dropped_profiles
     )
+    for label in (
+        "makerspaces.MakerspacePublicPageRevisionMember",
+        "events.EventPageRevisionMember",
+        "organizations.OrganizationPublicPageRevisionMember",
+    ):
+        if label in result:
+            result[label] = tuple(
+                MappingProxyType({**row, "profile_id": None})
+                if row["profile_id"] in dropped_profiles
+                else row
+                for row in result[label]
+            )
+    # Join package: a stub-linked person's answers (and reminder state) never travel, like their application answers.
+    for label in ("member_answers.MemberAnswer", "member_answers.MemberDetailsReminder", "forms_quiz.QuizAttempt"):
+        if label in result:
+            result[label] = tuple(row for row in result[label] if row["membership_id"] not in stub_memberships)
+    # Decision 990: a stub-linked person's application files never travel, like their application answers.
+    if "makerspaces.MembershipApplicationFile" in result:
+        result["makerspaces.MembershipApplicationFile"] = tuple(
+            row for row in result["makerspaces.MembershipApplicationFile"] if row["owner_id"] not in stubs)
+    leave_out_stub_content(result, stubs, stub_memberships)
+    for label in ("makerspaces.ProfileTimelineEntry", "makerspaces.PublicHandle"):
+        result[label] = tuple(row for row in result.get(label, ())
+                              if row["profile_id"] not in dropped_profiles)
     return result
 
 
@@ -67,16 +96,19 @@ def excluded_stub_profile_object_keys(before, after):
     fields = {
         "makerspaces.MemberProfile": "avatar_key",
         "makerspaces.MemberProject": "image_key",
+        "makerspaces.MembershipApplicationFile": "object_key",
+        "makerspaces.MemberCard": "photo_object_key",
+        "id_programmes.IdProgrammeCard": "photo_object_key",
+        "events.EventIdCard": "photo_object_key",
     }
     removed = set()
     retained = set()
     for label, field in fields.items():
-        after_ids = {row["id"] for row in after.get(label, ())}
+        kept = {row["id"]: row.get(field) for row in after.get(label, ())}
         for row in before.get(label, ()):
             key = row.get(field)
-            if key:
-                if row["id"] not in after_ids:
-                    removed.add(key)
+            if key and kept.get(row["id"]) != key:
+                removed.add(key)
     for label, rows in after.items():
         model = apps.get_model(label)
         object_names = {
@@ -104,20 +136,34 @@ def user_ref_from_closure(closure, pk):
 
 def _stub_values(ref):
     return {
+        "account_kind": "member",
+        "staff_makerspace_id": None,
+        "retired_at": None,
+        # A merged shell becomes a plain stub: the alias is deployment-local.
+        "merged_into_id": None,
+        "merged_at": None,
+        "credential_generation": 0,
         "username": f"__tenant_stub__{ref}",
         "password": f"!tenant-dump-stub-v{STUB_SCHEMA_VERSION}:{ref}",
         "first_name": "",
         "last_name": "",
         "display_name": "",
+        "preferred_locale": None,
         "email": "",
         "phone": "",
         "phone_e164": "",
         "email_verified_at": None,
         "phone_verified_at": None,
         "self_registered_at": None,
+        "deletion_requested_at": None,
+        "deletion_purge_after": None,
+        "purge_started_at": None,
+        "account_restored_at": None,
+        "account_purged_at": None,
+        "deletion_email_ciphertext": "",
+        "deletion_username": "",
         "last_login": None,
         "date_joined": STUB_TIMESTAMP,
-        "external_checkin_user_id": "",
         "telegram_user_id": "",
         "is_superuser": False,
         "is_staff": False,

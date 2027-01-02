@@ -7,6 +7,7 @@ Uses stdlib urllib to match apps/integrations/webhooks.py; the codebase has no
 import base64
 import json
 import logging
+import re
 from urllib import error as urllib_error
 from urllib import parse as urllib_parse
 from urllib import request as urllib_request
@@ -60,7 +61,14 @@ class TwilioSmsProvider:
         )
         try:
             with urllib_request.urlopen(req, timeout=TIMEOUT_SECONDS) as response:
-                return response.status < 400
+                raw = response.read(65537)
+                if not 200 <= response.status < 300 or len(raw) > 65536:
+                    raise ValueError()
+                data = json.loads(raw)
+                sid = data.get("sid") if isinstance(data, dict) else None
+                if not isinstance(sid, str) or not re.fullmatch(r"(?:SM|MM)[0-9a-fA-F]{32}", sid):
+                    raise ValueError()
+                return True
         except urllib_error.HTTPError as exc:
             # Log the status but never the body: Twilio echoes the destination number
             # back in its error payload, and that is PII in a log line.

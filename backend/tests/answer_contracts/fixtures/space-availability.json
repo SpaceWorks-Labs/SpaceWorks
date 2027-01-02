@@ -1,0 +1,11 @@
+{
+  "paused": {
+    "state": "paused"
+  },
+  "archived": {
+    "state": "archived"
+  },
+  "moved": {
+    "state": "moved"
+  }
+}

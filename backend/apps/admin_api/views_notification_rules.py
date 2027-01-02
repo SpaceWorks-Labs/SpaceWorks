@@ -1,18 +1,20 @@
+from django.utils.translation import gettext
 from django.db import transaction
-from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework import status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts import rbac
-from apps.admin_api.permissions import IsActiveStaff
+from apps.admin_api.permissions import IsActiveStaff, gate_local_action
 from apps.admin_api.serializers_notification_rules import (
     NotificationRulesPatchSerializer,
     NotificationRulesResponseSerializer,
 )
 from apps.audit import services as audit
+from apps.core.lock_order import lock_makerspaces
 from apps.integrations import notification_catalog, notification_rules
+from apps.integrations.default_email import FEATURES as DEFAULT_EMAIL_FEATURES, unchosen
 from apps.integrations.dispatch_channels import channel_module_blocks
 from apps.integrations.models import (
     EmailNotificationMute,
@@ -20,8 +22,10 @@ from apps.integrations.models import (
     NotificationFeature,
     NotificationPreference,
 )
+from apps.makerspaces.member_unit_scope import require_space_wide
 from apps.makerspaces.servability import servable_queryset
 from apps.openapi_errors import errors
+from config.locale_resolution import display
 
 
 @extend_schema(tags=["Makerspaces"], summary="List or update makerspace notification rules")
@@ -30,14 +34,8 @@ class NotificationRulesView(APIView):
     http_method_names = ["get", "patch", "head", "options"]
 
     def _makerspace(self, request, makerspace_id):
-        return get_object_or_404(
-            rbac.scope_by_action(
-                request.user,
-                rbac.Action.MANAGE_MAKERSPACE,
-                servable_queryset(),
-                field="id",
-            ),
-            pk=makerspace_id,
+        return gate_local_action(  # 593: local staff without MANAGE_MAKERSPACE get 403
+            request.user, rbac.Action.MANAGE_MAKERSPACE, servable_queryset(), field="id", pk=makerspace_id,
         )
 
     def _catalog(self):
@@ -90,7 +88,7 @@ class NotificationRulesView(APIView):
         features = [
             {
                 "key": feature.value,
-                "label": feature.label,
+                "label": display(feature.label),
                 "events": list(notification_catalog.FEATURE_EVENTS[feature]),
             }
             for feature in NotificationFeature
@@ -120,6 +118,9 @@ class NotificationRulesView(APIView):
             "channels": channels,
             "features": features,
             "preferences": preferences,
+            # Families with messages e-mailed although their box is unticked: no choice stored yet (2430).
+            "sent_by_default": (unchosen(makerspace, DEFAULT_EMAIL_FEATURES)
+                                if NotificationChannel.EMAIL in available else []),
         }
 
     def _validation_error(self, change):
@@ -147,12 +148,14 @@ class NotificationRulesView(APIView):
         request=NotificationRulesPatchSerializer,
         responses={
             200: NotificationRulesResponseSerializer,
+            **errors(401, 403),
             400: OpenApiResponse(description="Invalid notification rule or preference change."),
             404: OpenApiResponse(description="Makerspace not found."),
         },
     )
     def patch(self, request, makerspace_id, *args, **kwargs):
         makerspace = self._makerspace(request, makerspace_id)
+        require_space_wide(request.user, makerspace.id, rbac.Action.MANAGE_MAKERSPACE)  # decision 2252
         payload = NotificationRulesPatchSerializer(data=request.data)
         payload.is_valid(raise_exception=True)
         changes = payload.validated_data.get("changes", [])
@@ -180,12 +183,13 @@ class NotificationRulesView(APIView):
         for (_feature, channel), enabled in desired_preferences.items():
             if enabled and channel_module_blocks(makerspace, channel):
                 return Response(
-                    {"detail": f"The {channel} module is not installed."},
+                    {"detail": gettext('The {channel} module is not installed.').format(channel=channel)},
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
         applied = []
         with transaction.atomic():
+            lock_makerspaces((makerspace.pk,), role="write")
             for (target, stream, event, audience), muted in desired_mutes.items():
                 if muted:
                     _, created = EmailNotificationMute.objects.get_or_create(

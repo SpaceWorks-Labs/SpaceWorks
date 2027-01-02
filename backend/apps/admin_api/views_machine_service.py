@@ -2,6 +2,8 @@
 
 from apps.admin_api.views_machine_service_actions import (
     MachineServiceAcceptView,
+    MachineServiceCancelView,
+    MachineServiceCloseFailedView,
     MachineServiceCollectView,
     MachineServiceCompleteView,
     MachineServiceFailView,
@@ -21,6 +23,8 @@ from apps.admin_api.views_machine_service_requests import (
 
 __all__ = [
     "MachineServiceAcceptView",
+    "MachineServiceCancelView",
+    "MachineServiceCloseFailedView",
     "MachineServiceCollectView",
     "MachineServiceCompleteView",
     "MachineServiceFailView",

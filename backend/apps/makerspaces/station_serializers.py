@@ -28,12 +28,19 @@ class KioskStationSerializer(serializers.Serializer):
     created_at = serializers.DateTimeField()
 
 
+class KioskStationPageSerializer(serializers.Serializer):
+    count = serializers.IntegerField()
+    next = serializers.URLField(allow_null=True)
+    previous = serializers.URLField(allow_null=True)
+    results = KioskStationSerializer(many=True)
+
+
 class KioskStationSecretSerializer(KioskStationSerializer):
     pin = serializers.CharField()
 
 
 class KioskStationRevealSerializer(serializers.Serializer):
-    current_password = serializers.CharField(trim_whitespace=False, write_only=True)
+    current_password = serializers.CharField(trim_whitespace=False, write_only=True, max_length=4096)
 
 
 class KioskStationRevealResponseSerializer(serializers.Serializer):

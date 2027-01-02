@@ -1,14 +1,32 @@
+from django.utils.translation import gettext
 from rest_framework import serializers
 
 from apps.boxes.models import Box, QrCode
+from apps.boxes.qr_lookup import label_value
 from apps.inventory.models import InventoryAsset
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 
 
-class InventoryQuantityAdjustmentSerializer(serializers.Serializer):
-    delta_available = serializers.IntegerField(default=0)
-    delta_damaged = serializers.IntegerField(default=0)
-    delta_lost = serializers.IntegerField(default=0)
-    reason = serializers.CharField(allow_blank=False, trim_whitespace=True)
+class ExpectedStockCountsSerializer(serializers.Serializer):
+    expected_available = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    expected_damaged = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    expected_lost = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+    expected_needs_fix = serializers.IntegerField(required=False, min_value=0, max_value=MAX_STOCK_QUANTITY)
+
+    @property
+    def expected_counts(self):
+        return {
+            name.removeprefix("expected_"): value
+            for name, value in self.validated_data.items()
+            if name.startswith("expected_")
+        }
+
+
+class InventoryQuantityAdjustmentSerializer(ExpectedStockCountsSerializer):
+    delta_available = serializers.IntegerField(default=0, min_value=-MAX_STOCK_QUANTITY, max_value=MAX_STOCK_QUANTITY)
+    delta_damaged = serializers.IntegerField(default=0, min_value=-MAX_STOCK_QUANTITY, max_value=MAX_STOCK_QUANTITY)
+    delta_lost = serializers.IntegerField(default=0, min_value=-MAX_STOCK_QUANTITY, max_value=MAX_STOCK_QUANTITY)
+    reason = serializers.CharField(allow_blank=False, trim_whitespace=True, max_length=2000)
 
     def validate(self, attrs):
         deltas = [
@@ -17,12 +35,14 @@ class InventoryQuantityAdjustmentSerializer(serializers.Serializer):
             attrs.get("delta_lost", 0),
         ]
         if not any(deltas):
-            raise serializers.ValidationError("At least one quantity delta is required.")
+            raise serializers.ValidationError(gettext("At least one quantity delta is required."))
         return attrs
 
 
 class PublicImageUploadRequestSerializer(serializers.Serializer):
-    content_type = serializers.CharField(allow_blank=False)
+    """Declare size in bytes; PUT-only storage requires it (400 upload_size_required)."""
+    size = serializers.IntegerField(required=False, min_value=1)
+    content_type = serializers.CharField(allow_blank=True, max_length=127)
     filename = serializers.CharField(allow_blank=False, max_length=255)
 
 
@@ -84,7 +104,9 @@ class InventoryAssetAdminSerializer(serializers.ModelSerializer):
 
     def get_qr_payload(self, obj) -> str | None:
         qr = self._active_qr(obj)
-        return qr.payload if qr else None
+        # The value printed on the label: an external label's own value, never the
+        # internal payload (both still resolve when scanned).
+        return label_value(qr) if qr else None
 
 
 class NullableBoxPrimaryKeyRelatedField(serializers.PrimaryKeyRelatedField):
@@ -110,10 +132,11 @@ class InventoryAssetAdminUpdateSerializer(serializers.ModelSerializer):
             "notes",
             "public_self_checkout_enabled",
         ]
+        extra_kwargs = {"notes": {"max_length": 5000}}
 
     def validate_box(self, value):
         if value is not None and value.makerspace_id != self.instance.makerspace_id:
-            raise serializers.ValidationError("Container is not in this makerspace.")
+            raise serializers.ValidationError(gettext("Container is not in this makerspace."))
         return value
 
     def validate(self, attrs):
@@ -131,7 +154,7 @@ class InventoryAssetAdminUpdateSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {
                         "asset_tag": (
-                            "An asset with this tag already exists in this makerspace."
+                            gettext("An asset with this tag already exists in this makerspace.")
                         )
                     }
                 )

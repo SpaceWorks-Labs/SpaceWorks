@@ -1,3 +1,4 @@
+from django.utils.translation import gettext
 from datetime import timedelta
 from decimal import Decimal
 
@@ -5,7 +6,10 @@ from django.utils import timezone
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
+from apps.payments.constants import PAID_PAYMENT_STATUSES
+from apps.payments.money_fields import MoneyField
 
+from apps.payments.serializers_l5 import LedgerFlagsSerializer
 from apps.payments.models import ManualSettlement, Payment, Refund
 from apps.payments.subjects import subject_label
 
@@ -53,13 +57,27 @@ def refunded_total(payment):
     )
 
 
+class LostAmountSerializer(serializers.Serializer):
+    amount = MoneyField(max_digits=13, decimal_places=3)
+    currency = serializers.CharField()
+
+
 class PaymentReconciliationSerializer(serializers.ModelSerializer):
     due_state = serializers.SerializerMethodField()
     due_date = serializers.SerializerMethodField()
     subject_label = serializers.SerializerMethodField()
     refunded_amount = serializers.SerializerMethodField()
     refunds = RefundSerializer(many=True, read_only=True)
+    refundable_balance = serializers.SerializerMethodField(help_text="The most a refund may be now; 0 when not paid.")
+    lost_to_dispute = serializers.SerializerMethodField(
+        help_text="What the bank already took back in a lost dispute; it is not in `refundable_balance`.")
+    lost_in_other_currency = serializers.SerializerMethodField(
+        help_text="Lost disputes in another currency: not subtracted, so staff check the provider first.")
     settlement = serializers.SerializerMethodField()
+    ledger_flags = serializers.SerializerMethodField()
+    # DEEP-UX-3: who owes it, so a staff ledger row names its payer and links to their member 360.
+    member_id = serializers.IntegerField(read_only=True, allow_null=True)
+    member_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Payment
@@ -68,17 +86,29 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
             "subject_type",
             "subject_id",
             "subject_label",
+            "member_id", "member_name",
             "status",
             "due_at", "due_date", "due_state",
             "amount",
             "currency",
             "refunded_amount",
             "refunds",
+            "refundable_balance", "lost_to_dispute", "lost_in_other_currency",
             "settlement",
+            "ledger_flags",
             "created_at",
             "updated_at",
         )
         read_only_fields = fields
+
+    def get_member_name(self, payment) -> str:
+        member = payment.member
+        return (member.display_name or member.username) if member else ""
+
+    @extend_schema_field(LedgerFlagsSerializer())
+    def get_ledger_flags(self, payment):
+        from apps.payments.payment_rows_l5 import staff_flags
+        return staff_flags(payment, self.context.get("payment_l5"))
 
     def get_due_state(self, payment) -> str:
         from apps.payments.due_dates import due_state
@@ -106,6 +136,21 @@ class PaymentReconciliationSerializer(serializers.ModelSerializer):
             self.context.get("payment_subject_labels", {}),
         )
 
+    @extend_schema_field(MoneyField(max_digits=13, decimal_places=3))
+    def get_refundable_balance(self, payment):
+        from apps.payments.refund_policy import row_balance
+        return str(row_balance(payment) if payment.status in PAID_PAYMENT_STATUSES else Decimal("0.00"))
+
+    @extend_schema_field(MoneyField(max_digits=13, decimal_places=3))
+    def get_lost_to_dispute(self, payment):
+        from apps.payments.refund_policy import lost_to_dispute
+        return str(lost_to_dispute(payment))
+
+    @extend_schema_field(LostAmountSerializer(many=True))
+    def get_lost_in_other_currency(self, payment):
+        from apps.payments.refund_policy import lost_in_other_currency
+        return LostAmountSerializer(lost_in_other_currency(payment), many=True).data
+
     def get_refunded_amount(self, payment) -> Decimal:
         return refunded_total(payment)
 
@@ -121,12 +166,12 @@ class PaymentListFilterSerializer(serializers.Serializer):
 
 class PaymentBulkActionSerializer(serializers.Serializer):
     ids = serializers.ListField(
-        child=serializers.IntegerField(min_value=1), allow_empty=False
+        child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), allow_empty=False, max_length=1000
     )
 
     def validate_ids(self, value):
         if len(value) != len(set(value)):
-            raise serializers.ValidationError("Payment IDs must be unique.")
+            raise serializers.ValidationError(gettext("Payment IDs must be unique."))
         return value
 
 
@@ -149,7 +194,7 @@ class ManualSettlementSerializer(serializers.Serializer):
         # A receipt dated in the future is an operator slip, not a record of money that
         # has already changed hands. Small tolerance for clock skew between devices.
         if value > timezone.now() + timedelta(minutes=5):
-            raise serializers.ValidationError("A settlement cannot be received in the future.")
+            raise serializers.ValidationError(gettext("A settlement cannot be received in the future."))
         return value
 
 
@@ -161,11 +206,22 @@ class PaymentOfflineSerializer(serializers.Serializer):
     settlement = ManualSettlementSerializer()
 
 
+class SeatIdsField(serializers.ListField):
+    """Ticket orders: which places a refund is for; an empty list says none of them."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**{"child": serializers.IntegerField(min_value=1), "required": False, "allow_null": True,
+                            "max_length": 500, "help_text": (
+                                "Ticket orders only: the places the money is for, empty for none (an add-on, a gesture). "
+                                "Needed when it cannot be known: 409 refund_place_required lists the places."), **kwargs})
+
+
 class PaymentRefundRequestSerializer(serializers.Serializer):
-    amount = serializers.DecimalField(
-        max_digits=12, decimal_places=2, min_value=Decimal("0.01")
+    amount = MoneyField(
+        max_digits=13, decimal_places=3, min_value=Decimal("0.001")
     )
     reason = serializers.CharField(max_length=255, required=False, allow_blank=True, default="")
+    seat_ids = SeatIdsField()
 
 
 class PaymentListResponseSerializer(serializers.Serializer):

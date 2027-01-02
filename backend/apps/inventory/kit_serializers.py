@@ -1,5 +1,6 @@
 """Bounded checklist definitions and physical-count inputs shared by loan surfaces."""
 
+from django.utils.translation import gettext
 import uuid
 
 from rest_framework import serializers
@@ -9,6 +10,12 @@ class KitComponentSerializer(serializers.Serializer):
     key = serializers.UUIDField(default=uuid.uuid4)
     label = serializers.CharField(max_length=200)
     quantity = serializers.IntegerField(min_value=1, max_value=999)
+
+    def run_validation(self, data=serializers.empty):
+        # PATCH can omit the whole list. When supplied, every row replaces a full component.
+        if getattr(self.root, "partial", False):
+            return type(self)().run_validation(data)
+        return super().run_validation(data)
 
     def to_internal_value(self, data):
         value = super().to_internal_value(data)
@@ -26,7 +33,7 @@ class KitDefinitionField(serializers.ListField):
             return value
         keys = [entry["key"] for entry in value]
         if len(keys) != len(set(keys)):
-            raise serializers.ValidationError("Component keys must be unique.")
+            raise serializers.ValidationError(gettext("Component keys must be unique."))
         return value
 
 
@@ -51,11 +58,6 @@ class KitExpectationSerializer(serializers.Serializer):
     owner_label = serializers.CharField()
     quantity = serializers.IntegerField()
     issue_present = serializers.IntegerField(required=False)
-
-
-class KitSnapshotSerializer(KitExpectationSerializer):
-    present = serializers.IntegerField()
-    baseline = serializers.IntegerField(required=False)
 
 
 class KitPreviewSerializer(serializers.Serializer):

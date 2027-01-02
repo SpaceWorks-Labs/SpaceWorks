@@ -11,9 +11,15 @@ the same reason the OIDC provider model stores no secret. Apple needs a private 
 file and is left to /control/.
 """
 
+from copy import copy
+
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from apps.accounts.models_social import PlatformSocialAuthSettings
+from apps.accounts.social_csp import clear_social_csp_cache
+from apps.accounts.social_lockout import disabling_lockout_message
+from apps.audit.services import record
 
 
 class Command(BaseCommand):
@@ -42,13 +48,22 @@ class Command(BaseCommand):
                 "Pass at least one --google-*-client-id, or --clear to remove them."
             )
 
-        row = PlatformSocialAuthSettings.load()
-        for name, value in fields.items():
-            # Only overwrite what was actually supplied, so setting the iOS id later
-            # does not wipe the web id an operator configured during setup.
-            if value or options["clear"]:
-                setattr(row, name, value)
-        row.save()
+        with transaction.atomic():
+            row, created = PlatformSocialAuthSettings.objects.select_for_update().get_or_create(pk=1)
+            # An omitted ID stays as configured by an earlier run.
+            changes = {name: value for name, value in fields.items()
+                       if (value or options["clear"]) and value != getattr(row, name)}
+            proposed = copy(row)
+            for name, value in changes.items():
+                setattr(proposed, name, value)
+            refusal = disabling_lockout_message(row, proposed)
+            if refusal:
+                raise CommandError(refusal)
+            if changes:
+                proposed.save(update_fields=[*changes, "updated_at"])
+                record(None, "platform.social_auth_settings_updated", target=proposed,
+                       meta={"via": "command", "created": created, "changed_fields": sorted(changes)})
+                transaction.on_commit(clear_social_csp_cache, robust=True)
 
         if options["clear"]:
             self.stdout.write(self.style.WARNING("Google sign-in credentials cleared."))

@@ -7,14 +7,16 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.makerspaces.models import Makerspace
+from apps.core.lock_order import lock_makerspaces
 from apps.audit import services as audit
+from apps.makerspaces.guards import require_module_locked
 from apps.payments.models import (
     MakerspacePaymentSettings,
     Payment,
     PlatformStripeConnectSettings,
     StripeConnectOAuthState,
 )
+from apps.payments.provider_values import provider_value as _value
 from apps.payments.stripe_client import PaymentsUnavailable
 
 
@@ -46,22 +48,23 @@ def account_has_pending_payments(account_id):
 
 
 def create_onboarding(makerspace, actor):
-    platform = PlatformStripeConnectSettings.load()
-    redirect_uri = str(settings.STRIPE_CONNECT_REDIRECT_URI or "").strip()
-    if not platform.is_configured or not redirect_uri:
-        raise PaymentsUnavailable("Stripe Connect is not configured.")
-    raw_state = secrets.token_urlsafe(32)
     with transaction.atomic():
         # Serialize onboarding generations with callback assignment. A callback
         # that already exchanged its code must re-check the latest state while
         # holding this same makerspace lock before it can assign an account.
-        Makerspace.objects.select_for_update().get(pk=makerspace.pk)
+        makerspace = require_module_locked(makerspace, "payments")
+        platform = PlatformStripeConnectSettings.load()
+        redirect_uri = str(settings.STRIPE_CONNECT_REDIRECT_URI or "").strip()
+        if not platform.is_configured or not redirect_uri:
+            raise PaymentsUnavailable("Stripe Connect is not configured.")
+        raw_state = secrets.token_urlsafe(32)
         StripeConnectOAuthState.objects.create(
             makerspace=makerspace,
             initiated_by=actor,
             state_digest=state_digest(raw_state),
             expires_at=timezone.now() + timedelta(minutes=10),
         )
+        audit.record(actor, "payments.connect_onboarding_started", makerspace=makerspace, target=makerspace)
     query = urlencode(
         {
             "response_type": "code",
@@ -75,12 +78,12 @@ def create_onboarding(makerspace, actor):
 
 
 def _platform_client():
-    from apps.payments.stripe_client import _stripe_module
+    from apps.payments.stripe_client import new_client
 
     platform = PlatformStripeConnectSettings.load()
     if not platform.is_configured:
         raise PaymentsUnavailable("Stripe Connect is not configured.")
-    return _stripe_module().StripeClient(api_key=platform.get_stripe_secret_key())
+    return new_client(platform.get_stripe_secret_key())
 
 
 def exchange_oauth_code(code):
@@ -122,6 +125,7 @@ def rollback_oauth_mapping(
         return False
 
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace=makerspace, connect_account_id=account_id)
@@ -131,6 +135,9 @@ def rollback_oauth_mapping(
             for field, value in previous.items():
                 setattr(merchant, field, value)
             merchant.save(update_fields=list(previous))
+            # The new account was announced when it was mapped; so is the return of the old one.
+            from apps.payments.account_change_notice import space_account_changed
+            space_account_changed(makerspace.pk, actor, "connect")
         audit.record(
             actor,
             "payments.connect_authorization_revoked",
@@ -145,6 +152,7 @@ def restrict_oauth_mapping(
     *, makerspace, actor, oauth_state, account_id, action="payments.connect_onboarding_failed"
 ):
     with transaction.atomic():
+        lock_makerspaces((makerspace.pk,), role="write")
         merchant = (
             MakerspacePaymentSettings.objects.select_for_update()
             .filter(makerspace=makerspace, connect_account_id=account_id)
@@ -227,7 +235,3 @@ def refresh_connected_account(merchant):
     if not merchant.connect_account_id:
         raise PaymentsUnavailable("Stripe Connect account is unavailable.")
     return update_account_status(merchant, fetch_account(merchant.connect_account_id))
-
-
-def _value(value, key):
-    return value.get(key) if isinstance(value, dict) else getattr(value, key, None)

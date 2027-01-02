@@ -1,15 +1,6 @@
 /**
- * Barrel for the Users panel's modals. Split into one file per modal; this path stays
- * the import surface so `./UsersModals` keeps resolving unchanged.
+ * Barrel for the Users panel's create-space modal. The staff, restrict and reset-password modals and the old users
+ * table were dead code (staff and access editing live under Staff & roles and Accounts) and were deleted (rule 243).
  */
-export { AddStaffModal } from "./usersModals/AddStaffModal";
 export { CreateMakerspaceModal } from "./usersModals/CreateMakerspaceModal";
-export { ResetPasswordModal } from "./usersModals/ResetPasswordModal";
-export { RestrictUserModal } from "./usersModals/RestrictUserModal";
-export type {
-  MakerspaceForm,
-  ResetPasswordForm,
-  ResetPasswordResult,
-  RestrictForm,
-  StaffForm,
-} from "./usersModals/types";
+export type { MakerspaceForm } from "./usersModals/types";

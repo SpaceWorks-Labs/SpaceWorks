@@ -1,61 +1,47 @@
+import { t } from "@lingui/core/macro";
 import { useState } from "react";
-import { Link } from "react-router-dom";
-
-import { SpaceWorksBadge } from "../../components/SpaceWorksLogo";
+import { CenteredCardLayout } from "../../components/layouts";
 import { NewPasswordFields } from "./NewPasswordFields";
-import { CONFIRM_FAILURE_MESSAGE, confirmLegacyPasswordReset } from "./passwordRecovery";
+import { confirmationFailure, confirmLegacyPasswordReset } from "./passwordRecovery";
 
-export function LegacyPasswordResetForm({ uid, token }: { uid: string; token: string }) {
+export function LegacyPasswordResetForm({ uid, token, signInHref = "/member" }: { uid: string; token: string; signInHref?: string }) {
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
   const [updated, setUpdated] = useState(false);
   const canSubmit = newPassword.length >= 8
     && newPassword === confirmPassword
     && !pending;
-
   const submit = async () => {
     setPending(true);
     setError("");
+    setPasswordError("");
     try {
       await confirmLegacyPasswordReset({ uid, token, new_password: newPassword });
       setUpdated(true);
-    } catch {
-      setError(CONFIRM_FAILURE_MESSAGE);
+    } catch (error) {
+      const failure = confirmationFailure(error);
+      setError(failure.general);
+      setPasswordError(failure.password);
     } finally {
       setPending(false);
     }
   };
-
-  return (
-    <main className="desk-shell grid place-items-center px-5">
-      <section className="desk-panel w-full max-w-md p-6">
-        <SpaceWorksBadge className="mb-5" />
-        <p className="text-xs font-semibold tracking-wide text-accent-ink">Account access</p>
-        {updated ? (
-          <>
-            <h1 className="mt-2 text-2xl font-bold text-ink">Password updated</h1>
-            <p className="mt-4 text-sm text-muted">Your password has been updated. You can now sign in.</p>
-            <Link className="desk-button-secondary mt-5 w-full" to="/admin">Go to sign in</Link>
-          </>
-        ) : (
-          <form onSubmit={(event) => { event.preventDefault(); if (canSubmit) void submit(); }}>
-            <h1 className="mt-2 text-2xl font-bold text-ink">Set a new password</h1>
-            <NewPasswordFields
-              idPrefix="legacy-reset"
-              newPassword={newPassword}
-              confirmPassword={confirmPassword}
-              onNewPasswordChange={setNewPassword}
-              onConfirmPasswordChange={setConfirmPassword}
-            />
-            {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
-            <button className="desk-button-secondary mt-5 w-full" type="submit" disabled={!canSubmit}>
-              {pending ? "Updating..." : "Update password"}
-            </button>
-          </form>
-        )}
-      </section>
-    </main>
-  );
+  return <CenteredCardLayout state={{ status: "ready" }} eyebrow={t`Account access`}
+    media={{ icon: updated ? "Check" : "KeyRound", tone: updated ? "success" : "accent" }}
+    title={updated ? t`Password updated` : t`Set a new password`}
+    body={updated ? t`Your password has been updated. You can now sign in.` : t`Choose a new password for your Space Works account.`}
+    primary={updated ? { label: t`Go to sign in`, href: signInHref } : {
+      label: t`Update password`, pending, pendingLabel: t`Updating…`, disabled: !canSubmit,
+      disabledReason: t`Enter matching passwords with at least 8 characters.`,
+      onClick: () => (document.getElementById("legacy-reset-form") as HTMLFormElement)?.requestSubmit(),
+    }} content={!updated ? <form id="legacy-reset-form" onSubmit={(event) => { event.preventDefault(); if (canSubmit) void submit(); }}>
+      <NewPasswordFields idPrefix="legacy-reset" newPassword={newPassword} confirmPassword={confirmPassword}
+        passwordError={passwordError} onNewPasswordChange={(value) => { setNewPassword(value); setPasswordError(""); }}
+        onConfirmPasswordChange={setConfirmPassword} />
+      {error ? <p className="mt-3 text-sm text-danger" role="alert">{error}</p> : null}
+    <button type="submit" disabled={!canSubmit} hidden aria-hidden="true" tabIndex={-1} />
+    </form> : undefined} />;
 }

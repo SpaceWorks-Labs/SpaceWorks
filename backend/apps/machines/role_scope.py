@@ -6,7 +6,6 @@ and queryset-filter layers. ``EXEMPT`` and ``NOTHING`` are defined only in
 """
 
 from .role_scope_grants import (
-    grant_builtin_type_scope,
     grants_directly,
     is_machine_only,
     makerspaces_granting_directly,
@@ -20,7 +19,9 @@ from .role_scope_queries import (
     scope_q_for,
     scoped_q,
     scoped_related_q,
+    scoped_service_request_q,
     scoped_service_requests,
+    service_request_scope_q,
 )
 from .role_scope_resolution import (
     EXEMPT,
@@ -28,6 +29,8 @@ from .role_scope_resolution import (
     _scope_for_membership,
     covers_machine,
     covers_type,
+    link_reach,
+    link_scope_for,
     manage_scope_for,
     manage_scopes_for,
     manage_scopes_for_memberships,

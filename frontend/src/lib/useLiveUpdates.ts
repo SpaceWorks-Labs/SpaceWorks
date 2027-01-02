@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 
-import { connectLiveUpdates } from "./live";
+import { connectLiveUpdates, FALLBACK_INTERVAL_MS, refreshStaleScreen } from "./live";
 
 // One stream per signed-in staff session. Mounted from the session hook so it lives exactly
 // as long as the authenticated console does, and pauses while the tab is hidden: a
@@ -19,6 +19,7 @@ export function useLiveUpdates(enabled: boolean) {
         stop?.();
         stop = null;
       } else {
+        refreshStaleScreen(queryClient, FALLBACK_INTERVAL_MS / 2); // what changed while nobody was looking
         start();
       }
     };

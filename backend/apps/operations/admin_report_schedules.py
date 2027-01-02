@@ -7,6 +7,7 @@ report's action and the audit entries always fire; the admin is an inspection su
 from django.contrib import admin
 from unfold.admin import ModelAdmin, TabularInline
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.operations.models_report_schedules import ReportDelivery, ReportSchedule
 from config.admin_access import SuperuserOnlyModelAdmin
 
@@ -26,11 +27,13 @@ class ReportDeliveryInline(TabularInline):
 
 
 @admin.register(ReportSchedule)
-class ReportScheduleAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class ReportScheduleAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+    pii_extra_fields = ("recipient_emails",)
     list_display = (
         "id", "makerspace", "report_key", "cadence", "format", "is_active", "next_run_at", "last_run_at",
     )
     list_filter = ("cadence", "format", "is_active", "makerspace")
+    search_fields = ("report_key", "makerspace__name")
     readonly_fields = (
         "makerspace", "report_key", "filters", "grain", "format", "cadence", "next_run_at",
         "last_run_at", "is_active", "destination", "recipient_emails", "created_by",

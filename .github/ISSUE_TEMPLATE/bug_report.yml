@@ -1,61 +1,109 @@
 name: Bug report
-description: Report a reproducible problem with Space Works
+description: Something in Space Works does not work as it should
 title: "[Bug]: "
 labels: ["bug"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for helping improve Space Works. Do not include secrets or sensitive data. Report security vulnerabilities privately using our security policy.
+        Thanks for helping to improve Space Works. Issues are public. Remove names, e-mail addresses, phone numbers, passwords, keys and tokens from text, logs and screenshots.
+
+        Found a security problem? Do not write it here: [report it privately](https://github.com/SpaceWorks-Labs/SpaceWorks/security/advisories/new).
   - type: textarea
     id: what-happened
     attributes:
       label: What happened?
-      description: Describe the problem and any relevant context.
-      placeholder: Tell us what you observed.
+      description: What did you see? Copy the exact message if there was one.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
     validations:
       required: true
   - type: textarea
     id: reproduce
     attributes:
       label: Steps to reproduce
-      description: Provide the smallest reliable sequence that reproduces the problem.
+      description: The shortest list of steps that shows the problem.
       placeholder: |
-        1. Go to ...
-        2. Select ...
-        3. Observe ...
-    validations:
-      required: true
-  - type: textarea
-    id: expected
-    attributes:
-      label: Expected behavior
-      description: What did you expect to happen?
+        1. Sign in as ...
+        2. Open ...
+        3. Press ...
     validations:
       required: true
   - type: dropdown
-    id: deployment-mode
+    id: area
     attributes:
-      label: Deployment mode
-      description: Where did the problem occur?
+      label: Area
       options:
-        - Central multi-tenant
-        - Single-tenant custom domain
-        - SaaS *.space-works.tech
-        - Local dev
+        - Inventory and lending
+        - Machines, printing and maintenance
+        - Events and hackathons
+        - Bookings and presence
+        - Members, plans and sign-in
+        - Payments, shop and donations
+        - Notifications and messaging
+        - Reports and analytics
+        - Roles, settings and organizations
+        - Installing, updating and backups
+        - API, webhooks and devices
+        - Documentation or translation
+        - Something else
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who sees the problem?
+      multiple: true
+      options:
+        - Visitor (not signed in)
+        - Member
+        - Staff
+        - Space Manager
+        - Superadmin or operator
+  - type: dropdown
+    id: hosting
+    attributes:
+      label: How is Space Works hosted?
+      description: See [Choose your hosting](https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/docs/choose-your-hosting.md) if you are not sure.
+      options:
+        - My own server, installed with install.sh
+        - API on my server, website on another host
+        - Cloud provider services (for example render.yaml)
+        - Free profile
+        - Hosted for me by somebody else
+        - Development setup (scripts/dev.sh)
+        - I do not know
     validations:
       required: true
   - type: input
     id: version
     attributes:
-      label: Version or commit
-      description: Provide the Space Works release, tag, or commit SHA.
-      placeholder: v1.2.3 or abc1234
+      label: Version
+      description: The release number or the commit. On your own server it is in the file `.spaceworks-version` in the install folder.
+      placeholder: 1.0.0
     validations:
       required: true
-  - type: textarea
-    id: backend-logs
+  - type: input
+    id: browser
     attributes:
-      label: Backend logs
-      description: Optional. Paste relevant, redacted backend logs.
+      label: Browser and device
+      placeholder: Firefox 140 on Windows 11, or Chrome on an Android phone
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Optional. Only the lines around the problem, without personal data or secrets.
       render: shell
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send this
+      options:
+        - label: I searched the existing issues and did not find this one.
+          required: true
+        - label: I removed personal data, passwords, keys and tokens.
+          required: true

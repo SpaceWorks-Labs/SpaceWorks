@@ -1,0 +1,13 @@
+{% load i18n %}{% autoescape off %}{% blocktranslate trimmed with display_name=user.display_name|default:user.username %}Hello {{ display_name }},{% endblocktranslate %}
+
+{% translate "The e-mail address of your Space Works account was just changed. Password resets and account e-mails now go to the new address. Every session was signed out." %}
+
+{% blocktranslate trimmed with sent_at=alert.sent_at|date:'j M Y, H:i e' %}When: {{ sent_at }}{% endblocktranslate %}
+
+{% translate "If you changed it, there is nothing to do." %}
+
+{% translate "Wasn't you? Open this link:" %}
+{{ link }}
+
+{% blocktranslate trimmed with expires_days=expires_days %}It brings this address back, signs you out everywhere, turns off your current password and emails you a reset code. The link works once, for {{ expires_days }} days.{% endblocktranslate %} {% translate "It also unlinks your phone number and sign-in providers, and removes passkeys and authenticator apps added recently." %}
+{% endautoescape %}

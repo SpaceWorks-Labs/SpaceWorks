@@ -40,8 +40,11 @@ def build(space, reminder, now, local_tz):
 def dispatch(space, reminder, message, now, local_tz):
     row = current(space, reminder)
     if row and meter_due(row):
-        reminders.notify_maintenance_lifecycle(row, "overdue", due_reason=message.body)
+        result = reminders.notify_maintenance_lifecycle(row, "overdue", due_reason=message.body)
+        if result is None:  # the adapter failed and rolled back: the step stays due
+            raise RuntimeError("Meter reminder was not handed over.")
+        return result
 
 
-SOURCE = ReminderSource("maintenance.meter", "maintenance", discover, build,
+SOURCE = ReminderSource("maintenance.meter", "machines", discover, build,
                         "maintenance.reminders", dispatch)

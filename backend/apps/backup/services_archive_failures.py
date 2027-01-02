@@ -10,7 +10,9 @@ from apps.backup import storage
 from apps.backup.artifact_ledger import ArtifactLedgerMismatch, mark_failed
 from apps.backup.archive_builder import BackupBuildError
 from apps.backup.models import BackupArchive, BackupArtifactLedger, PlatformBackupSettings
-from apps.backup.operation_lock import OperationLockUnavailable
+from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
+from apps.core.lock_order import lock_audited_rows
+from apps.operations.sweep_isolation import keep_going
 
 
 logger = logging.getLogger(__name__)
@@ -34,10 +36,8 @@ def _fail_archive(
     )
     if not won:
         return False
-    for key in cleanup:
-        storage.delete_archive(key)
     if holder is not None or cleanup:
-        storage.delete_archive_prefix(_staging_prefix(archive_id))
+        discard_upload_leftovers(archive_id, cleanup)
     return True
 
 
@@ -48,9 +48,10 @@ def _commit_archive_failed(archive_id, holder, detail, *, expected_status):
         if holder is not None
         else {"build_holder__isnull": True}
     )
-    archive = BackupArchive.objects.select_for_update().filter(
+    candidates = BackupArchive.objects.filter(
         pk=archive_id, status=expected_status, **holder_filter
-    ).first()
+    )
+    archive = lock_audited_rows(candidates, role="lock_only").first()
     if archive is None:
         return False, ()
     ledger = BackupArtifactLedger.objects.select_for_update().filter(
@@ -73,9 +74,10 @@ def _commit_archive_failed(archive_id, holder, detail, *, expected_status):
     archive.download_token_digest = ""
     archive.download_token_expires_at = None
     archive.save()
-    PlatformBackupSettings.objects.update_or_create(
-        pk=1, defaults={"last_error": message}
-    )
+    from apps.integrations.operation_failure_hooks import backup
+    backup(archive)
+    if archive.scope == BackupArchive.Scope.DEPLOYMENT:
+        PlatformBackupSettings.objects.update_or_create(pk=1, defaults={"last_error": message})
     audit.record(
         archive.requested_by,
         "backup.archive_failed",
@@ -105,23 +107,70 @@ def fail_archive_dispatch(archive, exc):
     )
 
 
+#: States only a live builder leaves again. Every build holds the deployment operation lock from before it claims
+#: a row, and the lock is freed when its process dies: whoever holds it knows these rows have no worker.
+_BUILDING = (BackupArchive.Status.RUNNING, BackupArchive.Status.PROMOTING)
+_WORKER_STOPPED = "The backup worker stopped before it finished. Start the backup again."
+
+
+def being_built(archive_id):
+    return BackupArchive.objects.filter(pk=archive_id, status__in=_BUILDING).exists()
+
+
+def sweep_dead_builds_when_idle():
+    """The periodic sweep, which starts without the lock. A build that is still running keeps it busy."""
+    if not BackupArchive.objects.filter(status__in=_BUILDING).exists():
+        return 0
+    try:
+        with deployment_operation_lock():
+            return sweep_stale_promotions()
+    except OperationLockUnavailable:
+        return 0
+
+
+def discard_upload_leftovers(archive_id, locators=()):
+    """What a build left in storage; the final file too when its row failed before it was ever finished.
+
+    A finished file (``archive_sha256`` set) is deleted by retention or a person only, whatever its status now.
+    A FAILED row keeps ``staging_object_key`` until all of it is gone, so a refused delete is tried again.
+    """
+    removed = storage.delete_archive_prefix(_staging_prefix(archive_id))
+    failed = _never_finished().filter(pk=archive_id)
+    for key in dict.fromkeys([*locators, *failed.values_list("object_key", flat=True)]):
+        if key:
+            removed = storage.delete_archive(key) and removed
+    owed = None if removed else f"{_staging_prefix(archive_id)}owed"
+    with transaction.atomic():
+        lock_audited_rows(failed, role="lock_only").update(staging_object_key=owed, updated_at=timezone.now())
+
+
+def _never_finished():
+    """Failed rows whose build never became available: the only ones whose final file is nobody's."""
+    return BackupArchive.objects.filter(status=BackupArchive.Status.FAILED, archive_sha256="")
+
+
+def retry_owed_removals(*, batch_size=20):
+    """Failed rows whose files storage has not let go of yet, the longest untried first."""
+    owed = _never_finished().filter(staging_object_key__isnull=False)
+    for archive_id, key in list(owed.order_by("updated_at", "pk").values_list("pk", "staging_object_key")[:batch_size]):
+        with keep_going("backup.failed_files", archive_id=str(archive_id)):
+            with transaction.atomic():  # first, so one that always raises goes to the back of the queue
+                lock_audited_rows(owed.filter(pk=archive_id), role="lock_only").update(updated_at=timezone.now())
+            discard_upload_leftovers(archive_id, (key,))
+
+
 def sweep_stale_promotions(*, batch_size=100):
+    """End the builds whose worker is gone. The caller holds the deployment operation lock."""
     stale = list(
-        BackupArchive.objects.filter(status=BackupArchive.Status.PROMOTING)
+        BackupArchive.objects.filter(status__in=_BUILDING)
         .order_by("pk")
-        .values_list("pk", "build_holder")[:batch_size]
+        .values_list("pk", "build_holder", "status")[:batch_size]
     )
-    return sum(
-        bool(
-            _fail_archive(
-                archive_id,
-                holder,
-                "The backup promotion owner exited before finalization.",
-                expected_status=BackupArchive.Status.PROMOTING,
-            )
-        )
-        for archive_id, holder in stale
-    )
+    ended = 0
+    for archive_id, holder, status in stale:
+        with keep_going("backup.dead_builds", archive_id=str(archive_id)):
+            ended += bool(_fail_archive(archive_id, holder, _WORKER_STOPPED, expected_status=status))
+    return ended
 
 
 def _staging_prefix(archive_id):

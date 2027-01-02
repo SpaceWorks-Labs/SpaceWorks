@@ -69,7 +69,15 @@ uses existing print queues and `maintenance/views_overdue.py` for scoped mainten
 disabled queues hide cached rows as well as stopping their queries.
 `SetupChecklist.tsx` derives progress through `admin_api/views_setup_state.py` and
 remembers dismissal per user/makerspace/browser. `StocktakeCountSection.tsx` owns
-the counting editor; `QueuesDisplay.tsx` owns request action and history presentation.
+the counting editor; `QueuesList.tsx` lists the requests and `RequestDetail.tsx` shows one request.
 `Inventory.tsx`, `Queues.tsx` and `StocktakePanel.tsx` are explicit public export
 barrels over `InventoryWorkspace.tsx`, `RequestQueues.tsx` and
 `StocktakeSessionPanel.tsx`, preserving imports while keeping each file below the ceiling.
+
+## Booking campaign controls (BK-D)
+
+`BookingBroadcastsPanel.tsx` provides draft composition, bounded window/state filters,
+message preview and queue/cancel/history inside `BookingDrawer.tsx` for reservation
+managers when the resource advertises `broadcasts_enabled`. `bookingBroadcastsApi.ts`
+owns tenant/resource/page query keys, mutation invalidation and in-flight polling.
+Draft form values stay in React state; campaign history stays in TanStack Query.

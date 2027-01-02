@@ -1,5 +1,6 @@
+from django.utils.translation import gettext, gettext_lazy
 from django.core.exceptions import ValidationError
-from django.template import Context, Template, TemplateSyntaxError
+from django.template import TemplateSyntaxError
 
 from .email_templates_registry_helpers import (
     EmailTemplateRegistryEntry,
@@ -9,10 +10,19 @@ from .email_templates_registry_helpers import (
     _validate_template_delimiters,
     bag,
 )
+from .sandbox_templates import render_tenant
 from .email_templates_registry_fablab import build_entries as _build_fablab_entries
 from .email_templates_registry_wp3 import build_entries as _build_wp3_entries
+from .email_templates_registry_r2_l4 import build_entries as _build_r2_l4_entries
+from .email_templates_registry_r2_l3 import build_entries as _build_r2_l3_entries
 from .email_templates_registry_devices import build_entries as _build_device_entries
 from .email_templates_registry_research import build_entries as _build_research_entries
+from .email_templates_registry_documents import build_entries as _build_document_entries
+from .notification_catalog_money import template_entries as _build_money_entries
+from .notification_catalog_authority import template_entries as _build_authority_entries
+from .notification_catalog_outcomes import template_entries as _build_outcome_entries
+from .notification_catalog_programme_updates import template_entries as _build_programme_update_entries
+from .notification_catalog_operations import template_entries as _build_operation_entries
 from .email_templates_registry_defaults import (
     HARDWARE_REQUESTER_DEFAULTS,
     HARDWARE_STAFF_DEFAULTS,
@@ -22,9 +32,14 @@ from .email_templates_registry_defaults import (
     PRINTING_STAFF_SUBJECTS,
     PRINTING_STAFF_TEXT,
 )
+from .email_templates_registry_service_notices import (
+    SERVICE_NOTICE_HTML,
+    SERVICE_NOTICE_SUBJECTS,
+    SERVICE_NOTICE_TEXT,
+)
 
 STREAMS = {"hardware", "printing", "events", "bookings", "maintenance", "membership",
-           "devices", "payments", "stock", "certifications"}
+           "devices", "payments", "stock", "certifications", "accounts"}
 AUDIENCES = {"requester", "staff"}
 
 
@@ -46,7 +61,7 @@ HARDWARE_STAFF_KEYS = (
     "closed_with_issue",
     "return_reminder",
 )
-PRINTING_REQUESTER_KEYS = ("submitted", "accepted", "started", "rejected", "completed")
+PRINTING_REQUESTER_KEYS = ("submitted", "accepted", "started", "rejected", "completed", "next", "cancelled")
 PRINTING_STAFF_KEYS = (
     "submitted",
     "accepted",
@@ -64,7 +79,7 @@ HARDWARE_FIELDS = [
     {"name": "request.return_due_at", "description": "Due date/time for returned hardware."},
     {"name": "request.rejection_reason", "description": "Reason recorded when rejected."},
     {"name": "request.requester_name", "description": "Requester display name."},
-    {"name": "request.requester_username", "description": "Requester Check-In username."},
+    {"name": "request.requester_username", "description": gettext_lazy("Requester account username.")},
     {"name": "request.requester_contact_email", "description": "Requester contact email."},
     {"name": "request.requester_contact_phone", "description": "Requester contact phone."},
     {"name": "request.requested_for", "description": "Requester-provided purpose."},
@@ -144,9 +159,9 @@ def _printing_requester_entry(key):
         label=_label(key),
         description=f"Requester email for printing event '{key}'.",
         fields=PRINTING_FIELDS,
-        default_subject=PRINTING_REQUESTER_SUBJECTS[key],
-        default_text=PRINTING_REQUESTER_TEXT[key],
-        default_html=PRINTING_REQUESTER_HTML[key],
+        default_subject={**PRINTING_REQUESTER_SUBJECTS, **SERVICE_NOTICE_SUBJECTS}[key],
+        default_text={**PRINTING_REQUESTER_TEXT, **SERVICE_NOTICE_TEXT}[key],
+        default_html={**PRINTING_REQUESTER_HTML, **SERVICE_NOTICE_HTML}[key],
         sample_context=_printing_sample_context(),
     )
 
@@ -186,7 +201,15 @@ REGISTRY = {
     **_build_fablab_entries(EmailTemplateRegistryEntry, bag, _label),
     **_build_device_entries(),
     **_build_research_entries(),
+    **_build_document_entries(),
+    **_build_money_entries(),
+    **_build_authority_entries(),
+    **_build_outcome_entries(),
+    **_build_programme_update_entries(),
+    **_build_operation_entries(),
     **_build_wp3_entries(),
+    **_build_r2_l4_entries(),
+    **_build_r2_l3_entries(),
 }
 
 
@@ -205,9 +228,8 @@ def all_send_keys():
 def validate_email_template_strings(stream, audience, key, subject, text_body, html_body):
     entry = get_entry(stream, audience, key)
     if entry is None:
-        raise ValidationError("Unknown email template stream, audience, or key.")
+        raise ValidationError(gettext("Unknown email template stream, audience, or key."))
 
-    context = Context(entry.sample_context, autoescape=True)
     values = [subject, text_body]
     if html_body:
         values.append(html_body)
@@ -215,8 +237,8 @@ def validate_email_template_strings(stream, audience, key, subject, text_body, h
     for value in values:
         try:
             _validate_template_delimiters(value or "")
-            Template(value or "").render(context)
+            render_tenant(value, entry.sample_context, autoescape=True)
         except TemplateSyntaxError as exc:
-            raise ValidationError(f"Email template has invalid syntax: {exc}") from exc
+            raise ValidationError(gettext('Email template has invalid syntax: {exc}').format(exc=exc)) from exc
         except Exception as exc:
-            raise ValidationError(f"Email template has invalid syntax: {exc}") from exc
+            raise ValidationError(gettext('Email template has invalid syntax: {exc}').format(exc=exc)) from exc

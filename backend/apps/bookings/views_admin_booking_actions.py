@@ -1,29 +1,32 @@
 from django.shortcuts import get_object_or_404
-from drf_spectacular.utils import extend_schema
-from rest_framework.exceptions import PermissionDenied
+from drf_spectacular.utils import OpenApiResponse, extend_schema
 from rest_framework.pagination import PageNumberPagination
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts import rbac
 from apps.admin_api.permissions import IsActiveStaff
 from apps.bookings.serializers_admin import (
     BookingAdminSerializer,
     EmptyActionSerializer,
 )
-from apps.admin_api.serializers_payment_summary import scoped_payment_context
+from apps.bookings.serializers_reservation import booking_context
 from apps.bookings import services
+from apps.bookings.services_decisions import BookingDecisionSerializer, BookingRejectSerializer
 from apps.bookings.models import Booking
 from apps.hardware_requests.view_helpers import (
     ERROR_400,
     ERROR_401,
     ERROR_403,
     ERROR_404,
-    ERROR_409,
 )
-from apps.makerspaces.guards import require_module
-from apps.payments.models import Payment
+from apps.hardware_requests.exceptions import ErrorSerializer
 
+
+BOOKING_409 = OpenApiResponse(ErrorSerializer, description=(
+    "Typed refusal; `code` is one of `booking_status_conflict`, `booking_ended`, `booking_not_ended`, "
+    "`space_inactive`, `arrival_recorded`, `arrival_window_closed`, `arrival_not_reversible`, "
+    "`reschedule_cutoff_passed`, `reschedule_before_cutoff`, `cancel_cutoff_passed`, `booking_terminal`, "
+    "`booking_space_mismatch`, or the generic `invalid_transition`."))
 
 SCOPED_ERROR_RESPONSES = {
     401: ERROR_401,
@@ -43,54 +46,41 @@ class _BookingPagination(PageNumberPagination):
 
 
 def _manageable_booking(actor, pk):
+    from .booking_authority import visible_spaces, require
     booking = get_object_or_404(
-        rbac.scope_by_visibility_or_action(
-            actor,
-            rbac.Action.MANAGE_BOOKINGS,
-            Booking.objects.select_related('space__makerspace'),
-            field='space__makerspace_id',
-        ),
-        pk=pk,
+        Booking.objects.select_related("space__makerspace").filter(
+            space_id__in=visible_spaces(actor).values("pk")), pk=pk,
     )
-    require_module(booking.space.makerspace, 'bookings')
-    if not rbac.can(
-        actor,
-        rbac.Action.MANAGE_BOOKINGS,
-        booking.space.makerspace_id,
-    ):
-        raise PermissionDenied()
+    require(actor, booking.space, "manage_reservations")
     return booking
 
 
 class _BookingActionView(APIView):
     permission_classes = [IsActiveStaff]
     operation = None
+    body = EmptyActionSerializer
 
     def execute(self, request, pk):
         booking = _manageable_booking(request.user, pk)
-        serializer = EmptyActionSerializer(data=request.data)
+        serializer = self.body(data=request.data)
         serializer.is_valid(raise_exception=True)
-        booking = self.operation(booking, actor=request.user)
-        context = scoped_payment_context(
-            request.user,
-            rbac.Action.MANAGE_BOOKINGS,
-            Payment.SubjectType.BOOKING,
-            [booking.pk],
-        )
+        booking = self.operation(booking, actor=request.user, **serializer.validated_data)
+        context = booking_context(request.user, booking.space.makerspace_id, [booking])
         return Response(BookingAdminSerializer(booking, context=context).data)
 
 
 class BookingCancelView(_BookingActionView):
     operation = staticmethod(services.cancel_booking)
+    body = BookingDecisionSerializer
 
     @extend_schema(
         tags=['Admin bookings'],
-        summary='Cancel a booking',
-        request=EmptyActionSerializer,
+        summary='Cancel a booking (optional reason shown to the requester)',
+        request=BookingDecisionSerializer,
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -103,11 +93,19 @@ class BookingApproveView(_BookingActionView):
     @extend_schema(
         tags=['Admin bookings'],
         summary='Approve a pending booking',
+        description='Rechecks current booking admission and conflicts before confirming at the original quoted price.',
         request=EmptyActionSerializer,
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            403: OpenApiResponse(ErrorSerializer, description=(
+                "Staff authority, account standing, waiver, or machine admission refusal, including "
+                "`no_machine_access`, `machine_access_expired` and `machine_quiz_required`.")),
+            404: OpenApiResponse(ErrorSerializer, description=(
+                "Booking hidden or missing, its module is off, or `machines.time_booking` is disabled.")),
+            409: OpenApiResponse(ErrorSerializer, description=(
+                'Status, booking window, room outage or machine safety conflict. '
+                'Machine access and member eligibility refusals are returned as 403.')),
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -116,15 +114,16 @@ class BookingApproveView(_BookingActionView):
 
 class BookingRejectView(_BookingActionView):
     operation = staticmethod(services.reject_booking)
+    body = BookingRejectSerializer
 
     @extend_schema(
         tags=['Admin bookings'],
-        summary='Reject a pending booking',
-        request=EmptyActionSerializer,
+        summary='Reject a pending booking (reason required, shown to the requester)',
+        request=BookingRejectSerializer,
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -141,7 +140,7 @@ class BookingCompleteView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):
@@ -158,7 +157,7 @@ class BookingNoShowView(_BookingActionView):
         responses={
             200: BookingAdminSerializer,
             **VALIDATED_ERROR_RESPONSES,
-            409: ERROR_409,
+            409: BOOKING_409,
         },
     )
     def post(self, request, pk, *args, **kwargs):

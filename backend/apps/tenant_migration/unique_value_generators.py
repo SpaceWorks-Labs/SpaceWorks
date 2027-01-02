@@ -1,11 +1,17 @@
 """Collision handlers and target-key generators for tenant materialization."""
 
 from pathlib import PurePosixPath
+from uuid import uuid4
 
 
-def _extension(value):
-    suffix = PurePosixPath(str(value)).name
-    return suffix.rsplit(".", 1)[1] if "." in suffix else ""
+def _renamed(folder, source_value):
+    """A new name in the same folder as an upload of today, with the ending the stored file has.
+
+    Which endings an upload may have is a setting of each server and changes with time. A file that is
+    already stored travels whatever its ending is, in any case, or without one: asking the upload's own
+    key maker here would stop a whole move over one old document.
+    """
+    return f"{folder}/{uuid4().hex}{PurePosixPath(str(source_value)).suffix}"
 
 
 def _refuses_collision(handler):
@@ -46,9 +52,7 @@ def refuse_checkin_operation_collision(row, target, source_value):
 
 
 def machine_document_key(row, target, source_value):
-    from apps.machines.storage import machine_object_key
-
-    return machine_object_key(target.pk, _extension(source_value))
+    return _renamed(f"machines/{target.pk}", source_value)
 
 
 def service_file_key(row, target, _source_value):
@@ -60,21 +64,20 @@ def service_file_key(row, target, _source_value):
 
 def maintenance_document_key(row, target, source_value):
     from apps.maintenance.models import MaintenanceLog
-    from apps.maintenance.storage import log_document_object_key
 
     machine_id = MaintenanceLog.objects.values_list("machine_id", flat=True).get(
         pk=row["log_id"]
     )
-    return log_document_object_key(target.pk, machine_id, _extension(source_value))
+    return _renamed(f"machines/{target.pk}/{machine_id}/logs", source_value)
+
+
+def application_file_key(row, target, _source_value):
+    return f"application-files/{target.pk}/import-{uuid4().hex}"
 
 
 def receipt_key(row, target, source_value):
-    from apps.procurement.storage import receipt_object_key
-
-    return receipt_object_key(target.pk, _extension(source_value))
+    return _renamed(f"procurement/{target.pk}", source_value)
 
 
 def warranty_document_key(row, target, source_value):
-    from apps.warranty.storage import warranty_object_key
-
-    return warranty_object_key(target.pk, _extension(source_value))
+    return _renamed(f"warranty/{target.pk}", source_value)

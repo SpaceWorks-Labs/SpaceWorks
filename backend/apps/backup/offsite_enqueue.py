@@ -3,6 +3,8 @@
 Split out of `offsite_push`: this half decides eligibility and the integrity facts a
 copy must match; `offsite_push` does the remote byte work.
 """
+from apps.operations.cloud_jobs import bounded
+
 
 import logging
 from datetime import timedelta
@@ -18,6 +20,8 @@ from apps.backup.models import (
     BackupDestination,
     BackupDestinationUpload,
 )
+from apps.backup.lost_files import files_missing
+from apps.backup.retention import superseded_archives
 
 
 logger = logging.getLogger(__name__)
@@ -32,13 +36,18 @@ def active_destinations():
 
 
 def eligible_archives(now=None):
-    """Deployment archives plus run-produced tenant archives; never ad-hoc tenant ones."""
+    """Deployment archives plus run-produced tenant archives; never ad-hoc tenant ones.
+
+    The last good backup outlives its expiry, so a new destination gets it too. Its copy
+    stays there for the same reason: the newest verified copy is never pruned. Nothing of a deleted
+    space is copied any more: its copies are on their way out.
+    """
     now = now or timezone.now()
     return BackupArchive.objects.filter(
         Q(scope=BackupArchive.Scope.DEPLOYMENT) | Q(backup_run__isnull=False),
+        Q(expires_at__gt=now) | ~Q(pk__in=superseded_archives(BackupArchive.objects.all(), now).order_by().values("pk")),
         status=BackupArchive.Status.AVAILABLE,
-        expires_at__gt=now,
-    ).order_by("completed_at", "pk")
+    ).exclude(scope=BackupArchive.Scope.MAKERSPACE, makerspace__isnull=True).order_by("completed_at", "pk")
 
 
 def expected_facts(archive):
@@ -69,7 +78,13 @@ def expected_facts(archive):
 def enqueue_offsite_uploads(limit=200):
     """Create one journal row per (active destination, eligible archive) pair."""
     created = 0
-    destinations = list(active_destinations())
+    if bounded.active():
+        from apps.operations.cloud_jobs.outcomes import TaskReportedFailure
+        destinations = list(active_destinations().order_by("pk")[:3])
+        if len(destinations) > 2:
+            raise TaskReportedFailure("free_offsite_destination_limit")
+    else:
+        destinations = list(active_destinations())
     if not destinations:
         return 0
     now = timezone.now()
@@ -82,7 +97,7 @@ def enqueue_offsite_uploads(limit=200):
             distinct=True,
         )
     ).filter(covered__lt=len(destinations))
-    for archive in pending[:limit]:
+    for archive in bounded.page(pending[:limit], "offsite-archives"):
         existing = set(
             BackupDestinationUpload.objects.filter(archive_id_snapshot=archive.pk)
             .values_list("destination_id", flat=True)
@@ -97,9 +112,15 @@ def enqueue_offsite_uploads(limit=200):
                 "backup_offsite_integrity_refused", extra={"archive_id": str(archive.pk)}
             )
             continue
-        for destination in missing:
+        for destination in bounded.items(missing):
             try:
                 with transaction.atomic():
+                    # The list above is a moment old: lock the destination so an edit or retire in between
+                    # cannot leave a journal row addressing a location the destination no longer has (the
+                    # serializer takes the same lock before it lets a journal-less destination move).
+                    destination = BackupDestination.objects.select_for_update().get(pk=destination.pk)
+                    if not destination.is_active:
+                        continue
                     BackupDestinationUpload.objects.create(
                         destination=destination,
                         archive=archive,
@@ -108,6 +129,7 @@ def enqueue_offsite_uploads(limit=200):
                         makerspace_id_snapshot=archive.makerspace_id,
                         format_snapshot=str((archive.manifest or {}).get("format", ""))[:80],
                         archive_completed_at_snapshot=archive.completed_at,
+                        files_missing_snapshot=files_missing(archive.manifest),
                         expected_size_bytes=size,
                         expected_sha256=sha256,
                         integrity_source=source,

@@ -269,7 +269,8 @@ def advance_attestation_cutover(makerspace_id):
     )
     if cutover > key_row.attested_from_id:
         key = get_audit_mac_key(makerspace_id)
-        AuditMacKey.objects.filter(pk=key_row.pk).update(
+        # Conditional UPDATE: a stale, lower cutover never overwrites a higher one a racer wrote.
+        AuditMacKey.objects.filter(pk=key_row.pk, attested_from_id__lt=cutover).update(
             attested_from_id=cutover,
             attested_from_mac=_cutover_mac(key, _scope_id(makerspace_id), cutover),
         )

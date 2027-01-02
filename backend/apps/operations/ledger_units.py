@@ -20,13 +20,21 @@ EXPORT_HEADER = [
 ]
 
 
-def materialize_rows(queryset):
+def materialize_rows(queryset, *, viewer=None):
     rows = [dict(row) for row in queryset]
     if not rows:
         return []
-    holder_map = _request_holder_map(row["ledger_request_id"] for row in rows)
+    holder_map = _request_holder_map((row["ledger_request_id"] for row in rows), viewer)
     unit_map = _unit_map(rows)
-    return [_public_row(row, holder_map, unit_map) for row in rows]
+    zones = _zone_map(row["ledger_makerspace_id"] for row in rows)
+    return [_public_row(row, holder_map, unit_map, zones) for row in rows]
+
+
+def _zone_map(makerspace_ids):
+    """Each row's space zone, in one query: a due day is the space's, and the ledger can list several (space-clock-r2 F5)."""
+    from apps.makerspaces.models import Makerspace
+
+    return dict(Makerspace.objects.filter(pk__in=set(makerspace_ids)).values_list("pk", "timezone"))
 
 
 def export_rows(rows):
@@ -51,7 +59,7 @@ def export_rows(rows):
     return exported
 
 
-def _public_row(row, holder_map, unit_map):
+def _public_row(row, holder_map, unit_map, zones=None):
     return {
         "source": row["ledger_source"],
         "item_name": row["ledger_item_name"],
@@ -63,17 +71,22 @@ def _public_row(row, holder_map, unit_map):
         "since": row["since"],
         "due": row["due"],
         "makerspace_id": row["ledger_makerspace_id"],
+        "timezone": (zones or {}).get(row["ledger_makerspace_id"], ""),
         "reference_id": row["reference_id"],
         "status": row["ledger_status"],
+        # Drill-down keys (0.12.0 IN7): the loan request, the item and the holder's account.
+        "request_id": row["ledger_request_id"],
+        "product_id": row["ledger_product_id"],
+        "holder_id": row["holder_sort_id"],
     }
 
 
-def _request_holder_map(request_ids):
+def _request_holder_map(request_ids, viewer):
     unique_ids = {request_id for request_id in request_ids if request_id}
     if not unique_ids:
         return {}
     return {
-        request.id: requester_label(request, fallback="Member", allow_internal_fallback=True)
+        request.id: requester_label(request, fallback="Member", allow_internal_fallback=True, viewer=viewer)
         for request in HardwareRequest.objects.filter(pk__in=unique_ids).select_related("requester")
     }
 

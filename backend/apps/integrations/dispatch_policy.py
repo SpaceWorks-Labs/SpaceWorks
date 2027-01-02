@@ -12,8 +12,16 @@ EMAIL_MODULE_EXEMPT = frozenset({
     ("account", "password_reset"),
     ("account", "email_verification"),
     ("hardware", "return_reminder"),
-    ("backup", "archive_custody_alarm"),
-    ("backup", "tenant_exit_custody_alarm"),
+    # Login security (S-B, #62): security alerts and the unusual-sign-in code are platform
+    # mail nobody may opt out of -- an alert you can switch off protects nobody.
+    ("account", "security_login_new_device"),
+    ("account", "security_password_changed"),
+    ("account", "security_mfa_changed"),
+    ("account", "security_account_locked"),
+    ("account", "security_login_code"),
+    ("account", "security_email_changed"),
+    ("account", "security_email_change"),
+    ("account", "security_email_notice"),
 })
 
 
@@ -25,7 +33,8 @@ def email_module_blocks(makerspace, stream, event):
     """
     if makerspace is None:
         return False
-    if (stream, event) in EMAIL_MODULE_EXEMPT:
+    from apps.integrations.notification_own_data import own_data_mail
+    if (stream, event) in EMAIL_MODULE_EXEMPT or own_data_mail(stream, event):
         return False
     from apps.makerspaces.platform import module_enabled
 

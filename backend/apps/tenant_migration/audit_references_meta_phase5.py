@@ -46,3 +46,11 @@ PHASE5_AUDIT_EDGES.update(_reference(R, "makerspaces.MakerspaceMembership",
                                    ("certification.renewed", "membership_id")))
 PHASE5_AUDIT_EDGES.update(_reference(R, "machines.CertificationGrant",
                                    ("certification.renewed", "previous_grant_id")))
+PHASE5_AUDIT_EDGES.update(_reference(
+    AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT, "backup.RestoreOperation",
+    ("backup.rollback_object_pruned", "restore_id"),
+))
+PHASE5_AUDIT_EDGES.update(_reference(
+    AuditReferenceDisposition.SOURCE_LOCAL_SNAPSHOT, "accounts.User",
+    ("data_export.downloaded", "issuer_id"), ("data_export.download_open_failed", "issuer_id"),
+))

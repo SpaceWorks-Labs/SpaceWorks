@@ -1,20 +1,18 @@
 from django import forms
-from rest_framework.exceptions import ValidationError as DRFValidationError
 
-from apps.accounts import rbac
 from apps.boxes.models import Box
+from apps.inventory.availability_types import MAX_STOCK_QUANTITY
 from apps.inventory.models import InventoryAsset, InventoryProduct, TrackingMode
-from apps.makerspaces.guards import require_module
+from apps.makerspaces.guards import SurfaceOff, require_module
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.models import StocktakeLine, StocktakeSession
 from apps.operations.serializers import StocktakeLineInputSerializer
+from django.utils.translation import gettext
 
 
 def visible_makerspaces():
-    qs = servable_queryset()
-    hidden = rbac.superadmin_hidden_makerspace_ids()
-    return qs.exclude(id__in=hidden) if hidden else qs
+    return servable_queryset()
 
 
 class StockTransferAdminForm(forms.Form):
@@ -27,7 +25,7 @@ class StockTransferAdminForm(forms.Form):
     source_container = forms.ModelChoiceField(queryset=Box.objects.none(), required=False)
     destination_container = forms.ModelChoiceField(queryset=Box.objects.none(), required=False)
     product = forms.ModelChoiceField(queryset=InventoryProduct.objects.none())
-    quantity = forms.IntegerField(min_value=1)
+    quantity = forms.IntegerField(min_value=1, max_value=MAX_STOCK_QUANTITY)
     reason = forms.CharField(widget=forms.Textarea)
 
     def __init__(self, *args, **kwargs):
@@ -60,19 +58,19 @@ class StockTransferAdminForm(forms.Form):
         self._require_visible_enabled(source, "stock_transfers")
         self._require_visible_enabled(destination, "stock_transfers")
         if product.makerspace_id != source.id:
-            raise forms.ValidationError("Product must belong to the source makerspace.")
+            raise forms.ValidationError(gettext("Product must belong to the source makerspace."))
         if cleaned.get("source_container") and cleaned["source_container"].makerspace_id != source.id:
-            raise forms.ValidationError("Source container must belong to the source makerspace.")
+            raise forms.ValidationError(gettext("Source container must belong to the source makerspace."))
         if (
             cleaned.get("destination_container")
             and cleaned["destination_container"].makerspace_id != destination.id
         ):
             raise forms.ValidationError(
-                "Destination container must belong to the destination makerspace."
+                gettext("Destination container must belong to the destination makerspace.")
             )
         if destination.id != source.id and product.tracking_mode == TrackingMode.INDIVIDUAL:
             raise forms.ValidationError(
-                "Individual-tracked products cannot be moved across makerspaces."
+                gettext("Individual-tracked products cannot be moved across makerspaces.")
             )
         return cleaned
 
@@ -91,18 +89,18 @@ class StockTransferAdminForm(forms.Form):
 
     def _require_visible_enabled(self, makerspace, module):
         if not visible_makerspaces().filter(pk=makerspace.pk).exists():
-            raise forms.ValidationError("Makerspace is hidden or archived.")
+            raise forms.ValidationError(gettext("Makerspace is archived or unavailable."))
         try:
             require_module(makerspace, module)
-        except DRFValidationError as exc:
-            raise forms.ValidationError(exc.detail) from exc
+        except SurfaceOff as exc:
+            raise forms.ValidationError(exc.message) from exc
 
 
 class StocktakeCountAdminForm(forms.Form):
     product = forms.ModelChoiceField(queryset=InventoryProduct.objects.none(), required=False)
     asset = forms.ModelChoiceField(queryset=InventoryAsset.objects.none(), required=False)
     container = forms.ModelChoiceField(queryset=Box.objects.none(), required=False)
-    counted_quantity = forms.IntegerField(min_value=0)
+    counted_quantity = forms.IntegerField(min_value=0, max_value=MAX_STOCK_QUANTITY)
     condition = forms.ChoiceField(choices=StocktakeLine.Condition.choices)
     notes = forms.CharField(required=False, widget=forms.Textarea)
 

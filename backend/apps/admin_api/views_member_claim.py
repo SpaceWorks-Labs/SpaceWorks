@@ -17,6 +17,7 @@ from apps.admin_api.serializers_member_claim import (
 )
 from apps.admin_api.views_roles import ERRORS
 from apps.boxes.qr_render import render_qr_label_svg
+from apps.constants import PRIVATE_NO_STORE_HEADERS
 from apps.hardware_requests.exceptions import ErrorSerializer
 
 CLAIM_ERRORS = {
@@ -64,7 +65,7 @@ class MemberClaimCodeListCreateView(APIView):
             "code": issued.code,
             "qr_svg": render_qr_label_svg(issued.code),
         }
-        return Response(payload, status=status.HTTP_201_CREATED)
+        return Response(payload, status=status.HTTP_201_CREATED, headers=PRIVATE_NO_STORE_HEADERS)
 
 
 class MemberClaimCodeRevokeView(APIView):

@@ -1,0 +1,144 @@
+{
+  "participating_organizations": [],
+  "audience_label": null,
+  "registration_audience": "members",
+  "category": null,
+  "tags": [],
+  "ticket_types": [],
+  "promo_codes_enabled": false,
+  "ticket_selection_required": false,
+  "show_registration_count": true,
+  "registration_count": 3,
+  "payment_amount": "0.00",
+  "currency": "inr",
+  "id": 4,
+  "title": "Partner workshop",
+  "description": "",
+  "starts_at": "2036-11-01T10:00:00Z",
+  "timezone_name": "UTC",
+  "ends_at": "2036-11-01T12:00:00Z",
+  "location": "Lab",
+  "location_kind": "other",
+  "custom_form": {
+    "schema_version": 2,
+    "form_id": "registration-4",
+    "revision": 2,
+    "questions": [
+      {
+        "id": "team",
+        "type": "short_text",
+        "label": "Team name",
+        "required": true,
+        "printable": true,
+        "sensitive": false,
+        "bounds": {},
+        "disclosure": {
+          "organizer": true,
+          "reviewer": false,
+          "judge": false
+        }
+      },
+      {
+        "id": "track",
+        "type": "single_choice",
+        "label": "Track",
+        "required": true,
+        "printable": true,
+        "options": [
+          {
+            "id": "hw",
+            "label": "Hardware"
+          },
+          {
+            "id": "sw",
+            "label": "Software"
+          }
+        ],
+        "sensitive": false,
+        "bounds": {},
+        "disclosure": {
+          "organizer": true,
+          "reviewer": false,
+          "judge": false
+        }
+      },
+      {
+        "id": "board",
+        "type": "short_text",
+        "label": "Which board?",
+        "required": true,
+        "show_if": {
+          "field_id": "track",
+          "op": "eq",
+          "value": "hw"
+        },
+        "sensitive": false,
+        "bounds": {},
+        "disclosure": {
+          "organizer": true,
+          "reviewer": false,
+          "judge": false
+        }
+      },
+      {
+        "id": "school",
+        "type": "short_text",
+        "label": "School",
+        "required": false,
+        "profile_field_key": "institution",
+        "sensitive": false,
+        "bounds": {},
+        "disclosure": {
+          "organizer": true,
+          "reviewer": false,
+          "judge": false
+        }
+      },
+      {
+        "id": "allergy",
+        "type": "short_text",
+        "label": "Allergies",
+        "required": false,
+        "sensitive": true,
+        "bounds": {},
+        "disclosure": {
+          "organizer": false,
+          "reviewer": false,
+          "judge": false
+        }
+      },
+      {
+        "id": "age",
+        "type": "age_at_event",
+        "label": "Age at the event",
+        "required": true,
+        "sensitive": false,
+        "bounds": {},
+        "disclosure": {
+          "organizer": true,
+          "reviewer": false,
+          "judge": false
+        }
+      }
+    ],
+    "event_context": {
+      "event_id": 4,
+      "event_date_revision": 1,
+      "timezone_name": "UTC",
+      "as_of_date": "2036-11-01"
+    }
+  },
+  "capacity": 0,
+  "availability": "Available",
+  "registration_requires_approval": false,
+  "effective_registration_cutoff_at": null,
+  "registration_open": true,
+  "image_url": null,
+  "host_name": "Host Lab",
+  "host_slug": "host-lab",
+  "host_waiver": null,
+  "consent_repair_required": false,
+  "my_registration_status": null,
+  "organizers": [],
+  "series": null
+}

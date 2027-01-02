@@ -5,13 +5,20 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.accounts.schemas_self_service import ACCOUNT_ERRORS as ERRORS
+from apps.makerspaces.membership_renewal_credit import has_pending_review
 from apps.makerspaces.membership_self_service import cancel_renewal, leave_makerspace
-from apps.makerspaces.self_service_access import own_membership
+from apps.makerspaces.self_service_access import own_active_membership
 
 
 class MembershipAccountSerializer(serializers.Serializer):
     status = serializers.ChoiceField(choices=["active", "revoked"])
     renewal_cancelled_at = serializers.DateTimeField(allow_null=True)
+    renewal_credit_review_pending = serializers.SerializerMethodField(
+        help_text="A cancellation is waiting for staff to verify which volunteer credits were used.",
+    )
+
+    def get_renewal_credit_review_pending(self, membership) -> bool:
+        return has_pending_review(membership)
 
 
 class MembershipReasonSerializer(serializers.Serializer):
@@ -23,19 +30,23 @@ class MembershipReasonSerializer(serializers.Serializer):
 class MemberAccountMembershipView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=None,
+    @extend_schema(
+        summary="Read my membership details",
+        tags=["Member account"], request=None,
                    responses={200: MembershipAccountSerializer, **ERRORS})
     def get(self, request, makerspace_id):
-        return Response(MembershipAccountSerializer(own_membership(request.user, makerspace_id)).data)
+        return Response(MembershipAccountSerializer(own_active_membership(request.user, makerspace_id)).data)
 
 
 class MemberCancelRenewalView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=MembershipReasonSerializer,
+    @extend_schema(
+        summary="Cancel my membership renewal",
+        tags=["Member account"], request=MembershipReasonSerializer,
                    responses={200: MembershipAccountSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        own_membership(request.user, makerspace_id)
+        own_active_membership(request.user, makerspace_id)
         data = MembershipReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         row = cancel_renewal(request.user, makerspace_id, data.validated_data["reason"])
@@ -45,10 +56,12 @@ class MemberCancelRenewalView(APIView):
 class MemberLeaveView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Member account"], request=MembershipReasonSerializer,
+    @extend_schema(
+        summary="Leave a makerspace",
+        tags=["Member account"], request=MembershipReasonSerializer,
                    responses={200: MembershipAccountSerializer, **ERRORS})
     def post(self, request, makerspace_id):
-        own_membership(request.user, makerspace_id)
+        own_active_membership(request.user, makerspace_id)
         data = MembershipReasonSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         row = leave_makerspace(request.user, makerspace_id, data.validated_data["reason"])

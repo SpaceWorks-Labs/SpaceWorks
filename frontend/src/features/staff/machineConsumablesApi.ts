@@ -1,4 +1,5 @@
 import { staffRequest } from "../../lib/api";
+import { keyed } from "./eventProgramme/useOperationId";
 
 export type ConsumableMeasurement = "count" | "grams";
 
@@ -8,6 +9,7 @@ export type MachineConsumable = {
   product: number | null;
   product_name: string | null;
   available: number | null;
+  can_log: boolean;
   remaining: string | null;
   label: string;
   low_threshold: string | null;
@@ -51,9 +53,9 @@ export function unlinkMachineConsumable(machineId: number, consumableId: number)
   });
 }
 
-export function logMachineConsumption(machineId: number, consumableId: number, quantity: string) {
+export function logMachineConsumption(machineId: number, consumableId: number, quantity: string, key: string) {
   return staffRequest<MachineConsumable>(
     `/admin/machines/${machineId}/consumables/${consumableId}/log`,
-    { method: "POST", body: JSON.stringify({ quantity }) },
+    { method: "POST", body: JSON.stringify({ quantity }), ...keyed(key) },
   );
 }

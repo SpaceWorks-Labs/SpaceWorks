@@ -1,0 +1,12 @@
+{
+  "member": {
+    "form": { "schema_version": 2, "form_id": "registration-4", "revision": 2 },
+    "answers": { "team": "River otters", "allergy": null },
+    "event_date_revision": 1
+  },
+  "staff": {
+    "form": { "schema_version": 2, "form_id": "registration-4", "revision": 2 },
+    "answers": { "team": "River otters", "school": null },
+    "event_date_revision": 1
+  }
+}

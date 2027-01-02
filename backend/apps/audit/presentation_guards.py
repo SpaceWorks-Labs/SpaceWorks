@@ -16,6 +16,7 @@ from .presentation_catalog import (
     LINK_RESOLVERS,
     NON_LITERAL_META_ACTIONS,
     PRESENTATION_CATALOG,
+    RETIRED_ACTIONS,
     WRAPPER_SITE_PREFIXES,
     is_denied,
 )
@@ -44,15 +45,28 @@ def presentation_catalog_errors(*, discovery=None, sites=None):
             f"WRAPPER_SITE_PREFIXES drifted: {sorted(wrappers ^ set(WRAPPER_SITE_PREFIXES))}"
         )
     known = discovery.actions | exact
+
+    def _wrapper_covered(action):
+        # A reviewed wrapper namespace (action taken from a parameter or f-string) cannot be enumerated by AST, so a
+        # catalogue label inside one is vouched for by the prefix review, not by a literal emitter.
+        return any(str(action).startswith(tuple(prefixes)) for site, prefixes in WRAPPER_SITE_PREFIXES.items() if site in wrappers)
     missing = discovery.actions - set(PRESENTATION_CATALOG)
     if missing:
         errors.append(f"literal audit actions without a catalogue entry: {sorted(missing)}")
+    missing_dynamic = exact - discovery.actions - set(PRESENTATION_CATALOG)
+    if missing_dynamic:
+        errors.append(f"resolved dynamic audit actions without a catalogue entry: {sorted(missing_dynamic)}")
+    revived = RETIRED_ACTIONS & known
+    if revived:
+        errors.append(f"retired audit action is emitted again; move it back to a live fragment: {sorted(revived)}")
     paths = {}
     for action, path in discovery.meta_paths:
         paths.setdefault(action, set()).add(path)
     for action, entry in PRESENTATION_CATALOG.items():
         if action not in known:
-            errors.append(f"catalogue entry for an action nothing emits: {action}")
+            # A retired action has no emitter by design; its entry keeps old rows readable.
+            if action not in RETIRED_ACTIONS and not _wrapper_covered(action):
+                errors.append(f"catalogue entry for an action nothing emits: {action}")
             continue
         declared = paths.get(action, set())
         for path in entry.permitted_meta_paths:

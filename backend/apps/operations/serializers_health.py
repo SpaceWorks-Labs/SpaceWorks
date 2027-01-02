@@ -9,17 +9,15 @@ class HealthSerializer(serializers.Serializer):
     status = serializers.CharField()
 
 
-class ArchiveCustodyReadinessSerializer(serializers.Serializer):
-    below_floor_makerspaces = serializers.IntegerField(min_value=0)
-    zero_recipient_makerspaces = serializers.IntegerField(min_value=0)
-    undelivered_alarms = serializers.IntegerField(min_value=0)
-    alarms_with_no_operator_address = serializers.IntegerField(min_value=0)
-
-
 class ReadinessSerializer(serializers.Serializer):
     status = serializers.CharField()
     database = serializers.CharField()
-    archive_custody = ArchiveCustodyReadinessSerializer()
+
+
+class ReadinessFailureSerializer(serializers.Serializer):
+    status = serializers.ChoiceField(choices=["unavailable"])
+    code = serializers.ChoiceField(choices=["readiness_unavailable"])
+    detail = serializers.CharField(required=False, help_text="Available to authenticated staff.")
 
 
 class EmptySerializer(serializers.Serializer):

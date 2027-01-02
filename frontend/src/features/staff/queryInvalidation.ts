@@ -1,31 +1,35 @@
 import type { QueryClient } from "@tanstack/react-query";
 
-export function invalidateInventoryViews(queryClient: QueryClient, makerspaceId: number, slug?: string) {
-  queryClient.invalidateQueries({ queryKey: ["reorder-suggestions", makerspaceId] });
-  queryClient.invalidateQueries({ queryKey: ["kit-checklist-preview"] });
-  queryClient.invalidateQueries({ queryKey: ["inventory", makerspaceId] });
-  queryClient.invalidateQueries({ queryKey: ["inventory-all", makerspaceId] });
-  queryClient.invalidateQueries({ queryKey: ["operations-report"] });
-  queryClient.invalidateQueries({ queryKey: ["ledger", makerspaceId] });
-  queryClient.invalidateQueries({ queryKey: ["ledger", "all"] });
-  if (slug) invalidatePublicInventory(queryClient, slug);
+const spaceInventoryKeys = [
+  "inventory", "inventory-all", "dashboard", "needs-fix-shelf", "reorder-suggestions",
+  "consumables", "machine-type-consumable-stock", "ledger", "inventory-search", "event-equipment-desk",
+];
+const productAndContainerKeys = [
+  "inventory-assets", "container-contents", "container-history", "lending-history",
+  "machine-consumables", "machine-consumable-candidates", "kit-checklist-preview", "operations-report",
+];
+const publicInventoryKeys = ["public-inventory", "public-inventory-detail", "public-stats", "public-printer-consumable-pools"];
+
+export function invalidateInventoryViews(queryClient: QueryClient, makerspaceId?: number, slug?: string) {
+  const space = makerspaceId === undefined ? [] : [makerspaceId];
+  const queryKeys = [
+    ...spaceInventoryKeys.map(key => [key, ...space]),
+    ...productAndContainerKeys.map(key => [key]),
+    ...(makerspaceId === undefined ? [] : [["ledger", "all"]]),
+    ...publicInventoryKeys.map(key => [key]),
+    ...(slug ? [
+      ["public-categories", slug], ["tenant-bootstrap", slug],
+      ["member", slug, "activity"], ["member", "borrowing-history"],
+    ] : []),
+  ];
+  return Promise.all(queryKeys.map(queryKey => queryClient.invalidateQueries({ queryKey })));
 }
 
 export function invalidatePublicInventory(queryClient: QueryClient, slug?: string) {
-  queryClient.invalidateQueries({ queryKey: ["public-inventory"] });
-  queryClient.invalidateQueries({ queryKey: ["public-inventory-detail"] });
-  if (slug) {
-    queryClient.invalidateQueries({ queryKey: ["public-categories", slug] });
-    queryClient.invalidateQueries({ queryKey: ["tenant-bootstrap", slug] });
-  }
+  return invalidateInventoryViews(queryClient, undefined, slug);
 }
 
-export function invalidatePrintingViews(queryClient: QueryClient, makerspaceId: number | "all") {
-  if (makerspaceId !== "all") {
-    queryClient.invalidateQueries({ queryKey: ["print-printers", makerspaceId] });
-    queryClient.invalidateQueries({ queryKey: ["print-spools", makerspaceId] });
-    queryClient.invalidateQueries({ queryKey: ["print-requests", makerspaceId] });
-  }
+export function invalidatePrintingViews(queryClient: QueryClient) {
   queryClient.invalidateQueries({ queryKey: ["printer-service-report"] });
   queryClient.invalidateQueries({ queryKey: ["operations-report"] });
 }

@@ -1,0 +1,32 @@
+name: Documentation or translation problem
+description: A page or a text is wrong, missing or hard to understand
+title: "[Docs]: "
+labels: ["documentation"]
+body:
+  - type: input
+    id: where
+    attributes:
+      label: Which page or screen?
+      description: A link, a file name, or the name of the screen.
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What is wrong or missing?
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Your suggestion
+      description: Optional. For a translation, write the better text and its language.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send this
+      options:
+        - label: I searched the existing issues and did not find this one.
+          required: true
+        - label: I removed personal data, passwords, keys and tokens.
+          required: true

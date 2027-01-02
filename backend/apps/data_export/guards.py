@@ -6,6 +6,7 @@ from django.apps import apps
 from django.core.exceptions import FieldDoesNotExist
 from django.db import models
 
+from apps.encryption.registry import all_fields as all_pii_fields
 from apps.separability.registry import runtime_active
 
 from .datasets import DATASETS
@@ -137,6 +138,15 @@ def validate_dataset_contract(datasets=DATASETS, fields=FIELDS, traversals=TRAVE
                 reason = omissions[(fidelity, label)].get(field_name)
                 if not reason:
                     raise RegistryError(f"unconsumed output promise: {fidelity} {label}.{field_name}")
+    validate_readable_pii(models_by_fidelity[Fidelity.REDACTED], fields)
+
+
+def validate_readable_pii(readable_models, fields):
+    for field in all_pii_fields():
+        label, name = field.model_label, field.field_name
+        if field.encryption_required and label in readable_models:
+            if not isinstance(fields.get((Fidelity.REDACTED, label, name)), Omitted):
+                raise RegistryError(f"REDACTED must omit encryption-required PII: {label}.{name}")
 
 
 def resolve_source_path(
@@ -210,35 +220,7 @@ def validate_user_edges(user_edges=USER_EDGES):
         _equal(f"{fidelity} user-edge decisions", declared, expected)
 
 
-# JSON fields that hold NO object or user references and therefore have no reference
-# schema. Declared here rather than inline so that exempting a field stays a visible,
-# reviewable act: the guard below still demands EXACT equality, so any JSON field that is
-# neither declared in JSON_FIELDS nor listed here still fails discovery.
-NON_REFERENCE_JSON_FIELDS = frozenset({
-    # Opaque component UUIDs, labels and numeric counts; no model references.
-    ("inventory.InventoryProduct", "kit_components"),
-    ("boxes.Box", "kit_components"),
-    ("hardware_requests.HardwareRequest", "box_issue_checklist"),
-    ("hardware_requests.HardwareRequestItem", "issue_checklist"),
-    ("hardware_requests.ReturnEvent", "kit_checklist"),
-    # Inert filter snapshots; identity filters are not live relation edges. Reset
-    # on tenant import so source identifiers never address unrelated target rows.
-    ("operations.SavedView", "state"),
-    # Controlled metric dimension labels (module key, period, report key) -- never an id.
-    ("operations.ReportMetricRollup", "dimensions"),
-    # Export inputs (dates, day window, payment enums) and staff-entered emails; no ids.
-    ("operations.ReportSchedule", "filters"),
-    ("operations.ReportSchedule", "recipient_emails"),
-    ("operations.ReportSchedule", "condition"),
-    # Slugs and action enums are tenant-local selector labels, never source IDs;
-    # the entire schedule is DROP on tenant import.
-    ("operations.ReportSchedule", "recipient_roles"),
-    ("operations.ReportSchedule", "recipient_actions"),
-})
-
-
-from .classification_wp4 import NON_REFERENCE_JSON_FIELDS as WP4_JSON
-NON_REFERENCE_JSON_FIELDS |= WP4_JSON
+from .guards_json import NON_REFERENCE_JSON_FIELDS  # noqa: E402,F401  (monkeypatched by tests via this module)
 
 
 def validate_semantic_references(semantic_references=SEMANTIC_REFERENCES):
@@ -270,13 +252,13 @@ def validate_semantic_references(semantic_references=SEMANTIC_REFERENCES):
         _equal(f"{fidelity} semantic-reference decisions", declared, expected)
 
 
-
-
 def validate_user_projection(datasets=DATASETS):
+    user = apps.get_model("accounts.User")
     for fidelity in Fidelity:
         dataset = datasets[(fidelity, "global/users.csv")]
         actual = {column.name for column in dataset.columns}
-        _equal(f"{fidelity} User projection", actual, set(USER_PROJECTIONS[fidelity]))
+        expected = {user._meta.get_field(name).attname for name in USER_PROJECTIONS[fidelity]}
+        _equal(f"{fidelity} User projection", actual, expected)
 
 
 def _field_by_name_or_attname(model, name):

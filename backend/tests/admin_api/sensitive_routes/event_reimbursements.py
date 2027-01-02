@@ -1,0 +1,25 @@
+"""Staff routes of `event_reimbursements` that return money, personal details or a stored file (see the package)."""
+
+ROWS = {
+    "event_reimbursements.views_admin.AttendanceAttestView.post": "money | unit",
+    "event_reimbursements.views_admin.AwardDecisionView.post": "money | unit",
+    "event_reimbursements.views_admin.ClaimDetailView.get": "money | unit",
+    "event_reimbursements.views_admin.ClaimExtendView.post": "money | unit",
+    "event_reimbursements.views_admin.ClaimListView.get": "money | unit",
+    "event_reimbursements.views_admin.ClaimReviewView.post": "money | unit",
+    "event_reimbursements.views_admin.CorrectDecisionView.post": "money | unit",
+    "event_reimbursements.views_admin.CrewPoolView.post": ("money | unit",
+        'The crew budget of an event is whole-space money: finance staff limited to one unit are refused.'),
+    "event_reimbursements.views_admin.DirectBookingCancelView.post": "money | unit",
+    "event_reimbursements.views_admin.DirectBookingView.post": "money | unit",
+    "event_reimbursements.views_admin.ProgrammeView.get": ("money | unit",
+        "The event's whole budget: finance staff limited to one unit are refused."),
+    "event_reimbursements.views_admin.ProgrammeView.patch": "money | unit",
+    "event_reimbursements.views_admin.ProgrammeView.post": ("money | unit",
+        "The event's whole budget: finance staff limited to one unit are refused."),
+    "event_reimbursements.views_admin.ReceiptOverrideView.post": "money | unit",
+    "event_reimbursements.views_admin.RequestListView.get": "money | unit",
+    "event_reimbursements.views_admin.StaffClaimView.get": ("money | permission",
+        "Only the currency and the categories of the claim form; no amount and nobody's claim."),
+    "event_reimbursements.views_admin.StaffClaimView.post": "money,person | unit",
+}

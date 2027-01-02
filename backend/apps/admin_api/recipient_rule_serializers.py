@@ -7,10 +7,10 @@ from apps.integrations.models_recipients import NotificationRecipientKind
 
 class RecipientScopeSerializer(serializers.Serializer):
     machine_type_ids = serializers.ListField(
-        child=serializers.IntegerField(), required=False
+        child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000
     )
-    machine_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
-    category_ids = serializers.ListField(child=serializers.IntegerField(), required=False)
+    machine_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
+    category_ids = serializers.ListField(child=serializers.IntegerField(min_value=1, max_value=9223372036854775807), required=False, max_length=1000)
 
 
 class RecipientRuleSerializer(serializers.Serializer):
@@ -74,6 +74,7 @@ class ManagedPolicyMarkerSerializer(serializers.Serializer):
 
 class RecipientRulesResponseSerializer(serializers.Serializer):
     delegated = serializers.BooleanField()
+    can_edit = serializers.BooleanField(help_text="False for staff limited to a unit: they read, not change.")
     features = RecipientFeatureSerializer(many=True)
     roles = RecipientRoleSerializer(many=True)
     members = RecipientMemberSerializer(many=True)

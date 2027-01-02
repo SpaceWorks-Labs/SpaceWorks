@@ -1,0 +1,192 @@
+{
+ "description": "Every colour-bearing dotted path of a v3 document (list = []). Generated from apps.card_designs.layout_canva.COLOUR_PATHS.",
+ "layer_kinds": {
+  "back.layers[].colour": [
+   "text",
+   "data_field",
+   "perforation",
+   "icon",
+   "signature",
+   "signature_row",
+   "certificate_id"
+  ],
+  "back.layers[].duotone_dark": [
+   "photo",
+   "image"
+  ],
+  "back.layers[].duotone_light": [
+   "photo",
+   "image"
+  ],
+  "back.layers[].fill": [
+   "shape",
+   "band",
+   "seal"
+  ],
+  "back.layers[].fill_gradient.stops[].colour": [
+   "shape",
+   "band"
+  ],
+  "back.layers[].highlight.colour": [
+   "text",
+   "data_field"
+  ],
+  "back.layers[].label_style.colour": [
+   "seal"
+  ],
+  "back.layers[].outline.colour": [
+   "image",
+   "photo"
+  ],
+  "back.layers[].pattern.colour": [
+   "shape",
+   "band"
+  ],
+  "back.layers[].ring_text_colour": [
+   "seal"
+  ],
+  "back.layers[].rule.colour": [
+   "signature",
+   "signature_row"
+  ],
+  "back.layers[].shadow.colour": [
+   "text",
+   "data_field",
+   "image",
+   "photo",
+   "shape",
+   "band"
+  ],
+  "back.layers[].spans[].colour": [
+   "text"
+  ],
+  "back.layers[].stroke": [
+   "shape",
+   "seal"
+  ],
+  "back.layers[].stroke.colour": [
+   "text",
+   "data_field"
+  ],
+  "back.layers[].underline.colour": [
+   "text",
+   "data_field"
+  ],
+  "front.layers[].colour": [
+   "text",
+   "data_field",
+   "perforation",
+   "icon",
+   "signature",
+   "signature_row",
+   "certificate_id"
+  ],
+  "front.layers[].duotone_dark": [
+   "photo",
+   "image"
+  ],
+  "front.layers[].duotone_light": [
+   "photo",
+   "image"
+  ],
+  "front.layers[].fill": [
+   "shape",
+   "band",
+   "seal"
+  ],
+  "front.layers[].fill_gradient.stops[].colour": [
+   "shape",
+   "band"
+  ],
+  "front.layers[].highlight.colour": [
+   "text",
+   "data_field"
+  ],
+  "front.layers[].label_style.colour": [
+   "seal"
+  ],
+  "front.layers[].outline.colour": [
+   "image",
+   "photo"
+  ],
+  "front.layers[].pattern.colour": [
+   "shape",
+   "band"
+  ],
+  "front.layers[].ring_text_colour": [
+   "seal"
+  ],
+  "front.layers[].rule.colour": [
+   "signature",
+   "signature_row"
+  ],
+  "front.layers[].shadow.colour": [
+   "text",
+   "data_field",
+   "image",
+   "photo",
+   "shape",
+   "band"
+  ],
+  "front.layers[].spans[].colour": [
+   "text"
+  ],
+  "front.layers[].stroke": [
+   "shape",
+   "seal"
+  ],
+  "front.layers[].stroke.colour": [
+   "text",
+   "data_field"
+  ],
+  "front.layers[].underline.colour": [
+   "text",
+   "data_field"
+  ]
+ },
+ "paths": [
+  "watermark.colour",
+  "front.background.colour",
+  "front.background.fallback",
+  "front.background.stops[].colour",
+  "front.overlay.stops[].colour",
+  "front.pattern.colour",
+  "front.layers[].colour",
+  "front.layers[].fill",
+  "front.layers[].stroke",
+  "front.layers[].stroke.colour",
+  "front.layers[].fill_gradient.stops[].colour",
+  "front.layers[].shadow.colour",
+  "front.layers[].outline.colour",
+  "front.layers[].highlight.colour",
+  "front.layers[].underline.colour",
+  "front.layers[].spans[].colour",
+  "front.layers[].duotone_dark",
+  "front.layers[].duotone_light",
+  "front.layers[].pattern.colour",
+  "front.layers[].rule.colour",
+  "front.layers[].ring_text_colour",
+  "front.layers[].label_style.colour",
+  "back.background.colour",
+  "back.background.fallback",
+  "back.background.stops[].colour",
+  "back.overlay.stops[].colour",
+  "back.pattern.colour",
+  "back.layers[].colour",
+  "back.layers[].fill",
+  "back.layers[].stroke",
+  "back.layers[].stroke.colour",
+  "back.layers[].fill_gradient.stops[].colour",
+  "back.layers[].shadow.colour",
+  "back.layers[].outline.colour",
+  "back.layers[].highlight.colour",
+  "back.layers[].underline.colour",
+  "back.layers[].spans[].colour",
+  "back.layers[].duotone_dark",
+  "back.layers[].duotone_light",
+  "back.layers[].pattern.colour",
+  "back.layers[].rule.colour",
+  "back.layers[].ring_text_colour",
+  "back.layers[].label_style.colour"
+ ]
+}

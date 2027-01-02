@@ -17,6 +17,15 @@ class Command(BaseCommand):
         parser.add_argument("--expected-sha256")
 
     def handle(self, *args, **options):
+        actor = User.objects.filter(username=options["username"]).first()
+        if (
+            actor is None
+            or not actor.is_active
+            or actor.access_status != User.AccessStatus.ACTIVE
+            or actor.is_tenant_dump_stub
+            or not (actor.is_superuser or actor.role == User.Role.SUPERADMIN)
+        ):
+            raise CommandError("The importing principal must be an existing superadmin.")
         try:
             preflight = validate_import_preflight(
                 encrypted_file=options["encrypted_file"],
@@ -27,11 +36,6 @@ class Command(BaseCommand):
             )
         except ImportPreflightError as exc:
             raise CommandError(str(exc)) from exc
-        actor = User.objects.filter(username=options["username"]).first()
-        if actor is None or not (
-            actor.is_superuser or actor.role == User.Role.SUPERADMIN
-        ):
-            raise CommandError("The importing principal must be an existing superadmin.")
         try:
             restore = import_disaster_archive(
                 actor,

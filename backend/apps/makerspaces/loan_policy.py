@@ -2,6 +2,10 @@
 
 from .models_loan_policy import MakerspaceLoanPolicy
 
+# Same bound as the policy validators. Rows saved before those validators existed may hold a larger
+# value, which would overflow the due-date arithmetic, so reads clamp as well.
+MAX_LOAN_DAYS = 365
+
 
 def loan_days(makerspace, products=(), *, policy=None):
     policy = policy or MakerspaceLoanPolicy.for_makerspace(makerspace)
@@ -11,7 +15,7 @@ def loan_days(makerspace, products=(), *, policy=None):
         for product in products
     ]
     # A bundle comes back together, at the shortest period of its contents.
-    return min(periods, default=policy.default_loan_days)
+    return min(min(periods, default=policy.default_loan_days), MAX_LOAN_DAYS)
 
 
 def renewal_cap(policy, products):

@@ -1,6 +1,7 @@
 from django.core.management.base import BaseCommand
 
 from apps.hardware_requests.services_return_reminders import run_return_reminders
+from apps.operations.sweep_isolation import fails_once
 
 
 class Command(BaseCommand):
@@ -11,11 +12,12 @@ class Command(BaseCommand):
             "--limit",
             type=int,
             default=200,
-            help="Maximum reminders to process in this run.",
+            help="Selection cap globally for legacy reminders and per makerspace and source for the reminder ladder.",
         )
 
     def handle(self, *args, **options):
-        result = run_return_reminders(limit=options["limit"])
+        with fails_once():
+            result = run_return_reminders(limit=options["limit"])
         self.stdout.write(
             self.style.SUCCESS(
                 f"Return reminders sent: {result['sent']}; skipped: {result['skipped']}"

@@ -1,8 +1,11 @@
 from apps.audit import services as audit
 
 
-def record_item_logs(actor, action, makerspace, request, loan):
-    items = list(request.items.select_related("product"))
+def record_item_logs(actor, action, makerspace, request, loan, *, resolutions=None, stock=None):
+    if resolutions is None:
+        items = [(item, item.issued_quantity) for item in request.items.select_related("product")]
+    else:
+        items = [(entry["item"], entry["returned"] + entry["damaged"] + entry["missing"]) for entry in resolutions]
     if not items and loan.container_id:
         audit.record(
             actor,
@@ -18,7 +21,7 @@ def record_item_logs(actor, action, makerspace, request, loan):
         )
         return
 
-    for item in items:
+    for item, quantity in items:
         audit.record(
             actor,
             action,
@@ -28,7 +31,8 @@ def record_item_logs(actor, action, makerspace, request, loan):
                 "loan_id": loan.id,
                 "request_id": request.id,
                 "product_id": item.product_id,
-                "quantity": item.issued_quantity,
+                "quantity": quantity,
                 "source": loan.source,
+                **({"item_id": item.pk, "stock": stock[item.product_id]} if stock is not None else {}),
             },
         )

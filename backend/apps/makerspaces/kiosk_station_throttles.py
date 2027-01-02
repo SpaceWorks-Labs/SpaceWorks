@@ -1,8 +1,10 @@
 """Kiosk-named Station throttles; scopes are separate from the event Station's."""
 
+from apps.makerspaces.kiosk_station_services import COOKIE_NAME, COOKIE_SALT
 from apps.makerspaces.station_throttles import (
     StationActorThrottle,
     StationIpThrottle,
+    StationSessionThrottle,
     StationTokenThrottle,
 )
 
@@ -15,8 +17,10 @@ class KioskStationPinIpThrottle(StationIpThrottle):
     scope = "kiosk_station_pin_ip"
 
 
-class KioskStationSessionThrottle(StationTokenThrottle):
+class KioskStationSessionThrottle(StationSessionThrottle):
     scope = "kiosk_station_session"
+    cookie_name = COOKIE_NAME
+    cookie_salt = COOKIE_SALT
 
 
 class KioskOperatorLeaseThrottle(StationActorThrottle):

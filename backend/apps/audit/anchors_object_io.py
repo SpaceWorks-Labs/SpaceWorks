@@ -15,6 +15,10 @@ from botocore.exceptions import (
     PartialCredentialsError,
 )
 
+from botocore.parsers import ResponseParserError
+
+from apps.provider_errors import error_code, error_status
+
 from .anchors_base import (
     MALFORMED_EVIDENCE_ERRORS,
     AnchorConfigurationError,
@@ -36,8 +40,7 @@ CONFIGURATION_BOTO_ERRORS = (
 
 
 def is_not_found(exc):
-    status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-    code = exc.response.get("Error", {}).get("Code")
+    status, code = error_status(exc), error_code(exc)
     # A missing BUCKET is also a 404, but it is a mis-configuration, not an absent anchor.
     return code in NOT_FOUND_CODES or (status == 404 and not code)
 
@@ -45,8 +48,8 @@ def is_not_found(exc):
 def classify_storage_error(exc, message):
     """The typed anchor error for a botocore/IO failure; never a plain AnchorError."""
     if isinstance(exc, ClientError):
-        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0
-        code = str(exc.response.get("Error", {}).get("Code", ""))
+        status = error_status(exc) or 0
+        code = error_code(exc)
         if code in TRANSIENT_CODES or status in {408, 429} or status >= 500:
             return AnchorTransportError(message)
         return AnchorConfigurationError(message)
@@ -66,7 +69,7 @@ def read_json_object(client, bucket, key, validate, budget):
         if is_not_found(exc):
             return None
         raise classify_storage_error(exc, "The object anchor could not be fetched.") from exc
-    except (BotoCoreError, OSError) as exc:
+    except (BotoCoreError, ResponseParserError, OSError) as exc:
         raise classify_storage_error(exc, "The object anchor could not be fetched.") from exc
     try:
         return validate(json.loads(raw.decode("utf-8")))
@@ -86,7 +89,7 @@ def iter_object_keys(client, bucket, prefix, budget, message):
         consume(budget)
         try:
             page = client.list_objects_v2(**params)
-        except (BotoCoreError, ClientError, OSError) as exc:
+        except (BotoCoreError, ClientError, ResponseParserError, OSError) as exc:
             raise classify_storage_error(exc, message) from exc
         for item in page.get("Contents", []):
             yield item["Key"]

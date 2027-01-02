@@ -1,0 +1,11 @@
+"""INTEGRATE-3: feature-lane time operations with no executable boundary proof yet; frozen missing proofs, NOT product defects."""
+GAPS = {
+    'apps/admin_api/member_activity_membership.py::membership_profile': ('fd896bab7737df9d3b1767da9dbd469f6ff91d58bad3ecbd82573aaa17b869f5', 'CENSUS-D04-PROOF-9505', 'No executable DST/month/year boundary adapter; signals: call:now, query:expires_at__gt.'),
+    'apps/makerspaces/application_files.py::complete': ('8c636829e3e469a1f685960fdab65fb9c2616e063333ce4d238709d196526909', 'CENSUS-D04-PROOF-9506', 'No executable DST/month/year boundary adapter; signals: call:now.'),
+    'apps/makerspaces/application_files_attach.py::resolver.check': ('c9480584d10c562fa6c00d23fcfdfe53b5613b952f5dd295c5939f53955e16bc', 'CENSUS-D04-PROOF-9507', 'No executable DST/month/year boundary adapter; signals: call:now, temporal-comparison.'),
+    'apps/makerspaces/application_files_erase.py::run_sweep': ('688f398523e0d49a872286530b62aa77e13982d5ba5ba6c92ba3780b0bb0c043', 'CENSUS-D04-PROOF-9508', 'No executable DST/month/year boundary adapter; signals: call:now, call:timedelta, query:expires_at__lt.'),
+    'apps/makerspaces/lost_found_views.py::StaffItemListView.post': ('5e43b6091b3a9914efc3dba3d523d66e882f12388627337c579d47430e248b4e', 'CENSUS-D04-PROOF-9509', 'No executable DST/month/year boundary adapter; signals: call:date, call:local_now.'),
+    'apps/notifications/views_notices.py::StaffNoticeListView.get': ('ad18550a676b3a825c49648d2202d1c104de159c053d22a900104b23ee110210', 'CENSUS-D04-PROOF-9510', 'No executable DST/month/year boundary adapter; signals: call:now, query:ends_at__lte, query:starts_at__gt, query:starts_at__lte.'),
+    'apps/operations/schedule_comp1.py::build_schedule_full': ('7bee8779eb1d925bda8efc4ceb4bb42a898fa3b035ee87cb7db6a8a4ce99e53b', 'CENSUS-D04-PROOF-9511', 'No executable DST/month/year boundary adapter; signals: call:now, name.'),
+    'apps/operations/schedule_comp1.py::followup_rows': ('a5e64a05a5cd78c577677b56a542b8ea24064af79da531d153187445138b2cf0', 'CENSUS-D04-PROOF-9512', 'No executable DST/month/year boundary adapter; signals: call:date, call:local_day_bounds, call:to_local, query:due_date__gte, query:due_date__lt, temporal-comparison.'),
+}

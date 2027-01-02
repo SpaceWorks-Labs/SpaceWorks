@@ -3,26 +3,20 @@
 from dataclasses import dataclass
 import hashlib
 import hmac
-from pathlib import Path
-import re
 
+from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.audit import services as audit
-from apps.backup.digests import sha256_file
+from apps.core.lock_order import lock_makerspace
 from apps.makerspaces import limits
 
-from .insertion_errors import (
-    ArchiveFormatError,
-    ImportVerificationError,
-)
+from .insertion_errors import ImportVerificationError
 from .models_import_objects import TenantImportObject
-from .object_export import object_member_path
+from .object_export import WITHOUT_FILE, object_member_path
+from .object_manifest import _manifest_records, _verify_local_member
 from .object_promotion import promote_import_objects
 from . import object_storage
-
-
-SHA256_RE = re.compile(r"^[0-9a-f]{64}$")
 
 
 @dataclass(frozen=True)
@@ -39,7 +33,7 @@ def prepare_import_objects(archive, job):
     regenerated = 0
     regenerated_keys = {}
     for record in records:
-        if record.get("retention_state") == "expired":
+        if record.get("retention_state") in WITHOUT_FILE:
             target_key, changed = object_storage.choose_target_key(
                 record["bucket_kind"], record["source_key"], job.pk
             )
@@ -75,25 +69,57 @@ def prepare_import_objects(archive, job):
             raise ImportVerificationError(
                 f"Staged object checksum mismatch for {record['source_key']!r}."
             )
-        TenantImportObject.objects.create(
-            job=job,
-            bucket_kind=record["bucket_kind"],
-            source_key=record["source_key"],
-            staging_key=staging_key,
-            target_key=target_key,
-            size=record["size"],
-            sha256=record["sha256"],
-            content_type=record["content_type"],
-        )
+        try:
+            # A savepoint keeps a concurrent unique-key loss from breaking the
+            # caller's transaction before we can adopt the winning journal row.
+            with transaction.atomic():
+                TenantImportObject.objects.create(
+                    job=job,
+                    bucket_kind=record["bucket_kind"],
+                    source_key=record["source_key"],
+                    staging_key=staging_key,
+                    target_key=target_key,
+                    size=record["size"],
+                    sha256=record["sha256"],
+                    content_type=record["content_type"],
+                )
+        except IntegrityError:
+            existing = TenantImportObject.objects.filter(
+                job=job, source_key=record["source_key"],
+            ).first()
+            if existing is None:
+                raise
+            _require_matching_journal(existing, record)
+            target_key = existing.target_key
+            changed = target_key != existing.source_key
         target_keys[record["source_key"]] = target_key
         regenerated += changed
         if changed:
             regenerated_keys[record["source_key"]] = target_key
-    live_records = [row for row in records if row.get("retention_state") != "expired"]
+    live_records = [row for row in records if row.get("retention_state") not in WITHOUT_FILE]
     _audit_staged(job, len(live_records), live_records)
     return ObjectImportPlan(
         target_keys, len(live_records), regenerated, regenerated_keys
     )
+
+
+def records_without_a_file(root):
+    """The records that moved alone (never uploaded, or their file removed), for the import report."""
+    return [{"bucket_kind": row["bucket_kind"], "key": row["source_key"]}
+            for row in _manifest_records(root) if row.get("retention_state") == "never_uploaded"]
+
+
+def mark_never_uploaded(target, records, target_keys):
+    """A cancelled evidence upload arrives as a settled photo without a file, so nothing expects one (B1).
+
+    Not ``unconsumed``: an archive never carries cleanup authority (docs/INVARIANTS.md).
+    """
+    from apps.evidence.models import EvidenceObjectRetentionState as State
+
+    keys = [target_keys[record["key"]] for record in records if record["bucket_kind"] == "private"]
+    for photo in target.evidence_photos.filter(object_key__in=keys):
+        State.objects.get_or_create(
+            evidence=photo, defaults={"status": State.Status.UNUSABLE, "last_error": "never_uploaded"})
 
 
 def rollback_import_objects(job):
@@ -106,10 +132,18 @@ def rollback_import_objects(job):
             TenantImportObject.State.VERIFIED,
             TenantImportObject.State.FAILED,
         }:
-            object_storage.delete_object(row.bucket_kind, row.target_key)
+            if not _named_by_another_import(row):
+                object_storage.delete_object(row.bucket_kind, row.target_key)
         object_storage.delete_object("private", row.staging_key)
         if row.quota_charged_at is not None and job.target_makerspace_id:
-            limits.free_storage(job.target_makerspace, row.size)
+            with transaction.atomic():
+                target = lock_makerspace(job.target_makerspace_id, role="lock_only", no_key=True)
+                # fix839: claim the refund with a conditional UPDATE so overlapping rollbacks credit once.
+                claimed = TenantImportObject.objects.filter(
+                    pk=row.pk, quota_charged_at__isnull=False).update(quota_charged_at=None)
+                if claimed:
+                    # The target is importing or aborted, and neither admits an ordinary write.
+                    limits.release_storage_locked(target, row.size)
         TenantImportObject.objects.filter(pk=row.pk).update(
             state=TenantImportObject.State.ROLLED_BACK,
             quota_charged_at=None,
@@ -121,88 +155,15 @@ def rollback_import_objects(job):
     return rolled_back
 
 
+def _named_by_another_import(row):
+    """A second import of the same source may have taken this key when the first try had deleted the file already."""
+    return TenantImportObject.objects.filter(bucket_kind=row.bucket_kind, target_key=row.target_key).exclude(
+        job_id=row.job_id).exclude(state=TenantImportObject.State.ROLLED_BACK).exists()
+
+
 def delete_staging_objects(job):
     for row in job.import_objects.all().only("staging_key"):
         object_storage.delete_object("private", row.staging_key)
-
-
-def _manifest_records(root):
-    path = Path(root) / "objects" / "manifest.jsonl"
-    if not path.exists():
-        return []
-    import json
-
-    records = []
-    seen = set()
-    with path.open(encoding="utf-8") as handle:
-        for line_number, line in enumerate(handle, 1):
-            try:
-                record = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ArchiveFormatError(
-                    f"Invalid object manifest line {line_number}."
-                ) from exc
-            _validate_record(record, line_number)
-            record["content_type"] = record.get("content_type") or ""
-            if record["source_key"] in seen:
-                raise ArchiveFormatError("Object manifest source keys must be unique.")
-            seen.add(record["source_key"])
-            records.append(record)
-    return records
-
-
-def _validate_record(record, line_number):
-    required = {"bucket_kind", "source_key", "size", "sha256", "version_id"}
-    tombstone_fields = {
-        "retention_state", "object_expired_at", "expired_size_bytes"
-    }
-    allowed = required | {"content_type"} | tombstone_fields
-    if (
-        not isinstance(record, dict)
-        or not required.issubset(record)
-        or not set(record).issubset(allowed)
-    ):
-        raise ArchiveFormatError(f"Invalid object manifest shape at line {line_number}.")
-    if record["bucket_kind"] not in {"private", "public_image"}:
-        raise ArchiveFormatError(f"Invalid object bucket at line {line_number}.")
-    if not isinstance(record["source_key"], str) or not record["source_key"]:
-        raise ArchiveFormatError(f"Invalid object key at line {line_number}.")
-    expired = record.get("retention_state") == "expired"
-    if expired and not tombstone_fields.issubset(record):
-        raise ArchiveFormatError(f"Incomplete expiry tombstone at line {line_number}.")
-    if not expired and tombstone_fields & set(record):
-        raise ArchiveFormatError(f"Unexpected expiry fields at line {line_number}.")
-    if type(record["size"]) is not int or record["size"] < 0:
-        raise ArchiveFormatError(f"Invalid object size at line {line_number}.")
-    if expired and (record["size"] != 0 or record["sha256"] != ""):
-        raise ArchiveFormatError(f"Invalid expiry tombstone at line {line_number}.")
-    if not expired and (
-        not isinstance(record["sha256"], str)
-        or not SHA256_RE.fullmatch(record["sha256"])
-    ):
-        raise ArchiveFormatError(f"Invalid object checksum at line {line_number}.")
-    if record["version_id"] is not None and not isinstance(record["version_id"], str):
-        raise ArchiveFormatError(f"Invalid object version at line {line_number}.")
-    content_type = record.get("content_type")
-    if content_type is not None and (
-        not isinstance(content_type, str) or len(content_type) > 255
-    ):
-        raise ArchiveFormatError(f"Invalid object content type at line {line_number}.")
-    if expired:
-        if not isinstance(record["object_expired_at"], str):
-            raise ArchiveFormatError(f"Invalid expiry timestamp at line {line_number}.")
-        expired_size = record["expired_size_bytes"]
-        if expired_size is not None and (
-            type(expired_size) is not int or expired_size < 0
-        ):
-            raise ArchiveFormatError(f"Invalid expired size at line {line_number}.")
-
-
-def _verify_local_member(path, record):
-    if not path.is_file() or path.stat().st_size != record["size"]:
-        raise ArchiveFormatError(f"Archive object is missing or truncated: {record['source_key']!r}.")
-    if not hmac.compare_digest(sha256_file(path), record["sha256"]):
-        raise ArchiveFormatError(f"Archive object checksum failed: {record['source_key']!r}.")
 
 
 def _require_matching_journal(row, record):

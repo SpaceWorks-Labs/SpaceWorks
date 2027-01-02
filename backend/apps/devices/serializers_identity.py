@@ -5,15 +5,18 @@ read-only everywhere. ``kind`` is set once at creation. Unknown fields are rejec
 rather than ignored, so a client cannot believe it changed something it did not.
 """
 
+from django.utils.translation import gettext
 from drf_spectacular.utils import extend_schema_serializer
 from rest_framework import serializers
 
 from apps.devices.models import Device, DeviceEnrollment
+from apps.devices.serializers_input import StorableSerializer
+from apps.devices.shared_authority import serves_every_unit
 
 MAX_OFFLINE_THRESHOLD_SECONDS = 7 * 24 * 3600
 
 
-class StrictSerializer(serializers.Serializer):
+class StrictSerializer(StorableSerializer):
     def validate(self, attrs):
         unknown = set(getattr(self, "initial_data", {}) or {}) - set(self.fields)
         if unknown:
@@ -32,12 +35,19 @@ def _threshold_field(**kwargs):
 
 
 class DeviceSerializer(serializers.ModelSerializer):
+    whole_space_only = serializers.SerializerMethodField(
+        help_text="True when only staff of the whole space may give this device a new key or revoke it.")
+
+    def get_whole_space_only(self, device) -> bool:
+        return serves_every_unit(device)
+
     class Meta:
         model = Device
         fields = (
             "id", "makerspace", "kind", "name", "status", "public_key", "key_fingerprint",
             "key_version", "last_seen_at", "offline_threshold_seconds", "offline_since",
             "offline_notified_at", "created_by", "created_at", "revoked_at", "revoked_by",
+            "whole_space_only",
         )
         read_only_fields = fields
 
@@ -55,7 +65,7 @@ class DeviceUpdateSerializer(StrictSerializer):
     def validate(self, attrs):
         attrs = super().validate(attrs)
         if not attrs:
-            raise serializers.ValidationError("Provide name or offline_threshold_seconds.")
+            raise serializers.ValidationError(gettext("Provide name or offline_threshold_seconds."))
         return attrs
 
 

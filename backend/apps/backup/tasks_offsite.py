@@ -8,6 +8,7 @@ never surface as a failed backup task.
 import logging
 
 from celery import shared_task
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 
@@ -27,7 +28,8 @@ def push_offsite_backups_task(self):
     ):
         try:
             result[name] = step()
-        except Exception:
+        except Exception as exc:
+            note_failure("backup.push_offsite_backups_task", exc)
             logger.exception("backup_offsite_step_failed", extra={"step": name})
     return result
 
@@ -49,6 +51,10 @@ def rehydrate_backup_archive_task(self, archive_id, destination_id, actor_id=Non
 
 def dispatch_offsite_push():
     """Kick a push after a backup finished. Failure to enqueue is logged, never raised."""
+    from apps.operations.durable_dispatch import resident_delivery
+
+    if not resident_delivery():
+        return False
     try:
         push_offsite_backups_task.delay()
         return True

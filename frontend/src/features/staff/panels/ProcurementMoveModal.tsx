@@ -1,19 +1,22 @@
+import { ph, t } from "@lingui/core/macro";
 import { useEffect, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 
-import { Modal } from "../../../components/ui";
+import { ErrorText } from "../../../components/ui";
+import { FlowLayout } from "../../../components/layouts";
 import { staffRequest } from "../../../lib/api";
+import { parseIntegerDraft } from "../../../lib/integerDraft";
+import { readTypedNumber } from "../../../lib/typedNumber";
 import { invalidateInventoryViews, invalidatePrintingViews } from "../queryInvalidation";
 import type { Machine } from "../machinesApi";
 import {
   HardwareMoveForm,
   PrintingMoveForm,
-  type ContainerOption,
   type HardwareForm,
   type PrintingForm,
 } from "./ProcurementMoveForms";
 import type { ToBuyItem } from "./ProcurementPanelRows";
-import { categoryResults, type CategoryListResponse, type Makerspace, type Product, useStaffGet } from "./shared";
+import { categoryResults, type CategoryListResponse, type Makerspace, useStaffGet } from "./shared";
 
 type ListResponse<T> = { results: T[] };
 type PrinterOption = Pick<Machine, "id" | "name">;
@@ -30,19 +33,12 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
   const [hardware, setHardware] = useState<HardwareForm>(() => hardwareDefaults(null));
   const [printing, setPrinting] = useState<PrintingForm>(printingDefaults);
 
-  useEffect(() => {
-    setHardware(hardwareDefaults(item));
-    setPrinting(printingDefaults());
-  }, [item]);
-
-  const products = useStaffGet<ListResponse<Product>>(["inventory-all", makerspace.id], `/admin/makerspace/${makerspace.id}/inventory?page_size=1000`, open && isHardware);
   const categories = useStaffGet<CategoryListResponse>(["categories", makerspace.id], `/admin/makerspace/${makerspace.id}/categories`, open && isHardware);
-  const containers = useStaffGet<ListResponse<ContainerOption>>(["containers-all", makerspace.id], `/admin/makerspace/${makerspace.id}/containers?page_size=1000`, open && isHardware);
   const printers = useStaffGet<ListResponse<PrinterOption>>(["printer-machines", makerspace.id], `/admin/makerspace/${makerspace.id}/machines?machine_type=3d_printer`, open && !isHardware);
 
   const moveHardware = useMutation({
     mutationFn: () => {
-      if (!item) return Promise.reject(new Error("Select an item first."));
+      if (!item) return Promise.reject(new Error(t`Select an item first.`));
       return staffRequest(`/procurement/to-buy/${item.id}/move-to-inventory`, { method: "POST", body: JSON.stringify(hardwarePayload(hardware)) });
     },
     onSuccess: () => {
@@ -54,40 +50,39 @@ export function ProcurementMoveModal({ item, makerspace, onClose, onMoved }: {
   });
   const movePrinting = useMutation({
     mutationFn: () => {
-      if (!item) return Promise.reject(new Error("Select an item first."));
+      if (!item) return Promise.reject(new Error(t`Select an item first.`));
       return staffRequest(`/procurement/to-buy/${item.id}/move-to-printing`, { method: "POST", body: JSON.stringify(printingPayload(printing)) });
     },
     onSuccess: () => {
-      invalidatePrintingViews(queryClient, makerspace.id);
+      invalidateInventoryViews(queryClient, makerspace.id, makerspace.slug);
+      invalidatePrintingViews(queryClient);
       queryClient.invalidateQueries({ queryKey: ["procurement", makerspace.id] });
       onMoved();
       onClose();
     },
   });
 
+  useEffect(() => {
+    setHardware(hardwareDefaults(item));
+    setPrinting(printingDefaults());
+    // The last item's refusal does not belong to this one.
+    moveHardware.reset();
+    movePrinting.reset();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- once per item; the mutations are new objects every render
+  }, [item]);
+
   const pending = moveHardware.isPending || movePrinting.isPending;
   const error = moveHardware.error ?? movePrinting.error;
   const canSubmit = isHardware ? canSubmitHardware(hardware) : canSubmitPrinting(printing);
 
-  return (
-    <Modal
-      open={open}
-      onClose={onClose}
-      title={item?.kind === "printing" ? "Move to printing" : "Move to inventory"}
-      size="xl"
-      footer={<div className="desk-actions flex flex-wrap justify-end gap-2"><button className="desk-button-ghost" type="button" disabled={pending} onClick={onClose}>Cancel</button><button className="desk-button-primary" type="button" disabled={pending || !canSubmit} onClick={() => (isHardware ? moveHardware.mutate() : movePrinting.mutate())}>Move</button></div>}
-    >
-      <div className="grid gap-3 text-sm">
-        <div><p className="font-semibold text-ink">{item?.name}</p><p className="font-mono text-xs text-muted">Received quantity: {item?.quantity ?? 0}</p></div>
-        {item?.kind === "hardware" ? (
-          <HardwareMoveForm form={hardware} setForm={setHardware} products={products.data?.results ?? []} categories={categoryResults(categories.data)} containers={containers.data?.results ?? []} />
-        ) : (
-          <PrintingMoveForm form={printing} setForm={setPrinting} printers={printers.data?.results ?? []} />
-        )}
-        {error ? <p className="text-sm text-danger">{error instanceof Error ? error.message : "Could not move item."}</p> : null}
-      </div>
-    </Modal>
-  );
+  return <FlowLayout presentation="dialog" open={open} title={isHardware ? t`Move to inventory` : t`Move to printing`} subject={item ? t`${ph({ name: item.name })} · ${ph({ quantity: item.quantity })} received` : ""}
+    state={{ status: "ready" }} steps={[{ key: "destination", label: t`Choose a destination`, state: "current" }]} current="destination" onCancel={onClose}
+    footer={{ next: { label: t`Move`, pending, pendingLabel: t`Moving…`, disabled: !canSubmit, disabledReason: t`Choose a destination and complete the required fields.`, onClick: () => isHardware ? moveHardware.mutate() : movePrinting.mutate() } }}
+    work={<div className="grid gap-4">{isHardware ? <HardwareMoveForm form={hardware} setForm={setHardware} makerspaceId={makerspace.id} categories={categoryResults(categories.data)} />
+      : <PrintingMoveForm form={printing} setForm={setPrinting} printers={printers.data?.results ?? []} />}
+      <ErrorText message={error instanceof Error ? error.message : undefined} />
+      <ErrorText message={categories.error?.message || printers.error?.message} />
+    </div>} />;
 }
 
 function hardwareDefaults(item: ToBuyItem | null): HardwareForm {
@@ -122,11 +117,15 @@ function printingDefaults(): PrintingForm {
   };
 }
 
+/** line-web-04b r6: an emptied or unreadable count or weight stops the move; it never becomes 1 or 0. */
+const receivedCount = (form: HardwareForm) => parseIntegerDraft(form.quantity, 1).value;
+const weightEntered = (text: string) => { const read = readTypedNumber(text, 2, "en-US"); return read.state === "number" && read.value >= 0; };
+
 function hardwarePayload(form: HardwareForm) {
-  if (form.mode === "topup") return { mode: "topup", product_id: Number(form.productId), quantity: Number(form.quantity) || 1 };
+  if (form.mode === "topup") return { mode: "topup", product_id: Number(form.productId), quantity: receivedCount(form) };
   return {
     mode: "create",
-    quantity: Number(form.quantity) || 1,
+    quantity: receivedCount(form),
     name: form.name.trim(),
     description: form.description,
     category: form.category ? Number(form.category) : null,
@@ -156,12 +155,12 @@ function printingPayload(form: PrintingForm) {
 }
 
 function canSubmitHardware(form: HardwareForm) {
-  if (Number(form.quantity) < 1) return false;
+  if (receivedCount(form) === null) return false;
   if (form.mode === "topup") return Boolean(form.productId);
   return Boolean(form.name.trim());
 }
 
 function canSubmitPrinting(form: PrintingForm) {
   if (form.target === "printer") return Boolean(form.printerName.trim());
-  return Boolean(form.material.trim()) && Number(form.initialWeight) >= 0 && Number(form.remainingWeight) >= 0;
+  return Boolean(form.material.trim()) && weightEntered(form.initialWeight) && weightEntered(form.remainingWeight);
 }

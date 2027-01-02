@@ -1,6 +1,8 @@
+from django.utils.translation import gettext_lazy
 from django.contrib import admin
 from unfold.admin import ModelAdmin
 
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.integrations.models import NotificationDeliveryLog, NotificationPreference
 from config.admin_access import SuperuserOnlyModelAdmin
 
@@ -28,10 +30,11 @@ class NotificationPreferenceAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
 
 
 @admin.register(NotificationDeliveryLog)
-class NotificationDeliveryLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class NotificationDeliveryLogAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     """Read-only durable delivery record for non-email channels. Celery owns retry; the one
     superadmin action re-queues rows that exhausted it (the dead-letter path)."""
 
+    pii_extra_fields = ("text_body", "payload")  # what was sent names people
     list_display = (
         "makerspace", "channel", "feature", "event", "status", "attempts",
         "created_at", "sent_at",
@@ -39,12 +42,11 @@ class NotificationDeliveryLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     list_filter = ("makerspace", "channel", "feature", "status")
     actions = ("requeue_failed_deliveries",)
 
-    @admin.action(description="Re-queue failed deliveries", permissions=["view"])
+    @admin.action(description=gettext_lazy("Re-queue failed deliveries"), permissions=["view"])
     def requeue_failed_deliveries(self, request, queryset):
         from apps.integrations.delivery_services import retry_delivery
         from apps.integrations.notification_enums import NotificationDeliveryStatus
         from rest_framework.exceptions import APIException
-        from apps.backup.not_restored import TenantNotRestored
         from apps.tenant_migration.gate_errors import SourceMigrationGateError
 
         failed = list(queryset.filter(status=NotificationDeliveryStatus.FAILED))
@@ -53,7 +55,7 @@ class NotificationDeliveryLogAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             try:
                 updated = retry_delivery(request.user, log, expected_generation=log.retry_generation)
                 count += updated.retry_generation > log.retry_generation
-            except (APIException, TenantNotRestored, SourceMigrationGateError):
+            except (APIException, SourceMigrationGateError):
                 # A disabled channel, inaccessible tenant or vanished row cannot abort the batch.
                 continue
         self.message_user(request, f"Re-queued {count} failed deliver{'y' if count == 1 else 'ies'}.")

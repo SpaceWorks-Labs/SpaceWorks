@@ -6,11 +6,16 @@ the raw stored metadata can no longer leave through this endpoint. The four adde
 are additive.
 """
 
+from django.utils.translation import gettext
 from datetime import timedelta
 
 from drf_spectacular.utils import extend_schema_field
 from rest_framework import serializers
 
+from apps.audit.areas import AREAS
+from apps.audit.guarded_entries import EntrySession, hidden_actor
+from apps.audit.imported import actor_not_carried
+from apps.audit.member_scope import known_actors
 from apps.audit.presentation import project
 
 MAX_AUDIT_RANGE = timedelta(days=366)
@@ -23,7 +28,10 @@ class AuditTargetLinkSerializer(serializers.Serializer):
 
 class AuditLogSerializer(serializers.Serializer):
     id = serializers.IntegerField(read_only=True)
-    actor = serializers.IntegerField(source="actor_id", allow_null=True, read_only=True)
+    actor = serializers.IntegerField(
+        source="actor_id", allow_null=True, read_only=True,
+        help_text="Null for the system, and for a colleague the reader may not know: `actor_display` then says "
+                  "\"A colleague\" (decision 2375).")
     action = serializers.CharField(read_only=True)
     makerspace = serializers.IntegerField(
         source="makerspace_id", allow_null=True, read_only=True
@@ -35,7 +43,17 @@ class AuditLogSerializer(serializers.Serializer):
     action_label = serializers.SerializerMethodField()
     actor_display = serializers.SerializerMethodField()
     meta_redacted = serializers.SerializerMethodField()
+    actor_not_carried = serializers.SerializerMethodField(
+        help_text="True when the entry came with a space move: a person acted, and their name was not carried over.")
     target_link = serializers.SerializerMethodField()
+    browser_only = serializers.SerializerMethodField(
+        help_text="True when only a full browser session reads what this entry is about: who did it, the target and the "
+                  "details are then left out (decision 2474).")
+
+    def get_browser_only(self, row) -> bool:
+        if "_entry_session" not in self.context:
+            self.context["_entry_session"] = EntrySession(self.context.get("request"))
+        return self.context["_entry_session"].hides(row)
 
     def _projection(self, row):
         cache = self.context.setdefault("_audit_projections", {})
@@ -54,7 +72,29 @@ class AuditLogSerializer(serializers.Serializer):
         actor = row.actor
         if actor is None:
             return None
+        if not self._names_actor(row):
+            return gettext("A colleague")
         return actor.get_full_name() or actor.get_username()
+
+    def get_actor_not_carried(self, row) -> bool:
+        return actor_not_carried(row)
+
+    def _names_actor(self, row):
+        """A row of no space is the platform's own, which only the superadmin reads."""
+        return row.makerspace_id is None or known_actors(self.context, row.makerspace_id).knows_staff(row.actor_id)
+
+    def to_representation(self, row):
+        data = super().to_representation(row)
+        if data["browser_only"]:
+            return {**data, **self.hidden_fields()}
+        if not self._names_actor(row):
+            data["actor"] = None
+        return data
+
+    def hidden_fields(self):
+        """What stands in an entry that this session may not open."""
+        return {"actor": None, "actor_display": hidden_actor(), "actor_not_carried": False, "target_id": "",
+                "target_link": None, "meta": {}, "meta_redacted": True}
 
     def get_meta_redacted(self, row) -> bool:
         return self._projection(row).meta_redacted
@@ -79,16 +119,33 @@ class AuditLogFilterSerializer(serializers.Serializer):
         start, end = attrs.get("start"), attrs.get("end")
         if start is not None and end is not None:
             if end <= start:
-                raise serializers.ValidationError({"end": "end must be after start."})
+                raise serializers.ValidationError({"end": gettext("end must be after start.")})
             if end - start > MAX_AUDIT_RANGE:
                 raise serializers.ValidationError(
-                    {"end": "The date range is limited to 366 days."}
+                    {"end": gettext("The date range is limited to 366 days.")}
                 )
         return attrs
 
 
-def apply_audit_filters(queryset, filters):
-    """Apply already-validated filters; never pass a raw query string to the ORM."""
+class AuditLogListFilterSerializer(AuditLogFilterSerializer):
+    """The list's filters plus ``area`` (#219e). Not inherited by verification requests."""
+
+    area = serializers.ChoiceField(choices=AREAS, required=False)
+
+
+class AuditLogNameFilterSerializer(AuditLogListFilterSerializer):
+    """The audit list also takes a person's name (2263f); the activity feed finds people with its own search."""
+
+    person = serializers.CharField(
+        required=False, allow_blank=True, max_length=100,
+        help_text="Words of a name or username: rows this person did and, where you manage members, rows about them.")
+
+
+def apply_audit_filters(queryset, filters, known):
+    """Apply already-validated filters; never pass a raw query string to the ORM.
+
+    `known()` (`member_scope.known_actor_q`) joins the filter by actor, so an id tells no more than the rows do.
+    """
     lookups = {
         "makerspace": "makerspace_id",
         "action": "action",
@@ -103,4 +160,6 @@ def apply_audit_filters(queryset, filters):
         for name, value in filters.items()
         if name in lookups and value not in (None, "")
     }
+    if "actor_id" in applied:
+        queryset = queryset.filter(known())
     return queryset.filter(**applied) if applied else queryset

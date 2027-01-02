@@ -41,7 +41,7 @@ class AnchorConflict(AnchorInvalidEvidence):
 
 
 # Raised by decoding/validating a fetched body; the sinks turn these into evidence errors.
-MALFORMED_EVIDENCE_ERRORS = (KeyError, TypeError, ValueError, UnicodeError)
+MALFORMED_EVIDENCE_ERRORS = (AttributeError, KeyError, TypeError, ValueError, OverflowError)
 
 
 def _identity(payload):
@@ -86,6 +86,8 @@ def _validate_fetched(expected_identity, envelope):
 def validate_rotation_envelope(envelope, expected_identity=None):
     try:
         payload = envelope["payload"]
+        if not isinstance(payload, dict):
+            raise AnchorConflict("The rotation anchor has an invalid envelope.")
         if (
             payload.get("anchor_protocol_version") != ANCHOR_PROTOCOL_VERSION
             or payload.get("domain") != ROTATION_DOMAIN
@@ -113,7 +115,7 @@ def validate_rotation_envelope(envelope, expected_identity=None):
         encoded = canonical_payload_bytes(payload)
         verify_bytes(encoded, bytes.fromhex(envelope["old_signature"]), old_public)
         verify_bytes(encoded, bytes.fromhex(envelope["new_signature"]), new_public)
-    except (KeyError, TypeError, ValueError, Ed25519Error) as exc:
+    except (*MALFORMED_EVIDENCE_ERRORS, Ed25519Error) as exc:
         raise AnchorConflict("The rotation anchor is invalid.") from exc
     return identity
 

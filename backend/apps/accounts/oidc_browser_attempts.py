@@ -14,11 +14,10 @@ from django.utils import timezone
 
 from apps.accounts.models import OidcBrowserAttempt
 from apps.accounts.models_oidc import provider_key
+from apps.accounts.models_social import SocialSurface
 from apps.accounts.social_nonces import request_origin
 from apps.audit import services as audit
 from apps.makerspaces.cors import member_origin_is_registered
-from apps.makerspaces.models import MakerspaceMembership
-from apps.makerspaces.servability import servable_queryset
 
 
 class OidcAttemptRejected(Exception):
@@ -32,24 +31,27 @@ class StartedOidcAttempt:
     nonce: str
 
 
-def start_attempt(request, provider, document, *, redirect_uri, email="", makerspace_slug=""):
+def start_attempt(request, provider, document, *, redirect_uri, surface=SocialSurface.MEMBER, link_binding="", next_path=""):
+    if surface != SocialSurface.MEMBER:
+        raise OidcAttemptRejected()
     origin = request_origin(request)
-    if not member_origin_is_registered(origin) or not _valid_redirect(redirect_uri, origin):
+    trusted = member_origin_is_registered(origin)
+    if not trusted or not _valid_redirect(redirect_uri, origin):
         raise OidcAttemptRejected()
     state = secrets.token_urlsafe(48)
     nonce = secrets.token_urlsafe(48)
     verifier = secrets.token_urlsafe(64)
-    user_id, membership_id = _transition_binding(
-        request, email=email, makerspace_slug=makerspace_slug
-    )
+    user_id, membership_id = _transition_binding(request)
     with transaction.atomic():
         attempt = OidcBrowserAttempt.objects.create(
             provider=provider.provider_key,
+            surface=surface,
             state_digest=_digest("state", state),
-            nonce_digest=_digest("nonce", nonce),
+            nonce_digest=nonce_digest(nonce, link_binding),
             code_verifier=verifier,
             redirect_uri=redirect_uri,
             origin=origin,
+            next_path=next_path,
             intended_user_id=user_id,
             intended_membership_id=membership_id,
             expires_at=timezone.now() + timedelta(seconds=settings.OIDC_ATTEMPT_TTL_SECONDS),
@@ -59,7 +61,7 @@ def start_attempt(request, provider, document, *, redirect_uri, email="", makers
             actor,
             "auth.oidc_browser_attempt_started",
             target=attempt,
-            meta={"provider": provider.provider_key, "transition": bool(user_id)},
+            meta={"provider": provider.provider_key, "surface": surface, "transition": bool(user_id)},
         )
     challenge = base64.urlsafe_b64encode(
         hashlib.sha256(verifier.encode()).digest()
@@ -84,8 +86,7 @@ def start_attempt(request, provider, document, *, redirect_uri, email="", makers
     )
 
 
-def consume_attempt(request, *, state, nonce):
-    now = timezone.now()
+def consume_attempt(request, *, state, nonce, provider=None, link_binding=""):
     failure = None
     resolved = None
     with transaction.atomic():
@@ -94,12 +95,15 @@ def consume_attempt(request, *, state, nonce):
             .filter(state_digest=_digest("state", state))
             .first()
         )
+        now = timezone.now()
         valid = bool(
             row
+            and row.surface == SocialSurface.MEMBER
             and row.consumed_at is None
             and row.expires_at > now
             and row.origin == request_origin(request)
-            and hmac.compare_digest(row.nonce_digest, _digest("nonce", nonce))
+            and (provider is None or row.provider == provider)
+            and hmac.compare_digest(row.nonce_digest, nonce_digest(nonce, link_binding))
         )
         if row is not None and row.consumed_at is None:
             row.consumed_at = now
@@ -122,31 +126,24 @@ def consume_attempt(request, *, state, nonce):
     return resolved
 
 
-def _transition_binding(request, *, email, makerspace_slug):
+def _transition_binding(request):
+    """The walk-in record this sign-in may turn into an account: only the one the caller holds a claim session for.
+
+    An email address typed by an anonymous caller names nobody. Staff wrote the address on a walk-in without
+    proving it, so a provider vouching for the same address does not make its holder that person.
+    """
     claim = getattr(request, "claim_session", None)
-    if claim is not None:
-        return claim.membership.user_id, claim.membership_id
-    normalized = (email or "").strip().lower()
-    slug = (makerspace_slug or "").strip()
-    if not normalized or not slug:
-        return None, None
-    membership = (
-        servable_queryset(MakerspaceMembership.objects.filter(
-            makerspace__slug=slug,
-            status="active",
-            user__email__iexact=normalized,
-            user__is_walk_in=True,
-        ), relation="makerspace")
-        .select_related("user")
-        .first()
-    )
-    return (None, None) if membership is None else (membership.user_id, membership.pk)
+    return (None, None) if claim is None else (claim.membership.user_id, claim.membership_id)
 
 
 def _valid_redirect(value, origin):
-    if not isinstance(value, str) or len(value) > 2048:
+    if (not isinstance(value, str) or len(value) > 2048
+            or any(ord(char) < 32 or ord(char) == 127 for char in value) or "\\" in value):
         return False
-    parsed = urlsplit(value)
+    try:
+        parsed = urlsplit(value)
+    except ValueError:
+        return False
     candidate = f"{parsed.scheme}://{parsed.netloc}"
     return bool(
         parsed.scheme
@@ -157,6 +154,14 @@ def _valid_redirect(value, origin):
         and candidate == origin
         and (parsed.scheme == "https" or parsed.hostname in {"localhost", "127.0.0.1", "::1"})
     )
+
+
+def nonce_digest(nonce, link_binding=""):
+    """A link attempt binds its nonce to the signed-in session (social_link_browser), so a
+    sign-in callback can never consume it and no other session can finish it."""
+    if link_binding:
+        return _digest("link-nonce", f"{link_binding}\0{nonce}")
+    return _digest("nonce", nonce)
 
 
 def _digest(role, raw):

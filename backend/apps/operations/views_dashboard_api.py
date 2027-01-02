@@ -4,6 +4,7 @@ from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from apps.makerspaces.member_unit_scope import holds_space_wide
 from apps.accounts import rbac
 from apps.hardware_requests.exceptions import ErrorSerializer
 from apps.admin_api.permissions import IsActiveStaff
@@ -14,7 +15,11 @@ from apps.operations.views_dashboard_counts import DashboardSerializer, build_da
 
 @extend_schema(
     tags=["Dashboard"],
-    summary="Staff operations dashboard counts",
+    summary="Staff operations counts, action-scoped widgets and handover queues",
+    description=("Preserves the existing counters and adds report-backed widgets with chart specs. "
+                 "Widgets require their own actions and source modules plus reports; machine data "
+                 "uses assigned machine types. Handover-only actors receive queue tiles only. "
+                 "Native staff sessions use local membership authority, without organization grants."),
     request=None,
     responses={
         200: DashboardSerializer,
@@ -37,7 +42,8 @@ class DashboardView(APIView):
             pk=makerspace_id,
         )
         if _is_guest_only(request.user, makerspace.id):
-            raise PermissionDenied()
+            from .dashboard_handover import queue_only_dashboard
+            return Response(queue_only_dashboard(request.user, makerspace))
         if not (
             rbac.can(request.user, rbac.Action.VIEW_INVENTORY, makerspace.id)
             or rbac.can(request.user, rbac.Action.MANAGE_PRINTING, makerspace.id)
@@ -47,6 +53,9 @@ class DashboardView(APIView):
             or rbac.can(request.user, rbac.Action.MANAGE_MEMBERS, makerspace.id)
             or rbac.can(request.user, rbac.Action.MANAGE_MACHINES, makerspace.id)
             or rbac.can(request.user, rbac.Action.VIEW_FINANCE, makerspace.id)
+            # Decision 242(i): the Shop Manager and the Technician get a dashboard with their area's tiles.
+            or rbac.can(request.user, rbac.Action.MANAGE_SHOP, makerspace.id)
+            or rbac.can(request.user, rbac.Action.WORK_REPAIRS, makerspace.id)
         ):
             raise PermissionDenied()
         manages_machines = rbac.can(
@@ -67,7 +76,7 @@ class DashboardView(APIView):
         machine_only = role_scope.is_machine_only(request.user, makerspace.id) and not (
             manages_events or manages_bookings or can_view_finance
         )
-        return Response(
+        counts = (
             build_dashboard(
                 makerspace,
                 actor=request.user,
@@ -85,14 +94,24 @@ class DashboardView(APIView):
                 ),
                 include_events=manages_events,
                 include_bookings=manages_bookings,
-                include_failed_emails=rbac.can(
-                    request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id
+                include_failed_emails=holds_space_wide(  # the delivery log is whole-space (2251)
+                    request.user, makerspace.id, (rbac.Action.MANAGE_MAKERSPACE,)
                 ),
                 include_pending_payments=rbac.can(
                     request.user, rbac.Action.MANAGE_MAKERSPACE, makerspace.id
                 ) or can_view_finance,
             )
         )
+        if rbac.can(request.user, rbac.Action.RECORD_PAYMENT, makerspace.id):
+            from apps.payments.area_queue import area_payments
+            from apps.payments.models import Payment
+
+            counts["payments_to_record"] = area_payments(
+                request.user, makerspace.pk, status=Payment.Status.PENDING,
+            ).count()
+        from .dashboard_attention import build_attention
+        counts["attention"] = build_attention(request.user, makerspace)
+        return Response(counts)
 
 
 def _is_guest_only(user, makerspace_id):

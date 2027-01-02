@@ -1,8 +1,9 @@
 # NOTE: a bare `__pycache__` only matches at the build-context root — nested
 # directories need the `**/` prefix. Without it every apps/*/__pycache__ shipped
 # inside the image (stale .pyc next to the source it no longer matches).
-.env
-.env.*
+**/.env
+**/.env.*
+**/.git
 .venv
 venv
 **/__pycache__
@@ -15,3 +16,6 @@ staticfiles
 htmlcov
 # Celery beat's schedule shelve — runtime state, never part of an image.
 celerybeat-schedule*
+
+# Local verification code is not part of the serving image or source fingerprint.
+tests/

@@ -1,44 +1,64 @@
 name: Feature request
-description: Suggest an improvement or new capability for Space Works
+description: Suggest an improvement or something new
 title: "[Feature]: "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        Thanks for proposing an improvement. Please focus on the user problem and desired outcome.
+        Tell us about the problem first: it helps us find a solution that fits other spaces too. Not sure yet? Start with an idea in [Discussions](https://github.com/SpaceWorks-Labs/SpaceWorks/discussions/categories/ideas).
   - type: textarea
     id: problem
     attributes:
-      label: Problem or motivation
-      description: What problem would this feature solve, and for whom?
+      label: What is difficult today?
+      description: Who has the problem, and when?
     validations:
       required: true
   - type: textarea
     id: proposed-solution
     attributes:
-      label: Proposed solution
-      description: Describe the behavior or outcome you would like.
+      label: What would you like to happen?
     validations:
       required: true
   - type: textarea
     id: alternatives
     attributes:
-      label: Alternatives considered
-      description: Describe any workarounds or alternative approaches you considered.
-    validations:
-      required: true
+      label: How do you manage now?
+      description: Workarounds, or other tools you use for it.
   - type: dropdown
-    id: affected-area
+    id: area
     attributes:
-      label: Affected area
+      label: Area
       options:
-        - Inventory
-        - Hardware requests
-        - 3D printing
-        - Machines
-        - Hosting/multi-tenancy
-        - Admin/RBAC
-        - Other
+        - Inventory and lending
+        - Machines, printing and maintenance
+        - Events and hackathons
+        - Bookings and presence
+        - Members, plans and sign-in
+        - Payments, shop and donations
+        - Notifications and messaging
+        - Reports and analytics
+        - Roles, settings and organizations
+        - Installing, updating and backups
+        - API, webhooks and devices
+        - Documentation or translation
+        - Something else
     validations:
       required: true
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to help?
+      options:
+        - label: I can test it at my space.
+        - label: I can work on it.
+        - label: I can translate it.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before you send this
+      options:
+        - label: I searched the existing issues and did not find this one.
+          required: true
+        - label: I removed personal data, passwords, keys and tokens.
+          required: true

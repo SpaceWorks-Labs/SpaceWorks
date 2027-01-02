@@ -1,7 +1,8 @@
 from apps.inventory.availability_stock import save_stock_change
 from django.db import connection
+from django.utils.translation import gettext
 from apps.inventory.models import InventoryProduct
-from apps.inventory.availability_types import InsufficientStock
+from apps.inventory.availability_types import MAX_STORED_STOCK_QUANTITY, InsufficientStock
 
 
 def transfer_available_quantity(source_product, destination_product, quantity):
@@ -41,6 +42,8 @@ def transfer_available_quantity(source_product, destination_product, quantity):
     source.total_quantity -= quantity
     destination.available_quantity += quantity
     destination.total_quantity += quantity
+    if destination.total_quantity > MAX_STORED_STOCK_QUANTITY:
+        raise InsufficientStock(gettext("The resulting stock total is too large."))
     save_stock_change(source, update_fields=["available_quantity", "total_quantity", "updated_at"])
     save_stock_change(destination,
         update_fields=["available_quantity", "total_quantity", "updated_at"]
@@ -70,6 +73,8 @@ def apply_stocktake_delta(product, *, delta_available=0, delta_damaged=0, delta_
         + product.lost_quantity
         + product.needs_fix_quantity
     )
+    if product.total_quantity > MAX_STORED_STOCK_QUANTITY:
+        raise InsufficientStock(gettext("The resulting stock total is too large."))
     save_stock_change(product,
         update_fields=[
             "available_quantity",

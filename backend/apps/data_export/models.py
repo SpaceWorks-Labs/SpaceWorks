@@ -5,6 +5,7 @@ here because guards, datasets and the tenant-migration reference checks all impo
 from ``apps.data_export.models``.
 """
 
+from django.utils.translation import gettext_noop
 import uuid
 
 from django.conf import settings
@@ -39,11 +40,12 @@ class DataExportJob(models.Model):
 
     class FailureCode(models.TextChoices):
         NONE = "", "None"
-        DEADLINE_EXCEEDED = "deadline_exceeded", "Deadline exceeded"
-        INTEGRITY_ERROR = "integrity_error", "Integrity error"
-        STORAGE_ERROR = "storage_error", "Storage error"
-        QUOTA_EXCEEDED = "quota_exceeded", "Quota exceeded"
-        INTERNAL_ERROR = "internal_error", "Internal error"
+        DEADLINE_EXCEEDED = "deadline_exceeded", gettext_noop("Deadline exceeded")
+        INTEGRITY_ERROR = "integrity_error", gettext_noop("Integrity error")
+        STORAGE_ERROR = "storage_error", gettext_noop("Storage error")
+        QUOTA_EXCEEDED = "quota_exceeded", gettext_noop("Quota exceeded")
+        PII_ACCESS_REQUIRED = "pii_access_required", gettext_noop("Personal-data window required")
+        INTERNAL_ERROR = "internal_error", gettext_noop("Internal error")
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     makerspace = models.ForeignKey(
@@ -53,6 +55,9 @@ class DataExportJob(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="data_export_jobs"
     )
     fidelity = models.CharField(max_length=16, default="REDACTED")
+    # A personal export staff prepared for the subject (decision 2125). The person can open it even where the
+    # space keeps the member's own export switch off. Who prepared it, and why, is in the audit log.
+    prepared_by_staff = models.BooleanField(db_default=False, default=False)
     status = models.CharField(
         max_length=16, choices=Status.choices, default=Status.PENDING
     )

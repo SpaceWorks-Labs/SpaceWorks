@@ -1,0 +1,46 @@
+{
+  "event_id": 41,
+  "stage_form_id": 42,
+  "assignment_id": 43,
+  "response_id": 44,
+  "response_version": 2,
+  "response_revision": 1,
+  "form": {
+    "schema_version": 2,
+    "form_id": "00000000-0000-0000-0000-000000000001",
+    "revision": 1,
+    "questions": [
+      {
+        "id": "file",
+        "label": "File",
+        "type": "file",
+        "required": true,
+        "sensitive": false,
+        "file": { "purpose": "stage_form_file", "max_files": 2, "max_bytes_each": 10485760 }
+      }
+    ]
+  },
+  "submitted_at": "2026-01-01T00:00:00Z",
+  "projection": "organizer",
+  "answers": {
+    "version": 2,
+    "form_id": "00000000-0000-0000-0000-000000000001",
+    "form_revision": 1,
+    "answers": [
+      {
+        "id": "file",
+        "label": "File",
+        "type": "file",
+        "value": [
+          {
+            "download_url": "/api/v1/admin/events/41/stage-files/91/download/?response_revision=1",
+            "mime": "application/pdf",
+            "bytes": 128
+          }
+        ]
+      }
+    ]
+  },
+  "answer_review": { "date_revision": 1, "locked": false },
+  "omitted_question_ids": []
+}

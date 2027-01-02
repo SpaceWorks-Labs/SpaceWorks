@@ -8,6 +8,7 @@ transaction, so a concurrent second completion loses and an old key stays
 authoritative right up to the swap.
 """
 
+from django.utils.translation import gettext
 import hmac
 import secrets
 from datetime import timedelta
@@ -15,13 +16,15 @@ from datetime import timedelta
 from django.conf import settings
 from django.db import IntegrityError, transaction
 from django.utils import timezone
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
+from apps.accounts import rbac
 from apps.devices import protocol
 from apps.devices.errors import DeviceKeyConflict, EnrollmentGone, EnrollmentRejected
-from apps.devices.models import Device, DeviceEnrollment
+from apps.devices.models import AdapterWatch, Device, DeviceEnrollment
 from apps.devices.services_events import EventType, record_device_event
-from apps.devices.services_locks import lock_tenant
+from apps.devices.services_locks import lock_tenant, require_staff_device_management
+from apps.devices.shared_authority import require_device_authority
 from apps.ed25519 import Ed25519Error, fingerprint_public_key, verify_bytes
 
 Purpose = DeviceEnrollment.Purpose
@@ -36,6 +39,17 @@ def revoke_open_enrollments(actor, device, now):
     DeviceEnrollment.objects.filter(
         device=device, used_at__isnull=True, revoked_at__isnull=True
     ).update(revoked_at=now, revoked_by=actor)
+
+
+def _check_reactivation_quota(makerspace, device):
+    from apps.managed_hosting.extra_quotas import check_extra_quota
+
+    check_extra_quota(makerspace, "devices")
+    if device.kind == Device.Kind.ADAPTER:
+        from apps.devices.adapter_access import require_adapters
+
+        require_adapters(makerspace.pk)
+        check_extra_quota(makerspace, "adapter_bridges")
 
 
 def open_enrollment(actor, makerspace, device, *, now=None):
@@ -62,7 +76,11 @@ def start_enrollment(actor, device_id):
     makerspace_id = _device_makerspace_id(device_id)
     with transaction.atomic():
         makerspace = lock_tenant(makerspace_id)
-        device = Device.objects.select_for_update().get(pk=device_id)
+        require_staff_device_management(actor, makerspace.pk)
+        device = Device.objects.select_for_update().get(pk=device_id, makerspace=makerspace)
+        require_device_authority(actor, device)
+        if device.status == Device.Status.REVOKED:
+            _check_reactivation_quota(makerspace, device)
         return open_enrollment(actor, makerspace, device)
 
 
@@ -82,6 +100,14 @@ def issue_challenge(enrollment_id, token, public_key):
     return protocol.b64url_encode(challenge), enrollment.expires_at
 
 
+def _require_author_authority(author, device):
+    if author is None:  # the account is gone: the enrollment stands on its short life alone
+        return
+    if not rbac.can(author, rbac.Action.MANAGE_DEVICES, device.makerspace_id):
+        raise PermissionDenied()
+    require_device_authority(author, device)
+
+
 def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
     raw_key = _public_key(public_key)
     fingerprint = fingerprint_public_key(raw_key)
@@ -92,6 +118,10 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
         raise ValidationError({"detail": str(exc)}) from exc
     with transaction.atomic():
         makerspace, device, enrollment = _locked(enrollment_id, token)
+        try:
+            _require_author_authority(enrollment.created_by, device)
+        except PermissionDenied as exc:  # its staff member was limited to one unit, or left, after opening it
+            raise EnrollmentRejected() from exc
         if (
             not enrollment.challenge_digest
             or not hmac.compare_digest(enrollment.challenge_digest, protocol.sha256_hex(raw_challenge))
@@ -107,6 +137,8 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
         except Ed25519Error as exc:
             raise EnrollmentRejected() from exc
         _assert_key_available(device, enrollment, fingerprint)
+        if enrollment.purpose == Purpose.REACTIVATE:
+            _check_reactivation_quota(makerspace, device)
         now = timezone.now()
         device.public_key = protocol.b64_encode(raw_key)
         device.key_fingerprint = fingerprint
@@ -128,6 +160,10 @@ def complete_enrollment(enrollment_id, token, public_key, challenge, signature):
                 ])
         except IntegrityError as exc:
             raise DeviceKeyConflict() from exc
+        if device.kind == Device.Kind.ADAPTER and enrollment.purpose == Purpose.ROTATE:
+            AdapterWatch.objects.filter(
+                makerspace=makerspace, binding__device=device, status=AdapterWatch.Status.ACTIVE,
+            ).update(status=AdapterWatch.Status.ENDED, ended_at=now)
         enrollment.used_at = now
         enrollment.save(update_fields=["used_at"])
         event = EventType.ROTATED if enrollment.purpose == Purpose.ROTATE else EventType.ENROLLED
@@ -159,7 +195,7 @@ def _assert_key_available(device, enrollment, fingerprint):
     if Device.objects.filter(key_fingerprint=fingerprint).exclude(pk=device.pk).exists():
         raise DeviceKeyConflict()
     if enrollment.purpose == Purpose.ROTATE and device.key_fingerprint == fingerprint:
-        raise DeviceKeyConflict("Rotation must present a new key.")
+        raise DeviceKeyConflict(gettext("Rotation must present a new key."))
 
 
 def _public_key(value):

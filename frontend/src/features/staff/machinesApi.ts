@@ -20,6 +20,8 @@ export type {
   MeteringUnit,
 } from "./machinesApi/types";
 
+export type { MachineTypePricing, MachineTypePricingSet } from "./machinesApi/machineTypes";
+
 export {
   collectionResults,
   machineKeys,
@@ -37,7 +39,6 @@ export {
 
 export {
   createMachine,
-  deleteMachineImage,
   getMachine,
   getMachinePublicPreview,
   getMachines,
@@ -47,7 +48,6 @@ export {
   setMachineStatus,
   unretireMachine,
   updateMachine,
-  uploadMachineImage,
 } from "./machinesApi/machines";
 
 export {

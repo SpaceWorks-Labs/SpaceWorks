@@ -1,0 +1,27 @@
+{
+  "currencies": [
+    {
+      "currency": "INR",
+      "approved_minor": 500000,
+      "paid_minor": 200000,
+      "approved_unpaid_minor": 210000,
+      "part_paid_remaining_minor": 90000,
+      "held_remaining_minor": 40000,
+      "ageing_0_7_minor": 150000,
+      "ageing_8_30_minor": 100000,
+      "ageing_31_plus_minor": 50000
+    },
+    {
+      "currency": "JPY",
+      "approved_minor": 150000,
+      "paid_minor": 150000,
+      "approved_unpaid_minor": 0,
+      "part_paid_remaining_minor": 0,
+      "held_remaining_minor": 0,
+      "ageing_0_7_minor": 0,
+      "ageing_8_30_minor": 0,
+      "ageing_31_plus_minor": 0
+    }
+  ],
+  "budget_snapshot": null
+}

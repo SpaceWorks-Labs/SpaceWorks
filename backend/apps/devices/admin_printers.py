@@ -3,10 +3,11 @@ from django.contrib import admin
 from unfold.admin import ModelAdmin
 from config.admin_access import SuperuserOnlyModelAdmin
 from apps.devices.models import DeviceCommand, PrinterDeviceBinding, PrinterJob, PrinterJobConsumption
+from apps.accounts.admin_pii_masking import PiiMaskingAdminMixin
 from apps.separability.tombstones import app_is_tombstoned
 
 
-class PrinterReadOnlyAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class PrinterReadOnlyAdmin(PiiMaskingAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
     actions = None
 
     def has_add_permission(self, request):

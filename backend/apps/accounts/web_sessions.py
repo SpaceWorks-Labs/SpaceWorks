@@ -5,6 +5,7 @@ a refresh credential. Rotating refresh credentials share its ``sid`` claim;
 blacklisting one consumed refresh must not revoke that stable session marker.
 """
 
+from django.utils.translation import gettext
 import uuid
 from datetime import UTC, datetime
 
@@ -30,13 +31,15 @@ def validate_session(user, token, *, lock=False):
     # lifetime; they acquire a marker on their next successful refresh.
     sid = token.get("sid")
     if not sid:
+        if user.account_restored_at:
+            raise AuthenticationFailed(gettext("Sign in again after restoring your account."), code="session_revoked")
         return None
     rows = OutstandingToken.objects
     if lock:
         rows = rows.select_for_update()
     row = rows.filter(user=user, jti=sid, token="", expires_at__gt=timezone.now()).first()
     if row is None or BlacklistedToken.objects.filter(token=row).exists():
-        raise AuthenticationFailed("This session has been revoked.", code="session_revoked")
+        raise AuthenticationFailed(gettext("This session has been revoked."), code="session_revoked")
     return row
 
 
@@ -56,13 +59,15 @@ def active_sessions(user):
     ).order_by("-created_at", "-pk")
 
 
-def legacy_sessions(user):
+def legacy_sessions(user, *, jti=None):
     """Refresh credentials predating sid; native grant families have their own UI."""
     from apps.accounts.models_devices import DeviceRefreshToken
     rows = OutstandingToken.objects.filter(user=user, expires_at__gt=timezone.now(),
                                            blacklistedtoken__isnull=True).exclude(token="")
     rows = rows.exclude(jti__in=DeviceRefreshToken.objects.values("jti"))
-    for row in rows.order_by("-created_at", "-pk"):
+    if jti is not None:
+        rows = rows.filter(jti=jti)
+    for row in rows.order_by("-created_at", "-pk").iterator(chunk_size=100):
         try:
             token = UntypedToken(row.token)
         except TokenError:
@@ -73,18 +78,23 @@ def legacy_sessions(user):
 
 @transaction.atomic
 def revoke_session(user, sid):
+    from apps.accounts.models import User
+    User.objects.select_for_update(no_key=True).get(pk=user.pk)
     row = OutstandingToken.objects.select_for_update().filter(user=user, jti=sid, token="").first()
     if row is None:
-        raise NotFound("Session not found.")
+        raise NotFound(gettext("Session not found."))
     BlacklistedToken.objects.get_or_create(token=row)
     return row
 
 
 @transaction.atomic
 def revoke_legacy_session(user, jti):
-    allowed_ids = {row.pk for row in legacy_sessions(user)}
-    row = OutstandingToken.objects.select_for_update().filter(user=user, jti=jti, pk__in=allowed_ids).first()
+    from apps.accounts.models import User
+    User.objects.select_for_update(no_key=True).get(pk=user.pk)
+    candidate = next(legacy_sessions(user, jti=jti), None)
+    row = (OutstandingToken.objects.select_for_update().filter(pk=candidate.pk, user=user).first()
+           if candidate is not None else None)
     if row is None:
-        raise NotFound("Session not found.")
+        raise NotFound(gettext("Session not found."))
     BlacklistedToken.objects.get_or_create(token=row)
     return row

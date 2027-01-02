@@ -7,16 +7,25 @@ from apps.encryption.blind_index import (
     exact_hash,
     event_email_hash,
 )
-from apps.encryption.crypto import decrypt_with_key_loader
+from apps.encryption.crypto import is_envelope
+from apps.encryption.look_alikes import open_value
 from apps.encryption.models import PiiBlindIndex
 from apps.encryption.registry import all_fields
+from apps.encryption.search_keys import write_key
 from django.apps import apps
+from django.conf import settings
 
 from .insertion_errors import ImportVerificationError
+from apps.backup.capture_managers import every_row
 
 
 def rebuild_blind_indexes(target, *, batch_size=500):
+    # A deployment that does not encrypt searches the columns themselves. It may still hold a search
+    # key from an earlier time; an index beside plain text would only go stale.
+    if not settings.PII_ENCRYPTION_ENABLED:
+        return 0
     generation = active_generation()
+    key_version, key = write_key(target.pk)
     pending = []
     inserted = 0
     for mapped in all_fields():
@@ -25,14 +34,15 @@ def rebuild_blind_indexes(target, *, batch_size=500):
         model = apps.get_model(mapped.model_label)
         tenant_lookup = mapped.makerspace_path.replace(".", "__")
         field = model._meta.get_field(mapped.field_name)
-        rows = model.objects.filter(**{tenant_lookup: target.pk}).only(
+        rows = every_row(model).filter(**{tenant_lookup: target.pk}).only(
             model._meta.pk.name, mapped.field_name
         )
         for instance in rows.iterator(chunk_size=batch_size):
             envelope = instance.__dict__.get(field.attname)
             if not envelope:
                 continue
-            plaintext = _normal_plaintext(instance, mapped, envelope, target.pk)
+            # Text that was never sealed is indexed as it is.
+            plaintext = _normal_plaintext(instance, mapped, envelope, target.pk) if is_envelope(envelope) else envelope
             pending.append(
                 PiiBlindIndex(
                     makerspace=target,
@@ -40,12 +50,14 @@ def rebuild_blind_indexes(target, *, batch_size=500):
                     object_id=instance.pk,
                     field_name=mapped.field_name,
                     search_generation=generation,
+                    space_key_version=key_version,
                     bloom_bits=bloom_bits(
                         plaintext,
                         generation=generation.generation,
                         makerspace_id=target.pk,
                         model_label=mapped.model_label,
                         field_name=mapped.field_name,
+                        key=key,
                     ),
                     exact_hash=(
                         exact_hash(
@@ -54,6 +66,7 @@ def rebuild_blind_indexes(target, *, batch_size=500):
                             makerspace_id=target.pk,
                             model_label=mapped.model_label,
                             field_name=mapped.field_name,
+                            key=key,
                         )
                         if mapped.index_kind == "bloom_exact"
                         else None
@@ -116,12 +129,4 @@ def verify_event_hashes(target, *, batch_size=500):
 
 
 def _normal_plaintext(instance, mapped, envelope, makerspace_id):
-    plaintext = decrypt_with_key_loader(
-        envelope,
-        makerspace_id=makerspace_id,
-        table=instance._meta.db_table,
-        pk=instance.pk,
-        field=mapped.field_name,
-        load_dek=lambda version: services.get_dek(makerspace_id, version),
-    )
-    return plaintext.decode("utf-8") if isinstance(plaintext, bytes) else plaintext
+    return open_value(instance, mapped, envelope, lambda version: services.get_dek(makerspace_id, version))[0]

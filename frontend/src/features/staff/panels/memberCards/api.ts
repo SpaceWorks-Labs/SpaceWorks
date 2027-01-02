@@ -1,11 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { staffRequest, staffRequestBlob } from "../../../../lib/api";
+import type { Paginated } from "../../../../lib/usePaginatedQuery";
 import type {
   CardMembershipRow,
   CardResolveResult,
   CardStatus,
-  CardTemplate,
   MemberCard,
   MemberCardPage,
   ReissueReason,
@@ -14,7 +14,6 @@ import type {
 export const memberCardKeys = {
   list: (makerspaceId: number, status: CardStatus) =>
     ["member-cards", makerspaceId, status] as const,
-  template: (makerspaceId: number) => ["member-card-template", makerspaceId] as const,
 };
 
 const base = (makerspaceId: number) => `/admin/makerspaces/${makerspaceId}/member-cards`;
@@ -36,11 +35,15 @@ export function useMemberCards(makerspaceId: number, status: CardStatus) {
   });
 }
 
-export function useCardMemberships(makerspaceId: number) {
+/** One page (24 members, by username) of the space's member list (decision 2096). `withoutCard` asks the
+ *  server for members holding no live card, so the issue roster and its count cover every page
+ *  (paged-lists-r1 F2) instead of being matched against one page of cards. */
+export function useCardMemberships(makerspaceId: number, page = 1, withoutCard = false) {
   return useQuery({
-    queryKey: ["staff", "memberships", makerspaceId],
+    queryKey: ["staff", "memberships", makerspaceId, ...(withoutCard ? ["without_card"] : []), page],
     queryFn: () =>
-      staffRequest<CardMembershipRow[]>(`/admin/makerspaces/${makerspaceId}/memberships`),
+      staffRequest<Paginated<CardMembershipRow>>(
+        `/admin/makerspaces/${makerspaceId}/memberships?${withoutCard ? "has_active_card=false&" : ""}page=${page}`),
   });
 }
 
@@ -58,6 +61,8 @@ function useCardMutation<TVars>(
       Promise.all([
         client.invalidateQueries({ queryKey: memberCardKeys.list(makerspaceId, "active") }),
         client.invalidateQueries({ queryKey: memberCardKeys.list(makerspaceId, "revoked") }),
+        // An issued or revoked card moves the member into or out of the "without a card" roster.
+        client.invalidateQueries({ queryKey: ["staff", "memberships", makerspaceId] }),
       ]),
   });
 }
@@ -87,10 +92,10 @@ export function useReissueCard(makerspaceId: number) {
 export function useRevokeCard(makerspaceId: number) {
   return useCardMutation(
     makerspaceId,
-    ({ cardId, reason }: { cardId: number; reason?: string }) =>
+    ({ cardId, reason, note }: { cardId: number; reason?: string; note: string }) =>
       staffRequest<MemberCard>(`/admin/member-cards/${cardId}/revoke`, {
         method: "POST",
-        body: JSON.stringify(reason ? { reason } : {}),
+        body: JSON.stringify(reason ? { reason, note } : { note }),
       }),
   );
 }
@@ -101,7 +106,7 @@ export function usePrintCard() {
       const blob = await staffRequestBlob(`/admin/member-cards/${card.id}/print.pdf`, {
         method: "POST",
       });
-      downloadPdf(blob, `member-card-${card.card_number}.pdf`);
+      downloadPdf(blob, `member-card-${card.number_display || card.card_number}.pdf`);
     },
   });
 }
@@ -127,26 +132,5 @@ export function useResolveCard(makerspaceId: number) {
         method: "POST",
         body: JSON.stringify({ payload: payload.trim() }),
       }),
-  });
-}
-
-export function useCardTemplate(makerspaceId: number) {
-  return useQuery({
-    queryKey: memberCardKeys.template(makerspaceId),
-    queryFn: () =>
-      staffRequest<CardTemplate>(`/admin/makerspaces/${makerspaceId}/member-card-template`),
-  });
-}
-
-export function useSaveCardTemplate(makerspaceId: number) {
-  const client = useQueryClient();
-  return useMutation({
-    mutationFn: (template: CardTemplate) =>
-      staffRequest<CardTemplate>(`/admin/makerspaces/${makerspaceId}/member-card-template`, {
-        method: "PUT",
-        body: JSON.stringify(template),
-      }),
-    onSuccess: () =>
-      client.invalidateQueries({ queryKey: memberCardKeys.template(makerspaceId) }),
   });
 }

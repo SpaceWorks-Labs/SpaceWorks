@@ -1,0 +1,15 @@
+{% extends "email/base.html" %}
+{% load i18n %}
+
+{% block body %}
+  <h1 style="margin:0 0 16px;font-size:20px;color:#16181d;">{% translate "Use this address for a Space Works account" %}</h1>
+  <p style="margin:0 0 16px;">{% translate "Someone signed in to a Space Works account asked to use this address for it." %}</p>
+  {% if link %}
+  <p style="margin:0 0 16px;">{% translate "If that was you, open this link in the browser where you are signed in, and confirm:" %}</p>
+  <p style="margin:0 0 16px;"><a href="{{ link }}" style="display:inline-block;background:#16161c;color:#ffffff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:700;">{% translate "Confirm this address" %}</a></p>
+  <p style="margin:0;color:#555555;font-size:14px;">{% blocktranslate trimmed with minutes=minutes %}It works for {{ minutes }} minutes. If you did not ask for this, ignore this e-mail: nothing changes.{% endblocktranslate %}</p>
+  {% else %}
+  <p style="margin:0 0 16px;">{% translate "This address already belongs to another account, so nothing was changed." %}</p>
+  <p style="margin:0;">{% translate "If that was you, sign in with this address, or keep the address you have. If it was not you, there is nothing to do." %}</p>
+  {% endif %}
+{% endblock %}

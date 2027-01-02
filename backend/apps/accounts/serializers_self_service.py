@@ -2,13 +2,15 @@ from collections.abc import Mapping
 
 from rest_framework import serializers
 
+from apps.accounts.account_names import COPIED_FIELDS, refuse_reserved_text
 from apps.accounts.models import User
 
 
 class AccountProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ["display_name", "first_name", "last_name", "phone"]
+        fields = list(COPIED_FIELDS)
+        extra_kwargs = {name: {"validators": [refuse_reserved_text]} for name in COPIED_FIELDS}
 
     def to_internal_value(self, data):
         if not isinstance(data, Mapping):

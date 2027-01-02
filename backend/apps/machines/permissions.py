@@ -8,6 +8,8 @@ from apps.accounts.models import User
 def active_authenticated(user):
     return bool(
         getattr(user, "is_authenticated", False)
+        and getattr(user, "is_active", False)
+        and not getattr(user, "is_tenant_dump_stub", False)
         and user.access_status == User.AccessStatus.ACTIVE
         and not getattr(user, "must_change_password", False)
     )

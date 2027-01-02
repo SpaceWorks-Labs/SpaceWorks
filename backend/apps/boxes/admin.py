@@ -3,12 +3,14 @@ from django import forms
 from django.contrib import admin, messages
 from django.contrib.admin.helpers import ACTION_CHECKBOX_NAME
 from django.db import transaction
+from django.http import Http404
 from django.template.response import TemplateResponse
 from django.utils.safestring import mark_safe
 from rest_framework.exceptions import APIException
 from unfold.admin import ModelAdmin
 
 from apps.boxes.models import Box, BoxScan, QrCode, QrScanEvent
+from apps.boxes.qr_lookup import label_value
 from apps.boxes.qr_render import render_qr_label_svg
 from apps.boxes.rebind import rebind_qr_target
 from apps.boxes.serializers import QrRebindTargetSerializer
@@ -16,8 +18,11 @@ from apps.boxes.services import revoke_qr_code
 from apps.inventory.models import InventoryAsset, InventoryProduct
 from apps.makerspaces.models import Makerspace
 from apps.makerspaces.servability import servable_queryset
+from apps.makerspaces.admin_limits import CapacityAdminMixin
 from config.admin_access import SuperuserOnlyModelAdmin
 from apps.encryption.admin_search import ScopedPiiAdminSearchMixin
+from django.utils.translation import gettext_lazy
+from django.utils.translation import gettext
 
 
 class QrRebindAdminForm(forms.Form):
@@ -35,9 +40,7 @@ class QrRebindAdminForm(forms.Form):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        visible_spaces = servable_queryset(Makerspace.objects.filter(
-            superadmin_access_enabled=True,
-        )).order_by("name")
+        visible_spaces = servable_queryset().order_by("name")
         visible_space_ids = visible_spaces.values("id")
         visible_products = InventoryProduct.objects.select_related("makerspace").filter(
             makerspace_id__in=visible_space_ids,
@@ -56,9 +59,9 @@ class QrRebindAdminForm(forms.Form):
         cleaned = super().clean()
         target_type = cleaned.get("target_type")
         if target_type == QrCode.TargetType.PRODUCT and not cleaned.get("product_target"):
-            raise forms.ValidationError("Select a product target.")
+            raise forms.ValidationError(gettext("Select a product target."))
         if target_type == QrCode.TargetType.ASSET and not cleaned.get("asset_target"):
-            raise forms.ValidationError("Select an asset target.")
+            raise forms.ValidationError(gettext("Select an asset target."))
         destination_product = cleaned.get("destination_product")
         destination_makerspace = cleaned.get("destination_makerspace")
         if (
@@ -67,7 +70,7 @@ class QrRebindAdminForm(forms.Form):
             and destination_product.makerspace_id != destination_makerspace.id
         ):
             raise forms.ValidationError(
-                "Destination product must belong to the destination makerspace."
+                gettext("Destination product must belong to the destination makerspace.")
             )
         return cleaned
 
@@ -93,40 +96,62 @@ class QrRebindAdminForm(forms.Form):
 
 
 @admin.register(Box)
-class BoxAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
+class BoxAdmin(CapacityAdminMixin, SuperuserOnlyModelAdmin, ModelAdmin):
+    quota_key = "boxes"
+    capacity_lock_role = "write"
     list_display = ("label", "makerspace", "parent", "code", "is_active", "updated_at")
     list_filter = ("makerspace", "is_active")
     search_fields = ("label", "code", "location")
     autocomplete_fields = ("makerspace", "parent")
     readonly_fields = ("code", "qr_preview", "created_at", "updated_at")
 
+    def get_readonly_fields(self, request, obj=None):
+        fields = super().get_readonly_fields(request, obj)
+        return (*fields, "makerspace") if obj is not None else fields
+
     def qr_preview(self, obj):
         if not obj or not obj.pk:
             return "(save first to generate the QR)"
         return mark_safe(segno.make(obj.code).svg_inline(scale=4))
 
-    qr_preview.short_description = "QR tag"
+    qr_preview.short_description = gettext_lazy("QR tag")
 
 
 @admin.register(QrCode)
 class QrCodeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     actions = ["revoke_selected", "rebind_selected"]
-    list_display = ("payload", "makerspace", "target_type", "target_id", "status", "updated_at")
-    list_filter = ("makerspace", "target_type", "status")
-    search_fields = ("payload",)
-    readonly_fields = ("payload", "qr_preview", "created_at", "updated_at", "revoked_at")
+    list_display = ("payload", "makerspace", "source", "target_type", "target_id", "status", "updated_at")
+    list_filter = ("makerspace", "source", "target_type", "status")
+    search_fields = ("payload", "external_value")
+    # External labels are registered only through the audited staff API / bulk import.
+    readonly_fields = (
+        "payload", "source", "external_value", "qr_preview", "created_at", "updated_at", "revoked_at",
+        "makerspace", "target_type", "target_id", "status", "created_by",
+    )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return obj is None and super().has_change_permission(request, obj)
 
     def qr_preview(self, obj):
         if not obj or not obj.pk:
             return "(no QR)"
-        return mark_safe(render_qr_label_svg(obj.payload))
+        return mark_safe(render_qr_label_svg(label_value(obj)))
 
-    qr_preview.short_description = "QR preview"
+    qr_preview.short_description = gettext_lazy("QR preview")
 
-    @admin.action(description="Revoke selected QR codes")
+    @admin.action(description=gettext_lazy("Revoke selected QR codes"))
     def revoke_selected(self, request, queryset):
         succeeded, skipped = 0, 0
         for qr in queryset:
+            if qr.target_type == QrCode.TargetType.MEMBER_CARD:
+                skipped += 1
+                continue
             try:
                 revoke_qr_code(request.user, qr)
             except APIException as exc:
@@ -144,7 +169,7 @@ class QrCodeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
             level=messages.SUCCESS if succeeded else messages.WARNING,
         )
 
-    @admin.action(description="Rebind selected QR code")
+    @admin.action(description=gettext_lazy("Rebind selected QR code"))
     def rebind_selected(self, request, queryset):
         if queryset.count() != 1:
             self.message_user(request, "Select exactly one QR code to rebind.", level=messages.ERROR)
@@ -170,10 +195,12 @@ class QrCodeAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
                 result = rebind_qr_target(request.user, qr.pk, serializer.validated_data)
         except APIException as exc:
             self.message_user(request, _api_exception_message(exc), level=messages.ERROR)
+        except Http404:
+            self.message_user(request, gettext("QR code is no longer available. Refresh and try again."), level=messages.ERROR)
         else:
             self.message_user(
                 request,
-                f"Rebound QR {result.qr.payload}.",
+                f"Rebound QR {label_value(result.qr)}.",
                 level=messages.SUCCESS,
             )
         return None
@@ -198,6 +225,15 @@ class QrScanEventAdmin(SuperuserOnlyModelAdmin, ModelAdmin):
     search_fields = ("qr_code__payload",)
     readonly_fields = ("qr_code", "makerspace", "request", "actor", "context", "created_at")
 
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
+
 
 @admin.register(BoxScan)
 class BoxScanAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmin):
@@ -216,11 +252,11 @@ class BoxScanAdmin(ScopedPiiAdminSearchMixin, SuperuserOnlyModelAdmin, ModelAdmi
     fields = readonly_fields
     ordering = ("-created_at",)
 
-    @admin.display(description="QR", ordering="box__code")
+    @admin.display(description=gettext_lazy("QR"), ordering="box__code")
     def box_qr(self, obj):
         return obj.box.code if obj.box_id else "-"
 
-    @admin.display(description="Scanned by", ordering="actor")
+    @admin.display(description=gettext_lazy("Scanned by"), ordering="actor")
     def scanned_by(self, obj):
         return obj.actor
 

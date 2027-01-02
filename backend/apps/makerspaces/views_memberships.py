@@ -1,3 +1,6 @@
+from apps.accounts import rbac
+from apps.accounts.rbac_roles import additional_roles_prefetch
+from django.http import Http404
 from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import extend_schema, inline_serializer
 from rest_framework.exceptions import PermissionDenied
@@ -29,7 +32,7 @@ ERRORS = {400: ErrorSerializer, 401: ErrorSerializer, 403: ErrorSerializer, 404:
 
 def _membership(user, makerspace_id):
     return get_object_or_404(
-        servable_queryset(MakerspaceMembership.objects.select_related("makerspace", "assigned_role").filter(
+        servable_queryset(MakerspaceMembership.objects.select_related("makerspace", "assigned_role").prefetch_related(additional_roles_prefetch()).filter(
             user=user, user__is_active=True, user__access_status=User.AccessStatus.ACTIVE,
             makerspace_id=makerspace_id, status="active"
         ), relation="makerspace")
@@ -42,6 +45,7 @@ class PublicMembershipRequestView(APIView):
     throttle_scope = "membership_request"
 
     @extend_schema(
+        summary="Request membership",
         tags=["Memberships"],
         request=MembershipRequestCreateSerializer,
         responses={201: MembershipOutcomeSerializer, **ERRORS},
@@ -53,20 +57,26 @@ class PublicMembershipRequestView(APIView):
         require_module(makerspace, "membership")
         serializer = MembershipRequestCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        outcome = request_membership(request.user, makerspace, serializer.validated_data.get("application_answers"))
+        data = serializer.validated_data
+        outcome = request_membership(request.user, makerspace, data.get("application_answers"),
+                                     plan_id=data.get("plan_id"), invite_code=data.get("invite_code") or None,
+                                     unit_code=data.get("unit_code") or None, join_fields=data.get("join_fields"),
+                                     grouping_values=data.get("grouping_values"))
         return Response(MembershipOutcomeSerializer(outcome).data, status=201)
 
 
 class MyMembershipsView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(tags=["Memberships"], responses={200: MyMembershipsSerializer, **ERRORS})
+    @extend_schema(
+        summary="List my memberships",
+        tags=["Memberships"], responses={200: MyMembershipsSerializer, **ERRORS})
     def get(self, request):
         if not active_user(request.user):
             raise PermissionDenied()
         memberships = servable_queryset(
             MakerspaceMembership.objects.filter(user=request.user), relation="makerspace"
-        ).select_related("makerspace", "assigned_role")
+        ).select_related("makerspace", "assigned_role").prefetch_related(additional_roles_prefetch())
         requests = servable_queryset(
             MembershipRequest.objects.filter(user=request.user), relation="makerspace"
         ).select_related("makerspace", "admission_payment")
@@ -76,7 +86,7 @@ class MyMembershipsView(APIView):
             rows.append({"makerspace": {"slug": membership.makerspace.slug, "name": membership.makerspace.name},
                          "membership_status": membership.status,
                          "role": membership.assigned_role.name if membership.assigned_role_id else membership.get_role_display(),
-                         "actions": sorted(membership.assigned_role.granted_actions) if membership.assigned_role_id else [],
+                         "actions": sorted(rbac.actions_for_membership(membership)),
                          "can_refer": membership.can_refer,
                          "can_verify": membership.can_verify,
                          "verified_at": membership.verified_at,
@@ -93,30 +103,73 @@ class MyMembershipsView(APIView):
         ]})
 
 
+def _member_or_pass_holder(user, makerspace_id):
+    """Read access to the waiver text: an active member, or a holder of a live guest pass (0.12.0).
+
+    A guest must read the waiver before accepting it, and acceptance itself stays behind the
+    staff-witnessed guest-pass flow; this admits the holder to the read-only text only.
+    """
+    try:
+        return _membership(user, makerspace_id)
+    except Http404:
+        from apps.makerspaces.models import Makerspace
+        from apps.presence.guest_guard import planning_pass_for
+        space = get_object_or_404(servable_queryset(Makerspace.objects.all()), pk=makerspace_id)
+        if planning_pass_for(user, space) is None:  # m20: a pass that has not started yet can read the waiver
+            raise
+        return None
+
+
+def _waiver_reader(user, makerspace_id):
+    """An applicant with an open request may read the text too; they accept only once admitted."""
+    try:
+        return _member_or_pass_holder(user, makerspace_id)
+    except Http404:
+        from apps.makerspaces.membership_admission import OPEN_STATES
+        from apps.makerspaces.models import MembershipRequest
+        if not MembershipRequest.objects.filter(
+            user=user, makerspace__in=servable_queryset().filter(pk=makerspace_id), state__in=OPEN_STATES,
+        ).exists():
+            raise
+        return None
+
+
 class MemberWaiverView(APIView):
     permission_classes = [IsAuthenticated]
 
     @extend_schema(
+        summary="Read the current member waiver",
         tags=["Memberships"],
         responses={200: MemberWaiverResponseSerializer, **ERRORS},
     )
     def get(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
-        membership = _membership(request.user, makerspace_id)
+        membership = _waiver_reader(request.user, makerspace_id)
         waiver = MakerspaceWaiver.objects.filter(makerspace_id=makerspace_id, is_active=True).first()
         if waiver is None:
             return Response({"has_waiver": False})
-        return Response({"has_waiver": True, "body": waiver.body, "version": waiver.version})
+        accepted = membership is not None and membership.accepted_waiver_id == waiver.id
+        return Response({"has_waiver": True, "body": waiver.body, "version": waiver.version,
+                         **({"accepted_at": membership.waiver_accepted_at} if accepted and membership.waiver_accepted_at else {})})
+
+
+class WaiverAcceptRequestSerializer(serializers.Serializer):
+    # The version the member was shown; a newer published one is refused with 409.
+    version = serializers.CharField(required=False, allow_null=True, allow_blank=True, max_length=64)
 
 
 class MemberWaiverAcceptView(APIView):
     permission_classes = [IsAuthenticated]
 
-    @extend_schema(request=None, tags=["Memberships"], responses={200: inline_serializer("WaiverAcceptResponse", {"accepted": serializers.BooleanField(), "version": serializers.CharField(allow_null=True)}), **ERRORS})
+    @extend_schema(
+        summary="Accept the current member waiver",
+        request=WaiverAcceptRequestSerializer, tags=["Memberships"], responses={200: inline_serializer("WaiverAcceptResponse", {"accepted": serializers.BooleanField(), "version": serializers.CharField(allow_null=True)}), **ERRORS})
     def post(self, request, makerspace_id):
         if not active_user(request.user):
             raise PermissionDenied()
         membership = _membership(request.user, makerspace_id)
-        membership, waiver = accept_waiver(membership)
+        body = WaiverAcceptRequestSerializer(data=request.data)
+        body.is_valid(raise_exception=True)
+        membership, waiver = accept_waiver(membership, version=body.validated_data.get("version"))
         return Response({"accepted": waiver is not None, "version": waiver.version if waiver else None})

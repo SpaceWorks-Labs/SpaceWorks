@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Report a security vulnerability
-    url: https://github.com/SpaceWorks-Labs/SpaceWorks/blob/main/.github/SECURITY.md
-    about: Please report vulnerabilities privately — see SECURITY.md
+  - name: Ask a question
+    url: https://github.com/SpaceWorks-Labs/SpaceWorks/discussions/categories/q-a
+    about: Help with using or setting up Space Works. Others can find the answer later.
+  - name: Report a security problem privately
+    url: https://github.com/SpaceWorks-Labs/SpaceWorks/security/advisories/new
+    about: Please never describe a security problem in a public issue or discussion.

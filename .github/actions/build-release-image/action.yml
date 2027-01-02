@@ -1,0 +1,60 @@
+name: Build one release image
+description: >-
+  Build spaceworks-backend or spaceworks-frontend for the runner's own platform. The release and the
+  pull request rehearsal both use this action, so what PR checks build is what a release builds.
+inputs:
+  image:
+    description: spaceworks-backend or spaceworks-frontend
+    required: true
+  platform:
+    description: The platform of this runner (never emulated)
+    required: true
+  version:
+    description: Release version written into the image
+    required: true
+  revision:
+    description: Full commit hash written into the image
+    required: true
+  outputs:
+    description: BuildKit output specification
+    required: true
+  labels:
+    description: Image labels
+    required: false
+    default: ""
+outputs:
+  digest:
+    description: Digest of what was built
+    value: ${{ steps.build.outputs.digest }}
+runs:
+  using: composite
+  steps:
+    # The frontend image's build context is ./frontend; /docs reads docs/ through this copy.
+    - name: Snapshot docs into the frontend build context
+      if: inputs.image == 'spaceworks-frontend'
+      shell: bash
+      run: node frontend/scripts/docs-snapshot.mjs
+
+    - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+    - name: Build ${{ inputs.image }}
+      id: build
+      uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+      with:
+        context: ${{ inputs.image == 'spaceworks-backend' && './backend' || './frontend' }}
+        file: ${{ inputs.image == 'spaceworks-backend' && './backend/Dockerfile' || './frontend/Dockerfile' }}
+        target: ${{ inputs.image == 'spaceworks-backend' && 'release' || '' }}
+        build-contexts: cloud_tooling=.
+        build-args: |
+          POSTGRESQL_CLIENT_MAJOR=17
+          POSTGRESQL_LOCAL_SERVER_MAJOR=16
+          BUILD_GIT_SHA=${{ inputs.revision }}
+          BUILD_GIT_DESCRIBE=${{ inputs.version }}
+        platforms: ${{ inputs.platform }}
+        outputs: ${{ inputs.outputs }}
+        labels: ${{ inputs.labels }}
+        # The stages that install OS packages are rebuilt every time, so a release takes the
+        # security updates published since the last one.
+        no-cache-filters: application,server-tools
+        cache-from: type=gha,scope=${{ inputs.image }}-${{ inputs.platform }}
+        cache-to: type=gha,mode=max,scope=${{ inputs.image }}-${{ inputs.platform }}

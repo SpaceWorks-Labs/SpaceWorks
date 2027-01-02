@@ -23,12 +23,15 @@ class AuditDownloadStreamTests(SimpleTestCase):
             self.assertEqual(translation.get_language(), "en")
 
     def test_streamed_audit_trail_is_not_capped(self):
+        from apps.audit.models import AuditLog
         from apps.operations import reports_audit
 
+        # Unsaved real entries, so the real row builder and reading session run.
+        entries = [AuditLog(action="inventory.updated", target_type="product", target_id=str(number), meta={})
+                   for number in (1, 2, 3)]
         with patch.object(reports_audit, "AuditLog") as model, \
-             patch.object(reports_audit, "MAX_AUDIT_EXPORT_ROWS", 2), \
-             patch.object(reports_audit, "_audit_records", side_effect=lambda rows: iter(rows)):
+             patch.object(reports_audit, "MAX_AUDIT_EXPORT_ROWS", 2):
             rows = model.objects.filter.return_value.select_related.return_value.order_by.return_value
-            rows.filter.return_value.iterator.return_value = iter([1, 2, 3])
+            rows.filter.return_value.iterator.return_value = iter(entries)
             result = reports_audit.build_audit_trail(SPACE, stream=True)
-            self.assertEqual(list(result.records), [1, 2, 3])
+            self.assertEqual([record["target_id"] for record in result.records], ["1", "2", "3"])

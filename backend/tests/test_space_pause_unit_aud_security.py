@@ -7,6 +7,7 @@ import json
 from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 from types import SimpleNamespace
+from unittest import mock
 
 import pytest
 from django.core.cache import cache
@@ -18,7 +19,7 @@ from apps.backup.archive_objects import capture_objects
 from apps.backup.archive_pictures import capture_space_objects
 from apps.backup.middleware import DeploymentRecoveryGateMiddleware
 from apps.backup.models import BackupArchive, DeploymentRecoveryState
-from apps.tenant_migration import source_gate_quiesce
+from apps.tenant_migration import models_source_gate, source_gate_quiesce
 from apps.tenant_migration.gate_errors import SourceMigrationOwnershipError
 
 QUIESCED = {"private": "quiesced", "public_image": "versioned"}
@@ -235,7 +236,13 @@ def test_every_waiting_space_is_renewed_before_each_copy(monkeypatch):
 
     monkeypatch.setattr(space_pause, "_require_normal", lambda: None)
     monkeypatch.setattr(space_pause, "_close", lambda archive: leases[archive.makerspace_id])
-    monkeypatch.setattr(space_pause, "_settle", lambda _leases: None)
+    # The real wait-and-mark step runs; only its gate rows, its sleep and the mark itself are stood in.
+    gates = mock.MagicMock()
+    gates.objects.filter.return_value.values_list.return_value = [timezone.now()]
+    still = []
+    monkeypatch.setattr(models_source_gate, "SourceMigrationGate", gates)
+    monkeypatch.setattr(space_pause, "_wait", lambda seconds: None)
+    monkeypatch.setattr(source_gate_quiesce, "mark_quiesced", lambda lease, *, actor=None: still.append(lease.makerspace_id))
     monkeypatch.setattr(space_pause, "_reopen", lambda lease: reopened.append(lease.makerspace_id))
     monkeypatch.setattr(source_gate_quiesce, "renew_closed", renew)
     archives = [SimpleNamespace(makerspace_id=number) for number in (1, 2, 3)]
@@ -246,4 +253,5 @@ def test_every_waiting_space_is_renewed_before_each_copy(monkeypatch):
             assert renewed == [1, 2, 3, 2, 3]
         with pytest.raises(SourceMigrationOwnershipError), space_pause.copying(archives[2]):
             pytest.fail("copied a space that this run no longer holds")
+    assert still == [1, 2, 3]  # each closed space was marked still before its copy
     assert reopened == [1, 2, 3]

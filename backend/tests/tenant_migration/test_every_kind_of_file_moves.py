@@ -9,6 +9,7 @@ from apps.makerspaces.models import Makerspace
 from apps.tenant_migration import object_storage
 from apps.tenant_migration.insertion_errors import ArchiveFormatError
 from apps.tenant_migration.materialization import materialize_tenant
+from apps.tenant_migration.models import TenantImportJob
 from apps.tenant_migration.object_export import capture_tenant_objects
 from apps.tenant_migration.object_fields import OBJECT_FIELDS
 from apps.tenant_migration.tenant_dump_source_projection import project_makerspace_source
@@ -71,11 +72,14 @@ def test_an_export_without_such_a_file_is_refused_whole(restore_keys):  # noqa: 
                      if json.loads(line)["source_key"] != keys["maintenance.IssuePhoto"][1]]
             manifest.write_text("".join(f"{line}\n" for line in lines), encoding="utf-8")
             case.release_non_regenerable_identities()
+            # A real run is claimed before it stages a file; only a claimed run clears away what it staged.
+            TenantImportJob.objects.filter(pk=case.job.pk).update(status=TenantImportJob.Status.MATERIALIZING)
             with pytest.raises(ArchiveFormatError, match="Make a new export on the old server"):
                 materialize_tenant(case.root, case.job, case.carried, batch_size=2,
                                    target_identity={"name": "Old", "slug": "file-kinds-half"})
             assert not Makerspace.objects.filter(slug="file-kinds-half").exists()
             assert object_storage.list_staging_keys(case.job.pk) == set()
+            assert TenantImportJob.objects.get(pk=case.job.pk).status == TenantImportJob.Status.FAILED
 
 
 def test_the_server_dump_names_only_files_it_holds(restore_keys, tmp_path):  # noqa: F811

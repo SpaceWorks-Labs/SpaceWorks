@@ -37,7 +37,8 @@ def test_capability_off_refuses_the_route_and_on_restores_it(case):
     url = fill(route[1], space)
     if key == "membership.self_export":  # decision 2362: only the person's own membership opens their export
         owner = make_user("sx-own-data")
-        MakerspaceMembership.objects.create(user=owner, makerspace=space, role="custom")
+        MakerspaceMembership.objects.create(user=owner, makerspace=space, role="custom",
+                                           assigned_role=space.roles.get(slug="member"))
         client = authenticated_client(owner)
     status, code, named = probe(client, route[0], url)
     assert (status, code) == (404, "feature_disabled") and named in off_set, (route, status, code, named)

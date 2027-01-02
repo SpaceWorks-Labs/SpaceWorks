@@ -15,6 +15,8 @@
       "action_label": "Request issued",
       "actor_display": "Priya",
       "meta_redacted": false,
+      "actor_not_carried": false,
+      "browser_only": false,
       "target_link": {
         "label": "Request 42",
         "path": "/m/lab/admin/requests?id=42"

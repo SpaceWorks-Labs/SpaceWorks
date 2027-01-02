@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { useEffect, type ReactNode } from "react";
 import { Link, useInRouterContext } from "react-router-dom";
 
+import type { MakerspaceSwitcher } from "../../generated/api";
 import { staffRequest } from "../../lib/api";
 import { useStaffHref } from "./crossLinks/staffHref";
 
 type Family = "members" | "events";
-type MemberEmail = Partial<Record<Family, string | null>> & { can_change?: boolean };
 
 /**
  * Decision 2448: where staff switch a member mail on (or send one), say that e-mail for that family is off and
@@ -20,7 +20,7 @@ export function MemberEmailOffNote({ makerspaceId, family }: { makerspaceId: num
 
 function Note({ makerspaceId, family }: { makerspaceId: number; family: Family }) {
   const spaces = useQuery({ queryKey: ["staff", "makerspaces"],
-    queryFn: () => staffRequest<{ id: number; member_email?: MemberEmail }[]>("/admin/makerspaces"), enabled: false });
+    queryFn: () => staffRequest<Pick<MakerspaceSwitcher, "id" | "member_email">[]>("/admin/makerspaces"), enabled: false });
   const href = useStaffHref();
   // The switch may have moved since sign-in: ask again when the screen opens and the list is not fresh.
   const { dataUpdatedAt, refetch } = spaces;

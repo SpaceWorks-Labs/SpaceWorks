@@ -16,6 +16,7 @@ from apps.encryption.registry import all_fields
 from .blind_indexes import verify_event_hashes
 from .insertion_errors import ImportVerificationError, PrimaryKeyMapUnavailable
 from .purged_payment_subjects import marker_records
+from .row_references import emptied_on_purpose
 from .verification_authority import _verify_authority
 from .omitted_fields import NULL, OMITTED_FIELD_RECONSTRUCTIONS
 
@@ -170,10 +171,7 @@ def _verify_reference_remaps(archive, models, pk_map, references):
                     if actual[field.attname] != expected or (expected is None and not actual["imported_nonreplayable"]):
                         raise ImportVerificationError("Equipment creator resolution was not retained safely.")
                     continue
-                if source_id and label not in {
-                    "audit.AuditLog",
-                    "makerspaces.Makerspace",
-                }:
+                if source_id and not emptied_on_purpose(label, field.name, source):
                     expected = pk_map.lookup(User, source_id)
                 if actual[field.attname] != expected:
                     raise ImportVerificationError(

@@ -12,7 +12,25 @@ from .closure_references import (
 )
 from .insertion_errors import PrimaryKeyMapUnavailable
 from .soft_references import stays_behind
-from .target_projection import FK_POLICIES, ReferenceDisposition
+from .row_conditions import condition_matches
+from .target_projection import FK_POLICIES, TARGET_FIELD_PROJECTION, ReferenceDisposition
+
+
+WAIVER_EVIDENCE = (
+    "waiver_accepted_at", "waiver_version_accepted", "accepted_waiver",
+    "witnessed_waiver", "witnessed_waiver_version", "witnessed_by",
+    "witnessed_actor_snapshot", "witnessed_at",
+)
+
+
+def emptied_on_purpose(label, name, source):
+    """Whether this link arrives empty by a rule, so that the check after the import does not look for a person."""
+    if label in {"audit.AuditLog", "makerspaces.Makerspace"}:
+        return True
+    if label == "makerspaces.MakerspaceMembership" and name in WAIVER_EVIDENCE:
+        return True
+    policy = TARGET_FIELD_PROJECTION.get((label, name))
+    return bool(policy and condition_matches(policy.condition, source) and policy.resolved_value(label, name) is None)
 
 
 def _remap_foreign_keys(model, source, row, job, pk_map, target, references):
@@ -103,10 +121,6 @@ def _clear_walk_in_waiver_evidence(label, source, row, job):
     """
     if label != "makerspaces.MakerspaceMembership":
         return
-    for name in (
-        "waiver_accepted_at", "waiver_version_accepted", "accepted_waiver",
-        "witnessed_waiver", "witnessed_waiver_version", "witnessed_by",
-        "witnessed_actor_snapshot", "witnessed_at",
-    ):
+    for name in WAIVER_EVIDENCE:
         field = apps.get_model(label)._meta.get_field(name)
         row[field.column] = None

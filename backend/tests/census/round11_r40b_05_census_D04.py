@@ -204,7 +204,7 @@ def open_invitations(invoke, case, patch):
     from apps.makerspaces import views_guest_passes as module
     freeze(case, patch)
     seen = []
-    patch.setattr(module, "_space", lambda user, pk, *_rest: "space")
+    patch.setattr(module, "_space", lambda user, pk, *_rest, **_named: "space")
     patch.setattr(module, "open_invites", lambda user, space, now: seen.append(now) or Rows())
     patch.setattr(module, "SponsorInviteSerializer", lambda rows=None, many=None: NS(data=[]))
     assert invoke(None, NS(user=None), 1).data == [] and seen == [case.now], (case.name, seen)

@@ -6,6 +6,7 @@ from botocore.config import Config
 from django.conf import settings
 from apps.makerspaces.private_upload_transport import ObjectLocator, UploadDescriptor, UploadRequest, PrivateTransportError
 from apps.object_storage import delete_all_versions, is_missing
+from apps.provider_errors import error_code
 from apps.storage_capabilities.direct_uploads import direct_upload
 
 
@@ -91,8 +92,7 @@ class FinanceStorage:
                                           IfNoneMatch="*", Metadata={"sha256": digest})
             return response.get("VersionId", "")
         except Exception as exc:
-            code = getattr(exc, "response", {}).get("Error", {}).get("Code")
-            if code not in ("PreconditionFailed", "412"):
+            if error_code(exc) not in ("PreconditionFailed", "412"):
                 raise PrivateTransportError("storage_unavailable", 503) from None
             head = self.head(key)
             existing = self.read(key, version=head.get("VersionId"), etag=head["ETag"], maximum=len(data))

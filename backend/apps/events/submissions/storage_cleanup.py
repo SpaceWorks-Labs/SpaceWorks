@@ -3,6 +3,8 @@
 Returns one tally per key (versions, delete markers, multipart uploads removed) so the
 caller can write a durable `SubmissionStorageCleanupReceipt` once absence is proven.
 """
+from apps.provider_errors import error_code
+
 from .errors import SubmissionError
 
 
@@ -47,7 +49,7 @@ def delete_keys(storage, keys):
             try:
                 storage.client.head_object(Bucket=storage.bucket, Key=key)
             except Exception as exc:
-                if getattr(exc, "response", {}).get("Error", {}).get("Code") not in {"404", "NoSuchKey", "NotFound"}:
+                if error_code(exc) not in {"404", "NoSuchKey", "NotFound"}:
                     raise
             else:
                 raise SubmissionError("storage_cleanup_pending", 503)

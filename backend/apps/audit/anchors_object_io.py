@@ -17,6 +17,8 @@ from botocore.exceptions import (
 
 from botocore.parsers import ResponseParserError
 
+from apps.provider_errors import error_code, error_status
+
 from .anchors_base import (
     MALFORMED_EVIDENCE_ERRORS,
     AnchorConfigurationError,
@@ -38,8 +40,7 @@ CONFIGURATION_BOTO_ERRORS = (
 
 
 def is_not_found(exc):
-    status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-    code = exc.response.get("Error", {}).get("Code")
+    status, code = error_status(exc), error_code(exc)
     # A missing BUCKET is also a 404, but it is a mis-configuration, not an absent anchor.
     return code in NOT_FOUND_CODES or (status == 404 and not code)
 
@@ -47,8 +48,8 @@ def is_not_found(exc):
 def classify_storage_error(exc, message):
     """The typed anchor error for a botocore/IO failure; never a plain AnchorError."""
     if isinstance(exc, ClientError):
-        status = exc.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0
-        code = str(exc.response.get("Error", {}).get("Code", ""))
+        status = error_status(exc) or 0
+        code = error_code(exc)
         if code in TRANSIENT_CODES or status in {408, 429} or status >= 500:
             return AnchorTransportError(message)
         return AnchorConfigurationError(message)

@@ -1,5 +1,6 @@
 """Shared capability-aware deletion, preserving the existing import surface."""
 
+from apps.provider_errors import error_code
 from apps.storage_capabilities import CapabilityError, capabilities_for
 from apps.storage_capabilities.deletion import (
     DeletionEvidence, assert_exact_absent, delete_exact_key, delete_owned_prefix,
@@ -26,7 +27,7 @@ def is_missing(exc, client, bucket):
 
     A wrong bucket name gives the same 404 to a HEAD request, so the code alone is never enough.
     """
-    code = getattr(exc, "response", {}).get("Error", {}).get("Code")
+    code = error_code(exc)
     return code in {"404", "NoSuchKey", "NoSuchUpload", "NotFound"} and bucket_answers(client, bucket)
 
 

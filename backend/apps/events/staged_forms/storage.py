@@ -4,6 +4,7 @@ import hashlib
 from django.conf import settings
 from apps.makerspaces.private_upload_transport import UploadDescriptor, PrivateTransportError
 from apps.object_storage import is_missing
+from apps.provider_errors import error_code
 from apps.storage_capabilities.direct_uploads import direct_upload
 
 
@@ -69,7 +70,7 @@ class StageStorage:
                     ContentType=asset.declared_mime, IfNoneMatch="*", Metadata={"sha256": sha256})
                 return value.get("VersionId", "")
             except Exception as exc:
-                if getattr(exc, "response", {}).get("Error", {}).get("Code") not in ("PreconditionFailed", "412"):
+                if error_code(exc) not in ("PreconditionFailed", "412"):
                     raise
                 value = self.client.get_object(Bucket=self.bucket, Key=asset.object_key)
                 body = value["Body"]

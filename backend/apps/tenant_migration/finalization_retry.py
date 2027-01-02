@@ -22,6 +22,7 @@ from django.db.models import F
 from django.utils import timezone
 
 from apps.audit.anchors_object_io import TRANSIENT_CODES
+from apps.provider_errors import error_code, error_status
 
 from .insertion_errors import TenantInsertionError
 from .models_import_job import TenantImportJob
@@ -46,8 +47,8 @@ def is_transient(error):
 
 def _is_transient_storage(cause):
     if isinstance(cause, ClientError):
-        status = cause.response.get("ResponseMetadata", {}).get("HTTPStatusCode") or 0
-        code = str(cause.response.get("Error", {}).get("Code", ""))
+        status = error_status(cause) or 0
+        code = error_code(cause)
         return code in TRANSIENT_CODES or status in {408, 429} or status >= 500
     return isinstance(cause, (
         BotoConnectionError, HTTPClientError, IncompleteReadError, ResponseParserError,

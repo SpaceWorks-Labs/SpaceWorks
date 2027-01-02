@@ -18,6 +18,7 @@ from cryptography.fernet import InvalidToken
 from django.core.exceptions import ImproperlyConfigured
 
 from apps.object_storage import delete_all_versions
+from apps.provider_errors import error_code
 
 
 CHUNK_SIZE = 1024 * 1024
@@ -205,7 +206,7 @@ def probe(destination, *, nonce):
 
 def _code(exc, fallback):
     if isinstance(exc, ClientError):
-        code = str(exc.response.get("Error", {}).get("Code", "")).strip()
+        code = error_code(exc).strip()
         if code and code.replace("_", "").isalnum() and len(code) <= 40:
             return f"s3_{code}"[:64]
     return fallback

@@ -13,6 +13,7 @@ from django.conf import settings
 
 from apps.maker_formats.range_reader import S3RangeReader
 from apps.object_storage import is_missing
+from apps.provider_errors import error_code
 from apps.storage_capabilities.direct_uploads import direct_upload
 from .errors import SubmissionError
 
@@ -156,8 +157,7 @@ class EventAssetStorage:
         except Exception as exc:
             # Only a provider answer that says the pinned source is gone or no longer matches is a changed source.
             # Timeouts, connection loss, 5xx and malformed replies are an outage: typed 503, retryable (571).
-            code = str(((getattr(exc, "response", None) or {}).get("Error") or {}).get("Code", ""))
-            if code in SOURCE_CHANGED_CODES:
+            if error_code(exc) in SOURCE_CHANGED_CODES:
                 raise SubmissionError("upload_source_changed", 409) from exc
             raise SubmissionError("storage_unavailable", 503) from exc
 

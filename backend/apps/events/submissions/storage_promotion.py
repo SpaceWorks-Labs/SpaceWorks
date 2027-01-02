@@ -1,4 +1,6 @@
 """Immutable final creation and crash reconciliation; never presign these keys."""
+from apps.provider_errors import error_code
+
 from .errors import SubmissionError
 from .storage import FrozenObject, DEFAULT_PART
 
@@ -7,8 +9,7 @@ def existing(storage, key):
     try:
         row = storage.client.head_object(Bucket=storage.bucket, Key=key)
     except Exception as exc:
-        code = getattr(exc, "response", {}).get("Error", {}).get("Code")
-        if code in {"404", "NoSuchKey", "NotFound"}:
+        if error_code(exc) in {"404", "NoSuchKey", "NotFound"}:
             return None
         raise SubmissionError("storage_unavailable", 503) from exc
     return FrozenObject(key, row["ContentLength"], row["ETag"], row.get("VersionId"))

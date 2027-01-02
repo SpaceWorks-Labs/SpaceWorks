@@ -8,17 +8,17 @@ from django.conf import settings
 
 from apps.evidence.image_validation import image_mime_from_bytes
 from apps.evidence.storage import StorageUnavailable
+from apps.provider_errors import error_code, error_status
 from apps.storage_capabilities.presigning import public_image_staging_candidates
 
 logger = logging.getLogger(__name__)
 
 
 def is_missing_object(error):
-    status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-    code = error.response.get("Error", {}).get("Code")
+    status, code = error_status(error), error_code(error)
     if status is None:
         return code in {"404", "NoSuchKey", "NotFound"}
-    return status == 404 and code in {None, "", "404", "NoSuchKey", "NotFound"}
+    return status == 404 and code in {"", "404", "NoSuchKey", "NotFound"}
 
 
 def _snapshot(client, key, result, *, bucket=None):

@@ -14,6 +14,7 @@ from apps.backup import storage
 from apps.backup.models import BackupArchive
 from apps.backup.retention import replacements
 from apps.core.lock_order import lock_makerspaces
+from apps.provider_errors import error_code
 
 logger = logging.getLogger(__name__)
 INTACT, DAMAGED, UNKNOWN = "intact", "damaged", "unknown"
@@ -51,8 +52,7 @@ def _read_once(archive):
     except storage.BackupVerificationError:
         return DAMAGED
     except storage.BackupStorageError as exc:
-        response = getattr(exc.__cause__, "response", None) or {}
-        missing = response.get("Error", {}).get("Code") in {"404", "NoSuchKey", "NotFound"}
+        missing = error_code(exc.__cause__) in {"404", "NoSuchKey", "NotFound"}
         return DAMAGED if missing else UNKNOWN
     return INTACT
 

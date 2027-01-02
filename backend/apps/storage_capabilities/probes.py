@@ -7,6 +7,8 @@ import uuid
 
 from botocore.exceptions import BotoCoreError, ClientError
 
+from apps.provider_errors import error_code
+
 from .contracts import CapabilityError
 from .budget import checkpoint
 
@@ -16,7 +18,7 @@ UNSUPPORTED = frozenset({
 
 
 def _code(exc):
-    return str(exc.response.get("Error", {}).get("Code", ""))
+    return error_code(exc)
 
 
 def inspect_bucket(client, contract):

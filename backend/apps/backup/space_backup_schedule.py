@@ -18,11 +18,10 @@ from django.core.cache import cache
 from django.db.models import Max, Q
 from django.utils import timezone
 
-from apps.audit import services as audit
 from apps.backup import space_pause
 from apps.backup.moved_spaces import leaving_ids, moving_ids, stopped_move_ids
 from apps.backup.models import BackupArchive, PlatformBackupSettings
-from apps.backup.nightly_turns import NIGHTLY_INTERVAL, end_spent, give_back, in_turn, take_up
+from apps.backup.nightly_turns import NIGHTLY_INTERVAL, end_spent, give_back, in_turn, note_repeated_failure, take_up
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.sweep_isolation import keep_going
 
@@ -34,7 +33,6 @@ _COOLDOWN_STATES = (
     BackupArchive.Status.RUNNING,
     BackupArchive.Status.PROMOTING, BackupArchive.Status.AVAILABLE, BackupArchive.Status.FAILED,
 )
-FAILURE_ALERT_THRESHOLD = 3
 
 
 def spaces_per_tick(waits=False):
@@ -67,6 +65,8 @@ def run_due_space_backups(limit=None):
     from apps.backup.operation_lock import OperationLockUnavailable
     from apps.backup.services_archives import archives_together
 
+    with keep_going("backup.nightly_missed"):
+        _tell_of_missed_nights()
     end_spent()
     if not due_spaces(limit=1):
         return 0
@@ -124,17 +124,23 @@ def _run_nightlies(archives):
 def _run_nightly(archive):
     from apps.backup.services import run_archive
 
-    space = archive.makerspace
     result = run_archive(archive.pk)
     if result and result.status == BackupArchive.Status.FAILED:
-        recent_statuses = list(BackupArchive.objects.filter(
-            makerspace=space, scope=BackupArchive.Scope.MAKERSPACE,
-            trigger=BackupArchive.Trigger.NIGHTLY,
-        ).order_by("-created_at", "pk").values_list("status", flat=True)[:FAILURE_ALERT_THRESHOLD])
-        if recent_statuses == [BackupArchive.Status.FAILED] * FAILURE_ALERT_THRESHOLD:
-            audit.record(None, "backup.nightly_repeated_failure", makerspace=space, target=result,
-                         meta={"consecutive_failures_at_least": FAILURE_ALERT_THRESHOLD})
+        note_repeated_failure(result)
     return bool(result and result.status == BackupArchive.Status.AVAILABLE)
+
+
+def _tell_of_missed_nights():
+    """A space that had neither a backup nor a failed one for a whole night: nobody else says so."""
+    from apps.integrations.operation_failure_hooks import spaces_not_backed_up
+
+    since = timezone.now() - MISSED_AFTER
+    nightlies = BackupArchive.objects.filter(
+        scope=BackupArchive.Scope.MAKERSPACE, trigger=BackupArchive.Trigger.NIGHTLY, makerspace__isnull=False)
+    turned = nightlies.filter(completed_at__gte=since).values("makerspace_id")
+    spaces = servable_queryset().filter(created_at__lt=since).exclude(pk__in=turned).exclude(pk__in=moving_ids())
+    # Not on the first night of a server's nightlies, when no space has had the time for a turn yet.
+    spaces_not_backed_up(spaces.exists() and nightlies.filter(created_at__lt=since).exists())
 
 
 def _pause_seconds():

@@ -26,7 +26,7 @@ from apps.backup.moved_spaces import backed_up_here
 from apps.backup.operator_notice import notify_files_missing
 from apps.backup.retention import archive_expires_at
 from apps.backup.runs import BackupRunHolderMismatchError
-from apps.backup.nightly_turns import give_back_if_locked
+from apps.backup.nightly_turns import give_back, give_back_if_locked
 from apps.backup.services_archive_failures import (
     _fail_archive,
     _safe_failure_detail,
@@ -158,6 +158,7 @@ def _run_archive_locked(archive_id, *, manage_lease=True, lease_holder=None):
         if manage_lease:
             lease_claimed = _claim_lease(lease_holder)
             if not lease_claimed:
+                give_back(archive_id)  # a killed worker's lease lasts for hours: no attempt of this space
                 raise RuntimeError("Another backup already holds the deployment lease.")
         archive = _claim_archive(archive_id, build_holder)
         if archive is None:

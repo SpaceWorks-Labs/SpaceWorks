@@ -1,15 +1,18 @@
 """Decision 2476: a space that cannot start its nightly never keeps the others from theirs, and is named."""
 
-from contextlib import nullcontext
+import contextvars
+import uuid
+from contextlib import contextmanager, nullcontext
 from datetime import timedelta
 
 import pytest
 from django.utils import timezone
 
 from apps.audit.models import AuditLog
-from apps.backup import services_archives, space_pause
-from apps.backup.models import BackupArchive, PlatformBackupSettings
+from apps.backup import nightly_turns, services_archives, space_pause
+from apps.backup.models import BackupArchive, BackupLease, PlatformBackupSettings
 from apps.backup.operation_lock import OperationLockUnavailable
+from apps.backup.services import create_archive
 from apps.backup.space_backup_schedule import run_due_space_backups
 from apps.integrations.operational_notice_settings import render
 from apps.makerspaces.models import Makerspace
@@ -22,6 +25,7 @@ def nightly_on(monkeypatch):
     monkeypatch.setattr("apps.backup.space_pause.needed", lambda: False)
     # The host lock itself is not under test here and does not open on Windows.
     monkeypatch.setattr("apps.backup.services_archives._archive_operation", nullcontext)
+    monkeypatch.setattr("apps.backup.nightly_turns.deployment_operation_lock", nullcontext)
     PlatformBackupSettings.objects.update_or_create(pk=1, defaults={"automatic_backups_enabled": True})
 
 
@@ -111,13 +115,101 @@ def test_spaces_that_cannot_be_closed_leave_the_others_to_be_copied(monkeypatch,
         from apps.tenant_migration import source_gate_quiesce
         mark = source_gate_quiesce.mark_quiesced
 
-        def fails_to_hold(lease):
+        def fails_to_hold(lease, **kwargs):
             if lease.makerspace_id in broken:
                 raise KeyError("settle")
-            return mark(lease)
+            return mark(lease, **kwargs)
 
         monkeypatch.setattr(source_gate_quiesce, "mark_quiesced", fails_to_hold)
     _claims(monkeypatch, {pk: KeyError("claim") for pk in broken})
 
     assert run_due_space_backups(limit=3) == 1
     assert (healthy.pk, "available") in _states()
+
+
+def test_a_lease_left_by_a_killed_worker_is_no_attempt(monkeypatch):
+    _spaces()
+    BackupLease.objects.update_or_create(name="deployment-backup", defaults={
+        "holder": uuid.uuid4(), "leased_until": timezone.now() + timedelta(hours=2)})
+    for _tick in range(5):
+        assert run_due_space_backups(limit=3) == 0
+    assert set(BackupArchive.objects.values_list("status", flat=True)) == {"pending"}
+    assert {row.manifest.get("attempts", 0) for row in BackupArchive.objects.all()} == {0}
+
+
+def _one_lock(monkeypatch):
+    """The deployment lock as the host has it: held by one run, reentrant inside that run only."""
+    held = []
+
+    @contextmanager
+    def lock():
+        if services_archives._operation_held.get():
+            yield
+            return
+        if held:
+            raise OperationLockUnavailable("busy")
+        held.append(True)
+        try:
+            yield
+        finally:
+            held.pop()
+
+    monkeypatch.setattr(services_archives, "_archive_operation", lock)
+    monkeypatch.setattr(nightly_turns, "deployment_operation_lock", lock)
+
+
+def test_a_tick_during_the_wait_of_a_third_try_neither_counts_nor_ends_it(monkeypatch):
+    space, = _spaces(("one",))
+    _one_lock(monkeypatch)
+    _claims(monkeypatch, {})
+    row = create_archive(None, scope=BackupArchive.Scope.MAKERSPACE, makerspace=space,
+                         trigger=BackupArchive.Trigger.NIGHTLY)
+    BackupArchive.objects.filter(pk=row.pk).update(
+        manifest={"attempts": 2, "attempted_at": timezone.now().isoformat()})
+    monkeypatch.setattr("apps.backup.space_pause.needed", lambda: True)
+    outside, seen = contextvars.copy_context(), []
+
+    def another_tick(_seconds):
+        if not seen:
+            seen.append(None)
+            outside.run(run_due_space_backups)
+            row.refresh_from_db()
+            seen.append((row.status, row.manifest["attempts"]))
+
+    monkeypatch.setattr(space_pause, "_wait", another_tick)
+    assert run_due_space_backups() == 1
+    assert seen[1] == ("pending", 3)
+
+
+def test_a_space_out_of_tries_after_failed_nights_is_audited_as_failing_repeatedly(monkeypatch):
+    space, = _spaces(("one",))
+    _one_lock(monkeypatch)
+    long_ago = timezone.now() - timedelta(days=3)
+    for number in range(2):
+        old = BackupArchive.objects.create(scope="makerspace", makerspace=space, trigger="nightly", status="failed",
+                                           object_key=f"backup-archives/makerspace/old-{number}.tar.age")
+        BackupArchive.objects.filter(pk=old.pk).update(created_at=long_ago, completed_at=long_ago)
+    _claims(monkeypatch, {space.pk: KeyError("claim")})
+    for _tick in range(3):
+        run_due_space_backups()
+    assert AuditLog.objects.filter(action="backup.nightly_repeated_failure", makerspace=space).count() == 1
+
+
+def test_spaces_without_a_turn_for_a_whole_night_are_told_once_for_the_server(monkeypatch):
+    _spaces()
+    _claims(monkeypatch, {})
+    Makerspace.objects.all().update(created_at=timezone.now() - timedelta(days=5))
+    monkeypatch.setattr(services_archives, "_claim_lease", lambda holder: False)
+    run_due_space_backups()
+    assert not AuditLog.objects.filter(action="operations.failure_alerted").exists()  # the first night
+    BackupArchive.objects.all().update(created_at=timezone.now() - timedelta(days=2))
+    for _tick in range(3):
+        run_due_space_backups()
+    alerts = AuditLog.objects.filter(action="operations.failure_alerted")
+    assert [alert.meta["cause"] for alert in alerts] == ["spaces_missed"]
+    assert "no automatic backup" in render(alerts[0], "backup_failed")["text"]
+    monkeypatch.setattr(services_archives, "_claim_lease", lambda holder: True)
+    for _tick in range(2):
+        run_due_space_backups(limit=3)
+    assert AuditLog.objects.filter(action="operations.failure_recovered").count() == 1
+

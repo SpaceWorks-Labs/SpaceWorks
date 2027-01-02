@@ -1,6 +1,6 @@
 """Adapters translate durable outcomes to redacted incidents, never provider errors."""
 from .mail_retry_policy import HANDED_OVER
-from .operation_failure_policy import safely
+from .operation_failure_policy import is_open, safely
 
 
 def delivery(row):
@@ -61,6 +61,13 @@ def backup(run):
             recovered=recovered, about_space=run.makerspace_id)
     else:
         safely(integration="deployment_backup", kind="backup", event="backup_failed", source=run, recovered=recovered)
+
+
+def spaces_not_backed_up(missed):
+    """One alert for the whole server while spaces go without their night, closed when none does."""
+    if missed != is_open(None, "space_backups_missed", "backup"):
+        safely(integration="space_backups_missed", kind="backup", event="backup_failed",
+            cause="spaces_missed", recovered=not missed)
 
 
 def scheduled_backup_not_started(cause):

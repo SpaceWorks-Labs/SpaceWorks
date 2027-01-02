@@ -6,7 +6,7 @@ the same whether an answer is stored or not, and it names no question.
 """
 from django.utils.translation import gettext
 
-from apps.forms_schema.questions import form_questions, is_versioned
+from apps.forms_schema.questions import form_questions
 from apps.payments.payout_session import full_session, require_full_session
 
 from .registration_answers_read import editable_answers
@@ -22,14 +22,12 @@ def _asked_by(condition):
 
 
 def _private_questions(event):
-    """Sensitive today, or in any earlier version of this form: its answers were given under that promise. A version 1
-    form names no form, so it counts as the successor of every earlier one."""
+    """Sensitive today, or in any earlier form of this event, whatever its form id: an answer given under that promise
+    may still be stored, and a later form may use the question's id again."""
     from .programme.form_models import EventFormRevision
-    form = event.custom_form
-    same = {"schema__form_id": form["form_id"]} if is_versioned(form) else {}
     earlier = EventFormRevision.objects.filter(
-        event_id=event.pk, form_key__in=("registration", "application"), **same).values_list("schema", flat=True)
-    return {question["id"] for schema in (*earlier, form) for question in form_questions(schema) if question.get("sensitive")}
+        event_id=event.pk, form_key__in=("registration", "application")).values_list("schema", flat=True)
+    return {question["id"] for schema in (*earlier, event.custom_form) for question in form_questions(schema) if question.get("sensitive")}
 
 
 def _deciding_questions(event, private):

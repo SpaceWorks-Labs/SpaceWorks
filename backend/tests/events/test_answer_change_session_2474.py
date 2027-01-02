@@ -116,3 +116,19 @@ def test_a_question_that_was_private_keeps_asking_in_a_version_one_form(desk):
     assert pair(phone.patch(url, {"custom_answers": {"team": "New", "allergy": "Milk"}}, format="json")) == REFUSED
     assert phone.patch(url, {"custom_answers": {"team": "New"}}, format="json").status_code == 200
     assert _values(row)["allergy"]["value"] == "Nuts" and _values(row)["team"]["value"] == "New"
+
+
+@pytest.mark.parametrize("sent", ["Milk", None])
+def test_a_private_answer_of_a_replaced_form_keeps_asking(desk, sent):
+    """Another form took its place and uses the question's id again, now as an open question."""
+    space, event, row, staff, url = desk
+    EventFormRevision.objects.create(event=event, form_key="registration", revision=1, created_by=staff,
+                                     schema={**event.custom_form, "form_id": "older", "revision": 1})
+    row.custom_answers = {**row.custom_answers, "form_id": "older", "form_revision": 1}
+    row.save(update_fields=["custom_answers"])
+    reform(event, lambda question: {**question, "sensitive": False})
+    phone = phone_client(staff, space)
+    assert pair(phone.patch(url, _body({"allergy": sent}), format="json")) == REFUSED
+    assert _values(row)["allergy"]["value"] == "Nuts"
+    assert phone.patch(url, _body({"team": "New"}), format="json").status_code == 200
+    assert _values(row)["allergy"]["value"] == "Nuts" and _values(row)["allergy"]["sensitive"] is True

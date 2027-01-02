@@ -108,7 +108,7 @@ def eligible_grants(case, invoke, patch):
 
 
 def discover(case, invoke, patch):
-    """``discover``: 'expiring' inside the local-wall window, 'expired' from the instant on, never both."""
+    """``discover``: 'expiring' inside the local-wall window, 'expired' from the instant on for a week, never both."""
     w = machines_world(case, "disc")
     now = case.now
     other = cert_type(w, "Other")
@@ -123,6 +123,9 @@ def discover(case, invoke, patch):
     assert found(w.end - EDGE) == {(str(on_time.pk), "expiring"), (str(at_edge.pk), "expiring"),
                                    (str(over.pk), "expiring")}
     assert found(w.end) == {(str(on_time.pk), "expired"), (str(at_edge.pk), "expiring"), (str(over.pk), "expiring")}
+    week = w.end + 7 * DAY  # older than that it is no longer news (decision 2464)
+    assert (str(on_time.pk), "expired") in found(week - EDGE)
+    assert str(on_time.pk) not in {subject for subject, _kind in found(week)}
 
 
 def build(case, invoke, patch):
@@ -140,6 +143,8 @@ def build(case, invoke, patch):
     message = invoke(w.space, expired, w.end, None)
     assert (message.event, message.title, message.body) == ("expired", "Build", local_text)
     assert invoke(w.space, expired, w.end - EDGE, None) is None  # not expired yet
+    assert invoke(w.space, expired, w.end + 7 * DAY - EDGE, None).event == "expired"
+    assert invoke(w.space, expired, w.end + 7 * DAY, None) is None  # a week later it is no longer news
     assert invoke(w.space, expiring, w.end - EDGE, None).event == "expiring"
     assert invoke(w.space, expiring, w.end, None) is None  # expired: the advance notice is void
     assert invoke(w.space, reminder("expired", w.end + EDGE), w.end, None) is None  # stale due time

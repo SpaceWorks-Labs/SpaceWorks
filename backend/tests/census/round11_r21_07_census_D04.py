@@ -1,9 +1,11 @@
 """Round 21 shard 07 (decisions 627, 760): live source checks of the contributor / mentor personal notices.
 
-* ``runtime_notices.contribution_recipients``  a duty notice reaches the volunteer only while ``shift.ends_at > now`` (EXCLUSIVE: a shift that ends at the clock is over)
+* ``runtime_notices.contribution_recipients``  a duty notice reaches the volunteer only while ``shift.starts_at > now``, a cancelled duty or office hour its people
+  only while its ``ends_at > now`` (EXCLUSIVE, decision 2464)
 * ``runtime_notices.help_eligible``            a created-help alert stays deliverable only while ``min(event end, expires_at) > now`` (EXCLUSIVE) on an open request
 """
 from types import SimpleNamespace as NS
+from uuid import uuid4
 
 from tests.census.adapters.d04_callables import callable_case
 from tests.census.round11_r17_world_census_D04 import DAY, help_world, probes, set_event_window
@@ -12,16 +14,37 @@ from tests.census.scenarios_census_D04 import key
 
 
 def recipients(invoke, case, patch):
+    from apps.events.contributions.models import EventRoleAssignment
     from apps.events.contributions.models_notices import EventContributorNotice
+    from apps.events.mentoring.models import OfficeHoursBooking
     w = shift_world(case, patch)
-    user, role = new_volunteer(w)
-    shift = add_shift(w, w.end - 2 * HOUR, length=2 * HOUR)  # ends AT ``end``
-    row = EventContributorNotice.objects.create(event=w.event, makerspace=w.space, signup=signup(w, shift, user, role, "approved"),
-                                                kind="week", generation=shift.version, available_at=w.end - DAY)
+
+    def notice(kind, generation, **subject):
+        return EventContributorNotice.objects.create(event=w.event, makerspace=w.space, kind=kind, generation=generation,
+                                                     available_at=w.end - DAY, **subject)
+
+    def duty(kind, starts, state):
+        user, role = new_volunteer(w)
+        shift = add_shift(w, starts, length=2 * HOUR)
+        return notice(kind, shift.version, signup=signup(w, shift, user, role, state)), {user.pk}
+
+    def office_hour():
+        booker, _role = new_volunteer(w)
+        mentor, _role = new_volunteer(w)
+        mentoring = EventRoleAssignment.objects.create(event=w.event, makerspace=w.space, member=mentor, role="mentor",
+                                                       state="approved", approved_by=w.issuer)
+        slot = add_shift(w, w.end - 2 * HOUR, length=2 * HOUR, kind="office_hours", mentor_assignment=mentoring)
+        booking = OfficeHoursBooking.objects.create(event=w.event, makerspace=w.space, slot=slot, booked_by=booker,
+                                                    mentor_assignment=mentoring, operation_uuid=uuid4(), state="cancelled")
+        return notice("cancelled", slot.version, booking=booking), {booker.pk, mentor.pk}
+
+    rows = {"duty that starts at end": duty("week", w.end, "approved"),
+            "cancelled duty that ends at end": duty("cancelled", w.end - 2 * HOUR, "withdrawn"),
+            "cancelled office hour that ends at end": office_hour()}
     for at, live in zip(probes(case)[1], (True, False, False), strict=True):
         freeze(patch, at)
-        assert (tuple(invoke(row)) == (user.pk,)) is live, (case.name, at)
-        assert live or tuple(invoke(row)) == (), (case.name, at)
+        for name, (row, people) in rows.items():
+            assert set(invoke(row)) == (people if live else set()), (case.name, name, at)
 
 
 def help_alert(invoke, case, patch):

@@ -2,8 +2,10 @@
 
 The real purge runs on an empty space. Each ``.delete()`` is expanded by Django's own collector as if every related
 table held a row, so a cascade or a cleared link counts where Django would take it. Locking queries, updates and raw
-deletes count where they run. What the recorder does not see: a write behind ``if rows:`` or inside a loop over rows,
-and rows of other spaces.
+deletes count where they run. A lock that names a kind, a channel or a state is compared with the delete or update it
+was taken for: a narrower lock is a fault. What the recorder does not see: a write behind ``if rows:`` or inside a loop
+over rows, rows of other spaces, a lock narrowed by any other condition, ``Model.save()``, raw ``UPDATE`` and
+``SELECT ... FOR``, advisory locks, and the KEY SHARE an insert takes on its parents.
 """
 import re
 from contextlib import ExitStack, contextmanager
@@ -13,6 +15,7 @@ from unittest.mock import patch
 from django.db import connection
 from django.db.models import PROTECT, RESTRICT, Model, QuerySet
 from django.db.models.deletion import Collector
+from django.db.models.lookups import Exact, In
 from django.db.models.sql.compiler import SQLCompiler
 
 from apps.core.lock_order import LOCK_SUCCESSORS, PK_ORDERED_TABLES, ROW_LOCK_LEVELS
@@ -64,30 +67,62 @@ def _locked_tables(query):
                    if query.alias_refcount[alias] and join.table_name != own)]
 
 
+def _kinds(query):
+    """{column: values} for the conditions on a column of fixed choices, or a ``source_kind``, that every row meets."""
+    found = {}
+    for lookup in () if query.where.connector != "AND" or query.where.negated else query.where.children:
+        column = getattr(getattr(lookup, "lhs", None), "target", None)
+        if isinstance(lookup, (Exact, In)) and column is not None and column.model is query.model and (
+                column.choices or column.name == "source_kind"):
+            values = lookup.rhs if isinstance(lookup, In) else [lookup.rhs]
+            if isinstance(values, (list, tuple, set, frozenset)):
+                found[column.name] = set(values)
+    return found
+
+
+def _not_locked(model, wanted, locks):
+    """The kinds of ``model`` that ``wanted`` covers and no lock of ``locks`` does: {column: values}."""
+    missing = {}
+    for name in {name for lock in locks for name in lock}:
+        if all(name in lock for lock in locks):
+            every = {value for value, _label in model._meta.get_field(name).flatchoices} or {"any other"}
+            if left := wanted.get(name, every) - set().union(*(lock[name] for lock in locks)):
+                missing[name] = left
+    return missing
+
+
 class Recorder:
     def __init__(self):
         self.transactions = []
 
-    def take(self, source, tables):
+    def take(self, source, tables, query=None):
         if not connection.in_atomic_block:
             return
         outer = connection.atomic_blocks[0]
         if not self.transactions or self.transactions[-1][0] is not outer:
             self.transactions.append((outer, []))
-        self.transactions[-1][1].extend((table, source) for table in tables if table in LEVELS)
+        own = (query.model, _kinds(query)) if query is not None else (None, {})
+        self.transactions[-1][1].extend(
+            (table, source, *(own if own[0] and table == own[0]._meta.db_table else (None, {})))
+            for table in tables if table in LEVELS)
 
     def tables(self):
-        return {table for _outer, trace in self.transactions for table, _source in trace}
+        return {table for _outer, trace in self.transactions for table, *_rest in trace}
 
     def faults(self):
         """Every table whose first lock comes after a later level, or takes rows that need PK order without one."""
         found = []
         for _outer, trace in self.transactions:
-            held, highest = set(), (0, "")
-            for table, source in trace:
-                if table in held:
-                    continue
+            held, highest, in_time = set(), (0, ""), {}
+            for table, source, model, kinds in trace:
                 level = LEVELS[table]
+                if level >= highest[0] and source.startswith("lock "):
+                    in_time.setdefault(table, []).append(kinds)
+                if table in held:
+                    if model and level < highest[0] and not source.startswith("lock "):
+                        for name, left in _not_locked(model, kinds, in_time.get(table, [])).items():
+                            found.append(f"{table} was locked in time without {name} {sorted(left)}: {source}")
+                    continue
                 later = min(LOCK_SUCCESSORS.get(table, set()) & held, default="")
                 if level < highest[0]:
                     later = highest[1]
@@ -107,7 +142,7 @@ def record_purge(present=()):
     exists, update, execute = QuerySet.exists, QuerySet.update, SQLCompiler.execute_sql
 
     def delete_all(queryset):
-        recorder.take(f"delete {queryset.model._meta.label}", delete_order(queryset.model))
+        recorder.take(f"delete {queryset.model._meta.label}", delete_order(queryset.model), queryset.query)
         return 0, {}
 
     def delete_one(row, *_args, **_kwargs):
@@ -115,12 +150,12 @@ def record_purge(present=()):
         return 0, {}
 
     def update_rows(queryset, **values):
-        recorder.take(f"update {queryset.model._meta.label}", [queryset.model._meta.db_table])
+        recorder.take(f"update {queryset.model._meta.label}", [queryset.model._meta.db_table], queryset.query)
         return update(queryset, **values)
 
     def execute_sql(compiler, *args, **kwargs):
         if compiler.query.select_for_update:
-            recorder.take(f"lock {compiler.query.model._meta.label}", _locked_tables(compiler.query))
+            recorder.take(f"lock {compiler.query.model._meta.label}", _locked_tables(compiler.query), compiler.query)
         return execute(compiler, *args, **kwargs)
 
     def raw(run, sql, params, many, context):

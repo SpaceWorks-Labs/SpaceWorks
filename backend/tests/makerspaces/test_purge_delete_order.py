@@ -11,7 +11,7 @@ from apps.makerspaces.models import Makerspace
 from apps.makerspaces.module_purge import purge_module
 from apps.makerspaces.module_purge_plans import PLANS as MODULES
 from apps.makerspaces.module_registry import core_module_keys
-from tests.makerspaces.purge_order_recorder import record_purge
+from tests.makerspaces.purge_order_recorder import LEVELS, record_purge
 
 pytestmark = pytest.mark.django_db(transaction=True)
 
@@ -51,9 +51,37 @@ def test_a_purge_without_its_early_locks_is_noticed(space, root, monkeypatch):
         "machines_machineservicerequest", "machines_servicequeue"]
 
 
-def test_the_purge_of_a_whole_space_keeps_the_lock_order(space, root):
+def test_a_lock_of_too_few_channels_is_noticed(space, root, monkeypatch):
+    from apps.integrations import notification_privacy
+    lock = notification_privacy.lock_channel_purge_settings
+    monkeypatch.setattr(notification_privacy, "lock_channel_purge_settings", lambda space, *_all: lock(space, "sms", "whatsapp"))
+    _archive(space)
+    with record_purge(present=(ReimbursementProgramme,)) as recorder:
+        lifecycle.purge(space, root)
+    assert [fault.split(" was ")[0] for fault in recorder.faults()] == ["integrations_channelconfiguration"]
+
+
+def _archive(space):
     Makerspace.objects.filter(pk=space.pk).update(archived_at=timezone.now())
+    space.refresh_from_db()
+
+
+def test_the_purge_of_a_whole_space_keeps_the_lock_order(space, root):
+    _archive(space)
+    with record_purge(present=(ReimbursementProgramme,)) as recorder:
+        lifecycle.purge(space, root)
+    assert not (faults := recorder.faults()), "\n".join(faults)
+
+
+def test_the_purge_of_an_aborted_import_keeps_the_lock_order(space, root, monkeypatch):
+    monkeypatch.setattr("apps.tenant_migration.aborted_import_purge.require_signed_abort", lambda _space: None)
+    Makerspace.objects.filter(pk=space.pk).update(lifecycle_state=Makerspace.LifecycleState.ABORTED)
     space.refresh_from_db()
     with record_purge(present=(ReimbursementProgramme,)) as recorder:
         lifecycle.purge(space, root)
     assert not (faults := recorder.faults()), "\n".join(faults)
+    # The accounts the import created are locked with the acting one, before the first row of a later level.
+    tables = [(source, table) for _outer, trace in recorder.transactions for table, source, *_ in trace]
+    later = next(n for n, (_source, table) in enumerate(tables) if LEVELS[table] > LEVELS["accounts_user"])
+    assert "lock accounts.User" in dict(tables[:later])
+    assert "lock accounts.User" not in dict(tables[later:])

@@ -197,7 +197,7 @@ def missed_night(case, patch):
 
 
 def overview(case, patch):
-    """A space is missed when its last nightly, and its creation, are older than the window."""
+    """A space is missed when its last nightly, and its creation, are older than the window; not while it moves."""
     from apps.backup import space_backup_schedule as module
     now = case.bounds[1]
     freeze(patch, now)
@@ -213,7 +213,9 @@ def overview(case, patch):
     patch.setattr(module, "upload_pause_minutes", lambda: 1)
     patch.setattr(module, "servable_queryset", lambda: Rows([
         space(1, limit - EDGE), space(2, limit), space(3, limit + EDGE), space(4, None),
-        space(5, None, created=limit)]))
+        space(5, None, created=limit), space(6, None)]))  # 6 is moving
+    patch.setattr(module, "moving_ids", lambda: {6})
+    patch.setattr(module, "stopped_move_ids", lambda: set())
     patch.setattr(Rows, "order_by", lambda self, *names: self)
     yield (), {}, 2, lambda got: got["spaces_missed"]
 

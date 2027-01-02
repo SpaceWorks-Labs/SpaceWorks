@@ -138,7 +138,7 @@ def _selected_disposition(model, field, source, rule, selector):
     from .target_projection import TARGET_FIELD_PROJECTION
 
     target = TARGET_FIELD_PROJECTION.get((model._meta.label, field.name))
-    if target is not None and target.condition is not None and condition_matches(target.condition, source):
+    if target is not None and condition_matches(target.condition, source):
         if AuthorityDisposition.RESET in rule.dispositions:
             return AuthorityDisposition.RESET
     # D1 source filtering has already retained only the preserving branch for these

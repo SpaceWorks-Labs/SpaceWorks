@@ -127,8 +127,7 @@ def test_a_closed_space_gets_an_answer_and_a_space_that_left_is_not_written(monk
     lab = space("writes-lab")
     features = [key for key in lab.enabled_features if not key.startswith("events")]
     lab.enabled_features = sorted({*features, "staff.invitations"})
-    lab.enabled_modules = sorted({*lab.enabled_modules, "inventory", "hardware_requests", "stocktake",
-                                  "stock_transfers", "bulk_import"})
+    lab.enabled_modules = sorted({*lab.enabled_modules, "stocktake", "stock_transfers", "bulk_import"})
     lab.save(update_fields=["enabled_features", "enabled_modules"])
     _root, client = super_client()
     url, body = write(lab, client)

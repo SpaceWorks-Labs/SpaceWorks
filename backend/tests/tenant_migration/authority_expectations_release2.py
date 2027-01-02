@@ -16,7 +16,7 @@ RELEASE2_EXPECTED = {
     ('makerspaces.Makerspace', 'public_closed_notice'): (D.PRESERVE,),
     ('makerspaces.Makerspace', 'public_reopens_on'): (D.PRESERVE,),
     ('makerspaces.Makerspace', 'accessibility_notes'): (D.PRESERVE,),
-    ('makerspaces.MakerspaceMembership', 'track'): (D.PRESERVE, D.RESET,),
+    ('makerspaces.MakerspaceMembership', 'track'): (D.PRESERVE,),
     ('makerspaces.MakerspaceSecurityPolicy', 'values'): (D.PRESERVE,),
     ('notifications.NotificationInboxRow', 'archived_on'): (D.DROP,),
     ('notifications.NotificationInboxRow', 'snoozed_until'): (D.DROP,),

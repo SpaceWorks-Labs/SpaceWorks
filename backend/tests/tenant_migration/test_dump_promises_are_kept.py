@@ -35,10 +35,7 @@ STAFF_TRACK = {("makerspaces.MakerspaceMembership", name) for name in ("role", "
 WHOLE_ROW = {"apiclients.ApiKeyRequest", "integrations.NotificationDestination", "integrations.DestinationCategoryScope",
              "integrations.DestinationMachineScope", "integrations.DestinationMachineTypeScope"}
 REQUEST_STATE = ("makerspaces.MembershipRequest", "state")
-# Sentences that the code cannot follow as they stand. They wait for an answer; nothing may join them quietly.
-UNDECIDED = {
-    ("makerspaces.MakerspaceMembership", "track"): "A revoked staff row of a stub keeps its track, as history."}
-BY_PERSON = {edge for edge in MIXED if edge[0] in OF_A_PERSON} - STAFF_TRACK - BY_TARGET_RULE - set(UNDECIDED)
+BY_PERSON = {edge for edge in MIXED if edge[0] in OF_A_PERSON} - STAFF_TRACK - BY_TARGET_RULE
 # Words of a removal in a rule that only keeps: the part that goes is another field or table, or is named here.
 REMOVAL = re.compile(r"stub|full[- ]user|\bresets?\b|\bdrop|(?:not|never) travel|never do\b|(?:do|does) not\b|blank|clear"
                      r"|remov|fresh consent|only carried", re.I)
@@ -72,7 +69,7 @@ def _two_people():
 
 
 def test_every_conditional_promise_has_a_rule():
-    assert MIXED == (BY_TARGET_RULE | BY_PERSON | STAFF_TRACK | set(UNDECIDED) | {REQUEST_STATE}
+    assert MIXED == (BY_TARGET_RULE | BY_PERSON | STAFF_TRACK | {REQUEST_STATE}
                      | {edge for edge in MIXED if edge[0] in WHOLE_ROW})
     assert {label for label, _name in BY_PERSON} == set(OF_A_PERSON) - {"makerspaces.MakerspaceMembership"}
 

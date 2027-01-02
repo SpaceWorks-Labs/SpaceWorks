@@ -3,9 +3,9 @@
 Both new models are DROPPED (data_export `classification_unified_accounts` gives the
 reason). New columns:
 
-* `MakerspaceMembership.track` -- staff-track rows ARE the tenant's staff authority, so
-  the track travels exactly like `role`: preserved for tenant staff, reset to community
-  for foreign provenance. U-D's importer applies it.
+* `MakerspaceMembership.track` -- staff-track rows ARE the tenant's staff authority. The
+  track travels as recorded: a live staff row makes its person travel in full, and a staff
+  row that is no longer live stays one, as history.
 * `User.merged_into/merged_at` -- a merge alias is deployment-local; shells travel as
   inert provenance and the target import re-establishes the alias (U-D).
 """
@@ -28,8 +28,8 @@ EXTRA_FIELDS = {
 def authority_entries(authority, disposition):
     return (
         (("makerspaces.MakerspaceMembership", "track"), authority(
-            (disposition.PRESERVE, disposition.RESET),
-            "Staff-track rows are tenant staff authority; foreign provenance resets to community.",
+            disposition.PRESERVE,
+            "The track travels as recorded: a live staff row makes its person travel in full, an ended one is history.",
         )),
         *((("accounts.User", field), authority(
             disposition.RESET, "Merge aliases are deployment-local; the target import re-establishes shells.",
@@ -40,7 +40,7 @@ def authority_entries(authority, disposition):
 # authorization input for the portable-import drift guard (`authority_guards`).
 AUTHORITY_DECLARATIONS = {
     ("makerspaces.MakerspaceMembership", "track"): (
-        "Staff-track rows are tenant staff authority; the import preserves tenant staff tracks and "
-        "resets foreign provenance to community."
+        "Staff-track rows are tenant staff authority; the import keeps the track, and the staff row of a "
+        "person whose roles are not kept arrives revoked."
     ),
 }

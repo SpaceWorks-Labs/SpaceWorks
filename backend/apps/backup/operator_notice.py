@@ -37,10 +37,11 @@ def superadmin_emails():
     ).exclude(email="").values_list("email", flat=True) if email.strip()]
 
 
-def notify_superadmins(subject, text, *, event, wait=0, emails=None, **source):
+def notify_superadmins(subject, text, *, event, wait=0, emails=None, queued=False, **source):
     """Mail each superadmin, or only ``emails``; count only what a mail server took.
 
-    ``wait`` gives a worker that many seconds.
+    ``wait`` gives a worker that many seconds. ``queued`` keeps the text with the mail, so the outbox sends it again
+    after a failure (not with encrypted platform mail, which is never stored).
     """
     from apps.integrations.dispatch import dispatch_email
     logs = []
@@ -48,7 +49,7 @@ def notify_superadmins(subject, text, *, event, wait=0, emails=None, **source):
         try:
             logs.append(dispatch_email(to_email=email, subject=subject, text_body=text, makerspace=None,
                            connection="platform", stream="governance", event=event, audience="superadmin",
-                           persist_body=False, sync=True, **source))
+                           persist_body=queued, sync=not queued, **source))
         except Exception as exc:  # no exception text: provider errors can carry addresses
             note_failure("backup.notify_superadmins", exc)
             logger.warning(f"{event}_failed")

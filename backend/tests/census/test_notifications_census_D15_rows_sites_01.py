@@ -14,7 +14,7 @@ SITES = (
     ('apps/accounts/staff_invitation_delivery.py::_tell_rooms', ('2417985d3b1fd53073b5be6501875f19de26c18fbe8d752aea40dae1e306921c', ('apps.integrations.notify.notify_lifecycle',))),
     ('apps/accounts/staff_invitation_delivery.py::deliver', ('d9f2be02ff94d56c25f2101963003cb8f32644a88a6fb9c3f22b35c33ed6b3b8', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/accounts/staff_role_notices.py::_emit', ('c18a8936feb82ddebac08d49c4923590d39512fdc9dd08f80509330e3715c9b2', ('apps.integrations.notification_outbox.emit',))),
-    ('apps/backup/operator_notice.py::notify_superadmins', ('5afdd71a697378f5088267eb10c3f0cdf9ce28b50ed5de9bdf4bdbe24d90fdc7', ('apps.integrations.dispatch_outbox.dispatch_email',))),
+    ('apps/backup/operator_notice.py::notify_superadmins', ('11178f1320ca00d34ff817049a515211c7893cbb91b69d09ecb9e3ab47b6ee7c', ('apps.integrations.dispatch_outbox.dispatch_email',))),
     ('apps/bookings/broadcasts_personal.py::emit_personal', ('4cc16541c11f0259552e9e754bdbcfa389c11438739a77434edc83a8726f84b1', ('apps.integrations.notification_outbox.emit',))),
     ('apps/bookings/notification_outcomes.py::notify', ('f230ebfe68cee58fe8645785673acfb86f30d9e95d62ea397c76fef4840b1f6b', ('apps.integrations.notification_outbox.emit',))),
     ('apps/bookings/notification_owner_mailbox.py::notify_owner', ('535c78fba93666b5a338caace96d9f96b62072257d0ff6184aa58980e3678eb0', ('apps.integrations.dispatch_outbox.dispatch_email',))),

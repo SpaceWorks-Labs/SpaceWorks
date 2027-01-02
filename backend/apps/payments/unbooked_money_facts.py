@@ -21,6 +21,8 @@ class Money:
     handles: Q
     sibling: bool = False  # a second report of money another event books
     once: str = ""
+    intent: str = ""  # a refund or dispute names its PaymentIntent, not the ids we put on it
+    account: str = ""  # the connected account that sent it
 
 
 def _capture(provider, capture_id):
@@ -59,7 +61,8 @@ def stripe_money(event):
     if not event_id or not reference:
         return None
     return Money(Payment.Provider.STRIPE, kind, event_id, str(reference), int(amount or 0),
-                 str(_value(obj, "currency") or ""), _value(obj, "metadata") or {}, handles, sibling, event_id)
+                 str(_value(obj, "currency") or ""), _value(obj, "metadata") or {}, handles, sibling, event_id,
+                 str(intent or ""), str(_value(event, "account") or ""))
 
 
 def razorpay_money(event):

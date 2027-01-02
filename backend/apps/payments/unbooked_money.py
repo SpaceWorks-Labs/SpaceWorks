@@ -4,8 +4,10 @@ Two cases. A signed money event that matches no payment is answered as before an
 notice per provider event: to the space's finance staff, or to the platform operator when no space is known. For a
 space that has moved to another server the event stays refused, and the operator of this server is told once.
 Only events that carry our payment or space id count: a shared provider account also reports other apps' money.
+A Stripe dispute or dashboard refund carries none of its own, so its PaymentIntent is asked (``unbooked_identify``).
 """
 
+import logging
 from functools import wraps
 
 from django.db import transaction
@@ -16,13 +18,18 @@ from apps.accounts import rbac
 from apps.audit import services as audit
 from apps.audit.models import AuditLog
 from apps.core.lock_order import lock_makerspace
+from apps.makerspaces.models import Makerspace
 from apps.payments.models import Payment, ProcessedStripeEvent
 from apps.payments.money import minor_unit_exponent
 from apps.payments.provider_values import provider_value as _value
 from apps.payments.unbooked_money_facts import razorpay_money, stripe_money  # noqa: F401  (callers import here)
 from apps.space_controls.write_policy import ARCHIVED_SETTLEMENT, BOTH, permitted
+from apps.tenant_rls.context import capability_context
 from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
+
+
+logger = logging.getLogger(__name__)
 
 
 def _digits(metadata, key):
@@ -34,9 +41,27 @@ def ours(money):
     return any(_digits(money.metadata, key) is not None for key in ("payment_id", "makerspace_id"))
 
 
+def _everywhere():
+    """The platform-wide read path: row security would otherwise hide every other space. Only existence is asked."""
+    return capability_context("notification_fanout", label="payments.unbooked_money")
+
+
+def names_another_space(makerspace, money):
+    """A shared provider account sends each space the other's money: that space is told, not this one."""
+    named = _digits(money.metadata, "makerspace_id")
+    if makerspace is None or named is None or named == makerspace.pk:
+        return False
+    with _everywhere():
+        return Makerspace.objects.filter(pk=named).exists()  # an id from another server names nobody here
+
+
 def _known(money):
     """Whether some payment here already holds this money's provider ids, in whichever space."""
-    rows = Payment.objects.filter(provider=money.provider)
+    with _everywhere():
+        return _holds(Payment.objects.filter(provider=money.provider), money)
+
+
+def _holds(rows, money):
     if money.handles and rows.filter(money.handles).exists():
         return True
     if not money.sibling:
@@ -48,11 +73,43 @@ def _known(money):
                        makerspace_id=_digits(money.metadata, "makerspace_id")).exclude(no_handle).exists()
 
 
+def _disputed_here(makerspace, money):
+    """A dispute of money this space holds that the ledger did not take, such as a second capture of a charge."""
+    if money.kind != "disputed" or makerspace is None or not money.handles:
+        return False
+    return rbac.scope_notification_policy(Payment.objects.all(), makerspace_id=makerspace.pk).filter(
+        money.handles, provider=money.provider).exists()
+
+
 @permitted(BOTH | {ARCHIVED_SETTLEMENT})
 def report_unbooked(makerspace, money, *, matched=False):
     """Call where no payment (or, with ``matched``, no refund record) took this money."""
-    if money is None or (not matched and (not ours(money) or _known(money))):
+    if money is None:
         return
+    if matched or _disputed_here(makerspace, money):
+        return tell(makerspace, money)
+    if names_another_space(makerspace, money) or _known(money):
+        return leave_trace(money)
+    if ours(money):
+        return tell(makerspace, money)
+    if money.provider == Payment.Provider.STRIPE and money.kind != "paid" and makerspace is not None:
+        from apps.payments.unbooked_identify import ask
+        return ask(makerspace, money)
+    leave_trace(money)
+
+
+def leave_trace(money):
+    """No notice (it is another space's, or another system's), but a refund or dispute never goes without a line."""
+    if money.kind != "paid":
+        # In the message itself: the plain log format writes no extra fields.
+        logger.warning(
+            "payment_money_unmatched provider=%s kind=%s event=%s reference=%s amount_minor=%s currency=%s",
+            money.provider, money.kind, money.event_id, money.reference, money.amount_minor, money.currency)
+
+
+@permitted(BOTH | {ARCHIVED_SETTLEMENT})
+def tell(makerspace, money):
+    """One audit entry and notice per provider event."""
     with transaction.atomic():
         if makerspace is None:
             if AuditLog.objects.filter(action="payment.money_unbooked", makerspace__isnull=True,
@@ -109,7 +166,8 @@ def _tell_staff(makerspace, money):
 def _tell_operator(title, body):
     def send():
         from apps.backup.operator_notice import notify_superadmins
-        notify_superadmins(title, body, event="payment_money_unbooked")
+        # Through the outbox, so a mail server that fails now is tried again.
+        notify_superadmins(title, body, event="payment_money_unbooked", queued=True)
     transaction.on_commit(send, robust=True)
 
 

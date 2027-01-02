@@ -142,6 +142,9 @@ TASK_INTERNAL_PARTICIPANTS = {
     "apps.integrations.notification_tasks.sweep_notification_outbox": (
         "Enqueues tenant-resolved delivery tasks; media cleanup uses per-tenant skip-and-count gates."
     ),
+    "apps.payments.tasks.identify_unbooked_task": (
+        "Reads Stripe outside any transaction; its notice takes the tenant write boundary before writing."
+    ),
     "apps.payments.tasks.issue_missing_bills_task": "Bill recovery gates each tenant before discovering or issuing documents.",
     "apps.payments.tasks.rebuild_refund_cases_task": "Refund-case rebuild gates each tenant before discovering or opening cases.",
     "apps.payments.tasks.run_gateway_poll_task": "Gateway poll gates each tenant before reading providers or settling a capture.",

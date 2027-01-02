@@ -82,9 +82,27 @@ def create_checkout_session(
         options["stripe_account"] = source.connected_account_id
     if idempotency_key:
         options["idempotency_key"] = idempotency_key
-    return build_client(source).v1.checkout.sessions.create(
-        params=params, **({"options": options} if options else {})
-    )
+    create = build_client(source).v1.checkout.sessions.create
+    extra = {"options": options} if options else {}
+    try:
+        return create(params=params, **extra)
+    except _stripe_module().IdempotencyError:
+        # A page asked for before the update, whose answer never reached us, is held under this key without the
+        # charge's metadata. The same key in that form returns that page; a new key could open a second one.
+        before = _without_intent_metadata(params)
+        if before is None:
+            raise
+        return create(params=before, **extra)
+
+
+def _without_intent_metadata(params):
+    """The request as it was sent before decision 2464, or None when this one does not differ from it."""
+    intent = params.get("payment_intent_data") or {}
+    if "metadata" not in intent:
+        return None
+    rest = {key: value for key, value in intent.items() if key != "metadata"}
+    before = {key: value for key, value in params.items() if key != "payment_intent_data"}
+    return {**before, "payment_intent_data": rest} if rest else before
 
 
 def create_payment_intent(makerspace_or_settings, *, idempotency_key, **params):

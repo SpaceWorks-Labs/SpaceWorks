@@ -1,4 +1,6 @@
 """Money a provider reports that matches no payment, or a space that has moved away, reaches a person."""
+from unittest import mock
+
 import pytest
 from django.urls import reverse
 
@@ -99,3 +101,123 @@ def test_an_unsigned_delivery_to_a_moved_space_tells_nobody():
     url = reverse("stripe-webhook", args=[space.public_code])
     assert not 200 <= _post_stripe(url, event, "whsec_wrong").status_code < 300
     assert not _entries("payment.money_for_moved_space").exists()
+
+
+def _succeeded(space, payment):
+    Payment.objects.filter(pk=payment.pk).update(status=Payment.Status.PAID_ONLINE, stripe_payment_intent_id="pi_old")
+
+
+def test_a_dispute_of_an_older_payment_without_our_ids_is_found_by_its_intent():
+    from apps.payments.models import PaymentDispute
+
+    space, payment, _deliver = _debt("donation", "older-dispute")
+    _succeeded(space, payment)
+    event = _stripe_event("evt_old_dp", "charge.dispute.created", {
+        "id": "dp_old", "payment_intent": "pi_old", "status": "needs_response", "amount": 100,
+        "currency": "inr", "metadata": {}})
+    url = reverse("stripe-webhook", args=[space.public_code])
+    assert _post_stripe(url, event).status_code == 200
+    assert PaymentDispute.objects.filter(payment=payment).exists()
+    assert not _entries("payment.money_unbooked").exists()
+
+
+def _dispute(intent, event_id="evt_else", event_type="charge.dispute.created"):
+    """As Stripe sends it: the dispute's own metadata is empty, whatever the payment carried."""
+    return _stripe_event(event_id, event_type, {
+        "id": "du_" + event_id, "charge": "ch_" + event_id, "payment_intent": intent, "metadata": {},
+        "amount": 100, "currency": "inr", "status": "needs_response", "reason": "fraudulent"})
+
+
+def _deliver_with_intent(space, event, answer):
+    """``answer``: the intent's metadata, or an error Stripe raises."""
+    kwargs = {"side_effect": answer} if isinstance(answer, Exception) else {"return_value": {"metadata": answer}}
+    with mock.patch("apps.payments.unbooked_identify.retrieve_payment_intent", **kwargs) as read:
+        url = reverse("stripe-webhook", args=[space.public_code])
+        assert _post_stripe(url, event).status_code == 200
+    return read
+
+
+def _lines(caplog):
+    return [r.getMessage() for r in caplog.records
+            if r.name == "apps.payments.unbooked_money" and r.getMessage().startswith("payment_money_unmatched")]
+
+
+def test_a_dispute_whose_intent_names_our_space_is_told():
+    space, _payment, _deliver = _debt("donation", "dispute-ours")
+    read = _deliver_with_intent(space, _dispute("pi_lost"), {"payment_id": "999999", "makerspace_id": str(space.pk)})
+    assert read.call_args.args[1] == "pi_lost" and read.call_count == 1
+    assert _entries().get().meta["kind"] == "disputed"
+    assert Notification.objects.filter(makerspace=space, event="payment.money_unbooked").count() == 1
+
+
+def test_a_dispute_that_cannot_be_read_is_told():
+    space, _payment, _deliver = _debt("donation", "dispute-unreadable")
+    _deliver_with_intent(space, _dispute("pi_lost"), TimeoutError())
+    assert _entries().count() == 1
+
+
+@pytest.mark.parametrize("event_type,obj,answer", [
+    ("charge.refunded", {"id": "ch_x", "payment_intent": "pi_elsewhere", "amount_refunded": 100}, {}),
+    ("charge.refunded", {"id": "ch_x", "payment_intent": "pi_elsewhere", "amount_refunded": 100}, TimeoutError()),
+    ("charge.dispute.created", {"id": "dp_x", "payment_intent": "pi_elsewhere", "amount": 100}, {}),
+])
+def test_money_probably_from_another_system_leaves_a_log_line_and_no_notice(event_type, obj, answer, caplog):
+    space, _payment, _deliver = _debt("donation", "shared-account")
+    before = Notification.objects.count()
+    event = _stripe_event("evt_else", event_type, {**obj, "currency": "inr", "metadata": {}})
+    with caplog.at_level("WARNING", logger="apps.payments.unbooked_money"):
+        _deliver_with_intent(space, event, answer)
+    lines = _lines(caplog)
+    assert len(lines) == 1 and "evt_else" in lines[0] and "pi_elsewhere" in lines[0]
+    assert Notification.objects.count() == before
+    assert not _entries().exists()
+
+
+def test_an_event_that_names_another_space_here_is_left_to_that_space(caplog):
+    from tests.audit_mac_helpers import make_space
+
+    space, _payment, _deliver = _debt("donation", "shared-two")
+    other = make_space("shared-other")
+    notes = {"payment_id": "999999", "makerspace_id": str(other.pk)}
+    event = _stripe_event("evt_theirs", "charge.refunded", {
+        "id": "ch_t", "payment_intent": "pi_theirs", "amount_refunded": 100, "currency": "inr", "metadata": notes})
+    with caplog.at_level("WARNING", logger="apps.payments.unbooked_money"):
+        url = reverse("stripe-webhook", args=[space.public_code])
+        assert _post_stripe(url, event).status_code == 200
+    assert len(_lines(caplog)) == 1 and not _entries().exists()
+
+
+def test_the_operators_mail_goes_through_the_outbox():
+    from apps.payments.unbooked_money import _tell_operator
+
+    with mock.patch("apps.backup.operator_notice.notify_superadmins") as send:
+        _tell_operator("t", "b")
+    assert send.call_args.kwargs["queued"] is True
+
+
+def test_a_dispute_of_money_held_here_that_the_ledger_cannot_take_is_told():
+    space, payment, _deliver = _debt("donation", "second-capture")
+    # Booked under another account type than this webhook serves, so the ledger lookup misses it.
+    Payment.objects.filter(pk=payment.pk).update(
+        status=Payment.Status.PAID_ONLINE, stripe_payment_intent_id="pi_held",
+        stripe_provider=Payment.StripeProvider.CONNECT, stripe_connected_account_id="acct_x")
+    event = _stripe_event("evt_held", "charge.dispute.created", {
+        "id": "dp_h", "payment_intent": "pi_held", "amount": 100, "currency": "inr", "metadata": {}})
+    url = reverse("stripe-webhook", args=[space.public_code])
+    assert _post_stripe(url, event).status_code == 200
+    assert _entries("payment.money_unbooked").count() == 1
+
+
+def test_a_moved_spaces_connect_money_that_matches_nothing_is_told_to_the_operator_once():
+    space, payment, _deliver = _connect_debt("moved-nomatch")
+    account = "acct_MovedNoMatch1"
+    from apps.payments.models import MakerspacePaymentSettings
+
+    MakerspacePaymentSettings.objects.update_or_create(makerspace=space, defaults={"connect_account_id": account})
+    _closed_gate(space, "migrated_out")
+    notes = {"payment_id": str(payment.pk), "makerspace_id": str(space.pk)}
+    event = _stripe_event("evt_nm", "checkout.session.completed", _session("cs_unmatched", notes), account=account)
+    for _again in range(2):
+        response = _post_stripe(reverse("stripe-connect-webhook"), event, "whsec_connect")
+        assert not 200 <= response.status_code < 300
+    assert _entries("payment.money_for_moved_space").count() == 1

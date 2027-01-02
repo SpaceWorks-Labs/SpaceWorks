@@ -62,7 +62,7 @@ def has_any_org_authority(actor, *, include_paused=False) -> bool:
     ).exists()
 
 
-def _org_actions_for(actor, makerspace_id) -> set:
+def _org_actions_for(actor, makerspace_id, *, any_space_state=False) -> set:
     """Return actions active organization grants confer in one makerspace.
 
     Grants reach every servable linked makerspace; the servability filter lives in
@@ -72,7 +72,7 @@ def _org_actions_for(actor, makerspace_id) -> set:
         return set()
     granted = set()
     memberships = _organization_authority_memberships(
-        actor, makerspace_ids=[makerspace_id]
+        actor, makerspace_ids=[makerspace_id], any_space_state=any_space_state
     ).select_related("organization")
     for membership in memberships:
         granted.update(actions_for_organization_membership(membership))

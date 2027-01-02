@@ -35,7 +35,7 @@ def grants(monkeypatch):
     monkeypatch.setattr(scope, "membership_feature_on", lambda *_a: True)
     monkeypatch.setattr(scope, "is_platform_superadmin", lambda _user: False)
     monkeypatch.setattr(scope, "_grouping_rules", lambda *_a: None)
-    monkeypatch.setattr(rbac_organizations, "_org_actions_for", lambda *_a: set(held))
+    monkeypatch.setattr(rbac_organizations, "_org_actions_for", lambda *_a, **_k: set(held))
     monkeypatch.setattr(scope.rbac, "can", lambda _user, action, _space: action in held)
     return held
 
@@ -98,7 +98,7 @@ def test_the_routes_refuse_an_unrelated_grant_and_accept_the_right_one(route, me
     body = {"admin-plan-units": {"unit_ids": []}, "admin-membership-plans": {
         "name": "Second", "slug": "second", "interval": "monthly", "amount": "0.000", "currency": "usd"}}.get(route, {})
     granted = {Action.VIEW_INVENTORY}
-    monkeypatch.setattr(rbac_organizations, "_org_actions_for", lambda *_a: set(granted))
+    monkeypatch.setattr(rbac_organizations, "_org_actions_for", lambda *_a, **_k: set(granted))
     call = getattr(authenticated_client(lead), method)
     assert refused(call(reverse(route, kwargs=kwargs), body, format="json"))
     granted.add(right)

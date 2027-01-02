@@ -74,14 +74,10 @@ def holds_right(actor, makerspace_id, action):
     """The rbac derivation (own staff role, or through an organization), whatever the space's state."""
     from apps.accounts import rbac
     from apps.accounts.rbac_memberships import _membership_for
-    from apps.accounts.rbac_organizations import _organization_authority_memberships
+    from apps.accounts.rbac_organizations import _org_actions_for
 
     granted = rbac.actions_for_membership(_membership_for(actor, makerspace_id))
-    for row in _organization_authority_memberships(
-        actor, makerspace_ids=[makerspace_id], any_space_state=True,
-    ).select_related("organization"):
-        granted |= rbac.actions_for_organization_membership(row)
-    return action in granted
+    return action in granted | _org_actions_for(actor, makerspace_id, any_space_state=True)
 
 
 def reads_paused_object(actor, match, declaration, targets):

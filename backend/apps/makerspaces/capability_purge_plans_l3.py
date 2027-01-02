@@ -35,6 +35,7 @@ def _programme_keys(space, add):
     _programmes_list, cards = _programmes(space)
     for key in cards.exclude(photo_object_key="").values_list("photo_object_key", flat=True):
         add(key)
+        add(f"staging/{key}")
 
 
 def _event_cards(space):
@@ -61,6 +62,7 @@ def _event_keys(space, add):
     cards, _designs = _event_cards(space)
     for key in cards.exclude(photo_object_key="").values_list("photo_object_key", flat=True):
         add(key)
+        add(f"staging/{key}")
 
 
 def plans(plan):

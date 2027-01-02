@@ -19,6 +19,8 @@ def collect_card_keys(makerspace, add, *, include_coordination=True):
         for key in model.objects.filter(makerspace=makerspace).exclude(photo_object_key="").values_list(
                 "photo_object_key", flat=True):
             add(key)
+            if include_coordination:
+                add(f"staging/{key}")
     if include_coordination:
         for job in CardJob.objects.filter(makerspace=makerspace).only("result_key", "parts"):
             add(job.result_key)

@@ -124,3 +124,24 @@ def test_a_file_left_out_by_every_capture_leaves_its_row_out_too(space):
 def test_a_capture_filter_on_a_state_is_known_to_the_row_rules(space):
     """These rows change on arrival (`row_planning.final_row`, `_close_conditional_rows`); a new one needs a rule first."""
     assert _filtered(lambda: _move(space), "state") == SKIPPED_STATES
+
+
+def test_a_purge_names_the_upload_copy_of_a_face_or_a_repair_photo_too(space, django_user_model):
+    """No database rule forbids a photo whose upload copy was never cleaned up, so both are deleted."""
+    from apps.maintenance.models import IssuePhoto, IssueReport
+    from apps.makerspaces.models import MemberCard
+    from apps.makerspaces.module_purge_collectors_membership import membership_private_keys
+
+    issue = IssueReport.objects.create(makerspace=space, area="machines", subject_type="machine", title="Broken belt")
+    IssuePhoto.objects.create(issue=issue, stage="reported", object_key="repairs/1/a.png", content_type="image/png",
+                              size_bytes=9)
+    MemberCard.objects.create(makerspace=space, card_number=1, photo_object_key="member-cards/1/a.png",
+                              photo_content_type="image/png", photo_size_bytes=9, photo_consent_at="2027-01-01T00:00Z",
+                              photo_consent_version="v1")
+    files = {"repairs/1/a.png", "member-cards/1/a.png"}
+    both = files | {f"staging/{key}" for key in files}
+    assert both <= set(collect_private_object_keys(space))
+    assert both & set(collect_private_object_keys(space, include_coordination=False)) == files
+    module = []
+    membership_private_keys(space, module.append)
+    assert set(module) == {"member-cards/1/a.png", "staging/member-cards/1/a.png"}

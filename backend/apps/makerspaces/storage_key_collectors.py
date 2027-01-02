@@ -34,7 +34,7 @@ def collect_private_object_keys(makerspace, *, include_coordination=True):
     ):
         for key in model.objects.filter(**lookup).values_list("object_key", flat=True):
             add(key)
-            if model is EvidencePhoto and include_coordination and key:
+            if model in (EvidencePhoto, IssuePhoto) and include_coordination and key:
                 from apps.evidence.storage import staging_key
                 add(staging_key(key))
     collect_service(makerspace, add)

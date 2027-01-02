@@ -37,6 +37,7 @@ def membership_private_keys(makerspace, add):
     for key in MemberCard.objects.filter(makerspace=makerspace).values_list("photo_object_key", flat=True):
         if key:
             add(key)
+            add(f"staging/{key}")
     from apps.makerspaces.storage_keys_application_files import collect_application_file_keys
     collect_application_file_keys(makerspace, add)  # decision 989: applicants' private documents
 

@@ -16,7 +16,7 @@ WRITERS = (
     ('apps/accounts/account_purge.py::_finish_global', '33865f85ee9ed6f07a73c4ddf928020378e86a5fa7935fc0e38ca567ab8e865f'),
     ('apps/accounts/account_purge.py::_finish_tenant', 'bd0a8a700eafe01c86cae72acf3b0d3e90363e032934251b944b076790b70227'),
     ('apps/accounts/account_purge.py::_scrub', '2a24c6042d9393fd404bb49f7bfe476897be22b2f0a302e393b0b2bb06eb9857'),
-    ('apps/accounts/account_purge.py::purge_account', 'fd4d80ce3d4700b99bb772dcfc2dabd9892bb6197aed417e2306f0c33ca844cc'),
+    ('apps/accounts/account_purge.py::purge_account', '4e056783ef2614a0f5fa4f138407bd9d541ebb8ecb338b9333cea839bfdfbba4'),
     ('apps/accounts/account_purge_objects.py::delete_bytes', 'ceda32cba6b0f4e92ae00c92c2abc34f48b498069fe035385275393a684f46c4'),
     ('apps/accounts/account_purge_objects.py::drain', '7db8cb438b5ccbe1cfebec9fdf6a636e49216d0aa4e6e3dbc4383f8599d3b7f4'),
     ('apps/accounts/account_purge_objects.py::release_quota', '5284e39b15af1a9995f232cebdeac35e0ea307f072450c01951a357440099a2c'),

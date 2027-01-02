@@ -12,7 +12,7 @@ WRITERS = (
     ('apps/encryption/management/commands/bind_pii_search_key.py::Command.handle', 'fd5af8cb8fc80a0f732d3cb43da1a3d0b0d3b785502b16fdea81d23d6305b9c8'),
     ('apps/encryption/management/commands/decrypt_scoped_pii.py::Command._process_model', '4361639b17bf968a0b4e4bbcc47d8bf4d62b8d8b5ea636b1119f08569886f5e1'),
     ('apps/encryption/management/commands/redact_platform_email_logs.py::Command.handle', '559e6054cfd3e8afba0763777db85647a27eccb4a0c4ebb952cf25d8eac7ddf4'),
-    ('apps/encryption/publishable_keys.py::rotate_publishable_key', '1e6c6c6700c5004738f733cae8186b5ff33198338ddd466904a1f9b606d2444a'),
+    ('apps/encryption/publishable_keys.py::rotate_publishable_key', '506f9cf6ebb152b00945c38d0020f2bc4f68541e4a81aac2be7ad60302ae30ab'),
     ('apps/encryption/rekey_finish.py::_close', '5aee8628cdcd2e9e5dfa7fe65cc349aab08dafa7dd06380afec28ddf7d8f113e'),
     ('apps/encryption/rekey_finish.py::fail', 'c72d76c473d4a0fe5e0a328abb758086e8915c8a90dc1b8db4f94c50318ea991'),
     ('apps/encryption/rekey_finish.py::finish', '1ed16feb25b5e5243b8e0eb10072b60b338dcfebb8ce534345995692844addcb'),

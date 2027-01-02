@@ -2,7 +2,7 @@
 WRITERS = (
     ('apps/operations/reminder_handover.py::keep_due', '29589e693838999e39a4d2bc856d4ab8c20f07e1a8fca8b4e9d21a3cb6e77882'),
     ('apps/operations/reminder_handover.py::take_over', 'c1fb64432b63574da1e1a964edbe177aa35548d374d288439e17fb784cfef734'),
-    ('apps/operations/reminder_services.py::release_claim', '458243f1b64a947164a32d8c3796c0277402d916935d2f58d4ebe08e57b86017'),
+    ('apps/operations/reminder_services.py::release_claim', '78219706fd3905e573886e670e241fd92547cb1a4568738e2774af01123bdf69'),
     ('apps/operations/report_delivery_mail.py::give_up', '414dc7b43d44e280c6ee99f6aaa9a4c440c87962f87365757f895a41874ae235'),
     ('apps/operations/report_delivery_mail.py::record_answer', 'e1cec945c62600005539f7f548c27f6e0ee5fc575b4ea8be50b1bba562183387'),
     ('apps/operations/report_delivery_mail.py::settle', '01e1a5966da6dca9b3689568258a799a92e040814e1de6d9f33d6b57c577f4b2'),

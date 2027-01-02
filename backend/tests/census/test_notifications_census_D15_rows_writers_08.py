@@ -170,7 +170,7 @@ WRITERS = (
     ('apps/tenant_migration/import_finalization.py::_commit_completion', '8ea7b3868cc2552c535b771323eeb008c4d133b6d133a168f57cf4ba04ad73ad'),
     ('apps/tenant_migration/import_keys.py::install_streamed_deks', 'e306740efad3925b94deaf2cfb138c36bf5a750a6f90f5c797c6caced585de82'),
     ('apps/tenant_migration/management/commands/recover_source_migration_gate.py::Command.handle', '3db739d1481c1b6f80962dc1718b4c4b053f33d4a3cb309ebac83aacc3cc462b'),
-    ('apps/tenant_migration/materialization.py::materialize_tenant', '653d863b96eb21e6a30a9288602afb20c08179c7fb1f2eb7b3350c50b51e8246'),
+    ('apps/tenant_migration/materialization.py::materialize_tenant', '1e73353ff555a10a96d231ab5a7bedcf627b71017cbacad6d3cda2c99e6b2640'),
     ('apps/tenant_migration/materialization_failure.py::handle_materialization_failure', '4b49a56e6d9ba1c3f4dc4cf93ddda8167df15d95f1880b94936633460a3702fd'),
     ('apps/tenant_migration/materialization_rows.py::_close_target_import_fence', '96cb6ab37e115314d8002751cde6a080d6a621ddd328ac1163424d00d68a7991'),
     ('apps/tenant_migration/object_import.py::_audit_rolled_back', '2363c04394b0b6a330fbdc6ba032dc0772d782327c114887f63fdb9d8791ecaf'),

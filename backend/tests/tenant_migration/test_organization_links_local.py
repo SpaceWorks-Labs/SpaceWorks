@@ -75,7 +75,8 @@ class NoMapping:
 
 def test_the_history_of_a_left_out_record_keeps_its_old_number_as_text():
     references = SimpleNamespace(
-        left_out={"id_programmes.IdProgramme": {"1"}}, get=lambda *a: None, unresolved_audit_meta_ids=0)
+        left_out={"id_programmes.IdProgramme": {"1"}}, get=lambda *a: None, unresolved_audit_meta_ids=0,
+        absent_references=set())
     source = {"id": "30", "actor_id": "2", "action": "id_programme.created", "meta": {},
               "target_type": "id_programmes.idprogramme", "target_id": "1"}
     row = dict(source, meta={})

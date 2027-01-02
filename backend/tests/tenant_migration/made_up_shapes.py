@@ -203,6 +203,12 @@ def _obligation(_made, _another):
     return {"approved_minor": 5, "state": "open", "currency": "inr"}
 
 
+@shape("payments.FinanceAttachment")
+def _payout_file(made, _another):
+    debt = made["payments.EventPayoutObligation"]
+    return {"obligation_id": debt.pk, "event_id": debt.event_id, "owner_member_id": debt.owner_member_id}
+
+
 @shape("payments.LedgerEntry")
 def _ledger(_made, _another):
     return {"kind": "expense", "domain": "general", "category": "rent", "source_kind": "manual", "source_id": "",

@@ -91,6 +91,9 @@ def _values(model, made, rng, columns):
         elif (model._meta.label, field.attname) in RAW_USER_REFERENCE_FIELDS:
             # A person kept as a plain number: the app only ever writes an account that exists.
             values[field.attname] = made["accounts.User"].pk
+        elif field.name == "event_id_snapshot" and not field.null:
+            # The app writes the number of the row's own event, and two rows about one event must agree on it.
+            values[field.attname] = made["events.Event"].pk
         elif field.null and rng.random() < 0.4:
             values[field.attname] = None
         elif field.blank and not field.null and isinstance(field, (models.CharField, models.TextField)) \

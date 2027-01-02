@@ -152,7 +152,11 @@ def _admit_paused_staff_notice(request, user, token, grant, targets):
     ):
         raise NotFound()
     holders = type(user)._base_manager.filter(pk=user.pk)
-    if not all(holders.filter(staff_holder_q(target)).exists() for target in targets):
+    from apps.accounts import rbac
+    from apps.tenant_migration.hidden_space_caller import holds_right  # it imports this module
+
+    if not all(holders.filter(staff_holder_q(target)).exists()
+               or holds_right(user, target, rbac.Action.VIEW_AUDIT) for target in targets):
         raise NotFound()
     assert_staff_network(request, user, targets)
     require_staff_mfa(user, token, route=name)

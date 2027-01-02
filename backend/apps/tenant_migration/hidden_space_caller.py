@@ -21,6 +21,8 @@ HOLDER_FIELDS = frozenset({"member", "requester", "user", "holder", "buyer", "do
 HOLDER_PARENTS = ("payment", "membership")
 #: The resolvers whose addresses select one object and name no space.
 OBJECT_RESOLVERS = frozenset({"object", "origin"})
+#: Object addresses the origin tables do not name, keyed by their captured name and field alike.
+TOKEN_ROWS = {"member-machine-service-owner": ("machines.MachineServiceRequest", "public_token")}
 SPACE_CAPTURES = frozenset({"makerspace_id", "makerspace_pk", "makerspace_slug", "public_code"})
 
 
@@ -59,7 +61,8 @@ def has_tie(view_request, match, declaration, targets):
     if _holds_station_session(view_request, match):
         return True
     actor = caller(view_request)
-    return actor is not None and stands_for(actor, match, declaration, targets)
+    return actor is not None and (
+        _holds_document_link(view_request, match, actor) or stands_for(actor, match, declaration, targets))
 
 
 def stands_for(actor, match, declaration, targets):
@@ -105,6 +108,9 @@ def _addressed_row(match, declaration):
     elif match.url_name in MODEL_LOOKUPS:
         label, field = MODEL_LOOKUPS[match.url_name][0], "pk"
         key = next((k for k in ("pk", "product_pk") if k in captured), None)
+    elif match.url_name in TOKEN_ROWS:
+        label, field = TOKEN_ROWS[match.url_name]
+        key = field
     else:
         return None
     if key not in captured:
@@ -121,6 +127,19 @@ def _is_for(actor, match, declaration):
         field.name in HOLDER_FIELDS and getattr(item, field.attname) == actor.pk
         for item in rows if hasattr(item, "_meta") for field in item._meta.concrete_fields
     )
+
+
+def _holds_document_link(view_request, match, actor):
+    """A payment document link we signed for this person keeps "expired"; anything else looks missing."""
+    if match.url_name != "payment-document-download":
+        return False
+    from apps.payments.document_delivery import SALT
+
+    try:
+        grant = signing.loads(view_request.GET.get("token", ""), salt=SALT)  # no max_age: expiry is the answer
+    except signing.BadSignature:
+        return False
+    return (grant.get("user"), grant.get("document")) == (actor.pk, (match.captured_kwargs or {}).get("document_id"))
 
 
 def _holds_station_session(view_request, match):

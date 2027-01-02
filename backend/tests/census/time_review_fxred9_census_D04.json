@@ -481,17 +481,17 @@
     },
     "apps/backup/object_restore.py::_journal": {
       "previous": "07214e3468407efee33231d8b84bcccfcd8a299dfb05be6f1d67f0e82098d893",
-      "fingerprint": "e6aef9b1ff2b2170dff6be61b0ad799e405b2b43eb169ec3b43b93eea67d370a",
+      "fingerprint": "df7d4b3f37b8d91b506a513bf4679204eb05c15886e7bd2c916f288ab6c5e016",
       "reason": "Current boundary expressions: timezone.now()"
     },
     "apps/backup/object_restore.py::_prepare_rollback": {
       "previous": "86d4827847090a33eeb21755446525e08f54eae8ffc9326914f68cbc33884bbe",
-      "fingerprint": "0f01df030c18d230dab667385ad4319b8ec9a742c8427556fe3796615224fd18",
+      "fingerprint": "eb62d57dc2ac4b25cce6747a9e750da4a379b9b092c2f7132f9274d6e494d33c",
       "reason": "Current boundary expressions: timedelta(days=7); timezone.now()"
     },
     "apps/backup/object_restore.py::reconcile_rollback_journal": {
       "previous": "b9b50fa533e9f02fc7201e74f1054ff4cae3d434237da71b216d123b0cbd59d8",
-      "fingerprint": "3055005e9e86751bac06c54f3a08d1288b889572bfef1295f32154e0c6104625",
+      "fingerprint": "e9c30c786a67f477aaa729f46d1b2ac2ac81165aa9042f15501bfc2c646fa8c8",
       "reason": "Current boundary expressions: timedelta(days=7); timezone.now()"
     },
     "apps/backup/space_backup_schedule.py::due_spaces": {

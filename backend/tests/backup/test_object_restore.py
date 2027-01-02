@@ -32,8 +32,13 @@ def restore_fixture():
     return restore, makerspace
 
 
-def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatch, tmp_path):
+@pytest.mark.parametrize("closed", [
+    {}, {"lifecycle_state": "suspended"}, {"archived_at": timezone.now()}, {"lifecycle_state": "importing"},
+], ids=["open", "paused", "archived", "importing"])
+def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatch, tmp_path, closed):
+    """One space that is not open must not stop the restore of the whole server."""
     restore, makerspace = restore_fixture()
+    Makerspace.objects.filter(pk=makerspace.pk).update(**closed)
     events = []
 
     class Client:
@@ -58,8 +63,6 @@ def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatc
         "_journal",
         lambda _path, payload: events.append((payload["effect"], payload.get("copy_key", ""))),
     )
-    monkeypatch.setattr(object_restore.limits, "add_storage", lambda *_args: None)
-
     row = object_restore._prepare_rollback(
         restore,
         {
@@ -74,6 +77,8 @@ def test_unversioned_target_is_journalled_and_copied_before_overwrite(monkeypatc
     assert events[1][0] == "copy"
     assert row.copy_key.startswith(f"rollback/{restore.pk}/")
     assert row.size_bytes == 42
+    makerspace.refresh_from_db()
+    assert makerspace.storage_bytes_used == 42
 
 
 def test_copy_failure_aborts_without_leaving_an_undo_claim(monkeypatch, tmp_path):

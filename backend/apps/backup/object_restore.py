@@ -22,8 +22,8 @@ from apps.backup.models import RestoreOperation, RestoreRollbackObject
 from apps.backup.object_restore_audit import audit_object_attempt  # noqa: F401  (kept public here)
 from apps.backup.object_restore_versions import ObjectRestoreError
 from apps.backup.object_restore_validation import safe_restore_key as _safe_key
+from apps.core.lock_order import lock_makerspace_rows
 from apps.makerspaces import limits
-from apps.makerspaces.models import Makerspace
 from apps.object_storage import delete_all_versions
 
 
@@ -113,10 +113,9 @@ def _prepare_rollback(restore, item, journal):
                 MetadataDirective="COPY",
             )
             size = int(current.get("ContentLength") or 0)
-            maker = Makerspace.objects.filter(pk=maker_id).first() if maker_id else None
-            if maker:
+            if maker_id:
                 try:
-                    limits.add_storage(maker, size)
+                    _count_copy(maker_id, size)
                 except Exception:
                     delete_all_versions(client, bucket=bucket, key=copy_key)
                     raise
@@ -132,6 +131,14 @@ def _prepare_rollback(restore, item, journal):
             row.delete()
             raise ObjectRestoreError(f"Could not preserve {kind}:{key}; nothing was overwritten.") from exc
     return row
+
+
+@transaction.atomic
+def _count_copy(makerspace_id, size):
+    """The whole server is being restored: one paused, archived or unfinished space must not stop it."""
+    space = lock_makerspace_rows((makerspace_id,), role="lock_only", no_key=True).first()
+    if space is not None:
+        limits.charge_storage_locked(space, size)
 
 
 def _upload_replacement(item, source):

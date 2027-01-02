@@ -36,6 +36,7 @@ from apps.devices.models import Device
 from apps.evidence.storage import StorageUnavailable
 from apps.hardware_requests.models import HardwareRequest
 from apps.makerspaces.models import Makerspace, VolunteerHourEntry
+from apps.payments import unbooked_refused
 from apps.tenant_migration import gate_locks, gate_runtime, locked_request
 from apps.tenant_migration import middleware as gate_middleware
 from apps.tenant_migration.models_source_gate import SourceMigrationGate
@@ -188,7 +189,8 @@ def test_late_body_refusal_releases_global_writer_key_before_replay(monkeypatch)
         return replay(request, match, targets, refusal, payload, original=original)
 
     _hide_target_from_the_first_check(monkeypatch)
-    monkeypatch.setattr(locked_request, "locked_api_response", check_writer_key)
+    # The middleware reaches it through the payment report, which holds its own name for it.
+    monkeypatch.setattr(unbooked_refused, "locked_api_response", check_writer_key)
     _assert_post_response(_qr_post(client, space.pk, item.pk), 423, FROZEN)
     assert replayed == [(space.pk,)]
     assert not QrCode.objects.filter(makerspace=space).exists()

@@ -16,6 +16,7 @@ from apps.backup.raw_projection import no_decrypt_guard, raw_records
 from apps.data_export.datasets import DATASET_SPECS
 from apps.data_export.references import USER_EDGES
 from apps.data_export.types import Fidelity
+from apps.makerspaces.models import InvitationRequest
 
 from .tenant_dump_catalog import validate_catalog, validate_unowned_tables
 from .tenant_dump_cross_tenant import inspect_cross_tenant_source
@@ -44,6 +45,7 @@ class TenantDumpSourceProjection:
     user_closure: object | None = None
     cross_tenant_lost_edges: tuple[Mapping[str, object], ...] = ()
     excluded_object_keys: frozenset[str] = frozenset()
+    left_behind: Mapping[str, int] = MappingProxyType({})
 
 
 def project_makerspace_source(makerspace_id, *, using="default", capture_id=None):
@@ -123,6 +125,8 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
             MappingProxyType(dict(item)) for item in cross_tenant.lost_edges
         ),
         excluded_object_keys=excluded_object_keys,
+        left_behind=MappingProxyType({"invitation_requests": every_row(InvitationRequest).using(using).filter(
+            makerspace_id=makerspace_id).count()}),
     )
 
 

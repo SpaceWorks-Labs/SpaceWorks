@@ -2268,8 +2268,9 @@ Owner-only lifecycle mail and subject exports require their separate opt-in feat
 Personal export row ownership intersects tenant RBAC and uses the reviewed export field
 classification; staff tenant-export routes and runners refuse personal jobs.
 An `InvitationRequest` is a lead, not authority:
-name/email/phone are scoped source PII (encrypted at rest, purged with `membership`, `(PRESERVE, DROP)` in
-tenant dumps), the public endpoint answers the same 202 to real and honeypotted submissions, and "Invite"
+name/email/phone are scoped source PII (encrypted at rest, purged with `membership`). It names no
+account, so a tenant dump leaves every one behind and its summary (manifest `left_behind`, the command's output, the
+capture's page in `/control/`) says how many. The public endpoint answers the same 202 to real and honeypotted submissions, and "Invite"
 only ever calls `membership_services.invite_membership`, inheriting the role non-escalation and the
 community/staff discrimination of a hand-typed invitation.
 

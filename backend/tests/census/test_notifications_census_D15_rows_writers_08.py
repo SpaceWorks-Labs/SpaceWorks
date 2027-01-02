@@ -216,7 +216,7 @@ WRITERS = (
     ('apps/tenant_migration/tenant_dump_publication.py::_discard_failed_registration', 'af1b7faff33e1ab549d478b4c979e2a7ce8e9ef242aa753a3f2fe9695f14bb74'),
     ('apps/tenant_migration/tenant_dump_publication.py::_refuse_locked', '213877b5881b4e4d2d5fb865f522c7b0e0732b4ef59e087b7c77edbee78c6bca'),
     ('apps/tenant_migration/tenant_dump_publication.py::publish_tenant_dump', '2925b02412984f47403bfb2052bdd097c68f05e74f5101e2f4c1556a38baab2a'),
-    ('apps/tenant_migration/tenant_dump_source_projection.py::project_makerspace_source', '8830a1719ff5c20c0506521e96b59f28c55480219d650556df5d6aa6552150ee'),
+    ('apps/tenant_migration/tenant_dump_source_projection.py::project_makerspace_source', '732440435a2617042d7a85cdfb688c2ddc2dfda788a15ce62976bf1772f344fe'),
     ('apps/tenant_migration/tenant_dump_sql.py::insert_closed_tenant_fence', '0db8fcf423d529b2bf5e553e413bd447ba216c441eecf7a5f55ba6964303c723'),
     ('apps/tenant_migration/tenant_dump_sql.py::serialize_open_tenant_fence', '5d5947bd26b3b1955d8087d55d1857e4f995ccb0d56bc5e265577c43f46f117e'),
     ('apps/tenant_migration/tenant_dump_sql.py::verify_open_tenant_fence', '1933c60655cc7f64861c634b03fc962be19f2be6c669be21b65efeccf510deab'),

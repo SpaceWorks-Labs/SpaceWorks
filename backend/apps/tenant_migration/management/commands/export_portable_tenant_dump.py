@@ -36,7 +36,7 @@ class Command(BaseCommand):
                 actor, makerspace, recipients=options["recipients"]
             )
             capture_tenant_dump_source(capture.pk)
-            artifact, _manifest = derive_tenant_dump(capture.pk)
+            artifact, manifest = derive_tenant_dump(capture.pk)
             # Preserve the same existing artifact/format. Publication revalidates
             # source money and lineage before the local copy is handed out.
             register_unpublished_artifact(capture.pk, artifact)
@@ -51,3 +51,4 @@ class Command(BaseCommand):
         except Exception:
             raise CommandError("Portable export refused; inspect capability, recipient and capture audit codes.") from None
         self.stdout.write(f"Portable dump SHA-256: {published.artifact_sha256}")
+        self.stdout.write(f"Invitation requests that stay behind: {manifest['left_behind']['invitation_requests']}")

@@ -153,9 +153,7 @@ EXPECTED = dict(
             "photo_consent_version",
             (D.PRESERVE, D.DROP),
         ),
-        # Membership plans, terms and invitation requests (forward plan phase 6).
-        *_fields("makerspaces.InvitationRequest", "name email phone message", (D.PRESERVE, D.DROP)),
-        *_fields("makerspaces.InvitationRequest", "status", D.PRESERVE),
+        # Membership plans and terms (forward plan phase 6).
         *_fields("makerspaces.MembershipPlan", "is_active", D.PRESERVE),
         *_fields("makerspaces.MembershipTerm", "status", D.PRESERVE),
         *_fields("makerspaces.Makerspace", "lapsed_members_cannot_borrow", D.PRESERVE),

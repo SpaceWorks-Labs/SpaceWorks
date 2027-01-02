@@ -1,4 +1,5 @@
 from django.contrib import admin
+from django.utils.translation import gettext_lazy as _
 from unfold.admin import ModelAdmin
 
 from config.admin_access import SuperuserOnlyModelAdmin
@@ -45,7 +46,11 @@ class TenantDumpCaptureAdmin(ReadOnlyMigrationAdmin):
     )
     list_filter = ("status", "source_encryption_mode", "created_at")
     search_fields = ("makerspace__name",)
-    readonly_fields = tuple(field.name for field in TenantDumpCapture._meta.fields)
+    readonly_fields = (*(field.name for field in TenantDumpCapture._meta.fields), "invitation_requests_left_behind")
+
+    @admin.display(description=_("Invitation requests that stay behind"))
+    def invitation_requests_left_behind(self, obj):
+        return obj.manifest.get("left_behind", {}).get("invitation_requests", "-")
 
     def resolve_hidden_lookup(self):
         return None

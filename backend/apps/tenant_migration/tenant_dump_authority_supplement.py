@@ -230,11 +230,7 @@ SUPPLEMENTAL_AUTHORITY_ENTRIES = (
         (D.PRESERVE, D.DROP),
         "Full-user card identity travels; stub-linked identity content does not.",
     ),
-    # Membership plans, terms and invitation requests (forward plan phase 6).
-    *_same("makerspaces.InvitationRequest", "name email phone message", (D.PRESERVE, D.DROP),
-           "A lead's contact details travel with a full tenant; stub-linked content does not."),
-    *_same("makerspaces.InvitationRequest", "status", D.PRESERVE,
-           "Whether a lead was invited or declined is honest history, not authority."),
+    # Membership plans and terms (forward plan phase 6).
     *_same("makerspaces.MembershipPlan", "is_active", D.PRESERVE,
            "Which plans a tenant still sells is its own pricing choice."),
     *_same("makerspaces.MembershipTerm", "status", D.PRESERVE,

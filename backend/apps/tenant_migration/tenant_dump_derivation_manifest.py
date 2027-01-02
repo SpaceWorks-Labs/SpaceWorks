@@ -57,5 +57,6 @@ def _manifest(
         "machine_operator_manifest": [dict(entry) for entry in projection.machine_operator_manifest],
         "user_closure": projection.user_closure.manifest(),
         "cross_tenant_lost_edges": [dict(edge) for edge in projection.cross_tenant_lost_edges],
+        "left_behind": dict(projection.left_behind),
     }
 

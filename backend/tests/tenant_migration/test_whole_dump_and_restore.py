@@ -24,7 +24,7 @@ from apps.events.contributions.models_crew import EventCrewMember
 from apps.events.models import EventBroadcast, EventBroadcastDelivery, EventIdCard, EventRegistration
 from apps.integrations.models import EmailLog
 from apps.makerspaces.models import (
-    Makerspace, MakerspaceMembership, MemberCard, MembershipApplicationFile, PublicHandle,
+    InvitationRequest, Makerspace, MakerspaceMembership, MemberCard, MembershipApplicationFile, PublicHandle,
 )
 from apps.tenant_migration import tenant_dump_derivation, tenant_restore_objects
 from apps.tenant_migration.tenant_dump_capture import capture_tenant_dump_source, request_tenant_dump_capture
@@ -60,6 +60,7 @@ def _stranger(space, event):
         makerspace=space, owner=person, question_id="letter", expected_bytes=9, actual_bytes=9, scan_status="clean",
         declared_mime="application/pdf", canonical_mime="application/pdf", sha256="a" * 64, object_key=letter)
     with prepare_tenants((space.pk,)):
+        InvitationRequest.objects.create(makerspace=space, name="Curious", email="curious@example.test")
         MemberCard.objects.create(makerspace=space, membership=membership, card_number=2, printed_name="Stranger",
                                   photo_review_state="approved", photo_review_note="Wrong face", **_photo(face))
         EventCrewMember.objects.create(makerspace=space, event=event, member=person)
@@ -138,7 +139,8 @@ def test_a_whole_space_travels_in_one_file(monkeypatch, settings, tmp_path, allo
         settings.BACKUP_AGE_RECIPIENT = recipient(space, 72)
         capture = request_tenant_dump_capture(actor, space, recipients=[recipient(space, 71)])
         capture_tenant_dump_source(capture.pk, sleep=lambda _seconds: None)
-        derive_tenant_dump(capture.pk)
+        _artifact, manifest = derive_tenant_dump(capture.pk)
+        assert manifest["left_behind"] == {"invitation_requests": 1}
 
         packed = {(item["bucket_kind"], item["original_key"]): item for item in seen["objects"]}
         assert set(keys.values()) <= set(packed)
@@ -173,6 +175,7 @@ def test_a_whole_space_travels_in_one_file(monkeypatch, settings, tmp_path, allo
                 assert rows(f"SELECT is_tenant_dump_stub FROM accounts_user WHERE id = {stranger.pk}") == [(True,)]
                 assert rows(f"SELECT id FROM accounts_user WHERE id IN ({archiver.pk}, {revoker.pk})") == []
                 for table in ("events_eventcrewmember", "makerspaces_publichandle", "integrations_emaillog",
+                              "makerspaces_invitationrequest",
                               "makerspaces_membershipapplicationfile"):
                     assert rows(f"SELECT count(*) FROM {table}") == [(0,)], table
                 for app, kind in (("events", "event"), ("bookings", "booking")):

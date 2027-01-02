@@ -43,6 +43,7 @@ def test_derivation_manifest_serializes_an_immutable_operator_mapping(monkeypatc
     projection = SimpleNamespace(
         machine_operator_manifest=(MappingProxyType({"membership_id": 42}),),
         user_closure=SimpleNamespace(manifest=lambda: {}), cross_tenant_lost_edges=(),
+        left_behind=MappingProxyType({"invitation_requests": 3}),
     )
     monkeypatch.setattr(tenant_dump_derivation_manifest, "manifest_key_inventory", lambda _: [])
     manifest = tenant_dump_derivation_manifest._manifest(
@@ -51,6 +52,7 @@ def test_derivation_manifest_serializes_an_immutable_operator_mapping(monkeypatc
         retained_keys=[], key_envelope=None,
     )
     assert json.loads(json.dumps(manifest))["machine_operator_manifest"] == [{"membership_id": 42}]
+    assert manifest["left_behind"] == {"invitation_requests": 3}
 
 
 @pytest.mark.parametrize("marker", [None, [], {"kind": "spaceworks-tenant-dump-capture-v1"}])

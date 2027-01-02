@@ -58,7 +58,7 @@ PROJECTED_MODEL_LABELS = frozenset(
     makerspaces.MemberCard makerspaces.MemberProfile makerspaces.MemberProject
     makerspaces.MembershipRequest makerspaces.MembershipPlan makerspaces.MembershipTerm
     makerspaces.MakerspaceMembershipSettings makerspaces.MembershipVouch
-    makerspaces.InvitationRequest makerspaces.Station
+    makerspaces.Station
     notifications.Notification operations.InventoryAdjustment operations.QrPrintBatch
     operations.QrPrintBatchItem operations.ReportMetricRollup operations.StockTransfer
     operations.StockTransferLine
@@ -182,6 +182,8 @@ EXPLICIT_DROP_MODEL_REASONS = {
     "integrations.RecipientCategoryScope": "The owning disclosure recipient is dropped.",
     "integrations.RecipientMachineScope": "The owning disclosure recipient is dropped.",
     "integrations.RecipientMachineTypeScope": "The owning disclosure recipient is dropped.",
+    "makerspaces.InvitationRequest":
+        "Contact details of people without an account; nobody can tell whose they are, so the summary counts them instead.",
     "makerspaces.MakerspaceRole": "Source roles are replaced by target-seeded protected defaults.",
     "organizations.Organization": "Organizations are deployment-global and do not travel.",
 }

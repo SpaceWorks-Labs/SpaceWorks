@@ -37,8 +37,6 @@ WHOLE_ROW = {"apiclients.ApiKeyRequest", "integrations.NotificationDestination",
 REQUEST_STATE = ("makerspaces.MembershipRequest", "state")
 # Sentences that the code cannot follow as they stand. They wait for an answer; nothing may join them quietly.
 UNDECIDED = {
-    **{("makerspaces.InvitationRequest", name): "An invitation request names no account, so nobody can tell whose it is."
-       for name in ("name", "email", "phone", "message")},
     ("makerspaces.MakerspaceMembership", "track"): "A revoked staff row of a stub keeps its track, as history."}
 BY_PERSON = {edge for edge in MIXED if edge[0] in OF_A_PERSON} - STAFF_TRACK - BY_TARGET_RULE - set(UNDECIDED)
 # Words of a removal in a rule that only keeps: the part that goes is another field or table, or is named here.

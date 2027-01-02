@@ -4035,6 +4035,11 @@
    null,
    null
   ],
+  "GET /api/v1/admin/requests/<int:pk>/issue": [
+   404,
+   "not_found",
+   null
+  ],
   "GET /api/v1/admin/requests/<int:pk>/timeline": [
    404,
    "not_found",
@@ -17331,6 +17336,11 @@
   "GET /api/v1/admin/reports/catalog": [
    200,
    null,
+   null
+  ],
+  "GET /api/v1/admin/requests/<int:pk>/issue": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/requests/<int:pk>/timeline": [
@@ -35702,6 +35712,11 @@
   "GET /api/v1/admin/reports/catalog": [
    200,
    null,
+   null
+  ],
+  "GET /api/v1/admin/requests/<int:pk>/issue": [
+   404,
+   "not_found",
    null
   ],
   "GET /api/v1/admin/requests/<int:pk>/timeline": [

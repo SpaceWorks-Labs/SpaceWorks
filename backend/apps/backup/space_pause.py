@@ -19,6 +19,7 @@ from django.utils import timezone
 from apps.backup.build_errors import BackupBuildError
 from apps.backup.models import DeploymentRecoveryState
 from apps.backup.operation_lock import OperationLockUnavailable, deployment_operation_lock
+from apps.operations.sweep_isolation import note_failure
 
 logger = logging.getLogger(__name__)
 #: The gates `together` closed and that are still to be copied: makerspace id -> lease.
@@ -39,6 +40,7 @@ def needed():
 @contextmanager
 def together(archives):
     """Close the spaces of these archives, wait once, and let each `copying` reopen its own."""
+    from apps.operations.sweep_isolation import keep_going
     from apps.tenant_migration.gate_errors import SourceMigrationGateClosed
 
     _require_normal()
@@ -46,12 +48,13 @@ def together(archives):
     token = _waiting.set(waiting)
     try:
         for archive in archives:
-            try:
-                waiting[archive.makerspace_id] = _close(archive)
-            except SourceMigrationGateClosed:
-                # A move or a restore holds this space. Its own copy reports that; the others go on.
-                logger.info("backup_space_already_closed", extra={"makerspace_id": archive.makerspace_id})
-        _settle(list(waiting.values()))
+            with keep_going("backup.close_space", makerspace_id=archive.makerspace_id):
+                try:
+                    waiting[archive.makerspace_id] = _close(archive)
+                except SourceMigrationGateClosed:
+                    # A move or a restore holds this space. Its own copy reports that; the others go on.
+                    logger.info("backup_space_already_closed", extra={"makerspace_id": archive.makerspace_id})
+        _settle(list(waiting.values()), drop=lambda lease: _reopen(waiting.pop(lease.makerspace_id)))
         yield
     finally:
         _waiting.reset(token)
@@ -139,7 +142,7 @@ def _close(archive):
                  purpose=SourceMigrationGate.Purpose.BACKUP)
 
 
-def _settle(leases):
+def _settle(leases, drop=None):
     """Wait until the last upload address of all these spaces has ended, then mark each one still."""
     from apps.tenant_migration.models_source_gate import SourceMigrationGate
     from apps.tenant_migration.source_gate_quiesce import mark_quiesced
@@ -151,7 +154,15 @@ def _settle(leases):
     left = max((end - timezone.now()).total_seconds() for end in ends if end is not None)
     _wait(max(0, left, int(settings.BACKUP_PRESIGN_DRAIN_SECONDS)))
     for lease in leases:
-        mark_quiesced(lease)
+        try:
+            mark_quiesced(lease)
+        except Exception as exc:
+            if drop is None:
+                raise
+            # One space that cannot be held still is let go; the others are still copied.
+            note_failure("backup.still_space", exc)
+            logger.warning("backup_space_not_still", extra={"makerspace_id": lease.makerspace_id})
+            drop(lease)
 
 
 def _wait(seconds):

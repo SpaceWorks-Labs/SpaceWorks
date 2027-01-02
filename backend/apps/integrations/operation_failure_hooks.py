@@ -55,25 +55,12 @@ def backup(run):
         return
     recovered = run.status != "failed"
     one_space = getattr(run, "scope", "deployment") == "makerspace"
-    # Two incidents: a good backup of one space must not close the alert for the whole
-    # platform's failed backup, nor for another space whose backups still fail.
-    if one_space and recovered and _space_backups_still_failing():
-        return
+    # One incident for each space, so each one that fails is named, and a good backup closes only its own.
     if one_space:
-        safely(integration="space_backups", kind="backup", event="space_backup_failed", source=run,
+        safely(integration=f"space_backups:{run.makerspace_id}", kind="backup", event="space_backup_failed", source=run,
             recovered=recovered, about_space=run.makerspace_id)
     else:
         safely(integration="deployment_backup", kind="backup", event="backup_failed", source=run, recovered=recovered)
-
-
-def _space_backups_still_failing():
-    from django.db.models import Exists, OuterRef
-    from apps.backup.models import BackupArchive
-    from apps.makerspaces.servability import servable_queryset
-    later = BackupArchive.objects.filter(makerspace_id=OuterRef("makerspace_id"), scope="makerspace",
-        status="available", created_at__gt=OuterRef("created_at"))
-    return BackupArchive.objects.filter(~Exists(later), scope="makerspace", status="failed",
-        makerspace__in=servable_queryset()).exists()
 
 
 def scheduled_backup_not_started(cause):

@@ -15,17 +15,17 @@ from datetime import timedelta
 
 from django.conf import settings
 from django.core.cache import cache
-from django.db.models import F, Max, Q
+from django.db.models import Max, Q
 from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.backup import space_pause
 from apps.backup.moved_spaces import leaving_ids, moving_ids, stopped_move_ids
 from apps.backup.models import BackupArchive, PlatformBackupSettings
+from apps.backup.nightly_turns import NIGHTLY_INTERVAL, end_spent, give_back, in_turn, take_up
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.sweep_isolation import keep_going
 
-NIGHTLY_INTERVAL = timedelta(hours=20)
 SPACES_PER_TICK = 2
 TICK_SECONDS = 600  # the beat entry "scheduled-space-backups"
 MISSED_AFTER = timedelta(hours=32)  # a night's last tick starts just under 31 hours after the first of the night before
@@ -54,11 +54,9 @@ def due_spaces(now=None, limit=SPACES_PER_TICK):
     ).values("makerspace_id")
     nightly = Q(backup_archives__trigger=BackupArchive.Trigger.NIGHTLY,
                 backup_archives__scope=BackupArchive.Scope.MAKERSPACE)
-    return list(
-        servable_queryset().exclude(pk__in=recent).exclude(pk__in=leaving_ids())
-        .annotate(last_attempt=Max("backup_archives__created_at", filter=nightly))
-        .order_by(F("last_attempt").asc(nulls_first=True), "pk")[:limit]
-    )
+    spaces = (servable_queryset().exclude(pk__in=recent).exclude(pk__in=leaving_ids())
+              .annotate(last_attempt=Max("backup_archives__created_at", filter=nightly)))
+    return in_turn(spaces, now)[:limit]
 
 
 def run_due_space_backups(limit=None):
@@ -69,6 +67,7 @@ def run_due_space_backups(limit=None):
     from apps.backup.operation_lock import OperationLockUnavailable
     from apps.backup.services_archives import archives_together
 
+    end_spent()
     if not due_spaces(limit=1):
         return 0
     waits = settings.SPACEWORKS_DEPLOYMENT_MODE != "managed" and bool(space_pause.needed())
@@ -76,7 +75,9 @@ def run_due_space_backups(limit=None):
     archives = []
     for space in due_spaces(limit=None):  # one that cannot be started gives its place to the next
         with keep_going("backup.nightly_space", makerspace_id=space.pk):
-            archives.append(_nightly_archive(space))
+            archive = _nightly_archive(space)
+            take_up(archive, timezone.now())
+            archives.append(archive)
         if len(archives) >= limit:
             break
     try:
@@ -85,7 +86,11 @@ def run_due_space_backups(limit=None):
     except (OperationLockUnavailable, BackupBuildError) as exc:
         # Another backup or a restore is at work. The archives stay pending for the next tick.
         logger.info("space_backups_postponed", extra={"reason": str(exc)})
+        for archive in archives:
+            give_back(archive.pk)
         return 0
+    finally:
+        end_spent()
 
 
 def _nightly_archive(space):

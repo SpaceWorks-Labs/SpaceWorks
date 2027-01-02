@@ -26,11 +26,11 @@ from apps.backup.moved_spaces import backed_up_here
 from apps.backup.operator_notice import notify_files_missing
 from apps.backup.retention import archive_expires_at
 from apps.backup.runs import BackupRunHolderMismatchError
+from apps.backup.nightly_turns import give_back_if_locked
 from apps.backup.services_archive_failures import (
     _fail_archive,
     _safe_failure_detail,
     being_built, discard_upload_leftovers,
-    end_unstarted_nightly,
     fail_archive_dispatch,
     sweep_stale_promotions,
 )
@@ -113,7 +113,7 @@ def run_archive(archive_id):
             return _run_guarded_archive(archive_id)
     except Exception as exc:
         logger.exception("backup_archive_failed", extra={"archive_id": str(archive_id)})
-        end_unstarted_nightly(archive_id, exc)
+        give_back_if_locked(archive_id, exc)
         return BackupArchive.objects.filter(pk=archive_id).first()
 
 

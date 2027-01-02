@@ -12,7 +12,7 @@ WRITERS = (
     ('apps/backup/managed/staging.py::store', 'b327a252b9e52c30b9c62a3d6040acc7128347006affb6fcfe6579666d0097ef'),
     ('apps/backup/managed/writers.py::finish_capture', '924bcde67704d6cd6c3d909215570b488d48fcca4c116568becaa78a63cd94f6'),
     ('apps/backup/managed/writers.py::pause_capture', 'fda85cbc1487238cc67b783034d8f3791c714ba934103fb0cdafadebf779e2a0'),
-    ('apps/backup/object_restore.py::_record_object_attempt', '7728abee33de241b7fa0b829e36287c3118dc3725fb9e0ac5e865ad654207212'),
+    ('apps/backup/object_restore_audit.py::_record_object_attempt', '7728abee33de241b7fa0b829e36287c3118dc3725fb9e0ac5e865ad654207212'),
     ('apps/backup/offsite_push.py::_abandon', 'd9d7d674abff7ea113a7986ff07b526b0631fd54148ec8c9a87776bfba94d3da'),
     ('apps/backup/offsite_push.py::_claim', 'edab4aed1d138399f6acc4817135fc40e88afec5cab28839a67411cdb2456b0e'),
     ('apps/backup/offsite_push.py::_record_failure', 'f2e04ac95f2e2b11fbaf5456c9c6bcf6c6af160e86b7ed4b26f44b3ce7a91049'),

@@ -1,6 +1,6 @@
 """Copy-on-write object restore with an external, fsynced swap journal."""
 
-from contextlib import closing, contextmanager
+from contextlib import closing
 from datetime import datetime, timedelta
 import hashlib
 import hmac
@@ -14,37 +14,17 @@ from django.conf import settings
 from django.db import transaction
 from django.utils import timezone
 
-from apps.audit import services as audit
 from apps.backup import object_restore_versions, storage
 from apps.backup.digests import sha256_file
 from apps.backup.import_preflight import verified_restore_objects
 from apps.backup.import_preflight_bundle import read_json_file
 from apps.backup.models import RestoreOperation, RestoreRollbackObject
+from apps.backup.object_restore_audit import audit_object_attempt  # noqa: F401  (kept public here)
 from apps.backup.object_restore_versions import ObjectRestoreError
 from apps.backup.object_restore_validation import safe_restore_key as _safe_key
 from apps.makerspaces import limits
 from apps.makerspaces.models import Makerspace
 from apps.object_storage import delete_all_versions
-
-
-@contextmanager
-def audit_object_attempt(restore, *, rollback=False):
-    try:
-        yield
-    except Exception:
-        _record_object_attempt(restore, "failed", rollback=rollback)
-        raise
-    else:
-        _record_object_attempt(restore, "succeeded", rollback=rollback)
-
-
-def _record_object_attempt(restore, outcome, *, rollback):
-    if rollback:
-        audit.record(restore.requested_by, "backup.rollback_objects_attempted", target=restore,
-                     meta={"outcome": outcome})
-    else:
-        audit.record(restore.requested_by, "backup.restore_objects_attempted", target=restore,
-                     meta={"outcome": outcome})
 
 
 def authenticated_restore_objects(restore, bundle_root, manifest_path):

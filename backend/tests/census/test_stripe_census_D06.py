@@ -48,6 +48,10 @@ def sdk_for(monkeypatch, site, fault):
 @pytest.mark.parametrize("fault", FAULTS)
 def test_stripe_checkout_failure(site, fault, monkeypatch):
     selected = sdk_for(monkeypatch, site, fault)
+    retry = site.ordinal == 2  # the one retry after Stripe says the key is held by the earlier form of the request
+    if retry:
+        answer = selected.side_effect or selected.return_value
+        selected.side_effect = [stripe.IdempotencyError("held"), answer]
     request = CheckoutRequest(100, "inr", "Census", "census", "https://space.invalid/ok",
                               "https://space.invalid/cancel", {}, "census-checkout")
     error = None
@@ -55,8 +59,11 @@ def test_stripe_checkout_failure(site, fault, monkeypatch):
         StripeProvider().create_checkout(SOURCE, request)
     except Exception as exc:
         error = exc
-    selected.assert_called_once()
-    assert selected.call_args.kwargs["options"] == {"idempotency_key": "census-checkout"}
+    # A failed call is never repeated by us, and the retry keeps the key, so no second page can be opened.
+    assert selected.call_count == (2 if retry else 1)
+    assert [call.kwargs["options"] for call in selected.call_args_list] == (
+        [{"idempotency_key": "census-checkout"}] * selected.call_count)
+    assert ("payment_intent_data" in selected.call_args.kwargs["params"]) is not retry
     if type(error) is not PaymentsUnavailable:
         raise StripeContractFailure(f"expected PaymentsUnavailable, got {type(error).__name__}")
     # StripeProvider.create_checkout deliberately omits SDK exception text;

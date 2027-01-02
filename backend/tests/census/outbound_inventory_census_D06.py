@@ -69,6 +69,7 @@ class Inventory(ast.NodeVisitor):
     def __init__(self, path, tree):
         self.path, self.tree = path, tree
         self.aliases, self.stack, self.sites = {}, [], []
+        self.methods = {}  # name -> the method it was bound to: `create = sdk.v1.sessions.create`
         self.ordinals = Counter()
         self.unclassified = []
         # Imports may be lazy inside a function. Discover them before calls.
@@ -97,6 +98,8 @@ class Inventory(ast.NodeVisitor):
             if isinstance(target, ast.Name) and (target.id not in value.split(".") or (
                     ".v1." in value and value.rsplit(".", 1)[-1] == target.id)):
                 self.aliases[target.id] = value
+                if isinstance(node.value, ast.Attribute):
+                    self.methods[target.id] = value
         self.generic_visit(node)
 
     def visit_AnnAssign(self, node):
@@ -126,7 +129,8 @@ class Inventory(ast.NodeVisitor):
     def visit_Call(self, node):
         callee = self.resolved(node.func)
         method = node.func.attr if isinstance(node.func, ast.Attribute) else ""
-        if not method and callee.startswith(("requests.", "httpx.", "stripe.", "boto3.", "smtplib.")):
+        bound = isinstance(node.func, ast.Name) and self.methods.get(node.func.id) == callee
+        if not method and (bound or callee.startswith(("requests.", "httpx.", "stripe.", "boto3.", "smtplib."))):
             method = callee.rsplit(".", 1)[-1]
         kind = self.classify(callee, method)
         if not kind:  # deliberate exclusions below are not "unclassified"

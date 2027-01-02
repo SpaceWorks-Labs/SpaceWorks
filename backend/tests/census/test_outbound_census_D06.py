@@ -161,6 +161,8 @@ def test_completion_bindings_are_exact_live_nonexempt_sites():
     ("message.send()", ("mail",)),
     ("self.get_object()", ()),
     ("(self.browser or client(public=True)).generate_presigned_post()", ("local_sdk",)),
+    ("def go():\n create = build_client().v1.checkout.sessions.create\n create(params={})\n create(params={})",
+     ("stripe", "stripe")),
     # A client that the call site does not name: a parameter, a factory result, partial.
     ("import httpx\ndef send(client):\n client.post('u')\n"
      "def go():\n with httpx.Client() as c:\n  send(c)", ("http",)),

@@ -23,7 +23,8 @@ RUNNERS = {
     ("apps/makerspaces/github_contributions.py", "fetch_total", "urlopen"): "github_profile",
     ("apps/evidence/storage.py", "_object_head", "head_object"): "evidence",  # the validator reads the head here
     ("apps/evidence/storage.py", "validate_evidence_object", "get_object"): "evidence",
-    ("apps/payments/stripe_client.py", "create_checkout_session", "create"): "stripe_checkout",
+    ("apps/payments/stripe_client.py", "create_checkout_session", "create"): "stripe_checkout",  # and its retry
+    ("apps/object_storage.py", "bucket_answers", "list_objects_v2"): "new_bucket_answer",
     ("apps/payments/stripe_client.py", "create_refund", "create"): "stripe_refund",
     ("apps/payments/stripe_client.py", "cancel_payment_intent", "cancel"): "stripe_close",
     ("apps/payments/stripe_client.py", "expire_checkout_session", "expire"): "stripe_close",
@@ -113,6 +114,8 @@ NEW_SITE_PROOFS = {
         "test_an_upload_whose_parts_cannot_be_listed_is_not_completed"),
     "new_usage_parts": ("test_outbound_new_sites_D06.py::"
         "test_parts_that_cannot_be_listed_are_recorded_as_unknown_usage"),
+    "new_bucket_answer": ("test_outbound_new_sites_D06.py::"
+        "test_a_bucket_that_does_not_answer_never_turns_into_a_lost_file"),
 }
 PROOFS.update(NEW_SITE_PROOFS)
 

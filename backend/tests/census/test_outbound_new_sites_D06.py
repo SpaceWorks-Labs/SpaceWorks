@@ -9,7 +9,7 @@ from types import SimpleNamespace as NS
 from unittest.mock import MagicMock, Mock
 
 import pytest
-from botocore.exceptions import ConnectTimeoutError, ReadTimeoutError
+from botocore.exceptions import ClientError, ConnectTimeoutError, ReadTimeoutError
 from django.utils import timezone
 
 TIMEOUTS = (ConnectTimeoutError(endpoint_url="http://storage.invalid"),
@@ -266,3 +266,28 @@ def test_parts_that_cannot_be_listed_are_recorded_as_unknown_usage(monkeypatch, 
     assert result.checkpoint == {"role": 0}
     rows.objects.filter.return_value.update.assert_called_once_with(reason="storage_usage_unknown")
     client.close.assert_called_once()
+
+
+@pytest.mark.parametrize("failure", (*TIMEOUTS, ClientError({"Error": {"Code": "AccessDenied"}}, "ListObjectsV2")))
+def test_a_bucket_that_does_not_answer_never_turns_into_a_lost_file(monkeypatch, failure):
+    from apps import object_storage
+    from apps.backup import storage as backup
+    from apps.events.staged_forms.storage import StageStorage
+    from apps.makerspaces.private_upload_transport import PrivateTransportError
+
+    client = Mock()
+    client.head_object.side_effect = ClientError({"Error": {"Code": "404"}}, "HeadObject")
+    client.list_objects_v2.side_effect = failure
+    assert object_storage.bucket_answers(client, "bucket") is False
+    client.list_objects_v2.assert_called_once_with(Bucket="bucket", MaxKeys=1)
+    assert object_storage.is_missing(failure, client, "bucket") is False  # a timeout carries `response=None`
+
+    staged = StageStorage.__new__(StageStorage)
+    staged.client, staged.bucket = client, "bucket"
+    with pytest.raises(PrivateTransportError) as refused:  # "no such object" is not believed: retried, not ended
+        staged.read_uploaded(NS(staging_key="stage/one"))
+    assert (refused.value.code, refused.value.status) == ("storage_unavailable", 503)
+
+    monkeypatch.setattr(backup, "client", lambda: client)
+    with pytest.raises(backup.BackupStorageError):  # so a restore records no file as lost
+        backup.require_bucket("private")

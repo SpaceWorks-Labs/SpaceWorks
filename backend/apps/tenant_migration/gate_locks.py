@@ -32,11 +32,20 @@ def acquire_unscoped_writer_exclusive():
 
 
 def try_acquire_exclusive(makerspace_id):
+    return _try_transaction("pg_try_advisory_xact_lock", makerspace_id)
+
+
+def try_acquire_shared(makerspace_id):
+    """For a sweep: a space whose gate is being moved right now is left for the next run, not waited for."""
+    return _try_transaction("pg_try_advisory_xact_lock_shared", makerspace_id)
+
+
+def _try_transaction(function, makerspace_id):
     if not connection.in_atomic_block:
         raise RuntimeError("Source migration locks require an atomic transaction.")
     with connection.cursor() as cursor:
         cursor.execute(
-            "SELECT pg_try_advisory_xact_lock(%s, %s)",
+            f"SELECT {function}(%s, %s)",
             [SOURCE_GATE_LOCK_NAMESPACE, int(makerspace_id)],
         )
         return bool(cursor.fetchone()[0])

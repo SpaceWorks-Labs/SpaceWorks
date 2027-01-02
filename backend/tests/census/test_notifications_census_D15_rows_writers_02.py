@@ -39,7 +39,7 @@ WRITERS = (
     ('apps/backup/restore_services.py::set_stage', '29e0a7c80d95c49c10aa5b1986761f56326a9ffbdc0445457333b7f10251d772'),
     ('apps/backup/runs.py::finalize_run', '478cebe350d73d80909ca2e9f220dff7db412c1bbc17cd3695c909220dc939c2'),
     ('apps/backup/services_access.py::_claim_download', '9bd291b090e9add759ab5c83404c6a1aa3d90b8e4800f53201c9b0e18b4a2eba'),
-    ('apps/backup/services_access.py::_purge_archive', '7d861eca873715011fe9734ab81de7565611403e6ed7d358043fc13dbc30091a'),
+    ('apps/backup/services_access.py::_purge_archive', '4e731903ad6b49f749a8acddc7e13a937820dd98834a4c97745894c44095c0c9'),
     ('apps/backup/services_access.py::issue_download_token', '198ef47e17cff7218e4a7c7aedcf47b09840bf587db00ae7ea746213b49bc363'),
     ('apps/backup/services_archive_failures.py::_commit_archive_failed', '6bdeb09031664088fa0fa83f380789db3c51b5b6929b570b3c04756f3f956630'),
     ('apps/backup/services_archives.py::_claim_archive', '79fd336702ec238be88badc3adae020a1195b0f0b8de1b0e87bfc2ddc603c497'),

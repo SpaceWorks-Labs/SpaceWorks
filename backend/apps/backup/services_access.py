@@ -27,7 +27,9 @@ from apps.backup.restore_services import TERMINAL_RESTORE_STAGES
 from apps.backup.retention import is_usable, superseded_archives
 from apps.operations.sweep_isolation import keep_going
 from apps.space_controls.write_policy import BOTH, permitted
+from apps.tenant_migration.gate_locks import try_acquire_shared
 from apps.tenant_migration.gate_runtime import http_boundary_tenant_write
+from apps.tenant_migration.models_source_gate import SourceMigrationGate as Gate
 
 
 class DownloadTokenError(RuntimeError):
@@ -158,14 +160,26 @@ def archives_without_active_restores():
 
 
 def _prunable_archives():
-    """Expired archives, except the newest good one of the platform and of each space."""
-    expired = archives_without_active_restores().filter(expires_at__lte=timezone.now())
+    """Expired archives, except the newest good one of the platform and of each space.
+
+    Retention is a promise: a paused, archived, closed or moved-out space is cleaned up too (decision 2477).
+    Only a move or exit copy that still runs makes its space wait, since the audit entry would change what was
+    frozen. A backup's own pause does not: it copies the database from one snapshot.
+    """
+    now = timezone.now()
+    moving = Gate.objects.filter(state__in=(Gate.State.DRAINING, Gate.State.QUIESCED), lease_expires_at__gt=now)
+    expired = archives_without_active_restores().filter(expires_at__lte=now).exclude(
+        makerspace_id__in=moving.exclude(purpose=Gate.Purpose.BACKUP).values("makerspace_id"))
     return expired.filter(
         Q(status=BackupArchive.Status.FAILED) | Q(pk__in=superseded_archives(expired).values("pk")))
 
 
 @transaction.atomic
 def _purge_archive(archive_id):
+    space_id = _prunable_archives().filter(pk=archive_id).values_list("makerspace_id", flat=True).first()
+    # With this lock no move starts before the purge ends; one that started since the choice is seen below.
+    if space_id is not None and not try_acquire_shared(space_id):
+        return False
     archive = lock_audited_rows(_prunable_archives().filter(pk=archive_id), role="lock_only", skip_locked=True).first()
     if archive is None or not _prunable_archives().filter(pk=archive_id).exists():
         return False

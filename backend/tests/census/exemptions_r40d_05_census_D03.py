@@ -114,8 +114,8 @@ EXEMPTIONS = {
         'The account row is locked first and must already be a platform superadmin; the quarantine row is locked and checked before the principal is stored, in one transaction.',
     ),
     'apps/backup/services_access.py::_purge_archive::save#1': (
-        '7d861eca873715011fe9734ab81de7565611403e6ed7d358043fc13dbc30091a',
-        'The archive is locked with skip_locked and must still be prunable; objects are removed before the row is expired or deleted.',
+        '4e731903ad6b49f749a8acddc7e13a937820dd98834a4c97745894c44095c0c9',
+        'The archive is locked with skip_locked and must still be prunable, so a move that started since the choice is left alone; objects are removed before the row is expired or deleted.',
     ),
     'apps/backup/services_archive_failures.py::_commit_archive_failed::save#1': (
         '6bdeb09031664088fa0fa83f380789db3c51b5b6929b570b3c04756f3f956630',

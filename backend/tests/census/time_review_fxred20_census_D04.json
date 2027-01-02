@@ -12,7 +12,7 @@
       "proof": "round11_r16_17_census_D04.py"
     },
     "apps/backup/services_access.py::consume_download_token": {
-      "fingerprint": "2149b647f2b84ff5513f5ff2c0594498d955e6236117fff89172e7285b48e506",
+      "fingerprint": "b1450e23a9d6b756453a6808cf24b5f509a80eb26a639b86486ce05dca542572",
       "reason": "The existing backup download proof enters the clock-free wrapper and exercises the shared archive and bearer expiry checks in _claim_download.",
       "signals": [
         "delegation:_claim_download"

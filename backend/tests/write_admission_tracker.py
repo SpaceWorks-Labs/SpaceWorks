@@ -245,6 +245,12 @@ PRODUCTION_ALLOWLIST = {
             *(("makerspaces/storage_reservation_uploads.py", step, "UPDATE", "makerspaces_storagequotareservation",
                "A purged space has no row left to admit and only its receipt goes on; `_lock_space` admits a living one.")
               for step in ("_claim_upload", "_finish_upload")),
+            # Decision 2477. `_purge_archive` is reached only from the daily expiry; nothing a person starts calls it.
+            *(("backup/services_access.py", "_purge_archive", operation, table,
+               "Retention is a promise: an expired backup ends in a paused, archived, closed or moved-out space too; "
+               "a running move waits (_prunable_archives).")
+              for operation, table in (("DELETE", "backup_backuparchive"), ("UPDATE", "backup_backuparchive"),
+                                       ("INSERT", AUDIT_TABLE))),
             ("backup/services_access.py", "_claim_download", "UPDATE", "backup_backuparchive",
              "Spending a download link changes the archive row only, never the space."),
             ("backup/services_access.py", "_claim_download", "INSERT", AUDIT_TABLE,

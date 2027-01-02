@@ -29,3 +29,8 @@ it("says why a space that moved is not backed up instead of showing a missed nig
   show({ spaces: [{ makerspace_id: 1, slug: "left", name: "Left", last_nightly_at: null, last_backup_at: null, not_backed_up_here: true }] });
   expect(await screen.findByText("Not backed up here: it is being moved or has moved.")).toBeVisible();
 });
+
+it("says what to do about a move that stopped (F83)", async () => {
+  show({ spaces: [{ makerspace_id: 1, slug: "stuck", name: "Stuck", last_nightly_at: null, last_backup_at: null, move_stopped: true }] });
+  expect(await screen.findByText(/Finish the move, or reopen the space/)).toBeVisible();
+});

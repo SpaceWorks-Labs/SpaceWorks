@@ -7,6 +7,9 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
+msgid "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
+msgstr "Ein Umzug dieses Makerspaces wurde nicht zu Ende geführt und er ist noch pausiert, deshalb wird er hier nicht gesichert. Schließe den Umzug ab oder öffne den Makerspace auf seiner Seite „Einen Space verschieben“ wieder."
+
 msgid "Not backed up here: it is being moved or has moved."
 msgstr "Wird hier nicht gesichert: Der Makerspace wird umgezogen oder ist umgezogen."
 

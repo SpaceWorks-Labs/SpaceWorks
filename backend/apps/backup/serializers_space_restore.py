@@ -50,6 +50,8 @@ class BackupScheduleSpaceSerializer(serializers.Serializer):
     last_backup_at = serializers.DateTimeField(allow_null=True)
     not_backed_up_here = serializers.BooleanField(
         help_text="The space is being moved or has moved to another server; no missed night is counted for it.")
+    move_stopped = serializers.BooleanField(
+        help_text="A move of the space stopped and it is still frozen: it is not backed up and counts as missed.")
 
 
 class BackupScheduleSerializer(serializers.Serializer):

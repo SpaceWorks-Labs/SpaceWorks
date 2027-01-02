@@ -377040,12 +377040,17 @@
                     "not_backed_up_here": {
                         "type": "boolean",
                         "description": "The space is being moved or has moved to another server; no missed night is counted for it."
+                    },
+                    "move_stopped": {
+                        "type": "boolean",
+                        "description": "A move of the space stopped and it is still frozen: it is not backed up and counts as missed."
                     }
                 },
                 "required": [
                     "last_backup_at",
                     "last_nightly_at",
                     "makerspace_id",
+                    "move_stopped",
                     "name",
                     "not_backed_up_here",
                     "slug"

@@ -3,6 +3,8 @@
 A backup's own short pause is not a move. Paused, read-only and archived spaces stay backable.
 """
 
+from django.db.models import Q
+from django.utils import timezone
 from django.utils.translation import gettext
 from rest_framework.exceptions import ValidationError
 
@@ -31,7 +33,10 @@ def _why_not(gate):
                        "finished.")
     if gate.state == Gate.State.MIGRATED_OUT:
         return gettext("This space has moved to another server, so it is not backed up here.")
-    return gettext("This space is being moved to another server, so it is not backed up here.")
+    if _moves().filter(_goes_on(), pk=gate.pk).exists():
+        return gettext("This space is being moved to another server, so it is not backed up here.")
+    return gettext("A move of this space stopped and it is still paused, so it is not backed up here. "
+                   "Finish the move, or reopen the space on its Move a space page.")
 
 
 def leaving_ids():
@@ -39,8 +44,22 @@ def leaving_ids():
     return _closed().values("makerspace_id")
 
 
+def _moves():
+    """Frozen for a move, not for a restore (which freezes the same way)."""
+    restores = MakerspaceRestoreOperation.objects.values("pk")
+    return _closed().filter(purpose=Gate.Purpose.MIGRATION).exclude(owner_id__in=restores)
+
+
+def _goes_on():
+    """The space has moved out, or somebody is still renewing its freeze."""
+    return Q(state=Gate.State.MIGRATED_OUT) | Q(lease_expires_at__gt=timezone.now())
+
+
 def moving_ids():
     """The spaces being moved or moved out: not backed up here, and no missed night."""
-    restores = MakerspaceRestoreOperation.objects.values("pk")
-    return set(_closed().filter(purpose=Gate.Purpose.MIGRATION).exclude(owner_id__in=restores)
-               .values_list("makerspace_id", flat=True))
+    return set(_moves().filter(_goes_on()).values_list("makerspace_id", flat=True))
+
+
+def stopped_move_ids():
+    """The spaces whose move stopped with the freeze still on: no backup, and somebody has to act."""
+    return set(_moves().exclude(_goes_on()).values_list("makerspace_id", flat=True))

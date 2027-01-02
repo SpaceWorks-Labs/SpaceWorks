@@ -7,6 +7,9 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+msgid "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
+msgstr "A move of this space stopped and it is still paused, so it is not backed up here. Finish the move, or reopen the space on its Move a space page."
+
 msgid "Not backed up here: it is being moved or has moved."
 msgstr "Not backed up here: it is being moved or has moved."
 

@@ -5186,6 +5186,7 @@ export type BackupScheduleSpace = {
   "name": string;
   "last_nightly_at": string | null;
   "last_backup_at": string | null;
+  "not_backed_up_here": boolean;
 };
 
 export type BadgeDesign = {

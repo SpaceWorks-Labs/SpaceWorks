@@ -27,6 +27,6 @@ Nightly backups keep {{ daily_keep_days }} days plus {{ weekly_keep_weeks }} wee
 "Back up now" keeps {{ on_demand_keep_days }} days.{% endblocktranslate %}
 {% if not schedule.server_restore_key_configured %}<strong>{% translate "This server has no restore key, so one-space backups cannot be restored in the app." %}</strong>{% endif %}</p>
 <table><thead><tr><th scope="col">{% translate "Space" %}</th><th scope="col">{% translate "Last nightly" %}</th><th scope="col">{% translate "Last backup" %}</th></tr></thead><tbody>
-{% for row in schedule.spaces %}<tr><td><a href="{% url 'admin:makerspaces_makerspace_backup' row.makerspace_id %}">{{ row.name }}</a></td><td>{{ row.last_nightly_at|default:"never" }}</td><td>{{ row.last_backup_at|default:"never" }}</td></tr>{% endfor %}
+{% for row in schedule.spaces %}<tr><td><a href="{% url 'admin:makerspaces_makerspace_backup' row.makerspace_id %}">{{ row.name }}</a></td><td>{% if row.not_backed_up_here %}{% translate "Not backed up here: it is being moved or has moved." %}{% else %}{{ row.last_nightly_at|default:"never" }}{% endif %}</td><td>{{ row.last_backup_at|default:"never" }}</td></tr>{% endfor %}
 </tbody></table>
 {% endblock %}

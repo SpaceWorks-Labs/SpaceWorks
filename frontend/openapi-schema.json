@@ -377036,6 +377036,10 @@
                         "type": "string",
                         "format": "date-time",
                         "nullable": true
+                    },
+                    "not_backed_up_here": {
+                        "type": "boolean",
+                        "description": "The space is being moved or has moved to another server; no missed night is counted for it."
                     }
                 },
                 "required": [
@@ -377043,6 +377047,7 @@
                     "last_nightly_at",
                     "makerspace_id",
                     "name",
+                    "not_backed_up_here",
                     "slug"
                 ]
             },

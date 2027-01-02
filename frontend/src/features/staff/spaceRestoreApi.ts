@@ -85,7 +85,7 @@ export type BackupSchedule = {
   move_pause_minutes?: number;
   /** Spaces the last night did not reach. */
   spaces_missed?: number;
-  spaces: Array<{ makerspace_id: number; slug: string; name: string; last_nightly_at: string | null; last_backup_at: string | null }>;
+  spaces: Array<{ makerspace_id: number; slug: string; name: string; last_nightly_at: string | null; last_backup_at: string | null; not_backed_up_here?: boolean }>;
 };
 
 export const ACTIVE_RESTORE_STAGES: SpaceRestoreStage[] = ["requested", "staging", "preview_ready", "applying"];

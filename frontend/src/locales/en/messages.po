@@ -7,6 +7,9 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: en\n"
 
+msgid "Not backed up here: it is being moved or has moved."
+msgstr "Not backed up here: it is being moved or has moved."
+
 msgid "Search table"
 msgstr "Search table"
 
@@ -77209,6 +77212,9 @@ msgstr "Undo cancellation"
 
 msgid "Undo check-in"
 msgstr "Undo check-in"
+
+msgid "Undo in the event"
+msgstr "Undo in the event"
 
 msgid "Undo last save"
 msgstr "Undo last save"

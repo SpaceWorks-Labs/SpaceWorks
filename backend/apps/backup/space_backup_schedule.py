@@ -20,7 +20,7 @@ from django.utils import timezone
 
 from apps.audit import services as audit
 from apps.backup import space_pause
-from apps.backup.moved_spaces import leaving_ids
+from apps.backup.moved_spaces import leaving_ids, moving_ids
 from apps.backup.models import BackupArchive, PlatformBackupSettings
 from apps.makerspaces.servability import servable_queryset
 from apps.operations.sweep_isolation import keep_going
@@ -165,7 +165,7 @@ def schedule_overview():
         last_nightly_at=Max("backup_archives__completed_at", filter=own & Q(backup_archives__trigger="nightly")),
         last_backup_at=Max("backup_archives__completed_at", filter=own),
     ).order_by("name")
-    pause, missed_since = backup_pause(), timezone.now() - MISSED_AFTER
+    pause, missed_since, moving = backup_pause(), timezone.now() - MISSED_AFTER, moving_ids()
     return {
         "automatic_backups_enabled": row.automatic_backups_enabled,
         "platform_nightly": "Every night from 00:05, tried again every half hour until 04:35 while another backup runs",
@@ -181,8 +181,9 @@ def schedule_overview():
         "move_pause_minutes": upload_pause_minutes(),
         "spaces_missed": sum(
             space.created_at < missed_since and (space.last_nightly_at is None or space.last_nightly_at < missed_since)
-            for space in spaces) if row.automatic_backups_enabled else 0,
+            for space in spaces if space.pk not in moving) if row.automatic_backups_enabled else 0,
         "spaces": [{"makerspace_id": space.pk, "slug": space.slug, "name": space.name,
-                    "last_nightly_at": space.last_nightly_at, "last_backup_at": space.last_backup_at}
+                    "last_nightly_at": space.last_nightly_at, "last_backup_at": space.last_backup_at,
+                    "not_backed_up_here": space.pk in moving}
                    for space in spaces],
     }

@@ -26,7 +26,8 @@ export function BackupScheduleView({ onPickSpace }: { onPickSpace: (makerspaceId
       <thead><tr><th scope="col" className="py-2">{t`Space`}</th><th scope="col">{t`Last nightly`}</th><th scope="col">{t`Last backup`}</th></tr></thead>
       <tbody>{(data.spaces ?? []).map(row => <tr key={row.makerspace_id} className="border-t border-line">
         <td className="py-2"><button className="underline" type="button" onClick={() => onPickSpace(row.makerspace_id)}>{row.name}</button></td>
-        <td>{row.last_nightly_at ? <RelativeTime date={row.last_nightly_at} /> : t`Never`}</td>
+        <td>{row.not_backed_up_here ? t`Not backed up here: it is being moved or has moved.`
+          : row.last_nightly_at ? <RelativeTime date={row.last_nightly_at} /> : t`Never`}</td>
         <td>{row.last_backup_at ? <RelativeTime date={row.last_backup_at} /> : t`Never`}</td></tr>)}</tbody>
     </table></ScrollRegion>
   </div>;

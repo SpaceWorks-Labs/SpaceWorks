@@ -7,6 +7,9 @@ msgstr ""
 "X-Generator: @lingui/cli\n"
 "Language: de\n"
 
+msgid "Not backed up here: it is being moved or has moved."
+msgstr "Wird hier nicht gesichert: Der Makerspace wird umgezogen oder ist umgezogen."
+
 msgid "Search table"
 msgstr "Tabelle durchsuchen"
 
@@ -77209,6 +77212,9 @@ msgstr "Stornierung rückgängig machen"
 
 msgid "Undo check-in"
 msgstr "Check-in rückgängig machen"
+
+msgid "Undo in the event"
+msgstr "In der Veranstaltung rückgängig machen"
 
 msgid "Undo last save"
 msgstr "Letztes Speichern rückgängig machen"

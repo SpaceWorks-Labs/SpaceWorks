@@ -24,3 +24,8 @@ it("says nothing about a key that is there", async () => {
   expect(await screen.findByText("Automatic backups are on.")).toBeVisible();
   expect(screen.queryByText(/restore key/)).not.toBeInTheDocument();
 });
+
+it("says why a space that moved is not backed up instead of showing a missed night (F74)", async () => {
+  show({ spaces: [{ makerspace_id: 1, slug: "left", name: "Left", last_nightly_at: null, last_backup_at: null, not_backed_up_here: true }] });
+  expect(await screen.findByText("Not backed up here: it is being moved or has moved.")).toBeVisible();
+});

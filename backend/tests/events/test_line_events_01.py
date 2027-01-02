@@ -115,12 +115,14 @@ def test_badge_omits_answer_recorded_as_sensitive_even_after_form_changes():
 
     from apps.events.badge_snapshot import answer_values
 
-    registration = SimpleNamespace(custom_answers={"version": 2, "answers": [
+    event = SimpleNamespace(pk=1, custom_form={"schema_version": 2, "form_id": "f", "revision": 1, "questions": [
+        {"id": "private", "type": "short_text"}, {"id": "shirt", "type": "short_text"}]})
+    registration = SimpleNamespace(custom_answers={"version": 2, "form_id": "f", "form_revision": 1, "answers": [
         {"id": "private", "value": "Private value", "sensitive": True},
         {"id": "shirt", "value": "Small"},
     ]})
     tags = {"field:private", "field:shirt"}
-    assert answer_values(None, registration, tags, ({"private", "shirt"}, True)) == {"field:shirt": "Small"}
+    assert answer_values(event, registration, tags, ({"private", "shirt"}, True)) == {"field:shirt": "Small"}
 
 
 def test_badge_applies_current_form_sensitivity_without_a_revision_row():

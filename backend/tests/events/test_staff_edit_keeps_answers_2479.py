@@ -191,3 +191,22 @@ def test_the_members_edit_of_one_answer_opens_no_other(desk, marks, staff_first)
     assert bool(reading(event, row)[1]) is (marks is PRIVATE)
     assert client_for(member).patch(own, _body({"note": "Milk"}), format="json").status_code == 200
     assert reading(event, row)[0][0]["value"] == "Milk"  # given again, under the promise of today's form
+
+
+@pytest.mark.parametrize("staff_first", [True, False], ids=["marked by a staff edit", "never marked"])
+def test_a_badge_prints_only_what_the_staff_list_shows(desk, staff_first):
+    from apps.events.badge_snapshot import answer_values
+    from apps.events.services_badges import prepare_badges
+    from tests.gap_crew_local.test_crew_chip_pages_funnel import admitted_badge_read
+    _space, event, _member, row, staff, url = desk
+    publish(event, staff, [FORM["questions"][0], note_question(**CLOSED)], revision=1)
+    answered(row, note_question(), {"value": "Nuts"})
+    event = publish(event, staff, [FORM["questions"][0], note_question(printable=True)])
+    if staff_first:
+        assert client_for(staff).patch(url, _body({"team": "Otters"}), format="json").status_code == 200
+    row = EventRegistration.objects.get(pk=row.pk)
+    assert answer_values(event, row, {"field:team", "field:note"}) == {"field:team": "Otters"}
+    with admitted_badge_read(event, staff):
+        _template, (sheet,) = prepare_badges(
+            event, [row.pk], actor=staff, template_override={"fields": ["custom:team", "custom:note"]})
+    assert sheet.authorized_fields == (("Team name", "Otters"), ("Note", ""))

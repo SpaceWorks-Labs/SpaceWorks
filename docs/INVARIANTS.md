@@ -5395,6 +5395,9 @@ refuses (`staffAccess.ts`), but the server is the authority.
   condition hides, unchanged and with its label. `shared`/`sensitive` on the kept row say who reads it, because its
   question may be gone for good. Event registrations and bookings use it; retention, the deletion of the person's data
   and the member's own edit still remove such an answer. An answer that staff hide by their own change is cleared, as before.
+  A member's edit keeps the answers it does not send as closed as they were, also when their question is open today. A
+  badge prints only what the staff list shows (`listed_answers`), and a private answer given in any earlier form of the
+  event, whatever its form id, is changed in the browser only.
 - **Handout-only roles get a counter-only API (224d).** When `rbac.is_handout_only`, the report
   catalogue, every inventory-wide report and export are refused (`operations/views_report_helpers.py`);
   item lookup, availability and the role's own issue/return lists remain.

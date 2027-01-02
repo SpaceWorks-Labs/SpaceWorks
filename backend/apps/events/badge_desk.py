@@ -117,13 +117,14 @@ def rows(event, registrations, *, with_payload=True, cards=None, bundle=None, wi
             event=event, registration_id__in=ids, status=EventIdCard.Status.ACTIVE)}
     from .contributions.crew_reads import crew_labels
     crew = crew_labels(event, ids)
-    form = badge_snapshot.allowed_keys(event)
+    form, forms = badge_snapshot.allowed_keys(event), {}
     result = []
     for registration in registrations:
         card = cards.get(registration.pk)
         role = card.role if card is not None else ATTENDEE
         wanted = tags.get(role) or tags[ATTENDEE]
-        values = badge_snapshot.projection(event, registration, wanted, crew=crew.get(registration.pk, ""), form=form)
+        values = badge_snapshot.projection(event, registration, wanted, crew=crew.get(registration.pk, ""), form=form,
+                                           forms=forms)
         team = team_for(event.pk, registration.member_id)[0] if "team" in wanted else ""
         row = {"registration_id": registration.pk, "card_id": card.pk if card is not None else None,
                "name": card.printed_name if card is not None else registration.name, "role": role,

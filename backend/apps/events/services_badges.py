@@ -21,6 +21,7 @@ from apps.events.badge_templates import (
 from apps.events.exceptions import EventInvalidTransition
 from apps.events.models import Event, EventRegistration
 from apps.events import event_authority
+from apps.events.answer_disclosure import listed_answers
 from apps.events.event_permissions import MANAGE_REGISTRATIONS, CHECK_IN, EDIT_DETAILS
 from rest_framework.exceptions import PermissionDenied
 from apps.events.services_core import lock_event_parent
@@ -29,14 +30,16 @@ from apps.makerspaces.guards import require_module_locked
 from apps.events.certificates.print_snapshot import BadgeSnapshot
 
 
-def _answer_values(registration):
-    snapshot = registration.custom_answers or {}
+def _answer_values(event, registration, forms):
+    """Only the answers the staff list shows: one closed to organisers is never printed."""
+    snapshot = listed_answers(event, registration.custom_answers, forms) or {}
     answers = snapshot.get("answers", []) if isinstance(snapshot, dict) else []
     return {
         # A version 2 choice stores option ids; its readable labels were saved beside them.
         str(answer.get("id")): answer.get("display_labels", answer.get("value"))
         for answer in answers
-        if isinstance(answer, dict) and answer.get("id") is not None and not answer.get("sensitive")
+        if isinstance(answer, dict) and answer.get("id") is not None
+        and not answer.get("sensitive") and not answer.get("withheld")
     }
 
 
@@ -55,9 +58,9 @@ def _text(value):
     return value
 
 
-def _field_values(event, registration, selectors, crew=None):
+def _field_values(event, registration, selectors, crew=None, forms=None):
     labels = {str(row["id"]): row["label"] for row in badge_questions(event.custom_form)}
-    answers = _answer_values(registration)
+    answers = _answer_values(event, registration, forms) if any(item.startswith("custom:") for item in selectors) else {}
     date_time = timezone.localtime(event.starts_at, timezone=ZoneInfo(event.timezone_name))
     values = {
         "name": ("Name", registration.name),
@@ -148,10 +151,11 @@ def prepare_badges(event, registration_ids, *, actor, template_override=None,
         raise PermissionDenied()
     from apps.events.contributions.crew_reads import crew_labels
     crew = crew_labels(locked, [row.pk for row in registrations]) if "crew_role" in normalized["fields"] else {}
+    forms = {}
     snapshots = tuple(BadgeSnapshot(
         registration_id=registration.pk,
         event_id=locked.pk, member_id=registration.member_id,
-        authorized_fields=_field_values(locked, registration, normalized["fields"], crew),
+        authorized_fields=_field_values(locked, registration, normalized["fields"], crew, forms),
         template_revision=hashlib.sha256(json.dumps(normalized, sort_keys=True).encode()).hexdigest(),
         stock="legacy-sheet", logo_artwork_revision=None, credential_generation=None,
         credential_render_handle=None, presentation_id=None, presentation_version=None,

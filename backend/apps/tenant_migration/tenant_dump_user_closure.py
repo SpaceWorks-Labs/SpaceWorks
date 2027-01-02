@@ -15,7 +15,9 @@ from apps.data_export.guards import (
 from apps.data_export.references import SEMANTIC_REFERENCES, USER_EDGES
 from apps.data_export.types import Fidelity, SemanticUserRef
 
+from .tenant_dump_catalog import FIELD_POLICIES
 from .tenant_dump_errors import TenantDumpClosureRefused
+from .tenant_dump_types import AuthorityDisposition
 from .tenant_dump_user_rows import STUB_SCHEMA_VERSION
 
 
@@ -177,10 +179,18 @@ def verify_closure_digest(actual, expected_digest):
     return actual.digest
 
 
+def _always_emptied(label, field_name):
+    """A person in a field that never travels (who revoked a device) is not named by the finished dump."""
+    dispositions = getattr(FIELD_POLICIES.get((label, field_name)), "dispositions", ())
+    return bool(dispositions) and AuthorityDisposition.PRESERVE not in dispositions
+
+
 def _referencing_edges(rows):
     references = defaultdict(list)
     for (fidelity, label, field_name), edge in USER_EDGES.items():
         if fidelity is not Fidelity.PORTABLE or not edge.included or label not in rows:
+            continue
+        if _always_emptied(label, field_name):
             continue
         model = apps.get_model(label)
         field = model._meta.get_field(field_name)

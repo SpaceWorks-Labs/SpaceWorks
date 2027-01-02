@@ -100,6 +100,14 @@ def project_makerspace_source(makerspace_id, *, using="default", capture_id=None
             excluded_object_keys = excluded_stub_profile_object_keys(
                 projected, closed_rows
             )
+            # A row left out above names nobody any more. The finished dump is checked against this list, so it is
+            # made again from the rows that travel, and an account that only such a row named stays behind too.
+            closure = build_user_closure(
+                closed_rows, makerspace_id, capture_id, using=using
+            )
+            named = {item["emitted_user_pk"] for item in (*closure.included, *closure.stubbed)}
+            closed_rows["accounts.User"] = tuple(
+                row for row in closed_rows["accounts.User"] if row["id"] in named)
             projected = closed_rows
         manifest = tuple(
             MappingProxyType(dict(item))

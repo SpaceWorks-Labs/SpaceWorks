@@ -18,6 +18,9 @@ class Operation(BaseOperation):
     foreign_browser: tuple = (404, "not_found")
     # 494/524: native grants keep the fixed selection/device refusal.
     foreign_native: tuple = (403, "permission_denied")
+    # 224(c): what was paid or is owed per person is read in an interactive browser session only; a device token is
+    # refused before any switch or standing is looked at.
+    browser_only: bool = False
 
 
 MODULES = {"event": "events", "membership": "membership", "title": "membership",
@@ -122,8 +125,10 @@ OPERATIONS = (
     event("peoples-choice", "PATCH", "events.peoples_choice", command=True, feature_code="not_found",
           body=(("expected_version", 0), ("enabled", True))),
     event("team-charges-missing", feature="events.paid_teams", feature_code="not_found"),
-    event("prize-pool", feature="events.prize_payouts", feature_code="not_found", module_code="not_found"),
-    event("prize-outcomes", feature="events.prize_payouts", feature_code="not_found", module_code="not_found"),
+    event("prize-pool", feature="events.prize_payouts", feature_code="not_found", module_code="not_found",
+          browser_only=True),
+    event("prize-outcomes", feature="events.prize_payouts", feature_code="not_found", module_code="not_found",
+          browser_only=True),
     event("gallery-publish", "POST", "events.project_gallery", command=True, feature_code="not_found",
           body=(("expected_version", 0), ("snapshot_ids", ["$snapshot"]))),
     event("crew", feature="events.crew", feature_code="not_found"),

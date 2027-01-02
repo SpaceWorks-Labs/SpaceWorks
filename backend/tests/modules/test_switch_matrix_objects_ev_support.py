@@ -102,6 +102,22 @@ def concealed_foreign(client, operation, objects, *, native):
             assert missing.content == response.content  # 506: byte-identical browser refusals
 
 
+def refused_without_a_browser(client, foreign, space, key, operation, objects):
+    """A browser-only read refuses a device its own staff and a stranger the same way whatever the switch says."""
+    def refused():
+        with no_domain_writes():
+            response = send(client, operation, objects)
+        assert response_pair(response) == (403, "full_session_required"), (operation, getattr(response, "data", None))
+        concealed_foreign(foreign, operation, objects, native=True)
+
+    refused()
+    field, original = disable(space, key)
+    refused()
+    setattr(space, field, original)
+    space.save(update_fields=[field])
+    refused()
+
+
 def run_case(case):
     index, key, native = case
     operation = OPERATIONS[index]
@@ -109,6 +125,9 @@ def run_case(case):
     if not native and operation.target == "event":
         from tests.accounts.superadmin_parity_helpers import bearer
         foreign = bearer(foreign.handler._force_user)
+    if native and operation.browser_only:
+        refused_without_a_browser(client, foreign, space, key, operation, objects)
+        return
     # Admission is OR, not AND: establish each alternative's standalone on/off
     # proof. Otherwise disabling one would correctly leave the surface enabled.
     if key in operation.alternatives:

@@ -51,6 +51,9 @@ def _collect_public_keys(makerspace, plan):
 def _delete_private_keys(keys):
     """Best-effort delete of private objects; returns the keys the bucket confirmed gone.
 
+    Right before each delete the rows of every space are asked. A file that one of them still names stays, and so do its
+    bytes: whoever lets go of it last deletes it. Without an answer nothing is deleted either.
+
     The return value is what lets the caller release storage quota for those keys only.
     A client that cannot even be constructed confirms nothing, so nothing is freed.
     """
@@ -65,6 +68,7 @@ def _delete_private_keys(keys):
         return set()
     deleted = set()
     from .models_storage_reservations import StorageQuotaReservation
+    from .purge_object_references import held_objects
     from .storage_reservation_cleanup import cleanup
     for key in keys:
         try:
@@ -75,6 +79,8 @@ def _delete_private_keys(keys):
                     receipt = StorageQuotaReservation.objects.filter(object_key=key).first()
                     if receipt is not None and cleanup(receipt.pk):
                         deleted.update((key, receipt.staging_key))
+                continue
+            if held_objects({(settings.AWS_STORAGE_BUCKET_NAME, key)}):
                 continue
             delete_all_versions(
                 client, bucket=settings.AWS_STORAGE_BUCKET_NAME, key=key
@@ -137,10 +143,17 @@ def _delete_public_images_and_free_storage(makerspace, keys):
     if not keys:
         return
     from apps.inventory import public_image_storage
+    from .purge_object_references import held_objects
 
     # Freeing first when a best-effort delete silently failed makes the counter
     # permanently wrong in the direction that grants free storage.
     for key in keys:
+        try:
+            if held_objects({(settings.PUBLIC_IMAGE_BUCKET, key)}):
+                continue  # as in `_delete_private_keys`
+        except Exception:
+            logger.exception("module_purge_public_use_unknown: %s", key)
+            continue
         public_image_storage.release_public_image(makerspace, key)
         from apps.backup.models import RestoreRollbackObject
 

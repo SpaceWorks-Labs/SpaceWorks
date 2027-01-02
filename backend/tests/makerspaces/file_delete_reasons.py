@@ -204,10 +204,6 @@ NO_QUESTION = {name: reason for names, reason in (
         "No caller: a purge writes receipts now, and purge_object_receipts asks.",
     "makerspaces/lifecycle_storage.py::_delete_public_image_keys":
         "No caller: a purge writes receipts now, and purge_object_receipts asks.",
-    "makerspaces/module_purge_storage.py::_delete_private_keys":
-        "A living space deletes one module: keys of its own rows, whose columns are unique, and its own restore copies.",
-    "makerspaces/module_purge_storage.py::_delete_public_images_and_free_storage":
-        "A living space deletes one module: its own pictures. without_account_held takes out those a person still shows.",
     "makerspaces/public_page_asset_cleanup.py::clean_object":
         "_has_asset looks at every column that can hold such a key, in all spaces, under the lock right before the delete.",
     "tenant_migration/object_import.py::rollback_import_objects": "_named_by_another_import asks for the same key.",

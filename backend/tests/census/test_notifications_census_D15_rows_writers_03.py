@@ -191,7 +191,7 @@ WRITERS = (
     ('apps/events/judging/options.py::update.run', '7decd3ae07dad8087111c514fae45bc7c1cac0d37df6f9bd3b35de0843b90724'),
     ('apps/events/judging/pairwise_workflow.py::_mark', '3a56ea2d972ab8049b4bd79a6ad95b5d78601ad219880636293bb67bee57fa54'),
     ('apps/events/judging/payouts.py::record_payout.run', '566a17a7550ef6dc34f5ed1879c7b62d59d7cdd748ac7642637911d111cf008e'),
-    ('apps/events/judging/payouts.py::reverse_payout.run', 'a4c18fbe21ecd04ca43fe335fc68d013d77b670d6756a5cd3f1e08b3c027865e'),
+    ('apps/events/judging/payouts.py::reverse_payout.run', '170121d8c31cfe9266b88079a0b971030a155a2d8750aedd5a0184a2f3736449'),
     ('apps/events/judging/peoples_choice.py::update.run', '7c4059e83087838c741ce2c83d4113405414ebc9da379905dc157734a844521a'),
     ('apps/events/judging/peoples_choice_ballots.py::void.run', '20558759343cb7b4bcb2ee8038a8aa9fd6064593e9b77295b3c102870dbe4e97'),
     ('apps/events/judging/peoples_choice_payouts.py::record_payout.run', '51b0bec61ac6ab20fa7d13d3a4223f275c0039a74912732645e69720cdf777d7'),

@@ -67,7 +67,7 @@ WRITERS = (
     ('apps/events/hackathons/team_moderation.py::move_member', '43a321faa284db0c963da9158d80b0634720116fcc978b32775c58d0ad4c3a32'),
     ('apps/events/hackathons/team_payments.py::_mark_due', '7ce82337996af3872b3954a3e65cde76e0b96d71fcdd91e6d1e947dc2166bd7c'),
     ('apps/events/id_cards.py::_issue_locked', 'ca96eab6ca803f0cdcdf89f4ad351f4068f96e6151aa46e7f3b71922b60f79ed'),
-    ('apps/events/judging/prize_reclaim.py::on_team_reinstated_locked', 'c804e9238170bd0499132b747d50a845adfed2c284b33033f4e5fbe6a796ed4c'),
+    ('apps/events/judging/prize_reclaim.py::_reinstated_row', 'f946b996e5b312379ea1ab9ddb7bcb2cf3c3da5959106f1905f5a34e00b1e2ee'),
     ('apps/events/judging/prize_shares.py::_keep_paid_claims', '50f036e3cd05c0dc113c01fb86516f4ac2d2d88ab5556d058abf792e4c3ffb4b'),
     ('apps/events/notice_admission.py::admit_locked_destinations', '1957d06f12a58fda2812e9b15e37181024e3c62b835f77ee59a81ba71549a5e7'),
     ('apps/events/notifications.py::_lock_fanout', '7efcc372f9af6f245ec274acf3f1f1aed4fe3913a0b80481656fbcc06fa31825'),

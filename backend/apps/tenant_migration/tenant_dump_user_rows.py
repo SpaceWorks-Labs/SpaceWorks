@@ -7,6 +7,7 @@ from django.apps import apps
 
 from .tenant_dump_errors import TenantDumpClosureRefused
 from .object_fields import OBJECT_FIELDS
+from .tenant_dump_stub_content import leave_out_stub_content
 
 
 STUB_SCHEMA_VERSION = 1
@@ -83,24 +84,11 @@ def apply_user_closure(rows, closure):
     if "makerspaces.MembershipApplicationFile" in result:
         result["makerspaces.MembershipApplicationFile"] = tuple(
             row for row in result["makerspaces.MembershipApplicationFile"] if row["owner_id"] not in stubs)
-    # A card outlives its holder's account here; the face on it does not travel without that account.
-    for label, holder, people in (("makerspaces.MemberCard", "membership_id", stub_memberships),
-                                  ("id_programmes.IdProgrammeCard", "user_id", stubs),
-                                  ("events.EventIdCard", "person_id", stubs)):
-        if label in result:
-            result[label] = tuple(_without_photo(row) if row[holder] in people else row for row in result[label])
+    leave_out_stub_content(result, stubs, stub_memberships)
     for label in ("makerspaces.ProfileTimelineEntry", "makerspaces.PublicHandle"):
         result[label] = tuple(row for row in result.get(label, ())
                               if row["profile_id"] not in dropped_profiles)
     return result
-
-
-_NO_PHOTO = {"photo_object_key": "", "photo_content_type": "", "photo_size_bytes": None, "photo_consent_at": None,
-             "photo_consent_version": "", "photo_consent_locale": "", "photo_review_state": "none"}
-
-
-def _without_photo(row):
-    return MappingProxyType({**row, **{name: value for name, value in _NO_PHOTO.items() if name in row}})
 
 
 def excluded_stub_profile_object_keys(before, after):

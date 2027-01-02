@@ -76,10 +76,11 @@ FIELD_NAMES = {
 }
 FIELD_NAMES = {label: frozenset(names.split()) for label, names in FIELD_NAMES.items()}
 MEMBER_CARD_FIELDS = ("revoked_note last_emailed_at verify_show_name verify_show_photo verify_consent_at "
-                      "verify_consent_version email_format number_text "
-                      "photo_review_state photo_review_note photo_reviewed_at photo_reprint_needed photo_reprint_marked_at")
+                      "verify_consent_version email_format number_text")
 # Decision 2099: the consent language travels exactly like the photo it records consent for.
-MEMBER_CARD_PHOTO_FIELDS = "photo_consent_locale"
+# So does the staff review of that photo: without the picture, its remark and its reprint mark say nothing.
+MEMBER_CARD_PHOTO_FIELDS = ("photo_consent_locale photo_review_state photo_review_note photo_reviewed_at "
+                            "photo_reprint_needed photo_reprint_marked_at")
 EXTRA_FIELDS = {"makerspaces.MemberCard": frozenset(f"{MEMBER_CARD_FIELDS} {MEMBER_CARD_PHOTO_FIELDS}".split())}
 _OMITTED = {"card_designs.CardPhotoCutout", "card_designs.CardPhotoBatch", "card_designs.CardPhotoBatchItem",
             "card_designs.MakerspaceImageAdapter", "card_designs.PlatformImageAdapter", "card_designs.CardJob", "card_designs.CardFont", "card_designs.CardVerifyToken",
@@ -103,6 +104,8 @@ def authority_entries(authority, disposition):
               "Full-user holder identity travels; stub-linked identity content does not."),
         *same("id_programmes.IdProgrammeCard", "invite_digest email_digest", disposition.RESET,
               "Invite and email digests are keyed with the source deployment's secret; the target rebuilds them."),
+        *same("card_designs.CardPhotoRequest", "reason", holder,
+              "A staff note about the photo of a full user travels; a stub-linked one does not."),
         *same("events.EventIdCard", f"printed_name revoked_reason {_PHOTO}", holder,
               "Full-user holder identity travels; stub-linked identity content does not."),
     )

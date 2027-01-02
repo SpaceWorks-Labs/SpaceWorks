@@ -11,6 +11,7 @@ from django.test.utils import CaptureQueriesContext
 from django.utils import timezone
 
 from apps.bookings.models import BookableSpace, Booking
+from apps.core.lock_order import lock_makerspace
 from apps.hardware_requests.models import HardwareRequest
 from apps.integrations.document_email_state import initialize
 from apps.integrations.models_contract import NotificationDelivery, NotificationEnvelope
@@ -111,9 +112,10 @@ def test_archiving_holds_every_waiting_notice_before_the_first_document_mail(lan
         seen.append(envelope.pk)
         return original(envelope, now)
 
+    root = superadmin()
     with patch.object(held_notices, "_close_document", close), transaction.atomic():
-        space = Makerspace.objects.select_for_update().get(pk=lane.space.pk)
-        held_notices.cancel_held_notices(space, superadmin())
+        space = lock_makerspace(lane.space.pk, role="lock_only")  # as archiving does: the privacy fence, then the space
+        held_notices.cancel_held_notices(space, root)
     assert len(seen) == 3
     assert set(DocumentEmailIntent.objects.filter(makerspace=space).values_list("state", "reason")) == {
         ("skipped_permanent", "space_archived")}
@@ -122,7 +124,7 @@ def test_archiving_holds_every_waiting_notice_before_the_first_document_mail(lan
 
 def test_the_purge_clears_links_while_it_takes_the_rows_and_not_later(lane, workshop):
     machine, pool, job, item, room = workshop
-    shared = MachineType.objects.create(slug="lock-order-shared", name="Shared")
+    shared = MachineType.objects.create(slug="lock-order-shared", name="Shared", is_builtin=True)
     other = ToBuyItem.objects.create(makerspace=Makerspace.objects.create(name="Other", slug="lock-order-other"),
                                      name="Kept", kind=ToBuyItem.Kind.PRINTING, machine_type=shared)
     with transaction.atomic():

@@ -167,14 +167,14 @@ def _primary_keys(sql, params, alias):
 
 
 def _peek(cursor, count):
-    """Peek at a small client-side result and leave it intact for Django."""
+    """Peek at a client-side result and leave it intact for Django."""
     rows = cursor.fetchmany(count)
     cursor.scroll(0, mode="absolute")
     return rows
 
 
 def _result_keys(sql, alias, primary, cursor):
-    if not primary or getattr(cursor, "name", None) or not 0 < cursor.rowcount <= 32:
+    if not primary or getattr(cursor, "name", None) or cursor.rowcount <= 0:
         return ()
     prefix = rf'\s*SELECT\s+(?:DISTINCT\s+)?(?:"?{re.escape(alias)}"?\.)?"?id"?(?:[\s,]|$)'
     if not re.match(prefix, sql, re.IGNORECASE):

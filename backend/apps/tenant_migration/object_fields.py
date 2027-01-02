@@ -3,7 +3,7 @@
 from .insertion_errors import ArchiveFormatError
 
 
-PRIVATE_FIELDS = frozenset({"object_key", "branding_logo_key"})
+PRIVATE_FIELDS = frozenset({"object_key", "branding_logo_key", "photo_object_key"})
 PUBLIC_FIELDS = frozenset({"image_key", "avatar_key", "logo_key", "cover_image_key"})
 OBJECT_FIELDS = PRIVATE_FIELDS | PUBLIC_FIELDS
 
@@ -19,7 +19,9 @@ def rewrite_object_fields(model, row, object_key_map):
             row[field.column] = object_key_map[str(source_key)]
         except KeyError as exc:
             raise ArchiveFormatError(
-                f"Archive object manifest does not account for {source_key!r}."
+                "This export does not hold all files of the space. An older version may have made it. Nothing was "
+                "imported. Make a new export on the old server and import that one. "
+                f"Missing: {model._meta.label} {source_key!r}."
             ) from exc
     if model._meta.label == "events.EventAttendanceCertificate":
         _rewrite_certificate_snapshot(row, object_key_map)

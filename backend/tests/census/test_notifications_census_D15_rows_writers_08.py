@@ -224,7 +224,7 @@ WRITERS = (
     ('apps/tenant_migration/tenant_dump_target_readiness.py::create_target_search_generation', 'c3b95e8058709ee5cff9ca6b14050c235e6d6063f84f3a968d7faff8d03df521'),
     ('apps/tenant_migration/tenant_dump_target_readiness.py::rebuild_target_search_indexes', 'c499ad6ff1172575190bab33ce6669c3ad1e4bb10457dab75188010096417fc9'),
     ('apps/tenant_migration/tenant_dump_target_readiness.py::run_target_encryption_readiness', 'd65e9781296e8742d00cb5339cce0bbfb9d21c8ab4f065630441a9e794ff2890'),
-    ('apps/tenant_migration/tenant_dump_user_rows.py::apply_user_closure', 'f649229a1cc6f7f99975bb616a9e0d76122482197f6a8b1776d30dffd3b86c28'),
+    ('apps/tenant_migration/tenant_dump_user_rows.py::apply_user_closure', 'bb8f8004237445444a961739a96e424203b41f953d11ac906c0bf34f84c99f30'),
     ('apps/tenant_migration/tenant_restore_api_clients.py::reissue_approved_client', '0812c42ccc4b851c8277f310c50c78aff91fd559456686cf2799e19c99ef7f3b'),
     ('apps/tenant_migration/tenant_restore_database.py::PostgresSiblingLifecycle.apply_runtime_ownership_and_grants', '064afd2935f597e4f0071caa99005e43b0c0c1e4ac99a76b175f3e3b2b61927d'),
     ('apps/tenant_migration/tenant_restore_database_privileges.py::probe_postgres_privileges', 'd33ec051378799d9cb231e6661ff74f6c3a950e01ccaa39a772b612e41cfdab0'),

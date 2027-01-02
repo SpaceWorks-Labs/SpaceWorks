@@ -162,7 +162,8 @@ def _occupied(bucket_kind, key):
         for label in ("makerspaces.MakerspacePublicPageAsset", "organizations.OrganizationPublicPageAsset",
                       "events.EventCertificateArtwork", "events.EventPageAsset", "bookings.BookingResourcePageAsset",
                       # An expired file travels as a row without bytes, so no import journal names its key.
-                      "evidence.EvidencePhoto", "events.SubmissionAsset", "events.HackathonParticipantAsset"):
+                      "evidence.EvidencePhoto", "events.SubmissionAsset", "events.HackathonParticipantAsset",
+                      "events.EventCertificateLibraryArtwork", "maintenance.IssuePhoto"):
             try:
                 model = apps.get_model(label)
             except LookupError:

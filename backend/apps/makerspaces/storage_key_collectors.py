@@ -6,7 +6,7 @@ def collect_private_object_keys(makerspace, *, include_coordination=True):
     from apps.bookings.models_website import BookingResourcePageAsset
     from apps.evidence.models import EvidencePhoto
     from apps.events.models import EventAttendanceCertificate, EventCertificateArtwork, EventPageAsset
-    from apps.maintenance.models import MaintenanceLogDocument
+    from apps.maintenance.models import IssuePhoto, MaintenanceLogDocument
     from apps.machines.models import MachineDocument, MachineTypeDocument
     from apps.machines.service_lifecycle import collect_private_object_keys as collect_service
     from apps.procurement.models import ToBuyReceipt
@@ -28,6 +28,7 @@ def collect_private_object_keys(makerspace, *, include_coordination=True):
         (WarrantyDocument, {"warranty__makerspace": makerspace}),
         (ToBuyReceipt, {"to_buy_item__makerspace": makerspace}),
         (MaintenanceLogDocument, {"log__machine__makerspace": makerspace}),
+        (IssuePhoto, {"issue__makerspace": makerspace}),
         (MachineDocument, {"machine__makerspace": makerspace}),
         (MachineTypeDocument, {"makerspace": makerspace}),
     ):
@@ -73,9 +74,10 @@ def collect_public_image_keys(makerspace, *, include_coordination=True, account_
     from apps.inventory.models import InventoryProduct
     from apps.machines.models import Machine
     from apps.makerspaces.models import MemberProfile, MemberProject
+    from apps.shop.models import ShopProduct
 
     keys = [makerspace.logo_key, makerspace.cover_image_key]
-    for model in (BookableSpace, Event, EventSeries, InventoryProduct, Machine):
+    for model in (BookableSpace, Event, EventSeries, InventoryProduct, Machine, ShopProduct):
         keys.extend(
             model.objects.filter(makerspace=makerspace).values_list("image_key", flat=True)
         )

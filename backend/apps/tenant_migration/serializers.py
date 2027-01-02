@@ -240,6 +240,7 @@ class VerificationReportSerializer(serializers.Serializer):
     deleted_record_references = DeletedRecordReferenceSerializer(many=True, required=False)
     staff_roles_left_out = StaffRoleLeftOutSerializer(many=True, required=False)
     pictures_left_out = serializers.IntegerField(required=False, min_value=0)
+    files_stored_as_unknown = serializers.IntegerField(required=False, min_value=0)
     organization_links = OrganizationLinksSerializer(required=False)
     alert_rooms_left_out = AlertRoomLeftOutSerializer(many=True, required=False)
     imported = serializers.DictField()

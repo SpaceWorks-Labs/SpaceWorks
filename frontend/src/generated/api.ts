@@ -42114,6 +42114,7 @@ export type VerificationReport = {
   "deleted_record_references"?: Array<DeletedRecordReference>;
   "staff_roles_left_out"?: Array<StaffRoleLeftOut>;
   "pictures_left_out"?: number;
+  "files_stored_as_unknown"?: number;
   "organization_links"?: OrganizationLinks;
   "alert_rooms_left_out"?: Array<AlertRoomLeftOut>;
   "imported": {

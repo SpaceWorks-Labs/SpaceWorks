@@ -20,8 +20,10 @@ from .insertion_errors import (
     ImportPromotionInProgress,
     ImportVerificationError,
 )
+from .models_import_job import TenantImportJob
 from .models_import_objects import TenantImportObject
 from .promotion_lease import PromotionClaimHeartbeat
+from .stored_types import stored_type
 
 
 PROMOTION_LEASE_DURATION = timedelta(minutes=15)
@@ -44,6 +46,7 @@ def promote_import_objects(job):
             raise ImportVerificationError(
                 f"Object {row.source_key!r} is not available for promotion."
             )
+        content_type = stored_type(row.bucket_kind, row.target_key, row.content_type)
         claimed_at = _claim_staged_object(row)
         try:
             heartbeat = PromotionClaimHeartbeat(
@@ -57,7 +60,7 @@ def promote_import_objects(job):
                         row.staging_key,
                         row.bucket_kind,
                         row.target_key,
-                        row.content_type,
+                        content_type,
                     )
             finally:
                 claimed_at = heartbeat.claimed_at
@@ -81,8 +84,23 @@ def promote_import_objects(job):
             )
             raise
     rows = list(job.import_objects.order_by("pk"))
+    _report_types_not_kept(job, rows)
     _audit_promoted(job, promoted, rows)
     return promoted
+
+
+def _report_types_not_kept(job, rows):
+    """Count the files whose named type was not taken over; they are stored as unknown, which only downloads."""
+    unknown = ("", "application/octet-stream", "binary/octet-stream")
+    count = sum(row.content_type not in unknown
+                and not stored_type(row.bucket_kind, row.target_key, row.content_type) for row in rows)
+    if not count:
+        return
+    with transaction.atomic():
+        current = TenantImportJob.objects.select_for_update().get(pk=job.pk)
+        if current.materialization_report:
+            current.materialization_report["files_stored_as_unknown"] = count
+            current.save(update_fields=("materialization_report", "updated_at"))
 
 
 def _claim_staged_object(row):

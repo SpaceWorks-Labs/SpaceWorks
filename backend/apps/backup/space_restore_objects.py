@@ -14,6 +14,7 @@ from django.utils import timezone
 
 from apps.tenant_migration import object_storage
 from apps.tenant_migration.object_storage import TenantObjectStorageError
+from apps.tenant_migration.stored_types import stored_type
 
 from .archive_objects import collect_model_objects
 from .build_errors import BackupBuildError
@@ -131,7 +132,7 @@ def restore_objects(archive, operation_id, *, allowed_keys=None, tolerated=()):
         staging = f"space-restores/{operation_id}/{uuid.uuid4().hex}"
         object_storage.upload_staged(staging, path)
         try:
-            object_storage.copy_from_staging(staging, kind, key, item.get("content_type", ""))
+            object_storage.copy_from_staging(staging, kind, key, stored_type(kind, key, item.get("content_type")))
         finally:
             object_storage.delete_object("private", staging)
         if not stored_matches(kind, key, item["sha256"]):

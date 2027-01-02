@@ -540316,6 +540316,10 @@
                         "type": "integer",
                         "minimum": 0
                     },
+                    "files_stored_as_unknown": {
+                        "type": "integer",
+                        "minimum": 0
+                    },
                     "organization_links": {
                         "$ref": "#/components/schemas/OrganizationLinks"
                     },

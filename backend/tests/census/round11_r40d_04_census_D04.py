@@ -7,6 +7,7 @@ from types import SimpleNamespace as NS
 from tests.census.ad_common_census_D04 import DAY, freeze, register
 from tests.census.r40de_rows_census_D04 import Rows
 from tests.census.scenarios_census_D04 import EDGE
+from tests.census.round11_r40a_00_census_D04 import no_db, nothing
 
 HOUR = timedelta(hours=1)
 
@@ -32,6 +33,8 @@ def delivery_link(case, patch):
     from django.conf import settings
     now = case.bounds[1]
     freeze(patch, now)
+    no_db(patch)
+    patch.setattr(module, "lock_makerspaces", nothing)  # the space lock that keeps the file has its own tests
     patch.setattr(settings, "REPORT_DELIVERY_URL_TTL_SECONDS", 3600, raising=False)
     patch.setattr(report_schedule_services, "_skip_reason", lambda *a: "")
     patch.setattr(report_schedule_reach, "reach_matches", lambda *a: True)
@@ -131,7 +134,7 @@ def previous_month(case, patch):
 def audit_stops_now(case, patch):
     """A streamed file stops at the instant it starts, and holds only this space's rows."""
     from apps.operations import reports_audit as module
-    patch.setattr(module, "_audit_records", list)
+    patch.setattr(module, "_audit_records", lambda rows, _session: list(rows))
     patch.setattr(module, "ReportResult", lambda fields, rows, *meta: [r.pk for r in rows])
     end = case.bounds[1]
     freeze(patch, end)

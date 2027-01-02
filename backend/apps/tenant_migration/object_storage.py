@@ -178,12 +178,18 @@ def _occupied(bucket_kind, key):
     return object_exists(bucket_kind, key)
 
 
+def _ending(key):
+    """The short, plain ending of a stored key: a download takes its type and name from it. Anything else is dropped."""
+    _stem, dot, ending = key.rsplit("/", 1)[-1].rpartition(".")
+    return f".{ending}" if dot and len(ending) <= 10 and ending.isascii() and ending.isalnum() else ""
+
+
 def choose_target_key(bucket_kind, source_key, job_id):
     # The evidence INSERT triggers' shared advisory lock is the concurrent backstop.
     if not _occupied(bucket_kind, source_key):
         return source_key, False
     for _attempt in range(16):
-        candidate = f"migrated-objects/{job_id}/{uuid.uuid4().hex}"
+        candidate = f"migrated-objects/{job_id}/{uuid.uuid4().hex}{_ending(source_key)}"
         if not _occupied(bucket_kind, candidate):
             return candidate, True
     raise TenantObjectStorageError("Could not allocate a collision-safe target key.")

@@ -3,9 +3,12 @@
 Both spaces are in one database, so the old space plays the other space of the new server: its rows name the very
 keys that the archive brings.
 """
+import re
+
 import pytest
 from django.apps import apps
 
+from apps.machines.storage import document_download_mime, document_download_name
 from apps.tenant_migration import object_storage
 from apps.tenant_migration.materialization import materialize_tenant
 from apps.tenant_migration.object_export import capture_tenant_objects
@@ -28,6 +31,19 @@ def test_every_kind_of_row_with_a_unique_file_key_reserves_it():
     named = {label for label, rule in DEPLOYMENT_GLOBAL_UNIQUE_RULES if rule == "field:object_key"}
     assert set(FILES) < named
     assert named < set(object_storage._private_key_owners())
+
+
+@pytest.mark.parametrize("key,ending", [
+    ("machines/1/manual.pdf", ".pdf"), ("machines/1/OLD.STEP", ".STEP"), ("machines/1/no-ending", ""),
+    ("machines/v1.2/file", ""), ("machines/1/a.pdf?x=.%2e", ""), ("machines/1/a.averyveryverylongending", ""),
+])
+def test_a_new_name_keeps_the_ending_a_download_needs(monkeypatch, key, ending):
+    monkeypatch.setattr(object_storage, "_occupied", lambda _kind, candidate: candidate == key)
+    chosen, renamed = object_storage.choose_target_key("private", key, "7")
+    assert renamed and re.fullmatch(r"migrated-objects/7/[0-9a-f]{32}" + re.escape(ending), chosen)
+    if ending == ".pdf":
+        assert document_download_mime(chosen) == "application/pdf"
+        assert document_download_name(chosen, "manual.pdf") == "manual.pdf"
 
 
 @pytest.mark.django_db(transaction=True)

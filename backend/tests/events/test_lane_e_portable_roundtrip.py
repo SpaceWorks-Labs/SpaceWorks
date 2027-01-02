@@ -123,7 +123,7 @@ def test_manifest_allocation_checks_database_reservations_for_every_candidate(mo
 
     event = open_event(event_space("manifest-reservations"))
     source_key = "events/certificate-artwork/source/reserved.png"
-    candidate = f"migrated-objects/job/{UUID(int=1).hex}"
+    candidate = f"migrated-objects/job/{UUID(int=1).hex}.png"
     for key in (source_key, candidate):
         EventCertificateArtwork.objects.create(
             event=event, object_key=key, promoted_at=timezone.now() if promoted else None,
@@ -133,7 +133,7 @@ def test_manifest_allocation_checks_database_reservations_for_every_candidate(mo
     monkeypatch.setattr(object_storage.uuid, "uuid4", lambda: next(values))
 
     assert object_storage.choose_target_key("private", source_key, "job") == (
-        f"migrated-objects/job/{UUID(int=2).hex}", True,
+        f"migrated-objects/job/{UUID(int=2).hex}.png", True,
     )
     assert object_storage.choose_target_key("private", "unused.png", "job") == ("unused.png", False)
     assert object_storage.choose_target_key("public_image", source_key, "job") == (source_key, False)

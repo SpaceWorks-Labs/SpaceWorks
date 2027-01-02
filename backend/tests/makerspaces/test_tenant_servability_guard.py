@@ -233,9 +233,6 @@ EXEMPTIONS = {
     # write admission, only the privacy departure. A paused or migrating space blocks the deletion beforehand
     # (`makerspace_gated`), so it never reaches this line.
     ("accounts/account_deletion.py", "_attempt"),
-    # Expired rollback copies are deleted in archived spaces too. The archive state only picks the authority:
-    # the bound `archived_cleanup` for an archived space, ordinary admission for an open one.
-    ("backup/object_restore_cleanup.py", "_clean_row"),
     # A person's own picture stands in the rows of all their spaces, so a removed one must also go in a closed space;
     # `servable_q` would leave it there. `_role_in` asks `is_servable` for each space first. This read only picks the
     # authority, as above, and never for the space the change is recorded in or the picture's file belongs to.

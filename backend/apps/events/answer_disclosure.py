@@ -42,14 +42,17 @@ def _policy(event, document, memo):
     is judged as it last stood; one that cannot be found at all is in neither set, so its answer stays private.
     """
     revisions = _revisions(event, document, memo)
+    # A kept answer to a question of no known form, such as one of an older version 1 form, says itself who reads it.
+    open_rows = {row.get("id") for row in snapshot_rows(document) if row.get("shared") is True}
     if not revisions:
-        return set(), set()
+        return open_rows, set()
     known = {}
     for number in sorted(revisions):
         known.update({question["id"]: question for question in revisions[number]["questions"]})
     answered = revisions.get(document.get("form_revision"), {"questions": []})["questions"]
     earlier = {**known, **{question["id"]: question for question in answered}}
-    return answer_listing.reading_rights(earlier.values(), known.values())
+    shared, private = answer_listing.reading_rights(earlier.values(), known.values())
+    return shared | (open_rows - set(known)), private
 
 
 def listed_answers(event, snapshot, memo=None):

@@ -36,7 +36,8 @@ def listed(document, rights, *, always=frozenset()):
     (shared, private), rows = rights, []
     for row in snapshot_rows(document):
         sensitive = bool(row.get("sensitive")) or row.get("id") in private
-        if row.get("id") in always or (row.get("id") in shared and not sensitive and "derivation_id" not in row):
+        closed = sensitive or row.get("shared") is False or "derivation_id" in row
+        if row.get("id") in always or (row.get("id") in shared and not closed):
             rows.append({key: value for key, value in row.items() if key != "shared"})
             continue
         rows.append({**{key: row[key] for key in ("id", "label", "type") if key in row}, "withheld": True,

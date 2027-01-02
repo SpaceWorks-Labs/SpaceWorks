@@ -70,3 +70,28 @@ def test_the_staff_list_names_them_only():
     assert listed.status_code == 200, listed.data
     text = json.dumps(listed.data, default=str)
     assert "Access needs" in text and not any(word in text for word in PRIVATE_WORDS)
+
+
+@pytest.mark.parametrize("private", [True, False])
+@pytest.mark.parametrize("after", [None, {"type": "number", "required": True}])
+def test_a_staff_edit_keeps_an_answer_the_form_no_longer_takes(private, after):
+    """Decision 2479: staff neither saw nor cleared it, and it stays with the readers it had."""
+    from apps.bookings.answer_disclosure import edited_answers, listed_answers, sensitive_answers
+    first = {"id": "team", "type": "short_text", "label": "Team", "required": True}
+    note = {"id": "note", "type": "short_text", "label": "Note", "required": False}
+    marks = {"sensitive": True, "disclosure": {"organizer": False, "reviewer": False, "judge": False}} if private else {}
+    def form(*questions):
+        from apps.forms_schema.validation import validate_form_schema
+        return validate_form_schema({"schema_version": 2, "form_id": "room", "revision": 1, "questions": list(questions)})
+    old = form(first, {**note, **marks})
+    new = form(first, *([{**note, **marks, **after}] if after else []))
+    booking = Booking(space=BookableSpace(name="Room", custom_form=new),
+                      custom_answers=stored_form_answers(old, {"team": "Otters", "note": "Nuts"}))
+    seen = listed_answers(booking)["answers"][1], sensitive_answers(booking)
+    for name in ("New", "Newer"):
+        booking.custom_answers = edited_answers(new, booking, {"team": name})
+        assert [row["value"] for row in booking.custom_answers["answers"]] == [name, "Nuts"]
+        assert (listed_answers(booking)["answers"][1], sensitive_answers(booking)) == seen
+    assert bool(seen[1]) is private
+    booking.custom_answers = edited_answers(None, booking, {})  # the whole form was taken away
+    assert booking.custom_answers["answers"][-1]["value"] == "Nuts" and ("Nuts" in str(listed_answers(booking))) is not private

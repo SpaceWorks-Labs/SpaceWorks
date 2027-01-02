@@ -19,8 +19,10 @@ def organizer_answers(*, event, actor, subject, schema, snapshot):
     answers = []
     for row in snapshot.get("answers", []):
         question = questions.get(row["id"])
-        if question is None or question.get("disclosure", {}).get("organizer") is not True or row.get("sensitive"):
+        if (question is None or question.get("disclosure", {}).get("organizer") is not True or row.get("sensitive")
+                or row.get("shared") is False):
             continue
+        row = {key: value for key, value in row.items() if key != "shared"}
         if row.get("type") == "age_at_event":
             answers.append(project_organizer(actor_id=actor.pk, subject=subject,
                 question_id=row["id"], disclosure_policy=lambda **kwargs: True))

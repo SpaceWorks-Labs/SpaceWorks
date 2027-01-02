@@ -7,6 +7,7 @@ the form of today, and stays private when its question is gone.
 """
 from apps.forms_schema import answer_listing
 from apps.forms_schema.answer_listing import private_answers_state
+from apps.forms_schema.kept_answers import kept_answers, with_kept_answers
 from apps.forms_schema.questions import form_questions, is_versioned
 from apps.forms_schema.stored_answers import carried_answers
 from apps.forms_schema.validation import validate_answers
@@ -54,14 +55,21 @@ def stored_form_answers(form, raw):
 
 def edited_answers(form, booking, sent):
     """Staff send every answer they see. One they do not see stays as stored unless they send a new one (`null` clears
-    it), and is never compared with what they send: a refusal would tell what it says."""
+    it), and is never compared with what they send: a refusal would tell what it says. An answer the form of today no
+    longer takes stays as stored too (decision 2479)."""
     private = {row["id"]: row for row in answer_listing.snapshot_rows(listed_answers(booking)) if row.get("withheld")}
-    if not is_versioned(form) or not isinstance(sent, (dict, type(None))):
+    if not isinstance(sent, (dict, type(None))):
         return stored_form_answers(form, sent)
-    sent = sent or {}
-    kept = {key: value for key, value in carried_answers(form, booking.custom_answers).items()
-            if key in private and key not in sent}
-    snapshot = _noted(form, validate_answers(form, {**kept, **sent}, uncompared=frozenset(kept)))
+    sent, stored = sent or {}, booking.custom_answers
+    untouched = kept_answers(form, stored, sent, unseen=private.keys(), hold_unseen=not is_versioned(form))
+    given = {key: value for key, value in sent.items() if key not in untouched.held}
+    if not is_versioned(form):
+        asked = [question for question in form_questions(form) if question["id"] not in untouched.held]
+        return with_kept_answers(validate_answers(asked or None, given), untouched, form, stored=stored, private=private)
+    kept = {key: value for key, value in carried_answers(form, stored).items()
+            if key in private and key not in sent and key not in untouched.held}
+    snapshot = _noted(form, validate_answers(form, {**kept, **given}, uncompared=frozenset(kept), held=untouched.held))
+    snapshot = with_kept_answers(snapshot, untouched, form, stored=stored, private=private)
     # A question made public later never opens the answer given while it was private.
     return {**snapshot, "answers": [
         {**row, "shared": False, **({"sensitive": True} if private[row["id"]].get("sensitive") else {})}

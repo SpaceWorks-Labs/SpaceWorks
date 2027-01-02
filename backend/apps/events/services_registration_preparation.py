@@ -92,18 +92,18 @@ def ordinary_form(function):
                 refuse_birth_guess(existing, target, payload, actor)
         subject = AnswerSubject(event_id=target.pk, owner_member_id=member.pk,
             kind=SubjectKind.REGISTRATION, **({"subject_id": existing.pk} if existing else {"creation_operation_id": operation}))
-        from .answer_disclosure import hidden_answers
         from .programme.prepared_forms import owning_admission, prepare
-        base, edit, unseen = {}, {}, set()
+        from .programme.staff_edit import StaffEdit
+        base, edit = {}, {}
         if function.__name__ in EDITS:
             # Only the answers sent change; the rest, and a private birth date, stay as stored (api-contract-r2 F3).
+            staff = None if function.__name__ == OWN_EDIT else StaffEdit(target)
             def stored():
                 row = EventRegistration.objects.get(pk=existing.pk, event=target)
                 base["base_version"] = row.version
-                if function.__name__ != OWN_EDIT:
-                    unseen.update(hidden_answers(target, row.custom_answers) - set(payload["answers"]))
-                return row.custom_answers or {}
-            edit = {"previous_answers": stored, "keep_ages": True, "uncompared": unseen}
+                answers = row.custom_answers or {}
+                return staff.read(answers, payload["answers"]) if staff else answers
+            edit = {"previous_answers": stored, "keep_ages": True, "staff_edit": staff}
         with owning_admission(revalidate=revalidate, **values):
             prepared = prepare(actor_id=member.pk, subject=subject, schema=schema, payload=payload, **edit)
         if base:

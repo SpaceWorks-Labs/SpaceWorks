@@ -109,13 +109,18 @@ from .services_registration_preparation import attach_answers, canonical_answers
 def edit_registration_answers(registration, *, actor, custom_answers=None, form_payload=None, operation_id=None):
     event, locked = _lock(registration, actor)
     require_ordinary_transition(locked)
-    return save_answers_locked(event, locked, actor=actor, custom_answers=custom_answers)
+    return save_answers_locked(event, locked, actor=actor, custom_answers=custom_answers, staff=True)
 
 
-def save_answers_locked(event, locked, *, actor, custom_answers):
+def save_answers_locked(event, locked, *, actor, custom_answers, staff=False):
     from apps.events import services
+    from apps.forms_schema.questions import is_versioned
     require_same_answers(locked)
-    locked.custom_answers = canonical_answers(event, custom_answers)
+    if staff and not is_versioned(event.custom_form):
+        from .programme.staff_edit import edited_legacy_answers
+        locked.custom_answers = edited_legacy_answers(event, locked.custom_answers, custom_answers)
+    else:
+        locked.custom_answers = canonical_answers(event, custom_answers)
     locked.version += 1
     locked.save(update_fields=["custom_answers", "version"])
     attach_answers(event, locked)

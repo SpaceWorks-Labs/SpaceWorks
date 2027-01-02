@@ -121,7 +121,7 @@ def _saves(payload, mapped, derivations, sensitive_keys=()):
     return effective, {key: versions[key] for key in effective if key in versions}
 
 
-def validate_submission(*, schema, payload, subject=None, context=None, file_resolver=None, uncompared=()):
+def validate_submission(*, schema, payload, subject=None, context=None, file_resolver=None, uncompared=(), held=None):
     if not isinstance(payload, dict):
         error("invalid_form_input")
     if context == "stage" and payload.get("derivations"):
@@ -169,6 +169,10 @@ def validate_submission(*, schema, payload, subject=None, context=None, file_res
             omitted.append(qid)
             continue
         shown.append(qid)
+        if qid in (held or {}):  # kept as stored (`kept_answers`): not asked again, but conditions still see it
+            if held[qid] is not None:
+                values[qid] = held[qid]
+            continue
         if kind == "age_at_event":
             if qid in raw:
                 error("derived_value_not_accepted", {qid: ["Supply a private DOB source in derivations."]})

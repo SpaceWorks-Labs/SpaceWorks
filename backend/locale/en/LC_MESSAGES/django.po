@@ -7,7 +7,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2027-01-02 07:29+0530\n"
+"POT-Creation-Date: 2027-01-02 09:11+0530\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2659,6 +2659,9 @@ msgid "The platform analytics connection is superadmin-only."
 msgstr ""
 
 msgid "Dashboards open in the browser only."
+msgstr ""
+
+msgid "A database login is handed out in the browser only."
 msgstr ""
 
 msgid ""

@@ -362,7 +362,7 @@ class LockOrderTracker:
         if self.emulate_test_transactions:
             # What is open when the autouse guard installs belongs to the harness too: a module-scoped world
             # holds a plain transaction around every test in its file.
-            self.base_depths[db] = self._test_base_depth(db, 0 if self.focused else len(db.atomic_blocks))
+            self.base_depths[db] = 0 if self.focused else len(db.atomic_blocks)
         stack.enter_context(db.execute_wrapper(self))
 
         def boundary(method):
@@ -385,8 +385,8 @@ class LockOrderTracker:
         self._reset_if_idle(db)
         base_depth = 0
         if self.emulate_test_transactions:
+            # Counted anew for every statement: a harness block that has ended must not hide the next transaction.
             base_depth = self._test_base_depth(db, self.base_depths[db])
-            self.base_depths[db] = base_depth
         at_test_base = base_depth > 0 and len(db.atomic_blocks) <= base_depth
         if at_test_base:
             # Atomic.__exit__ pops its block before issuing RELEASE or ROLLBACK TO.

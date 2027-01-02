@@ -30,6 +30,7 @@ from apps.backup.services_archive_failures import (
     _fail_archive,
     _safe_failure_detail,
     being_built, discard_upload_leftovers,
+    end_unstarted_nightly,
     fail_archive_dispatch,
     sweep_stale_promotions,
 )
@@ -110,8 +111,9 @@ def run_archive(archive_id):
         require_deployment_archive(scope)
         with _archive_operation():
             return _run_guarded_archive(archive_id)
-    except Exception:
+    except Exception as exc:
         logger.exception("backup_archive_failed", extra={"archive_id": str(archive_id)})
+        end_unstarted_nightly(archive_id, exc)
         return BackupArchive.objects.filter(pk=archive_id).first()
 
 

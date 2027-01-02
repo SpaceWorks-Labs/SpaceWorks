@@ -93,6 +93,19 @@ def _commit_archive_failed(archive_id, holder, detail, *, expected_status):
     return True, cleanup
 
 
+def end_unstarted_nightly(archive_id, exc):
+    """A space's nightly that broke before it was claimed ends as failed and waits for its next night.
+
+    Left PENDING it would take one of the few places of every tick. A busy lock or a restore is no fault of the row.
+    """
+    if isinstance(exc, (OperationLockUnavailable, BackupBuildError)):
+        return
+    if BackupArchive.objects.filter(pk=archive_id, scope=BackupArchive.Scope.MAKERSPACE,
+                                    trigger=BackupArchive.Trigger.NIGHTLY).exists():
+        with keep_going("backup.nightly_unstarted", archive_id=str(archive_id)):
+            _fail_archive(archive_id, None, _safe_failure_detail(exc), expected_status=BackupArchive.Status.PENDING)
+
+
 def fail_archive_dispatch(archive, exc):
     logger.exception(
         "backup_archive_dispatch_failed",

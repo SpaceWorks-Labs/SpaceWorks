@@ -120,7 +120,7 @@ def _free_private_storage(makerspace, sizes, deleted_keys):
         and not key.startswith("adapter-artifacts/")  # The retained receipt owns release.
         # Artwork upload reservations cover the staging object too. A failed
         # staging deletion cannot grant the tenant that reserved budget back.
-        and (not key.startswith("events/certificate-artwork/")
+        and (not key.startswith(("events/certificate-artwork/", "events/certificate-library/"))
              or f"staging/{key}" in deleted_keys)
     )
     if not freed:

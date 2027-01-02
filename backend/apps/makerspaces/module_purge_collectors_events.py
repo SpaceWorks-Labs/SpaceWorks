@@ -163,6 +163,8 @@ def events_public_images(makerspace):
 def events_private_keys(makerspace, add):
     from .storage_keys_events_programme import collect_programme_keys
     collect_programme_keys(makerspace, add)
+    from .capability_purge_plans_l3 import event_card_photo_keys
+    event_card_photo_keys(makerspace, add)  # the cards go with their event
     from apps.events.models import EventAttendanceCertificate, EventCertificateArtwork
     from apps.events.models_website import EventPageAsset
     for key in EventPageAsset.objects.filter(page__makerspace=makerspace).values_list("object_key", flat=True):
@@ -201,4 +203,8 @@ def events_private_key_sizes(makerspace):
             page__makerspace=makerspace,
         ).values_list("object_key", "size_bytes") if key
     })
-    return sizes
+    from apps.events.certificates.library_models import EventCertificateLibraryArtwork
+    sizes.update(EventCertificateLibraryArtwork.objects.filter(template__makerspace=makerspace)
+                 .values_list("object_key", "size_bytes"))
+    from .capability_purge_plans_l3 import event_card_photo_sizes
+    return {**sizes, **event_card_photo_sizes(makerspace)}

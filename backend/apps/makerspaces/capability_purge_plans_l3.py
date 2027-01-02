@@ -31,11 +31,24 @@ def _programme_preview(space):
             "card_designs": CardDesign.objects.filter(makerspace=space, domain="id_programme").count()}
 
 
-def _programme_keys(space, add):
-    _programmes_list, cards = _programmes(space)
-    for key in cards.exclude(photo_object_key="").values_list("photo_object_key", flat=True):
+def _photo_keys(cards, add):
+    for key in _photo_sizes(cards):
         add(key)
         add(f"staging/{key}")
+
+
+def _photo_sizes(cards):
+    """What each photo costs the space's storage; given back once the file is really gone."""
+    return {key: size or 0 for key, size in cards.exclude(photo_object_key="").values_list(
+        "photo_object_key", "photo_size_bytes")}
+
+
+def _programme_keys(space, add):
+    _photo_keys(_programmes(space)[1], add)
+
+
+def _programme_sizes(space):
+    return _photo_sizes(_programmes(space)[1])
 
 
 def _event_cards(space):
@@ -58,17 +71,19 @@ def _event_preview(space):
     return {"event_id_cards": cards.count(), "card_designs": designs.count()}
 
 
-def _event_keys(space, add):
-    cards, _designs = _event_cards(space)
-    for key in cards.exclude(photo_object_key="").values_list("photo_object_key", flat=True):
-        add(key)
-        add(f"staging/{key}")
+def event_card_photo_keys(space, add):
+    _photo_keys(_event_cards(space)[0], add)
+
+
+def event_card_photo_sizes(space):
+    return _photo_sizes(_event_cards(space)[0])
 
 
 def plans(plan):
     return (
         plan("membership.id_programmes", "ID programmes hosted here, their holder cards and photos, import runs "
-             "and programme card designs. Member cards stay.", _programme_delete, _programme_preview, _programme_keys),
+             "and programme card designs. Member cards stay.", _programme_delete, _programme_preview, _programme_keys,
+             _programme_sizes),
         plan("events.id_cards", "Event ID cards, their photos, and event card and ticket designs. Registrations stay.",
-             _event_delete, _event_preview, _event_keys),
+             _event_delete, _event_preview, event_card_photo_keys, event_card_photo_sizes),
     )

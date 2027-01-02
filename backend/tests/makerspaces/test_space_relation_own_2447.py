@@ -26,7 +26,8 @@ NEVER = {"membership_required", "permission_denied"}
 
 def _member(space, name):
     person = user(name)
-    MakerspaceMembership.objects.create(makerspace=space, user=person, status="active")
+    MakerspaceMembership.objects.create(makerspace=space, user=person,
+                                       assigned_role=space.roles.get(slug="member"), role="custom")
     return person
 
 

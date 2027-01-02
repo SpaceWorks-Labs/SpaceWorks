@@ -67,7 +67,8 @@ def test_a_stranger_gets_the_missing_spaces_answer_and_nothing_is_written(monkey
     spaces, events = _spaces()
     elsewhere = _space("sc-elsewhere")
     member_elsewhere = user("sc-member-elsewhere")
-    MakerspaceMembership.objects.create(makerspace=elsewhere, user=member_elsewhere, status="active")
+    MakerspaceMembership.objects.create(makerspace=elsewhere, user=member_elsewhere,
+                                       assigned_role=elsewhere.roles.get(slug="member"), role="custom")
     callers = {"stranger": user("sc-stranger"), "member of another space": member_elsewhere,
                "staff of another space": _manager(elsewhere)}
     for module, name in SERVICES:
@@ -120,7 +121,8 @@ def test_nobody_tied_to_a_paused_space_writes_through_it(state, monkeypatch):
     space = _space(f"sc-tied-{state}".replace("_", "-"))
     event = make_event(space)
     member = user(f"sc-tied-{state}")
-    MakerspaceMembership.objects.create(makerspace=space, user=member, status="active")
+    MakerspaceMembership.objects.create(makerspace=space, user=member,
+                                       assigned_role=space.roles.get(slug="member"), role="custom")
     callers = {"member": member, "manager": _manager(space)}
     _lock(space, state)
     for module, name in SERVICES:
@@ -142,7 +144,8 @@ def test_a_refused_write_of_a_tied_caller_is_counted_once(state, monkeypatch):
     space = _space(f"sc-count-{state}".replace("_", "-"))
     event = make_event(space)
     member = user(f"sc-count-{state}")
-    MakerspaceMembership.objects.create(makerspace=space, user=member, status="active")
+    MakerspaceMembership.objects.create(makerspace=space, user=member,
+                                       assigned_role=space.roles.get(slug="member"), role="custom")
     callers = {"member": member, "manager": _manager(space)}
     _lock(space, state)
     counted = Counter()

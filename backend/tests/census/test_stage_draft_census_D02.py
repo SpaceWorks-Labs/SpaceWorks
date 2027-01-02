@@ -6,6 +6,7 @@ from uuid import uuid4
 import pytest
 from django.urls import reverse
 
+from apps.accounts.models_activity import WebSessionActivityDay
 from apps.audit.models import AuditLog
 from apps.events.models import EventCommandReceipt
 from tests.census.adapters.d02_http import request
@@ -262,13 +263,20 @@ def test_transferred_stage_draft_reopens_for_the_current_registration(
     recipient_world = world_for(space, recipient, event=event, stage_form=form)
     recipient_command = request(recipient_world, command.prepared.url, values=command.body)
     assert recipient_command.body == command.body
-    before = recipient_command.effects()
-    refused = recipient_command.send()
-    assert (refused.status_code, refused.data.get("code")) == (409, "stage_not_applicable")
-    assert "response_id" not in refused.data
-    assert not EventCommandReceipt.objects.filter(event=event, actor=recipient,
-        operation_uuid=command.body["operation_id"]).exists()
-    unchanged(before)
+    # The recipient's first signed-in request of the day records their browser session, once; no other row may change.
+    days, day = WebSessionActivityDay.objects.filter(user=recipient), "accounts.WebSessionActivityDay"
+    assert not days.exists()
+    for first_request in (True, False):
+        before = recipient_command.effects()
+        refused = recipient_command.send()
+        assert (refused.status_code, refused.data.get("code")) == (409, "stage_not_applicable")
+        assert "response_id" not in refused.data
+        assert not EventCommandReceipt.objects.filter(event=event, actor=recipient,
+            operation_uuid=command.body["operation_id"]).exists()
+        if first_request:
+            assert days.count() == 1 and recipient_command.effects()[day][0] == before[day][0] + 1
+            before[day] = recipient_command.effects()[day]
+        unchanged(before)
 
     old_response = request(recipient_world, reverse("member-event-stage-response", kwargs={
         "makerspace_id": space.pk, "pk": event.pk, "response_id": first.data["response_id"]}), method="GET")

@@ -121,11 +121,11 @@ EXEMPTIONS = {
         '6bdeb09031664088fa0fa83f380789db3c51b5b6929b570b3c04756f3f956630',
         'The archive is selected under lock with the expected status and holder, and a published ledger state stops the failure path.',
     ),
-    'apps/backup/services_archives.py::_claim_archive::update#1': (
+    'apps/backup/services_archive_claims.py::_claim_archive::update#1': (
         '79fd336702ec238be88badc3adae020a1195b0f0b8de1b0e87bfc2ddc603c497',
         'One UPDATE filtered on PENDING and no holder claims the build.',
     ),
-    'apps/backup/services_archives.py::_claim_promotion::update#1': (
+    'apps/backup/services_archive_claims.py::_claim_promotion::update#1': (
         'ad87eb2f42fd05b528a9913d94114dc3f7d92b11822ffddb4a954f2656227800',
         'One UPDATE filtered on RUNNING and this holder; a build taken over changes nothing.',
     ),

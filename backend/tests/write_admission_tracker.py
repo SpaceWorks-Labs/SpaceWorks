@@ -227,9 +227,11 @@ PRODUCTION_ALLOWLIST = {
             # The build's own status writes take no source gate on purpose: spaces copied together are already closed
             # when `_claim_archive` runs (`space_pause.together`), a paused space is still backed up, and a failure
             # refused by a move's freeze would leave the archive running for ever. A move omits these rows.
-            *(("backup/services_archives.py", step, "UPDATE", "backup_backuparchive",
+            *(("backup/services_archive_claims.py", step, "UPDATE", "backup_backuparchive",
                "A backup records its own progress while its space is closed for the copy.")
-              for step in ("_claim_archive", "_claim_promotion", "_commit_archive_available")),
+              for step in ("_claim_archive", "_claim_promotion")),
+            ("backup/services_archives.py", "_commit_archive_available", "UPDATE", "backup_backuparchive",
+             "A backup records its own progress while its space is closed for the copy."),
             ("backup/services_archives.py", "_commit_archive_available", "INSERT", AUDIT_TABLE,
              "A finished backup is recorded whatever state the space is in by then."),
             ("backup/services_archive_failures.py", "_commit_archive_failed", "UPDATE", "backup_backuparchive",

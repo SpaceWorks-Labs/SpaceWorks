@@ -34,6 +34,7 @@ from apps.backup.services_archive_failures import (
     fail_archive_dispatch,
     sweep_stale_promotions,
 )
+from apps.backup.services_archive_claims import _claim_archive, _claim_promotion
 from apps.backup.services_lease import _claim_lease, _release_lease
 from apps.backup.space_restore_plan import FORMAT as SPACE_FORMAT
 from apps.operations.sweep_isolation import keep_going
@@ -213,42 +214,6 @@ def _run_archive_locked(archive_id, *, manage_lease=True, lease_holder=None):
             tempdir.cleanup()
         if manage_lease and lease_claimed:
             _release_lease(lease_holder)
-
-
-@transaction.atomic
-def _claim_archive(archive_id, holder):
-    staging_key = f"backup-archives/staging/{archive_id}/{holder}.tar.age"
-    claimed = lock_audited_rows(BackupArchive.objects.filter(
-        pk=archive_id,
-        status=BackupArchive.Status.PENDING,
-        build_holder__isnull=True,
-    ), role="lock_only").update(
-        status=BackupArchive.Status.RUNNING,
-        build_holder=holder,
-        staging_object_key=staging_key,
-        started_at=timezone.now(),
-        failure_detail="",
-        updated_at=timezone.now(),
-    )
-    if not claimed:
-        logger.info("backup_archive_claim_lost", extra={"archive_id": str(archive_id)})
-        return None
-    return BackupArchive.objects.get(pk=archive_id)
-
-
-@transaction.atomic
-def _claim_promotion(archive_id, holder):
-    claimed = lock_audited_rows(BackupArchive.objects.filter(
-        pk=archive_id,
-        status=BackupArchive.Status.RUNNING,
-        build_holder=holder,
-    ), role="lock_only").update(status=BackupArchive.Status.PROMOTING, updated_at=timezone.now())
-    if not claimed:
-        logger.warning(
-            "backup_archive_promotion_claim_lost",
-            extra={"archive_id": str(archive_id)},
-        )
-    return bool(claimed)
 
 
 def _complete_archive(archive_id, holder, manifest, size, archive_sha256):

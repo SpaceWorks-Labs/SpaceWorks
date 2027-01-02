@@ -114,12 +114,14 @@ def test_a_phone_and_a_token_learn_of_no_record_elsewhere(places, monkeypatch, k
     """Over HTTP. The layers that bind a phone or a token to its space answer first for an address outside it, with the same
     words for a foreign and for a missing one; inside the space a missing record reads like a stored one."""
     space = places["own"]["space"]
-    client = staff_client(kind, make_staff(space, "lookup-staff"), space, monkeypatch)
     here = {**places["missing"], "makerspace_id": space.pk}
-    told, reached = {}, 0
+    told, reached, asked = {}, 0, 0
     for method, path, match, checks, of_platform in _guarded():
         if of_platform or (kind == "phone" and not checks.get(FULL)):
             continue  # a person's own money opens on their own phone (decision 2458)
+        if asked % 25 == 0:  # one credential may send 120 requests a minute, and each address is asked four times
+            client = staff_client(kind, make_staff(space, f"lookup-staff-{asked}"), space, monkeypatch)
+        asked += 1
         found = {name: _told(client.generic(method, _address(path, numbers, match), "{}", content_type="application/json"))
                  for name, numbers in {**places, "missing here": here}.items()}
         guarded = checks.get(FULL) == ALWAYS or (kind != "phone" and checks.get(OWN) == ALWAYS)

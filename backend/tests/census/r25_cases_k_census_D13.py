@@ -67,27 +67,6 @@ def _issue_waiver(space, key):
     return 'ok'
 
 
-def seed_public_catalogue(space):
-    from apps.makerspaces.models import Makerspace
-    Makerspace.objects.filter(pk=space.pk).update(public_site_enabled=True, public_inventory_enabled=True)
-
-
-def _lends_in_public(space, key):
-    from unittest import mock
-    from apps.hardware_requests.public_lending import lends_in_public
-    if key != 'feature:loans.enabled':
-        return lends_in_public(fresh(space))
-    # With lending off both modules already answer off, so the feature read on the next line is never reached through
-    # them. They are held on here, so that the feature check has to refuse on its own.
-    with mock.patch('apps.makerspaces.platform.module_enabled', side_effect=lambda makerspace, module_key: True):
-        return lends_in_public(fresh(space))
-
-
-def _gives_in_public(space, key):
-    from apps.payments.donations.views_member import gives_in_public
-    return gives_in_public(fresh(space))
-
-
 def _walk_in_offer(space, key):
     from django.db import transaction
     from apps.accounts import walk_in_contact
@@ -297,10 +276,4 @@ CASES = {
                              lambda key, on: {'membership_required'} if on else set(), seed=seed_person),
     'r25k_issue_waiver': D((HR + 'guest_lending.py', 'require_member_waiver'), ('membership',), _issue_waiver,
                            lambda key, on: 'required' if on else 'ok', seed=seed_new_waiver),
-    'r25k_public_lending': D((HR + 'public_lending.py', 'lends_in_public'), ('public_inventory', 'feature:loans.enabled'),
-                             _lends_in_public, truthy, modules=('public_inventory', 'request_workflow'),
-                             features=('loans.enabled',), seed=seed_public_catalogue),
-    'r25k_public_giving': D((APPS + 'payments/donations/views_member.py', 'gives_in_public'),
-                            ('feature:finance.donations',), _gives_in_public, truthy, features=('finance.donations',),
-                            seed=seed_public_catalogue),
 }

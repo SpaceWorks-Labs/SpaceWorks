@@ -26,7 +26,7 @@ def test_a_wrong_bucket_name_never_ends_a_check_as_failed(monkeypatch):
     with pytest.raises(PrivateTransportError) as refused:
         FinanceStorage(sdk=_answering("404", bucket_there=False), bucket_name="wrong").head("staging/x")
     assert refused.value.status == 503
-    monkeypatch.setattr(resume, "client", lambda: _answering("404", bucket_there=False))
+    monkeypatch.setattr(resume, "client", lambda public=False, timeout_seconds=2: _answering("404", bucket_there=False))
     with pytest.raises(SavedDetailsError) as kept:
         resume.verify_resume(SimpleNamespace(staging_key="x", size_bytes=1))
     assert kept.value.detail["code"] == "storage_unavailable"
@@ -52,7 +52,7 @@ def test_a_receipt_check_ends_only_on_a_definite_absence(code, status):
 
 @pytest.mark.parametrize("code,answer", [("404", "upload_missing"), ("InternalError", "storage_unavailable")])
 def test_a_resume_check_ends_only_on_a_definite_absence(monkeypatch, code, answer):
-    monkeypatch.setattr(resume, "client", lambda: _answering(code))
+    monkeypatch.setattr(resume, "client", lambda public=False, timeout_seconds=2: _answering(code))
     with pytest.raises(SavedDetailsError) as refused:
         resume.verify_resume(SimpleNamespace(staging_key="x", size_bytes=1))
     assert refused.value.detail["code"] == answer

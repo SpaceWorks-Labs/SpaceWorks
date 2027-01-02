@@ -159,7 +159,7 @@ def test_an_import_whose_files_stay_keeps_its_row_and_the_others_go_on(worked, m
             return [1, 2, 3]
 
     monkeypatch.setattr(cleanup.TenantImportJob, "objects", Jobs())
-    monkeypatch.setattr(cleanup.rotation, "take", lambda rows, label, limit: [1, 2, 3])
+    monkeypatch.setattr(cleanup.rotation, "take", lambda rows, label, limit, field="pk": [1, 2, 3])
     monkeypatch.setattr(cleanup, "_finish_expired_job", lambda pk, now: finished.append(pk) or 1)
     monkeypatch.setattr("apps.tenant_migration.object_import.rollback_import_objects", worked.step)
     assert cleanup.cleanup_expired_import_jobs() == 1

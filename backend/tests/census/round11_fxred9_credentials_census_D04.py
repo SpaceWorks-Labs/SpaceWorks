@@ -94,7 +94,7 @@ def download_validation(error, *, fidelity=None, supersedable=False):
         end = case.bounds[1]
         # c7ea070f8: a lapsed archive stays usable until a newer good one supersedes it.
         superseded = [True]
-        patch.setattr(retention, "superseded_archives", lambda rows: NS(exists=lambda: superseded[0]))
+        patch.setattr(retention, "superseded_archives", lambda rows, now=None: NS(exists=lambda: superseded[0]))
         kept = NS(status="available", fidelity=fidelity, expires_at=end, download_token_digest="digest",
                   download_token_expires_at=end + timedelta(days=1), download_token_consumed_at=None, pk=1)
         superseded[0] = False

@@ -34,7 +34,7 @@ def digest(monkeypatch):
         filter=lambda **_kw: SimpleNamespace(update=lambda **kw: setattr(state, "last", kw["last_run_at"])))))
     monkeypatch.setattr(problem_digest.audit, "record", lambda actor, action, **kw: state.audits.append((action, kw["meta"])))
 
-    def mail(subject, text, *, event, emails=None):
+    def mail(subject, text, *, event, emails=None, queued=False):
         state.mails.append((text, emails))
         return state.takes
 

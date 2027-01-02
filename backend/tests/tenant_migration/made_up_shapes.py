@@ -71,6 +71,15 @@ def _certificate_design(_made, _another):
     return {"parameters": {"title": "Thank you"}, "certificate_kind": "", "artwork_id": None}
 
 
+@shape("events.EventCertificateArtwork")
+@shape("events.EventCertificateLibraryArtwork")
+def _artwork(_made, _another):
+    """Its upload is finished: one that is not stays behind, and the app lets no revision name it."""
+    key = f"made-up/{uuid4().hex}"  # the walk's stub storage answers the key's own bytes
+    return {"object_key": key, "sha256": hashlib.sha256(key.encode()).hexdigest(), "size_bytes": len(key),
+            "promoted_at": timezone.now()}
+
+
 @shape("events.EventFeedbackSurvey")
 def _survey(_made, _another):
     return {"questions": [{"id": "rating", "label": "Rating", "type": "number", "options": [], "required": True}],
